@@ -34,6 +34,8 @@ import { attentionCounts } from '@/lib/demo/attention';
 import { cardSpans, offered, type CardId, type Layout } from '@/lib/dashboard/layout';
 import { DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { Waiting } from '@/components/waiting';
+import { createManagementReport } from '@/lib/reporting/management-report';
+import { renderManagementReportPdf } from '@/lib/reporting/management-report-pdf';
 
 export type DemoView = 'overview' | 'transactions' | 'reconciliation' | 'analytics' | 'anomalies' | 'forecasting' | 'reports' | 'ai-report' | 'ask';
 type Ready = ProcessingContext & { scope: NonNullable<ProcessingContext['scope']>; outputs: ProcessingContext['outputs'] & { reconciliation: NonNullable<ProcessingContext['outputs']['reconciliation']>; totals: NonNullable<ProcessingContext['outputs']['totals']>; forecast: NonNullable<ProcessingContext['outputs']['forecast']>; report: NonNullable<ProcessingContext['outputs']['report']> } };
@@ -344,6 +346,7 @@ function Forecasting({ c }: { c: Ready }) {
 
 function Reports({ c }: { c: Ready }) {
     const technical = useTechnicalDetail(), confidence = useMemo(() => processingConfidence(c), [c]);
+    const [pdfState, setPdfState] = useState<'IDLE' | 'GENERATING' | 'FAILED'>('IDLE');
     // "Download report" on the Overview opens /reports?print=1: the browser's Save as PDF dialog opens on the print-ready report.
     useEffect(() => {
         if (new URLSearchParams(window.location.search).get('print') !== '1') return;
@@ -372,8 +375,29 @@ function Reports({ c }: { c: Ready }) {
         const url = URL.createObjectURL(new Blob([JSON.stringify({ ...rep, processingConfidence: { ...confidence, definition: CONFIDENCE_DEFINITION }, ...(aiCommentary ? { aiCommentary } : {}), ...(c.outputs.statement ? { reconciliationStatement: c.outputs.statement } : {}), ...(c.outputs.periods.length > 1 ? { reconciliationStatements: c.outputs.periods.map(p => ({ period: p.period, statement: p.statement })) } : {}), ...(c.outputs.resolution ? { reconciliation: c.outputs.resolution } : {}), ...(c.outputs.anomalyResolution ? { anomalies: c.outputs.anomalyResolution } : {}), stages: c.stages.map(({ id, decision, summary, checks }) => ({ id, decision, summary, checks })), quarantine: c.quarantine }, null, 2)], { type: 'application/json' }));
         const a = document.createElement('a'); a.href = url; a.download = `fingence-summary-${c.processingId}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+    async function downloadPdf() {
+        if (pdfState === 'GENERATING') return;
+        setPdfState('GENERATING');
+        try {
+            const report = createManagementReport(c);
+            const bytes = await renderManagementReportPdf(report);
+            const pdfBuffer = Uint8Array.from(bytes).buffer;
+            const url = URL.createObjectURL(new Blob([pdfBuffer], { type: 'application/pdf' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `fingence-management-report-${c.processingId}.pdf`;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setPdfState('IDLE');
+        } catch {
+            setPdfState('FAILED');
+        }
+    }
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Reports" description="A complete deterministic management report of the verified results and supporting evidence. AI commentary is optional." actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button><button type="button" className={primaryButton} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print or save PDF</button></div>} />
+        <PageHeader eyebrow={resultsEyebrow(s)} title="Reports" description="A complete deterministic management report of the verified results and supporting evidence. AI commentary is optional." actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button><button type="button" className={button} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print</button><button type="button" className={primaryButton} disabled={pdfState === 'GENERATING'} onClick={downloadPdf}><Download aria-hidden="true" size={16} />{pdfState === 'GENERATING' ? 'Preparing PDF…' : 'Download PDF'}</button></div>} />
+        {pdfState === 'FAILED' ? <p role="alert" className="mb-4 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm text-[var(--warn-ink)]">The PDF could not be created in this browser. The report remains available below; use Print as a fallback.</p> : null}
         <SourceStrip context={c} />
         <AiCommentary key={c.processingId} context={c} onResult={run => setAccepted(run ? { processingId: c.processingId, run } : null)} />
         <Panel title={`${periodKind} · ${s.businessName} · ${periodLabel(s.period)}`} eyebrow={`${usesOwnDocuments(c) ? c.job ? 'Your documents, processed on the FinGence server' : 'Your documents, processed locally' : 'Fictional sample documents'} · unaudited draft · not for financial publication`}>

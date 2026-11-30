@@ -1,0 +1,344 @@
+import { processingConfidence, type Confidence } from '../confidence';
+import type { ProcessingContext } from '../demo/pipeline';
+import { RULES } from '../poc-anomalies/detector';
+import { cashTotals, type BankTotals } from '../poc-insights/model';
+import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
+import { reconciliationStatuses } from '../poc-reconciliation/contracts';
+import { RESOLUTION_LABEL } from '../reconciliation/reconcile';
+import { fromCents, toCents } from '../poc-anomalies/source';
+
+export type ReadyReportContext = ProcessingContext & {
+    scope: NonNullable<ProcessingContext['scope']>;
+    outputs: ProcessingContext['outputs'] & {
+        reconciliation: NonNullable<ProcessingContext['outputs']['reconciliation']>;
+        totals: NonNullable<ProcessingContext['outputs']['totals']>;
+        forecast: NonNullable<ProcessingContext['outputs']['forecast']>;
+        report: NonNullable<ProcessingContext['outputs']['report']>;
+    };
+};
+
+export type ReportRow = (string | number)[];
+export type ReportTable = { title: string; columns: string[]; rows: ReportRow[] };
+export type ReportSection = { title: string; paragraphs?: string[]; tables?: ReportTable[]; bullets?: string[] };
+
+export type ManagementReport = {
+    title: string;
+    subtitle: string;
+    classification: string;
+    generatedAt: string;
+    processingId: string;
+    businessName: string;
+    businessId: string;
+    period: string;
+    periodLabel: string;
+    reportKind: string;
+    currency: string;
+    confidence: Confidence;
+    sections: ReportSection[];
+};
+
+const STATUS_LABEL: Record<(typeof reconciliationStatuses)[number], string> = {
+    MATCH_EXACT: 'Exact match',
+    MATCH_DATE_SHIFT: 'Posting-date shift',
+    BANK_ONLY: 'Bank only',
+    LEDGER_ONLY: 'Ledger only',
+    AMOUNT_MISMATCH_REVIEW: 'Amount review',
+    AMBIGUOUS_DUPLICATE_LEDGER: 'Duplicate ambiguity',
+    REFERENCE_MISMATCH_REVIEW: 'Reference review',
+};
+
+const abs = (value: bigint) => value < 0n ? -value : value;
+const previousMonth = (ym: string) => {
+    const [year, month] = ym.split('-').map(Number);
+    return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+};
+const precedingMonths = (months: string[]) => {
+    const result: string[] = [];
+    let current = [...months].sort()[0];
+    for (let index = 0; index < months.length; index++) {
+        current = previousMonth(current);
+        result.unshift(current);
+    }
+    return result;
+};
+const monthLabel = (period: string) => new Date(`${period}-01T00:00:00Z`).toLocaleDateString('en-GB', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+const periodLabel = (period: string) => {
+    const months = period.split('/');
+    return months.length === 1 ? monthLabel(months[0]) : `${monthLabel(months[0])} to ${monthLabel(months.at(-1)!)}`;
+};
+const reportKind = (months: string[]) => {
+    const sorted = [...months].sort();
+    const [year, month] = (sorted[0] ?? '').split('-').map(Number);
+    if (sorted.length === 1) return 'Monthly';
+    if (sorted.length === 3 && (month - 1) % 3 === 0 && sorted[2] === `${year}-${String(month + 2).padStart(2, '0')}`) return `Quarterly (Q${(month + 2) / 3} ${year})`;
+    if (sorted.length === 12) return 'Annual';
+    return `${sorted.length}-month period`;
+};
+const money = (currency: string, value: string) => {
+    const cents = toCents(value);
+    const unsigned = fromCents(abs(cents));
+    const [whole, decimal] = unsigned.split('.');
+    return `${cents < 0n ? '-' : ''}${currency} ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${decimal}`;
+};
+const outflowMoney = (currency: string, value: string) => money(currency, fromCents(abs(toCents(value))));
+const roundedPercent = (delta: bigint, before: bigint) => {
+    if (before === 0n) return 'n/a';
+    const denominator = abs(before);
+    const numerator = delta * 1000n;
+    const tenths = (numerator + (numerator < 0n ? -denominator / 2n : denominator / 2n)) / denominator;
+    return `${(Number(tenths) / 10).toFixed(1)}%`;
+};
+const totalsFor = (context: ReadyReportContext, months: string[]): BankTotals => cashTotals(
+    (context.outputs.history.accepted ? context.outputs.history.rows : context.outputs.bankRows).filter(row => months.includes(row.period)),
+);
+const sourcePeriod = (context: ReadyReportContext, sha256: string) => {
+    const document = context.documents.find(item => item.sha256 === sha256);
+    if (!document?.periods.length) return periodLabel(context.scope.period);
+    const months = [...document.periods].sort();
+    return months.length === 1 ? monthLabel(months[0]) : `${monthLabel(months[0])} to ${monthLabel(months.at(-1)!)}`;
+};
+const statementItems = (statement: ReconciliationStatement) => [
+    ...statement.bank.items,
+    ...statement.ledger.items,
+    ...statement.other,
+];
+
+function executiveSummary(context: ReadyReportContext, confidence: Confidence): string[] {
+    const { scope, outputs } = context;
+    const resolved = outputs.resolution;
+    const anomalies = outputs.anomalyResolution;
+    const confidenceText = confidence.status === 'MEASURED'
+        ? `Processing confidence is ${confidence.percent}% (${confidence.band === 'HIGH' ? 'high' : confidence.band === 'CHECK' ? 'check advised' : 'low'}): ${confidence.counted} of ${confidence.records} bank records were read reliably, checked and explained.`
+        : `No processing confidence percentage is shown: ${confidence.reason}`;
+    return [
+        `${scope.businessName} recorded bank cash receipts of ${money(scope.currency, outputs.totals.credits)}, payments of ${outflowMoney(scope.currency, outputs.totals.debits)}, and net bank cash movement of ${money(scope.currency, outputs.totals.net)} for ${periodLabel(scope.period)}.`,
+        resolved?.summary ?? 'A completed deterministic reconciliation outcome was not available.',
+        anomalies?.summary ?? `${outputs.anomalies.length} unusual-record candidates were identified by transparent rules.`,
+        confidenceText,
+        'These figures describe verified bank cash movement and cash-account reconciliation. They are not revenue, expenses, profit, an audited statement, or a statutory cash-flow statement.',
+    ];
+}
+
+function monthlySection(context: ReadyReportContext): ReportSection | null {
+    if (context.scope.months.length < 2) return null;
+    const rows = context.scope.months.map(month => {
+        const totals = totalsFor(context, [month]);
+        return [monthLabel(month), totals.creditRows, money(context.scope.currency, totals.credits), totals.debitRows, outflowMoney(context.scope.currency, totals.debits), money(context.scope.currency, totals.net), totals.rows];
+    });
+    const totals = context.outputs.totals;
+    rows.push(['Period total', totals.creditRows, money(context.scope.currency, totals.credits), totals.debitRows, outflowMoney(context.scope.currency, totals.debits), money(context.scope.currency, totals.net), totals.rows]);
+    return { title: 'Monthly Cash Breakdown and Period Total', tables: [{ title: 'Verified bank cash activity', columns: ['Month', 'Receipts', 'Cash in', 'Payments', 'Cash out', 'Net movement', 'Records'], rows }] };
+}
+
+function comparisonSection(context: ReadyReportContext): ReportSection | null {
+    if (!context.outputs.history.accepted) return null;
+    const priorMonths = precedingMonths(context.scope.months);
+    if (!priorMonths.every(month => context.outputs.history.months.includes(month))) return null;
+    const current = context.outputs.totals;
+    const prior = totalsFor(context, priorMonths);
+    const pairs: [string, string, string][] = [
+        ['Bank cash in (receipts)', current.credits, prior.credits],
+        ['Bank cash out (payments)', fromCents(abs(toCents(current.debits))), fromCents(abs(toCents(prior.debits)))],
+        ['Net bank cash movement', current.net, prior.net],
+    ];
+    const rows: ReportRow[] = pairs.map(([label, nowValue, beforeValue]) => {
+        const now = toCents(nowValue), before = toCents(beforeValue), delta = now - before;
+        return [label, money(context.scope.currency, nowValue), money(context.scope.currency, beforeValue), money(context.scope.currency, fromCents(delta)), roundedPercent(delta, before)];
+    });
+    rows.push(['Receipt transactions (count)', current.creditRows, prior.creditRows, current.creditRows - prior.creditRows, 'n/a']);
+    rows.push(['Payment transactions (count)', current.debitRows, prior.debitRows, current.debitRows - prior.debitRows, 'n/a']);
+    const historyRows = context.outputs.forecast.history.map(month => [monthLabel(month.period), month.creditRows, money(context.scope.currency, month.credits), month.debitRows, outflowMoney(context.scope.currency, month.debits), money(context.scope.currency, month.net), month.rows]);
+    return {
+        title: 'Previous-Period Comparison and Historical Cash Trends',
+        paragraphs: [`The current period is compared only with the immediately preceding period of the same length (${periodLabel(priorMonths.length > 1 ? `${priorMonths[0]}/${priorMonths.at(-1)}` : priorMonths[0])}).`],
+        tables: [
+            { title: 'Equal-length period comparison', columns: ['Measure', 'Current period', 'Previous period', 'Change', '% change'], rows },
+            { title: `Available verified monthly cash history (${historyRows.length} months)`, columns: ['Month', 'Receipts', 'Cash in', 'Payments', 'Cash out', 'Net movement', 'Records'], rows: historyRows },
+        ],
+    };
+}
+
+function reconciliationSection(context: ReadyReportContext): ReportSection {
+    const { scope, outputs } = context;
+    const reconciliation = outputs.reconciliation;
+    const resolution = outputs.resolution;
+    const matcherRows = reconciliationStatuses.map(status => [STATUS_LABEL[status], reconciliation.counts[status]]);
+    const resolutionRows = resolution ? Object.entries(resolution.totals.resolutions).map(([status, count]) => [RESOLUTION_LABEL[status as keyof typeof RESOLUTION_LABEL], count]) : [];
+    const tables: ReportTable[] = [
+        {
+            title: 'Cash and reconciliation position',
+            columns: ['Measure', 'Verified result'],
+            rows: [
+                ['Bank cash movement', money(scope.currency, reconciliation.cashMovement.bank)],
+                ['Ledger cash movement', money(scope.currency, reconciliation.cashMovement.ledger)],
+                ['Difference before reconciliation', money(scope.currency, reconciliation.cashMovement.signedDifference)],
+                ['Unexplained after stated rules', money(scope.currency, resolution?.totals.unexplained ?? reconciliation.cashMovement.signedDifference)],
+            ],
+        },
+        { title: 'Initial matcher outcomes', columns: ['Outcome', 'Records'], rows: matcherRows },
+        ...(resolutionRows.length ? [{ title: 'Resolution outcomes', columns: ['Resolution', 'Items'], rows: resolutionRows }] : []),
+    ];
+
+    if (resolution?.periods.length) {
+        const resolvedRows = resolution.periods.flatMap(period => period.items.map(item => [
+            monthLabel(period.period),
+            CATEGORY_LABEL[item.category],
+            item.date,
+            item.reference || 'No reference',
+            item.description || 'No description',
+            money(scope.currency, item.effect),
+            RESOLUTION_LABEL[item.resolution],
+            item.summary,
+        ]));
+        tables.push({ title: `Complete exception schedule (${resolvedRows.length} items)`, columns: ['Month', 'Category', 'Date', 'Reference', 'Description', 'Effect', 'Resolution', 'Explanation'], rows: resolvedRows });
+    }
+
+    if (resolution?.entries.length) {
+        tables.push({
+            title: `Proposed correcting entries (${resolution.entries.length}; prepared, not posted)`,
+            columns: ['Entry', 'Month', 'Date', 'Description', 'Debit', 'Credit', 'Cash effect', 'Source records'],
+            rows: resolution.entries.map(entry => [entry.id, monthLabel(entry.period), entry.date, entry.description, `${entry.debit.account}: ${money(scope.currency, entry.debit.amount)}`, `${entry.credit.account}: ${money(scope.currency, entry.credit.amount)}`, money(scope.currency, entry.cashEffect), entry.sourceRecordIds.join(', ')]),
+        });
+    }
+
+    return {
+        title: 'Complete Reconciliation Summary and Exception Classification',
+        paragraphs: [
+            resolution?.summary ?? 'No completed resolution layer was available.',
+            'Correcting entries are proposals for human accounting review. FinGence does not post them to an accounting system.',
+        ],
+        tables,
+    };
+}
+
+function reconciliationStatements(context: ReadyReportContext): ReportSection[] {
+    return context.outputs.periods.map(({ period, statement }) => ({
+        title: `Proposed Bank Reconciliation Statement - ${monthLabel(period)}`,
+        paragraphs: ['This statement explains how period bank movement is reconciled to ledger movement. Adjustments and correcting entries are proposed for review; nothing is posted automatically.'],
+        tables: [
+            {
+                title: 'Reconciliation position',
+                columns: ['Bank movement', 'Adjusted bank', 'Ledger movement', 'Adjusted ledger', 'Unexplained'],
+                rows: [[money(context.scope.currency, statement.bank.movement), money(context.scope.currency, statement.bank.adjusted), money(context.scope.currency, statement.ledger.movement), money(context.scope.currency, statement.ledger.adjusted), money(context.scope.currency, statement.unexplained)]],
+            },
+            {
+                title: `Reconciling items (${statementItems(statement).length})`,
+                columns: ['Item', 'Date', 'Reference', 'Description', 'Adjustment', 'Rule outcome'],
+                rows: statementItems(statement).map(item => [CATEGORY_LABEL[item.category], item.date, item.reference || 'No reference', item.description || 'No description', money(context.scope.currency, item.adjustment), `${item.rule}${item.note ? ` ${item.note}` : ''}`]),
+            },
+            {
+                title: 'Statement identity checks',
+                columns: ['Check', 'Status', 'Evidence'],
+                rows: statement.checks.map(check => [check.label, check.passed ? 'Passed' : 'Failed', check.detail]),
+            },
+        ],
+    }));
+}
+
+function anomalySection(context: ReadyReportContext): ReportSection {
+    const outcome = context.outputs.anomalyResolution;
+    const items = outcome?.items ?? [];
+    return {
+        title: `Schedule of All Screened Unusual Bank Records (${items.length})`,
+        paragraphs: [outcome?.summary ?? 'No anomaly-resolution outcome was available.', 'A rule finding is a reason to inspect a record, never a conclusion of fraud or accounting error.'],
+        tables: [{
+            title: 'Every unusual record and its disposition',
+            columns: ['Date', 'Record ID', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition', 'Evidence'],
+            rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), item.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by books' : 'Open for technical review', item.rule]),
+        }],
+    };
+}
+
+function managementActions(context: ReadyReportContext): ReportSection {
+    const actions: ReportRow[] = [];
+    const resolution = context.outputs.resolution;
+    const anomalyOutcome = context.outputs.anomalyResolution;
+    for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance and technical team', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
+    for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) actions.push(['High', 'Unusual record', item.summary, 'Finance and technical team', 'Confirm the transaction with the source owner and supporting documentation.']);
+    if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
+    const timingOpen = resolution?.totals.resolutions.TIMING_OPEN ?? 0;
+    if (timingOpen) actions.push(['Monitor', 'Timing items', `${timingOpen} timing item${timingOpen === 1 ? ' remains' : 's remain'} expected on a later statement.`, 'Finance', 'Confirm that each item clears on the next relevant bank statement.']);
+    if (!actions.length) actions.push(['Routine', 'Completed review', 'No unresolved reconciliation or unusual-record matter requires escalation.', 'Finance', 'Retain this report and its evidence with the period close records.']);
+    return { title: 'Management Action and Review Schedule', tables: [{ title: 'Actions arising from this processing', columns: ['Priority', 'Area', 'Matter', 'Suggested owner', 'Recommended action'], rows: actions }] };
+}
+
+function forecastSection(context: ReadyReportContext): ReportSection {
+    const forecast = context.outputs.forecast.forecast;
+    if (forecast.status === 'UNAVAILABLE') return { title: 'Historical Baseline Cash Outlook', paragraphs: [`Unavailable: ${forecast.detail}`] };
+    const methods = ['LAST_MONTH', 'MEAN_3', 'MEAN_6'] as const;
+    const rows = (['credits', 'debits', 'net'] as const).flatMap(metric => methods.map(method => {
+        const score = forecast.backtest[metric].methods.find(item => item.method === method)!;
+        return [metric === 'credits' ? 'Cash in' : metric === 'debits' ? 'Cash out' : 'Net movement', method === 'LAST_MONTH' ? 'Last month' : method === 'MEAN_3' ? '3-month mean' : '6-month mean', score.tests, score.wape === null ? 'n/a' : `${score.wape}%`, money(context.scope.currency, score.mae)];
+    }));
+    return {
+        title: 'Historical Baseline Cash Outlook and Backtest',
+        paragraphs: [`The deterministic six-month mean baseline for ${monthLabel(forecast.period)} is cash in ${money(context.scope.currency, forecast.credits)}, cash out ${outflowMoney(context.scope.currency, forecast.debits)}, and net movement ${money(context.scope.currency, forecast.net)}. It is a historical baseline, not a promise or an AI prediction.`],
+        tables: [{ title: 'Rolling-origin backtest results', columns: ['Measure', 'Method', 'Test months', 'WAPE', 'MAE'], rows }],
+    };
+}
+
+function evidenceSection(context: ReadyReportContext, confidence: Confidence): ReportSection {
+    const sources = context.outputs.report.sources;
+    return {
+        title: 'Source Documents, Processing Evidence and Assurance Limitations',
+        paragraphs: [
+            confidence.status === 'MEASURED'
+                ? `Processing confidence ${confidence.percent}% (${confidence.band}); ${confidence.checks.passed} of ${confidence.checks.total} figure-producing checks passed.`
+                : `Processing confidence is incomplete: ${confidence.reason}`,
+            `Processing ID: ${context.processingId}. Pipeline version: ${context.version}.`,
+        ],
+        tables: [
+            { title: 'Source documents', columns: ['Role', 'Filename', 'Source period', 'SHA-256'], rows: sources.map(source => [source.role.replaceAll('_', ' '), source.name, sourcePeriod(context, source.sha256), source.sha256]) },
+            { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stage.summary]) },
+        ],
+        bullets: [
+            ...context.outputs.report.limitations,
+            'This is an unaudited management cash activity and reconciliation report for internal review. It is not a statutory financial statement.',
+            'Optional AI commentary is outside this deterministic report and cannot alter, approve, or replace any figure.',
+        ],
+    };
+}
+
+export function createManagementReport(context: ReadyReportContext, generatedAt = new Date().toISOString()): ManagementReport {
+    const confidence = processingConfidence(context);
+    const sections: ReportSection[] = [
+        { title: 'Executive Summary of Verified Results', paragraphs: executiveSummary(context, confidence) },
+        {
+            title: 'Cash Movement and Reconciliation Position Summary',
+            tables: [{
+                title: 'Period headline figures',
+                columns: ['Measure', 'Records', 'Verified result'],
+                rows: [
+                    ['Bank cash in', context.outputs.totals.creditRows, money(context.scope.currency, context.outputs.totals.credits)],
+                    ['Bank cash out', context.outputs.totals.debitRows, outflowMoney(context.scope.currency, context.outputs.totals.debits)],
+                    ['Net bank cash movement', context.outputs.totals.rows, money(context.scope.currency, context.outputs.totals.net)],
+                ],
+            }],
+        },
+        monthlySection(context),
+        comparisonSection(context),
+        reconciliationSection(context),
+        ...reconciliationStatements(context),
+        anomalySection(context),
+        managementActions(context),
+        forecastSection(context),
+        evidenceSection(context, confidence),
+    ].filter((section): section is ReportSection => section !== null);
+    return {
+        title: 'Unaudited Management Cash Activity and Reconciliation Report',
+        subtitle: 'Verified bank cash activity, ledger reconciliation, unusual-record review, and historical baseline outlook',
+        classification: 'DRAFT - INTERNAL REVIEW - NOT FOR FINANCIAL PUBLICATION',
+        generatedAt,
+        processingId: context.processingId,
+        businessName: context.scope.businessName,
+        businessId: context.scope.businessId,
+        period: context.scope.period,
+        periodLabel: periodLabel(context.scope.period),
+        reportKind: reportKind(context.scope.months),
+        currency: context.scope.currency,
+        confidence,
+        sections,
+    };
+}
