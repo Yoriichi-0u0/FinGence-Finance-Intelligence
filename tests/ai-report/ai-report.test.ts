@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-vi.mock('next/navigation', () => ({ usePathname: () => '/ai-report', useRouter: () => ({ push: () => undefined }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/reports', useRouter: () => ({ push: () => undefined }), permanentRedirect: vi.fn() }));
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, clearAiReportCache, comparisonFacts, groundedFeature, resolutionFacts, waitableLimit, previousMonth, writeReportSection } from '../../lib/ai-report/sections';
@@ -152,11 +152,17 @@ describe('AI report page', async () => {
     });
     it('renders the standard report as a complete deterministic evidence pack', () => {
         const text = render(quarter, 'reports');
-        for (const section of ['Quarterly report · Q1 2026', 'Report scope and purpose', 'Monthly cash breakdown and period total', 'Equal-length previous-period comparison', 'Reconciliation statement (proposed)', 'Unusual bank records and their disposition', 'Verification and processing evidence'])
+        for (const section of ['Verified report', 'AI report', 'Quarterly report · Q1 2026', 'Report scope and purpose', 'Monthly cash breakdown and period total', 'Equal-length previous-period comparison', 'Reconciliation statement (proposed)', 'Unusual bank records and their disposition', 'Verification and processing evidence'])
             expect(text).toContain(section);
         for (const item of quarter.outputs.anomalyResolution?.items ?? []) expect(text).toContain(item.row.reference);
         expect(text).toContain('remains available when the AI service is unavailable');
         expect(text).toMatch(/Equal-length previous-period comparison.*(?:\+|-)?\d+\.\d%/);
+    });
+    it('keeps old AI report links working by redirecting them to the AI tab on Reports', async () => {
+        const navigation = await import('next/navigation');
+        const legacyPage = await import('../../app/ai-report/page');
+        legacyPage.default();
+        expect(navigation.permanentRedirect).toHaveBeenCalledWith('/reports?view=ai');
     });
 });
 

@@ -120,10 +120,11 @@ describe('Naming the assistant', () => {
 });
 
 describe('Fin knowledge', () => {
-    it('describes Analytics, Forecasting and the AI report as they are now', () => {
+    it('describes Analytics, Forecasting and the combined Reports workspace as they are now', () => {
         expect(FIN_PAGES['/analytics'].about).toContain('cash flow statement');
         expect(FIN_PAGES['/forecasting'].about).toContain('category by category');
-        expect(FIN_PAGES['/ai-report'].about).toContain('Bursa');
+        expect(FIN_PAGES['/reports'].about).toContain('Bursa');
+        expect(finPage('/ai-report')).toBe('/reports');
         expect(FIN_SYSTEM).not.toMatch(/baseline average|not classified/);
     });
     it('describes every page without a figure or a number word, so repeating a description never gets a reply withheld', () => {

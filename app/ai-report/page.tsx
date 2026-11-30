@@ -1,8 +1,8 @@
-import { DemoGate } from '@/components/demo/gate';
+import { permanentRedirect } from 'next/navigation';
 
 export const metadata = { title: 'AI report' };
 
-/** The AI report: the same processed run as every page, written up like a quarterly or annual report. */
+/** The AI report now lives beside the verified report in one Reports workspace. */
 export default function Page() {
-    return <DemoGate view="ai-report" />;
+    permanentRedirect('/reports?view=ai');
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CircleDashed, LoaderCircle, Printer, ShieldAlert, Sparkles } from 'lucide-react';
 import { LineChart } from '@/components/charts';
@@ -149,7 +149,7 @@ function CashFlowStatement({ doc, currency }: { doc: ReportDocument; currency: s
     </div>;
 }
 
-export function AiReport({ c }: { c: Ready }) {
+export function AiReport({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
     const technical = useTechnicalDetail(), { ai: processingAi, processedAt } = useDemoProcessing();
     const gateway = processingAi?.available ?? false;
     const [status, setStatus] = useState<QaGatewayStatus>({ available: false });
@@ -228,6 +228,7 @@ export function AiReport({ c }: { c: Ready }) {
             {canWrite ? <button type="button" className={primaryButton} disabled={!!writing} onClick={() => void write()}>{writing ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
             <button type="button" className={canWrite ? button : primaryButton} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print or save PDF</button>
         </div>} /></div>
+        {navigation}
 
         {!canWrite ? <p role="note" className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm text-[var(--muted-strong)] print:hidden">AI writing is not switched on here, so each section shows FinGence&apos;s own summary. The figures are the same either way.</p>
             : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {status.available ? status.model : 'the model'} write the commentary in Part B. It sees only the verified facts for each note, never your full records, and any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>

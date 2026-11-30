@@ -16,7 +16,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 
 /**
  * Availability only; behind the same switch and budget as layout interpretation. `?for=ai-report` asks about the
- * AI report, which runs only on its own key (GROQ_API_KEY5) and is unavailable until that key is set.
+ * AI report tab on Reports, which runs only on its own key (GROQ_API_KEY5) and is unavailable until that key is set.
  */
 export async function GET(request?: Request) {
     if (!aiGatewayEnabled()) return notFound();
