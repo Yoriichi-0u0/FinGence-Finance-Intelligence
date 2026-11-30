@@ -34,8 +34,7 @@ export const FIN_PAGES = {
     '/analytics': { label: 'Analytics', about: 'what drove your cash: a cash flow statement and the biggest changes, sorted by the categories your own books use, with counterparties and months' },
     '/forecasting': { label: 'Forecasting', about: 'your cash for the coming months, planned category by category from your verified history, with the range past forecasts actually missed by' },
     '/anomalies': { label: 'Anomalies', about: 'unusual bank records, each checked against your books; a candidate is a reason to review, never a fraud finding' },
-    '/reports': { label: 'Reports', about: 'a management summary of the same figures, to print or save as PDF' },
-    '/ai-report': { label: 'AI report', about: 'a report laid out like a Bursa-listed company\'s quarterly or annual report: statements and notes computed by FinGence, commentary written by AI, every figure checked' },
+    '/reports': { label: 'Reports', about: 'the verified management report and an AI report laid out like a Bursa-listed company\'s quarterly or annual report, with every figure checked' },
     '/chatbot': { label: 'Assistant', about: 'a full-page conversation with your assistant' },
     '/uat': { label: 'Testing checklist', about: 'the acceptance-testing tasks, where you record how each one went and submit your results' },
     '/account': { label: 'Your account', about: 'who you are signed in as, and changing your own password' },
@@ -43,7 +42,7 @@ export const FIN_PAGES = {
 export type FinPage = keyof typeof FIN_PAGES;
 export const FIN_LINKS = Object.keys(FIN_PAGES) as [FinPage, ...FinPage[]];
 export const finPage = (path: string): FinPage | null => {
-    const bare = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/', clean = bare === '/overview' || bare === '/home' ? '/' : bare;
+    const bare = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/', clean = bare === '/overview' || bare === '/home' ? '/' : bare === '/ai-report' ? '/reports' : bare;
     return (FIN_LINKS as string[]).includes(clean) ? clean as FinPage : null;
 };
 
