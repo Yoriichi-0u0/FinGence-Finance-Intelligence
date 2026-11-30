@@ -14,6 +14,7 @@ the new version and its date.
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
 
 ### Added
+- **Download the complete verified management report as a PDF:** Reports now exports its cash activity, period comparisons, reconciliation schedules, unusual-record dispositions, forecast evidence, sources, checks and limitations in one review-ready document (#172).
 - **A complete standard management report:** Reports now labels the reporting period, shows every month and the equal-length comparison, keeps each proposed reconciliation statement, lists every unusual record with its disposition, and includes the processing checks behind the figures; the AI report also states when provider limits can leave its checked fallback in place (#171).
 - **Groundwork for the assistant's investigations:** sixteen read-only tools it will use to look things up (exceptions and possible matches, anomalies, categories, the cash plan, confidence) and to compute any derived figure in code, each citing the records behind it. Nothing visible changes yet (#169).
 - **The assistant narrates each run:** on Data, the assistant tells the processing stage by stage as it happens, with each stage's checks, then closes with how many checks passed and what needs you; the full list of checks is one click away (#170).
