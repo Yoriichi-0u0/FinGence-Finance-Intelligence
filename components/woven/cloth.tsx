@@ -1,26 +1,33 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { layOut, outline, stitchAt, type Mark, type Strand } from '@/lib/woven/layout';
-import { KIND, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
-import { clothSummary, monthNames, stitchWords } from '@/lib/woven/words';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { DROP, hang, layOut, outline, stitchAt, type Strand } from '@/lib/woven/layout';
+import { KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
+import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
 
 const colour = (thread: number) => `var(--thread-${thread + 1})`;
 /** Share of the thread spacing a thread fills, and how solid it is. */
 const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft: [0.76, 0.86], draft: [0.5, 0.8], faint: [0.76, 0.35] };
+/** The narrowest cloth with its list beside the tags, and the room that list takes. */
+const BESIDE = 700, LIST = 338;
+
+/** What hangs under the cloth: the open stitches in order of importance, the tag for each, and what stands beside them. */
+export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; beside: ReactNode };
 
 /**
  * The run as woven cloth: every payment and receipt is one stitch, the bank above and the books below, so a gap is
  * something the two sides do not both hold. It is drawn as SVG in the theme's own colours, so dark mode and paper follow.
- * Point at a stitch, or tap it, to read both records.
+ * Point at a stitch, tap it, or move through them with the keyboard to read both records.
  */
-export function Cloth({ woven, className = '' }: { woven: Woven; className?: string }) {
-    const frame = useRef<HTMLDivElement>(null), [width, setWidth] = useState(960), [at, setAt] = useState<Mark | null>(null);
-    useEffect(() => {
+export function Cloth({ woven, hang: hanging, still = false, className = '' }: { woven: Woven; hang?: Hanging; still?: boolean; className?: string }) {
+    const frame = useRef<HTMLDivElement>(null), about = useId(), [width, setWidth] = useState(960), [at, setAt] = useState<number | null>(null), [held, setHeld] = useState(0);
+    useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
-        const observer = new ResizeObserver(([entry]) => { setAt(null); setWidth(Math.max(240, Math.round(entry.contentRect.width))); });
+        const fit = () => { setAt(null); setWidth(Math.max(240, Math.round(element.getBoundingClientRect().width))); };
+        fit();
+        const observer = new ResizeObserver(fit);
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
@@ -30,36 +37,57 @@ export function Cloth({ woven, className = '' }: { woven: Woven; className?: str
         document.addEventListener('pointerdown', elsewhere);
         return () => document.removeEventListener('pointerdown', elsewhere);
     }, []);
-    const cloth = useMemo(() => layOut(woven, width), [woven, width]);
-    const point = (e: PointerEvent<HTMLDivElement>) => { const box = e.currentTarget.getBoundingClientRect(); setAt(stitchAt(cloth, e.clientX - box.left, e.clientY - box.top)); };
-    const names = monthNames(cloth.months.map(m => m.month), width), words = at && stitchWords(at.stitch, woven.currency), above = at ? at.y - at.half > 132 : false;
-    const picture = { width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
+    const cloth = useMemo(() => layOut(woven, width), [woven, width]), last = woven.stitches.length - 1, reading = Math.min(held, last);
+    const show = (i: number) => { setHeld(i); setAt(i); };
+    const point = (e: PointerEvent<HTMLDivElement>) => { const box = e.currentTarget.getBoundingClientRect(), mark = stitchAt(cloth, e.clientX - box.left, e.clientY - box.top); if (mark) show(cloth.marks.indexOf(mark)); else setAt(null); };
+    const key = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setAt(null);
+        if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
+        e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
+    };
+    const mark = at === null ? null : cloth.marks[at] ?? null, words = mark && stitchWords(mark.stitch, woven.currency), above = mark ? mark.y - mark.half > 132 : false;
+    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [];
+    const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
     return <figure className={`m-0 min-w-0 ${className}`}>
+        <ul aria-label="Thread colours" className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[var(--muted-strong)] sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>
         <div className="flex gap-4">
-            <div aria-hidden="true" className="relative hidden w-28 shrink-0 text-[13px] leading-4 text-[var(--muted)] sm:block">
+            <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-[13px] leading-4 text-[var(--muted)] sm:block">
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
             </div>
             <div className="min-w-0 flex-1">
-                <div ref={frame} role="img" aria-label={clothSummary(woven)} className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
+                <div aria-hidden="true" className="relative h-7 text-[13px] text-[var(--muted)]">{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: `${(m.x / cloth.width) * 100}%`, width: `${(m.width / cloth.width) * 100}%` }}>{names[i].text}</span>)}</div>
+                <div ref={frame} className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
+                    <p id={about} className="sr-only">{clothSummary(woven)} Arrow keys move one record at a time, Page Up and Page Down one month.</p>
+                    <input type="range" min={1} max={last + 1} value={reading + 1} aria-label="Every payment and receipt, by date" aria-valuetext={spoken(woven.stitches[reading], woven.currency)} aria-describedby={about}
+                        onChange={e => show(Number(e.target.value) - 1)} onFocus={() => setAt(reading)} onBlur={() => setAt(null)} onKeyDown={key} className="peer pointer-events-none absolute inset-0 size-full opacity-0" />
+                    <span aria-hidden="true" className="pointer-events-none absolute -inset-1.5 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--brand)]" />
                     <svg {...picture} className="absolute inset-0"><path d={cloth.warp} stroke="var(--warp)" strokeWidth={cloth.pitch * 0.4} /></svg>
-                    <svg {...picture} className="weave-in absolute inset-0">
+                    <svg {...picture} className={`absolute inset-0 ${still ? '' : 'weave-in'}`}>
                         {cloth.strands.map(s => <path key={`${s.thread}${s.look}`} d={s.d} stroke={colour(s.thread)} strokeWidth={cloth.pitch * LOOK[s.look][0]} opacity={LOOK[s.look][1]} />)}
                     </svg>
-                    {at ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={outline(at)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
-                    {at && words ? <div className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]"
-                        style={{ left: Math.min(Math.max(at.x, 144), Math.max(144, width - 144)), ...(above ? { bottom: cloth.height - at.y + at.half + 12 } : { top: at.y + at.half + 12 }) }}>
+                    {hung.length ? <svg {...picture} className={`pointer-events-none absolute inset-0 z-[2] overflow-visible ${still ? '' : 'hang-in'}`}>
+                        {hung.map(t => <g key={t.id} stroke="var(--ink)" strokeWidth={1.6}><path d={t.string} stroke="var(--canvas)" strokeWidth={5} /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} /></g>)}
+                    </svg> : null}
+                    {mark ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={outline(mark)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
+                    {mark && words ? <div aria-hidden="true" className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]"
+                        style={{ left: Math.min(Math.max(mark.x, 144), Math.max(144, width - 144)), ...(above ? { bottom: cloth.height - mark.y + mark.half + 12 } : { top: mark.y + mark.half + 12 }) }}>
                         <p className="font-semibold text-[var(--ink)]">{words.payee}</p>
                         {words.sides.map((s, i) => <p key={i} className="tabular-nums">{s}</p>)}
-                        <p className="mt-1.5 flex items-start gap-2"><Stitch kind={at.stitch.kind} size={18} thread={at.stitch.thread} /><span><b className="text-[var(--ink)]">{words.kind}.</b> {words.detail}</span></p>
+                        <p className="mt-1.5 flex items-start gap-2"><Stitch kind={mark.stitch.kind} size={18} thread={mark.stitch.thread} /><span><b className="text-[var(--ink)]">{words.kind}.</b> {words.detail}</span></p>
                     </div> : null}
                 </div>
-                <div aria-hidden="true" className="relative mt-2 h-5 text-[13px] text-[var(--muted)]">{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: `${(m.x / cloth.width) * 100}%`, width: `${(m.width / cloth.width) * 100}%` }}>{names[i].text}</span>)}</div>
+                {hanging ? <div className="grid">
+                    {/* Each tag keeps its place by its margin, so the row is as tall as its tallest tag and nothing under it can be covered. */}
+                    {hung.length ? <ul aria-label="Needs you" className={`pointer-events-none z-[1] col-start-1 flex items-start ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
+                        {hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: t.width, marginLeft: t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0) }}>{hanging.tag(t.id)}</li>)}
+                    </ul> : null}
+                    <div className={`col-start-1 ${beside ? 'row-start-1' : ''}`} style={beside ? { width: LIST - 26 } : undefined}>{hanging.beside}</div>
+                </div> : null}
             </div>
         </div>
-        <figcaption className="mt-4 space-y-3 text-[13px] text-[var(--muted-strong)]">
-            <ul aria-label="Thread colours" className="flex flex-wrap gap-x-4 gap-y-1.5 sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>
+        {hanging ? null : <figcaption className="mt-4 text-[13px] text-[var(--muted-strong)]">
             <ul aria-label="What each stitch means" className="flex flex-wrap gap-x-5 gap-y-2">{STITCH_KINDS.filter(k => woven.counts[k]).map(k => <li key={k} className="flex items-center gap-2"><Stitch kind={k} />{KIND[k].title} <b className="tabular-nums text-[var(--ink)]">{woven.counts[k]}</b></li>)}</ul>
-        </figcaption>
+        </figcaption>}
     </figure>;
 }

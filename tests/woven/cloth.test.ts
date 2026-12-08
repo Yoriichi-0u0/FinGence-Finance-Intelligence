@@ -4,9 +4,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
-import { KIND, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { layOut, outline, stitchAt } from '../../lib/woven/layout';
-import { clothSummary, monthNames, stitchWords } from '../../lib/woven/words';
+import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
+import { hang, layOut, outline, stitchAt } from '../../lib/woven/layout';
+import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
 
@@ -58,12 +58,26 @@ describe('the cloth', () => {
 
     it('says what the picture shows, for anyone who cannot see it', () => {
         expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. Agrees: 608. Different dates: 7. Entry prepared: 17. Needs you: 1. On its way: 2.');
-        expect(html).toContain(`role="img" aria-label="${clothSummary(w)}"`);
+        expect(text).toContain(clothSummary(w));
     });
-    it('explains each kind of stitch it contains, with its count, and none it does not', () => {
-        for (const k of STITCH_KINDS) {
-            if (w.counts[k]) expect(text).toContain(`${KIND[k].title} ${w.counts[k]}`); else expect(text).not.toContain(KIND[k].title);
-        }
+    it('is one stop on the keyboard, not 635, and reads out the record it is on', () => {
+        // A real range control, so a phone's screen reader can move it too.
+        expect(html.match(/<input/g)).toHaveLength(1); expect(html).not.toMatch(/tabindex/i);
+        const control = html.match(/<input[^>]*>/)![0];
+        for (const part of ['type="range"', 'aria-label="Every payment and receipt, by date"', 'min="1"', 'max="635"', 'value="1"', `aria-valuetext="${spoken(w.stitches[0], 'MYR')}"`]) expect(control).toContain(part);
+        const described = /aria-describedby="([^"]+)"/.exec(control)![1];
+        expect(html).toContain(`id="${described}"`);
+        expect(text).toContain('Arrow keys move one record at a time, Page Up and Page Down one month.');
+    });
+    it('moves by month, and stays inside the year', () => {
+        const kilat = w.stitches.findIndex(s => s.id === 'bank:BANK-FY-0496'), month = (i: number) => dateOf(w.stitches[i]).slice(0, 7);
+        expect([monthAway(w, kilat, 1), monthAway(w, kilat, -1)].map(month)).toEqual(['2025-11', '2025-09']);
+        expect([monthAway(w, kilat, 1) - 1, monthAway(w, kilat, -1) - 1].map(month)).toEqual(['2025-10', '2025-08']);
+        expect([monthAway(w, 0, -1), monthAway(w, 9, -1), monthAway(w, 634, 1), monthAway(w, 630, 1)]).toEqual([0, 0, 634, 634]);
+    });
+    it('says a record as one sentence after another, the same facts the note shows', () => {
+        const kilat = w.stitches.find(s => s.id === 'bank:BANK-FY-0496')!;
+        expect(spoken(kilat, 'MYR')).toBe('Kilat Demo Trading. Bank: 21 October 2025, MYR\u00a0-7,450.00. Books: no record. Needs you. Nothing in your books says what it was for.');
     });
     it('names every thread colour it uses', () => {
         for (const g of w.groups) { expect(text).toContain(g.name); expect(html).toContain(`var(--thread-${g.thread + 1})`); }
@@ -71,7 +85,7 @@ describe('the cloth', () => {
     it('takes every colour from the theme, so dark mode and paper follow', () => {
         expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
     });
-    it('names the months under it, shorter when there is less room', () => {
+    it('names the months above it, shorter when there is less room', () => {
         expect(monthNames(w.months, 1200).map(m => m.text).slice(0, 3)).toEqual(['January', 'February', 'March']);
         expect(monthNames(w.months, 400).map(m => m.text).slice(0, 3)).toEqual(['Jan', 'Feb', 'Mar']);
         expect(monthNames(w.months, 343).map(m => m.text).slice(0, 3)).toEqual(['J', 'F', 'M']);
@@ -136,5 +150,53 @@ describe('what a stitch says when you point at it', () => {
     });
     it('lists both entries when the books hold a payment twice', () => {
         expect(stitchWords(make({ kind: 'drafted', bank: side('b', '2025-04-03', -100n), books: [side('l', '2025-04-03', -100n), side('m', '2025-04-04', -100n)] }), 'SGD').sides).toEqual(joined(['Bank: 3 April 2025, SGD -1.00', 'Books: 3 April 2025, SGD -1.00', 'Books: 4 April 2025, SGD -1.00']));
+    });
+});
+
+describe('what hangs from the cloth', () => {
+    let w: Woven;
+    beforeAll(async () => {
+        const files = ['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv'];
+        w = weave(await processDocuments(files.map(name => ({ name, bytes: new TextEncoder().encode(readFileSync(`public/demo/full-year/${name}`, 'utf8')), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const }))))!;
+    });
+    /** Records spread over the year, the first and last day included, so a tag has to make room at both edges. */
+    const some = (n: number) => Array.from({ length: n }, (_, i) => w.stitches[n === 1 ? 300 : Math.round((i * (w.stitches.length - 1)) / (n - 1))].id);
+
+    it('hangs nothing when nothing is open', () => { expect(hang(layOut(w, 900), [], 0)).toEqual([]); });
+    it.each([300, 343, 720, 980, 1200])('keeps every tag inside a cloth %i px wide, beside the list and apart from the next one', width => {
+        for (const n of [1, 2, 3, 24]) for (const from of width < 700 ? [0] : [0, 320]) {
+            const l = layOut(w, width), tags = hang(l, some(n), from);
+            expect(tags.length, `${n} open`).toBeGreaterThan(0); expect(tags.length).toBeLessThanOrEqual(Math.min(n, 3));
+            for (const t of tags) { expect(t.left).toBeGreaterThanOrEqual(from); expect(t.left + t.width).toBeLessThanOrEqual(width + 0.5); expect(t.width).toBeGreaterThanOrEqual(140); }
+            const across = [...tags].sort((a, b) => a.left - b.left);
+            for (let i = 1; i < across.length; i++) expect(across[i].left - across[i - 1].left - across[i - 1].width).toBeGreaterThanOrEqual(11.5);
+        }
+    });
+    it('ties each string to its own stitch and its own tag, and never crosses two', () => {
+        const l = layOut(w, 1200), tags = hang(l, some(3), 0);
+        for (const t of tags) {
+            const m = l.marks.find(x => x.stitch.id === t.id)!, [from, to] = [/^M([\d.-]+) ([\d.-]+)/.exec(t.string)!, /([\d.-]+) ([\d.-]+)$/.exec(t.string)!];
+            expect(Number(from[1])).toBeCloseTo(m.x, 0); expect(Number(from[2])).toBeCloseTo(m.y, 0);
+            expect(Number(to[1])).toBeCloseTo(t.left + t.width / 2, 0); expect(Number(to[2])).toBeGreaterThan(l.height);
+            expect(t.ring).toMatchObject({ x: expect.closeTo(m.x, 0), y: expect.closeTo(m.y, 0) }); expect(t.ring.r).toBeGreaterThan(m.wide);
+        }
+        const order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
+        expect(order(t => t.ring.x)).toEqual(order(t => t.left));
+    });
+    it('draws a tag for each, outside the picture so a keyboard reaches it, before the list of what is settled', () => {
+        const ids = ['bank:BANK-FY-0496'], html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids, tag: id => createElement('a', { href: '/reconciliation' }, `Open ${id}`), beside: createElement('p', null, 'Settled without you') } }));
+        expect(html.match(/<a /g)).toHaveLength(1);
+        expect(html.indexOf('Open bank:BANK-FY-0496')).toBeGreaterThan(html.indexOf('<input')); expect(html.indexOf('Settled without you')).toBeGreaterThan(html.indexOf('Open bank:BANK-FY-0496'));
+        // The list beside it names each kind with its count, so the cloth's own list would say it twice.
+        expect(html).not.toContain('What each stitch means');
+    });
+    it('still shows the list when nothing hangs', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, beside: createElement('p', null, 'Settled without you') } }));
+        expect(html).toContain('Settled without you'); expect(html).not.toContain('<circle');
+    });
+    it('keeps the most serious ones when there is no room for all', () => {
+        const ids = some(24);
+        expect(hang(layOut(w, 343), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 2).sort());
+        expect(hang(layOut(w, 1200), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 3).sort());
     });
 });

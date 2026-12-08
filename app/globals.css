@@ -401,8 +401,21 @@ details[open] > summary .disclosure-chevron {
     clip-path: inset(0 0 0 0);
   }
 }
+/* What is open comes to hang from it once the cloth is there. */
+.hang-in {
+  animation: hang-in 0.5s ease-out 1.35s both;
+}
+@keyframes hang-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .weave-in {
+  .weave-in,
+  .hang-in {
     animation: none;
   }
 }

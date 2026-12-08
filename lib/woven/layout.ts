@@ -121,3 +121,30 @@ export function outline(m: Mark, gap = 5): string {
     const points = [[Math.min(...xs) - m.wide - gap, m.y], ...(top.length ? top : [m.x]).map(x => [x, m.y - m.half - gap]), [Math.max(...xs) + m.wide + gap, m.y], ...(bottom.length ? bottom : [m.x]).map(x => [x, m.y + m.half + gap])];
     return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
 }
+
+/** Something open, hanging from its stitch: a ring around the stitch, a string, and where its tag goes under the cloth. */
+export type Hung = { id: string; left: number; width: number; ring: { x: number; y: number; r: number }; string: string };
+/** How far below the cloth a tag hangs, and how far below its top edge the string is tied. */
+export const DROP = 52, HOLE = 18;
+/** A tag's width with room to spare, the least it can be beside others on a wide cloth and on a phone, and the gap between two. */
+const TAG = 296, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
+
+/**
+ * Hang the first few of `ids` that fit to the right of `from`, each as near under its stitch as the others allow. The tags
+ * keep the order of their stitches, so no two strings have to cross.
+ */
+export function hang(l: Layout, ids: string[], from: number): Hung[] {
+    const room = l.width - from, least = room < 480 ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
+    const marks = ids.flatMap(id => l.marks.find(m => m.stitch.id === id) ?? []).slice(0, fit).sort((a, b) => a.x - b.x || a.y - b.y);
+    const width = Math.min(TAG, (room - TAG_GAP * (marks.length - 1)) / marks.length), step = width + TAG_GAP;
+    const left = marks.map(m => Math.max(from, m.x - width / 2));
+    for (let i = 1; i < left.length; i++) left[i] = Math.max(left[i], left[i - 1] + step);
+    for (let i = left.length - 1, limit = l.width - width; i >= 0; i--, limit -= step) left[i] = Math.min(left[i], limit);
+    return marks.map((m, i) => {
+        const x = left[i] + width / 2, y = l.height + DROP + HOLE, down = y - m.y;
+        return {
+            id: m.stitch.id, left: r1(left[i]), width: r1(width), ring: { x: r1(m.x), y: r1(m.y), r: r1(Math.max(m.wide, m.half, 6) + 4) },
+            string: `M${r1(m.x)} ${r1(m.y)}C${r1(m.x + 8)} ${r1(m.y + down * 0.4)} ${r1(x - 10)} ${r1(y - down * 0.35)} ${r1(x)} ${r1(y)}`,
+        };
+    });
+}

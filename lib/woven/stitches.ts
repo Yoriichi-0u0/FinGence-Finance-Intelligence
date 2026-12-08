@@ -116,3 +116,11 @@ export function weave(c: ProcessingContext | null): Woven | null {
 /** The day a stitch sits on: the bank's when the bank holds it, otherwise the books'. */
 export const dateOf = (s: Stitch) => (s.bank ?? s.books[0]).date;
 export const centsOf = (s: Stitch) => (s.bank ?? s.books[0]).cents;
+
+/** The first record of the next month that has one, or of the one before. Past either end it is the last or first record. */
+export function monthAway(w: Woven, from: number, by: 1 | -1): number {
+    const month = (i: number) => dateOf(w.stitches[i]).slice(0, 7), here = month(from);
+    if (by > 0) { const next = w.stitches.findIndex((_, i) => month(i) > here); return next < 0 ? w.stitches.length - 1 : next; }
+    const before = w.stitches.findLast(s => dateOf(s).slice(0, 7) < here);
+    return before ? w.stitches.findIndex((_, i) => month(i) === dateOf(before).slice(0, 7)) : 0;
+}

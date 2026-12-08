@@ -25,3 +25,8 @@ export function stitchWords(s: Stitch, currency: string): StitchWords {
     const detail = s.kind === 'loose' && s.books.length ? `${s.bank ? 'The two sides differ' : 'The bank does not show it'}, and no rule explains why.` : KIND[s.kind].detail;
     return { payee: s.payee, sides: [...side('Bank', s.bank ? [s.bank] : []), ...side('Books', s.books)], kind: KIND[s.kind].title, detail };
 }
+/** The same facts as one run of sentences, for a screen reader. */
+export function spoken(s: Stitch, currency: string): string {
+    const w = stitchWords(s, currency);
+    return `${[w.payee, ...w.sides, w.kind].join('. ')}. ${w.detail}`;
+}
