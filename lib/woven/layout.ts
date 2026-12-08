@@ -7,7 +7,9 @@
  */
 import { centsOf, dateOf, KIND, type Half, type Stitch, type Woven } from './stitches';
 
-export type Mark = { stitch: Stitch; x: number; y: number; half: number; wide: number };
+/** A drawn half: -1 is the bank's, above the row's middle, and 1 the books', below it. */
+export type HalfMark = { side: -1 | 1; x: number; look: Exclude<Half, 'none'> };
+export type Mark = { stitch: Stitch; x: number; y: number; half: number; wide: number; halves: HalfMark[] };
 /** Threads of one colour and strength, as one SVG path. */
 export type Strand = { thread: number; look: 'strong' | 'soft' | 'draft' | 'faint'; d: string };
 export type Layout = {
@@ -70,25 +72,28 @@ export function layOut(w: Woven, width: number): Layout {
         months.push({ month: new Date(start * 86400000).toISOString().slice(0, 7), x: r1(at(start - from)), width: r1(((end - start) / days) * inner) });
     }
 
-    const marks = w.stitches.map((s): Mark => { const half = halfOf(s); return { stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half, wide: wideOf(s) }; });
+    const halvesOf = (s: Stitch): HalfMark[] => {
+        const { top, bottom } = KIND[s.kind], out: HalfMark[] = [];
+        if (s.bank && top !== 'none') out.push({ side: -1, x: x(s.bank.date), look: top });
+        // A prepared entry is not in the books yet, so it sits under the bank record it answers.
+        if (bottom === 'draft') out.push({ side: 1, x: x(dateOf(s)), look: 'draft' });
+        else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' ? 'faint' : 'whole' });
+        return out;
+    };
+    const marks = w.stitches.map((s): Mark => ({ stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half: halfOf(s), wide: wideOf(s), halves: halvesOf(s) }));
     const paths = new Map<string, string[]>();
     const draw = (thread: number, look: Strand['look'], d: string) => { const key = `${thread}:${look}`; if (!paths.has(key)) paths.set(key, []); paths.get(key)!.push(d); };
     // Large stitches first, so a small one that shares its place stays visible on top.
     [...marks].sort((a, b) => b.half - a.half || a.stitch.id.localeCompare(b.stitch.id)).forEach((m, n) => {
-        const { stitch: s, half, wide } = m, random = grain(n * 7919 + 11), kind = KIND[s.kind];
-        const halfStitch = (direction: -1 | 1, cx: number, look: Half) => {
-            if (look === 'none') return;
+        const { stitch: s, half, wide } = m, random = grain(n * 7919 + 11);
+        for (const { side, x: cx, look } of m.halves) {
             let line = 0;
             for (let o = PITCH / 2; o < half; o += PITCH, line++) {
-                const w1 = wide * (1 - o / half) + 0.8 + (look === 'whole' ? random() * 1.5 : 0), yy = r1((Math.floor((m.y + direction * o) / PITCH) + 0.5) * PITCH);
+                const w1 = wide * (1 - o / half) + 0.8 + (look === 'whole' ? random() * 1.5 : 0), yy = r1((Math.floor((m.y + side * o) / PITCH) + 0.5) * PITCH);
                 if (look === 'draft' && line % 2) continue;
                 draw(s.thread, look === 'whole' ? (random() < 0.5 ? 'strong' : 'soft') : look, `M${r1(cx - w1)} ${yy}H${r1(cx + w1)}`);
             }
-        };
-        if (s.bank) halfStitch(-1, x(s.bank.date), kind.top);
-        if (s.kind === 'apart') { for (const b of s.books) halfStitch(1, x(b.date), 'faint'); return; }
-        if (kind.bottom === 'draft') halfStitch(1, m.x, 'draft');
-        else for (const b of s.books) halfStitch(1, x(b.date), 'whole');
+        }
     });
     const loose = grain(5);
     let warp = '';
@@ -96,12 +101,22 @@ export function layOut(w: Woven, width: number): Layout {
     return { width, height, pitch: PITCH, marks, strands: [...paths].map(([key, d]) => ({ thread: Number(key.split(':')[0]), look: key.split(':')[1] as Strand['look'], d: d.join('') })), warp, groups, months };
 }
 
-/** The stitch under a point, with a little reach around the small ones. */
+/**
+ * The stitch under a point, with a little reach around the small ones. Each half is measured where it is drawn, and its
+ * empty side counts double, so a place belongs to the record that is there.
+ */
 export function stitchAt(l: Layout, px: number, py: number): Mark | null {
     let best: Mark | null = null, nearest = 1.7;
-    for (const m of l.marks) {
-        const distance = Math.abs(px - m.x) / Math.max(m.wide, 5) + Math.abs(py - m.y) / Math.max(m.half, 6);
+    for (const m of l.marks) for (const h of m.halves) {
+        const down = (py - m.y) * h.side, distance = Math.abs(px - h.x) / Math.max(m.wide, 5) + (down < 0 ? -2 * down : down) / Math.max(m.half, 6);
         if (distance < nearest) { nearest = distance; best = m; }
     }
     return best;
+}
+
+/** A line around every half of a stitch, as an SVG path. */
+export function outline(m: Mark, gap = 5): string {
+    const xs = m.halves.map(h => h.x), top = m.halves.filter(h => h.side === -1).map(h => h.x), bottom = m.halves.filter(h => h.side === 1).map(h => h.x).sort((a, b) => b - a);
+    const points = [[Math.min(...xs) - m.wide - gap, m.y], ...(top.length ? top : [m.x]).map(x => [x, m.y - m.half - gap]), [Math.max(...xs) + m.wide + gap, m.y], ...(bottom.length ? bottom : [m.x]).map(x => [x, m.y + m.half + gap])];
+    return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
 }

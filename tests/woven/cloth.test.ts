@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { KIND, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { layOut } from '../../lib/woven/layout';
+import { layOut, outline, stitchAt } from '../../lib/woven/layout';
 import { clothSummary, monthNames, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -83,6 +83,37 @@ describe('the cloth', () => {
         const l = layOut(uneven, 600), y = l.groups.map(g => g.y);
         for (let i = 1; i < y.length; i++) expect(y[i] - y[i - 1]).toBeGreaterThanOrEqual(18);
         expect(y.at(-1)! + 8).toBeLessThanOrEqual(l.height);
+    });
+});
+
+describe('pointing at a stitch', () => {
+    const side = (id: string, date: string) => ({ id, date, cents: -500000n });
+    const stitch = (id: string, kind: StitchKind, bank: string, books: string[]): Record_ => ({ id, kind, bank: side(`${id}-bank`, bank), books: books.map((d, i) => side(`${id}-books${i}`, d)), payee: 'Payee', what: id, thread: 0 });
+    const cloth = (...stitches: Record_[]) => layOut({ stitches, groups: [{ name: 'Payee', thread: 0, payees: ['Payee'] }], counts: { agrees: 0, dates: 0, drafted: 0, loose: 0, waiting: 0, apart: 0 }, months: ['2026-01', '2026-02'], currency: 'MYR' }, 960);
+    /** Where the threads above or below the row's middle are drawn: the middle of the part the eye sees. */
+    const seen = (l: ReturnType<typeof cloth>, y: number, below: boolean) => { const t = l.strands.flatMap(s => [...s.d.matchAll(/M([\d.-]+) ([\d.-]+)H([\d.-]+)/g)]).map(m => ({ x: (Number(m[1]) + Number(m[3])) / 2, y: Number(m[2]) })).filter(p => below ? p.y > y + 2 : p.y < y - 2); return { x: t.reduce((a, p) => a + p.x, 0) / t.length, y: t.reduce((a, p) => a + p.y, 0) / t.length }; };
+
+    it('finds it from either half, when the bank and the books have different dates', () => {
+        const l = cloth(stitch('late', 'dates', '2026-02-07', ['2026-01-31'])), y = l.marks[0].y, top = seen(l, y, false), bottom = seen(l, y, true);
+        expect(top.x - bottom.x).toBeGreaterThan(80);
+        expect(stitchAt(l, top.x, top.y)?.stitch.id).toBe('late');
+        expect(stitchAt(l, bottom.x, bottom.y)?.stitch.id).toBe('late');
+    });
+    it('finds both entries when the books hold a payment twice', () => {
+        const l = cloth(stitch('twice', 'dates', '2026-02-07', ['2026-01-10', '2026-01-31'])), m = l.marks[0];
+        for (const x of m.halves.filter(h => h.side === 1).map(h => h.x)) expect(stitchAt(l, x, m.y + m.half / 2)?.stitch.id).toBe('twice');
+        expect(m.halves).toHaveLength(3);
+    });
+    it('gives a place to the record drawn there, not to one whose other half is nearby', () => {
+        const l = cloth(stitch('late', 'dates', '2026-02-07', ['2026-01-31']), stitch('whole', 'agrees', '2026-01-31', ['2026-01-31'])), m = l.marks[1];
+        expect(stitchAt(l, m.x, m.y - m.half / 2)?.stitch.id).toBe('whole');
+    });
+    it('finds nothing in the empty cloth', () => {
+        expect(stitchAt(cloth(stitch('late', 'dates', '2026-02-07', ['2026-01-31'])), 60, 10)).toBeNull();
+    });
+    it('rings both halves, so the ring is where you point', () => {
+        const l = cloth(stitch('late', 'dates', '2026-02-07', ['2026-01-31'])), m = l.marks[0], xs = [...outline(m).matchAll(/[ML]([\d.-]+) /g)].map(p => Number(p[1]));
+        for (const h of m.halves) { expect(Math.min(...xs)).toBeLessThan(h.x - m.wide); expect(Math.max(...xs)).toBeGreaterThan(h.x + m.wide); }
     });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { layOut, stitchAt, type Mark, type Strand } from '@/lib/woven/layout';
+import { layOut, outline, stitchAt, type Mark, type Strand } from '@/lib/woven/layout';
 import { KIND, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
 import { clothSummary, monthNames, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
@@ -46,7 +46,7 @@ export function Cloth({ woven, className = '' }: { woven: Woven; className?: str
                     <svg {...picture} className="weave-in absolute inset-0">
                         {cloth.strands.map(s => <path key={`${s.thread}${s.look}`} d={s.d} stroke={colour(s.thread)} strokeWidth={cloth.pitch * LOOK[s.look][0]} opacity={LOOK[s.look][1]} />)}
                     </svg>
-                    {at ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={`M${at.x - at.wide - 5} ${at.y}L${at.x} ${at.y - at.half - 5}L${at.x + at.wide + 5} ${at.y}L${at.x} ${at.y + at.half + 5}Z`} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
+                    {at ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={outline(at)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
                     {at && words ? <div className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]"
                         style={{ left: Math.min(Math.max(at.x, 144), Math.max(144, width - 144)), ...(above ? { bottom: cloth.height - at.y + at.half + 12 } : { top: at.y + at.half + 12 }) }}>
                         <p className="font-semibold text-[var(--ink)]">{words.payee}</p>
