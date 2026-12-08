@@ -19,13 +19,14 @@
   --border: #d9def2;
   --border-strong: #aab2da;
 
-  /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. */
-  --thread-1: #0a93c8;
+  /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
+     two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
+  --thread-1: #0a96cc;
   --thread-2: #2b34c4;
-  --thread-3: #e0559b;
-  --thread-4: #c94a0a;
-  --thread-5: #7c2fd0;
-  --thread-6: #a87400;
+  --thread-3: #ed3f9d;
+  --thread-4: #c73b08;
+  --thread-5: #9022f5;
+  --thread-6: #bd8605;
   --warp: rgb(43 52 196 / 0.15);
   /* Fin's own two blues. */
   --fin: #2f6df6;
@@ -121,12 +122,12 @@
     --muted-strong: #c5cbea;
     --border: #2a3470;
     --border-strong: #43509c;
-    --thread-1: #2fa9e6;
-    --thread-2: #5a62ea;
-    --thread-3: #e565b5;
-    --thread-4: #ea7030;
-    --thread-5: #9a5cf0;
-    --thread-6: #b98f14;
+    --thread-1: #2ba5e2;
+    --thread-2: #5759fd;
+    --thread-3: #e666b6;
+    --thread-4: #d54f08;
+    --thread-5: #ae2dc7;
+    --thread-6: #c29721;
     --warp: rgb(170 184 255 / 0.17);
     --fin: #3d7bff;
     --fin-edge: #4568dc;
@@ -177,12 +178,12 @@
     --muted-strong: #c5cbea;
     --border: #2a3470;
     --border-strong: #43509c;
-    --thread-1: #2fa9e6;
-    --thread-2: #5a62ea;
-    --thread-3: #e565b5;
-    --thread-4: #ea7030;
-    --thread-5: #9a5cf0;
-    --thread-6: #b98f14;
+    --thread-1: #2ba5e2;
+    --thread-2: #5759fd;
+    --thread-3: #e666b6;
+    --thread-4: #d54f08;
+    --thread-5: #ae2dc7;
+    --thread-6: #c29721;
     --warp: rgb(170 184 255 / 0.17);
     --fin: #3d7bff;
     --fin-edge: #4568dc;

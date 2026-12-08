@@ -39,6 +39,23 @@ const luminance = (hex: string) => {
 };
 const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+/**
+ * How far apart two colours look: distance in OKLab, times 100. With `vision`, as someone with that colour blindness sees
+ * them (Machado, Oliveira and Fernandes 2009, full severity).
+ */
+const SEEN = {
+    everyone: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    'red-blind people': [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    'green-blind people': [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+};
+const oklab = (hex: string, vision: keyof typeof SEEN) => {
+    const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const [r, g, b] = SEEN[vision].map(row => Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2])));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const apart = (a: string, b: string, vision: keyof typeof SEEN) => { const [x, y] = [oklab(a, vision), oklab(b, vision)]; return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+
 const PAPER = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'];
 /** Text and what it is written on. WCAG AA: 4.5 to 1. */
 const TEXT: [string, string[]][] = [
@@ -58,6 +75,11 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
     it('has six thread colours that stand out on the page and on a card', () => {
         for (const thread of THREADS) for (const ground of ['--canvas', '--surface']) expect(contrast(value(theme, thread), value(theme, ground)), `${thread} on ${ground}`).toBeGreaterThanOrEqual(3);
         expect(new Set(THREADS.map(t => value(theme, t))).size).toBe(6);
+    });
+    // In the cloth any two threads can touch, so every pair counts, not only neighbours in the list.
+    it.each([['everyone', 15], ['red-blind people', 8], ['green-blind people', 8]] as const)('has six threads that %s can tell apart', (vision, least) => {
+        const close = THREADS.flatMap((a, i) => THREADS.slice(i + 1).map(b => ({ pair: `${a} and ${b}`, apart: apart(value(theme, a), value(theme, b), vision) }))).filter(x => x.apart < least);
+        expect(close).toEqual([]);
     });
     it('draws money in and money out in two of the thread colours', () => {
         const threads = THREADS.map(t => value(theme, t));
