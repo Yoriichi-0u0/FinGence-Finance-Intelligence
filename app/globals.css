@@ -27,6 +27,9 @@
   --thread-5: #7c2fd0;
   --thread-6: #a87400;
   --warp: rgb(43 52 196 / 0.15);
+  /* Fin's own two blues. */
+  --fin: #2f6df6;
+  --fin-edge: #1e40af;
 
   /*
    * Levels of loudness, kept from Signal ledger until each page is replaced.
@@ -125,6 +128,8 @@
     --thread-5: #9a5cf0;
     --thread-6: #b98f14;
     --warp: rgb(170 184 255 / 0.17);
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
     --attention: #b3203f;
     --caution: #9a4f06;
     --band: #1b2357;
@@ -179,6 +184,8 @@
     --thread-5: #9a5cf0;
     --thread-6: #b98f14;
     --warp: rgb(170 184 255 / 0.17);
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
     --attention: #b3203f;
     --caution: #9a4f06;
     --band: #1b2357;
@@ -523,25 +530,46 @@ details[open] > summary .disclosure-chevron {
   letter-spacing: -0.01em;
 }
 
-/* Fin, the assistant's mascot: a blink now and then, a bob while thinking, a wave and a twinkle. */
-.fin-mascot .fin-eyes { transform-box: fill-box; transform-origin: center; animation: fin-blink 5s infinite; }
-.fin-mascot .fin-wave { transform-box: fill-box; transform-origin: 0% 30%; animation: fin-wave 2.8s ease-in-out infinite; }
-.fin-mascot .fin-sparkle { transform-box: fill-box; transform-origin: center; animation: fin-twinkle 2.4s ease-in-out infinite; }
-.fin-thinking .fin-bob { animation: fin-bob 1.1s ease-in-out infinite; }
-@keyframes fin-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes fin-wave { 0%, 60%, 100% { transform: rotate(0deg); } 70% { transform: rotate(-22deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-14deg); } }
-@keyframes fin-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
-@keyframes fin-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-/* Pleased hops once (under a second, never looping); found shows a gently pulsing "!"; paused is dimmed and still. */
-.fin-hop .fin-bob { animation: fin-hop 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 1; }
-@keyframes fin-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-5px); } 65% { transform: translateY(0); } 80% { transform: translateY(-1.5px); } }
-.fin-mascot .fin-alert { transform-box: fill-box; transform-origin: center; animation: fin-alert 2s ease-in-out infinite; }
-@keyframes fin-alert { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.fin-paused { filter: saturate(0.35); opacity: 0.75; }
-.fin-paused .fin-wave { animation: none; }
+/*
+ * Fin, the assistant's mascot, moves the way blocks do: from one drawing to the next, never sliding between them.
+ * Each movement is a pair (-1 and -2) that takes turns; while still, only the first of a pair is shown.
+ */
+.fin-mascot .fin-eyes-2,
+.fin-mascot .fin-wave-2,
+.fin-mascot .fin-arm-2 { opacity: 0; }
+.fin-mascot .fin-body { animation: fin-breathe 2.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-1 { animation: fin-blink-1 4.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-2 { animation: fin-blink-2 4.8s steps(1) infinite; }
+.fin-mascot .fin-wave-1 { animation: fin-wave-1 6s steps(1) infinite; }
+.fin-mascot .fin-wave-2 { animation: fin-wave-2 6s steps(1) infinite; }
+.fin-mascot .fin-arm-1 { animation: fin-turn-1 0.6s steps(1) infinite; }
+.fin-mascot .fin-arm-2 { animation: fin-turn-2 0.6s steps(1) infinite; }
+.fin-mascot .fin-dot { animation: fin-dot 1.2s steps(1) infinite; }
+.fin-mascot .fin-dot + .fin-dot { animation-delay: 0.2s; }
+.fin-mascot .fin-dot + .fin-dot + .fin-dot { animation-delay: 0.4s; }
+.fin-mascot .fin-alert, .fin-mascot .fin-sleep { animation: fin-nod 2s steps(1) infinite; }
+.fin-mascot .fin-sparkle { animation: fin-twinkle 2.4s steps(1) infinite; }
+@keyframes fin-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(0.5px); } }
+@keyframes fin-blink-1 { 0%, 100% { opacity: 1; } 95% { opacity: 0; } 98% { opacity: 1; } }
+@keyframes fin-blink-2 { 0%, 100% { opacity: 0; } 95% { opacity: 1; } 98% { opacity: 0; } }
+@keyframes fin-wave-1 { 0%, 100% { opacity: 1; } 80% { opacity: 0; } 85% { opacity: 1; } 90% { opacity: 0; } 95% { opacity: 1; } }
+@keyframes fin-wave-2 { 0%, 100% { opacity: 0; } 80% { opacity: 1; } 85% { opacity: 0; } 90% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes fin-turn-1 { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fin-turn-2 { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes fin-dot { 0% { opacity: 1; } 40%, 100% { opacity: 0.3; } }
+@keyframes fin-nod { 0%, 100% { transform: none; } 50% { transform: translateY(-1px); } }
+@keyframes fin-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* The phone's tab face: a block is 3 pixels on a 2x screen, and this makes it 5 on a 3x one, where it would be 4 and a half. */
+@media (min-resolution: 2.5dppx) {
+  .fin-small { scale: 1.1111; }
+}
+/* Pleased hops once, under a second and never looping; paused loses most of its colour. */
+.fin-hop .fin-jump { animation: fin-hop 0.8s steps(1) 1; }
+@keyframes fin-hop { 0%, 100% { transform: none; } 12% { transform: translateY(-2px); } 25% { transform: translateY(-3px); } 50% { transform: translateY(-4px); } 65% { transform: translateY(-3px); } 78% { transform: translateY(-1px); } 90% { transform: none; } }
+.fin-paused { --fin: #7d9be0; --fin-edge: #5872b8; }
 @media (prefers-reduced-motion: reduce) {
-  .fin-mascot .fin-eyes, .fin-mascot .fin-wave, .fin-mascot .fin-sparkle, .fin-mascot .fin-alert, .fin-thinking .fin-bob, .fin-hop .fin-bob { animation: none; }
+  .fin-mascot * { animation: none !important; }
 }
 /* The person's own motion setting for the assistant ("Off"), whatever the device prefers. */
-[data-assistant-motion="off"] .fin-mascot *, [data-assistant-motion="off"] .fin-mascot .fin-bob,
+[data-assistant-motion="off"] .fin-mascot *,
 [data-assistant-motion="off"] .wait-halo, [data-assistant-motion="off"] .wait-dots > span, [data-assistant-motion="off"] .skeleton::after { animation: none !important; }
