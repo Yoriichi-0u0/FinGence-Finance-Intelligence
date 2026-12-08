@@ -9,8 +9,8 @@ import { Stitch } from './stitch';
 const colour = (thread: number) => `var(--thread-${thread + 1})`;
 /** Share of the thread spacing a thread fills, and how solid it is. */
 const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft: [0.76, 0.86], draft: [0.5, 0.8], faint: [0.76, 0.35] };
-/** The narrowest cloth with its list beside the tags, and the room that list takes. */
-const BESIDE = 700, LIST = 338;
+/** The narrowest cloth with its list beside the tags, the room that list takes, and the room Ask Fin takes as it floats over the right edge. */
+const BESIDE = 700, LIST = 338, ASK = 134;
 
 /** What hangs under the cloth: the open stitches in order of importance, the tag for each, a line for those that do not fit, and what stands beside them. */
 export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; beside: ReactNode };
@@ -46,7 +46,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
     };
     const mark = at === null ? null : cloth.marks[at] ?? null, words = mark && stitchWords(mark.stitch, woven.currency), above = mark ? mark.y - mark.half > 132 : false;
-    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
+    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0, ASK) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
     return <figure className={`m-0 min-w-0 ${className}`}>

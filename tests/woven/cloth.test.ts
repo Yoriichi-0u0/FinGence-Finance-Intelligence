@@ -172,6 +172,14 @@ describe('what hangs from the cloth', () => {
             for (let i = 1; i < across.length; i++) expect(across[i].left - across[i - 1].left - across[i - 1].width).toBeGreaterThanOrEqual(11.5);
         }
     });
+    it.each([600, 740, 980, 1200])('keeps clear of the right edge of a cloth %i px wide, where Ask Fin floats', width => {
+        const l = layOut(w, width), from = width < 700 ? 0 : 338, last = [w.stitches.at(-1)!.id], [near] = hang(l, last, from), [clear] = hang(l, last, from, 134);
+        expect(near.left + near.width).toBe(width); expect(clear.left + clear.width).toBe(width - 134); expect(clear.width).toBeGreaterThanOrEqual(220);
+    });
+    it('covers the edge rather than drop a tag or make one too narrow to read', () => {
+        for (const [width, n] of [[343, 1], [343, 24], [740, 2]]) expect(hang(layOut(w, width), some(n), 0, 134).length).toBe(hang(layOut(w, width), some(n), 0).length);
+        expect(hang(layOut(w, 343), some(1), 0, 134)).toEqual(hang(layOut(w, 343), some(1), 0)); expect(hang(layOut(w, 343), some(24), 0, 134)).toEqual(hang(layOut(w, 343), some(24), 0));
+    });
     it('ties each string to its own stitch and its own tag, and never crosses two', () => {
         const l = layOut(w, 1200), tags = hang(l, some(3), 0);
         for (const t of tags) {

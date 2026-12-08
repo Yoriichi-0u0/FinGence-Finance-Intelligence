@@ -131,15 +131,17 @@ const TAG = 296, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
 
 /**
  * Hang the first few of `ids` that fit to the right of `from`, each as near under its stitch as the others allow. The tags
- * keep the order of their stitches, so no two strings have to cross.
+ * keep the order of their stitches, so no two strings have to cross. `clear` is room to leave free at the right, unless a tag
+ * would be too narrow to read without it.
  */
-export function hang(l: Layout, ids: string[], from: number): Hung[] {
+export function hang(l: Layout, ids: string[], from: number, clear = 0): Hung[] {
     const room = l.width - from, least = room < 480 ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
     const marks = ids.flatMap(id => l.marks.find(m => m.stitch.id === id) ?? []).slice(0, fit).sort((a, b) => a.x - b.x || a.y - b.y);
-    const width = Math.min(TAG, (room - TAG_GAP * (marks.length - 1)) / marks.length), step = width + TAG_GAP;
+    const share = (wide: number) => (wide - TAG_GAP * (marks.length - 1)) / marks.length, end = share(room - clear) >= LEAST ? l.width - clear : l.width;
+    const width = Math.min(TAG, share(end - from)), step = width + TAG_GAP;
     const left = marks.map(m => Math.max(from, m.x - width / 2));
     for (let i = 1; i < left.length; i++) left[i] = Math.max(left[i], left[i - 1] + step);
-    for (let i = left.length - 1, limit = l.width - width; i >= 0; i--, limit -= step) left[i] = Math.min(left[i], limit);
+    for (let i = left.length - 1, limit = end - width; i >= 0; i--, limit -= step) left[i] = Math.min(left[i], limit);
     return marks.map((m, i) => {
         const x = left[i] + width / 2, y = l.height + DROP + HOLE, down = y - m.y;
         return {
