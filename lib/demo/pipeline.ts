@@ -10,7 +10,7 @@ import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomal
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { forecastBusiness, FORECAST_VERSION, type BusinessForecast } from '../poc-forecast/forecast';
-import { classifyCash, ledgerCategories, type CashClassification } from '../cash-classification/classify';
+import { classifyCash, booksEntries, ledgerCategories, type CashClassification } from '../cash-classification/classify';
 import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cash-forecast/plan';
 import type { LayoutInterpreter } from '../interpretation/contracts';
 import type { Extractor } from '../interpretation/extract';
@@ -266,7 +266,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer);
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
     // Money the books do not show is named where the books or the bank's own wording prove what it was for.
-    outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
+    outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
     for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
     const ar = outputs.anomalyResolution;
     await emit('ANALYZE', 'AUTO_ACCEPTED', `Exact cent arithmetic; ${DETECTOR_VERSION}; ${ar.version}`, `Net signed bank movement ${scope.currency} ${outputs.totals.net}; ${outputs.anomalies.length} anomaly candidate${outputs.anomalies.length === 1 ? '' : 's'}: ${ar.corroborated} confirmed by the books, ${ar.flagged} flagged.`, [

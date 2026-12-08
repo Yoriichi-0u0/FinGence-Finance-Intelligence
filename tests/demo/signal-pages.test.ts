@@ -85,6 +85,6 @@ describe('Signal ledger on the results pages', () => {
         expect(page).toContain('Needs you 0');
         expect(page).toContain('Nothing needs your attention');
         expect(page).not.toContain('nothing says what');
-        expect(page).toContain('under Sales receipts, where your books put GrabFood Marketplace Payout 8 of 8 times');
+        expect(page).toContain('under Sales receipts, like all 8 receipts from GrabFood Marketplace Payout that match your books');
     });
 });

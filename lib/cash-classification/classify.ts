@@ -71,6 +71,13 @@ export function ledgerCategories(raw: Record<string, string>[]): Map<string, str
     return map;
 }
 
+/** Every entry of the cash ledger that states a payee and an account, matched to the bank or not. */
+export type BooksEntry = { id: string; payee: string; signedCents: bigint; account: string };
+export function booksEntries(raw: Record<string, string>[]): BooksEntry[] {
+    const accounts = ledgerCategories(raw);
+    return raw.flatMap(r => { const id = r.LedgerEntryID?.trim(), payee = (r.Counterparty ?? '').trim(), account = accounts.get(id); return account && payee ? [{ id, payee, signedCents: toCents(r.SignedCashMovementMYR.trim()), account }] : []; });
+}
+
 /**
  * Bank record → the ledger entries the reconciliation settled it against: a matcher match, a match recorded days apart,
  * a cleared timing item, or an exception naming the bank record and its ledger entries (same amount and date, a repeat

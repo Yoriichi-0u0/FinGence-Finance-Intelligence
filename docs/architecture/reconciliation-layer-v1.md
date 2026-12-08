@@ -73,7 +73,7 @@ For a duplicate, the copy kept is the one with the posting date closest to the b
 
 After the anomaly screening and the cash classification, the pipeline replaces a "to be identified" account when something proves what the money was for:
 
-- **The books:** they record the same payee, for money in the same direction, at least twice and always under one account. An entry counts once, even when the bank shows its payment twice. A record without a stated payee has no such history ("Not stated in source" is not a payee).
+- **The books:** at least two entries matched to the bank record the same payee, for money in the same direction, and every entry the books hold for that payee is under one account. An entry counts once, even when the bank shows its payment twice; an entry the bank has not shown yet can object but is not evidence. A record without a stated payee has no such history ("Not stated in source" is not a payee).
 - **The bank's own wording:** the bank describes a receipt as interest, with or without a payee. This comes first, because it is about that record.
 
 It never names a record that is flagged as unusual, and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
