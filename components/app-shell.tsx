@@ -133,7 +133,7 @@ function NavGroup({ label, items, pathname, onNavigate, rail = false }: { label:
                   aria-hidden="true"
                   size={18}
                   strokeWidth={active ? 2.2 : 1.8}
-                  className={active ? "text-[#93bdff]" : "text-[var(--rail-muted)] group-hover:text-white"}
+                  className={active ? "text-[var(--rail-mark)]" : "text-[var(--rail-muted)] group-hover:text-white"}
                 />
                 {rail ? null : labelOf(item)}
                 {badge ? rail
@@ -159,12 +159,7 @@ function Sidebar({ onNavigate, rail = false, onToggle, localFinancialConsumers =
   const technical = [...(localAdministration ? [administration] : []), ...(managementConsole ? [management] : [])];
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-[var(--rail)] text-white">
-      {/* The glow is clipped on its own, so the account menu can open beside a collapsed rail. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-24 -top-24 size-64 rounded-full bg-[#2563eb]/25 blur-3xl" />
-        <div className="absolute -bottom-28 -right-20 size-64 rounded-full bg-[#22d3ee]/10 blur-3xl" />
-      </div>
+    <div className="on-rail relative flex h-full min-h-0 flex-col bg-[var(--rail)] text-white">
       <div className={`@container relative flex min-w-0 items-center gap-2 pb-6 pt-6 ${rail ? "flex-col px-2" : "justify-between pl-5 pr-3"}`}>
         <Brand rail={rail} />
         {onToggle ? (
@@ -187,7 +182,7 @@ function Sidebar({ onNavigate, rail = false, onToggle, localFinancialConsumers =
         <AccountMenu compact={rail} />
         {rail ? null : session.enabled && session.session ? null : session.enabled && !session.loading ? (
           <Link href="/sign-in" onClick={onNavigate} className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.07]">
-            <LogIn aria-hidden="true" size={18} className="shrink-0 text-[#93bdff]" />
+            <LogIn aria-hidden="true" size={18} className="shrink-0 text-[var(--rail-mark)]" />
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold">Sign in</span>
               <span className="block truncate text-xs text-[var(--rail-muted)]">SAIC users only</span>
@@ -288,7 +283,7 @@ export function AppShell({ children, localFinancialConsumers = false, localAdmin
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-3 border-b border-white/5 bg-[var(--rail)] pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white lg:hidden print:hidden">
+        <header className="on-rail sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-3 border-b border-white/5 bg-[var(--rail)] pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white lg:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"

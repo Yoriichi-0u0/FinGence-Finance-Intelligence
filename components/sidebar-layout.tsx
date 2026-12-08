@@ -91,7 +91,7 @@ export function ResizeHandle({ width, onWidth }: { width: number; onWidth: (w: n
         onWidth(clampWidth(next));
       }}
     >
-      <span aria-hidden="true" className="mx-auto block h-full w-[2px] bg-transparent transition-colors group-hover:bg-[#3b82f6]/70 group-focus-visible:bg-[#3b82f6]" />
+      <span aria-hidden="true" className="mx-auto block h-full w-[2px] bg-transparent transition-colors group-hover:bg-[var(--rail-mark)]/70 group-focus-visible:bg-[var(--rail-mark)]" />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Geologica } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
 import {m3LocalEnabled} from "@/lib/server/financial-m3/runtime";
@@ -11,11 +11,12 @@ import {workspaceEnabled} from "@/lib/server/workspace/store";
 import {budgetStore} from "@/lib/server/ai/budget";
 import {managementEnabled, processingStore} from "@/lib/server/processing/store";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const geologica = Geologica({
+  variable: "--font-geologica",
   subsets: ["latin"],
 });
 
+// Only for record IDs and fingerprints, where every character counts.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -24,8 +25,8 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = {
   // The phone top bar is the dark rail in both themes, so the status bar matches it.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#081124" },
-    { media: "(prefers-color-scheme: dark)", color: "#050a17" },
+    { media: "(prefers-color-scheme: light)", color: "#0d1233" },
+    { media: "(prefers-color-scheme: dark)", color: "#070b24" },
   ],
   // Lets the bars reach the screen edges; safe-area insets keep their contents clear.
   viewportFit: "cover",
@@ -45,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geologica.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

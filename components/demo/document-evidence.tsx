@@ -236,7 +236,7 @@ export function DocumentEvidenceEntry({ context, inputs, defaultOpen = false }: 
     if (!context.documents.some(d => d.reading)) return null;
     return open ? <DocumentEvidence context={context} inputs={inputs} />
         : <button type="button" onClick={() => setOpen(true)} className="group flex w-full items-center gap-4 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-left transition-colors hover:border-[var(--brand)] sm:p-5">
-            <span className="brand-gradient grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-[0_8px_20px_-8px_rgb(79_70_229/0.7)]"><FileSearch aria-hidden="true" size={20} /></span>
+            <span className="brand-gradient grid size-11 shrink-0 place-items-center rounded-xl text-white"><FileSearch aria-hidden="true" size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block font-semibold text-[var(--ink)]">Compare each document with what FinGence read</span><span className="block text-sm text-[var(--muted-strong)]">See every page as supplied next to the verified records, with each value it read highlighted.</span></span>
             <ArrowRight aria-hidden="true" size={18} className="shrink-0 text-[var(--brand)] transition-transform group-hover:translate-x-0.5" />
         </button>;
