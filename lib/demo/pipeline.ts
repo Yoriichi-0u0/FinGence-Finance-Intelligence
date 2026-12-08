@@ -3,6 +3,7 @@ import { normalizeCashSourceBytes, periodRange } from '../poc-reconciliation/eng
 import type { CashSource, FinancePoCReconciliationV1 } from '../poc-reconciliation/contracts';
 import type { ReconciliationStatement } from '../poc-reconciliation/statement';
 import { outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
+import { identifyEntries } from '../reconciliation/identify';
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
 import { parseSource, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
@@ -264,6 +265,8 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     outputs.anomalies = detectAnomalies(bankRows);
     outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer);
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
+    // Money the books do not show is named where the books or the bank's own wording prove what it was for.
+    outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
     for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
     const ar = outputs.anomalyResolution;
     await emit('ANALYZE', 'AUTO_ACCEPTED', `Exact cent arithmetic; ${DETECTOR_VERSION}; ${ar.version}`, `Net signed bank movement ${scope.currency} ${outputs.totals.net}; ${outputs.anomalies.length} anomaly candidate${outputs.anomalies.length === 1 ? '' : 's'}: ${ar.corroborated} confirmed by the books, ${ar.flagged} flagged.`, [

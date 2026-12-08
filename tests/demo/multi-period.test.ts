@@ -34,7 +34,7 @@ describe('several months and another currency, end to end', () => {
         expect(r.cashMovement.bank).toBe(c.outputs.totals!.net);
         // January's deposit clears in February, February's cheque and late booking clear in March, one deposit is still in transit.
         expect(c.outputs.resolution!.totals.resolutions).toEqual({ MATCHED_LATE: 2, MATCHED_BY_AMOUNT: 0, TIMING_CLEARED: 6, TIMING_OPEN: 1, ENTRY_PREPARED: 4, UNEXPLAINED: 0 });
-        expect(c.outputs.resolution!.summary).toBe('January 2026 to March 2026: 104 transactions matched, 4 timing differences identified (1 expected on the next statement), 4 correcting entries prepared for your books. With these entries your books agree with the bank. Nothing needs your attention.');
+        expect(c.outputs.resolution!.summary).toBe('January 2026 to March 2026: 104 transactions matched, 4 timing differences identified (1 expected on the next statement), 4 correcting entries prepared for your books. With these entries your books agree with the bank. 1 payment of SGD 1,299.00 still needs you: nothing in your books says what it was for.');
         expect(c.outputs.resolution!.entries.every(e => e.debit.amount === e.credit.amount)).toBe(true);
         // Amounts stay in SGD; nothing is converted.
         expect(c.outputs.bankRows.every(x => x.currency === 'SGD')).toBe(true);

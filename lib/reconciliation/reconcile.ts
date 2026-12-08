@@ -26,6 +26,10 @@ export const RECONCILIATION_SCOPE: CashSourceScope = { months: 'MANY', currencie
 /** Days after it is booked within which a transaction is expected on the other side; beyond them it is not linked. */
 export const CLEARING_DAYS = { receipt: 7, payment: 45, ledgerLate: 7 } as const;
 export const CASH_ACCOUNT = 'Cash at bank (1000-BANK)';
+/** Where money the books do not show is entered until something says what it was for (lib/reconciliation/identify.ts). */
+export const TO_BE_IDENTIFIED = { receipt: 'Receipts to be identified', payment: 'Payments to be identified' } as const;
+/** How a summary ends when the reconciliation leaves nothing open. */
+export const NOTHING_OPEN = 'Nothing needs your attention.';
 
 export const RESOLUTIONS = ['MATCHED_LATE', 'MATCHED_BY_AMOUNT', 'TIMING_CLEARED', 'TIMING_OPEN', 'ENTRY_PREPARED', 'UNEXPLAINED'] as const;
 export type Resolution = typeof RESOLUTIONS[number];
@@ -245,7 +249,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
     const transactions = matched + allItems.filter(i => i.resolution === 'MATCHED_LATE' && i.bankRecordId).length + resolutions.MATCHED_BY_AMOUNT;
     const done = [`${transactions} transaction${transactions === 1 ? '' : 's'} matched`, timing ? `${timing} timing difference${timing === 1 ? '' : 's'} identified${resolutions.TIMING_OPEN ? ` (${resolutions.TIMING_OPEN === timing ? timing === 1 ? 'it is' : 'all' : resolutions.TIMING_OPEN} expected on the next statement)` : ''}` : '', entries.length ? `${entries.length} correcting entr${entries.length === 1 ? 'y' : 'ies'} prepared for your books` : ''].filter(Boolean);
     const summary = status === 'CHECKS_FAILED' ? `FinGence stopped: its own checks on the ${span} reconciliation did not agree. Your technical team has been alerted; no result is shown as final.`
-        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'has' : 'have'} been flagged for your technical team.` : entries.length ? 'With these entries your books agree with the bank. Nothing needs your attention.' : 'Your bank and your books agree. Nothing needs your attention.'}`;
+        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'has' : 'have'} been flagged for your technical team.` : entries.length ? `With these entries your books agree with the bank. ${NOTHING_OPEN}` : `Your bank and your books agree. ${NOTHING_OPEN}`}`;
     return {
         version: RECONCILIATION_LAYER_VERSION, origin: 'DETERMINISTIC_RULES',
         scope: { organizationId: options.organizationId, businessId: bank.businessId, currency, periods: periodRange(months), months },
@@ -278,8 +282,8 @@ function correctingEntries(item: StatementItem, period: string, currency: string
     const adjustment = cents(item.adjustment);
     switch (item.category) {
         case 'BANK_CHARGE_NOT_IN_LEDGER': return [make(0, bank!.date, `Bank charge: ${bank!.description}`, adjustment, 'Bank charges', [bank!.recordId])];
-        case 'RECEIPT_NOT_IN_LEDGER': return [make(0, bank!.date, `Receipt on the bank statement: ${bank!.description}`, adjustment, 'Receipts to be identified', [bank!.recordId])];
-        case 'PAYMENT_NOT_IN_LEDGER': return [make(0, bank!.date, `Payment on the bank statement: ${bank!.description}`, adjustment, 'Payments to be identified', [bank!.recordId])];
+        case 'RECEIPT_NOT_IN_LEDGER': return [make(0, bank!.date, `Receipt on the bank statement: ${bank!.description}`, adjustment, TO_BE_IDENTIFIED.receipt, [bank!.recordId])];
+        case 'PAYMENT_NOT_IN_LEDGER': return [make(0, bank!.date, `Payment on the bank statement: ${bank!.description}`, adjustment, TO_BE_IDENTIFIED.payment, [bank!.recordId])];
         case 'DUPLICATE_BANK_PAYMENT': return [make(0, bank!.date, `Duplicate payment on the bank statement: ${bank!.description} (reference ${bank!.reference}${original[0] ? `, also ${original[0]}` : ''})`, adjustment, 'Duplicate payments to be recovered', [bank!.recordId, ...original])];
         case 'DUPLICATE_BANK_RECEIPT': return [make(0, bank!.date, `Duplicate receipt on the bank statement: ${bank!.description} (reference ${bank!.reference}${original[0] ? `, also ${original[0]}` : ''})`, adjustment, 'Duplicate receipts to be refunded', [bank!.recordId, ...original])];
         case 'LEDGER_AMOUNT_ERROR': {

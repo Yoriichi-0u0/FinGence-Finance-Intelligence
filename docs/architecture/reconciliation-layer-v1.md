@@ -69,6 +69,17 @@ entriesCsv(entries): string                // correcting entries as CSV; formula
 
 For a duplicate, the copy kept is the one with the posting date closest to the bank record, then the lowest ID (`duplicateChoice`); no human choice is needed. Entries are **prepared for the books and never posted** to any accounting system.
 
+### Naming "to be identified" (`lib/reconciliation/identify.ts`)
+
+After the anomaly screening and the cash classification, the pipeline replaces a "to be identified" account when something proves what the money was for:
+
+- **The books:** they record the same payee, for money in the same direction, at least twice and always under one account.
+- **The bank's own wording:** the bank describes a receipt as interest. This comes first, because it is about that record.
+
+It never names a record that is flagged as unusual, or one without a stated payee ("Not stated in source" is not a payee), and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
+
+What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` is the only place that decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, the navigation badges, the assistant, the report's action list and the rule-based answer to "What still needs my review?" all count from it.
+
 ## Guarantees (checks on every run)
 
 - **Per month, with linked items included:**
