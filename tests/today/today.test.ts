@@ -50,7 +50,7 @@ describe('it never says everything is explained when something was not checked',
         expect(t.headline).not.toMatch(claims);
         expect(t.notes.map(n => [n.title, n.detail, n.href])).toContainEqual(['month not compared', 'March 2026: only the bank statement covers it.', '/reconciliation#not-reconciled']);
         expect(t.months!.list.at(-1)).toMatchObject({ period: '2026-03', state: 'apart', word: 'Not compared' });
-        expect(t.months!.title).toBe('2 of 3 months are settled');
+        expect(t.months).toMatchObject({ title: '2 of 3 months are settled', detail: expect.stringMatching(/ March was not compared\.$/) });
     });
     it('names a document that was set aside', () => {
         const c: ProcessingContext = { ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] };
@@ -166,7 +166,7 @@ describe('cash', () => {
     });
     it('draws month-end balances, then the plan with its range', () => {
         const { line } = today(year).cash;
-        expect(line.observed).toHaveLength(24); expect(line.planned).toHaveLength(6); expect(line.of).toBe('balance');
+        expect(line.observed).toHaveLength(24); expect(line.planned).toHaveLength(6); expect(line).toMatchObject({ of: 'balance', by: 'month' });
         expect(line.observed.at(-1)).toEqual({ label: 'December 2025', value: 417143.16 }); expect(line.planned[0]).toEqual({ label: 'January 2026', value: 467257.62, low: 443491.95, high: 491023.29 });
     });
     it('never shows the six-month average as next month', () => {
@@ -183,7 +183,10 @@ describe('cash', () => {
         const two = await run(SAMPLES.march.slice(0, 2)), { cash } = today(two);
         expect(two.outputs.cashPlan?.status).toBe('UNAVAILABLE');
         expect(cash).toMatchObject({ closing: null, next: null, net: '+28,232.01' }); expect(cash.noPlan).toMatch(/months/);
-        expect(cash.line.planned).toEqual([]); expect(cash.line.observed.at(-1)!.value).toBeCloseTo(28232.01, 2);
+        expect(cash.line).toMatchObject({ planned: [], by: 'day' }); expect(cash.line.observed.at(-1)!.value).toBeCloseTo(28232.01, 2);
+        // One point a day, also for the days nothing happened, so equal distances on the line are equal times.
+        const last = march.outputs.bankRows.map(r => r.date).sort().at(-1)!;
+        expect(cash.line.observed.map(p => p.label)).toEqual(Array.from({ length: Number(last.slice(8)) }, (_, i) => `${i + 1} March`));
         // A run with two documents still has its headline: the plan is not a doubt about the figures.
         expect(today(two).headline).toBe('Every payment and receipt in March 2026 is explained');
     });
@@ -193,12 +196,22 @@ describe('months', () => {
     it('says which month waits, and for whom', () => {
         const m = today(year).months!;
         expect(m.title).toBe('11 of 12 months are settled'); expect(m.list).toHaveLength(12);
-        expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits for Kilat Demo Trading' }]);
-        expect(today(quarter).months!.title).toBe('2 of 3 months are settled'); expect(today(settled(year)).months!.title).toBe('All 12 months are settled');
+        expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits' }]);
+        expect(m.detail).toBe('With the prepared entries, your books agree with the bank in the settled months. October waits for Kilat Demo Trading.');
+        expect(today(quarter).months!.title).toBe('2 of 3 months are settled'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months are settled', detail: 'With the prepared entries, your books agree with the bank in every month.' });
+    });
+    it('says a month was never compared even when it also has open records, because settling those would not settle the month', async () => {
+        const c = await booksStopInFebruary(), m = readToday(c)!;
+        expect(m.open.some(o => o.date.endsWith('March'))).toBe(true);
+        expect(m.months!.list.at(-1)).toMatchObject({ period: '2026-03', state: 'apart', word: 'Not compared' }); expect(m.months!.detail).toMatch(/ March was not compared\.$/);
     });
     it('does not call a month settled when its own checks failed', () => {
         const r = settled(year).outputs.resolution!, c = withOutputs(settled(year), { resolution: { ...r, periods: r.periods.map((p, i) => (i === 2 ? { ...p, status: 'CHECKS_FAILED' as const } : p)) } });
         expect(today(c).months!.list[2]).toMatchObject({ period: '2025-03', state: 'loose', word: 'Not settled' });
+    });
+    it('names three months that wait and counts the rest', () => {
+        const first = (m: string) => year.outputs.bankRows.find(r => r.date.startsWith(m))!.rowId, m = today(flagging(year, ['2025-01', '2025-02', '2025-03', '2025-04'].map(first))).months!;
+        expect(m.title).toBe('7 of 12 months are settled'); expect(m.detail).toMatch(/ January waits for .+\. February waits for .+\. March waits for .+\. 2 more months wait\.$/);
     });
     it('has no grid for a single month', () => { expect(today(march).months).toBeNull(); });
 });

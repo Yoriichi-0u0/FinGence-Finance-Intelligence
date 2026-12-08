@@ -28,6 +28,11 @@
   --thread-5: #9022f5;
   --thread-6: #bd8605;
   --warp: rgb(43 52 196 / 0.15);
+  /* A tag hanging from the cloth: the one solid thing on the page, for what needs a person. */
+  --tag: #0d1233;
+  --on-tag: #ffffff;
+  --tag-muted: #bcc4ee;
+  --tag-line: #343c70;
   /* Fin's own two blues. */
   --fin: #2f6df6;
   --fin-edge: #1e40af;
@@ -129,6 +134,10 @@
     --thread-5: #ae2dc7;
     --thread-6: #c29721;
     --warp: rgb(170 184 255 / 0.17);
+    --tag: #eef1ff;
+    --on-tag: #0d1233;
+    --tag-muted: #4b5379;
+    --tag-line: #c5cbea;
     --fin: #3d7bff;
     --fin-edge: #4568dc;
     --attention: #b3203f;
@@ -185,6 +194,10 @@
     --thread-5: #ae2dc7;
     --thread-6: #c29721;
     --warp: rgb(170 184 255 / 0.17);
+    --tag: #eef1ff;
+    --on-tag: #0d1233;
+    --tag-muted: #4b5379;
+    --tag-line: #c5cbea;
     --fin: #3d7bff;
     --fin-edge: #4568dc;
     --attention: #b3203f;

@@ -57,7 +57,7 @@ describe('the cloth', () => {
     });
 
     it('says what the picture shows, for anyone who cannot see it', () => {
-        expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. Agrees: 608. Different dates: 7. Entry prepared: 17. Needs you: 1. On its way: 2.');
+        expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. Agrees: 608. Different dates: 7. Entry prepared: 17. No explanation: 1. On its way: 2.');
         expect(text).toContain(clothSummary(w));
     });
     it('is one stop on the keyboard, not 635, and reads out the record it is on', () => {
@@ -77,7 +77,7 @@ describe('the cloth', () => {
     });
     it('says a record as one sentence after another, the same facts the note shows', () => {
         const kilat = w.stitches.find(s => s.id === 'bank:BANK-FY-0496')!;
-        expect(spoken(kilat, 'MYR')).toBe('Kilat Demo Trading. Bank: 21 October 2025, MYR\u00a0-7,450.00. Books: no record. Needs you. Nothing in your books says what it was for.');
+        expect(spoken(kilat, 'MYR')).toBe('Kilat Demo Trading. Bank: 21 October 2025, MYR\u00a0-7,450.00. Books: no record. No explanation. Nothing in your books says what it was for.');
     });
     it('names every thread colour it uses', () => {
         for (const g of w.groups) { expect(text).toContain(g.name); expect(html).toContain(`var(--thread-${g.thread + 1})`); }

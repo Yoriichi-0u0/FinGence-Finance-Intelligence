@@ -37,8 +37,8 @@ import {
 const periods: PeriodLabel[] = ["This Month", "Last Month", "Quarter", "Year"];
 
 /** Synthetic demo: verified results from the current processing context; local modes keep the illustrative page. */
-export default function OverviewPage() {
-  return <DemoGate view="overview" illustrative={<IllustrativeOverview />} />;
+export default function TodayRoute() {
+  return <DemoGate view="today" illustrative={<IllustrativeOverview />} />;
 }
 
 function IllustrativeOverview() {

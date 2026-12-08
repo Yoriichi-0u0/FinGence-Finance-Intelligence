@@ -12,8 +12,8 @@ const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft
 /** The narrowest cloth with its list beside the tags, and the room that list takes. */
 const BESIDE = 700, LIST = 338;
 
-/** What hangs under the cloth: the open stitches in order of importance, the tag for each, and what stands beside them. */
-export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; beside: ReactNode };
+/** What hangs under the cloth: the open stitches in order of importance, the tag for each, a line for those that do not fit, and what stands beside them. */
+export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; beside: ReactNode };
 
 /**
  * The run as woven cloth: every payment and receipt is one stitch, the bank above and the books below, so a gap is
@@ -46,7 +46,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
     };
     const mark = at === null ? null : cloth.marks[at] ?? null, words = mark && stitchWords(mark.stitch, woven.currency), above = mark ? mark.y - mark.half > 132 : false;
-    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [];
+    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
     return <figure className={`m-0 min-w-0 ${className}`}>
@@ -79,10 +79,11 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                 </div>
                 {hanging ? <div className="grid">
                     {/* Each tag keeps its place by its margin, so the row is as tall as its tallest tag and nothing under it can be covered. */}
-                    {hung.length ? <ul aria-label="Needs you" className={`pointer-events-none z-[1] col-start-1 flex items-start ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
-                        {hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: t.width, marginLeft: t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0) }}>{hanging.tag(t.id)}</li>)}
-                    </ul> : null}
-                    <div className={`col-start-1 ${beside ? 'row-start-1' : ''}`} style={beside ? { width: LIST - 26 } : undefined}>{hanging.beside}</div>
+                    {hung.length ? <div className={`pointer-events-none z-[1] col-start-1 min-w-0 ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
+                        <ul aria-label="Needs you" className="flex items-start">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: t.width, marginLeft: t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0) }}>{hanging.tag(t.id)}</li>)}</ul>
+                        {left.length ? <div className="pointer-events-auto" style={{ marginLeft: beside ? LIST : 0 }}>{hanging.more?.(left)}</div> : null}
+                    </div> : null}
+                    <div className={`col-start-1 min-w-0 ${beside ? 'row-start-1' : ''}`} style={beside && hung.length ? { width: LIST - 26 } : undefined}>{hanging.beside}</div>
                 </div> : null}
             </div>
         </div>

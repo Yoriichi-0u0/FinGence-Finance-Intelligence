@@ -51,14 +51,15 @@ describe('Signal ledger on the results pages', () => {
         expect(html).toContain('href="#not-reconciled"');
     });
 
-    it('Overview, Reconciliation and Anomalies agree on what needs you in the full year: one payment', async () => {
+    it('Today, Reconciliation and Anomalies agree on what needs you in the full year: one payment', async () => {
         const c = await processDocuments(['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv', 'demo-bank-history-2024-01-to-2025-12-myr.csv'].map(n => doc(`full-year/${n}`)));
         if (!isReady(c)) throw Error('sample did not process');
-        const view = (name: 'overview' | 'reconciliation' | 'anomalies', context = c) => text(createElement(DemoModule, { view: name, context }));
-        const overview = view('overview'), reconciliation = view('reconciliation');
-        expect(overview).toContain('Needs you · 1');
-        expect(overview).toContain('25 differences resolved');
-        expect(overview).not.toContain('not explained');
+        const view = (name: 'today' | 'reconciliation' | 'anomalies', context = c) => text(createElement(DemoModule, { view: name, context }));
+        const today = view('today'), reconciliation = view('reconciliation');
+        expect(today).toContain('One payment in 2025 has no explanation');
+        expect(today.match(/See the details/g)).toHaveLength(1);
+        expect(today).toContain('Entries prepared 17');
+        expect(today).not.toContain('not explained');
         expect(view('anomalies')).toContain('Needs you · 1 flagged');
         expect(reconciliation).toContain('Needs you · 1');
         // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
@@ -73,9 +74,10 @@ describe('Signal ledger on the results pages', () => {
 
         // The same payment when nothing about it is unusual: still one, now from Reconciliation.
         const calm = { ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } } as typeof c;
-        expect(view('overview', calm)).toContain('Needs you · 1');
-        expect(view('overview', calm)).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
-        expect(view('overview', calm)).not.toContain('not explained');
+        expect(view('today', calm)).toContain('One payment in 2025 has no explanation');
+        expect(view('today', calm)).toMatch(/Kilat Demo Trading −7,450\.00/);
+        expect(view('today', calm).match(/See the details/g)).toHaveLength(1);
+        expect(view('today', calm)).not.toContain('not explained');
     });
 
     it('Reconciliation says nothing needs you when the books name everything', async () => {

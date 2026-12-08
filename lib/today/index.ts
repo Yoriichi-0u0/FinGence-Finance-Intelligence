@@ -29,7 +29,7 @@ export type Cash = {
     closing: { date: string; amount: string } | null;
     next: { month: string; net: string; range: string | null; balance: string | null } | null;
     noPlan: string | null;
-    line: { of: 'balance' | 'movement'; observed: Point[]; planned: Planned[] };
+    line: { of: 'balance' | 'movement'; by: 'month' | 'day'; observed: Point[]; planned: Planned[] };
 };
 export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string };
 export type Today = {
@@ -39,15 +39,16 @@ export type Today = {
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
     entries: { title: string; count: number; waiting: number; groups: { what: string; how: string; amount: string }[] } | null;
-    cash: Cash; months: { title: string; list: Month[] } | null;
+    cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
 };
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-const inWords = (n: number) => WORDS[n] ?? String(n);
+export const inWords = (n: number) => WORDS[n] ?? String(n);
 const many = (n: number, one: string, more = `${one}s`) => (n === 1 ? one : more);
 const format = (iso: string, options: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 const monthName = (period: string, year = true) => format(`${period}-01`, { month: 'long', ...(year ? { year: 'numeric' } : {}) });
 const lastDay = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const oneYear = (months: string[]) => new Set(months.map(m => m.slice(0, 4))).size === 1;
 const plain = (v: string) => groupDigits(v.replace(/^-/, ''));
 const signed = (v: string) => `${v.startsWith('-') ? '−' : '+'}${plain(v)}`;
@@ -102,11 +103,11 @@ const LOOK_BACK = 24;
 function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['outputs']['totals']>, high: boolean): Cash {
     const plan = c.outputs.cashPlan, flows = { cashIn: plain(totals.credits), cashOut: plain(totals.debits), net: signed(totals.net) };
     if (plan?.status !== 'AVAILABLE') {
-        const days = new Map<string, bigint>();
+        const days = new Map<string, bigint>(), last = c.outputs.bankRows.reduce((t, r) => (r.date > t ? r.date : t), ''), observed: Point[] = [];
         for (const r of c.outputs.bankRows) days.set(r.date, (days.get(r.date) ?? 0n) + toCents(r.signedAmount));
-        let running = 0n;
-        const observed = [...days].sort().map(([d, v]) => ({ label: format(d, { day: 'numeric', month: 'long' }), value: Number(running += v) / 100 }));
-        return { title: 'What your cash did', ...flows, closing: null, next: null, noPlan: plan?.reason ?? 'This run has no cash plan.', line: { of: 'movement', observed, planned: [] } };
+        // A point for every day, also the quiet ones, so the same distance on the line is always the same time.
+        for (let d = `${c.scope!.months[0]}-01`, running = 0n; d <= last; d = dayAfter(d)) observed.push({ label: format(d, { day: 'numeric', month: 'long' }), value: Number(running += days.get(d) ?? 0n) / 100 });
+        return { title: 'What your cash did', ...flows, closing: null, next: null, noPlan: plan?.reason ?? 'This run has no cash plan.', line: { of: 'movement', by: 'day', observed, planned: [] } };
     }
     const last = plan.history.at(-1)!, next = plan.projection[0], history = plan.history.slice(-LOOK_BACK), known = last.balance !== null && last.period === c.scope!.months.at(-1);
     let moved = 0n;
@@ -119,21 +120,29 @@ function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['out
         title: !known ? 'What your cash did' : high ? 'Cash is already right' : 'Cash at the bank', ...flows, noPlan: null,
         closing: known ? { date: format(lastDay(last.period), { day: 'numeric', month: 'long', year: 'numeric' }), amount: groupDigits(last.balance!) } : null,
         next: { month: monthName(next.period), net: signed(next.net), range: next.range && plain(next.range), balance: known && next.balance !== null ? groupDigits(next.balance) : null },
-        line: { of: known ? 'balance' : 'movement', observed, planned },
+        line: { of: known ? 'balance' : 'movement', by: 'month', observed, planned },
     };
 }
 
+/** How many months that are not settled are named before the rest are counted. */
+const NAMED_MONTHS = 3;
 function monthsOf(c: ProcessingContext, open: Stitch[]): Today['months'] {
     const r = c.outputs.resolution, alone = new Set(c.outputs.notReconciled.map(n => n.period)), all = [...new Set([...c.scope!.months, ...alone])].sort();
     if (!r || all.length < 2) return null;
+    const said: string[] = [];
     const list = all.map((period): Month => {
         const waits = open.filter(s => dateOf(s).startsWith(period)), status = r.periods.find(p => p.period === period)?.status, name = monthName(period, !oneYear(all));
-        if (waits.length) return { period, name, state: 'loose', word: `Waits for ${waits.length === 1 ? waits[0].payee : `${waits.length} records`}` };
-        if (alone.has(period)) return { period, name, state: 'apart', word: 'Not compared' };
-        return r.status !== 'CHECKS_FAILED' && (status === 'BALANCED' || status === 'BALANCED_AFTER_ENTRIES') ? { period, name, state: 'agrees', word: 'Settled' } : { period, name, state: 'loose', word: 'Not settled' };
+        if (alone.has(period)) { said.push(`${name} was not compared.`); return { period, name, state: 'apart', word: 'Not compared' }; }
+        if (waits.length) { said.push(`${name} waits for ${waits.length === 1 ? waits[0].payee : `${waits.length} records`}.`); return { period, name, state: 'loose', word: 'Waits' }; }
+        if (r.status !== 'CHECKS_FAILED' && (status === 'BALANCED' || status === 'BALANCED_AFTER_ENTRIES')) return { period, name, state: 'agrees', word: 'Settled' };
+        said.push(`The checks for ${name} did not all pass.`);
+        return { period, name, state: 'loose', word: 'Not settled' };
     });
-    const done = list.filter(m => m.state === 'agrees').length;
-    return { title: done === all.length ? `All ${done} months are settled` : done ? `${done} of ${all.length} months are settled` : 'No month is settled yet', list };
+    const done = list.filter(m => m.state === 'agrees').length, rest = said.length - NAMED_MONTHS, where = done === all.length ? 'every month' : 'the settled months';
+    return {
+        title: done === all.length ? `All ${done} months are settled` : done ? `${done} of ${all.length} months are settled` : 'No month is settled yet', list,
+        detail: [...(done ? [`${r.entries.length ? 'With the prepared entries, your' : 'Your'} books agree with the bank in ${where}.`] : []), ...said.slice(0, NAMED_MONTHS), ...(rest > 0 ? [`${rest} more ${many(rest, 'month waits', 'months wait')}.`] : [])].join(' '),
+    };
 }
 
 /** Everything Today shows for a run, or null when the run has no results to show. */

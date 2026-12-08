@@ -22,7 +22,7 @@ export const KIND: Record<StitchKind, { title: string; detail: string; top: Half
     agrees: { title: 'Agrees', detail: 'The bank and your books hold the same record.', top: 'whole', bottom: 'whole', apart: false },
     dates: { title: 'Different dates', detail: 'Both hold it, on different dates.', top: 'whole', bottom: 'whole', apart: true },
     drafted: { title: 'Entry prepared', detail: 'Your books missed it or differ. The correcting entry is prepared, not posted.', top: 'whole', bottom: 'draft', apart: false },
-    loose: { title: 'Needs you', detail: 'Nothing in your books says what it was for.', top: 'whole', bottom: 'none', apart: false },
+    loose: { title: 'No explanation', detail: 'Nothing in your books says what it was for.', top: 'whole', bottom: 'none', apart: false },
     waiting: { title: 'On its way', detail: 'In your books. The bank has not shown it yet.', top: 'none', bottom: 'whole', apart: false },
     apart: { title: 'Not compared', detail: 'Only one of the two documents covers this month.', top: 'faint', bottom: 'none', apart: false },
 };

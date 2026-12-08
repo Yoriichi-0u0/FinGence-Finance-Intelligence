@@ -63,7 +63,7 @@ const TEXT: [string, string[]][] = [
     ['--brand', ['--canvas', '--surface', '--surface-subtle', '--brand-soft']], ['--brand-ink', [...PAPER, '--brand-soft']],
     ['--good-ink', [...PAPER, '--good-soft']], ['--warn-ink', [...PAPER, '--warn-soft']], ['--bad-ink', [...PAPER, '--bad-soft']],
     ['--good', ['--surface']], ['--warn', ['--surface', '--warn-soft']], ['--bad', ['--surface', '--bad-soft']], ['--tick', PAPER],
-    ['--on-solid', ['--attention', '--caution', '--brand-solid', '--brand-solid-hover']],
+    ['--on-solid', ['--attention', '--caution', '--brand-solid', '--brand-solid-hover']], ['--on-tag', ['--tag']], ['--tag-muted', ['--tag']],
     ['--band-ink', ['--band']], ['--band-muted', ['--band']], ['--rail-ink', ['--rail']], ['--rail-muted', ['--rail']],
 ];
 const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
