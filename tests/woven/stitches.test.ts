@@ -2,10 +2,12 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
-import { attentionCounts } from '../../lib/demo/attention';
+import { needsYou } from '../../lib/demo/attention';
+import { settledDifferences } from '../../lib/reconciliation/identify';
 import { toCents } from '../../lib/poc-anomalies/source';
 import { weave, type Woven } from '../../lib/woven/stitches';
 import { layOut } from '../../lib/woven/layout';
+import { stitchWords } from '../../lib/woven/words';
 
 const SAMPLES = {
     'one month': ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'],
@@ -34,9 +36,16 @@ describe.each(Object.entries(SAMPLES))('the stitches of %s', (name, files) => {
         for (const s of w.stitches.filter(x => x.kind === 'agrees')) expect([s.books.length, s.books[0]?.date, s.books[0]?.cents], s.id).toEqual([1, s.bank?.date, s.bank?.cents]);
         for (const s of w.stitches.filter(x => x.kind === 'dates')) expect(s.books[0].date, s.id).not.toBe(s.bank!.date);
     });
-    it('leaves nothing the reconciliation flagged looking settled', () => {
-        const flagged = new Set(c.outputs.resolution!.attention.flatMap(i => [i.bankRecordId, ...i.ledgerRecordIds]));
-        expect(w.stitches.filter(s => s.kind === 'loose' && [s.bank?.id, ...s.books.map(b => b.id)].some(id => id && flagged.has(id))).length).toBe(attentionCounts(c).reconciliation);
+    it('hangs loose exactly what the shared "Needs you" rule leaves open', () => {
+        const open = needsYou(c).filter(r => r.reconciliation);
+        expect(w.stitches.filter(s => s.kind === 'loose').map(s => s.bank?.id)).toEqual(open.map(r => r.bankRecordId));
+    });
+    it('agrees with Reconciliation: what matched, what was resolved and what needs you are all the stitches there are', () => {
+        const r = c.outputs.resolution!, open = needsYou(c).filter(x => x.reconciliation).length, k = w.counts;
+        expect(r.totals.transactions + settledDifferences(r) + open).toBe(w.stitches.length);
+        expect(k.agrees + k.dates).toBe(r.totals.transactions + r.totals.timing - r.totals.resolutions.TIMING_OPEN);
+        expect(k.drafted).toBe(r.totals.entries - open);
+        expect(k.waiting).toBe(r.totals.resolutions.TIMING_OPEN);
     });
     it('uses the books\' own categories for at most six threads, each payee on one of them', () => {
         expect(w.groups.length).toBeGreaterThan(1); expect(w.groups.length).toBeLessThanOrEqual(6);
@@ -69,9 +78,9 @@ describe.each(Object.entries(SAMPLES))('the stitches of %s', (name, files) => {
     it(`counts what ${name} holds`, () => {
         expect(count(w)).toEqual({
             // 46 exact matches and one whose reference differs but whose day and amount are the same.
-            'one month': { agrees: 47, dates: 4, drafted: 5, loose: 1, waiting: 2 },
+            'one month': { agrees: 47, dates: 4, drafted: 6, waiting: 2 },
             'a quarter in SGD': { agrees: 103, dates: 4, drafted: 3, loose: 1, waiting: 1 },
-            'a full year': { agrees: 608, dates: 7, drafted: 16, loose: 2, waiting: 2 },
+            'a full year': { agrees: 608, dates: 7, drafted: 17, loose: 1, waiting: 2 },
         }[name]);
     });
 });
@@ -85,6 +94,30 @@ describe('what a stitch may not claim', () => {
         const march = w.stitches.filter(s => s.bank?.date.startsWith('2026-03') && !s.books.length);
         expect(march.length).toBeGreaterThan(20);
         expect(new Set(march.map(s => s.kind))).toEqual(new Set(['apart']));
+    });
+    /** A run where the reconciliation could not explain one item, whichever side holds it. */
+    const unexplained = async (pick: (i: { bankRecordId: string | null; ledgerRecordIds: string[] }) => boolean) => {
+        const c = await read(SAMPLES['one month']), r = c.outputs.resolution!, item = r.periods.flatMap(p => p.items).find(pick)!, open = { ...item, resolution: 'UNEXPLAINED' as const, entryIds: [] };
+        const resolution = { ...r, attention: [open], periods: r.periods.map(p => ({ ...p, items: p.items.map(i => (i.id === item.id ? open : i)) })) };
+        return { item, w: weave({ ...c, outputs: { ...c.outputs, resolution } })! };
+    };
+    it('hangs a difference loose when only the books hold it', async () => {
+        const { item, w } = await unexplained(i => !i.bankRecordId && i.ledgerRecordIds.length > 0), loose = w.stitches.filter(s => s.kind === 'loose');
+        expect(loose.map(s => [s.bank, s.books.map(b => b.id)])).toEqual([[null, item.ledgerRecordIds]]);
+        expect(stitchWords(loose[0], 'MYR').detail).toBe('The bank does not show it, and no rule explains why.');
+        expect(layOut(w, 900).marks.find(m => m.stitch.id === loose[0].id)!.halves.map(h => [h.side, h.look])).toEqual([[1, 'whole']]);
+    });
+    it('never draws an unexplained difference as a whole stitch, though both sides hold something', async () => {
+        const { item, w } = await unexplained(i => !!i.bankRecordId && i.ledgerRecordIds.length > 0), loose = w.stitches.filter(s => s.kind === 'loose');
+        expect(loose.map(s => s.bank!.id)).toEqual([item.bankRecordId]);
+        expect(stitchWords(loose[0], 'MYR').detail).toBe('The two sides differ, and no rule explains why.');
+        expect(layOut(w, 900).marks.find(m => m.stitch.id === loose[0].id)!.halves.filter(h => h.side === 1).every(h => h.look === 'faint')).toBe(true);
+    });
+    it('keeps a flagged payment whole when the books hold it: it needs you, but it is not loose', async () => {
+        const c = await read(SAMPLES['a full year']), a = c.outputs.anomalyResolution!, known = a.items.find(i => i.resolution === 'CORROBORATED_BY_BOOKS')!;
+        const w = weave({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...a, flagged: a.flagged + 1, items: a.items.map(i => (i === known ? { ...i, resolution: 'FLAGGED' as const } : i)) } } } as ProcessingContext)!;
+        expect(w.stitches.find(s => s.bank?.id === known.row.rowId)!.kind).toBe('agrees');
+        expect(w.counts.loose).toBe(1);
     });
     it('has nothing to draw until a run has been reconciled', async () => {
         const c = await read(SAMPLES['one month'].slice(0, 1));

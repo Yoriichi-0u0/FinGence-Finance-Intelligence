@@ -77,7 +77,8 @@ export function layOut(w: Woven, width: number): Layout {
         if (s.bank && top !== 'none') out.push({ side: -1, x: x(s.bank.date), look: top });
         // A prepared entry is not in the books yet, so it sits under the bank record it answers.
         if (bottom === 'draft') out.push({ side: 1, x: x(dateOf(s)), look: 'draft' });
-        else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' ? 'faint' : 'whole' });
+        // Both sides of an open difference hold something, and still it is not a whole stitch.
+        else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' || (s.kind === 'loose' && s.bank) ? 'faint' : 'whole' });
         return out;
     };
     const marks = w.stitches.map((s): Mark => ({ stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half: halfOf(s), wide: wideOf(s), halves: halvesOf(s) }));

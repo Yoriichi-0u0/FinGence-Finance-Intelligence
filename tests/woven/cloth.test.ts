@@ -57,7 +57,7 @@ describe('the cloth', () => {
     });
 
     it('says what the picture shows, for anyone who cannot see it', () => {
-        expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. Agrees: 608. Different dates: 7. Entry prepared: 16. Needs you: 2. On its way: 2.');
+        expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. Agrees: 608. Different dates: 7. Entry prepared: 17. Needs you: 1. On its way: 2.');
         expect(html).toContain(`role="img" aria-label="${clothSummary(w)}"`);
     });
     it('explains each kind of stitch it contains, with its count, and none it does not', () => {

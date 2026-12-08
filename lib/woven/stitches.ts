@@ -2,13 +2,15 @@
  * The cloth's records: one stitch for each thing that happened to the cash, with the bank in its top half and the books in
  * its bottom half. A whole stitch means both sides hold the same record.
  *
- * Nothing is decided here. A stitch's kind is read from what the reconciliation already concluded, its thread is the
- * category the books gave it (lib/cash-classification), and amounts stay exact cents. Every bank record and every book
+ * Nothing is decided here. A stitch's kind is read from what the reconciliation already concluded, it hangs loose only when
+ * the shared "Needs you" rule leaves its record open (lib/demo/attention.ts), its thread is the category the books gave it
+ * (lib/cash-classification), and amounts stay exact cents. Every bank record and every book
  * record is in exactly one stitch, so the two halves add up to the two cash movements.
  *
  * Pure: no I/O, no clock and no chance, so the same run always weaves the same cloth.
  */
 import { NOT_IN_BOOKS } from '../cash-classification/classify';
+import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import type { CashSourceRow } from '../poc-reconciliation/contracts';
 import type { ResolvedItem } from '../reconciliation/reconcile';
@@ -58,14 +60,15 @@ export function weave(c: ProcessingContext | null): Woven | null {
         for (const r of l) used.add(`l${r.recordId}`);
         drawn.push({ kind: kind(b, l), bank: b, books: l });
     };
+    const open = new Set(needsYou(c).filter(r => r.reconciliation).flatMap(r => [...(r.bankRecordId ? [`b${r.bankRecordId}`] : []), ...r.ledgerRecordIds.map(id => `l${id}`)]));
+    const isOpen = (b: CashSourceRow | null, l: CashSourceRow[]) => (b && open.has(`b${b.recordId}`)) || l.some(r => open.has(`l${r.recordId}`));
     const settled = (b: CashSourceRow | null, l: CashSourceRow[]): StitchKind => (b && l.length && l[0].date === b.date ? 'agrees' : 'dates');
 
     for (const r of o.reconciliation.results) if (r.status === 'MATCH_EXACT' || r.status === 'MATCH_DATE_SHIFT') add(settled, r.bankRecordId, r.ledgerRecordIds);
     const concluded = (i: ResolvedItem) => (b: CashSourceRow | null, l: CashSourceRow[]): StitchKind => {
-        if (i.resolution === 'UNEXPLAINED') return 'loose';
+        if (isOpen(b, l)) return 'loose';
         if (i.resolution === 'TIMING_OPEN') return 'waiting';
-        // An entry can be prepared for a payment nobody has named; it still needs a person to say what it was.
-        if (i.resolution === 'ENTRY_PREPARED') return b && !l.length && (classified.get(b.recordId)?.category ?? NOT_IN_BOOKS) === NOT_IN_BOOKS ? 'loose' : 'drafted';
+        if (i.resolution === 'ENTRY_PREPARED') return 'drafted';
         return settled(b, l);
     };
     for (const i of o.resolution?.periods.flatMap(p => p.items) ?? []) {

@@ -22,5 +22,6 @@ export function stitchWords(s: Stitch, currency: string): StitchWords {
     const side = (name: string, records: Side[]) => records.length
         ? records.map(r => `${name}: ${format(r.date, { day: 'numeric', month: 'long', year: 'numeric' })}, ${currency}\u00a0${groupDigits(fromCents(r.cents))}`)
         : [`${name}: ${s.kind === 'apart' ? 'this month is not covered' : 'no record'}`];
-    return { payee: s.payee, sides: [...side('Bank', s.bank ? [s.bank] : []), ...side('Books', s.books)], kind: KIND[s.kind].title, detail: KIND[s.kind].detail };
+    const detail = s.kind === 'loose' && s.books.length ? `${s.bank ? 'The two sides differ' : 'The bank does not show it'}, and no rule explains why.` : KIND[s.kind].detail;
+    return { payee: s.payee, sides: [...side('Bank', s.bank ? [s.bank] : []), ...side('Books', s.books)], kind: KIND[s.kind].title, detail };
 }
