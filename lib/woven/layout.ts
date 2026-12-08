@@ -77,7 +77,8 @@ export function layOut(w: Woven, width: number): Layout {
         if (s.bank && top !== 'none') out.push({ side: -1, x: x(s.bank.date), look: top });
         // A prepared entry is not in the books yet, so it sits under the bank record it answers.
         if (bottom === 'draft') out.push({ side: 1, x: x(dateOf(s)), look: 'draft' });
-        else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' ? 'faint' : 'whole' });
+        // Both sides of an open difference hold something, and still it is not a whole stitch.
+        else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' || (s.kind === 'loose' && s.bank) ? 'faint' : 'whole' });
         return out;
     };
     const marks = w.stitches.map((s): Mark => ({ stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half: halfOf(s), wide: wideOf(s), halves: halvesOf(s) }));
@@ -119,4 +120,44 @@ export function outline(m: Mark, gap = 5): string {
     const xs = m.halves.map(h => h.x), top = m.halves.filter(h => h.side === -1).map(h => h.x), bottom = m.halves.filter(h => h.side === 1).map(h => h.x).sort((a, b) => b - a);
     const points = [[Math.min(...xs) - m.wide - gap, m.y], ...(top.length ? top : [m.x]).map(x => [x, m.y - m.half - gap]), [Math.max(...xs) + m.wide + gap, m.y], ...(bottom.length ? bottom : [m.x]).map(x => [x, m.y + m.half + gap])];
     return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
+}
+
+/** Something open, hanging from its stitch: a ring around the stitch, a string, and where its tag goes under the cloth. */
+export type Hung = { id: string; left: number; width: number; ring: { x: number; y: number; r: number }; string: string };
+/** How far below the cloth a tag hangs, and how far below its top edge the string is tied. */
+export const DROP = 52, HOLE = 18;
+/** A tag's width with room to spare, the least it can be beside others on a wide cloth and on a phone, and the gap between two. */
+const TAG = 296, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
+
+/** The room Ask Fin needs at the window's right edge, and the narrowest window it floats over. Below that it is in the bar. */
+const ASK = 174, FLOATS = 1024;
+/** How far Ask Fin reaches over something whose right edge is at `right`. */
+export const askRoom = (right: number, windowWidth: number) => windowWidth < FLOATS ? 0 : Math.max(0, right - (windowWidth - ASK));
+
+/** Where the note for a point goes: on the side with more room, and never wider than that side. */
+export function notePlace(x: number, width: number): { maxWidth: number; left?: number; right?: number } {
+    const maxWidth = Math.min(220, width / 2 - 12);
+    return x > width / 2 ? { maxWidth, right: width - x + 12 } : { maxWidth, left: x + 12 };
+}
+
+/**
+ * Hang the first few of `ids` that fit to the right of `from`, each as near under its stitch as the others allow. The tags
+ * keep the order of their stitches, so no two strings have to cross. `clear` is room to leave free at the right, unless a tag
+ * would be too narrow to read without it.
+ */
+export function hang(l: Layout, ids: string[], from: number, clear = 0): Hung[] {
+    const room = l.width - from, least = room < 480 ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
+    const marks = ids.flatMap(id => l.marks.find(m => m.stitch.id === id) ?? []).slice(0, fit).sort((a, b) => a.x - b.x || a.y - b.y);
+    const share = (wide: number) => (wide - TAG_GAP * (marks.length - 1)) / marks.length, end = share(room - clear) >= LEAST ? l.width - clear : l.width;
+    const width = Math.min(TAG, share(end - from)), step = width + TAG_GAP;
+    const left = marks.map(m => Math.max(from, m.x - width / 2));
+    for (let i = 1; i < left.length; i++) left[i] = Math.max(left[i], left[i - 1] + step);
+    for (let i = left.length - 1, limit = end - width; i >= 0; i--, limit -= step) left[i] = Math.min(left[i], limit);
+    return marks.map((m, i) => {
+        const x = left[i] + width / 2, y = l.height + DROP + HOLE, down = y - m.y;
+        return {
+            id: m.stitch.id, left: r1(left[i]), width: r1(width), ring: { x: r1(m.x), y: r1(m.y), r: r1(Math.max(m.wide, m.half, 6) + 4) },
+            string: `M${r1(m.x)} ${r1(m.y)}C${r1(m.x + 8)} ${r1(m.y + down * 0.4)} ${r1(x - 10)} ${r1(y - down * 0.35)} ${r1(x)} ${r1(y)}`,
+        };
+    });
 }

@@ -46,7 +46,7 @@ export function assistantMood(i: MoodInput): MoodView {
     if (i.issue === 'UNREACHABLE') return { mood: 'paused', count: 0, line: 'I can\'t reach my AI right now, so I answer with FinGence\'s fixed rules.', link: null };
     if (i.issue === 'OFF' || i.ai === false) return { mood: 'paused', count: 0, line: 'My AI is off here, so I answer with FinGence\'s fixed rules.', link: null };
     if (i.issue === 'WITHHELD') return { mood: 'unsure', count: 0, line: 'I couldn\'t back my last reply with the verified records, so I held it back. Try asking another way.', link: null };
-    if (i.confidence === 'LOW' || i.confidence === 'INCOMPLETE') return { mood: 'unsure', count: 0, line: i.confidence === 'LOW' ? 'Confidence is low for this run. The Overview shows what fell short.' : 'Part of this run was set aside, so its figures are incomplete. Data shows why.', link: i.confidence === 'LOW' ? '/' : '/data' };
+    if (i.confidence === 'LOW' || i.confidence === 'INCOMPLETE') return { mood: 'unsure', count: 0, line: i.confidence === 'LOW' ? 'Confidence is low for this run. The Today page shows what fell short.' : 'Part of this run was set aside, so its figures are incomplete. Data shows why.', link: i.confidence === 'LOW' ? '/' : '/data' };
     const a = i.attention;
     if (a && a.reconciliation + a.anomalies + a.documents > 0) {
         const count = a.reconciliation + a.anomalies + a.documents;

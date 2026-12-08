@@ -6,7 +6,7 @@ import { DemoModule, isReady, type DemoView } from './modules';
 import { primaryButton } from './shared';
 import { Waiting } from '@/components/waiting';
 
-const TITLES: Record<DemoView, string> = { overview: 'Overview', transactions: 'Transactions', reconciliation: 'Reconciliation', analytics: 'Analytics', anomalies: 'Anomalies', forecasting: 'Forecasting', reports: 'Reports', 'ai-report': 'AI report', ask: 'Finance Q&A' };
+const TITLES: Record<DemoView, string> = { today: 'Today', transactions: 'Transactions', reconciliation: 'Reconciliation', analytics: 'Analytics', anomalies: 'Anomalies', forecasting: 'Forecasting', reports: 'Reports', 'ai-report': 'AI report', ask: 'Finance Q&A' };
 
 /**
  * Hosted and default local pages: the connected view of the current processing context, or a clear

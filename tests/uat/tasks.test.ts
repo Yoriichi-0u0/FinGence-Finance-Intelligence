@@ -21,6 +21,12 @@ describe('the UAT tasks', () => {
             expect(() => readFileSync(path), link.href).not.toThrow();
         }
     });
+    it('call the first page Today, the name a tester sees on it', () => {
+        expect(JSON.stringify(UAT_TASKS)).not.toMatch(/Overview|dashboard/i);
+        expect(UAT_TASKS.flatMap(t => t.links).filter(l => l.href === '/').map(l => l.label)).toEqual(['Open Today']);
+        // Signing in opens Data, not the first page.
+        expect(UAT_TASKS[0].expected).toContain('You land on Data');
+    });
     it('the database accepts exactly the task IDs the app uses', () => {
         const sql = readFileSync('supabase/sql/workspace-v8-uat.sql', 'utf8');
         expect(sql).toContain("k !~ '^([1-9]|1[01])$'");

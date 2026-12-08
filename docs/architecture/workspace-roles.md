@@ -76,6 +76,8 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
 
 ## Member preferences: Customise dashboard (v4)
 
+Not used by the app since 8 December 2026: Today replaced Overview and is the same for everyone. The table, functions and route below still exist, and so do the layouts people saved.
+
 `supabase/sql/workspace-v4-preferences.sql` (needs v1 and v2 only) stores each member's Overview layout in
 `fingence_workspace.preferences`, one row per member, removed with the member. The layout has one strict shape,
 `{"v": 1, "cards": [{"id", "visible"}]}`, with only the known card IDs (`lib/dashboard/layout.ts`, `CARD_IDS`), each at most once.

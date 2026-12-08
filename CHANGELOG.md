@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Today is the new first page, in place of Overview:** it opens with the one thing to know, then shows every payment and receipt of the period as woven cloth, where a missing record is a gap and what needs you hangs from it. Below are what was settled without you, the prepared entries, the cash with its plan, the months and how it was all checked. Everyone sees the same page, so Customise dashboard is gone. Data's "Next month, expected net" now comes from the cash plan, as on Forecasting (#176).
 - **One "Needs you" count, and fewer entries left to identify:** Overview, Reconciliation, Data, the menu, Fin's status and the report's action list now count the same records, each once: flagged payments, differences no rule explains, and money with no known purpose. A payment or receipt missing from your books takes the account your books always use for that payee, and says how FinGence knows; what is still open says who was paid and when (#175).
 - **A new look, and Fin in pixels:** every page has new colours in light and dark, a new typeface and quieter buttons, and Fin is now a small block figure with the same six moods. On phones, dates in tables stay on one line, and printed reports no longer cut off table columns. Page layouts and figures are unchanged (#174).
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).

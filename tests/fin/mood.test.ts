@@ -20,7 +20,7 @@ describe('assistant mood', () => {
     });
     it('is unsure when a reply failed the checks or confidence is low, and never cheerful then', () => {
         expect(assistantMood({ ...calm, issue: 'WITHHELD' }).mood).toBe('unsure');
-        expect(assistantMood({ ...calm, confidence: 'LOW' })).toMatchObject({ mood: 'unsure', link: '/' });
+        expect(assistantMood({ ...calm, confidence: 'LOW' })).toMatchObject({ mood: 'unsure', line: expect.stringContaining('The Today page shows what fell short.'), link: '/' });
         expect(assistantMood({ ...calm, confidence: 'INCOMPLETE' })).toMatchObject({ mood: 'unsure', link: '/data' });
         // Low confidence outranks things to look at: the figures themselves are in doubt.
         expect(assistantMood({ ...calm, confidence: 'LOW', attention: { reconciliation: 4, anomalies: 0, documents: 0 } }).mood).toBe('unsure');

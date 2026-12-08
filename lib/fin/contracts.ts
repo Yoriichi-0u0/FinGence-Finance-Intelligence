@@ -26,7 +26,7 @@ export const MAX_REPLY = 700;
 
 /** Every page Fin may link to, with what it is for. The guide and the link enum are built from this one list. */
 export const FIN_PAGES = {
-    '/': { label: 'Overview', about: 'what needs attention first, the processing confidence and a card for every page' },
+    '/': { label: 'Today', about: 'what needs you first, the whole period woven as cloth so a missing record shows as a gap, then what was settled without you, the cash, the months and how everything was checked' },
     '/data': { label: 'Data', about: 'choose a sample or your own documents, process them, and see what FinGence read beside each document' },
     '/history': { label: 'History', about: 'every run you processed, saved with its documents, to reopen exactly as it was' },
     '/transactions': { label: 'Transactions', about: 'every bank and ledger record FinGence read and checked' },

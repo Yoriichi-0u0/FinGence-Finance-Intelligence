@@ -120,7 +120,9 @@ describe('Naming the assistant', () => {
 });
 
 describe('Fin knowledge', () => {
-    it('describes Analytics, Forecasting and the combined Reports workspace as they are now', () => {
+    it('describes Today, Analytics, Forecasting and the combined Reports workspace as they are now', () => {
+        expect(FIN_SYSTEM).toContain('read the Today page, then open'); expect(FIN_SYSTEM).not.toContain('Overview');
+        expect(FIN_PAGES['/']).toMatchObject({ label: 'Today', about: expect.stringContaining('cloth') });
         expect(FIN_PAGES['/analytics'].about).toContain('cash flow statement');
         expect(FIN_PAGES['/forecasting'].about).toContain('category by category');
         expect(FIN_PAGES['/reports'].about).toContain('Bursa');

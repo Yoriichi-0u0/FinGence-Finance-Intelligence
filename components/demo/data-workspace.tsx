@@ -6,6 +6,7 @@ import { PageHeader, Panel } from '@/components/ui';
 import { needsYou } from '@/lib/demo/attention';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
 import { settledDifferences } from '@/lib/reconciliation/identify';
+import { nextNet } from '@/lib/today';
 import { useDemoProcessing } from './context';
 import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
@@ -70,7 +71,7 @@ export default function DemoDataWorkspace() {
     }
     const stages = (Object.keys(STAGE_TITLES) as StageId[]).map(id => ({ id, title: STAGE_TITLES[id], stage: liveStages.find(s => s.id === id) }));
     const ended = status === 'ready' || status === 'failed';
-    const scope = context?.scope, out = context?.outputs, toExplain = needsYou(context).filter(x => x.reconciliation).length;
+    const scope = context?.scope, out = context?.outputs, next = out ? nextNet(out) : null, toExplain = needsYou(context).filter(x => x.reconciliation).length;
 
     const stageDone = stages.filter(x => x.stage).length;
     const quarantinedRun = ended && (status === 'failed' || context?.status === 'QUARANTINED');
@@ -190,10 +191,10 @@ export default function DemoDataWorkspace() {
                     <Stat tone="brand" label="Net movement" value={money(scope.currency, out.totals.net)} detail={`${out.totals.rows} bank records`} />
                     <Stat tone="brand" label="Bank − ledger difference" value={money(scope.currency, out.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(scope.currency, out.reconciliation.cashMovement.ledger)}`} />
                     <Stat tone="good" label="Matched automatically" value={`${out.reconciliation.counts.MATCH_EXACT + out.reconciliation.counts.MATCH_DATE_SHIFT} of ${out.reconciliation.results.length}`} detail={out.resolution ? `${settledDifferences(out.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
-                    <Stat tone="plain" label="Next month, expected net" value={out.forecast?.forecast.status === 'AVAILABLE' ? money(scope.currency, out.forecast.forecast.net) : 'Unavailable'} detail={out.forecast?.forecast.status === 'AVAILABLE' ? `${out.forecast.forecast.period} net, six-month mean` : 'Needs 7 consecutive months'} />
+                    <Stat tone="plain" label="Next month, expected net" value={next ? money(scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
                 </div>
                 <nav aria-label="Connected results" className="grid grid-cols-2 gap-2 border-t border-[var(--border)] p-4 sm:grid-cols-4 sm:px-5">
-                    {([['/', 'Overview', House], ['/transactions', 'Transactions', ReceiptText], ['/reconciliation', 'Reconciliation', RefreshCw], ['/analytics', 'Analytics', ChartNoAxesCombined], ['/anomalies', 'Anomalies', AlertTriangle], ['/forecasting', 'Forecasting', TrendingUp], ['/reports', 'Reports', FileBarChart], ['/ask', 'Finance Q&A', MessageSquareText]] as const).map(([href, label, Icon]) => <Link key={href} href={href} className="group flex min-h-12 items-center gap-2.5 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)]"><Icon aria-hidden="true" size={17} className="shrink-0 text-[var(--brand)]" /><span className="min-w-0 flex-1 truncate">{label}</span><ArrowRight aria-hidden="true" size={15} className="hidden shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 sm:block" /></Link>)}
+                    {([['/', 'Today', House], ['/transactions', 'Transactions', ReceiptText], ['/reconciliation', 'Reconciliation', RefreshCw], ['/analytics', 'Analytics', ChartNoAxesCombined], ['/anomalies', 'Anomalies', AlertTriangle], ['/forecasting', 'Forecasting', TrendingUp], ['/reports', 'Reports', FileBarChart], ['/ask', 'Finance Q&A', MessageSquareText]] as const).map(([href, label, Icon]) => <Link key={href} href={href} className="group flex min-h-12 items-center gap-2.5 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)]"><Icon aria-hidden="true" size={17} className="shrink-0 text-[var(--brand)]" /><span className="min-w-0 flex-1 truncate">{label}</span><ArrowRight aria-hidden="true" size={15} className="hidden shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 sm:block" /></Link>)}
                 </nav>
                 {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
             </Panel> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No financial outputs were produced because the documents were quarantined. See the stage checks above for the exact reason.</p></Panel>}

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 /**
- * The Overview layout a person chooses with "Customise dashboard": which cards are shown, and in what order.
+ * The Overview layout a person chose with "Customise dashboard": which cards were shown, and in what order. Today replaced
+ * Overview on 8 December 2026, so no page reads a layout any more; this shape stays because the preferences route checks it.
  * The same strict shape is checked in the browser, the server and the database (supabase/sql/workspace-v4-preferences.sql,
  * fingence_workspace.valid_dashboard; workspace-v5-dashboard-cards.sql added 'confidence' and 'at-a-glance'). A new card needs a
  * migration that adds its ID there too.
