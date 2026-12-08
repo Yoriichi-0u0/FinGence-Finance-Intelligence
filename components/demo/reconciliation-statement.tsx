@@ -1,7 +1,7 @@
 'use client';
 import { Panel } from '@/components/ui';
 import { CATEGORY_LABEL, type ReconciliationStatement, type StatementItem } from '@/lib/poc-reconciliation/statement';
-import { DecisionBadge, money } from './shared';
+import { Amount, DecisionBadge, money } from './shared';
 
 function Items({ items, currency }: { items: StatementItem[]; currency: string }) {
     if (!items.length) return <p className="text-xs text-[var(--muted)]">No reconciling items on this side.</p>;
@@ -16,9 +16,9 @@ function Items({ items, currency }: { items: StatementItem[]; currency: string }
 export function ReconciliationStatementPanel({ statement: s }: { statement: ReconciliationStatement }) {
     const side = (title: string, movement: string, items: StatementItem[], adjusted: string) => <section className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
         <h3 className="text-sm font-semibold">{title}</h3>
-        <div className="mt-1 flex justify-between gap-3 text-sm"><span>Movement for {s.period}</span><span className="tabular-nums">{money(s.currency, movement)}</span></div>
+        <div className="mt-1 flex justify-between gap-3 text-sm"><span>Movement for {s.period}</span><Amount currency={s.currency} value={movement} /></div>
         <Items items={items} currency={s.currency} />
-        <div className="mt-1 flex justify-between gap-3 border-t-2 border-[var(--border-strong)] pt-2 text-sm font-semibold"><span>Adjusted movement</span><span className="tabular-nums">{money(s.currency, adjusted)}</span></div>
+        <div className="mt-1 flex justify-between gap-3 border-t-2 border-[var(--border-strong)] pt-2 text-sm font-semibold"><span>Adjusted movement</span><Amount currency={s.currency} value={adjusted} /></div>
     </section>;
     return <Panel title="Bank reconciliation statement (proposed)" eyebrow="Every exception classified by a stated rule · nothing posted">
         <div className="space-y-4 p-4 sm:p-5">

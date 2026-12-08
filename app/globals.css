@@ -1,56 +1,71 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "verified ledger".
- * Ink-navy chrome from the logo, an electric indigo brand accent, and plain status colours
- * (verified green, attention amber, flagged rose). Every colour is a token so the whole app
- * has a light and a dark theme: the system setting by default, or the choice saved by the
- * theme switch (data-theme on <html>).
+ * FinGence design system: "Woven".
+ * Cotton white or indigo dye for the ground, one indigo for anything you can press, and six thread colours for the
+ * records themselves. Solid, dark objects are kept for what needs a person. Every colour is a token, so the whole app has
+ * a light and a dark theme: the system setting by default, or the choice saved by the theme switch (data-theme on <html>).
+ * tests/design/look.test.ts checks that text stays readable in both.
  */
 :root {
   color-scheme: light;
-  --canvas: #f2f4f8;
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #fafafc;
-  --surface-sunken: #eeeff3;
-  --ink: #0a1226;
-  --muted: #4d5568;
-  --muted-strong: #2b3245;
-  --border: #e4e6ec;
-  --border-strong: #c6cad5;
+  --surface-subtle: #f1f3fc;
+  --surface-sunken: #e3e7f8;
+  --ink: #0d1233;
+  --muted: #4b5379;
+  --muted-strong: #2f3761;
+  --border: #d9def2;
+  --border-strong: #aab2da;
+
+  /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. */
+  --thread-1: #0a93c8;
+  --thread-2: #2b34c4;
+  --thread-3: #e0559b;
+  --thread-4: #c94a0a;
+  --thread-5: #7c2fd0;
+  --thread-6: #a87400;
+  --warp: rgb(43 52 196 / 0.15);
+  /* Fin's own two blues. */
+  --fin: #2f6df6;
+  --fin-edge: #1e40af;
 
   /*
-   * Signal ledger: three levels of loudness.
+   * Levels of loudness, kept from Signal ledger until each page is replaced.
    * Needs you: solid attention / caution fills with white text.
-   * Headline: the ledger-navy band with white figures.
+   * Headline: the dark band with white figures.
    * Routine: grey text and a green tick, no card.
    */
   --attention: #c42a4a;
   --caution: #9a4f06;
   --on-solid: #ffffff;
-  --band: #0b1736;
+  --band: #0d1233;
   --band-ink: #ffffff;
-  --band-muted: #a9b8da;
-  --band-good: #7be3b0;
-  --band-line: rgb(255 255 255 / 0.12);
-  --routine: #5b6478;
-  --tick: #0a6b48;
+  --band-muted: #bcc4ee;
+  --band-good: #6fd8ad;
+  --band-line: #343c70;
+  --routine: #4b5379;
+  --tick: #0b6b4b;
 
-  --brand: #1d4ed8;
-  --brand-strong: #1e40af;
-  --brand-ink: #1e3a8a;
-  --brand-soft: #eaf1ff;
-  --brand-line: #bfd3fb;
-  --brand-solid: #1d4ed8;
-  --brand-solid-hover: #1e40af;
-  --cyan: #0891b2;
-  --violet: #8b5cf6;
+  --brand: #2b34c4;
+  --brand-strong: #1f27a0;
+  --brand-ink: #1f27a0;
+  --brand-soft: #e8eafb;
+  --brand-line: #bcc4ee;
+  --brand-solid: #2b34c4;
+  --brand-solid-hover: #1f27a0;
+  /* A quiet button: a tint of whatever it sits on. */
+  --press: rgb(43 52 196 / 0.08);
+  --press-hover: rgb(43 52 196 / 0.15);
+  --cyan: #087aa6;
+  --violet: #7c2fd0;
 
-  --good: #0d8a5c;
-  --good-ink: #0a6b48;
-  --good-soft: #e6f6ee;
-  --good-line: #b5e3cb;
-  --warn: #b25e09;
+  --good: #0b7a53;
+  --good-ink: #0b6b4b;
+  --good-soft: #e4f5ed;
+  --good-line: #b3e0ca;
+  --warn: #a85808;
   --warn-ink: #8a4a07;
   --warn-soft: #fff5e5;
   --warn-line: #f5d29b;
@@ -59,19 +74,21 @@
   --bad-soft: #fff0f3;
   --bad-line: #f6bccb;
 
-  --rail: #081124;
-  --rail-raise: #111c38;
-  --rail-ink: #e6edf9;
-  --rail-muted: #91a0c2;
-  --rail-line: rgb(255 255 255 / 0.09);
+  --rail: #0d1233;
+  --rail-raise: #1a2150;
+  --rail-ink: #eef1ff;
+  --rail-muted: #aab4e2;
+  --rail-line: rgb(255 255 255 / 0.1);
+  --rail-mark: #8b95ff;
 
-  --gradient-brand: linear-gradient(120deg, #1e40af 0%, #2563eb 52%, #38bdf8 100%);
-  --shadow-panel: 0 1px 2px rgb(10 16 36 / 0.06), 0 10px 26px -14px rgb(10 16 36 / 0.16);
-  --shadow-raise: 0 2px 4px rgb(14 19 48 / 0.06), 0 16px 40px -16px rgb(14 19 48 / 0.22);
-  --chart-grid: #e4e9f2;
-  --chart-in: #1d4ed8;
-  --chart-out: #eb6834;
-  --chart-net: #1baf7a;
+  --gradient-brand: linear-gradient(#5a62ea, #5a62ea);
+  /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
+  --shadow-panel: 0 0 #0000;
+  --shadow-raise: 0 1px 2px rgb(13 18 51 / 0.08), 0 18px 44px -18px rgb(13 18 51 / 0.28);
+  --chart-grid: #e3e7f8;
+  --chart-in: var(--thread-2);
+  --chart-out: var(--thread-4);
+  --chart-net: var(--thread-1);
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -88,142 +105,167 @@
   --green-soft: var(--good-soft);
 }
 
-/* Dark theme tokens (system setting unless the switch chose light, or the switch chose dark). */
-@media (prefers-color-scheme: dark) {
+/*
+ * Dark theme tokens (system setting unless the switch chose light, or the switch chose dark). The two copies must match.
+ * Both are for screens only, so a printed report is always light.
+ */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #050914;
-    --surface: #0e1628;
-    --surface-subtle: #121c33;
-    --surface-sunken: #0a1222;
-    --ink: #e7eefb;
-    --muted: #a9b5ce;
-    --muted-strong: #b9c5de;
-    --border: #1f2c4a;
-    --border-strong: #2f3f66;
+    --canvas: #0b1030;
+    --surface: #101640;
+    --surface-subtle: #141b47;
+    --surface-sunken: #202960;
+    --ink: #eef1ff;
+    --muted: #aab4e2;
+    --muted-strong: #c5cbea;
+    --border: #2a3470;
+    --border-strong: #43509c;
+    --thread-1: #2fa9e6;
+    --thread-2: #5a62ea;
+    --thread-3: #e565b5;
+    --thread-4: #ea7030;
+    --thread-5: #9a5cf0;
+    --thread-6: #b98f14;
+    --warp: rgb(170 184 255 / 0.17);
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
     --attention: #b3203f;
     --caution: #9a4f06;
-    --band: #13245a;
-    --band-muted: #a9b8da;
-    --band-line: rgb(255 255 255 / 0.1);
-    --routine: #8d99b5;
-    --tick: #4fd69b;
-    --brand: #6ea8fe;
-    --brand-strong: #93bdff;
-    --brand-ink: #a9c8ff;
-    --brand-soft: #12264d;
-    --brand-line: #2a4a86;
-    --brand-solid: #2563eb;
-    --brand-solid-hover: #3b82f6;
-    --cyan: #38c6e4;
+    --band: #1b2357;
+    --band-line: #3c4799;
+    --routine: #aab4e2;
+    --tick: #6fd8ad;
+    --brand: #8b95ff;
+    --brand-strong: #a5adff;
+    --brand-ink: #b4bbff;
+    --brand-soft: #1d2660;
+    --brand-line: #3c4799;
+    --brand-solid: #5a62ea;
+    --brand-solid-hover: #4a52dc;
+    --press: rgb(139 149 255 / 0.16);
+    --press-hover: rgb(139 149 255 / 0.26);
+    --cyan: #2fa9e6;
+    --violet: #9a5cf0;
     --good: #3ccf8e;
-    --good-ink: #6be0a9;
-    --good-soft: #0e2a22;
-    --good-line: #1d5741;
+    --good-ink: #6fd8ad;
+    --good-soft: #0e2a33;
+    --good-line: #1d5751;
     --warn: #f2aa4c;
     --warn-ink: #f8c47c;
-    --warn-soft: #2d200d;
-    --warn-line: #6a4a17;
+    --warn-soft: #2d2022;
+    --warn-line: #6a4a2a;
     --bad: #ff7a93;
     --bad-ink: #ff9cb0;
-    --bad-soft: #321320;
-    --bad-line: #6d2a3f;
-    --rail: #050a17;
-    --rail-raise: #0e1730;
-    --shadow-panel: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
-    --shadow-raise: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 44px -18px rgb(0 0 0 / 0.8);
-    --chart-grid: #1f2c4a;
-    --chart-in: #3987e5;
-    --chart-out: #d95926;
-    --chart-net: #199e70;
+    --bad-soft: #321536;
+    --bad-line: #6d2a50;
+    --rail: #070b24;
+    --rail-raise: #141b47;
+    --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
+    --chart-grid: #232c62;
   }
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #050914;
-  --surface: #0e1628;
-  --surface-subtle: #121c33;
-  --surface-sunken: #0a1222;
-  --ink: #e7eefb;
-  --muted: #a9b5ce;
-  --muted-strong: #b9c5de;
-  --border: #1f2c4a;
-  --border-strong: #2f3f66;
-  --attention: #b3203f;
-  --caution: #9a4f06;
-  --band: #13245a;
-  --band-muted: #a9b8da;
-  --band-line: rgb(255 255 255 / 0.1);
-  --routine: #8d99b5;
-  --tick: #4fd69b;
-  --brand: #6ea8fe;
-  --brand-strong: #93bdff;
-  --brand-ink: #a9c8ff;
-  --brand-soft: #12264d;
-  --brand-line: #2a4a86;
-  --brand-solid: #2563eb;
-  --brand-solid-hover: #3b82f6;
-  --cyan: #38c6e4;
-  --good: #3ccf8e;
-  --good-ink: #6be0a9;
-  --good-soft: #0e2a22;
-  --good-line: #1d5741;
-  --warn: #f2aa4c;
-  --warn-ink: #f8c47c;
-  --warn-soft: #2d200d;
-  --warn-line: #6a4a17;
-  --bad: #ff7a93;
-  --bad-ink: #ff9cb0;
-  --bad-soft: #321320;
-  --bad-line: #6d2a3f;
-  --rail: #050a17;
-  --rail-raise: #0e1730;
-  --shadow-panel: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
-  --shadow-raise: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 44px -18px rgb(0 0 0 / 0.8);
-  --chart-grid: #1f2c4a;
-  --chart-in: #3987e5;
-  --chart-out: #d95926;
-  --chart-net: #199e70;
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #0b1030;
+    --surface: #101640;
+    --surface-subtle: #141b47;
+    --surface-sunken: #202960;
+    --ink: #eef1ff;
+    --muted: #aab4e2;
+    --muted-strong: #c5cbea;
+    --border: #2a3470;
+    --border-strong: #43509c;
+    --thread-1: #2fa9e6;
+    --thread-2: #5a62ea;
+    --thread-3: #e565b5;
+    --thread-4: #ea7030;
+    --thread-5: #9a5cf0;
+    --thread-6: #b98f14;
+    --warp: rgb(170 184 255 / 0.17);
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
+    --attention: #b3203f;
+    --caution: #9a4f06;
+    --band: #1b2357;
+    --band-line: #3c4799;
+    --routine: #aab4e2;
+    --tick: #6fd8ad;
+    --brand: #8b95ff;
+    --brand-strong: #a5adff;
+    --brand-ink: #b4bbff;
+    --brand-soft: #1d2660;
+    --brand-line: #3c4799;
+    --brand-solid: #5a62ea;
+    --brand-solid-hover: #4a52dc;
+    --press: rgb(139 149 255 / 0.16);
+    --press-hover: rgb(139 149 255 / 0.26);
+    --cyan: #2fa9e6;
+    --violet: #9a5cf0;
+    --good: #3ccf8e;
+    --good-ink: #6fd8ad;
+    --good-soft: #0e2a33;
+    --good-line: #1d5751;
+    --warn: #f2aa4c;
+    --warn-ink: #f8c47c;
+    --warn-soft: #2d2022;
+    --warn-line: #6a4a2a;
+    --bad: #ff7a93;
+    --bad-ink: #ff9cb0;
+    --bad-soft: #321536;
+    --bad-line: #6d2a50;
+    --rail: #070b24;
+    --rail-raise: #141b47;
+    --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
+    --chart-grid: #232c62;
+  }
 }
 
 /*
  * Dark theme for the Tailwind palette classes older pages still use (bg-slate-50, text-amber-950 …):
  * light shades become deep tinted surfaces and dark shades become light text, so those pages follow the theme too.
  */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-slate-50: #121c33; --color-slate-100: #172240; --color-slate-200: #223052; --color-slate-300: #344568; --color-slate-400: #6a7296; --color-slate-500: #8a92b4; --color-slate-600: #a9b0cc; --color-slate-700: #c3c8de; --color-slate-800: #d9ddec; --color-slate-900: #e9ecf7; --color-slate-950: #f3f5fc;
-    --color-amber-50: #2a1e0c; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-    --color-red-50: #301420; --color-red-200: #6d2a3f; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-    --color-green-50: #0e2a22; --color-green-100: #12352b; --color-green-200: #1d5741; --color-green-800: #6be0a9;
-    --color-emerald-50: #0e2a22; --color-emerald-100: #12352b; --color-emerald-200: #1d5741; --color-emerald-800: #6be0a9; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-    --color-teal-50: #12264d; --color-teal-100: #163059; --color-teal-200: #2a4a86; --color-teal-300: #3f6fc4; --color-teal-500: #6ea8fe; --color-teal-600: #82b4fe; --color-teal-700: #9cc3ff; --color-teal-800: #b3d0ff; --color-teal-900: #cadeff; --color-teal-950: #e1ecff;
-    --color-indigo-50: #12264d; --color-indigo-200: #2a4a86; --color-indigo-400: #6ea8fe; --color-indigo-500: #82b4fe; --color-indigo-700: #b3d0ff; --color-indigo-900: #d2e3ff; --color-indigo-950: #e8f0ff;
-    --color-blue-50: #0f2240; --color-blue-200: #234a7a; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-    --color-sky-50: #0c2333; --color-sky-100: #0f2c40; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-    --color-violet-100: #2a1c4d; --color-violet-950: #ece4ff;
-    --color-rose-100: #3a1424; --color-rose-950: #ffe4ea;
+    --color-slate-50: #141b47; --color-slate-100: #1a2253; --color-slate-200: #2a3470; --color-slate-300: #43509c; --color-slate-400: #7a84b8; --color-slate-500: #8f99cc; --color-slate-600: #aab4e2; --color-slate-700: #c5cbea; --color-slate-800: #d9def2; --color-slate-900: #e9ecfb; --color-slate-950: #f3f5ff;
+    --color-amber-50: #2d2022; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
+    --color-red-50: #321536; --color-red-200: #6d2a50; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
+    --color-green-50: #0e2a33; --color-green-100: #12352b; --color-green-200: #1d5751; --color-green-800: #6fd8ad;
+    --color-emerald-50: #0e2a33; --color-emerald-100: #12352b; --color-emerald-200: #1d5751; --color-emerald-800: #6fd8ad; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
+    --color-teal-50: #1d2660; --color-teal-100: #252f73; --color-teal-200: #3c4799; --color-teal-300: #5a62ea; --color-teal-500: #8b95ff; --color-teal-600: #98a1ff; --color-teal-700: #a5adff; --color-teal-800: #b4bbff; --color-teal-900: #cbd0ff; --color-teal-950: #e2e5ff;
+    --color-indigo-50: #1d2660; --color-indigo-200: #3c4799; --color-indigo-400: #8b95ff; --color-indigo-500: #98a1ff; --color-indigo-700: #b4bbff; --color-indigo-900: #d3d7ff; --color-indigo-950: #e8eaff;
+    --color-blue-50: #152150; --color-blue-200: #2d4a8c; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
+    --color-sky-50: #0f2348; --color-sky-100: #132c55; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
+    --color-violet-100: #2a1c5d; --color-violet-950: #ece4ff;
+    --color-rose-100: #3a1434; --color-rose-950: #ffe4ea;
   }
 }
-:root[data-theme="dark"] {
-  --color-slate-50: #121c33; --color-slate-100: #172240; --color-slate-200: #223052; --color-slate-300: #344568; --color-slate-400: #6a7296; --color-slate-500: #8a92b4; --color-slate-600: #a9b0cc; --color-slate-700: #c3c8de; --color-slate-800: #d9ddec; --color-slate-900: #e9ecf7; --color-slate-950: #f3f5fc;
-  --color-amber-50: #2a1e0c; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-  --color-red-50: #301420; --color-red-200: #6d2a3f; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-  --color-green-50: #0e2a22; --color-green-100: #12352b; --color-green-200: #1d5741; --color-green-800: #6be0a9;
-  --color-emerald-50: #0e2a22; --color-emerald-100: #12352b; --color-emerald-200: #1d5741; --color-emerald-800: #6be0a9; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-  --color-teal-50: #12264d; --color-teal-100: #163059; --color-teal-200: #2a4a86; --color-teal-300: #3f6fc4; --color-teal-500: #6ea8fe; --color-teal-600: #82b4fe; --color-teal-700: #9cc3ff; --color-teal-800: #b3d0ff; --color-teal-900: #cadeff; --color-teal-950: #e1ecff;
-  --color-indigo-50: #12264d; --color-indigo-200: #2a4a86; --color-indigo-400: #6ea8fe; --color-indigo-500: #82b4fe; --color-indigo-700: #b3d0ff; --color-indigo-900: #d2e3ff; --color-indigo-950: #e8f0ff;
-  --color-blue-50: #0f2240; --color-blue-200: #234a7a; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-  --color-sky-50: #0c2333; --color-sky-100: #0f2c40; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-  --color-violet-100: #2a1c4d; --color-violet-950: #ece4ff;
-  --color-rose-100: #3a1424; --color-rose-950: #ffe4ea;
+@media screen {
+  :root[data-theme="dark"] {
+    --color-slate-50: #141b47; --color-slate-100: #1a2253; --color-slate-200: #2a3470; --color-slate-300: #43509c; --color-slate-400: #7a84b8; --color-slate-500: #8f99cc; --color-slate-600: #aab4e2; --color-slate-700: #c5cbea; --color-slate-800: #d9def2; --color-slate-900: #e9ecfb; --color-slate-950: #f3f5ff;
+    --color-amber-50: #2d2022; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
+    --color-red-50: #321536; --color-red-200: #6d2a50; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
+    --color-green-50: #0e2a33; --color-green-100: #12352b; --color-green-200: #1d5751; --color-green-800: #6fd8ad;
+    --color-emerald-50: #0e2a33; --color-emerald-100: #12352b; --color-emerald-200: #1d5751; --color-emerald-800: #6fd8ad; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
+    --color-teal-50: #1d2660; --color-teal-100: #252f73; --color-teal-200: #3c4799; --color-teal-300: #5a62ea; --color-teal-500: #8b95ff; --color-teal-600: #98a1ff; --color-teal-700: #a5adff; --color-teal-800: #b4bbff; --color-teal-900: #cbd0ff; --color-teal-950: #e2e5ff;
+    --color-indigo-50: #1d2660; --color-indigo-200: #3c4799; --color-indigo-400: #8b95ff; --color-indigo-500: #98a1ff; --color-indigo-700: #b4bbff; --color-indigo-900: #d3d7ff; --color-indigo-950: #e8eaff;
+    --color-blue-50: #152150; --color-blue-200: #2d4a8c; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
+    --color-sky-50: #0f2348; --color-sky-100: #132c55; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
+    --color-violet-100: #2a1c5d; --color-violet-950: #ece4ff;
+    --color-rose-100: #3a1434; --color-rose-950: #ffe4ea;
+  }
 }
 
 @theme inline {
   --color-background: var(--canvas);
   --color-foreground: var(--ink);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geologica);
   --font-mono: var(--font-geist-mono);
+  /* Size and space carry the hierarchy, so nothing is heavier than 600. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 @layer base {
@@ -240,9 +282,20 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-geologica), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+b,
+strong {
+  font-weight: 600;
 }
 
 button,
@@ -267,8 +320,13 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand) 38%, transparent);
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* On the dark menu the same outline takes a lighter indigo, so it can be seen there too. */
+.on-rail :focus-visible {
+  outline-color: var(--rail-mark);
 }
 
 ::selection {
@@ -289,7 +347,7 @@ code {
   scrollbar-width: thin;
 }
 
-/* The brand gradient, used sparingly: the active navigation mark, the hero rule and the logo word. */
+/* The brand fill behind the active navigation mark and small icon tiles: one flat indigo in both themes. */
 .brand-gradient {
   background-image: var(--gradient-brand);
 }
@@ -328,6 +386,24 @@ details[open] > summary .disclosure-chevron {
 }
 .rise-in {
   animation: rise-in 0.35s ease-out both;
+}
+
+/* The cloth (components/woven/cloth.tsx) is woven once, left to right, the way time runs through it. */
+.weave-in {
+  animation: weave-in 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes weave-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weave-in {
+    animation: none;
+  }
 }
 
 /* Waiting (components/waiting.tsx): a shimmer sweeps the outline of what is coming, the assistant's halo breathes and
@@ -379,32 +455,8 @@ details[open] > summary .disclosure-chevron {
   .wait-dots > span { opacity: 0.6; }
 }
 
-/* Printed reports are always light, whatever theme is on screen. */
+/* Printed reports are always light (the dark tokens above are for screens only) and cast no shadows. */
 @media print {
-  :root,
-  :root[data-theme="dark"],
-  :root:not([data-theme="light"]) {
-    color-scheme: light;
-    --canvas: #fff;
-    --surface: #fff;
-    --surface-subtle: #f8fafd;
-    --surface-sunken: #edf1f7;
-    --ink: #0b1630;
-    --muted: #5a6683;
-    --muted-strong: #394563;
-    --border: #e1e6f0;
-    --border-strong: #c9d1e1;
-    --brand: #1d4ed8;
-    --brand-ink: #1e3a8a;
-    --brand-soft: #eaf1ff;
-    --brand-line: #bfd3fb;
-    --good-ink: #0a6b48;
-    --good-soft: #e6f6ee;
-    --good-line: #b5e3cb;
-    --warn-ink: #8a4a07;
-    --warn-soft: #fff5e5;
-    --warn-line: #f5d29b;
-  }
   .panel-shadow {
     box-shadow: none;
   }
@@ -469,39 +521,55 @@ details[open] > summary .disclosure-chevron {
     --border: var(--border-strong);
     --rail-muted: var(--rail-ink);
   }
-  :focus-visible {
-    outline-color: var(--brand);
-  }
 }
 
-/* Signal ledger section labels: short, heavy capitals for the levels that matter. */
+/* Section labels for the levels that matter. */
 .level-label {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* Fin, the assistant's mascot: a blink now and then, a bob while thinking, a wave and a twinkle. */
-.fin-mascot .fin-eyes { transform-box: fill-box; transform-origin: center; animation: fin-blink 5s infinite; }
-.fin-mascot .fin-wave { transform-box: fill-box; transform-origin: 0% 30%; animation: fin-wave 2.8s ease-in-out infinite; }
-.fin-mascot .fin-sparkle { transform-box: fill-box; transform-origin: center; animation: fin-twinkle 2.4s ease-in-out infinite; }
-.fin-thinking .fin-bob { animation: fin-bob 1.1s ease-in-out infinite; }
-@keyframes fin-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes fin-wave { 0%, 60%, 100% { transform: rotate(0deg); } 70% { transform: rotate(-22deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-14deg); } }
-@keyframes fin-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
-@keyframes fin-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-/* Pleased hops once (under a second, never looping); found shows a gently pulsing "!"; paused is dimmed and still. */
-.fin-hop .fin-bob { animation: fin-hop 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 1; }
-@keyframes fin-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-5px); } 65% { transform: translateY(0); } 80% { transform: translateY(-1.5px); } }
-.fin-mascot .fin-alert { transform-box: fill-box; transform-origin: center; animation: fin-alert 2s ease-in-out infinite; }
-@keyframes fin-alert { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.fin-paused { filter: saturate(0.35); opacity: 0.75; }
-.fin-paused .fin-wave { animation: none; }
+/*
+ * Fin, the assistant's mascot, moves the way blocks do: from one drawing to the next, never sliding between them.
+ * Each movement is a pair (-1 and -2) that takes turns; while still, only the first of a pair is shown.
+ */
+.fin-mascot .fin-eyes-2,
+.fin-mascot .fin-wave-2,
+.fin-mascot .fin-arm-2 { opacity: 0; }
+.fin-mascot .fin-body { animation: fin-breathe 2.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-1 { animation: fin-blink-1 4.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-2 { animation: fin-blink-2 4.8s steps(1) infinite; }
+.fin-mascot .fin-wave-1 { animation: fin-wave-1 6s steps(1) infinite; }
+.fin-mascot .fin-wave-2 { animation: fin-wave-2 6s steps(1) infinite; }
+.fin-mascot .fin-arm-1 { animation: fin-turn-1 0.6s steps(1) infinite; }
+.fin-mascot .fin-arm-2 { animation: fin-turn-2 0.6s steps(1) infinite; }
+.fin-mascot .fin-dot { animation: fin-dot 1.2s steps(1) infinite; }
+.fin-mascot .fin-dot + .fin-dot { animation-delay: 0.2s; }
+.fin-mascot .fin-dot + .fin-dot + .fin-dot { animation-delay: 0.4s; }
+.fin-mascot .fin-alert, .fin-mascot .fin-sleep { animation: fin-nod 2s steps(1) infinite; }
+.fin-mascot .fin-sparkle { animation: fin-twinkle 2.4s steps(1) infinite; }
+@keyframes fin-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(0.5px); } }
+@keyframes fin-blink-1 { 0%, 100% { opacity: 1; } 95% { opacity: 0; } 98% { opacity: 1; } }
+@keyframes fin-blink-2 { 0%, 100% { opacity: 0; } 95% { opacity: 1; } 98% { opacity: 0; } }
+@keyframes fin-wave-1 { 0%, 100% { opacity: 1; } 80% { opacity: 0; } 85% { opacity: 1; } 90% { opacity: 0; } 95% { opacity: 1; } }
+@keyframes fin-wave-2 { 0%, 100% { opacity: 0; } 80% { opacity: 1; } 85% { opacity: 0; } 90% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes fin-turn-1 { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fin-turn-2 { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes fin-dot { 0% { opacity: 1; } 40%, 100% { opacity: 0.3; } }
+@keyframes fin-nod { 0%, 100% { transform: none; } 50% { transform: translateY(-1px); } }
+@keyframes fin-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* The phone's tab face: a block is 3 pixels on a 2x screen, and this makes it 5 on a 3x one, where it would be 4 and a half. */
+@media (min-resolution: 2.5dppx) {
+  .fin-small { scale: 1.1111; }
+}
+/* Pleased hops once, under a second and never looping; paused loses most of its colour. */
+.fin-hop .fin-jump { animation: fin-hop 0.8s steps(1) 1; }
+@keyframes fin-hop { 0%, 100% { transform: none; } 12% { transform: translateY(-2px); } 25% { transform: translateY(-3px); } 50% { transform: translateY(-4px); } 65% { transform: translateY(-3px); } 78% { transform: translateY(-1px); } 90% { transform: none; } }
+.fin-paused { --fin: #7d9be0; --fin-edge: #5872b8; }
 @media (prefers-reduced-motion: reduce) {
-  .fin-mascot .fin-eyes, .fin-mascot .fin-wave, .fin-mascot .fin-sparkle, .fin-mascot .fin-alert, .fin-thinking .fin-bob, .fin-hop .fin-bob { animation: none; }
+  .fin-mascot * { animation: none !important; }
 }
 /* The person's own motion setting for the assistant ("Off"), whatever the device prefers. */
-[data-assistant-motion="off"] .fin-mascot *, [data-assistant-motion="off"] .fin-mascot .fin-bob,
+[data-assistant-motion="off"] .fin-mascot *,
 [data-assistant-motion="off"] .wait-halo, [data-assistant-motion="off"] .wait-dots > span, [data-assistant-motion="off"] .skeleton::after { animation: none !important; }

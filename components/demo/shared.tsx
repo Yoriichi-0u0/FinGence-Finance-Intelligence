@@ -6,6 +6,8 @@ import type { Decision, ProcessingContext } from '@/lib/demo/pipeline';
 import { useTechnicalDetail } from '@/components/workspace/context';
 
 export const money = (currency: string, value: string) => `${currency} ${groupDigits(value)}`;
+/** An amount that stays on one line, for places where the figure is what the line is for. In a sentence, use money(). */
+export const Amount = ({ currency, value }: { currency: string; value: string }) => <span className="whitespace-nowrap tabular-nums">{money(currency, value)}</span>;
 const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** "March 2026", or "January 2026 to March 2026" for a multi-month processing (YYYY-MM/YYYY-MM). */
 export const periodLabel = (period: string) => { const [a, b] = period.split('/'); return b ? `${monthName(a)} to ${monthName(b)}` : monthName(a); };
@@ -13,8 +15,8 @@ export const periodLabel = (period: string) => { const [a, b] = period.split('/'
 export const outflow = (currency: string, value: string) => money(currency, value.replace(/^-/, ''));
 /** True when the current processing includes the visitor's own files rather than only the built-in fictional samples. */
 export const usesOwnDocuments = (context: ProcessingContext) => context.documents.some(d => d.provenance === 'USER_SUPPLIED');
-export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--border-strong)] disabled:hover:bg-[var(--surface)]';
-export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
+export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-transparent bg-[var(--press)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
+export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
 /** A pill-shaped choice (tabs, filters, segmented controls); pass the selected state. */
@@ -91,19 +93,21 @@ export function Callout({ tone = 'brand', title, children, role, className = '' 
 export function Table({ columns, rows, caption, stack = true, numeric = [] }: { columns: string[]; rows: React.ReactNode[][]; caption: string; stack?: boolean; numeric?: number[] }) {
     // Amount columns are right-aligned with figures of equal width, so the digits line up down the column.
     const align = (j: number) => numeric.includes(j) ? 'text-right tabular-nums whitespace-nowrap' : '';
+    // A browser may break a date at its hyphens; a date reads as one thing.
+    const whole = (cell: React.ReactNode) => typeof cell === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell) ? <span className="whitespace-nowrap">{cell}</span> : cell;
     return <>
-        <div className={`thin-scrollbar overflow-x-auto ${stack ? 'hidden md:block' : ''}`}>
-            <table className="w-full min-w-[640px] text-left text-sm">
+        <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
+            <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
                 <caption className="sr-only">{caption}</caption>
                 <thead><tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
-                <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{cell}</td>)}</tr>)}</tbody>
+                <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
         {stack ? <ul aria-label={caption} className="divide-y divide-[var(--border)] md:hidden">
             {rows.map((r, i) => <li key={i} className="px-4 py-3.5 text-sm">
-                <div className="mb-2 min-w-0 font-semibold">{r[0]}</div>
+                <div className="mb-2 min-w-0 font-semibold">{whole(r[0])}</div>
                 <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                    {r.slice(1).map((cell, j) => <div key={j} className="contents"><dt className="text-xs text-[var(--muted)]">{columns[j + 1]}</dt><dd className={`min-w-0 break-words ${numeric.includes(j + 1) ? 'tabular-nums' : ''}`}>{cell}</dd></div>)}
+                    {r.slice(1).map((cell, j) => <div key={j} className="contents"><dt className="text-xs text-[var(--muted)]">{columns[j + 1]}</dt><dd className={`min-w-0 break-words ${numeric.includes(j + 1) ? 'tabular-nums' : ''}`}>{whole(cell)}</dd></div>)}
                 </dl>
             </li>)}
         </ul> : null}

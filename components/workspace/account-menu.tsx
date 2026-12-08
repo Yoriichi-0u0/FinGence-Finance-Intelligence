@@ -34,7 +34,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
             <div className="px-1">
                 <p className="truncate text-[13px] font-semibold text-white">{session.organization.name}</p>
                 <p className="truncate text-xs text-[var(--rail-muted)]">{session.email}</p>
-                <p className="mt-1 inline-flex rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-[#93bdff]">{ROLE_LABEL[session.role]}</p>
+                <p className="mt-1 inline-flex rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-[var(--rail-mark)]">{ROLE_LABEL[session.role]}</p>
             </div>
             <ViewSwitch />
             <div>
@@ -51,7 +51,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}
             title={compact ? `${session.email} · ${previewing ? `viewing as ${ROLE_LABEL[viewRole]}` : ROLE_LABEL[session.role]}` : undefined}
             className={`flex min-h-14 w-full items-center gap-3 rounded-xl bg-white/[0.04] text-left ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.07] ${compact ? "justify-center p-1.5" : "p-2.5"}`}>
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2563eb] text-[13px] font-semibold text-white">{initials(session.email)}</span>
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#5a62ea] text-[13px] font-semibold text-white">{initials(session.email)}</span>
             <span className={compact ? "sr-only" : "min-w-0 flex-1"}>
                 <span className="block truncate text-[13px] font-semibold text-white">{session.email}</span>
                 <span className="block truncate text-xs text-[var(--rail-muted)]">{previewing ? `Viewing as ${ROLE_LABEL[viewRole]}` : `${ROLE_LABEL[session.role]} · ${session.organization.name}`}</span>

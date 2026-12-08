@@ -11,7 +11,7 @@ export function ViewSwitch() {
     const { session, viewRole, setViewAs } = useWorkspace();
     if (!session || !viewRole || !atLeast(session.role, 'ADMIN')) return null;
     return <label className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-xs text-[var(--rail-muted)] ring-1 ring-inset ring-white/[0.06]">
-        <Eye aria-hidden="true" size={15} className="shrink-0 text-[#93bdff]" />
+        <Eye aria-hidden="true" size={15} className="shrink-0 text-[var(--rail-mark)]" />
         <span className="shrink-0">View as</span>
         <select aria-label="Switch view" value={viewRole} onChange={e => setViewAs(e.target.value === session.role ? null : e.target.value as WorkspaceRole)}
             className="min-h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-[var(--rail)] px-2 text-[13px] font-semibold text-white">

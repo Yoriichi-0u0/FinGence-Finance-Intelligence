@@ -7,7 +7,7 @@ import { fromCents } from '@/lib/poc-anomalies/source';
 import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/cash-classification/classify';
 import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, operatingByMonth, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
-import { SourceStrip, Stat, Unavailable, money, periodLabel, resultsEyebrow } from './shared';
+import { Amount, SourceStrip, Stat, Unavailable, money, periodLabel, resultsEyebrow } from './shared';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
 /** Statement style: payments in brackets, as published accounts show them. */
@@ -111,7 +111,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
                 <ul className="divide-y divide-[var(--border)]">{changes.map(x => {
                     const inflow = x.current > 0n || x.prior > 0n, grew = abs(x.current) > abs(x.prior);
                     return <li key={x.category} className="flex items-start justify-between gap-4 px-4 py-3.5 sm:px-5">
-                        <div className="min-w-0"><p className="text-sm font-semibold">{x.category}</p><p className="text-xs text-[var(--muted)]">{inflow ? 'Received' : 'Paid'} {money(currency, fromCents(abs(x.current)))}, against {money(currency, fromCents(abs(x.prior)))}</p></div>
+                        <div className="min-w-0"><p className="text-sm font-semibold">{x.category}</p><p className="text-xs text-[var(--muted)]">{inflow ? 'Received' : 'Paid'} <Amount currency={currency} value={fromCents(abs(x.current))} />, against <Amount currency={currency} value={fromCents(abs(x.prior))} /></p></div>
                         <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${x.change > 0n ? 'text-[var(--good-ink)]' : 'text-[var(--bad-ink)]'}`}>{grew ? 'Up' : 'Down'} {money(currency, fromCents(abs(abs(x.current) - abs(x.prior))))}<span className="block text-xs font-medium">{x.percent === null ? 'new' : pct(Math.abs(x.percent))}</span></p>
                     </li>;
                 })}</ul>

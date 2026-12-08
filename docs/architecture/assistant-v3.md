@@ -10,8 +10,8 @@ whose state follows the books. The plan is the nine-PR MVP in the v3.0 proposal;
 | Mood | Signal | Face | Line (counts from code) |
 |---|---|---|---|
 | working | processing is running, or a reply is in flight | thinking | "Reading and checking your documents." |
-| paused | the AI is off here, rate-limited or over budget | eyes closed, dimmed, "z" | FinGence's own checks still work |
-| unsure | the last reply failed `verifyFinReply` or the grounded gate, or confidence is LOW or INCOMPLETE | brow tilted, no sparkle | what failed and where to look |
+| paused | the AI is off here, rate-limited or over budget | eyes closed, paler, "z" | FinGence's own checks still work |
+| unsure | the last reply failed `verifyFinReply` or the grounded gate, or confidence is LOW or INCOMPLETE | looking aside, a grey "?" | what failed and where to look |
 | found | `attentionCounts`: reconciliation differences no rule explained, flagged payments, documents set aside | wide eyes, amber "!" | "{n} bank differences aren't explained yet." |
 | pleased | the run is reconciled, nothing needs a person and confidence is HIGH | happy, one hop under a second | "{period} reconciles: every check passed and nothing needs you." |
 | resting | everything else | idle | none |

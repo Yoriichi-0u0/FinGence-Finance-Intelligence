@@ -1,0 +1,83 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The look lives in app/globals.css as tokens, so every page follows it without being edited. These checks read that file:
+ * text stays readable in both themes, the dark theme is the same however it was chosen, and paper is always light.
+ */
+const css = readFileSync('app/globals.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+type Rule = { media: string; selector: string; tokens: Record<string, string> };
+/** Every rule that sets tokens, with the @media it sits in. */
+const rules: Rule[] = (() => {
+    const out: Rule[] = [], open: string[] = [];
+    let from = 0;
+    for (let i = 0; i < css.length; i++) {
+        if (css[i] === '{') { open.push(css.slice(from, i).split(';').pop()!.trim().replace(/\s+/g, ' ')); from = i + 1; }
+        if (css[i] !== '}') continue;
+        const tokens = Object.fromEntries([...css.slice(from, i).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+        const selector = open.pop()!;
+        if (Object.keys(tokens).length && selector.startsWith(':root')) out.push({ media: open.join(' '), selector, tokens });
+        from = i + 1;
+    }
+    return out;
+})();
+const merged = (pick: (r: Rule) => boolean) => Object.assign({}, ...rules.filter(pick).map(r => r.tokens)) as Record<string, string>;
+const light = merged(r => r.selector === ':root' && !r.media);
+const byDevice = merged(r => r.selector === ':root:not([data-theme="light"])' && r.media.includes('prefers-color-scheme: dark'));
+const bySwitch = merged(r => r.selector === ':root[data-theme="dark"]');
+const THEMES = { light, dark: { ...light, ...bySwitch } };
+
+const value = (theme: Record<string, string>, name: string): string => {
+    const v = theme[name]; if (!v) throw new Error(`${name} is not set`);
+    const alias = /^var\((--[\w-]+)\)$/.exec(v); return alias ? value(theme, alias[1]) : v;
+};
+const luminance = (hex: string) => {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`${hex} is not a plain colour`);
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+const PAPER = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'];
+/** Text and what it is written on. WCAG AA: 4.5 to 1. */
+const TEXT: [string, string[]][] = [
+    ['--ink', PAPER], ['--muted', PAPER], ['--muted-strong', PAPER], ['--routine', PAPER],
+    ['--brand', ['--canvas', '--surface', '--surface-subtle', '--brand-soft']], ['--brand-ink', [...PAPER, '--brand-soft']],
+    ['--good-ink', [...PAPER, '--good-soft']], ['--warn-ink', [...PAPER, '--warn-soft']], ['--bad-ink', [...PAPER, '--bad-soft']],
+    ['--good', ['--surface']], ['--warn', ['--surface', '--warn-soft']], ['--bad', ['--surface', '--bad-soft']], ['--tick', PAPER],
+    ['--on-solid', ['--attention', '--caution', '--brand-solid', '--brand-solid-hover']],
+    ['--band-ink', ['--band']], ['--band-muted', ['--band']], ['--rail-ink', ['--rail']], ['--rail-muted', ['--rail']],
+];
+const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
+
+describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
+    it.each(TEXT.flatMap(([ink, grounds]) => grounds.map(ground => [ink, ground])))('%s is readable on %s', (ink, ground) => {
+        expect(contrast(value(theme, ink), value(theme, ground))).toBeGreaterThanOrEqual(4.5);
+    });
+    it('has six thread colours that stand out on the page and on a card', () => {
+        for (const thread of THREADS) for (const ground of ['--canvas', '--surface']) expect(contrast(value(theme, thread), value(theme, ground)), `${thread} on ${ground}`).toBeGreaterThanOrEqual(3);
+        expect(new Set(THREADS.map(t => value(theme, t))).size).toBe(6);
+    });
+    it('draws money in and money out in two of the thread colours', () => {
+        const threads = THREADS.map(t => value(theme, t));
+        expect(threads).toContain(value(theme, '--chart-in'));
+        expect(threads).toContain(value(theme, '--chart-out'));
+        expect(value(theme, '--chart-in')).not.toBe(value(theme, '--chart-out'));
+    });
+});
+
+describe('choosing a theme', () => {
+    it('gives the same dark theme whether the device or the switch chose it', () => {
+        expect(Object.keys(bySwitch).length).toBeGreaterThan(40);
+        expect(byDevice).toEqual(bySwitch);
+    });
+    it('never prints the dark theme: paper gets every light colour, not a list of some of them', () => {
+        for (const r of rules.filter(x => x.selector !== ':root' && Object.keys(x.tokens).length > 5)) expect(r.media, r.selector).toContain('screen');
+    });
+    it('keeps the phone status bar the colour of the bar below it', () => {
+        const layout = readFileSync('app/layout.tsx', 'utf8'), bar = (scheme: string) => new RegExp(`prefers-color-scheme: ${scheme}\\)", color: "(#[0-9a-f]{6})"`).exec(layout)?.[1];
+        expect(bar('light')).toBe(value(THEMES.light, '--rail'));
+        expect(bar('dark')).toBe(value(THEMES.dark, '--rail'));
+    });
+});
