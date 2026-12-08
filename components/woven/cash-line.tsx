@@ -31,8 +31,10 @@ export function CashLine({ line }: { line: Cash['line'] }) {
     if (!last) return null;
     const values = all.flatMap(p => [p.value, ...('low' in p ? [p.low ?? p.value, p.high ?? p.value] : [])]), low = Math.min(0, ...values), high = Math.max(0, ...values), span = high - low || 1, step = stepFor(span);
     const x = (i: number) => SIDE + (all.length === 1 ? 0.5 : i / (all.length - 1)) * (width - 2 * SIDE), y = (v: number) => TOP + (1 - (v - low) / span) * (HEIGHT - TOP - FOOT), p = (i: number, v: number) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
-    const path = observed.map((o, i) => p(i, o.value)).join('L'), ahead = [last, ...planned].map((o, i) => p(now + i, o.value)).join('L'), range = planned.every(o => o.low !== null) && planned.length;
-    const band = range ? `M${p(now, last.value)}L${planned.map((o, i) => p(now + 1 + i, o.high!)).join('L')}L${planned.map((o, i) => p(now + 1 + i, o.low!)).reverse().join('L')}Z` : '';
+    const path = observed.map((o, i) => p(i, o.value)).join('L'), ahead = [last, ...planned].map((o, i) => p(now + i, o.value)).join('L'), untested = planned.findIndex(o => o.low === null);
+    // A short history tests the first months of the plan only, so the range ends where the tests do.
+    const tested = untested < 0 ? planned : planned.slice(0, untested);
+    const band = tested.length ? `M${p(now, last.value)}L${tested.map((o, i) => p(now + 1 + i, o.high!)).join('L')}L${tested.map((o, i) => p(now + 1 + i, o.low!)).reverse().join('L')}Z` : '';
     const ticks = Array.from({ length: Math.floor(high / step) - Math.ceil(low / step) + 1 }, (_, i) => (Math.ceil(low / step) + i) * step).filter(Boolean);
     const room = width < 520, named = (o: Point, i: number) => {
         if (line.by === 'day') {
@@ -55,7 +57,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
                 </defs>
                 {ticks.map(v => <g key={v}><path d={`M0 ${y(v).toFixed(1)}H${width}`} stroke="var(--border)" /><text x={0} y={y(v) - 6} fill="var(--muted)" stroke="var(--canvas)" strokeWidth={4} paintOrder="stroke">{v.toLocaleString('en-US').replace('-', '−')}</text></g>)}
                 <path d={`M${path}L${p(now, 0)}L${p(0, 0)}Z`} fill={`url(#${id}sewn)`} />
-                {range ? [<path key="tint" d={band} fill="var(--brand)" opacity="0.12" />, <path key="loose" d={band} fill={`url(#${id}loose)`} />] : null}
+                {band ? [<path key="tint" d={band} fill="var(--brand)" opacity="0.12" />, <path key="loose" d={band} fill={`url(#${id}loose)`} />] : null}
                 <path d={`M0 ${y(0).toFixed(1)}H${width}`} stroke="var(--border-strong)" />
                 <path d={`M${path}`} stroke="var(--brand)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
                 {planned.length ? <><path d={`M${ahead}`} stroke="var(--brand)" strokeWidth={2.5} strokeDasharray="1 6" strokeLinecap="round" />

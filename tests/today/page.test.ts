@@ -31,6 +31,12 @@ describe('the page', () => {
         expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');
         expect(text).toContain('467,257.62'); expect(text).toContain('usually within 23,765.67 of it');
     });
+    it('draws the range for every planned month that has a tested one, also when the history only tests the first few', () => {
+        /** The months the shaded range covers: it starts at today's point and has an upper and a lower one for each month. */
+        const ranged = (c: ProcessingContext) => { const d = /<path d="([^"]+)" fill="var\(--brand\)" opacity="0\.12"/.exec(draw(c))?.[1]; return d ? (d.match(/[ML]/g)!.length - 1) / 2 : 0; };
+        const tested = (c: ProcessingContext) => { const plan = c.outputs.cashPlan!; return plan.status === 'AVAILABLE' ? plan.projection.filter(p => p.range !== null).length : 0; };
+        expect([march, quarter, year].map(tested)).toEqual([3, 3, 6]); expect([march, quarter, year].map(ranged)).toEqual([3, 3, 6]);
+    });
     it('gives how far to trust the figures before the money itself (SAIC, 12 November)', () => { expect(text.indexOf('Processing confidence 99.7%')).toBeGreaterThan(0); expect(text.indexOf('Processing confidence 99.7%')).toBeLessThan(text.indexOf('Cash in ')); });
     it('links the report and every page its figures come from', () => {
         expect(words(html.match(/<a [^>]*href="\/reports\?print=1"[^>]*>.*?<\/a>/s)![0])).toContain('Download report');
