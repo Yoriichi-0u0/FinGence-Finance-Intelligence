@@ -85,6 +85,13 @@ describe('naming the account of money the books do not show', () => {
             expect(selangor(only(1))).toBe(open);
             expect(selangor(only(2))).toBe('Materials');
         });
+        it('counts an entry in the books once, however many bank records were settled against it', () => {
+            const shared = (entries: number) => (rows: CashClassification['rows']) => { let n = 0; return rows.map(r => r.counterparty === PAYEE && r.basis === 'BOOKS' ? { ...r, ledgerRecordId: `LEDGER-${n++ % entries}` } : r); };
+            expect(selangor(shared(1))).toBe(open);
+            expect(selangor(shared(2))).toBe('Materials');
+            const k = year.outputs.classification!, item = identifyEntries(before(year), { ...k, rows: shared(2)(k.rows) }, flaggedIds()).periods.flatMap(p => p.items).find(i => i.bankRecordId === missing())!;
+            expect(item.summary).toContain('2 of 2 times');
+        });
         it('does not use money that went the other way, such as a refund', () => {
             expect(selangor(rows => rows.map(r => r.counterparty === PAYEE && r.basis === 'BOOKS' ? { ...r, signedCents: r.signedCents.replace('-', '') } : r))).toBe(open);
         });
@@ -102,6 +109,9 @@ describe('naming the account of money the books do not show', () => {
         const booked = (category: string) => [1, 2, 3].map(n => ({ ...bank, rowId: `X${n}`, category, basis: 'BOOKS' as const, ledgerRecordId: `L${n}` }));
         const interest = (category: string) => new Set(named(identifyEntries(before(year), { ...k, rows: [...k.rows, ...booked(category)] }, new Set())).filter(([what]) => what.includes('INTEREST')).map(([, account]) => account));
         expect(interest('Loan drawdown')).toEqual(new Set(['Interest received']));
+        // Statements often name no payee for interest; the bank's wording is about the record itself, so it needs none.
+        const nameless = named(identifyEntries(before(year), { ...k, rows: k.rows.map(r => r.category === 'Interest received' ? { ...r, counterparty: COUNTERPARTY_NOT_STATED } : r) }, new Set()));
+        expect(new Set(nameless.filter(([what]) => what.includes('INTEREST')).map(([, account]) => account))).toEqual(new Set(['Interest received']));
         // The books' own name for interest is kept.
         expect(interest('Interest income')).toEqual(new Set(['Interest income']));
     });

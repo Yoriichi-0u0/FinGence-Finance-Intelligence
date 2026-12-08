@@ -3,11 +3,11 @@
  *
  * The reconciliation prepares an entry for every receipt or payment missing from the ledger, with the other side marked
  * "to be identified". This step replaces that mark with an account in two cases only:
- * - the books record the same payee, for money in the same direction, at least twice and always under one account;
- * - the bank itself describes a receipt as interest (the classification's own bank rule).
+ * - the books record the same payee, for money in the same direction, at least twice and always under one account (a
+ *   record without a stated payee has no such history);
+ * - the bank itself describes a receipt as interest (the classification's own bank rule), with or without a payee.
  *
- * A record flagged as unusual is never named, and neither is one without a stated payee. What stays "to be identified"
- * needs a person. Only an account name and its explanation change: never an amount, a date, a record or a check.
+ * A record flagged as unusual is never named. What stays "to be identified" needs a person. Only an account name and its explanation change: never an amount, a date, a record or a check.
  *
  * Pure and deterministic, with no model call.
  */
@@ -18,7 +18,7 @@ import { NOTHING_OPEN, TO_BE_IDENTIFIED, type CorrectingEntry, type Reconciliati
 
 /** How often the books must have recorded a payee before their account for it counts: once could be a one-off. */
 export const EARLIER_RECORDS = 2;
-export const IDENTIFY_RULE = `A receipt or payment missing from the books takes the account the books already use for that payee, when they record it at least ${EARLIER_RECORDS} times in the same direction and always under one account. Interest is named by the bank's own description. A record flagged as unusual, or without a stated payee, is never named: it stays "to be identified" and needs a person.`;
+export const IDENTIFY_RULE = `A receipt or payment missing from the books takes the account the books already use for that payee, when they record it at least ${EARLIER_RECORDS} times in the same direction and always under one account. A record without a stated payee has no such history. Interest is named by the bank's own description, with or without a payee. A record flagged as unusual is never named. Anything else stays "to be identified" and needs a person.`;
 
 type Purpose = { account: string; summary: string; rule: string };
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
@@ -31,12 +31,13 @@ const isOpen = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e
 
 /** Bank record → what it was for, for every record the books or the bank's own wording can name. */
 function purposes(k: CashClassification): (bankRecordId: string) => Purpose | null {
-    const rows = new Map(k.rows.map(r => [r.rowId, r])), booked = new Map<string, string[]>();
-    for (const r of k.rows) if (r.basis === 'BOOKS') { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); booked.set(key, [...(booked.get(key) ?? []), r.category]); }
+    // Payee → the books' own entries and their accounts. An entry counts once, even when the bank shows its payment twice.
+    const rows = new Map(k.rows.map(r => [r.rowId, r])), booked = new Map<string, Map<string, string>>();
+    for (const r of k.rows) if (r.basis === 'BOOKS' && r.ledgerRecordId) { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); booked.set(key, (booked.get(key) ?? new Map<string, string>()).set(r.ledgerRecordId, r.category)); }
     return id => {
         const row = rows.get(id);
         if (!row) return null;
-        const payee = payeeOf(row), accounts = payee ? booked.get(payeeKey(row.counterparty, BigInt(row.signedCents))) ?? [] : [];
+        const payee = payeeOf(row), accounts = payee ? [...(booked.get(payeeKey(row.counterparty, BigInt(row.signedCents)))?.values() ?? [])] : [];
         const agreed = accounts.length >= EARLIER_RECORDS && new Set(accounts).size === 1 ? accounts[0] : null, interest = row.category === INTEREST_RECEIVED;
         // What the bank wrote on this record says more than what else the same payee was paid for.
         if (interest && !(agreed && /\binterest\b/i.test(agreed))) return { account: INTEREST_RECEIVED, summary: `under ${INTEREST_RECEIVED}, because the bank describes it as interest.`, rule: 'Account named from the bank\'s own description: interest.' };

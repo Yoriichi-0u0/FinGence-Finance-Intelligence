@@ -73,10 +73,10 @@ For a duplicate, the copy kept is the one with the posting date closest to the b
 
 After the anomaly screening and the cash classification, the pipeline replaces a "to be identified" account when something proves what the money was for:
 
-- **The books:** they record the same payee, for money in the same direction, at least twice and always under one account.
-- **The bank's own wording:** the bank describes a receipt as interest. This comes first, because it is about that record.
+- **The books:** they record the same payee, for money in the same direction, at least twice and always under one account. An entry counts once, even when the bank shows its payment twice. A record without a stated payee has no such history ("Not stated in source" is not a payee).
+- **The bank's own wording:** the bank describes a receipt as interest, with or without a payee. This comes first, because it is about that record.
 
-It never names a record that is flagged as unusual, or one without a stated payee ("Not stated in source" is not a payee), and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
+It never names a record that is flagged as unusual, and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
 
 What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, Data, the navigation badges, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
 
