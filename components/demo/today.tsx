@@ -94,7 +94,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </Part>
 
         <footer className="mt-20 space-y-5 border-t border-[var(--border)] pt-5 text-[13px] text-[var(--muted)]">
-            <p>Bank cash movement is not revenue, expenses or profit. No accounting classification is inferred from bank receipts or payments.</p>
+            <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.</p>
             <SourceStrip context={c} />
         </footer>
     </PageThread>;

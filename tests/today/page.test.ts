@@ -51,7 +51,7 @@ describe('what it must say', () => {
         expect(text).toContain('Anything FinGence could not explain is flagged, never treated as fact.');
     });
     it('keeps the limits of bank cash, and that entries are not posted', () => {
-        expect(text).toContain('Bank cash movement is not revenue, expenses or profit. No accounting classification is inferred from bank receipts or payments.');
+        expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.');
         expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account.');
     });
     it('lists every stage with its own checks', () => {
