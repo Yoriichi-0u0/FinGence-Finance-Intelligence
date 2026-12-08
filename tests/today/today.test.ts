@@ -3,7 +3,7 @@ vi.mock('server-only', () => ({}));
 import type { ProcessingContext } from '../../lib/demo/pipeline';
 import { attentionCounts, needsYou } from '../../lib/demo/attention';
 import { fromCents, toCents } from '../../lib/poc-anomalies/source';
-import { readToday, periodName, type Today } from '../../lib/today';
+import { nextNet, readToday, periodName, type Today } from '../../lib/today';
 import { booksStopInFebruary, flagging, run, SAMPLES, settled, withOutputs } from './samples';
 
 let march: ProcessingContext, quarter: ProcessingContext, year: ProcessingContext;
@@ -172,6 +172,14 @@ describe('cash', () => {
     it('never shows the six-month average as next month', () => {
         const f = year.outputs.forecast!.forecast, text = JSON.stringify(today(year).cash);
         expect(f.status).toBe('AVAILABLE'); if (f.status === 'AVAILABLE') expect(text).not.toContain(Number(f.net).toLocaleString('en-US', { minimumFractionDigits: 2 }));
+    });
+    it('gives Data the same month and the same net, from the plan', () => {
+        for (const c of [march, quarter, year]) { const { month, net } = today(c).cash.next!; expect(nextNet(c.outputs)).toEqual({ net: net.replace(/[+,]/g, ''), detail: `${month}, from the cash plan` }); }
+        expect(nextNet(year.outputs)!.net).toBe('50114.46');
+    });
+    it('falls back to the six-month average by name when there is no plan, and to nothing without a history', () => {
+        const short = withOutputs(year, { cashPlan: { status: 'UNAVAILABLE', reason: 'Too short.' } as unknown as ProcessingContext['outputs']['cashPlan'] });
+        expect(nextNet(short.outputs)).toEqual({ net: '23937.30', detail: 'January 2026, six-month average' }); expect(nextNet(withOutputs(short, { forecast: null }).outputs)).toBeNull();
     });
     it('shows the change in cash when no balance was verified', () => {
         const plan = year.outputs.cashPlan!; if (plan.status !== 'AVAILABLE') throw new Error('the sample has a plan');
