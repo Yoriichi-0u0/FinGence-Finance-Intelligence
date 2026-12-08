@@ -14,6 +14,7 @@ import { useFace } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { CashLine } from '@/components/woven/cash-line';
 import { Cloth } from '@/components/woven/cloth';
+import { PageThread } from '@/components/woven/page-thread';
 import { Stitch } from '@/components/woven/stitch';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { traceOf, type TraceLine } from '@/lib/fin/narrate';
@@ -29,7 +30,7 @@ const woven = new WeakSet<ProcessingContext>();
 
 export function TodayPage({ c }: { c: ProcessingContext }) {
     const t = useMemo(() => readToday(c), [c]);
-    return t ? <Shown c={c} t={t} /> : <Unavailable title="Nothing to show yet" detail="This run has no compared records." action={{ href: '/data', label: 'Open Data' }} />;
+    return t ? <Shown key={c.processingId} c={c} t={t} /> : <Unavailable title="Nothing to show yet" detail="This run has no compared records." action={{ href: '/data', label: 'Open Data' }} />;
 }
 
 const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';
@@ -38,7 +39,7 @@ const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
     const [still] = useState(() => woven.has(c)), face = useFace(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     useEffect(() => { woven.add(c); }, [c]);
-    return <div className="@container">
+    return <PageThread className="@container">
         <header>
             <p className="mb-2 text-[14px] font-bold text-[var(--brand)]">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="max-w-[22ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:max-w-none @[46rem]:text-[46px]">{t.headline}</h1>
@@ -96,7 +97,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <p>Bank cash movement is not revenue, expenses or profit. No accounting classification is inferred from bank receipts or payments.</p>
             <SourceStrip context={c} />
         </footer>
-    </div>;
+    </PageThread>;
 }
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;

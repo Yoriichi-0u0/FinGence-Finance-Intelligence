@@ -57,7 +57,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
             </div>
             <div className="min-w-0 flex-1">
                 <div aria-hidden="true" className="relative h-7 text-[13px] text-[var(--muted)]">{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: `${(m.x / cloth.width) * 100}%`, width: `${(m.width / cloth.width) * 100}%` }}>{names[i].text}</span>)}</div>
-                <div ref={frame} className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
+                <div ref={frame} data-cloth="" className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
                     <p id={about} className="sr-only">{clothSummary(woven)} Arrow keys move one record at a time, Page Up and Page Down one month.</p>
                     <input type="range" min={1} max={last + 1} value={reading + 1} aria-label="Every payment and receipt, by date" aria-valuetext={spoken(woven.stitches[reading], woven.currency)} aria-describedby={about}
                         onChange={e => show(Number(e.target.value) - 1)} onFocus={() => setAt(reading)} onBlur={() => setAt(null)} onKeyDown={key} className="peer pointer-events-none absolute inset-0 size-full opacity-0" />

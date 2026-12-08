@@ -39,6 +39,9 @@ describe('the page', () => {
     it('has a place on the page for every link within it', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
+    it('has one stitch at each part for the thread to be fastened to', () => {
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); expect(page.match(/data-knot/g)).toHaveLength(headings(page, 2).length - 1); }
+    });
     it('shows no record identifiers to a Finance user', () => { expect(text).not.toMatch(/\b(BANK|GL)-[A-Z0-9]+-\d|\bCE-\d/); });
 });
 
