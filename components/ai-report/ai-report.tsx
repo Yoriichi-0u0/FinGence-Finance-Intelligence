@@ -149,7 +149,8 @@ function CashFlowStatement({ doc, currency }: { doc: ReportDocument; currency: s
     </div>;
 }
 
-export function AiReport({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
+/** `active`: whether this report is the one on screen. Its tab stays mounted while hidden, so writing carries on. */
+export function AiReport({ c, navigation, active = true }: { c: Ready; navigation?: ReactNode; active?: boolean }) {
     const technical = useTechnicalDetail(), { ai: processingAi, processedAt } = useDemoProcessing();
     const gateway = processingAi?.available ?? false;
     const [status, setStatus] = useState<QaGatewayStatus>({ available: false });
@@ -222,8 +223,9 @@ export function AiReport({ c, navigation }: { c: Ready; navigation?: ReactNode }
     const compareLabel = doc?.columns[1]?.label;
 
     return <>
-        {/* Print: A4 pages with a running header and page numbers; the cover and each Part start a new page. */}
-        <style>{`@media print { @page { size: A4; margin: 16mm 14mm 18mm; @top-left { content: "${running}"; font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } } @page :first { @top-left { content: none; } @bottom-right { content: none; } } .report-doc { font-size: 10.5pt; } .report-break { break-before: page; } .report-note, .report-doc tr, .report-keep { break-inside: avoid; } .report-cover { min-height: 245mm; } }`}</style>
+        {/* Print: A4 pages with a running header and page numbers; the cover and each Part start a new page. Only for the report
+            on screen: page styles apply to the whole document, so a hidden AI report must not set the verified report's header. */}
+        {active ? <style>{`@media print { @page { size: A4; margin: 16mm 14mm 18mm; @top-left { content: "${running}"; font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } } @page :first { @top-left { content: none; } @bottom-right { content: none; } } .report-doc { font-size: 10.5pt; } .report-break { break-before: page; } .report-note, .report-doc tr, .report-keep { break-inside: avoid; } .report-cover { min-height: 245mm; } }`}</style> : null}
         <div className="print:hidden"><PageHeader eyebrow={resultsEyebrow(s)} title="AI report" description="A report laid out like a Bursa-listed company’s quarterly or annual report: statements and notes computed by FinGence from your verified records, with commentary written by AI and every figure checked." actions={<div className="flex flex-wrap gap-2 print:hidden">
             {canWrite ? <button type="button" className={primaryButton} disabled={!!writing} onClick={() => void write()}>{writing ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
             <button type="button" className={canWrite ? button : primaryButton} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print or save PDF</button>

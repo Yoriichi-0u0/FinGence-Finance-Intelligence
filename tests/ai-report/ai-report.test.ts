@@ -158,6 +158,13 @@ describe('AI report page', async () => {
         expect(text).toContain('remains available when the AI service is unavailable');
         expect(text).toMatch(/Equal-length previous-period comparison.*(?:\+|-)?\d+\.\d%/);
     });
+    it('sets its printed page header only while its tab is showing, so the verified report never prints under it', async () => {
+        const { AiReport } = await import('../../components/ai-report/ai-report');
+        const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: React.ReactNode }) => React.ReactNode;
+        const markup = (active: boolean) => renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(AiReport, { c: quarter as never, active })));
+        expect(markup(true)).toContain('@page');
+        expect(markup(false)).not.toContain('@page');
+    });
     it('keeps old AI report links working by redirecting them to the AI tab on Reports', async () => {
         const navigation = await import('next/navigation');
         const legacyPage = await import('../../app/ai-report/page');

@@ -17,7 +17,7 @@ import { qaFacts } from '@/lib/demo/questions';
 import { attentionCounts } from '@/lib/demo/attention';
 import { processingConfidence } from '@/lib/confidence';
 import { assistantMood, issueOf, MASCOT_FACE, type Issue, type MoodView } from '@/lib/fin/mood';
-import { DEFAULT_PREFS, FIN_FALLBACK, FIN_NAME, FIN_PAGES, FIN_VERSION, MAX_MESSAGE, MAX_NAME, MAX_TURNS, cleanAssistantName, finGreeting, finPage, prefsOf, storedPrefs, verifiedContext, verifyFinReply, type AssistantPrefs, type FinPage, type FinRequest, type FinTurn, type Tone } from '@/lib/fin/contracts';
+import { DEFAULT_PREFS, FIN_FALLBACK, FIN_NAME, FIN_PAGES, FIN_VERSION, MAX_MESSAGE, MAX_NAME, MAX_TURNS, cleanAssistantName, finGreeting, finPage, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply, type AssistantPrefs, type FinPage, type FinRequest, type FinTurn, type Tone } from '@/lib/fin/contracts';
 import { MAX_QUESTION } from '@/lib/grounded-qa/contracts';
 
 /**
@@ -30,10 +30,14 @@ export type FinMessage =
     | { id: number; role: 'fin'; text: string; links: FinPage[]; pending?: boolean; grounded?: GroundedRun | 'PENDING'; rule?: QaAnswer; run?: { id: string; label: string } };
 
 const STORE = 'fingence-fin-v1', KEEP = 30;
-function load(): FinMessage[] {
-    try { const raw = sessionStorage.getItem(STORE); const list = raw ? JSON.parse(raw) as FinMessage[] : []; return Array.isArray(list) ? list.slice(-KEEP).map(m => m.role === 'fin' ? { ...m, pending: false, grounded: m.grounded === 'PENDING' ? undefined : m.grounded } : m) : []; }
-    catch { return []; }
+/** The conversation saved in this tab. It may be from an earlier version of the app, so its links are checked again. */
+export function restoreMessages(raw: string | null): FinMessage[] {
+    try {
+        const list = raw ? JSON.parse(raw) as FinMessage[] : [];
+        return Array.isArray(list) ? list.slice(-KEEP).map(m => m.role === 'fin' ? { ...m, links: knownLinks(m.links), pending: false, grounded: m.grounded === 'PENDING' ? undefined : m.grounded } : m) : [];
+    } catch { return []; }
 }
+function load(): FinMessage[] { try { return restoreMessages(sessionStorage.getItem(STORE)); } catch { return []; } }
 function save(list: FinMessage[]) { try { sessionStorage.setItem(STORE, JSON.stringify(list.slice(-KEEP))); } catch { /* storage unavailable: the conversation lasts for this page only */ } }
 
 type FinValue = {

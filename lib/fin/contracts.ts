@@ -45,6 +45,12 @@ export const finPage = (path: string): FinPage | null => {
     const bare = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/', clean = bare === '/overview' || bare === '/home' ? '/' : bare === '/ai-report' ? '/reports' : bare;
     return (FIN_LINKS as string[]).includes(clean) ? clean as FinPage : null;
 };
+/**
+ * Links as pages that exist now: a moved page gets its new address, anything else is dropped. Used for the model's reply
+ * and for a conversation saved in this tab, which can be older than the version of the app that reads it.
+ */
+export const knownLinks = (links: unknown): FinPage[] => Array.isArray(links)
+    ? [...new Set(links.map(l => typeof l === 'string' ? finPage(l) : null).filter((l): l is FinPage => l !== null))] : [];
 
 const turn = z.strictObject({ role: z.enum(['user', 'fin']), text: z.string().min(1).max(MAX_MESSAGE) });
 export type FinTurn = z.infer<typeof turn>;
@@ -91,7 +97,7 @@ export function verifyFinReply(content: unknown, req: Pick<FinRequest, 'run'>): 
         if (!req.run) return { decision: 'WITHHELD', reason: 'NO_RUN' };
     }
     // Links outside Fin's page list are dropped, not followed; at most three are shown.
-    const links = [...new Set(reply.links.map(finPage).filter((l): l is FinPage => l !== null))].slice(0, 3);
+    const links = knownLinks(reply.links).slice(0, 3);
     return { decision: 'SHOWN', reply: { ...reply, links } };
 }
 

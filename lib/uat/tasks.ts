@@ -26,7 +26,7 @@ export const UAT_TASKS: UatTask[] = [
         expected: 'Every difference between bank and books has a stated reason or is clearly marked unexplained; correcting entries are prepared for your books, not posted anywhere; a marked payment is a reason to review, never a finding of fraud.',
         question: 'Is it clear what, if anything, needs your attention?' },
     { id: 5, title: 'Print the management report', links: [{ href: '/reports', label: 'Open Reports' }],
-        steps: ['Open **Reports** and choose **Print or save PDF**.', 'Save it as a PDF.'],
+        steps: ['Open **Reports**. On the **Verified report** tab, choose **Download PDF**.', 'Open the PDF you downloaded.'],
         expected: 'A clean, printable management summary of the same figures.',
         question: 'Is this report useful as it is? What would you add or remove?' },
     { id: 6, title: 'Write the AI report for a quarter', links: [{ href: '/data', label: 'Open Data' }, { href: '/reports', label: 'Open Reports' }],

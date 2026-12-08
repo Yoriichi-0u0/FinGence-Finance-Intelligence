@@ -423,35 +423,50 @@ function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
 }
 
 type ReportView = 'verified' | 'ai';
+const REPORT_TABS: { id: ReportView; title: string; detail: string }[] = [
+    { id: 'verified', title: 'Verified report', detail: 'Figures, evidence and PDF' },
+    { id: 'ai', title: 'AI report', detail: 'Management narrative over the same figures' },
+];
 
-/** One Reports workspace: deterministic evidence and the optional AI-written management narrative share the same run. */
+/** The two reports' tabs. `inside` says which report this copy sits in. */
+function ReportTabs({ inside, view, onSelect }: { inside: ReportView; view: ReportView; onSelect: (next: ReportView) => void }) {
+    return <nav aria-label="Report type" className="mb-6 border-b border-[var(--border)] print:hidden">
+        <div className="flex gap-1 overflow-x-auto">
+            {REPORT_TABS.map(tab => <button key={tab.id} id={`report-tab-${inside}-${tab.id}`} type="button" aria-pressed={view === tab.id} onClick={() => onSelect(tab.id)} className={`min-w-max border-b-2 px-4 py-3 text-left transition-colors ${view === tab.id ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'}`}>
+                <span className="block text-sm font-semibold">{tab.title}</span>
+                <span className="mt-0.5 hidden text-xs sm:block">{tab.detail}</span>
+            </button>)}
+        </div>
+    </nav>;
+}
+
+/**
+ * One Reports workspace: deterministic evidence and the optional AI-written management narrative share the same run.
+ * A report stays mounted once opened and is only hidden, so AI writing in progress (and its quota) survives a look at the
+ * other tab. Clearing or replacing the results still unmounts both.
+ */
 function ReportsWorkspace({ c, initial = 'verified' }: { c: Ready; initial?: ReportView }) {
-    const [view, setView] = useState<ReportView>(initial);
+    const [{ view, opened }, setReport] = useState<{ view: ReportView; opened: ReportView[] }>({ view: initial, opened: [initial] });
+    const show = (next: ReportView) => setReport(r => ({ view: next, opened: r.opened.includes(next) ? r.opened : [...r.opened, next] }));
     useEffect(() => {
-        const requested = new URLSearchParams(window.location.search).get('view') === 'ai' ? 'ai' : initial;
         // eslint-disable-next-line react-hooks/set-state-in-effect -- the legacy URL and copied tab URL are browser navigation state.
-        setView(requested);
-    }, [initial]);
+        if (new URLSearchParams(window.location.search).get('view') === 'ai') setReport({ view: 'ai', opened: ['ai'] });
+    }, []);
+    // Each report carries its own copy of the tabs, so keyboard focus moves to the same tab in the report just shown.
+    const refocus = useRef(false);
+    useEffect(() => { if (refocus.current) { refocus.current = false; document.getElementById(`report-tab-${view}-${view}`)?.focus({ preventScroll: true }); } }, [view]);
     const select = (next: ReportView) => {
-        setView(next);
+        refocus.current = next !== view;
+        show(next);
         const url = new URL(window.location.href);
         url.searchParams.delete('print');
         if (next === 'ai') url.searchParams.set('view', 'ai'); else url.searchParams.delete('view');
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     };
-    const tabs: { id: ReportView; title: string; detail: string }[] = [
-        { id: 'verified', title: 'Verified report', detail: 'Figures, evidence and PDF' },
-        { id: 'ai', title: 'AI report', detail: 'Management narrative over the same figures' },
-    ];
-    const navigation = <nav aria-label="Report type" className="mb-6 border-b border-[var(--border)] print:hidden">
-            <div className="flex gap-1 overflow-x-auto">
-                {tabs.map(tab => <button key={tab.id} type="button" aria-pressed={view === tab.id} onClick={() => select(tab.id)} className={`min-w-max border-b-2 px-4 py-3 text-left transition-colors ${view === tab.id ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'}`}>
-                    <span className="block text-sm font-semibold">{tab.title}</span>
-                    <span className="mt-0.5 block text-xs">{tab.detail}</span>
-                </button>)}
-            </div>
-        </nav>;
-    return view === 'verified' ? <Reports c={c} navigation={navigation} /> : <AiReport c={c} navigation={navigation} />;
+    return <>
+        {opened.includes('verified') ? <div hidden={view !== 'verified'}><Reports c={c} navigation={<ReportTabs inside="verified" view={view} onSelect={select} />} /></div> : null}
+        {opened.includes('ai') ? <div hidden={view !== 'ai'}><AiReport c={c} navigation={<ReportTabs inside="ai" view={view} onSelect={select} />} active={view === 'ai'} /></div> : null}
+    </>;
 }
 
 const DEMO_LINK: Record<string, string> = { '/transactions': '/transactions', '/anomalies': '/anomalies', '/reconciliation': '/reconciliation', '/forecasting': '/forecasting' };
