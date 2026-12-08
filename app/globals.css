@@ -381,6 +381,24 @@ details[open] > summary .disclosure-chevron {
   animation: rise-in 0.35s ease-out both;
 }
 
+/* The cloth (components/woven/cloth.tsx) is woven once, left to right, the way time runs through it. */
+.weave-in {
+  animation: weave-in 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes weave-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weave-in {
+    animation: none;
+  }
+}
+
 /* Waiting (components/waiting.tsx): a shimmer sweeps the outline of what is coming, the assistant's halo breathes and
    the typing dots take turns. All of it stops for reduced motion. */
 .skeleton {
