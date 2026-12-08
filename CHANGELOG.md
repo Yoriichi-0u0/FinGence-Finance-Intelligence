@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **A new look, and Fin in pixels:** every page has new colours in light and dark, a new typeface and quieter buttons, and Fin is now a small block figure with the same six moods. On phones, dates in tables stay on one line. Page layouts and figures are unchanged (#174).
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
 
 ### Added
