@@ -9,6 +9,13 @@ describe('the shared table', () => {
     it('keeps a date on one line, in the table and in the phone card', () => {
         expect(html.match(/<span class="whitespace-nowrap">2025-01-02<\/span>/g)).toHaveLength(2);
     });
+    // Paper cannot scroll sideways, so a table that keeps its screen width there loses its last columns.
+    it('fits itself to the paper when printed', () => {
+        const [wrapper, table] = [/<div class="([^"]*overflow-x-auto[^"]*)"/, /<table class="([^"]*)"/].map(r => r.exec(html)![1].split(' '));
+        expect(wrapper).toContain('print:overflow-visible');
+        expect(table).toContain('print:min-w-0');
+        expect(table).toContain('print:[&amp;_:is(th,td)]:px-1.5');
+    });
     it('still lets a description wrap', () => {
         expect(html).toContain('>Card settlement, paid 2025-01-02 by card<');
     });

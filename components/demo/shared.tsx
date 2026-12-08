@@ -96,8 +96,8 @@ export function Table({ columns, rows, caption, stack = true, numeric = [] }: { 
     // A browser may break a date at its hyphens; a date reads as one thing.
     const whole = (cell: React.ReactNode) => typeof cell === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell) ? <span className="whitespace-nowrap">{cell}</span> : cell;
     return <>
-        <div className={`thin-scrollbar overflow-x-auto ${stack ? 'hidden md:block' : ''}`}>
-            <table className="w-full min-w-[640px] text-left text-sm">
+        <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
+            <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
                 <caption className="sr-only">{caption}</caption>
                 <thead><tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
                 <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
