@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { DEFAULT_PREFS, FIN_LINKS, FIN_NAME, FIN_PAGES, FIN_VERSION, assistantSettingsSchema, cleanAssistantName, finGreeting, finPage, finRequestSchema, prefsOf, storedPrefs, verifiedContext, verifyFinReply } from '../../lib/fin/contracts';
+import { DEFAULT_PREFS, FIN_LINKS, FIN_NAME, FIN_PAGES, FIN_VERSION, assistantSettingsSchema, cleanAssistantName, finGreeting, finPage, finRequestSchema, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply } from '../../lib/fin/contracts';
 import type { GroundedRun } from '../../lib/grounded-qa/client';
 import { FIN_CONFIDENCE, FIN_SYSTEM, finUserMessage } from '../../lib/server/ai/fin';
 import { CONFIDENCE_DEFINITION } from '../../components/demo/confidence';
@@ -120,10 +120,11 @@ describe('Naming the assistant', () => {
 });
 
 describe('Fin knowledge', () => {
-    it('describes Analytics, Forecasting and the AI report as they are now', () => {
+    it('describes Analytics, Forecasting and the combined Reports workspace as they are now', () => {
         expect(FIN_PAGES['/analytics'].about).toContain('cash flow statement');
         expect(FIN_PAGES['/forecasting'].about).toContain('category by category');
-        expect(FIN_PAGES['/ai-report'].about).toContain('Bursa');
+        expect(FIN_PAGES['/reports'].about).toContain('Bursa');
+        expect(finPage('/ai-report')).toBe('/reports');
         expect(FIN_SYSTEM).not.toMatch(/baseline average|not classified/);
     });
     it('describes every page without a figure or a number word, so repeating a description never gets a reply withheld', () => {
@@ -139,6 +140,21 @@ describe('Fin knowledge', () => {
     });
     it('links only to pages that exist', () => {
         for (const href of FIN_LINKS) expect(existsSync(`app${href === '/' ? '' : href}/page.tsx`), href).toBe(true);
+    });
+});
+
+describe('a saved conversation from an earlier version of the app', () => {
+    it('keeps links to pages that exist, sends a moved page to its new address and drops the rest', () => {
+        expect(knownLinks(['/data', '/ai-report', '/reports', '/gone', 7])).toEqual(['/data', '/reports']);
+        expect([knownLinks(undefined), knownLinks('/data')]).toEqual([[], []]);
+    });
+    it('opens with a link to a page that no longer exists, instead of crashing the assistant', async () => {
+        const { restoreMessages } = await import('../../components/fin/fin');
+        const saved = JSON.stringify([{ id: 1, role: 'user', text: 'Where is the AI report?' }, { id: 2, role: 'fin', text: 'On its own page.', links: ['/ai-report', '/gone'], pending: true }, { id: 3, role: 'fin', text: 'Hello.' }]);
+        const messages = restoreMessages(saved);
+        expect(messages.map(m => m.role === 'fin' ? m.links : null)).toEqual([null, ['/reports'], []]);
+        for (const m of messages) if (m.role === 'fin') for (const link of m.links) expect(FIN_PAGES[link].label).toBeTruthy();
+        expect([restoreMessages(null), restoreMessages('not json'), restoreMessages('{}')]).toEqual([[], [], []]);
     });
 });
 
