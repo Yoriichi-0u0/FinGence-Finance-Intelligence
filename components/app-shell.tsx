@@ -43,7 +43,7 @@ import {
 
 type NavItem = { href: string; label: string; icon: typeof House; short?: string };
 const workspace: NavItem[] = [
-  { href: "/", label: "Overview", icon: House },
+  { href: "/", label: "Today", icon: House },
   { href: "/data", label: "Data", icon: Database, short: "Data" },
 ];
 const results: NavItem[] = [
@@ -75,7 +75,7 @@ function Brand({ compact = false, rail = false }: { compact?: boolean; rail?: bo
     <Link
       href="/"
       className={`touch-target flex min-w-0 items-center rounded-xl text-white focus-visible:outline-white ${compact ? "gap-3" : "gap-2 @[13rem]:gap-3"}`}
-      aria-label="FinGence overview"
+      aria-label="FinGence, open Today"
     >
       <Image src="/branding/FinGence_Logo_96.png" width={40} height={40} alt="" unoptimized className={`${compact ? "size-8" : "size-8 @[13rem]:size-10"} shrink-0 rounded-xl ring-1 ring-white/10`} />
       {rail ? null : <span className="min-w-0">
@@ -88,7 +88,7 @@ function Brand({ compact = false, rail = false }: { compact?: boolean; rail?: bo
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
-/** How many items on a page need a person, for its navigation badge: the same counts as the Overview's "Needs you". */
+/** How many items on a page need a person, for its navigation badge: the same records Today hangs from the cloth. */
 function useNavBadges(): (href: string) => { count: number; tone: "attention" | "caution" } | null {
   const { context } = useDemoProcessing();
   const counts = attentionCounts(context);
@@ -212,7 +212,7 @@ function BottomBar({ onMore, chatbotAvailable }: { onMore: () => void; chatbotAv
   const badgeFor = useNavBadges();
   const pathname = usePathname();
   const items: NavItem[] = [
-    { href: "/", label: "Overview", icon: House },
+    { href: "/", label: "Today", icon: House },
     { href: "/data", label: "Data", icon: Database },
     { href: "/reconciliation", label: "Reconcile", icon: RefreshCw },
     chatbotAvailable ? { href: "/chatbot", label: "Chat", icon: MessageSquareText } : { href: "/reports", label: "Reports", icon: FileBarChart },

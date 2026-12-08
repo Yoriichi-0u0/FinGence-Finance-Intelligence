@@ -1,5 +1,15 @@
 # FinGence — current technical entrypoint
 
+## Today, the first page — 8 December 2026
+
+`/` shows **Today** instead of Overview. Everyone sees the same page (owner's decision), so Customise dashboard is retired.
+
+- **Facts:** `lib/today/index.ts` (`readToday`) is pure and concludes nothing of its own. What is open comes from `needsYou` in `lib/demo/attention.ts`, the cloth and its counts from `lib/woven`, entries and months from the reconciliation, the plan from `lib/cash-forecast`, and how far to trust the figures from `lib/confidence`.
+- **Headline:** it says that everything is explained only when nothing is open, every month was compared, no document was set aside and confidence is high. The order of the other headlines is in the same file, and `tests/today/today.test.ts` covers each.
+- **Page:** `components/demo/today.tsx`. The cloth (`components/woven/cloth.tsx`) hangs up to three open records as tags, which link to Anomalies or Reconciliation. Nothing on the page can be approved, signed or undone.
+- **Cash line:** month-end balances and the six-month plan, or the running movement by day when there is no plan. Amounts stay exact cents and become plain numbers only to draw.
+- **Adding to it:** give a new part its own `Part` in `components/demo/today.tsx`, with its facts in `lib/today`. Text written by AI must say so, and must keep its own gate.
+
 ## ML forecast challenger at 1, 4 and 6 months — 24 November 2026
 
 The optional XGBoost challenger on `/forecasting` now forecasts 1, 4 and 6 months ahead with a picker, beside the unchanged baseline. Design, results and limits: [docs/architecture/ml-forecast-v1.md](../architecture/ml-forecast-v1.md).
@@ -45,7 +55,9 @@ The optional XGBoost challenger on `/forecasting` now forecasts 1, 4 and 6 month
   - `openSaved` in `components/demo/context.tsx`, and a "Saved run" chip in the banner.
 - **Production order:** create the private bucket, apply v6, then deploy.
 
-## Customise dashboard — 11 November 2026
+## Customise dashboard — 11 November 2026, retired on 8 December 2026
+
+**Retired:** Today replaced Overview and is the same for everyone, so the editor and its cards are gone from the app. The preferences route, the SQL functions and the saved layouts stay as they are, and nothing reads them. The rest of this section describes how it worked.
 
 Each signed-in person can show, hide and reorder the Overview cards. The layout is saved per member and follows them to any device. See the "Member preferences" section of [docs/architecture/workspace-roles.md](../architecture/workspace-roles.md).
 
@@ -224,7 +236,7 @@ exactly Phase 1. Production enablement is an owner decision.
 
 [Phase 1 runbook](../integration/fingence2-phase1-demo.md): hosted and plain `pnpm dev` open with
 no sign-in. `/data` processes a bank statement + cash-account ledger (+ optional bank history) in
-the browser in one action; Overview, Transactions, Reconciliation, Analytics, Anomalies,
+the browser in one action; Overview (now Today), Transactions, Reconciliation, Analytics, Anomalies,
 Forecasting, Reports and `/ask` read the same verified processing context. Shared pure engine
 `lib/poc-reconciliation/engine.ts` (server wrappers unchanged in behaviour). Local authenticated
 stacks are unchanged; the C1 page is at `/data/c1`. Phase 2/3 contracts:

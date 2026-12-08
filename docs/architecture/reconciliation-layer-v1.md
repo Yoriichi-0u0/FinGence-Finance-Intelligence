@@ -78,7 +78,7 @@ After the anomaly screening and the cash classification, the pipeline replaces a
 
 It never names a record that is flagged as unusual, and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
 
-What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, Data, the navigation badges, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
+What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. Today, Reconciliation, Data, the navigation badges, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
 
 Not covered yet:
 - **Answers the AI writes** read the matcher's raw exceptions (`lib/grounded-qa/tools.ts`), not this list.
@@ -108,7 +108,7 @@ Not covered yet:
   - `outputs.resolution` is the layer outcome.
   - Only unexplained items enter `quarantine` (as `RECONCILIATION_EXCEPTION` / `UNEXPLAINED`).
 - **Phase 1 sample:** 50 matched outcomes and 9 exceptions, all resolved: 2 timing items open, 6 correcting entries prepared, 1 matched by amount, 0 unexplained.
-- **Finance UI:** the Reconciliation page shows "What FinGence did": the summary, what was corrected, what is on its way, the correcting-entries table with a CSV download, and the rules and checks folded away for technical users. Overview, Data and Reports carry the same figures.
+- **Finance UI:** the Reconciliation page shows "What FinGence did": the summary, what was corrected, what is on its way, the correcting-entries table with a CSV download, and the rules and checks folded away for technical users. Today, Data and Reports carry the same figures.
 
 ## Limits
 
