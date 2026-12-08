@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Cash, Planned, Point } from '@/lib/today';
+import { notePlace } from '@/lib/woven/layout';
 
 const HEIGHT = 290, TOP = 26, FOOT = 30, SIDE = 8;
 const amount = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -64,7 +65,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
                 {all.map((o, i) => { const name = named(o, i); return name ? <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor={i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'middle'} fill="var(--muted)">{name}</text> : null; })}
                 {here ? <><path d={`M${x(at!).toFixed(1)} ${TOP}V${HEIGHT - FOOT}`} stroke="var(--border-strong)" /><circle cx={x(at!)} cy={y(here.value)} r={5} fill="var(--canvas)" stroke="var(--brand)" strokeWidth={2.5} /></> : null}
             </svg>
-            {here ? <div aria-hidden="true" className="pointer-events-none absolute top-8 z-10 w-max rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]" style={{ maxWidth: Math.min(220, width / 2 - 12), ...(x(at!) > width / 2 ? { right: width - x(at!) + 12 } : { left: x(at!) + 12 }) }}>
+            {here ? <div aria-hidden="true" className="pointer-events-none absolute top-8 z-10 w-max rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]" style={notePlace(x(at!), width)}>
                 <p className="font-semibold text-[var(--ink)]">{here.label}</p>
                 <p className="tabular-nums">{plan ? 'Planned' : line.of === 'balance' ? 'Month end' : 'Since the start'} {amount(here.value)}</p>
                 {plan && plan.low !== null ? <p className="tabular-nums">Usually within {amount(plan.value - plan.low)}</p> : null}

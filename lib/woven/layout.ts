@@ -129,6 +129,17 @@ export const DROP = 52, HOLE = 18;
 /** A tag's width with room to spare, the least it can be beside others on a wide cloth and on a phone, and the gap between two. */
 const TAG = 296, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
 
+/** The room Ask Fin needs at the window's right edge, and the narrowest window it floats over. Below that it is in the bar. */
+const ASK = 174, FLOATS = 1024;
+/** How far Ask Fin reaches over something whose right edge is at `right`. */
+export const askRoom = (right: number, windowWidth: number) => windowWidth < FLOATS ? 0 : Math.max(0, right - (windowWidth - ASK));
+
+/** Where the note for a point goes: on the side with more room, and never wider than that side. */
+export function notePlace(x: number, width: number): { maxWidth: number; left?: number; right?: number } {
+    const maxWidth = Math.min(220, width / 2 - 12);
+    return x > width / 2 ? { maxWidth, right: width - x + 12 } : { maxWidth, left: x + 12 };
+}
+
 /**
  * Hang the first few of `ids` that fit to the right of `from`, each as near under its stitch as the others allow. The tags
  * keep the order of their stitches, so no two strings have to cross. `clear` is room to leave free at the right, unless a tag

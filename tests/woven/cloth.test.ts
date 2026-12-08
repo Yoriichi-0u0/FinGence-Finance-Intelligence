@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { hang, layOut, outline, stitchAt } from '../../lib/woven/layout';
+import { askRoom, hang, layOut, notePlace, outline, stitchAt } from '../../lib/woven/layout';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -176,6 +176,11 @@ describe('what hangs from the cloth', () => {
         const l = layOut(w, width), from = width < 700 ? 0 : 338, last = [w.stitches.at(-1)!.id], [near] = hang(l, last, from), [clear] = hang(l, last, from, 134);
         expect(near.left + near.width).toBe(width); expect(clear.left + clear.width).toBe(width - 134); expect(clear.width).toBeGreaterThanOrEqual(220);
     });
+    it('makes that room only where the button is, and only as much as it takes', () => {
+        expect(askRoom(1400, 1440)).toBe(134); expect(askRoom(984, 1024)).toBe(134);
+        // Phones and tablets have Fin in the bar below, and a wide window has the button beside the page.
+        expect(askRoom(728, 768)).toBe(0); expect(askRoom(359, 375)).toBe(0); expect(askRoom(1600, 1920)).toBe(0);
+    });
     it('covers the edge rather than drop a tag or make one too narrow to read', () => {
         for (const [width, n] of [[343, 1], [343, 24], [740, 2]]) expect(hang(layOut(w, width), some(n), 0, 134).length).toBe(hang(layOut(w, width), some(n), 0).length);
         expect(hang(layOut(w, 343), some(1), 0, 134)).toEqual(hang(layOut(w, 343), some(1), 0)); expect(hang(layOut(w, 343), some(24), 0, 134)).toEqual(hang(layOut(w, 343), some(24), 0));
@@ -206,5 +211,16 @@ describe('what hangs from the cloth', () => {
         const ids = some(24);
         expect(hang(layOut(w, 343), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 2).sort());
         expect(hang(layOut(w, 1200), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 3).sort());
+    });
+});
+
+describe('a note beside a point on a chart', () => {
+    it.each([240, 288, 343, 620])('stays on a chart %i px wide, wherever the point is', width => {
+        for (let x = 0; x <= width; x += 1) {
+            const { maxWidth, left, right } = notePlace(x, width);
+            expect(maxWidth).toBeGreaterThanOrEqual(108); expect(maxWidth).toBeLessThanOrEqual(220);
+            if (left !== undefined) { expect(left).toBeGreaterThan(x); expect(left + maxWidth).toBeLessThanOrEqual(width); }
+            else { expect(width - right!).toBeLessThan(x); expect(width - right! - maxWidth).toBeGreaterThanOrEqual(0); }
+        }
     });
 });
