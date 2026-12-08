@@ -50,4 +50,41 @@ describe('Signal ledger on the results pages', () => {
         expect(page).toMatch(new RegExp(`${c.outputs.notReconciled.length} months? not reconciled`));
         expect(html).toContain('href="#not-reconciled"');
     });
+
+    it('Overview, Reconciliation and Anomalies agree on what needs you in the full year: one payment', async () => {
+        const c = await processDocuments(['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv', 'demo-bank-history-2024-01-to-2025-12-myr.csv'].map(n => doc(`full-year/${n}`)));
+        if (!isReady(c)) throw Error('sample did not process');
+        const view = (name: 'overview' | 'reconciliation' | 'anomalies', context = c) => text(createElement(DemoModule, { view: name, context }));
+        const overview = view('overview'), reconciliation = view('reconciliation');
+        expect(overview).toContain('Needs you · 1');
+        expect(overview).toContain('25 differences resolved');
+        expect(overview).not.toContain('not explained');
+        expect(view('anomalies')).toContain('Needs you · 1 flagged');
+        expect(reconciliation).toContain('Needs you · 1');
+        // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
+        expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
+        expect(reconciliation).not.toContain('not explained');
+        expect(reconciliation).toContain('Differences resolved 25 Needs you 1');
+        expect(reconciliation).not.toContain('Nothing needs your attention');
+        // The open payment is listed on its own, before the seventeen corrections that need nobody.
+        const open = reconciliation.indexOf('Needs you: nothing says what this was for 1'), settled = reconciliation.indexOf('Corrections FinGence prepared for your books 17');
+        expect(open).toBeGreaterThan(0); expect(settled).toBeGreaterThan(open);
+        expect(reconciliation.slice(open, settled)).toContain('MYR 7,450.00 left the bank');
+
+        // The same payment when nothing about it is unusual: still one, now from Reconciliation.
+        const calm = { ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } } as typeof c;
+        expect(view('overview', calm)).toContain('Needs you · 1');
+        expect(view('overview', calm)).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
+        expect(view('overview', calm)).not.toContain('not explained');
+    });
+
+    it('Reconciliation says nothing needs you when the books name everything', async () => {
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
+        if (!isReady(c)) throw Error('sample did not process');
+        const page = text(createElement(DemoModule, { view: 'reconciliation', context: c }));
+        expect(page).toContain('Needs you 0');
+        expect(page).toContain('Nothing needs your attention');
+        expect(page).not.toContain('nothing says what');
+        expect(page).toContain('under Sales receipts, where your books put GrabFood Marketplace Payout 8 of 8 times');
+    });
 });

@@ -14,7 +14,7 @@ describe('assistant mood', () => {
         expect(assistantMood({ ...calm, attention: null, confidence: null }).mood).toBe('resting');
     });
     it('found something: counts and wording come from code, most important first', () => {
-        expect(assistantMood({ ...calm, attention: { reconciliation: 2, anomalies: 3, documents: 0 } })).toEqual({ mood: 'found', count: 5, line: '2 bank differences aren\'t explained yet.', link: '/reconciliation' });
+        expect(assistantMood({ ...calm, attention: { reconciliation: 2, anomalies: 3, documents: 0 } })).toEqual({ mood: 'found', count: 5, line: '2 reconciliation items still need you.', link: '/reconciliation' });
         expect(assistantMood({ ...calm, attention: { reconciliation: 0, anomalies: 1, documents: 0 } })).toMatchObject({ count: 1, line: '1 payment is worth a second look.', link: '/anomalies' });
         expect(assistantMood({ ...calm, attention: { reconciliation: 0, anomalies: 0, documents: 1 } })).toMatchObject({ line: '1 document was set aside.', link: '/data' });
     });

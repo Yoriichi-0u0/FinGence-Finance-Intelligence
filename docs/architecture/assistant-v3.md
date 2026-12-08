@@ -12,7 +12,7 @@ whose state follows the books. The plan is the nine-PR MVP in the v3.0 proposal;
 | working | processing is running, or a reply is in flight | thinking | "Reading and checking your documents." |
 | paused | the AI is off here, rate-limited or over budget | eyes closed, paler, "z" | FinGence's own checks still work |
 | unsure | the last reply failed `verifyFinReply` or the grounded gate, or confidence is LOW or INCOMPLETE | looking aside, a grey "?" | what failed and where to look |
-| found | `attentionCounts`: reconciliation differences no rule explained, flagged payments, documents set aside | wide eyes, amber "!" | "{n} bank differences aren't explained yet." |
+| found | `attentionCounts` (one list, `needsYou` in `lib/demo/attention.ts`): flagged payments, differences no rule explained, money with no known purpose, documents set aside | wide eyes, amber "!" | "{n} reconciliation items still need you." |
 | pleased | the run is reconciled, nothing needs a person and confidence is HIGH | happy, one hop under a second | "{period} reconciles: every check passed and nothing needs you." |
 | resting | everything else | idle | none |
 

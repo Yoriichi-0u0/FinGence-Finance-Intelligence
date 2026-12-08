@@ -41,6 +41,8 @@ export type QaFacts = {
     candidates: QaCandidate[];
     reconciliation: ReconciliationView;
     reconciliationReviews?: ReconciliationReviewAggregateV1 | null;
+    /** Record IDs that still need a person after FinGence's own rules, each once. Without it, the matcher's exceptions are listed. */
+    needsYou?: { flagged: string[]; unexplained: string[]; unidentified: string[] };
     forecast: BusinessForecast;
     pooled: { businesses: number; backtest: Record<Metric, Omit<MetricBacktest, 'points'>> } | null;
 };
@@ -262,6 +264,15 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
         `The other outcomes are ${counts.filter(([k]) => !matched(k)).map(([k, n]) => `${n} ${CATEGORY[k]}`).join(', ')}. Categories come from fixed matching rules over the uploaded bank and ledger files (${hashes}).`,
         [{ id: 'matched', label: 'Matched bank records', value: String(matchedBank), unit: 'COUNT' }, { id: 'bankRecords', label: 'Bank records', value: String(bankRecords), unit: 'COUNT' }, ...categoryFacts, ...hashFacts],
         evidence);
+    if (facts.needsYou) {
+        const groups = ([['flagged', 'Flagged as unusual', 'The books could not settle it'], ['unexplained', 'Not explained', 'No stated rule explains the difference'], ['unidentified', 'No known purpose', 'The books do not show it and nothing says what it was for']] as const)
+            .map(([id, label, detail]) => ({ id, label, detail, recordIds: facts.needsYou![id] }));
+        const total = groups.reduce((n, g) => n + g.recordIds.length, 0);
+        return answered(intent, total ? `${plural(total, 'record needs', 'records need')} you in ${scope}.` : `Nothing needs you in ${scope}.`,
+            'Every other record in the reconciled months was matched or explained by a stated rule. A record is listed once, under its most serious reason. No cause or wrongdoing is inferred.',
+            groups.map(g => ({ id: g.id, label: g.label, value: String(g.recordIds.length), unit: 'COUNT' as const })),
+            [link.reconciliation, link.anomalies], groups.filter(g => g.recordIds.length).map(({ label, detail, recordIds }) => ({ label, detail, recordIds })));
+    }
     const exceptions = snap.results.filter(x => !matched(x.status)), open = facts.candidates.filter(x => x.review === 'OPEN');
     const review = facts.reconciliationReviews;
     // Metadata must describe this exact saved source pair and scope, never an equal-total/month substitute.

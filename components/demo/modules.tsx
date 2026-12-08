@@ -30,7 +30,8 @@ import { AtAGlanceCard, CounterpartiesCard, DashboardEditor, LastRunsCard, Recon
 import { ConfidenceCard, CONFIDENCE_DEFINITION } from './confidence';
 import { HeadlineBand, NeedsYou, RoutineLine, type NeedsItem } from './signal';
 import { processingConfidence } from '@/lib/confidence';
-import { attentionCounts } from '@/lib/demo/attention';
+import { attentionCounts, needsYou, openTotal } from '@/lib/demo/attention';
+import { settledDifferences } from '@/lib/reconciliation/identify';
 import { cardSpans, offered, type CardId, type Layout } from '@/lib/dashboard/layout';
 import { DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { Waiting } from '@/components/waiting';
@@ -75,10 +76,13 @@ function Overview({ c, layout: initial }: { c: Ready; layout?: Layout }) {
     const checks = c.stages.flatMap(x => x.checks), passedChecks = checks.filter(k => k.passed).length;
     const matchedCount = r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT, rate = r.results.length ? Math.round((matchedCount / r.results.length) * 100) : 0;
     const days = useMemo(() => dailyCumulative(o.bankRows), [o.bankRows]), months = monthlyTotals(c);
-    const counts = attentionCounts(c), unexplained = counts.reconciliation, flaggedAnomalies = counts.anomalies, unusedDocuments = counts.documents;
+    const counts = attentionCounts(c), flaggedAnomalies = counts.anomalies, unusedDocuments = counts.documents;
     const entries = o.resolution?.totals.entries ?? 0;
+    const open = needsYou(c), { count: unexplained, amount: unexplainedAmount } = openTotal(open.filter(x => x.reason === 'UNEXPLAINED')), unidentified = openTotal(open.filter(x => x.reason === 'UNIDENTIFIED'));
+    const unexplainedTotal = money(s.currency, unexplainedAmount), unidentifiedTotal = money(s.currency, unidentified.amount);
     const attention: Attention[] = [
-        ...(unexplained ? [{ tone: 'warn' as const, title: `${unexplained} reconciliation item${unexplained === 1 ? '' : 's'} not explained`, detail: o.resolution ? `${money(s.currency, o.resolution.totals.unexplained.replace(/^-/, ''))} in total. Flagged for your technical team.` : 'Flagged for your technical team.', href: '/reconciliation' }] : []),
+        ...(unexplained ? [{ tone: 'warn' as const, title: `${unexplained} reconciliation item${unexplained === 1 ? '' : 's'} not explained`, detail: `${unexplainedTotal} in total. Flagged for your technical team.`, href: '/reconciliation' }] : []),
+        ...(unidentified.count ? [{ tone: 'warn' as const, title: `${unidentified.count} bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${unidentifiedTotal} in total. Not in your books, and nothing says what it was for.`, href: '/reconciliation' }] : []),
         ...(flaggedAnomalies ? [{ tone: 'warn' as const, title: `${flaggedAnomalies} unusual bank record${flaggedAnomalies === 1 ? '' : 's'} flagged`, detail: 'Your books could not settle them. Flagged for your technical team, not treated as fact.', href: '/anomalies' }] : []),
         ...(unusedDocuments ? [{ tone: 'warn' as const, title: `${unusedDocuments} document${unusedDocuments === 1 ? '' : 's'} could not be used`, detail: 'See the reason on Data.', href: '/data' }] : []),
         ...(entries ? [{ tone: 'brand' as const, title: `${entries} correcting entr${entries === 1 ? 'y' : 'ies'} prepared for your books`, detail: 'Prepared from stated rules, not posted. Download them on Reconciliation.', href: '/reconciliation' }] : []),
@@ -90,7 +94,8 @@ function Overview({ c, layout: initial }: { c: Ready; layout?: Layout }) {
         ...(flaggedAnomalies ? [{ level: 'attention' as const, count: String(flaggedAnomalies), title: `unusual bank record${flaggedAnomalies === 1 ? '' : 's'} flagged`, detail: 'Your books could not settle them.', href: '/anomalies', verb: 'Review' }] : []),
         ...(confidence.status === 'MEASURED' && confidence.band === 'LOW' ? [{ level: 'attention' as const, count: `${confidence.percent}%`, title: 'Low confidence', detail: 'Do not rely on these figures yet.', href: '#card-confidence', verb: 'See why' }] : []),
         ...(confidence.status === 'INCOMPLETE' ? [{ level: 'attention' as const, title: 'No confidence figure', detail: confidence.reason, href: '#card-confidence', verb: 'See why' }] : []),
-        ...(unexplained ? [{ level: 'caution' as const, count: String(unexplained), title: `reconciliation item${unexplained === 1 ? '' : 's'} not explained`, detail: o.resolution ? `${money(s.currency, o.resolution.totals.unexplained.replace(/^-/, ''))} in total.` : 'Flagged for your technical team.', href: '/reconciliation', verb: 'Review' }] : []),
+        ...(unexplained ? [{ level: 'caution' as const, count: String(unexplained), title: `reconciliation item${unexplained === 1 ? '' : 's'} not explained`, detail: `${unexplainedTotal} in total.`, href: '/reconciliation', verb: 'Review' }] : []),
+        ...(unidentified.count ? [{ level: 'caution' as const, count: String(unidentified.count), title: `bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${unidentifiedTotal} in total.`, href: '/reconciliation', verb: 'Review' }] : []),
         ...(unusedDocuments ? [{ level: 'caution' as const, count: String(unusedDocuments), title: `document${unusedDocuments === 1 ? '' : 's'} set aside`, detail: 'See the reason on Data.', href: '/data', verb: 'See why' }] : []),
         ...(confidence.status === 'MEASURED' && confidence.band === 'CHECK' ? [{ level: 'caution' as const, count: `${confidence.percent}%`, title: 'Check advised', detail: 'Most of the money is accounted for. Look at what fell short.', href: '#card-confidence', verb: 'See why' }] : []),
     ];
@@ -99,7 +104,8 @@ function Overview({ c, layout: initial }: { c: Ready; layout?: Layout }) {
     const tiles: GlanceTile[] = [
         { href: '/transactions', label: 'Transactions', icon: <ReceiptText aria-hidden="true" size={14} />, value: `${o.totals.rows} bank records`, detail: `${o.ledger?.rows.length ?? 0} ledger entries · ${o.totals.creditRows} in, ${o.totals.debitRows} out` },
         { href: '/reconciliation', label: 'Reconciliation', icon: <RefreshCw aria-hidden="true" size={14} />, value: `${rate}% matched automatically`, detail: [
-            ...(unexplained && o.resolution ? [`${money(s.currency, o.resolution.totals.unexplained.replace(/^-/, ''))} not explained (${unexplained} item${unexplained === 1 ? '' : 's'})`] : []),
+            ...(unexplained ? [`${unexplainedTotal} not explained (${unexplained} item${unexplained === 1 ? '' : 's'})`] : []),
+            ...(unidentified.count ? [`${unidentifiedTotal} with no known purpose (${unidentified.count} record${unidentified.count === 1 ? '' : 's'})`] : []),
             // A month only one document covers is never reconciled: say so, and never claim everything was explained.
             ...(o.notReconciled.length ? [`Not reconciled: ${o.notReconciled.map(n => `${periodLabel(n.period)} (${n.side === 'BANK' ? 'bank statement only' : 'books only'})`).join(', ')}`] : []),
         ].join(' · ') || 'Every difference matched or explained' },
@@ -128,7 +134,7 @@ function Overview({ c, layout: initial }: { c: Ready; layout?: Layout }) {
                 { label: 'Cash out', value: outflow(s.currency, o.totals.debits), detail: `${o.totals.debitRows} bank payments` },
                 { label: 'Net movement', value: money(s.currency, o.totals.net), detail: 'Cash in minus cash out' },
             ]}
-            reconciled={{ label: 'Reconciled automatically', percent: rate, detail: `${matchedCount} of ${r.results.length} records matched${o.resolution ? ` · ${o.resolution.totals.timing + o.resolution.totals.resolutions.ENTRY_PREPARED} differences resolved` : ''}` }}
+            reconciled={{ label: 'Reconciled automatically', percent: rate, detail: `${matchedCount} of ${r.results.length} records matched${o.resolution ? ` · ${settledDifferences(o.resolution)} differences resolved` : ''}` }}
             report={{ href: '/reports?print=1', detail: `The ${periodLabel(s.period)} report is ready${warnings ? `, with the ${warnings} open item${warnings === 1 ? '' : 's'} marked` : ''}.` }} />,
         'cash-chart': months.length > 1
             ? <Panel className="h-full" title="Cash in and out by month" eyebrow={o.history.accepted ? 'Verified bank history' : 'Statement months'} action={<Link href="/analytics" className="text-xs font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2">Analytics</Link>}>
@@ -219,12 +225,13 @@ function Reconciliation({ c }: { c: Ready }) {
     const statement = multi ? periods[month]?.statement : c.outputs.statement ?? periods[0]?.statement;
     // Saved GPT matching suggestions (#121) are not switched on for hosted use yet, so the panel would only say
     // "unavailable". Admins and Superadmins see it; Finance users see Reconciliation without it.
-    const technical = useTechnicalDetail(), unexplained = attentionCounts(c).reconciliation;
+    const technical = useTechnicalDetail(), records = needsYou(c), unexplained = openTotal(records.filter(x => x.reconciliation === 'UNEXPLAINED')), unidentified = openTotal(records.filter(x => x.reconciliation === 'UNIDENTIFIED'));
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Reconciliation" description="Your bank statement matched against your books, with every difference explained or flagged." />
         <SourceStrip context={c} />
         <NeedsYou items={[
-            ...(unexplained ? [{ level: 'caution' as const, count: String(unexplained), title: `difference${unexplained === 1 ? '' : 's'} not explained`, detail: c.outputs.resolution ? `${money(s.currency, c.outputs.resolution.totals.unexplained.replace(/^-/, ''))} in total. Flagged for your technical team.` : 'Flagged for your technical team.', href: '#reconciliation-outcome', verb: 'See them' }] : []),
+            ...(unexplained.count ? [{ level: 'caution' as const, count: String(unexplained.count), title: `difference${unexplained.count === 1 ? '' : 's'} not explained`, detail: `${money(s.currency, unexplained.amount)} in total. Flagged for your technical team.`, href: '#reconciliation-outcome', verb: 'See them' }] : []),
+            ...(unidentified.count ? [{ level: 'caution' as const, count: String(unidentified.count), title: `bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${money(s.currency, unidentified.amount)} in total. Find the invoice or receipt.`, href: '#reconciliation-outcome', verb: unidentified.count === 1 ? 'See it' : 'See them' }] : []),
             ...(c.outputs.notReconciled.length ? [{ level: 'caution' as const, count: String(c.outputs.notReconciled.length), title: `month${c.outputs.notReconciled.length === 1 ? '' : 's'} not reconciled`, detail: 'Only one document covers it, so nothing could be matched.', href: '#not-reconciled', verb: 'See why' }] : []),
         ]} />
         <div className="mb-5"><HeadlineBand

@@ -78,7 +78,12 @@ After the anomaly screening and the cash classification, the pipeline replaces a
 
 It never names a record that is flagged as unusual, or one without a stated payee ("Not stated in source" is not a payee), and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
 
-What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` is the only place that decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, the navigation badges, the assistant, the report's action list and the rule-based answer to "What still needs my review?" all count from it.
+What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, Data, the navigation badges, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
+
+Not covered yet:
+- **Answers the AI writes** read the matcher's raw exceptions (`lib/grounded-qa/tools.ts`), not this list.
+- **The run's status, a job's stored summary and Management's flagged list** count unexplained and flagged items only.
+- **Analytics, the cash plan and the AI report's notes** keep a named record under "Not in your books", because the books still do not show it.
 
 ## Guarantees (checks on every run)
 
