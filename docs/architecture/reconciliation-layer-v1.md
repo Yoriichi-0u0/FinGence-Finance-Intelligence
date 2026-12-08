@@ -69,6 +69,22 @@ entriesCsv(entries): string                // correcting entries as CSV; formula
 
 For a duplicate, the copy kept is the one with the posting date closest to the bank record, then the lowest ID (`duplicateChoice`); no human choice is needed. Entries are **prepared for the books and never posted** to any accounting system.
 
+### Naming "to be identified" (`lib/reconciliation/identify.ts`)
+
+After the anomaly screening and the cash classification, the pipeline replaces a "to be identified" account when something proves what the money was for:
+
+- **The books:** at least two entries matched to the bank record the same payee, for money in the same direction, and every entry the books hold for that payee is under one account. An entry counts once, even when the bank shows its payment twice; an entry the bank has not shown yet can object but is not evidence. A record without a stated payee has no such history ("Not stated in source" is not a payee).
+- **The bank's own wording:** the bank describes a receipt as interest, with or without a payee. This comes first, because it is about that record.
+
+It never names a record that is flagged as unusual, and names nothing when the classification fails its own checks. Only the account name and its explanation change; amounts, dates, records, totals and checks stay as the layer returned them. `reconcile` itself is unchanged.
+
+What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. The Overview, Reconciliation, Data, the navigation badges, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
+
+Not covered yet:
+- **Answers the AI writes** read the matcher's raw exceptions (`lib/grounded-qa/tools.ts`), not this list.
+- **The run's status, a job's stored summary and Management's flagged list** count unexplained and flagged items only.
+- **Analytics, the cash plan and the AI report's notes** keep a named record under "Not in your books", because the books still do not show it.
+
 ## Guarantees (checks on every run)
 
 - **Per month, with linked items included:**

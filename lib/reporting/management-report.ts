@@ -1,9 +1,11 @@
 import { processingConfidence, type Confidence } from '../confidence';
+import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { RULES } from '../poc-anomalies/detector';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
+import { unidentifiedItems } from '../reconciliation/identify';
 import { RESOLUTION_LABEL } from '../reconciliation/reconcile';
 import { fromCents, toCents } from '../poc-anomalies/source';
 
@@ -255,6 +257,9 @@ function managementActions(context: ReadyReportContext): ReportSection {
     const actions: ReportRow[] = [];
     const resolution = context.outputs.resolution;
     const anomalyOutcome = context.outputs.anomalyResolution;
+    // Money nothing says the purpose of, unless the same record is already listed as unusual.
+    const unnamed = new Set(needsYou(context).filter(record => record.reason === 'UNIDENTIFIED').map(record => record.bankRecordId));
+    for (const item of unidentifiedItems(resolution).filter(candidate => unnamed.has(candidate.bankRecordId))) actions.push(['High', 'Reconciliation', item.summary, 'Finance', 'Find the invoice or receipt, or ask who made the transaction, and enter it under the right account.']);
     for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance and technical team', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
     for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) actions.push(['High', 'Unusual record', item.summary, 'Finance and technical team', 'Confirm the transaction with the source owner and supporting documentation.']);
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);

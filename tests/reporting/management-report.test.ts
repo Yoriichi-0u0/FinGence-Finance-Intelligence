@@ -28,6 +28,15 @@ beforeAll(async () => {
 });
 
 describe('deterministic management report download', () => {
+    it('asks for the purpose of money nobody has named, once for each record', () => {
+        const matters = (c: ReadyReportContext) => createManagementReport(c, '2026-11-28T08:00:00.000Z').sections.find(s => s.title === 'Management Action and Review Schedule')!.tables![0].rows.filter(r => r[0] === 'High');
+        // Flagged and missing from the books: one matter, not two.
+        expect(matters(context).map(r => r[1])).toEqual(['Unusual record']);
+        const calm = { ...context, outputs: { ...context.outputs, anomalyResolution: { ...context.outputs.anomalyResolution!, items: [], flagged: 0 } } };
+        expect(matters(calm).map(r => r[1])).toEqual(['Reconciliation']);
+        expect(matters(calm)[0][2]).toContain('SGD 1,299.00 left the bank');
+        expect(matters(calm)[0][4]).toContain('invoice or receipt');
+    });
     it('uses the existing verified quarter results and includes every decision schedule', () => {
         const report = createManagementReport(context, '2026-11-28T08:00:00.000Z');
         expect(report.reportKind).toBe('Quarterly (Q1 2026)');

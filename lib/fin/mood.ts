@@ -5,7 +5,7 @@
  *   working   processing is running, or the assistant is waiting for a reply
  *   paused    the AI is off here, or at its limit: FinGence's own checks still work
  *   unsure    the last reply failed FinGence's checks, or this run's confidence is low
- *   found     reconciliation differences no rule explained, flagged payments, or documents set aside
+ *   found     flagged payments, differences no rule explained, money with no known purpose, or documents set aside
  *   pleased   every stage verified, nothing left to look at and confidence high: the only cheerful mood, earned by code
  *   resting   everything else
  *
@@ -50,7 +50,7 @@ export function assistantMood(i: MoodInput): MoodView {
     const a = i.attention;
     if (a && a.reconciliation + a.anomalies + a.documents > 0) {
         const count = a.reconciliation + a.anomalies + a.documents;
-        const line = a.reconciliation ? `${plural(a.reconciliation, 'bank difference isn\'t', 'bank differences aren\'t')} explained yet.`
+        const line = a.reconciliation ? `${plural(a.reconciliation, 'reconciliation item still needs', 'reconciliation items still need')} you.`
             : a.anomalies ? `${plural(a.anomalies, 'payment is', 'payments are')} worth a second look.`
             : `${plural(a.documents, 'document was', 'documents were')} set aside.`;
         return { mood: 'found', count, line, link: a.reconciliation ? '/reconciliation' : a.anomalies ? '/anomalies' : '/data' };
