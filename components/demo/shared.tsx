@@ -6,6 +6,8 @@ import type { Decision, ProcessingContext } from '@/lib/demo/pipeline';
 import { useTechnicalDetail } from '@/components/workspace/context';
 
 export const money = (currency: string, value: string) => `${currency} ${groupDigits(value)}`;
+/** An amount that stays on one line, for places where the figure is what the line is for. In a sentence, use money(). */
+export const Amount = ({ currency, value }: { currency: string; value: string }) => <span className="whitespace-nowrap tabular-nums">{money(currency, value)}</span>;
 const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** "March 2026", or "January 2026 to March 2026" for a multi-month processing (YYYY-MM/YYYY-MM). */
 export const periodLabel = (period: string) => { const [a, b] = period.split('/'); return b ? `${monthName(a)} to ${monthName(b)}` : monthName(a); };
