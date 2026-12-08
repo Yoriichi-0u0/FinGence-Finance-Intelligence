@@ -36,12 +36,13 @@ const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase(
  *
  * The evidence is the payee's entries that the reconciliation settled against the bank, each entry once even when the bank
  * shows its payment twice. The objection can come from any entry in the books: one for the same payee under another
- * account, settled or not, means the books do not always use one. A payee's entries are found by the bank's name for it
+ * account, settled or not, means the books do not always use one. Accounts are compared and written by their whole name;
+ * the classification's are shortened for display. A payee's entries are found by the bank's name for it
  * and by the names its settled entries carry.
  */
 function purposes(k: CashClassification, books: BooksEntry[]): (bankRecordId: string) => Purpose | null {
     const rows = new Map(k.rows.map(r => [r.rowId, r])), entries = new Map(books.map(e => [e.id, e])), settled = new Map<string, Map<string, string>>();
-    for (const r of k.rows) if (r.basis === 'BOOKS' && r.ledgerRecordId) { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); settled.set(key, (settled.get(key) ?? new Map<string, string>()).set(r.ledgerRecordId, r.category)); }
+    for (const r of k.rows) if (r.basis === 'BOOKS' && r.ledgerRecordId) { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); settled.set(key, (settled.get(key) ?? new Map<string, string>()).set(r.ledgerRecordId, entries.get(r.ledgerRecordId)?.account ?? r.category)); }
     return id => {
         const row = rows.get(id);
         if (!row) return null;
@@ -59,7 +60,7 @@ function purposes(k: CashClassification, books: BooksEntry[]): (bankRecordId: st
     };
 }
 
-/** `books` is every entry of the ledger that states a payee and an account; `flagged` the bank records the anomaly screening could not settle. */
+/** `books` is every entry of the ledger that states an account; `flagged` the bank records the anomaly screening could not settle. */
 export function identifyEntries(o: ReconciliationOutcome, k: CashClassification, books: BooksEntry[], flagged: ReadonlySet<string>): ReconciliationOutcome {
     const purposeOf = k.checks.every(c => c.passed) ? purposes(k, books) : () => null, found = new Map<string, Purpose>(), rows = new Map(k.rows.map(r => [r.rowId, r])), open = new Set(o.entries.filter(isOpen).map(e => e.id));
     for (const i of o.periods.flatMap(p => p.items)) {

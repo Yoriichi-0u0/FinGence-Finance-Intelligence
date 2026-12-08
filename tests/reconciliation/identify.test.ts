@@ -80,8 +80,10 @@ describe('naming the account of money the books do not show', () => {
 
         it('names it when nothing is changed, so the cases below test what they say', () => { expect(selangor(rows => rows)).toBe('Materials'); });
         it('does not choose between two accounts', () => {
-            let first = true;
-            expect(selangor(rows => rows.map(r => r.counterparty === PAYEE && r.basis === 'BOOKS' && first ? (first = false, { ...r, category: 'Equipment' }) : r))).toBe(open);
+            // One payment the bank confirmed is booked under another account: the entry says so, and so does its classified row.
+            const k = year.outputs.classification!, one = k.rows.find(r => r.counterparty === PAYEE && r.basis === 'BOOKS')!;
+            const rows = k.rows.map(r => r === one ? { ...r, category: 'Equipment' } : r), books = YEAR_BOOKS.map(e => e.id === one.ledgerRecordId ? { ...e, account: 'Equipment' } : e);
+            expect(named(identifyEntries(before(year), { ...k, rows }, books, flaggedIds())).find(([what]) => what.includes('SELANGOR'))![1]).toBe(open);
         });
         it('does not call one earlier record a habit', () => {
             let kept = 0;
@@ -122,6 +124,15 @@ describe('naming the account of money the books do not show', () => {
         // Another payee, or money the other way, says nothing about this one.
         expect(await withEntry('Some Other Supplier', 'Equipment')).toBe('Materials');
         expect(await withEntry('Selangor Demo Hardware', 'Sales refunds', '310.00')).toBe('Materials');
+    });
+    it('compares and writes the whole account name, however long', async () => {
+        const [bank, ledger, history] = YEAR.map(doc), LONG = 'Direct materials for furniture production at the main Kuching workshop', OTHER = `${LONG.slice(0, 62)} storage unit`;
+        expect(LONG.slice(0, 60)).toBe(OTHER.slice(0, 60)); expect(LONG.length).toBeGreaterThan(60);
+        const text = new TextDecoder().decode(ledger.bytes).trimEnd().split('\n').map(l => l.includes(',Selangor Demo Hardware,') ? l.replace(/,Materials(\r?)$/, `,${LONG}$1`) : l).join('\n');
+        const entry = async (extra = '') => (await processDocuments([bank, { ...ledger, bytes: new TextEncoder().encode(`${text}\n${extra}`) }, history])).outputs.resolution!.entries.find(e => e.description.includes('SELANGOR'))!;
+        expect((await entry()).debit.account).toBe(LONG);
+        expect(entriesCsv([await entry()])).toContain(`,${LONG},`);
+        expect((await entry(`GL-FY-TEST,DEMO-003,2025-12-30,1000-BANK,MYR,CHQTEST001,Cheque 009999 to Selangor Demo Hardware,Selangor Demo Hardware,0.00,310.00,-310.00,${OTHER}\n`)).debit.account).toBe('Payments to be identified');
     });
     it('finds a payee\'s other entries when the books spell its name differently from the bank', () => {
         const renamed: BooksEntry[] = YEAR_BOOKS.map(e => e.payee === 'Selangor Demo Hardware' ? { ...e, payee: 'SELANGOR  HARDWARE Sdn Bhd' } : e), other: BooksEntry = { id: 'GL-X', payee: 'Selangor Hardware Sdn Bhd', signedCents: -31000n, account: 'Equipment' };

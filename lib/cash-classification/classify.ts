@@ -61,21 +61,22 @@ export function sharePercent(part: bigint, whole: bigint): string | null {
     return `${bp / 100n}.${(bp % 100n).toString().padStart(2, '0')}`;
 }
 
-/** LedgerEntryID → the books' own category, trimmed; entries without one are absent. */
+/** An account name as the books state it, with its spaces tidied. */
+const accountName = (r: Record<string, string>) => (r.CategoryLabel ?? '').trim().replace(/\s+/g, ' ');
+/** LedgerEntryID → the books' own category, shortened for charts and tables; entries without one are absent. */
 export function ledgerCategories(raw: Record<string, string>[]): Map<string, string> {
     const map = new Map<string, string>();
     for (const r of raw) {
-        const id = r.LedgerEntryID?.trim(), label = (r.CategoryLabel ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+        const id = r.LedgerEntryID?.trim(), label = accountName(r).slice(0, 60);
         if (id && label) map.set(id, label);
     }
     return map;
 }
 
-/** Every entry of the cash ledger that states a payee and an account, matched to the bank or not. */
+/** Every entry of the cash ledger that states an account, matched to the bank or not, with the whole account name. `payee` may be empty. */
 export type BooksEntry = { id: string; payee: string; signedCents: bigint; account: string };
 export function booksEntries(raw: Record<string, string>[]): BooksEntry[] {
-    const accounts = ledgerCategories(raw);
-    return raw.flatMap(r => { const id = r.LedgerEntryID?.trim(), payee = (r.Counterparty ?? '').trim(), account = accounts.get(id); return account && payee ? [{ id, payee, signedCents: toCents(r.SignedCashMovementMYR.trim()), account }] : []; });
+    return raw.flatMap(r => { const id = r.LedgerEntryID?.trim(), account = accountName(r); return id && account ? [{ id, payee: (r.Counterparty ?? '').trim(), signedCents: toCents(r.SignedCashMovementMYR.trim()), account }] : []; });
 }
 
 /**
