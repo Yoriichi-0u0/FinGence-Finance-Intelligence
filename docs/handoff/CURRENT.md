@@ -1,5 +1,23 @@
 # FinGence — current technical entrypoint
 
+## Five places — 9 December 2026
+
+The menu is five places in a bar at the top (along the bottom on a phone), and Fin opens beside the page. **No address changed**, so every old link still opens the same page. The Data page is called **Documents** on screen and is still `/data`.
+
+| Place | Pages |
+|---|---|
+| Today | `/` |
+| Documents | `/data` |
+| Books | `/reconciliation`, `/transactions` |
+| Outlook | `/forecasting`, `/analytics`, `/anomalies` |
+| Reports | `/reports`, and `/history` with the workspace on |
+
+- **The list:** `lib/places/index.ts` is the only one. The bar, the phone tabs and the tabs on a page (`components/places.tsx`) all read it. To add a page, add it there.
+- **Account menu** (`components/workspace/account-menu.tsx`): Team, Operations and Technical log for an Admin, the Testing checklist for everyone signed in, the theme, the account page and Sign out. It follows the role being viewed. It only decides what is listed: each page still checks access itself.
+- **Counts:** Documents, Books and Outlook add up `attentionCounts`, so they show the same records as before, each once.
+- **Company and period** in the bar lead to History when someone is signed in.
+- **Fin:** from 1280 px wide it is a column and the page makes room; from 1024 px it lies over the page; below that it covers the screen and the page behind cannot be reached. `useFinOpen` in `components/fin/fin.tsx` says which.
+
 ## Today, the first page — 8 December 2026
 
 `/` shows **Today** instead of Overview. Everyone sees the same page (owner's decision), so Customise dashboard is retired.
@@ -79,7 +97,7 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
   - `fingence_workspace.ai_calls`, kept 90 days.
   - `fingence_workspace_log`, Admin and above.
   - It must be applied on Production **before** this code deploys: a job submitted by a signed-in member calls the four-argument `fingence_processing_create_job`.
-- **Page:** `/log`, "Technical log", in the Administration navigation. It has 7-day tiles, AI calls per day, a plain-language timeline with run and call detail, filters for feature, person, AI only and problems, and a CSV export. Operations keeps the controls; its Runs list moved here.
+- **Page:** `/log`, "Technical log", in the account menu. It has 7-day tiles, AI calls per day, a plain-language timeline with run and call detail, filters for feature, person, AI only and problems, and a CSV export. Operations keeps the controls; its Runs list moved here.
 - **Locally:** without a database, calls go to `.local/ai-calls/YYYY-MM-DD.jsonl`. `scripts/dev-store.mjs` applies v3 on every start.
 
 ## Optional ML forecast challenger (MLForecast + XGBoost) — 7 November 2026
@@ -92,7 +110,7 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
 
 ## Document evidence view — 6 November 2026
 
-On the Data page, each processed document can be shown side by side with what FinGence read from it. See [docs/architecture/document-evidence-view-v1.md](../architecture/document-evidence-view-v1.md).
+On the Documents page, each processed document can be shown side by side with what FinGence read from it. See [docs/architecture/document-evidence-view-v1.md](../architecture/document-evidence-view-v1.md).
 - **Left:** the PDF pages, photo or table, with every read cell coloured by its field.
 - **Right:** the verified records, each linked to its source line.
 - The lines the AI model was shown are marked, and so are the cells where the OCR passes disagreed.

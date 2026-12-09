@@ -22,7 +22,7 @@ whose state follows the books. The plan is the nine-PR MVP in the v3.0 proposal;
 
 ## Where the mood shows
 
-- **The floating button:** the face, and a count badge for "found".
+- **The "Ask Fin" button in the top bar:** the face. It has no count of its own, because the counts are beside the places.
 - **The panel header and the full page:** the face, and a one-line status with a link to the page.
 - **Screen readers:** a polite live region announces only "found", once per change.
 - **Waiting states** (`components/waiting.tsx`) use the same face, thinking.
@@ -37,7 +37,7 @@ still reads.
 |---|---|
 | Name | The name the assistant introduces itself by; the rules are in `cleanAssistantName` |
 | How it writes | Concise (the default) or friendly; sent as `tone`, and the system prompt sets the rules for each |
-| Quiet mode | No status line and no announcements, and the face stays resting; the count badge stays |
+| Quiet mode | No status line and no announcements, and the face stays resting; the counts in the menu stay |
 | Show the character | Off draws a plain chat icon everywhere, waiting states included (`AssistantFace`, `AssistantLook`) |
 | Motion | Follow the device, or off (`data-assistant-motion="off"` stops every assistant and waiting animation) |
 
@@ -49,7 +49,7 @@ still reads.
 
 ## The narrated run (PR 3)
 
-On Data, Step 2 is the assistant's live narration of the eight stages (`components/fin/run-trace.tsx`,
+On Documents, Step 2 is the assistant's live narration of the eight stages (`components/fin/run-trace.tsx`,
 `lib/fin/narrate.ts`).
 
 - **While processing:** each finished stage gets one line written by code from its own decision and checks ("Matched the

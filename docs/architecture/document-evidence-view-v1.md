@@ -1,6 +1,6 @@
 # Document evidence view v1: the document and what FinGence read, side by side
 
-6 November 2026. On the Data page, **Compare each document with what FinGence read** opens one panel per processed document:
+6 November 2026. On the Documents page (`/data`), **Compare each document with what FinGence read** opens one panel per processed document:
 
 - **Left, the document as supplied.**
   - PDFs (text or scanned) are drawn page by page with pdf.js in the browser; photos are shown as they are.

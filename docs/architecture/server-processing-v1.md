@@ -7,7 +7,7 @@ autonomous: no job waits for approval, and nothing in the console approves anyth
 
 ## Flow
 
-1. **Data page.** With server processing on, *Process Financial Documents* sends the documents to `POST /api/processing/jobs`.
+1. **Documents page (`/data`).** With server processing on, *Process Financial Documents* sends the documents to `POST /api/processing/jobs`.
    - The request must be same-origin, bounded, schema-checked and rate-limited per client.
    - It is refused with **423** and the stated reason while processing is paused. The pause is checked by the store in the statement that creates the job.
    - Otherwise the server answers **202** with the job ID straight away.
@@ -49,7 +49,7 @@ A job still queued or running after 10 minutes is failed as `TIMED_OUT`. A job t
 **Cleanup without user activity:** `fingence_processing_reap_all()` fails stopped jobs and deletes scan readings older than 15 minutes. It runs:
 - every 5 minutes through `pg_cron`, when that extension is enabled before the migration (on Supabase: Database → Extensions; otherwise schedule it once with `cron.schedule`);
 - every minute in the local store;
-- on every job read, every new job, and every Data page's 15 s state check.
+- on every job read, every new job, and every Documents page's 15 s state check.
 
 ## Switches
 

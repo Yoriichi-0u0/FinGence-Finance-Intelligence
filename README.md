@@ -30,7 +30,7 @@ ownership, tested reuse examples and the missing V2-to-C1 bridge. It also includ
 instruction block for coding assistants. [PR #4](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/pull/4)
 tracks integration/CI; verify the deployed source SHA before claiming production availability.
 
-The hosted Data page retains the verified deterministic ingestion → C1 → analytics path.
+The hosted Documents page (`/data`) retains the verified deterministic ingestion → C1 → analytics path.
 Use [FinGence](https://fingence-financeintelligence.vercel.app/) as the current product URL;
 the former [FinSight-named address](https://finsight-financeintelligence.vercel.app/) remains
 an alias for compatibility. Both belong to the same existing Vercel project.
