@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { bankCsv, ONLY_DRAFTS, papersFor, type BankLine, type Paper, type World } from '../../exam/world';
+import { bankCsv, DATE_STYLES, MONEY_STYLES, ONLY_DRAFTS, papersFor, printDate, printMoney, type BankLine, type Paper, type World } from '../../exam/world';
 import { SET_A } from '../../exam/set-a';
+import { SET_B } from '../../exam/set-b';
 import { KIND_OF, type Check, type FieldName } from '../../lib/papers/contract';
 import { fold, valueOf } from '../../lib/papers/values';
 import { ingestDocuments, INGESTION_SCOPE } from '../../lib/document-ingestion/ingest';
@@ -79,7 +80,7 @@ function explanationProblems(w: World): string[] {
     return problems;
 }
 
-describe.each([SET_A])('set $set', (world) => {
+describe.each([SET_A, SET_B])('set $set', (world) => {
     it('has the papers the design asks for', () => {
         expect(count(world.papers.map(p => p.group))).toEqual({ good: 20, trap: 10, other: 10, gap: 1 });
         expect(count(world.papers.filter(p => p.group !== 'gap').map(p => p.format))).toEqual({ pdf: 14, scan: 13, photo: 13 });
@@ -130,7 +131,7 @@ describe.each([SET_A])('set $set', (world) => {
             if (p.fields.subtotal) expect([p.id, cents(p, 'subtotal')]).toEqual([p.id, items]);
             // Service tax is the supplier's own rate on what is left after the discount, rounded half up to the cent.
             const rate = rateOf(world, p);
-            if (p.type === 'supplier-invoice' || p.type === 'receipt') expect([p.id, !!p.fields.tax]).toEqual([p.id, rate !== null]);
+            if (p.type === 'supplier-invoice' || p.type === 'receipt' || p.type === 'sales-invoice') expect([p.id, !!p.fields.tax]).toEqual([p.id, rate !== null]);
             if (p.fields.tax) expect([p.id, cents(p, 'tax')]).toEqual([p.id, rate === null ? NaN : Math.floor(((items - cents(p, 'discount')) * rate + 50) / 100)]);
             if (p.group === 'other' && p.lines.length && p.fields.total) expect([p.id, cents(p, 'total')]).toEqual([p.id, items - cents(p, 'discount') + cents(p, 'tax')]);
         }
@@ -274,7 +275,52 @@ describe('set A against figures worked out by hand', () => {
     });
 });
 
-describe('a set without a payroll summary', () => {
+describe('set B against figures worked out by hand', () => {
+    it('prints these totals', () => {
+        const ids = ['g01', 'g05', 'g06', 'g12', 'g15', 'g19', 'g20', 't02', 't04', 'k01', 'o06', 'o10'];
+        expect(Object.fromEntries(ids.map(id => [id, paper(SET_B, id).fields.total!.print]))).toEqual({
+            g01: 'RM 9,590.40', g05: 'RM1,450.50', g06: 'RM 820.80', g12: '602.88', g15: 'RM 230.55', g19: 'RM 166.45', g20: 'RM 546.30',
+            t02: 'RM 2,482.40', t04: '7,344.00', k01: 'RM1,468.80', o06: 'RM 10,692.00', o10: '468,991.45',
+        });
+        // 568.75 at 6% is 34.125, rounded half up. The two receipts are rounded to the nearest 5 sen, one up and one down.
+        expect([paper(SET_B, 'g12').fields.tax!.print, paper(SET_B, 'g15').fields.rounding!.print, paper(SET_B, 'g19').fields.rounding!.print]).toEqual(['34.13', 'RM 0.01', 'RM -0.02']);
+    });
+
+    it('states at 31 March what the books open with on 1 April', () => {
+        const statement = paper(SET_B, 'o10'), accumulated = SET_B.opening.find(o => o.account === '3000')!.cents;
+        expect(statement.lines.map(l => ({ account: l.account, cents: l.cents }))).toEqual(SET_B.opening.filter(o => o.account !== '3000'));
+        expect(cents(statement, 'total')).toBe(-accumulated);
+    });
+
+    it('promises in its grant letter what its project plan spends', () => {
+        expect(cents(paper(SET_B, 'o08'), 'total')).toBe(cents(paper(SET_B, 'o04'), 'total'));
+    });
+});
+
+describe('set B against set A', () => {
+    it('set B shares no supplier, bank account, invoice number or layout with set A', () => {
+        const company = (w: World) => fold(w.company.name);
+        const parties = (w: World) => [
+            ...w.suppliers.map(s => s.name), ...w.papers.flatMap(p => [value(p, 'issuer'), value(p, 'addressedTo')]),
+            ...w.bank.filter(b => !b.pays && !b.explainedBy).map(b => b.payee),
+        ].filter((n): n is string => !!n).map(fold).filter(n => n !== company(w));
+        const all = {
+            supplier: (w: World) => [...w.suppliers.map(s => s.id), ...parties(w)],
+            'bank account': (w: World) => [...w.suppliers.map(s => s.bankAccount), ...w.papers.map(p => value(p, 'bankAccount')).filter((n): n is string => !!n)],
+            'invoice number': (w: World) => [...w.past.map(x => x.number), ...w.papers.map(p => value(p, 'number')).filter((n): n is string => !!n)].map(fold),
+            layout: (w: World) => w.papers.map(p => p.layout),
+        };
+        const shared = Object.fromEntries(Object.entries(all).map(([what, of]) => [what, of(SET_B).filter(x => of(SET_A).includes(x))]));
+        expect(shared).toEqual({ supplier: [], 'bank account': [], 'invoice number': [], layout: [] });
+    });
+
+    it('is the same company under its own business ID, and taxes what it sells', () => {
+        expect([SET_B.company.name, SET_B.businessId, SET_B.company.taxRate]).toEqual([SET_A.company.name, 'DEMO-102', 8]);
+    });
+});
+
+/** A small made-up world whose bank pays the salaries and contributions owed at the start. Each case adds what it needs. */
+describe('a small made-up world', () => {
     const line = (date: string, cents: number, particulars: string, payee: string, explainedBy: string | null): BankLine => ({ date, cents, particulars, payee, pays: null, explainedBy });
     const small: World = {
         set: 'B', businessId: 'DEMO-999', company: { name: 'A Small Test Company', address: '00000 Kuching', taxRate: null }, start: '2026-04-01', monthEnd: '2026-04-30',
@@ -294,6 +340,11 @@ describe('a set without a payroll summary', () => {
         const more = { ...small, bank: small.bank.map((b, i) => i === 0 ? { ...b, cents: -310000 } : b) };
         expect(explanationProblems(more)).toEqual(['money out for the opening balances is not what was payable']);
     });
+    it('notices a payroll summary that pays nobody', () => {
+        const { paper: build } = papersFor(small.company.name, [], { plain: { date: '14/10/2026', money: '1,311.66' } });
+        const payroll = build('payroll-summary', { id: 'x03', format: 'scan', layout: 'plain', issuer: small.company.name, total: 300000, answer: ONLY_DRAFTS });
+        expect(explanationProblems({ ...small, papers: [payroll] })).toEqual(['x03: the payroll summary pays nobody']);
+    });
     it('takes the tax rate of a paper the company issues from the company', () => {
         const { paper: build } = papersFor(small.company.name, [], { plain: { date: '14/10/2026', money: '1,311.66' } });
         const sale = build('sales-invoice', { id: 'x02', format: 'pdf', layout: 'plain', issuer: small.company.name, tax: 800, total: 10800, answer: ONLY_DRAFTS });
@@ -310,5 +361,14 @@ describe('the shared builders', () => {
     });
     it('refuse a currency they cannot print', () => {
         expect(() => build('receipt', { ...block, currency: 'USD' })).toThrow(/USD/);
+    });
+    it('print each style as the example it is named by', () => {
+        for (const style of DATE_STYLES) expect([style, printDate('2026-10-14', style), valueOf('date', style)]).toEqual([style, style, '2026-10-14']);
+        for (const style of MONEY_STYLES) expect([style, printMoney(131166, style), valueOf('total', style)]).toEqual([style, style, '131166']);
+    });
+    it('print a minus only where a page shows it as one', () => {
+        expect([printMoney(-2), printMoney(-2, 'RM 1,311.66')]).toEqual(['-0.02', 'RM -0.02']);
+        // In "RM-0.02" the minus touches a letter, so a page would not be read as holding -0.02.
+        expect(() => printMoney(-2, 'RM1,311.66')).toThrow(/RM1,311.66/);
     });
 });

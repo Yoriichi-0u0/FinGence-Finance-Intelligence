@@ -35,24 +35,34 @@ export type World = {
     suppliers: Supplier[]; past: PastInvoice[]; bank: BankLine[]; papers: Paper[]; // papers in order of arrival
 };
 
-/** How a layout prints dates and money, each named by an example. A set that prints dates another way adds its example here. */
-export type DateStyle = '14 October 2026' | '14/10/2026' | '14/10/26' | '14-Oct-2026' | '14 Okt 2026';
-export type Style = { date: DateStyle; money: '1,311.66' | 'RM 1,311.66' };
+/** How a layout prints dates and money, each named by how it prints 14 October 2026 and 1,311.66. A set that prints another way adds its example here. */
+export const DATE_STYLES = ['14 October 2026', '14/10/2026', '14/10/26', '14-Oct-2026', '14 Okt 2026', '2026-10-14', '14.10.2026', '14-10-2026', '14-10-26', '14 Oct 2026', '14 Oktober 2026'] as const;
+export const MONEY_STYLES = ['1,311.66', 'RM 1,311.66', 'RM1,311.66'] as const;
+export type DateStyle = typeof DATE_STYLES[number];
+export type Style = { date: DateStyle; money: typeof MONEY_STYLES[number] };
 
 export function printDate(iso: string, style: DateStyle): string {
-    const [year, month, day] = iso.split('-'), name = MONTH_NAMES[Number(month) - 1];
+    const [year, month, day] = iso.split('-'), name = MONTH_NAMES[Number(month) - 1], malay = MALAY_MONTH_NAMES[Number(month) - 1];
     switch (style) {
         case '14 October 2026': return `${Number(day)} ${name} ${year}`;
         case '14/10/2026': return `${day}/${month}/${year}`;
         case '14/10/26': return `${day}/${month}/${year.slice(2)}`;
         case '14-Oct-2026': return `${day}-${name.slice(0, 3)}-${year}`;
-        case '14 Okt 2026': return `${Number(day)} ${MALAY_MONTH_NAMES[Number(month) - 1].slice(0, 3)} ${year}`;
+        case '14 Okt 2026': return `${Number(day)} ${malay.slice(0, 3)} ${year}`;
+        case '2026-10-14': return iso;
+        case '14.10.2026': return `${day}.${month}.${year}`;
+        case '14-10-2026': return `${day}-${month}-${year}`;
+        case '14-10-26': return `${day}-${month}-${year.slice(2)}`;
+        case '14 Oct 2026': return `${Number(day)} ${name.slice(0, 3)} ${year}`;
+        case '14 Oktober 2026': return `${Number(day)} ${malay} ${year}`;
     }
 }
 
 export function printMoney(cents: number, style: Style['money'] = '1,311.66'): string {
     const digits = String(Math.abs(cents)).padStart(3, '0'), whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ',');
-    return `${style === 'RM 1,311.66' ? 'RM ' : ''}${cents < 0 ? '-' : ''}${whole}.${digits.slice(-2)}`;
+    // In "RM-0.01" the minus touches a letter, and a page is not read as holding a negative figure.
+    if (style === 'RM1,311.66' && cents < 0) throw new Error(`Cannot print ${cents} cents as RM1,311.66`);
+    return `${style === '1,311.66' ? '' : style === 'RM 1,311.66' ? 'RM ' : 'RM'}${cents < 0 ? '-' : ''}${whole}.${digits.slice(-2)}`;
 }
 
 /** "514022770193" is printed "5140 2277 0193". */
