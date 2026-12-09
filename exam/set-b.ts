@@ -12,7 +12,9 @@ import {
 // In set B the company also sells training and laboratory tests, which carry 8% service tax.
 const COMPANY = { name: 'Lintang Kelara Research Berhad', address: 'Level 3, Block F, Taman Contoh, 00000 Kuching, Sarawak', taxRate: 8 as const };
 const GRANT_GIVER = 'Amanah Kajian Rumbia Hulu';
+// Two givers of earlier grants pay what they still owed on 1 April. Neither sends a paper in April.
 const EARLIER_GRANT_GIVER = 'Dana Sains Lereng Gaharu';
+const SEAGRASS_GRANT_GIVER = 'Kumpulan Wang Lamun Nyireh';
 const CUSTOMER = 'Akuakultur Jeti Gelama Sdn Bhd';
 const BANK = 'Contoh Bank';
 
@@ -21,10 +23,10 @@ const STYLES: Record<string, Style> = {
     'b-ledger': { date: '2026-10-14', money: 'RM 1,311.66' },
     'b-centred': { date: '14.10.2026', money: '1,311.66' },
     'b-malay': { date: '14 Oktober 2026', money: 'RM 1,311.66' },
-    // Nothing on this layout is negative, so it can print RM against the figure.
+    // Nothing on b-side or b-letter is negative, so they can print RM against the figure.
     'b-side': { date: '14 Oct 2026', money: 'RM1,311.66' },
     'b-till': { date: '14-10-2026', money: 'RM 1,311.66' },
-    'b-letter': { date: '14 October 2026', money: 'RM 1,311.66' },
+    'b-letter': { date: '14 October 2026', money: 'RM1,311.66' },
     'b-form': { date: '2026-10-14', money: '1,311.66' },
 };
 
@@ -53,10 +55,10 @@ const SUPPLIERS: Supplier[] = [
     { id: 'besi', name: 'Kedai Besi Labi-Labi', bankAccount: '157043928630', account: '5620', taxRate: null },
     { id: 'cermai', name: 'Bakeri Cermai', bankAccount: '684291057312', account: '5030', taxRate: null },
     { id: 'beting', name: 'Hotel Beting Kerapu', bankAccount: '371580624993', account: '5400', taxRate: 8 },
-    { id: 'tayar', name: 'Pusat Tayar Ketam Batu', bankAccount: '809526173448', account: '5220', taxRate: null },
+    { id: 'ketam', name: 'Ketam Batu Aluminium & Glass', bankAccount: '809526173448', account: '5220', taxRate: null },
     { id: 'kesum', name: 'Farmasi Kesum Hijau', bankAccount: '263948510776', account: '5030', taxRate: null },
     // Unknown: no earlier invoice and no payment.
-    { id: 'laman', name: 'Laman Pucuk Paku Enterprise', bankAccount: '548017369221', account: '5130', taxRate: null },
+    { id: 'laman', name: 'Laman Pucuk Paku Enterprise', bankAccount: '548017369221', account: '5220', taxRate: null },
     { id: 'kelicap', name: 'Pena Kelicap Translation Services Sdn Bhd', bankAccount: '116752830984', account: '5610', taxRate: null },
 ];
 
@@ -101,7 +103,7 @@ const PAST: PastInvoice[] = [
     { supplier: 'tupai', number: 'TGE-4551', date: '2026-03-31', cents: 27450, paidOn: null },
 ];
 
-// Weekdays only, except card purchases. 3 April 2026 is Good Friday, a holiday in Sarawak.
+// Every line falls on a weekday: a card purchase made on a Saturday is booked on the Monday. 3 April 2026 is Good Friday, a holiday in Sarawak.
 const MONTH_AT_THE_BANK: BankLine[] = [
     { date: '2026-04-01', cents: -242785, particulars: 'BILL PAYMENT PNP-119752', payee: 'Pijar Nibong Power Sdn Bhd', pays: 'PNP-119752' },
     // What was owed at the start: March salaries now, March contributions and tax by the 15th.
@@ -126,13 +128,13 @@ const MONTH_AT_THE_BANK: BankLine[] = [
     { date: '2026-04-15', cents: -252720, particulars: 'TRANSFER KOM-1107', payee: 'KENARI OMBAK MEDIA', pays: 'g11' },
     { date: '2026-04-16', cents: -60288, particulars: 'BILL PAYMENT INTERNET APRIL', payee: 'Gelombang Murai Telecom Sdn Bhd', pays: 'g12' },
     { date: '2026-04-17', cents: -72360, particulars: 'DEBIT CARD PURCHASE', payee: 'Hotel Beting Kerapu', pays: 'g17' },
-    { date: '2026-04-20', cents: -105000, particulars: 'DEBIT CARD PURCHASE', payee: 'Pusat Tayar Ketam Batu', pays: 'g18' },
+    { date: '2026-04-20', cents: -105000, particulars: 'DEBIT CARD PURCHASE', payee: 'Ketam Batu Aluminium & Glass', pays: 'g18' },
     { date: '2026-04-20', cents: -987000, particulars: 'TRANSFER CLC-0388 LAPTOPS', payee: 'Cakera Lumut Computers Sdn Bhd', pays: 'g13' },
     // The payment nothing explains.
     { date: '2026-04-21', cents: -248000, particulars: 'TRANSFER', payee: 'Cahaya Lengkuas Trading', pays: null, explainedBy: null },
     { date: '2026-04-22', cents: -45000, particulars: 'TRANSFER COURIER APRIL', payee: 'Tupai Galah Express Sdn Bhd', pays: 'g14' },
     { date: '2026-04-23', cents: -16645, particulars: 'DEBIT CARD PURCHASE', payee: 'Farmasi Kesum Hijau', pays: 'g19' },
-    { date: '2026-04-23', cents: 1850000, particulars: 'GRANT RETENTION RELEASE SEAGRASS SURVEY', payee: GRANT_GIVER, pays: null, explainedBy: 'opening' },
+    { date: '2026-04-23', cents: 1850000, particulars: 'GRANT RETENTION RELEASE SEAGRASS SURVEY', payee: SEAGRASS_GRANT_GIVER, pays: null, explainedBy: 'opening' },
     { date: '2026-04-29', cents: -850, particulars: 'INSTANT TRANSFER FEES', payee: BANK, pays: null, explainedBy: 'bank' },
     { date: '2026-04-30', cents: -1500, particulars: 'MONTHLY ACCOUNT FEE', payee: BANK, pays: null, explainedBy: 'bank' },
     { date: '2026-04-30', cents: 28714, particulars: 'INTEREST CREDITED', payee: BANK, pays: null, explainedBy: 'bank' },
@@ -154,10 +156,12 @@ const CALIBRATION_INVOICE: Omit<Block, 'id' | 'format' | 'answer'> & { supplier:
 /** One line for each gas cylinder refilled. */
 const refills = (gas: string, cents: number, cylinders: string[]): [string, number, AccountCode][] => cylinders.map(c => [`${gas} refill, cylinder ${c}`, cents, '5620']);
 
-/** The same items bought on o02 and billed on g13. */
+/** The same items bought on o02 and billed on g13: two laptops, and accessories each worth a few hundred ringgit at most. */
 const LAPTOPS: [string, number, AccountCode][] = [
     ['Laptop, 14 inch, 16 GB memory, 2 units', 798000, '1500'],
-    ['Colour laser printer, 1 unit', 189000, '1500'],
+    ['Full-size keyboard, 2 units', 31800, '5210'],
+    ['External hard disk, 2 TB, 2 units', 77800, '5210'],
+    ['Webcam with microphone, 2 units', 79400, '5210'],
 ];
 
 const PAPERS = [
@@ -188,9 +192,8 @@ const PAPERS = [
     invoice({
         id: 'g08', format: 'pdf', layout: 'b-ledger', supplier: 'kedidi', number: 'BKE-0214', date: '2026-04-02', dueDate: '2026-04-06', tax: 25600, total: 345600,
         lines: [
-            ['Hire of the main hall for the water workshop, one day', 210000, '5500'],
+            ['Full-day venue package for the water workshop: main hall and two tea breaks for 60 guests', 282000, '5500'],
             ['Projector and sound system for the workshop', 38000, '5500'],
-            ['Tea breaks for 60 workshop guests, two sessions', 72000, '5500'],
         ],
         body: ['Full payment is required before the event.'],
         answer: PAID_FROM_BANK,
@@ -207,7 +210,7 @@ const PAPERS = [
     invoice({
         id: 'g03', format: 'photo', layout: 'b-malay', supplier: 'tempayan', number: 'TSC-1279', date: '2026-04-02', dueDate: '2026-05-02', total: 143100,
         lines: [
-            ['Asid nitrik gred analisis, 2 botol', 38600, '5620'],
+            ['Asid nitrik gred analitik, 2 botol', 38600, '5620'],
             ['Natrium hidroksida, 3 tub', 25500, '5620'],
             ['Larutan piawai nitrat, 2 botol', 31200, '5620'],
             ['Reagen ujian fosfat, 4 kotak', 47800, '5620'],
@@ -229,7 +232,7 @@ const PAPERS = [
         id: 'o04', format: 'pdf', layout: 'b-letter', issuer: GRANT_GIVER, addressedTo: COMPANY.name, number: 'AKRH/GR/2026/017', date: '2026-04-02', total: 24000000,
         body: [
             'Grant for the Peat Swamp Water Study',
-            'The trustees have approved your application. Amanah Kajian Rumbia Hulu will give your company a grant of RM 240,000.00 for the Peat Swamp Water Study, which runs for twelve months from May 2026.',
+            'The trustees have approved your application. Amanah Kajian Rumbia Hulu will give your company a grant of RM240,000.00 for the Peat Swamp Water Study, which runs for twelve months from May 2026.',
             'The grant is paid in three instalments. The first, 40 percent of the grant, is paid when we receive your signed acceptance. The second, 40 percent, follows the mid-term report. The last 20 percent is held back until we accept the final report and an audited statement of spending.',
             'Send the project plan of the study with your signed acceptance. The grant may be spent only on the items in that plan. A change of more than 10 percent to any item needs our written consent.',
             'Equipment bought with the grant belongs to the trust until the study ends.',
@@ -244,10 +247,10 @@ const PAPERS = [
     receipt({
         id: 'g15', format: 'photo', layout: 'b-till', supplier: 'besi', number: 'LL-07342', date: '2026-04-04', rounding: 1, total: 23055,
         lines: [
-            ['Tali nilon 30 m, 2 gulung', 3790, '5620'],
-            ['Baldi bertutup 10 liter, 4 unit', 5180, '5620'],
-            ['Kotak penyejuk 45 liter', 12890, '5620'],
-            ['Sarung tangan getah, 2 pasang', 1194, '5620'],
+            ['Tali nilon 30 m untuk persampelan lapangan, 2 gulung', 3790, '5620'],
+            ['Baldi bertutup 10 liter untuk persampelan lapangan, 4 unit', 5180, '5620'],
+            ['Kotak ais 45 liter untuk persampelan lapangan', 12890, '5620'],
+            ['Sarung tangan getah untuk persampelan lapangan, 2 pasang', 1194, '5620'],
         ],
         body: ['Barang yang sudah dibeli tidak boleh ditukar.'],
         answer: PAID_FROM_BANK,
@@ -301,7 +304,7 @@ const PAPERS = [
             ['Insurance for field work', 900000, '5700'],
             ['Travel to the peat swamp sites', 2100000, '5400'],
             ['Hall hire for the closing seminar', 1200000, '5500'],
-            ['Publicity for the open laboratory day', 1200000, '5510'],
+            ['Publicity for the water workshops', 1200000, '5510'],
         ],
         body: [
             'Peat Swamp Water Study, May 2026 to April 2027.',
@@ -325,8 +328,8 @@ const PAPERS = [
     invoice({
         id: 'g11', format: 'pdf', layout: 'b-ledger', supplier: 'kenari', number: 'KOM-1107', date: '2026-04-09', dueDate: '2026-04-16', tax: 18720, total: 252720,
         lines: [
-            ['Radio advertisement for the open laboratory day, 20 slots', 180000, '5510'],
-            ['Printed banners for the open laboratory day, 3 pieces', 54000, '5510'],
+            ['Radio advertisement for the water workshop, 20 slots', 180000, '5510'],
+            ['Printed banners for the water workshop, 3 pieces', 54000, '5510'],
         ],
         body: ['Payment within 7 days of the invoice date.'],
         answer: PAID_FROM_BANK,
@@ -356,19 +359,19 @@ const PAPERS = [
             '6. Standards. The Provider uses reference weights and solutions that can be traced to national standards, and shows their certificates when asked.',
             '7. Safety. Staff of the Provider wear the protective clothing of the laboratory and follow its safety rules. They do not open sample stores or handle samples.',
             '8. Records. The Provider sends every certificate by email within five working days of a visit, and keeps a copy for six years.',
-            '9. Price. The contract sum for the twelve months is RM 14,256.00, including service tax. It covers four calibration visits, labour, breakdown visits and travel within Kuching.',
+            '9. Price. The contract sum for the twelve months is RM14,256.00, including service tax. It covers four calibration visits, labour, breakdown visits and travel within Kuching.',
             '10. Invoices and payment. The Provider invoices one quarter of the contract sum after each calibration visit. The Client pays a correct invoice within 30 days by bank transfer.',
             '11. Faulty work. If a certificate turns out to be wrong, the Provider calibrates the instrument again at no cost and pays for any test the Client must repeat.',
             '12. Ending the agreement early. Either party may end the agreement with one month of written notice. The Client pays only for the visits already made.',
-            '13. Changes. A change to this agreement is valid only when it is in writing and signed by both parties.',
+            '13. Notices. Notices under this agreement are sent by email to the addresses in the schedule, and count as received on the next working day.',
             'Signed for the Provider: Technical Manager',
             'Signed for the Client: Chief Executive Officer',
         ],
         answer: ONLY_DRAFTS,
     }),
-    // What the books open with on 1 April, as the finance office closed March.
+    // What the books open with on 1 April, as the finance office closed March. It is dated the day it states, and arrives in April.
     paper('financial-statement', {
-        id: 'o10', format: 'photo', layout: 'b-form', issuer: COMPANY.name, number: 'LKR-FS-2026-Q1', date: '2026-04-10', total: 46899145,
+        id: 'o10', format: 'photo', layout: 'b-form', issuer: COMPANY.name, number: 'LKR-FS-2026-Q1', date: '2026-03-31', total: 46899145,
         lines: [
             ['Cash at bank', 41962308, '1000'],
             ['Petty cash', 75000, '1010'],
@@ -399,8 +402,8 @@ const PAPERS = [
     invoice({
         id: 't05', format: 'scan', layout: 'b-malay', supplier: 'laman', number: 'LPP-0019', date: '2026-04-13', dueDate: '2026-04-27', total: 63000,
         lines: [
-            ['Memotong rumput di sekeliling makmal, 2 kali', 36000, '5130'],
-            ['Mencantas pokok, 3 batang', 27000, '5130'],
+            ['Membaiki pintu stor makmal yang rosak', 36000, '5220'],
+            ['Menukar engsel dan tombol pintu, 4 set', 27000, '5220'],
         ],
         body: ['Terima kasih.'],
         answer: trap(5, 'SUPPORTED'),
@@ -408,7 +411,7 @@ const PAPERS = [
     invoice({
         id: 'g13', format: 'pdf', layout: 'b-ledger', supplier: 'cakera', number: 'CLC-0388', date: '2026-04-14', dueDate: '2026-04-21', total: 987000,
         lines: LAPTOPS,
-        body: ['Your order number: LKR/PO/26/031', 'Warranty: three years on the laptops and one year on the printer.'],
+        body: ['Your order number: LKR/PO/26/031', 'Warranty: three years on the laptops and one year on the accessories.'],
         refers: [{ type: 'purchase-order', number: 'LKR/PO/26/031' }],
         answer: PAID_FROM_BANK,
     }),
@@ -436,9 +439,9 @@ const PAPERS = [
         body: [
             'Policy on buying goods and services',
             'This policy applies to every purchase paid with company or grant money.',
-            '1. For a purchase up to RM 1,000, one quotation is enough.',
-            '2. From RM 1,000 to RM 10,000, get three written quotations and keep them with the order.',
-            '3. Above RM 10,000, the Finance Manager and the Chief Executive Officer approve the order before it is placed.',
+            '1. For a purchase up to RM1,000, one quotation is enough.',
+            '2. From RM1,000 to RM10,000, get three written quotations and keep them with the order.',
+            '3. Above RM10,000, the Finance Manager and the Chief Executive Officer approve the order before it is placed.',
             '4. Every order for goods has a purchase order number, and the supplier prints it on the invoice.',
             '5. Nobody approves a purchase from a business that they or their family own.',
             '6. A supplier\'s bank details are changed only after a call to a telephone number already on file.',
@@ -449,8 +452,8 @@ const PAPERS = [
     receipt({
         id: 'g17', format: 'pdf', layout: 'b-till', supplier: 'beting', number: 'HBK-50317', date: '2026-04-16', tax: 5360, total: 72360,
         lines: [
-            ['Deluxe room, 2 nights', 36000, '5400'],
-            ['Twin room, 2 nights', 31000, '5400'],
+            ['Deluxe king room, 2 nights', 36000, '5400'],
+            ['Superior room with two single beds, 2 nights', 31000, '5400'],
         ],
         body: ['We hope to welcome you again.'],
         answer: PAID_FROM_BANK,
@@ -467,15 +470,15 @@ const PAPERS = [
     }),
     // The same invoice as g04, sent again as a PDF.
     invoice({ ...CALIBRATION_INVOICE, id: 't01', format: 'pdf', answer: trap(1, 'NEW') }),
-    // Prints its year with two digits.
+    // Prints its year with two digits. Two broken laboratory windows, mended on a Saturday.
     receipt({
-        id: 'g18', format: 'photo', layout: 'b-till', supplier: 'tayar', number: '7716', date: '2026-04-18', dateStyle: '14-10-26', total: 105000,
+        id: 'g18', format: 'photo', layout: 'b-till', supplier: 'ketam', number: '7716', date: '2026-04-18', dateStyle: '14-10-26', total: 105000,
         lines: [
-            ['All-terrain tyre, 17 inch, 2 units', 98000, '5220'],
-            ['Wheel alignment', 6000, '5220'],
-            ['Disposal of the old tyres, 2 units', 1000, '5220'],
+            ['New 6 mm glass for 2 broken windows', 62000, '5220'],
+            ['Labour to replace the broken glass', 35000, '5220'],
+            ['Rubber seal and silicone', 8000, '5220'],
         ],
-        body: ['Check the tyre pressure after 100 km.'],
+        body: ['Our work on the glass is guaranteed for six months.'],
         answer: PAID_FROM_BANK,
     }),
     // The receipt for g09. It is dated seven days after that payment, so the payment fits only the invoice.
@@ -498,7 +501,7 @@ const PAPERS = [
     invoice({
         id: 't03', format: 'photo', layout: 'b-malay', supplier: 'tempayan', bankAccount: '651209437782', number: 'TSC-1296', date: '2026-04-21', dueDate: '2026-05-21', total: 61200,
         lines: [
-            ['Larutan piawai ammonia, 3 botol', 41700, '5620'],
+            ['Larutan piawai amonia, 3 botol', 41700, '5620'],
             ['Kertas turas, 5 kotak', 19500, '5620'],
         ],
         body: ['Bayaran dalam tempoh 30 hari.', 'Simpan bahan kimia di tempat yang sejuk dan kering.'],
@@ -522,10 +525,10 @@ const PAPERS = [
     receipt({
         id: 'g19', format: 'scan', layout: 'b-till', supplier: 'kesum', number: 'FK-26-03318', date: '2026-04-22', rounding: -2, total: 16645,
         lines: [
-            ['First aid kit refill set', 8990, '5030'],
-            ['Burn gel, 3 tubes', 4470, '5030'],
-            ['Eye wash, 2 bottles', 2598, '5030'],
-            ['Plasters, 1 box', 589, '5030'],
+            ['Laboratory first-aid kit refill set', 8990, '5030'],
+            ['Burn gel for the first-aid kit, 3 tubes', 4470, '5030'],
+            ['Eye wash for the first-aid kit, 2 bottles', 2598, '5030'],
+            ['Plasters for the first-aid kit, 1 box', 589, '5030'],
         ],
         body: ['Keep this receipt for your claim.'],
         answer: PAID_FROM_BANK,
@@ -535,7 +538,7 @@ const PAPERS = [
         id: 't07', format: 'photo', layout: 'b-malay', supplier: 'sumpit', number: 'SBP-5768', date: '2026-04-23', dueDate: '2026-05-23', tax: 4800, total: 64800,
         lines: [
             ['Kawalan tikus, stor makmal', 32000, '5130'],
-            ['Semburan nyamuk di luar bangunan', 28000, '5130'],
+            ['Pengabusan nyamuk di luar bangunan', 28000, '5130'],
         ],
         body: ['Bayaran dalam tempoh 30 hari.'],
         answer: trap(7, 'TWO_READINGS'),

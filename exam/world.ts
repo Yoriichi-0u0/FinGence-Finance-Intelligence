@@ -29,8 +29,10 @@ export type Paper = {
     outcome: Outcome; support: Support | null; trap: number | null; fails: Check | null;
 };
 export type World = {
+    set: 'A' | 'B'; businessId: string;
     /** The company's `taxRate` applies to the papers it issues itself, as a supplier's does to theirs. */
-    set: 'A' | 'B'; businessId: string; company: { name: string; address: string; taxRate: 8 | 6 | null }; start: string; monthEnd: string;
+    company: { name: string; address: string; taxRate: 8 | 6 | null };
+    start: string; monthEnd: string;
     opening: { account: AccountCode; cents: number }[]; // debits positive, credits negative
     suppliers: Supplier[]; past: PastInvoice[]; bank: BankLine[]; papers: Paper[]; // papers in order of arrival
 };

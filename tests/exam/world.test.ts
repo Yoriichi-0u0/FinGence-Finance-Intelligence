@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { bankCsv, DATE_STYLES, MONEY_STYLES, ONLY_DRAFTS, papersFor, printDate, printMoney, type BankLine, type Paper, type World } from '../../exam/world';
+import { bankCsv, DATE_STYLES, MONEY_STYLES, ONLY_DRAFTS, papersFor, printDate, printMoney, type BankLine, type Paper, type Style, type World } from '../../exam/world';
 import { SET_A } from '../../exam/set-a';
 import { SET_B } from '../../exam/set-b';
 import { KIND_OF, type Check, type FieldName } from '../../lib/papers/contract';
 import { fold, valueOf } from '../../lib/papers/values';
+import { MALAY_MONTH_NAMES, MONTH_NAMES } from '../../lib/interpretation/formats';
 import { ingestDocuments, INGESTION_SCOPE } from '../../lib/document-ingestion/ingest';
 import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { CORRECT, wire } from '../interpretation/proposals';
@@ -19,6 +20,29 @@ const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(
 const rateOf = (w: World, p: Paper) => value(p, 'issuer') === w.company.name ? w.company.taxRate : w.suppliers.find(s => s.id === p.supplier)?.taxRate ?? null;
 /** Suppliers the company knows before the month: two or more earlier invoices, every one of them paid. */
 const knownSuppliers = (w: World) => w.suppliers.filter(s => { const past = w.past.filter(x => x.supplier === s.id); return past.length >= 2 && past.every(x => x.paidOn); });
+
+/** A full date in prose: a day, a month and a year, in any of the styles a layout prints. */
+const MONTH_WORDS = [...new Set([...MONTH_NAMES, ...MALAY_MONTH_NAMES].flatMap(m => [m, m.slice(0, 3)]))].join('|');
+const PROSE_DATE = new RegExp(`(?<![\\w/.-])(?:\\d{1,2}[ -](?:${MONTH_WORDS})[ -]\\d{2}(?:\\d{2})?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2}(?:\\d{2})?|\\d{4}-\\d{2}-\\d{2})(?![\\w/-])`, 'gi');
+/** An amount in prose: ringgit with or without a space before the figure, or a bare figure with two decimals. */
+const PROSE_MONEY = /(?<![A-Za-z])RM ?-?\d|(?<![\w.,-])-?\d[\d,]*\.\d{2}(?!\d)/g;
+/** The money style an amount is printed in, told by what stands before the figure. */
+const moneyStyle = (print: string): Style['money'] => print.startsWith('RM ') ? 'RM 1,311.66' : print.startsWith('RM') ? 'RM1,311.66' : '1,311.66';
+/** Each style a layout's printed dates and amounts fit, once for every print it fits. "2 Mei 2026" fits the full and the short Malay style. */
+function stylesOf(w: World, layout: string): { date: string[]; money: string[] } {
+    const on = w.papers.filter(p => p.layout === layout), printed = (names: FieldName[]) => on.flatMap(p => names.flatMap(n => p.fields[n] ? [p.fields[n]!] : []));
+    return {
+        date: printed(['date', 'dueDate']).flatMap(f => DATE_STYLES.filter(s => printDate(f.value, s) === f.print)),
+        money: printed(['subtotal', 'discount', 'tax', 'rounding', 'total']).map(f => moneyStyle(f.print)),
+    };
+}
+/** The styles that fit the most prints: how the layout prints, even where one paper prints its date its own way. A tie keeps both. */
+function usual(fits: string[]): Set<string> {
+    const n = count(fits), most = Math.max(...Object.values(n) as number[]);
+    return new Set(Object.keys(n).filter(style => n[style] === most));
+}
+/** What a layout is for, by its name: receipts, prose, tables, or else invoices and the papers drawn like them. */
+const purposeOf = (layout: string) => /-(till|letter|form)$/.exec(layout)?.[1] ?? 'invoice';
 
 /** What the answer key itself breaks, worked out by ID and never by reading a page. */
 function broken(w: World, p: Paper): Check[] {
@@ -74,6 +98,9 @@ function explanationProblems(w: World): string[] {
     const opening = (account: string) => w.opening.find(o => o.account === account)?.cents ?? 0, fromOpening = w.bank.filter(b => b.explainedBy === 'opening').map(b => b.cents);
     if (sum(fromOpening.filter(n => n < 0)) !== opening('2030') + opening('2040')) problems.push('money out for the opening balances is not what was payable');
     if (sum(fromOpening.filter(n => n > 0)) !== opening('1100')) problems.push('money in for the opening balances is not the grants receivable');
+    // Money in for what was due at the start comes from nobody whose paper this month names a sum, so it cannot be read as that paper's money.
+    const promisers = new Set(w.papers.filter(p => p.fields.total).map(p => fold(value(p, 'issuer') ?? '')));
+    for (const b of w.bank.filter(x => x.explainedBy === 'opening' && x.cents > 0)) if (promisers.has(fold(b.payee))) problems.push(`${b.particulars}: from the issuer of a paper that names a sum`);
     const charges = w.bank.filter(b => b.explainedBy === 'bank');
     if (!charges.length) problems.push('no bank charge or interest');
     for (const b of charges) if (b.payee !== bank) problems.push(`${b.particulars}: not from the bank`);
@@ -159,6 +186,18 @@ describe.each([SET_A, SET_B])('set $set', (world) => {
 
     it('every amount in the prose is a field of that paper', () => {
         for (const p of world.papers) for (const [figure] of p.body.join('\n').matchAll(/\d[\d,]*\.\d{2}/g)) expect(Object.values(p.fields).map(f => f.value), `${p.id}: ${figure}`).toContain(valueOf('total', figure));
+    });
+
+    it('prints no date in its prose or lines but its own', () => {
+        expect('Closed at 31 March 2026.'.match(PROSE_DATE)).toEqual(['31 March 2026']);
+        for (const p of world.papers) for (const [date] of [...p.body, ...p.lines.map(l => l.description)].join('\n').matchAll(PROSE_DATE)) expect([value(p, 'date'), value(p, 'dueDate')], `${p.id}: ${date}`).toContain(valueOf('date', date));
+    });
+
+    it('prints money one way on each layout, in its prose too', () => {
+        for (const layout of new Set(world.papers.map(p => p.layout))) {
+            const prose = world.papers.filter(p => p.layout === layout).flatMap(p => [...p.body.join('\n').matchAll(PROSE_MONEY)].map(([m]) => moneyStyle(m)));
+            expect([...new Set([...stylesOf(world, layout).money, ...prose])], layout).toHaveLength(1);
+        }
     });
 
     it('the bank pays what the key says', () => {
@@ -277,10 +316,10 @@ describe('set A against figures worked out by hand', () => {
 
 describe('set B against figures worked out by hand', () => {
     it('prints these totals', () => {
-        const ids = ['g01', 'g05', 'g06', 'g12', 'g15', 'g19', 'g20', 't02', 't04', 'k01', 'o06', 'o10'];
+        const ids = ['g01', 'g05', 'g06', 'g12', 'g15', 'g19', 'g20', 't02', 't04', 'k01', 'o04', 'o06', 'o10'];
         expect(Object.fromEntries(ids.map(id => [id, paper(SET_B, id).fields.total!.print]))).toEqual({
             g01: 'RM 9,590.40', g05: 'RM1,450.50', g06: 'RM 820.80', g12: '602.88', g15: 'RM 230.55', g19: 'RM 166.45', g20: 'RM 546.30',
-            t02: 'RM 2,482.40', t04: '7,344.00', k01: 'RM1,468.80', o06: 'RM 10,692.00', o10: '468,991.45',
+            t02: 'RM 2,482.40', t04: '7,344.00', k01: 'RM1,468.80', o04: 'RM240,000.00', o06: 'RM 10,692.00', o10: '468,991.45',
         });
         // 568.75 at 6% is 34.125, rounded half up. The two receipts are rounded to the nearest 5 sen, one up and one down.
         expect([paper(SET_B, 'g12').fields.tax!.print, paper(SET_B, 'g15').fields.rounding!.print, paper(SET_B, 'g19').fields.rounding!.print]).toEqual(['34.13', 'RM 0.01', 'RM -0.02']);
@@ -300,9 +339,10 @@ describe('set B against figures worked out by hand', () => {
 describe('set B against set A', () => {
     it('set B shares no supplier, bank account, invoice number or layout with set A', () => {
         const company = (w: World) => fold(w.company.name);
+        // Every party by name: suppliers, whoever issues or receives a paper, the payee nothing explains, and whoever pays money in other than the bank.
         const parties = (w: World) => [
             ...w.suppliers.map(s => s.name), ...w.papers.flatMap(p => [value(p, 'issuer'), value(p, 'addressedTo')]),
-            ...w.bank.filter(b => !b.pays && !b.explainedBy).map(b => b.payee),
+            ...w.bank.filter(b => (!b.pays && !b.explainedBy) || (b.cents > 0 && b.explainedBy !== 'bank')).map(b => b.payee),
         ].filter((n): n is string => !!n).map(fold).filter(n => n !== company(w));
         const all = {
             supplier: (w: World) => [...w.suppliers.map(s => s.id), ...parties(w)],
@@ -312,6 +352,25 @@ describe('set B against set A', () => {
         };
         const shared = Object.fromEntries(Object.entries(all).map(([what, of]) => [what, of(SET_B).filter(x => of(SET_A).includes(x))]));
         expect(shared).toEqual({ supplier: [], 'bank account': [], 'invoice number': [], layout: [] });
+    });
+
+    it('no set B layout prints both dates and money exactly as the set A layout of the same purpose does', () => {
+        const layouts = (w: World) => [...new Set(w.papers.map(p => p.layout))];
+        expect(new Set(layouts(SET_B).map(purposeOf))).toEqual(new Set(layouts(SET_A).map(purposeOf)));
+        // Every layout prints at least one date and one amount, so there is always something to compare.
+        for (const w of [SET_A, SET_B]) for (const l of layouts(w)) expect([l, stylesOf(w, l).date.length > 0, stylesOf(w, l).money.length > 0]).toEqual([l, true, true]);
+        const meet = (a: string[], b: string[]) => [...usual(a)].some(x => usual(b).has(x));
+        const copies = layouts(SET_B).flatMap(b => layouts(SET_A)
+            .filter(a => purposeOf(a) === purposeOf(b) && meet(stylesOf(SET_B, b).date, stylesOf(SET_A, a).date) && meet(stylesOf(SET_B, b).money, stylesOf(SET_A, a).money))
+            .map(a => `${b} prints as ${a}`));
+        expect(copies).toEqual([]);
+    });
+
+    it('set B repeats no line item of set A, nor any paragraph longer than a closing line', () => {
+        // Short lines such as "Payment within 30 days." appear in both, as in real life.
+        const texts = (w: World) => w.papers.flatMap(p => [...p.lines.map(l => l.description), ...p.body.filter(t => t.length >= 60)]);
+        const inA = new Set(texts(SET_A).map(fold));
+        expect(texts(SET_B).filter(t => inA.has(fold(t)))).toEqual([]);
     });
 
     it('is the same company under its own business ID, and taxes what it sells', () => {
