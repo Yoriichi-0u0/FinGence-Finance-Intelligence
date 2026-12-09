@@ -53,8 +53,9 @@ type Browser = { version: string; send<T = Record<string, unknown>>(method: stri
 /** Starts Chrome headless with a temporary profile and one page to draw on. `close` always ends Chrome and removes the profile. */
 async function openChrome(path: string): Promise<Browser> {
     const profile = mkdtempSync(join(tmpdir(), 'fg-exam-chrome-'));
+    // Drawn in software: the GPU can rasterize a filter slightly differently from one run to the next.
     const child: ChildProcess = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
-        '--hide-scrollbars', '--font-render-hinting=none', '--force-color-profile=srgb', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
+        '--hide-scrollbars', '--font-render-hinting=none', '--disable-gpu', '--force-color-profile=srgb', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
     const exited = new Promise<void>(resolve => child.once('exit', () => resolve()));
     let ws: WebSocket | null = null;
     const close = async () => {
@@ -62,7 +63,8 @@ async function openChrome(path: string): Promise<Browser> {
         if (child.exitCode === null) child.kill('SIGTERM');
         await Promise.race([exited, sleep(5000)]);
         if (child.exitCode === null) { child.kill('SIGKILL'); await Promise.race([exited, sleep(2000)]); }
-        rmSync(profile, { recursive: true, force: true });
+        // Chrome's helpers may still write into the profile as they shut down, so removing it is retried.
+        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     };
     try {
         const portFile = join(profile, 'DevToolsActivePort');
@@ -110,7 +112,8 @@ async function open(browser: Browser, folder: string, html: string, width: numbe
     const loaded = browser.loaded();
     await browser.send('Page.navigate', { url: `file://${file}` });
     await loaded;
-    await evaluate(browser, 'document.fonts.ready.then(() => true)');
+    // Fonts ready, then two frames, so the picture is whole before it is taken.
+    await evaluate(browser, 'document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))');
 }
 async function evaluate<T>(browser: Browser, expression: string): Promise<T> {
     const { result, exceptionDetails } = await browser.send<{ result: { value: T }; exceptionDetails?: unknown }>('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -311,8 +314,7 @@ export async function renderSet(world: World, dir: string, chrome: string): Prom
         writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
         return manifest;
     } finally {
-        await browser.close();
-        rmSync(folder, { recursive: true, force: true });
+        try { await browser.close(); } finally { rmSync(folder, { recursive: true, force: true }); }
     }
 }
 
