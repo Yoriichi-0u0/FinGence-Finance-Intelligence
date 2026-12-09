@@ -63,7 +63,7 @@ describe('the counts beside the places', () => {
 
 describe('the name of a place', () => {
     it('is the same on every page as in the menu: Documents, no longer Data', () => {
-        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today', 'lib/uat'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts'];
+        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today', 'lib/uat'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts', 'lib/fin/contracts.ts', 'lib/server/ai/fin.ts', 'components/fin/fin.tsx', 'components/management/console.tsx'];
         expect(files.length).toBeGreaterThan(30);
         const old = files.flatMap(f => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => /\b(?:[Oo]pen|[Oo]n|the|The|to|eyebrow=") ?\**Data\b(?! API)/.test(line) ? [`${f}:${i + 1}`] : []));
         expect(old).toEqual([]);

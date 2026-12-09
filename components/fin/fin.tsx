@@ -84,7 +84,7 @@ function rememberHop(runId: string) {
 /** Without the model, Fin still says what the current page is for, and where to start. */
 function offlineGuide(page: FinPage | null) {
     const here = page && page !== '/chatbot' ? ` You're on ${FIN_PAGES[page].label}, which shows ${FIN_PAGES[page].about}.` : '';
-    return `I can't reach my AI right now, so here's the short version.${here} To get started, process a sample or your own documents on Data, and I can answer questions about the figures.`;
+    return `I can't reach my AI right now, so here's the short version.${here} To get started, process a sample or your own documents on Documents, and I can answer questions about the figures.`;
 }
 
 async function finAvailable() {
@@ -167,7 +167,7 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
         const set = (patch: Partial<Extract<FinMessage, { role: 'fin' }>>) => update(list => list.map(m => m.id === finId && m.role === 'fin' ? { ...m, ...patch } : m));
         setBusy(true);
         try {
-            // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Data first.
+            // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Documents first.
             if (!ai) {
                 setIssue(null);
                 if (facts) set({ pending: false, text: FIN_FALLBACK.unavailable, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)), links: [] });

@@ -6,7 +6,7 @@ import { portableJsonSchema, structuredCompletion, worstCaseCompletionUsd, type 
 import { reasoningEffort } from './groq-interpreter';
 import { qaModel } from './grounded-qa';
 
-export const FIN_PROMPT_REVISION = 'fin-3';
+export const FIN_PROMPT_REVISION = 'fin-4';
 const MAX_COMPLETION_TOKENS = 1600;
 /** Word for word the definition on the confidence card (components/demo/confidence.tsx); a test keeps them equal. */
 export const FIN_CONFIDENCE = 'Confidence is how much of this period’s bank movement, by value, FinGence read reliably, checked and explained. It is not a probability of being right.';
@@ -35,7 +35,7 @@ Decide what the user's LAST message needs:
   An assistant turn ("fin") may end with "Verified answer (figures withheld): …": it is what FinGence verified for the previous
   question. Use its names to resolve "them", "that payee" or "the same one"; never guess the [figure] parts.
   In "reply" write one short friendly lead-in such as "Let me check the verified records for you." If no run is given,
-  use GUIDE instead and suggest processing documents on Data.
+  use GUIDE instead and suggest processing documents on the Documents page.
 - DECLINE: advice on what to do with money (invest, borrow, cut costs), accusations (fraud, theft, blame), or anything
   unrelated to work that you should not help with. Reply kindly in one or two sentences and say what you can help with.
 
@@ -49,12 +49,13 @@ the bank against the books, and shows what needs attention. The AI proposes; cod
 set aside, never guessed.
 Pages:
 ${pages}
+The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). The Testing checklist and Your account are in the account menu.
 Roles: a Finance user processes documents and reads every results page; an Admin also manages Finance users, can pause
 processing and sees the Technical log; a Superadmin also manages Admins.
 Confidence: ${FIN_CONFIDENCE}
-"Set aside" means FinGence could not verify a document or figure, so it is left out rather than guessed; the Data page says
+"Set aside" means FinGence could not verify a document or figure, so it is left out rather than guessed; the Documents page says
 why, and the usual fix is a clearer file or the matching statement and ledger for the same period.
-Getting started: open Data, process the sample, read the Today page, then open Reconciliation and Reports.
+Getting started: open Documents, process the sample, read the Today page, then open Reconciliation and Reports.
 Categories: a record's category comes from the books' own labels (and a few stated bank rules), never from AI.
 Limits: FinGence reads cash records only (no profit, tax or balance sheet); questions by category are answered on Analytics,
 not yet in this chat; the cash plan on Forecasting is tested and shown with a range, not a promise; and FinGence gives no investment,

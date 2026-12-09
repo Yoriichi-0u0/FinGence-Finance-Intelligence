@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { DEFAULT_PREFS, FIN_LINKS, FIN_NAME, FIN_PAGES, FIN_VERSION, assistantSettingsSchema, cleanAssistantName, finGreeting, finPage, finRequestSchema, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply } from '../../lib/fin/contracts';
+import { DEFAULT_PREFS, FIN_FALLBACK, FIN_LINKS, FIN_NAME, FIN_PAGES, FIN_VERSION, assistantSettingsSchema, cleanAssistantName, finGreeting, finPage, finRequestSchema, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply } from '../../lib/fin/contracts';
 import type { GroundedRun } from '../../lib/grounded-qa/client';
-import { FIN_CONFIDENCE, FIN_SYSTEM, finUserMessage } from '../../lib/server/ai/fin';
+import { FIN_CONFIDENCE, FIN_PROMPT_REVISION, FIN_SYSTEM, finUserMessage } from '../../lib/server/ai/fin';
 import { CONFIDENCE_DEFINITION } from '../../components/demo/confidence';
 
 const run = { businessName: 'Example Bakery', period: '2026-03', currency: 'MYR' };
@@ -135,6 +135,14 @@ describe('Fin knowledge', () => {
         const knowledge = FIN_SYSTEM.slice(FIN_SYSTEM.indexOf('What FinGence is:'));
         for (let at = 0; at < knowledge.length; at += 600)
             expect(verifyFinReply(guide(knowledge.slice(at, at + 600)), { run: null }).decision, knowledge.slice(at, at + 600)).toBe('SHOWN');
+    });
+    it('knows the places of the menu, and calls the documents page Documents, as the menu does', () => {
+        expect(FIN_SYSTEM).toContain('The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). The Testing checklist and Your account are in the account menu.');
+        expect(FIN_PAGES['/data'].label).toBe('Documents');
+        expect(FIN_SYSTEM).not.toMatch(/\bData\b/);
+        expect(FIN_FALLBACK.noRun).toContain('on Documents');
+        // What Fin can say changed, so its answers are told apart from those of the earlier prompt.
+        expect(FIN_PROMPT_REVISION).toBe('fin-4');
     });
     it('uses the confidence definition word for word', () => {
         expect(FIN_CONFIDENCE).toBe(CONFIDENCE_DEFINITION);
