@@ -51,7 +51,7 @@ export function PhoneTabs(props: Props) {
     return <nav aria-label="Places" className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--canvas)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-5">
         {places.map(p => {
             const Icon = ICON[p.id];
-            return <li key={p.id}><Link href={p.href} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${p.current ? 'font-semibold text-[var(--brand)]' : 'font-medium text-[var(--muted)]'}`}>
+            return <li key={p.id}><Link href={p.href} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] min-[360px]:text-xs ${p.current ? 'font-semibold text-[var(--brand)]' : 'font-medium text-[var(--muted)]'}`}>
                 <Icon aria-hidden="true" size={21} strokeWidth={p.current ? 2.3 : 1.8} />
                 <span className="relative">{p.label}{p.needs('absolute -top-[30px] left-1/2 ml-2.5 ring-2 ring-[var(--canvas)]')}</span>
             </Link></li>;

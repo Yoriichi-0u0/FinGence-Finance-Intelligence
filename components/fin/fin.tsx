@@ -287,16 +287,17 @@ function suggestionsFor(page: FinPage | null, hasRun: boolean) {
 /** The conversation itself: used by the side panel and by the full-page /chatbot. */
 export function FinConversation({ compact = false }: { compact?: boolean }) {
     const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing();
-    const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
+    const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), talk = useRef<HTMLDivElement>(null);
     const messages = fin?.messages, open = fin?.open;
-    useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
-    useEffect(() => { if (open || !compact) input.current?.focus(); }, [open, compact]);
+    // Only the conversation scrolls, and focus follows it there: the page beside it stays where the person left it.
+    useEffect(() => { talk.current?.scrollTo({ top: talk.current.scrollHeight, behavior: 'instant' }); }, [messages]);
+    useEffect(() => { if (open || !compact) input.current?.focus({ preventScroll: true }); }, [open, compact]);
     if (!fin) return null;
     // While Fin is answering, Enter keeps what you typed instead of clearing it; send it when the reply is in.
     const submit = () => { if (fin.busy || !draft.trim()) return; const t = draft; setDraft(''); void fin.send(t); };
     const hasRun = !!(demo.context && groundingIndex(demo.context)), paper = compact ? 'bg-[var(--surface)]' : 'bg-[var(--surface-subtle)]';
     return <div className="flex min-h-0 flex-1 flex-col">
-        <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
+        <div ref={talk} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
             <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>{finGreeting(fin.name)}</div></div>
             {fin.messages.map(m => m.role === 'user'
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
@@ -313,7 +314,6 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                     </div>
                 </div>)}
             {fin.messages.length === 0 ? <div className="flex flex-wrap gap-2 pl-[42px]" aria-label="Suggestions">{suggestionsFor(finPage(pathname), hasRun).map(q => <button key={q} type="button" disabled={fin.busy} onClick={() => void fin.send(q)} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-[13px] font-medium text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)]">{q}</button>)}</div> : null}
-            <div ref={end} />
         </div>
         <form className={`border-t border-[var(--border)] ${compact ? 'p-3' : 'pt-3'}`} onSubmit={e => { e.preventDefault(); submit(); }}>
             <div className="flex items-end gap-2">
@@ -356,7 +356,7 @@ export function FinButton() {
 export function FinPanel() {
     const fin = useFin(), { open } = useFinOpen(), face = useFace(), wasOpen = useRef(false);
     const [settings, setSettings] = useState(false);
-    useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus(); wasOpen.current = open; }, [open]);
+    useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus({ preventScroll: true }); wasOpen.current = open; }, [open]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
     return <section id="fin" data-fin="" role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
