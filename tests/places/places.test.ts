@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIN_LINKS } from '../../lib/fin/contracts';
 import { attentionCounts, needsYou } from '../../lib/demo/attention';
@@ -58,5 +58,14 @@ describe('the counts beside the places', () => {
     it('sit on the page that settles them', () => {
         const counts = { anomalies: 2, reconciliation: 3, documents: 1 };
         expect(PLACES.flatMap(p => p.pages).map(p => [p.href, needsAt(p.href, counts)]).filter(([, n]) => n)).toEqual([['/data', 1], ['/reconciliation', 3], ['/anomalies', 2]]);
+    });
+});
+
+describe('the name of a place', () => {
+    it('is the same on every page as in the menu: Documents, no longer Data', () => {
+        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today', 'lib/uat'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts'];
+        expect(files.length).toBeGreaterThan(30);
+        const old = files.flatMap(f => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => /\b(?:[Oo]pen|[Oo]n|the|The|to|eyebrow=") ?\**Data\b(?! API)/.test(line) ? [`${f}:${i + 1}`] : []));
+        expect(old).toEqual([]);
     });
 });

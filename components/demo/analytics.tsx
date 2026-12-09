@@ -125,7 +125,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
                 { label: 'Net operating cash', color: 'var(--chart-net)', values: months.map(m => Number(m.net) / 100), fill: true },
                 ...(prior ? [{ label: `Net, ${priorName}`, color: 'var(--muted)', dashed: true, values: months.map(m => m.priorNet === null ? null : Number(m.priorNet) / 100) }] : []),
             ]} /></div>
-        </Panel></div> : <div className="mt-5"><Unavailable title="No monthly trend yet" detail="Only one month is available. Add a bank history file on Data to see operating cash month by month and against last year." action={{ href: '/data', label: 'Open Data' }} /></div>}
+        </Panel></div> : <div className="mt-5"><Unavailable title="No monthly trend yet" detail="Only one month is available. Add a bank history file on Documents to see operating cash month by month and against last year." action={{ href: '/data', label: 'Open Documents' }} /></div>}
 
         <details className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm sm:p-5">
             <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 font-semibold text-[var(--brand-ink)]"><ChevronRight aria-hidden="true" size={15} className="disclosure-chevron transition-transform" />How FinGence classifies cash</summary>

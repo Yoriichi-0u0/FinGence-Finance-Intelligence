@@ -230,7 +230,7 @@ function Pages({ input, coords, geometry, read, ai, active, setActive, cellField
     </div>;
 }
 
-/** The entry on the Data page: shown once a processing has documents read as tables. */
+/** The entry on the Documents page: shown once a processing has documents read as tables. */
 export function DocumentEvidenceEntry({ context, inputs, defaultOpen = false }: { context: ProcessingContext; inputs: DocumentInput[]; defaultOpen?: boolean }) {
     const [open, setOpen] = useState(defaultOpen);
     if (!context.documents.some(d => d.reading)) return null;

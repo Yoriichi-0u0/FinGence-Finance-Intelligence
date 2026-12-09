@@ -38,9 +38,9 @@ export function OutsideView({ page }: { page: string }) {
     const { session, setViewAs } = useWorkspace();
     return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
-        <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their navigation shows only the finance pages.</p>
+        <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand)] px-3 font-semibold text-white">Open Data</Link>
+            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand)] px-3 font-semibold text-white">Open Documents</Link>
             {session ? <button type="button" onClick={() => setViewAs(null)} className="inline-flex min-h-10 items-center rounded-xl px-3 font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--brand-line)]">Back to {ROLE_LABEL[session.role]} view</button> : null}
         </div>
     </section>;

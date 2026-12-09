@@ -27,7 +27,7 @@ const RESULT_TONE: Record<UatResult, string> = {
 };
 const badge = 'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset';
 
-/** "Open **Data** and…" with the on-screen names in bold. */
+/** "Open **Documents** and…" with the on-screen names in bold. */
 function Rich({ text }: { text: string }) {
     return <>{text.split(/(\*\*[^*]+\*\*)/).map((part, i) => part.startsWith('**') ? <strong key={i} className="font-semibold text-[var(--ink)]">{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>)}</>;
 }

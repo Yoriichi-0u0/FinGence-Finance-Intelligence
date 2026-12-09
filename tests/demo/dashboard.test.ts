@@ -42,7 +42,7 @@ describe('results pages share one pattern', () => {
         if (!isReady(c)) throw Error('sample did not process');
         const page = text(createElement(DemoModule, { view: 'analytics', context: c }));
         expect(page).toContain('No monthly trend yet');
-        expect(page).toContain('Open Data');
+        expect(page).toContain('Open Documents');
     });
 });
 

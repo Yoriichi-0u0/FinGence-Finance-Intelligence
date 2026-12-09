@@ -30,7 +30,7 @@ const woven = new WeakSet<ProcessingContext>();
 
 export function TodayPage({ c }: { c: ProcessingContext }) {
     const t = useMemo(() => readToday(c), [c]);
-    return t ? <Shown key={c.processingId} c={c} t={t} /> : <Unavailable title="Nothing to show yet" detail="This run has no compared records." action={{ href: '/data', label: 'Open Data' }} />;
+    return t ? <Shown key={c.processingId} c={c} t={t} /> : <Unavailable title="Nothing to show yet" detail="This run has no compared records." action={{ href: '/data', label: 'Open Documents' }} />;
 }
 
 const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';

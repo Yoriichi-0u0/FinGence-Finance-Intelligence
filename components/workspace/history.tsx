@@ -101,7 +101,7 @@ export function HistoryPage() {
                             : <button type="button" className={`${button} ml-auto`} disabled={!!busy} onClick={() => setConfirm(run.id)} aria-label={`Delete the run of ${when(run.at)}`}><Trash2 aria-hidden="true" size={15} />Delete</button> : null}
                     </div>
                 </li>)}</ol>
-                    : <Panel><p className="flex items-center gap-2.5 p-5 text-sm text-[var(--muted-strong)]"><HistoryIcon aria-hidden="true" size={18} className="text-[var(--muted)]" />No saved runs yet. Process documents on Data: each run is saved here automatically.</p></Panel>}
+                    : <Panel><p className="flex items-center gap-2.5 p-5 text-sm text-[var(--muted-strong)]"><HistoryIcon aria-hidden="true" size={18} className="text-[var(--muted)]" />No saved runs yet. Process some on Documents: each run is saved here automatically.</p></Panel>}
                 {usage ? <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm sm:p-5">
                     <p className="flex flex-wrap items-center gap-2"><HardDrive aria-hidden="true" size={16} className="text-[var(--muted)]" /><span className="font-semibold">Saved documents for {workspace.session?.organization.name ?? 'the organization'}</span>
                         <span className="ml-auto text-xs text-[var(--muted)] tabular-nums">{mb(usage.filesBytes)} of {mb(usage.filesCap)} · {usage.runs} saved run{usage.runs === 1 ? '' : 's'}</span></p>
