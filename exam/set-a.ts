@@ -7,7 +7,8 @@ import {
     type BankLine, type Block, type PastInvoice, type Style, type Supplier, type World,
 } from './world';
 
-const COMPANY = { name: 'Lintang Kelara Research Berhad', address: 'Level 3, Block F, Taman Contoh, 00000 Kuching, Sarawak' };
+// Nothing the company issues in set A charges tax.
+const COMPANY = { name: 'Lintang Kelara Research Berhad', address: 'Level 3, Block F, Taman Contoh, 00000 Kuching, Sarawak', taxRate: null };
 const GRANT_GIVER = 'Yayasan Penyelidikan Lembah Tenun';
 const SECOND_GRANT_GIVER = 'Tabung Inovasi Muara Embun';
 const BANK = 'Contoh Bank';
@@ -133,7 +134,7 @@ const MONTH_AT_THE_BANK: BankLine[] = [
     { date: '2026-10-27', cents: -136000, particulars: 'TRANSFER', payee: 'Lembah Jintan Trading', pays: null, explainedBy: null },
     // Together, the net pay on o07.
     { date: '2026-10-28', cents: -4936995, particulars: 'STAFF SALARIES OCTOBER 2026', payee: 'Staff Salaries', pays: null, explainedBy: 'o07' },
-    { date: '2026-10-28', cents: -640000, particulars: 'RESEARCH ASSISTANT WAGES OCTOBER 2026', payee: 'Research Assistants', pays: null, explainedBy: 'o07' },
+    { date: '2026-10-28', cents: -640000, particulars: 'POSTGRADUATE RESEARCH STIPENDS OCTOBER 2026', payee: 'Postgraduate Stipends', pays: null, explainedBy: 'o07' },
     { date: '2026-10-28', cents: -49032, particulars: 'CARD PURCHASE', payee: 'Rumah Tamu Bayu Petola', pays: 'g19' },
     { date: '2026-10-30', cents: -1250, particulars: 'BULK TRANSFER CHARGE', payee: BANK, pays: null, explainedBy: 'bank' },
     { date: '2026-10-31', cents: -2000, particulars: 'MONTHLY ACCOUNT CHARGE', payee: BANK, pays: null, explainedBy: 'bank' },
@@ -551,13 +552,13 @@ const PAPERS = [
         lines: [
             ['Basic salaries, 14 staff', 5680000, '5000'],
             ['Fixed salary allowances', 240000, '5000'],
-            ['Wages, 4 research assistants', 640000, '5000'],
+            ['Postgraduate research stipends, 4 students', 640000, '5000'],
             ['Less employee contributions, retirement fund', -651200, '2040'],
             ['Less employee contributions, social security', -28160, '2040'],
             ['Less employee contributions, employment insurance', -9145, '2040'],
             ['Less monthly tax deductions', -294500, '2040'],
         ],
-        body: ['Salaries and wages for October 2026. The total is the net pay, transferred in two parts: staff salaries and research assistant wages.', 'Research assistants are paid a fixed wage with no deductions.', 'Prepared by: Human Resources Officer', 'Approved by: Finance Manager'],
+        body: ['Salaries and stipends for October 2026. The total is the net pay, transferred in two parts: staff salaries and postgraduate research stipends.', 'Postgraduate research students receive a fixed monthly stipend. It is not a wage, so no contributions or tax are deducted.', 'Prepared by: Human Resources Officer', 'Approved by: Finance Manager'],
         answer: ONLY_DRAFTS,
     }),
     // More than three times the largest invoice this supplier ever sent, 638.45.

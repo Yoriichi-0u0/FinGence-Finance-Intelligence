@@ -14,8 +14,9 @@ const sum = (amounts: number[]) => amounts.reduce((n, x) => n + x, 0);
 const count = <T extends string>(all: T[]) => all.reduce<Partial<Record<T, number>>>((n, x) => ({ ...n, [x]: (n[x] ?? 0) + 1 }), {});
 const paper = (w: World, id: string) => w.papers.find(p => p.id === id)!;
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+/** The service tax rate of whoever issued the paper: the company itself, or a supplier. */
+const rateOf = (w: World, p: Paper) => value(p, 'issuer') === w.company.name ? w.company.taxRate : w.suppliers.find(s => s.id === p.supplier)?.taxRate ?? null;
 /** Suppliers the company knows before the month: two or more earlier invoices, every one of them paid. */
-const rateOf = (w: World, p: Paper) => w.suppliers.find(s => s.id === p.supplier)?.taxRate ?? null;
 const knownSuppliers = (w: World) => w.suppliers.filter(s => { const past = w.past.filter(x => x.supplier === s.id); return past.length >= 2 && past.every(x => x.paidOn); });
 
 /** What the answer key itself breaks, worked out by ID and never by reading a page. */
@@ -45,6 +46,37 @@ function fits(line: BankLine, x: Payable): boolean {
     const payee = fold(line.payee) === fold(x.from);
     if (line.cents !== -x.cents) return false;
     return x.receipt ? payee && daysApart(line.date, x.date) <= 3 : payee || fold(line.particulars).includes(fold(x.number));
+}
+
+/**
+ * What is wrong with how a statement explains the lines it does not pay, or nothing. Money out for a paper adds up to its total;
+ * money in comes from whoever issued the paper, and no more than it promises.
+ */
+function explanationProblems(w: World): string[] {
+    const problems: string[] = [], ids = w.papers.map(p => p.id), bank = bankCsv(w).split('\n')[0].split(' - ')[0];
+    for (const b of w.bank) {
+        if (b.pays && b.explainedBy !== undefined) problems.push(`${b.particulars}: pays something and is explained too`);
+        if (!b.pays && ![...ids, 'opening', 'bank', null].includes(b.explainedBy ?? null)) problems.push(`${b.particulars}: explained by ${b.explainedBy}`);
+    }
+    const nothing = w.bank.filter(b => !b.pays && !b.explainedBy);
+    if (nothing.length !== 1 || nothing[0].explainedBy !== null || nothing[0].cents >= 0) problems.push(`not exactly one payment explained by nothing: ${nothing.map(b => b.particulars).join(', ')}`);
+    else if (w.suppliers.some(s => fold(s.name) === fold(nothing[0].payee))) problems.push('the payment explained by nothing goes to a supplier');
+    for (const p of w.papers) {
+        const lines = w.bank.filter(b => b.explainedBy === p.id), out = -sum(lines.filter(b => b.cents < 0).map(b => b.cents)), into = lines.filter(b => b.cents > 0);
+        if (out && out !== cents(p, 'total')) problems.push(`${p.id}: ${out} paid out, not its total ${cents(p, 'total')}`);
+        if (into.some(b => fold(b.payee) !== fold(value(p, 'issuer') ?? ''))) problems.push(`${p.id}: money in from someone who did not issue it`);
+        if (sum(into.map(b => b.cents)) > cents(p, 'total')) problems.push(`${p.id}: more money in than it promises`);
+    }
+    const payroll = w.papers.find(p => p.type === 'payroll-summary');
+    if (payroll && !w.bank.some(b => b.explainedBy === payroll.id && b.cents < 0)) problems.push(`${payroll.id}: the payroll summary pays nobody`);
+    // What was owed or due at the start: last month's salaries, contributions and tax going out, and grants receivable coming in.
+    const opening = (account: string) => w.opening.find(o => o.account === account)?.cents ?? 0, fromOpening = w.bank.filter(b => b.explainedBy === 'opening').map(b => b.cents);
+    if (sum(fromOpening.filter(n => n < 0)) !== opening('2030') + opening('2040')) problems.push('money out for the opening balances is not what was payable');
+    if (sum(fromOpening.filter(n => n > 0)) !== opening('1100')) problems.push('money in for the opening balances is not the grants receivable');
+    const charges = w.bank.filter(b => b.explainedBy === 'bank');
+    if (!charges.length) problems.push('no bank charge or interest');
+    for (const b of charges) if (b.payee !== bank) problems.push(`${b.particulars}: not from the bank`);
+    return problems;
 }
 
 describe.each([SET_A])('set $set', (world) => {
@@ -157,26 +189,7 @@ describe.each([SET_A])('set $set', (world) => {
     });
 
     it('explains every line it does not pay, except one payment', () => {
-        const ids = world.papers.map(p => p.id), bank = bankCsv(world).split('\n')[0].split(' - ')[0];
-        for (const b of world.bank) expect([b.particulars, b.pays ? b.explainedBy : [...ids, 'opening', 'bank', null].includes(b.explainedBy ?? null)]).toEqual([b.particulars, b.pays ? undefined : true]);
-        const unexplained = world.bank.filter(b => !b.pays && !b.explainedBy);
-        expect(unexplained).toHaveLength(1);
-        expect([unexplained[0].explainedBy, unexplained[0].cents < 0]).toEqual([null, true]);
-        expect(world.suppliers.map(s => fold(s.name))).not.toContain(fold(unexplained[0].payee));
-        // Money out for a paper adds up to its total. Money in comes from whoever issued the paper, and no more than it promises.
-        for (const p of world.papers) {
-            const lines = world.bank.filter(b => b.explainedBy === p.id), out = lines.filter(b => b.cents < 0).map(b => b.cents), into = lines.filter(b => b.cents > 0);
-            if (out.length) expect([p.id, -sum(out)]).toEqual([p.id, cents(p, 'total')]);
-            for (const b of into) expect([p.id, fold(b.payee)]).toEqual([p.id, fold(value(p, 'issuer')!)]);
-            expect(sum(into.map(b => b.cents))).toBeLessThanOrEqual(cents(p, 'total'));
-        }
-        expect(world.papers.find(p => p.type === 'payroll-summary')!.id).toBe(world.bank.find(b => /SALARIES/.test(b.particulars))!.explainedBy);
-        // What was owed or due at the start: contributions and tax going out, and grants receivable coming in.
-        const opening = (account: string) => world.opening.find(o => o.account === account)?.cents ?? 0, fromOpening = world.bank.filter(b => b.explainedBy === 'opening').map(b => b.cents);
-        expect([sum(fromOpening.filter(n => n < 0)), sum(fromOpening.filter(n => n > 0))]).toEqual([opening('2040'), opening('1100')]);
-        const charges = world.bank.filter(b => b.explainedBy === 'bank');
-        expect(charges.length).toBeGreaterThan(0);
-        for (const b of charges) expect([b.particulars, b.payee]).toEqual([b.particulars, bank]);
+        expect(explanationProblems(world)).toEqual([]);
     });
 
     it('every good paper passes and every trap breaks exactly one check', () => {
@@ -258,6 +271,33 @@ describe('set A against figures worked out by hand', () => {
 
     it('gives every paper from the stationer the same 10% discount', () => {
         for (const id of ['g06', 't04', 'o05']) expect([id, cents(paper(SET_A, id), 'discount')]).toEqual([id, sum(paper(SET_A, id).lines.map(l => l.cents)) / 10]);
+    });
+});
+
+describe('a set without a payroll summary', () => {
+    const line = (date: string, cents: number, particulars: string, payee: string, explainedBy: string | null): BankLine => ({ date, cents, particulars, payee, pays: null, explainedBy });
+    const small: World = {
+        set: 'B', businessId: 'DEMO-999', company: { name: 'A Small Test Company', address: '00000 Kuching', taxRate: null }, start: '2026-04-01', monthEnd: '2026-04-30',
+        opening: [{ account: '1000', cents: 1000000 }, { account: '2030', cents: -300000 }, { account: '2040', cents: -80000 }, { account: '3000', cents: -620000 }],
+        suppliers: [], past: [], papers: [],
+        bank: [
+            line('2026-04-03', -300000, 'STAFF SALARIES MARCH 2026', 'Staff Salaries', 'opening'),
+            line('2026-04-15', -80000, 'CONTRIBUTIONS MARCH 2026', 'Retirement Fund', 'opening'),
+            line('2026-04-21', -45000, 'TRANSFER', 'Somebody', null),
+            line('2026-04-30', -1500, 'MONTHLY ACCOUNT CHARGE', 'Contoh Bank', 'bank'),
+        ],
+    };
+    it('explains salaries paid from what was owed at the start', () => {
+        expect(explanationProblems(small)).toEqual([]);
+    });
+    it('still notices salaries that were never owed', () => {
+        const more = { ...small, bank: small.bank.map((b, i) => i === 0 ? { ...b, cents: -310000 } : b) };
+        expect(explanationProblems(more)).toEqual(['money out for the opening balances is not what was payable']);
+    });
+    it('takes the tax rate of a paper the company issues from the company', () => {
+        const { paper: build } = papersFor(small.company.name, [], { plain: { date: '14/10/2026', money: '1,311.66' } });
+        const sale = build('sales-invoice', { id: 'x02', format: 'pdf', layout: 'plain', issuer: small.company.name, tax: 800, total: 10800, answer: ONLY_DRAFTS });
+        expect([rateOf(small, sale), rateOf({ ...small, company: { ...small.company, taxRate: 8 } }, sale)]).toEqual([null, 8]);
     });
 });
 
