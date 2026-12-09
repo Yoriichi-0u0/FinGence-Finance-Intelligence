@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const here = vi.hoisted(() => ({ path: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => here.path, useRouter: () => ({ push: () => undefined }) }));
+const { Company, PhoneTabs, PlaceNav, PlaceTabs } = await import('../../components/places');
+const { AppShell } = await import('../../components/app-shell');
+const { AccountPanel } = await import('../../components/workspace/account-menu');
+const { WorkspaceContext } = await import('../../components/workspace/context');
+type Role = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
+type Flags = Omit<Parameters<typeof AppShell>[0], 'children'>;
+
+const none = { anomalies: 0, reconciliation: 0, documents: 0 }, some = { anomalies: 1, reconciliation: 3, documents: 0 };
+const at = (path: string, child: ReactNode) => { here.path = path; return renderToStaticMarkup(child); };
+/** Every link as [address, what a screen reader says, aria-current]. */
+const links = (html: string) => [...html.matchAll(/<a ([^>]*)>(.*?)<\/a>/g)].map(([, tag, inside]) => [/href="([^"]*)"/.exec(tag)![1],
+    inside.replace(/<svg.*?<\/svg>/g, '').replace(/<span aria-hidden="true"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '').trim(), /aria-current="([^"]*)"/.exec(tag)?.[1] ?? null]);
+
+describe.each([['the top bar', PlaceNav], ['the phone tabs', PhoneTabs]] as const)('the places in %s', (_, Nav) => {
+    it('are five links, each to the first page of its place', () => {
+        expect(links(at('/', createElement(Nav, { workspace: true, counts: none })))).toEqual([['/', 'Today', 'page'], ['/data', 'Documents', null], ['/reconciliation', 'Books', null], ['/forecasting', 'Outlook', null], ['/reports', 'Reports', null]]);
+    });
+    it('mark the place a person is in, also on its other pages, and none outside the five', () => {
+        const current = (path: string) => links(at(path, createElement(Nav, { workspace: true, counts: none }))).filter(l => l[2]).map(l => [l[1], l[2]]);
+        expect([current('/reconciliation'), current('/transactions'), current('/history'), current('/team')]).toEqual([[['Books', 'page']], [['Books', 'true']], [['Reports', 'true']], []]);
+    });
+    it('say how many things in a place need a person', () => {
+        expect(links(at('/', createElement(Nav, { workspace: true, counts: some }))).map(l => l[1])).toEqual(['Today', 'Documents', 'Books, 3 need you', 'Outlook, 1 needs you', 'Reports']);
+    });
+});
+
+describe('the pages inside a place', () => {
+    const tabs = (path: string, workspace = true, counts = none) => links(at(path, createElement(PlaceTabs, { workspace, counts })));
+    it('are a row of links where a place has more than one', () => {
+        expect(tabs('/transactions')).toEqual([['/reconciliation', 'Reconciliation', null], ['/transactions', 'Transactions', 'page']]);
+        expect(tabs('/forecasting', true, some)).toEqual([['/forecasting', 'Forecasting', 'page'], ['/analytics', 'Analytics', null], ['/anomalies', 'Anomalies, 1 needs you', null]]);
+        expect(tabs('/history').map(l => l[1])).toEqual(['Reports', 'History']);
+    });
+    it('are not shown for a place with one page, or outside the places', () => {
+        for (const path of ['/', '/data', '/chatbot', '/team']) expect(at(path, createElement(PlaceTabs, { workspace: true, counts: some })), path).toBe('');
+        expect(tabs('/reports', false)).toEqual([]);
+    });
+});
+
+describe('the company in the top bar', () => {
+    const scope = { businessName: 'Example Furniture', currency: 'MYR', months: Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}`) };
+    it('names the business, the period as a person says it and the currency', () => {
+        const html = at('/', createElement(Company, { scope, runs: false }));
+        expect(html).toContain('>Example Furniture<'); expect(html.replace(/<!-- -->/g, '')).toContain('>2025, MYR<'); expect(links(html)).toEqual([]);
+    });
+    it('leads to the saved runs where there are any, and is not there before something is processed', () => {
+        expect(links(at('/', createElement(Company, { scope, runs: true })))).toEqual([['/history', 'Example Furniture2025, MYR. Open another run', null]]);
+        expect(at('/', createElement(Company, { scope: null, runs: true }))).toBe('');
+    });
+});
+
+describe('the account menu', () => {
+    const session = (role: Role) => ({ email: 'pat.lee@saic-test.invalid', role, organization: { name: 'SAIC' }, processing: { paused: false, reason: null, since: null }, ai: { enabled: true } });
+    const panel = (role: Role | null, viewRole: Role | null = role, props: Parameters<typeof AccountPanel>[0] = {}) => {
+        const value = { enabled: role !== null, loading: false, session: role ? session(role) : null, viewRole, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        return at('/', createElement(WorkspaceContext.Provider, { value }, createElement(AccountPanel, props)));
+    };
+    it('holds the pages that left the menu, by the role being viewed', () => {
+        const pages = (html: string) => links(html).map(l => l[0]);
+        expect(pages(panel('FINANCE'))).toEqual(['/uat', '/account']);
+        expect(pages(panel('ADMIN'))).toEqual(['/team', '/operations', '/log', '/uat', '/account']);
+        expect(pages(panel('SUPERADMIN'))).toEqual(['/team', '/operations', '/log', '/uat', '/account']);
+        expect(pages(panel('ADMIN', 'FINANCE'))).toEqual(['/uat', '/account']);
+    });
+    it('without sign-in still holds the theme, the local pages and what this copy of FinGence is', () => {
+        const html = panel(null, null, { administration: true, management: true, about: ['Synthetic demo', 'No sign-in · browser only', 'Use fictional data only'] });
+        expect(links(html).map(l => l[0])).toEqual(['/admin', '/management']);
+        expect(html).toContain('aria-label="Colour theme"');
+        expect(html).toContain('Use fictional data only');
+        expect(html).not.toContain('Sign out');
+    });
+});
+
+describe('the shell', () => {
+    const shell = (path: string, flags: Flags = {}) => at(path, createElement(AppShell, { ...flags, children: createElement('p', null, 'The page') } as Parameters<typeof AppShell>[0]));
+    it('has no sidebar, and one way to Fin on every page but its own', () => {
+        const html = shell('/', { syntheticDemo: true });
+        expect(html).not.toContain('sidebar');
+        expect(html.match(/id="ask-fin"/g)).toHaveLength(1);
+        expect(shell('/chatbot', { syntheticDemo: true })).not.toContain('id="ask-fin"');
+    });
+    it('links to the question page where Fin itself is not running, and nowhere else', () => {
+        expect(links(shell('/', { localReconciliation: true })).filter(l => l[0] === '/chatbot')).toEqual([['/chatbot', 'Ask Fin', null]]);
+        expect(shell('/')).not.toContain('/chatbot');
+    });
+    it('keeps the public demo warning in sight', () => {
+        expect(shell('/', { syntheticDemo: true })).toContain('do not use confidential or real financial documents');
+    });
+    it('still marks an example page as one, except where a local workspace takes its place', () => {
+        const notice = 'Illustrative prototype page.';
+        for (const path of ['/forecasting', '/transactions', '/anomalies', '/reports']) expect(shell(path), path).toContain(notice);
+        expect(shell('/forecasting', { localReconciliation: true })).not.toContain(notice);
+        expect(shell('/transactions', { localFinancialConsumers: true })).not.toContain(notice);
+        expect(shell('/anomalies', { localAdministration: true })).not.toContain(notice);
+        expect(shell('/data')).not.toContain(notice);
+    });
+    it('leaves signing in on its own page, without the menu', () => {
+        const html = shell('/sign-in', { workspace: true });
+        expect(html).toContain('The page');
+        expect(html).not.toContain('aria-label="Places"');
+    });
+});

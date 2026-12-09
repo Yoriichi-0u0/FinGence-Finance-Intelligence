@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { askRoom, DROP, hang, layOut, outline, stitchAt, type Strand } from '@/lib/woven/layout';
+import { DROP, hang, layOut, outline, stitchAt, type Strand } from '@/lib/woven/layout';
 import { KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
 import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
@@ -21,11 +21,11 @@ export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; more?: (i
  * Point at a stitch, tap it, or move through them with the keyboard to read both records.
  */
 export function Cloth({ woven, hang: hanging, still = false, className = '' }: { woven: Woven; hang?: Hanging; still?: boolean; className?: string }) {
-    const frame = useRef<HTMLDivElement>(null), about = useId(), [width, setWidth] = useState(960), [ask, setAsk] = useState(0), [at, setAt] = useState<number | null>(null), [held, setHeld] = useState(0);
+    const frame = useRef<HTMLDivElement>(null), about = useId(), [width, setWidth] = useState(960), [at, setAt] = useState<number | null>(null), [held, setHeld] = useState(0);
     useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
-        const fit = () => { const box = element.getBoundingClientRect(); setAt(null); setWidth(Math.max(240, Math.round(box.width))); setAsk(Math.round(askRoom(box.right, document.documentElement.clientWidth))); };
+        const fit = () => { setAt(null); setWidth(Math.max(240, Math.round(element.getBoundingClientRect().width))); };
         fit();
         const observer = new ResizeObserver(fit);
         observer.observe(element);
@@ -46,7 +46,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
     };
     const mark = at === null ? null : cloth.marks[at] ?? null, words = mark && stitchWords(mark.stitch, woven.currency), above = mark ? mark.y - mark.half > 132 : false;
-    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0, ask) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
+    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
     return <figure className={`m-0 min-w-0 ${className}`}>

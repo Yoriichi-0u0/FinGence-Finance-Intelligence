@@ -23,10 +23,10 @@ const geistMono = Geist_Mono({
 });
 
 export const viewport: Viewport = {
-  // The phone top bar is the dark rail in both themes, so the status bar matches it.
+  // The top bar is the page's own ground, so the status bar matches it.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0d1233" },
-    { media: "(prefers-color-scheme: dark)", color: "#070b24" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1030" },
   ],
   // Lets the bars reach the screen edges; safe-area insets keep their contents clear.
   viewportFit: "cover",

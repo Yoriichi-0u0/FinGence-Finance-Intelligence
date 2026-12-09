@@ -10,7 +10,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { useFace } from '@/components/fin/fin';
+import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { CashLine } from '@/components/woven/cash-line';
 import { Cloth } from '@/components/woven/cloth';
@@ -37,15 +37,17 @@ const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-s
 const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), face = useFace(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     useEffect(() => { woven.add(c); }, [c]);
     return <PageThread className="@container">
         <header>
-            <p className="mb-2 text-[14px] font-bold text-[var(--brand)]">{t.business} · {t.period} · {t.currency}</p>
+            {/* The top bar says this on a screen. */}
+            <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="max-w-[22ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:max-w-none @[46rem]:text-[46px]">{t.headline}</h1>
             <div className="mt-5 flex flex-col gap-x-12 gap-y-5 @[60rem]:flex-row @[60rem]:items-center @[60rem]:justify-between">
                 <div className="flex max-w-[620px] items-center gap-4">
-                    <AssistantFace size={76} mood={face} />
+                    {/* There is one Fin: while it is open beside the page, it is not here too. */}
+                    {fin.open ? null : <AssistantFace size={76} mood={face} />}
                     <p className={soft}>FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One hangs below.' : `${inWords(n)} are open, shown below.`}</p>
                 </div>
                 <ul aria-label="How to read the cloth" className="flex shrink-0 flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)] @[60rem]:flex-col">
