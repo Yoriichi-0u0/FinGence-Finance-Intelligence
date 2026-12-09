@@ -26,9 +26,10 @@ const MONTH_WORDS = new Set([
     'januari', 'februari', 'mac', 'mei', 'julai', 'ogos', 'oktober', 'disember', 'ogo', 'okt', 'dis',
 ]);
 function dateOf(quote: string): string | null {
-    const word = /[A-Za-z]+/.exec(quote);
+    const day = tidy(quote).replace(/^(\d{1,2})(?:st|nd|rd|th)\b/i, '$1');
+    const word = /[A-Za-z]+/.exec(day);
     if (word && !MONTH_WORDS.has(word[0].toLowerCase())) return null;
-    const text = tidy(quote).replace(SHORT_YEAR, '$120$2');
+    const text = day.replace(SHORT_YEAR, '$120$2');
     for (const format of DATE_FORMATS) { const iso = parseDate(text, format); if (iso) return iso; }
     return null;
 }
@@ -51,10 +52,12 @@ export function sameValue(name: FieldName, a: string, b: string): boolean {
     return MONEY.includes(name) || DATES.includes(name) || name === 'currency' || name === 'bankAccount' ? a === b : fold(a) === fold(b);
 }
 
-// A figure with exactly two decimals, kept whole: it may not touch more digits, follow a digit and a space ("1 311.66"),
-// be followed by more of a figure after a dot or comma, or be a rate ("6.00%"). A minus counts only when it does not follow
-// a letter or digit ("INV-12.50" is not negative); brackets mean negative too, with an optional currency word inside.
-const FIGURE = /(\(\s*(?:[A-Za-z]{2,3}\$?\s*)?)?((?<![\w.,])[-−–])?(?<![\d.,])(?<!\d )(\d+(?:,\d{3})*\.\d{2})(?!\d)(?![.,]\d)(?!\s*%)(\s*\))?/g;
+// A figure with exactly two decimals, kept whole: it may not touch more digits, be followed by more of a figure after a dot
+// or comma, or be a rate ("6.00%"). It is also in doubt, so not found, when it could be the tail of a space grouped number:
+// a bare group of one to three digits, one space, then exactly three digits and the point ("1 311.66"). A minus counts only
+// when it does not follow a letter or digit ("INV-12.50" is not negative); brackets mean negative too, with an optional currency word inside.
+const CURRENCY_WORDS = Object.values(CURRENCIES).flat().sort((a, b) => b.length - a.length).map((w) => w.replace(/[$.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')).join('|');
+const FIGURE = new RegExp(`(\\(\\s*(?:(?:${CURRENCY_WORDS})\\s*)?)?((?<![\\w.,])[-−–])?(?<![\\d.,])(?<!(?<![\\d.,])\\d{1,3} (?=\\d{3}\\.\\d{2}))(\\d+(?:,\\d{3})*\\.\\d{2})(?!\\d)(?![.,]\\d)(?!\\s*%)(\\s*\\))?`, 'gi');
 const NUMERIC_DATE = /(?<![\d/.-])(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2}(?:\d{2})?|\d{4}-\d{2}-\d{2})(?!\d)(?![/.-]\d)/g;
 // A two digit year after a month word is not read: "5 Oct 12 pcs" is a quantity.
 const TEXT_DATE = /(?<![\w])(\d{1,2})(?:st|nd|rd|th)?[ .-]*([A-Za-z]{3,9})\.?[ ,.-]*(\d{4})(?!\d)/g;

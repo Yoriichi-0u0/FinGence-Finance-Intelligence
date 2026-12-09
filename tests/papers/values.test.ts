@@ -130,6 +130,27 @@ describe('holds says no to part of a longer figure', () => {
     it('a currency inside a part code', () => expect(holds(page(['Item RM-45']), 'currency', 'MYR')).toBe(false));
 });
 
+describe('several figures in one cell', () => {
+    it.each([
+        ['1 311.66', '31166', false], ['1 311.66', '131166', false],
+        ['180.00 360.00', '18000', true], ['180.00 360.00', '36000', true],
+        ['10.00 20.00 30.00', '1000', true], ['10.00 20.00 30.00', '2000', true], ['10.00 20.00 30.00', '3000', true],
+        ['Delivery 1 64.50 64.50', '6450', true],
+        ['Invoice 2026 180.00', '18000', true],
+        ['Delivery 1 180.00 180.00', '18000', true],
+    ] as const)('"%s" holds %s: %s', (text, value, expected) => expect(holds(page([text]), 'total', value)).toBe(expected));
+    it('an opening bracket takes a currency word only', () => {
+        expect(holds(page(['(Net 100.00)']), 'total', '10000')).toBe(true);
+        expect(holds(page(['(Net 100.00)']), 'total', '-10000')).toBe(false);
+        expect(holds(page(['(RM 100.00)']), 'total', '-10000')).toBe(true);
+    });
+    it('reads a day with its ordinal ending', () => {
+        expect(valueOf('date', '5th October 2026')).toBe('2026-10-05');
+        expect(valueOf('date', '2nd Oct 2026')).toBe('2026-10-02');
+        expect(valueOf('date', '5th Decoy 2026')).toBeNull();
+    });
+});
+
 describe('holds still works on real pages', () => {
     it('a quantity in its own cell is not a thousands group', () => {
         expect(holds(page(['Delivery', '1', '180.00', '180.00']), 'subtotal', '18000')).toBe(true);
