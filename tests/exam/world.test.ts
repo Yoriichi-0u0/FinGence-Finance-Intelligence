@@ -366,11 +366,16 @@ describe('set B against set A', () => {
         expect(copies).toEqual([]);
     });
 
-    it('set B repeats no line item of set A, nor any paragraph longer than a closing line', () => {
-        // Short lines such as "Payment within 30 days." appear in both, as in real life.
+    it('set B repeats no five words in a row of set A, in its line items or in any paragraph longer than a closing line', () => {
+        // Short closing lines such as "Payment within 30 days." appear in both, as in real life. A text under five words is compared whole.
         const texts = (w: World) => w.papers.flatMap(p => [...p.lines.map(l => l.description), ...p.body.filter(t => t.length >= 60)]);
-        const inA = new Set(texts(SET_A).map(fold));
-        expect(texts(SET_B).filter(t => inA.has(fold(t)))).toEqual([]);
+        const runs = (text: string) => {
+            const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+            return words.length < 5 ? [words.join(' ')] : words.slice(4).map((_, i) => words.slice(i, i + 5).join(' '));
+        };
+        const inA = new Set(texts(SET_A).flatMap(runs));
+        expect(runs('Hall hire for the closing seminar')).toContain('hall hire for the closing');
+        expect(texts(SET_B).filter(t => runs(t).some(r => inA.has(r)))).toEqual([]);
     });
 
     it('is the same company under its own business ID, and taxes what it sells', () => {
