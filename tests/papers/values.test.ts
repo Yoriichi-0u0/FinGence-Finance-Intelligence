@@ -98,3 +98,50 @@ describe('holds on other fields', () => {
         expect(holds(page(['text']), 'issuer', '')).toBe(false);
     });
 });
+
+describe('valueOf and holds on month words', () => {
+    it('reads only real month names, English and Malay', () => {
+        expect(valueOf('date', '3 Decoy 2026')).toBeNull();
+        expect(valueOf('date', '3 Marketing 2026')).toBeNull();
+        expect(valueOf('date', '3 Sept 2026')).toBe('2026-09-03');
+        expect(valueOf('date', '3 Mei 2026')).toBe('2026-05-03');
+        expect(valueOf('date', '3 Ogos 2026')).toBe('2026-08-03');
+        expect(valueOf('date', '3 Disember 2026')).toBe('2026-12-03');
+    });
+    it('does not find a date in a word that only starts like a month', () => {
+        expect(holds(page(['3 Marketing 2026']), 'date', '2026-03-03')).toBe(false);
+    });
+    it('does not take a quantity after a month word for a two digit year', () => {
+        expect(holds(page(['5 Oct 12 pcs']), 'date', '2012-10-05')).toBe(false);
+        expect(holds(page(['5 Oct', '2026']), 'date', '2026-10-05')).toBe(true);
+    });
+});
+
+describe('holds says no to part of a longer figure', () => {
+    it('a figure after a space in the same cell', () => expect(holds(page(['1 311.66']), 'total', '31166')).toBe(false));
+    it('a rate is not an amount', () => {
+        expect(holds(page(['SST 6.00%']), 'tax', '600')).toBe(false);
+        expect(holds(page(['SST 6.00 %']), 'tax', '600')).toBe(false);
+    });
+    it('an account number inside a longer run of digits', () => {
+        expect(holds(page(['1234 5140 2277 0193']), 'bankAccount', '514022770193')).toBe(false);
+        expect(holds(page(['5140 2277 0193 4']), 'bankAccount', '514022770193')).toBe(false);
+    });
+    it('a currency inside a part code', () => expect(holds(page(['Item RM-45']), 'currency', 'MYR')).toBe(false));
+});
+
+describe('holds still works on real pages', () => {
+    it('a quantity in its own cell is not a thousands group', () => {
+        expect(holds(page(['Delivery', '1', '180.00', '180.00']), 'subtotal', '18000')).toBe(true);
+    });
+    it('a line break ends a run of digits', () => {
+        expect(holds(page(['Pay to', 'Contoh Bank 5140 2277 0193'], ['13 November 2026']), 'bankAccount', '514022770193')).toBe(true);
+    });
+    it('an account split over two lines', () => {
+        expect(holds(page(['5140 2277'], ['0193']), 'bankAccount', '514022770193')).toBe(true);
+    });
+    it('brackets and an RM touching the figure', () => {
+        expect(holds(page(['RM1,311.66']), 'total', '131166')).toBe(true);
+        expect(holds(page(['(RM 0.02)']), 'rounding', '-2')).toBe(true);
+    });
+});
