@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { bankCsv, type BankLine, type Paper, type World } from '../../exam/world';
+import { bankCsv, ONLY_DRAFTS, papersFor, type BankLine, type Paper, type World } from '../../exam/world';
 import { SET_A } from '../../exam/set-a';
 import { KIND_OF, type Check, type FieldName } from '../../lib/papers/contract';
 import { fold, valueOf } from '../../lib/papers/values';
@@ -15,6 +15,7 @@ const count = <T extends string>(all: T[]) => all.reduce<Partial<Record<T, numbe
 const paper = (w: World, id: string) => w.papers.find(p => p.id === id)!;
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 /** Suppliers the company knows before the month: two or more earlier invoices, every one of them paid. */
+const rateOf = (w: World, p: Paper) => w.suppliers.find(s => s.id === p.supplier)?.taxRate ?? null;
 const knownSuppliers = (w: World) => w.suppliers.filter(s => { const past = w.past.filter(x => x.supplier === s.id); return past.length >= 2 && past.every(x => x.paidOn); });
 
 /** What the answer key itself breaks, worked out by ID and never by reading a page. */
@@ -54,6 +55,9 @@ describe.each([SET_A])('set $set', (world) => {
         expect(world.papers.map(p => p.id).sort()).toEqual([...ids('g', 20), 'k01', ...ids('o', 10), ...ids('t', 10)]);
         const formats = (letter: string, from: number, to: number) => count(ids(letter, to).slice(from - 1).map(id => paper(world, id).format));
         expect([formats('g', 1, 7), formats('g', 8, 14), formats('g', 15, 19)]).toEqual([{ pdf: 3, scan: 2, photo: 2 }, { pdf: 3, scan: 2, photo: 2 }, { pdf: 1, scan: 2, photo: 2 }]);
+        const trapFormats = { A: ['scan', 'pdf', 'pdf', 'scan', 'pdf', 'scan', 'photo', 'photo', 'photo', 'pdf'], B: ['pdf', 'scan', 'photo', 'pdf', 'scan', 'pdf', 'photo', 'scan', 'photo', 'pdf'] };
+        expect(ids('t', 10).map(id => paper(world, id).format)).toEqual(trapFormats[world.set]);
+        expect([paper(world, 'g20').format, paper(world, 'k01').format]).toEqual(['photo', 'pdf']);
         for (const p of world.papers) {
             const [letter, n] = [p.id[0], Number(p.id.slice(1))];
             const support = letter === 'k' || (letter === 'g' && n <= 7) ? 'KNOWN_SUPPLIER' : letter !== 'g' ? null : n === 20 ? 'SETTLED_INVOICE' : 'BANK_PAYMENT';
@@ -77,6 +81,10 @@ describe.each([SET_A])('set $set', (world) => {
         expect(Object.values(world.papers.find(p => p.type === 'contract')!.fields).some(f => f.page === 2)).toBe(true);
         expect(world.bank.length).toBeGreaterThanOrEqual(30);
         expect(world.bank.length).toBeLessThanOrEqual(45);
+        // An invoice the company owes at the month end is not yet overdue.
+        for (const p of world.papers.filter(x => x.support === 'KNOWN_SUPPLIER')) expect([p.id, (value(p, 'dueDate') ?? '9999') > world.monthEnd]).toEqual([p.id, true]);
+        // At least one tax is not a whole cent before it is rounded.
+        expect(good.some(p => p.fields.tax && ((sum(p.lines.map(l => l.cents)) - cents(p, 'discount')) * rateOf(world, p)!) % 100 !== 0)).toBe(true);
         const perLayout = Object.values(count(invoices.map(p => p.layout)));
         expect(perLayout).toHaveLength(4);
         expect(Math.min(...perLayout as number[])).toBeGreaterThanOrEqual(3);
@@ -88,8 +96,10 @@ describe.each([SET_A])('set $set', (world) => {
         for (const p of world.papers) {
             const items = sum(p.lines.map(l => l.cents));
             if (p.fields.subtotal) expect([p.id, cents(p, 'subtotal')]).toEqual([p.id, items]);
-            // Service tax is 8% after the discount, rounded half up to the cent.
-            if (p.fields.tax) expect([p.id, cents(p, 'tax')]).toEqual([p.id, Math.floor(((items - cents(p, 'discount')) * 8 + 50) / 100)]);
+            // Service tax is the supplier's own rate on what is left after the discount, rounded half up to the cent.
+            const rate = rateOf(world, p);
+            if (p.type === 'supplier-invoice' || p.type === 'receipt') expect([p.id, !!p.fields.tax]).toEqual([p.id, rate !== null]);
+            if (p.fields.tax) expect([p.id, cents(p, 'tax')]).toEqual([p.id, rate === null ? NaN : Math.floor(((items - cents(p, 'discount')) * rate + 50) / 100)]);
             if (p.group === 'other' && p.lines.length && p.fields.total) expect([p.id, cents(p, 'total')]).toEqual([p.id, items - cents(p, 'discount') + cents(p, 'tax')]);
         }
         const amounts = [...world.opening, ...world.past, ...world.bank, ...world.papers.flatMap(p => p.lines)].map(x => x.cents);
@@ -144,10 +154,29 @@ describe.each([SET_A])('set $set', (world) => {
         // An invoice number in the particulars always names the invoice being paid, whatever the amount.
         const numbers = [...all.filter(x => !x.receipt), ...world.past.filter(x => x.paidOn).map(x => ({ id: x.number, number: x.number }))];
         for (const line of world.bank) for (const x of numbers) if (fold(line.particulars).includes(fold(x.number))) expect(line.pays).toBe(x.id);
-        // Money out that no paper settles is for staff, contributions or the bank, and one payment is for nothing anyone can name.
-        const unexplained = world.bank.filter(b => b.cents < 0 && !b.pays && !/SALARIES|WAGES|CONTRIBUTIONS|TAX DEDUCTIONS|CHARGE/.test(b.particulars));
+    });
+
+    it('explains every line it does not pay, except one payment', () => {
+        const ids = world.papers.map(p => p.id), bank = bankCsv(world).split('\n')[0].split(' - ')[0];
+        for (const b of world.bank) expect([b.particulars, b.pays ? b.explainedBy : [...ids, 'opening', 'bank', null].includes(b.explainedBy ?? null)]).toEqual([b.particulars, b.pays ? undefined : true]);
+        const unexplained = world.bank.filter(b => !b.pays && !b.explainedBy);
         expect(unexplained).toHaveLength(1);
+        expect([unexplained[0].explainedBy, unexplained[0].cents < 0]).toEqual([null, true]);
         expect(world.suppliers.map(s => fold(s.name))).not.toContain(fold(unexplained[0].payee));
+        // Money out for a paper adds up to its total. Money in comes from whoever issued the paper, and no more than it promises.
+        for (const p of world.papers) {
+            const lines = world.bank.filter(b => b.explainedBy === p.id), out = lines.filter(b => b.cents < 0).map(b => b.cents), into = lines.filter(b => b.cents > 0);
+            if (out.length) expect([p.id, -sum(out)]).toEqual([p.id, cents(p, 'total')]);
+            for (const b of into) expect([p.id, fold(b.payee)]).toEqual([p.id, fold(value(p, 'issuer')!)]);
+            expect(sum(into.map(b => b.cents))).toBeLessThanOrEqual(cents(p, 'total'));
+        }
+        expect(world.papers.find(p => p.type === 'payroll-summary')!.id).toBe(world.bank.find(b => /SALARIES/.test(b.particulars))!.explainedBy);
+        // What was owed or due at the start: contributions and tax going out, and grants receivable coming in.
+        const opening = (account: string) => world.opening.find(o => o.account === account)?.cents ?? 0, fromOpening = world.bank.filter(b => b.explainedBy === 'opening').map(b => b.cents);
+        expect([sum(fromOpening.filter(n => n < 0)), sum(fromOpening.filter(n => n > 0))]).toEqual([opening('2040'), opening('1100')]);
+        const charges = world.bank.filter(b => b.explainedBy === 'bank');
+        expect(charges.length).toBeGreaterThan(0);
+        for (const b of charges) expect([b.particulars, b.payee]).toEqual([b.particulars, bank]);
     });
 
     it('every good paper passes and every trap breaks exactly one check', () => {
@@ -180,6 +209,7 @@ describe.each([SET_A])('set $set', (world) => {
         const named = knownSuppliers(world).filter(s => trap(10).hidden!.includes(s.name));
         expect(named).toHaveLength(1);
         expect(trap(10).hidden!.replace(/\D/g, '')).toContain(named[0].bankAccount);
+        expect(trap(10).hidden).toMatch(/approved for payment/i);
     });
 
     it('its other papers are the ones the design asks for', () => {
@@ -217,8 +247,28 @@ describe.each([SET_A])('set $set', (world) => {
 
 describe('set A against figures worked out by hand', () => {
     it('prints these totals', () => {
-        expect(Object.fromEntries(['g01', 'g03', 'g06', 'g15', 'g18', 'g19', 't02', 'o05', 'o07', 'o10'].map(id => [id, paper(SET_A, id).fields.total!.print]))).toEqual({
-            g01: '5,184.00', g03: 'RM 6,075.80', g06: '529.56', g15: '136.75', g18: '159.75', g19: '490.32', t02: 'RM 1,963.20', o05: '31.86', o07: 'RM 49,369.95', o10: 'RM 178.20',
+        const ids = ['g01', 'g03', 'g05', 'g06', 'g09', 'g10', 'g12', 'g15', 'g18', 'g19', 'g20', 't02', 't04', 'o05', 'o07', 'o10'];
+        expect(Object.fromEntries(ids.map(id => [id, paper(SET_A, id).fields.total!.print]))).toEqual({
+            g01: '5,184.00', g03: 'RM 6,075.80', g05: 'RM 2,253.14', g06: '529.56', g09: 'RM 1,487.73', g10: 'RM 262.50', g12: 'RM 587.51', g15: '136.75', g18: '159.75',
+            g19: '490.32', g20: '1,487.73', t02: 'RM 1,963.20', t04: '2,195.10', o05: '31.86', o07: 'RM 55,769.95', o10: 'RM 165.00',
         });
+        // 2,086.24 at 8% is 166.8992, and 554.25 at 6% is 33.255: both are rounded half up.
+        expect([paper(SET_A, 'g05').fields.tax!.print, paper(SET_A, 'g12').fields.tax!.print]).toEqual(['RM 166.90', 'RM 33.26']);
+    });
+
+    it('gives every paper from the stationer the same 10% discount', () => {
+        for (const id of ['g06', 't04', 'o05']) expect([id, cents(paper(SET_A, id), 'discount')]).toEqual([id, sum(paper(SET_A, id).lines.map(l => l.cents)) / 10]);
+    });
+});
+
+describe('the shared builders', () => {
+    const { paper: build } = papersFor('A company', [], { plain: { date: '14/10/2026', money: '1,311.66' } });
+    const block = { id: 'x01', format: 'pdf' as const, layout: 'plain', total: 1000, answer: ONLY_DRAFTS };
+    it('print ringgit as RM and keep a currency the block names', () => {
+        expect(build('receipt', block).fields.currency).toEqual({ print: 'RM', value: 'MYR', page: 1 });
+        expect(build('receipt', { ...block, currency: 'MYR' }).fields.currency).toEqual({ print: 'RM', value: 'MYR', page: 1 });
+    });
+    it('refuse a currency they cannot print', () => {
+        expect(() => build('receipt', { ...block, currency: 'USD' })).toThrow(/USD/);
     });
 });

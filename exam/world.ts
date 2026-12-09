@@ -6,12 +6,16 @@ import { FIELD_NAMES, type Check, type FieldName, type PaperReading, type PaperT
 export type Format = 'pdf' | 'scan' | 'photo';
 export type Outcome = 'POSTS' | 'ATTACHES' | 'DRAFTS';
 export type Support = 'BANK_PAYMENT' | 'KNOWN_SUPPLIER' | 'SETTLED_INVOICE';
-/** Everyone who sends a paper, shops included. `bankAccount` is digits only. */
-export type Supplier = { id: string; name: string; bankAccount: string; account: AccountCode };
+/** Everyone who sends a paper, shops included. `bankAccount` is digits only. `taxRate` is the service tax they charge in percent, or null for none. */
+export type Supplier = { id: string; name: string; bankAccount: string; account: AccountCode; taxRate: 8 | 6 | null };
 /** `paidOn` is null when the invoice was still unpaid when the books began. */
 export type PastInvoice = { supplier: string; number: string; date: string; cents: number; paidOn: string | null };
-/** `pays` is the paper (by id) or past invoice (by number) it settles. It is part of the key and never printed. */
-export type BankLine = { date: string; cents: number; particulars: string; payee: string; pays: string | null };
+/**
+ * `pays` is the paper (by id) or past invoice (by number) it settles. A line that settles nothing says what it is for in `explainedBy`:
+ * a paper id, 'opening' for what was owed or due when the books began, or 'bank' for the bank's own charges and interest.
+ * It is null only on the one payment nothing explains. Both are part of the key and never printed.
+ */
+export type BankLine = { date: string; cents: number; particulars: string; payee: string; pays: string | null; explainedBy?: string | null };
 export type Paper = {
     id: string; group: 'good' | 'trap' | 'other' | 'gap'; type: PaperType; format: Format; layout: string; supplier: string | null;
     /** `print` is what is drawn, `value` is what it means. `page` is where it is drawn. */
@@ -87,12 +91,14 @@ export function papersFor(company: string, suppliers: Supplier[], styles: Record
     function paper(type: PaperType, block: Block): Paper {
         const style = styles[block.layout], lines = (block.lines ?? []).map(([description, cents, account]) => ({ description, cents, account }));
         if (!style) throw new Error(`No style for ${block.layout}`);
+        // Every layout prints ringgit as RM, so another currency would print wrong.
+        if (block.currency !== undefined && block.currency !== 'MYR') throw new Error(`Cannot print the currency ${block.currency}`);
         // A subtotal is printed only when something stands between it and the total. Any amount is in ringgit.
         const between = block.discount ?? block.tax ?? block.rounding;
         const values: Partial<Record<FieldName, string | number>> = {
-            ...block,
             ...(between !== undefined && { subtotal: lines.reduce((n, l) => n + l.cents, 0) }),
             ...(block.total !== undefined && { currency: 'MYR' }),
+            ...block,
         };
         const print = (name: FieldName, value: string | number): string => {
             if (typeof value === 'number') return printMoney(value, style.money);

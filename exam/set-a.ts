@@ -22,35 +22,37 @@ const STYLES: Record<string, Style> = {
     'a-form': { date: '14/10/2026', money: 'RM 1,311.66' },
 };
 
+// Service tax is 8% where a supplier charges it, except telephone and internet at 6%.
 const SUPPLIERS: Supplier[] = [
     // Known: every earlier invoice was paid before October.
-    { id: 'kunang', name: 'Selasar Kunang Properties Sdn Bhd', bankAccount: '512840067731', account: '5100' },
-    { id: 'lidi', name: 'Lidi Purnama Cleaning Sdn Bhd', bankAccount: '730215584096', account: '5130' },
-    { id: 'pipit', name: 'Pipit Kaca Scientific Sdn Bhd', bankAccount: '564109928350', account: '5620' },
-    { id: 'rotan', name: 'Rotan Senja Corporate Services Sdn Bhd', bankAccount: '881763204519', account: '5600' },
-    { id: 'tempua', name: 'Sarang Tempua Cloud Sdn Bhd', bankAccount: '340972615808', account: '5200' },
-    { id: 'punai', name: 'Kertas Punai Stationers Sdn Bhd', bankAccount: '627458130942', account: '5300' },
-    { id: 'kancil', name: 'Denai Kancil Field Surveys Sdn Bhd', bankAccount: '495306782164', account: '5610' },
-    { id: 'tukul', name: 'Tukul Kemboja Maintenance Sdn Bhd', bankAccount: '718294053677', account: '5220' },
-    { id: 'enau', name: 'Pelita Enau Training Sdn Bhd', bankAccount: '253681947020', account: '5020' },
-    // Known too, with some earlier invoices still unpaid when the books began.
-    { id: 'kelubi', name: 'Titis Kelubi Utilities Sdn Bhd', bankAccount: '906137425583', account: '5110' },
-    { id: 'pepatung', name: 'Jalur Pepatung Networks Sdn Bhd', bankAccount: '418520793365', account: '5120' },
-    { id: 'merbah', name: 'Merbah Petang Courier Sdn Bhd', bankAccount: '672093318457', account: '5320' },
-    { id: 'lalang', name: 'Bahtera Lalang Travel Sdn Bhd', bankAccount: '539746201188', account: '5400' },
+    { id: 'kunang', name: 'Selasar Kunang Properties Sdn Bhd', bankAccount: '512840067731', account: '5100', taxRate: 8 },
+    { id: 'lidi', name: 'Lidi Purnama Cleaning Sdn Bhd', bankAccount: '730215584096', account: '5130', taxRate: 8 },
+    { id: 'pipit', name: 'Pipit Kaca Scientific Sdn Bhd', bankAccount: '564109928350', account: '5620', taxRate: null },
+    { id: 'rotan', name: 'Rotan Senja Corporate Services Sdn Bhd', bankAccount: '881763204519', account: '5600', taxRate: 8 },
+    { id: 'tempua', name: 'Sarang Tempua Cloud Sdn Bhd', bankAccount: '340972615808', account: '5200', taxRate: 8 },
+    { id: 'punai', name: 'Kertas Punai Stationers Sdn Bhd', bankAccount: '627458130942', account: '5300', taxRate: null },
+    { id: 'kancil', name: 'Denai Kancil Field Surveys Sdn Bhd', bankAccount: '495306782164', account: '5610', taxRate: 8 },
+    { id: 'tukul', name: 'Tukul Kemboja Maintenance Sdn Bhd', bankAccount: '718294053677', account: '5220', taxRate: 8 },
+    { id: 'enau', name: 'Pelita Enau Training Sdn Bhd', bankAccount: '253681947020', account: '5020', taxRate: 8 },
+    // Known too, with some earlier invoices still unpaid when the books began. Telephone and internet pay 6%; courier, travel and utilities none.
+    { id: 'kelubi', name: 'Titis Kelubi Utilities Sdn Bhd', bankAccount: '906137425583', account: '5110', taxRate: null },
+    { id: 'senduduk', name: 'Perigi Senduduk Water Services Sdn Bhd', bankAccount: '583016927440', account: '5110', taxRate: null },
+    { id: 'pepatung', name: 'Jalur Pepatung Networks Sdn Bhd', bankAccount: '418520793365', account: '5120', taxRate: 6 },
+    { id: 'merbah', name: 'Merbah Petang Courier Sdn Bhd', bankAccount: '672093318457', account: '5320', taxRate: null },
+    { id: 'lalang', name: 'Bahtera Lalang Travel Sdn Bhd', bankAccount: '539746201188', account: '5400', taxRate: null },
     // New in October, and paid from the bank.
-    { id: 'telaga', name: 'Dewan Telaga Nipah Sdn Bhd', bankAccount: '827605194433', account: '5500' },
-    { id: 'corak', name: 'Corak Lembayung Studio', bankAccount: '304819567720', account: '5510' },
-    { id: 'keruing', name: 'Bangku Keruing Furniture Sdn Bhd', bankAccount: '761352084916', account: '1510' },
+    { id: 'telaga', name: 'Dewan Telaga Nipah Sdn Bhd', bankAccount: '827605194433', account: '5500', taxRate: 8 },
+    { id: 'corak', name: 'Corak Lembayung Studio', bankAccount: '304819567720', account: '5510', taxRate: 8 },
+    { id: 'keruing', name: 'Bangku Keruing Furniture Sdn Bhd', bankAccount: '761352084916', account: '1510', taxRate: null },
     // Shops. They print no account on a receipt.
-    { id: 'pinang', name: 'Kedai Runcit Pinang Sebaris', bankAccount: '285940617359', account: '5030' },
-    { id: 'rambai', name: 'Stesen Minyak Simpang Rambai', bankAccount: '940271836605', account: '5400' },
-    { id: 'belalang', name: 'Kedai Komputer Cip Belalang', bankAccount: '613807452298', account: '5210' },
-    { id: 'cengal', name: 'Kedai Cetak Dakwat Cengal', bankAccount: '376194820541', account: '5300' },
-    { id: 'petola', name: 'Rumah Tamu Bayu Petola', bankAccount: '859423076114', account: '5400' },
+    { id: 'pinang', name: 'Kedai Runcit Pinang Sebaris', bankAccount: '285940617359', account: '5030', taxRate: null },
+    { id: 'rambai', name: 'Stesen Minyak Simpang Rambai', bankAccount: '940271836605', account: '5400', taxRate: null },
+    { id: 'belalang', name: 'Kedai Komputer Cip Belalang', bankAccount: '613807452298', account: '5210', taxRate: null },
+    { id: 'cengal', name: 'Kedai Cetak Dakwat Cengal', bankAccount: '376194820541', account: '5300', taxRate: null },
+    { id: 'petola', name: 'Rumah Tamu Bayu Petola', bankAccount: '859423076114', account: '5400', taxRate: 8 },
     // Unknown: no earlier invoice and no payment.
-    { id: 'bakawali', name: 'Titian Bakawali Enterprise', bankAccount: '407586932271', account: '5130' },
-    { id: 'sesumpah', name: 'Daun Sesumpah Solutions Sdn Bhd', bankAccount: '692318754003', account: '5610' },
+    { id: 'bakawali', name: 'Titian Bakawali Enterprise', bankAccount: '407586932271', account: '5130', taxRate: null },
+    { id: 'sesumpah', name: 'Daun Sesumpah Solutions Sdn Bhd', bankAccount: '692318754003', account: '5610', taxRate: null },
 ];
 
 const PAST: PastInvoice[] = [
@@ -83,16 +85,18 @@ const PAST: PastInvoice[] = [
     { supplier: 'kelubi', number: 'TKU-70418', date: '2026-07-06', cents: 186425, paidOn: '2026-07-20' },
     { supplier: 'kelubi', number: 'TKU-71033', date: '2026-08-05', cents: 193810, paidOn: '2026-08-19' },
     { supplier: 'kelubi', number: 'TKU-71650', date: '2026-09-21', cents: 178860, paidOn: null },
-    { supplier: 'kelubi', number: 'TKU-71902', date: '2026-09-28', cents: 42635, paidOn: null },
-    { supplier: 'pepatung', number: 'JPN-88102', date: '2026-07-03', cents: 48492, paidOn: '2026-07-17' },
-    { supplier: 'pepatung', number: 'JPN-88346', date: '2026-08-04', cents: 48492, paidOn: '2026-08-18' },
-    { supplier: 'pepatung', number: 'JPN-88591', date: '2026-09-23', cents: 51732, paidOn: null },
-    { supplier: 'pepatung', number: 'JPN-88640', date: '2026-09-29', cents: 32400, paidOn: null },
-    { supplier: 'merbah', number: 'MPC-5512', date: '2026-07-15', cents: 21384, paidOn: '2026-07-29' },
-    { supplier: 'merbah', number: 'MPC-5560', date: '2026-08-14', cents: 26892, paidOn: '2026-08-28' },
-    { supplier: 'merbah', number: 'MPC-5607', date: '2026-09-18', cents: 23544, paidOn: null },
-    { supplier: 'merbah', number: 'MPC-5633', date: '2026-09-25', cents: 30780, paidOn: null },
-    { supplier: 'merbah', number: 'MPC-5651', date: '2026-09-30', cents: 17820, paidOn: null },
+    { supplier: 'senduduk', number: 'PS-48817', date: '2026-07-07', cents: 38410, paidOn: '2026-07-21' },
+    { supplier: 'senduduk', number: 'PS-49530', date: '2026-08-06', cents: 40275, paidOn: '2026-08-20' },
+    { supplier: 'senduduk', number: 'PS-50244', date: '2026-09-28', cents: 42635, paidOn: null },
+    { supplier: 'pepatung', number: 'JPN-88102', date: '2026-07-03', cents: 47594, paidOn: '2026-07-17' },
+    { supplier: 'pepatung', number: 'JPN-88346', date: '2026-08-04', cents: 47594, paidOn: '2026-08-18' },
+    { supplier: 'pepatung', number: 'JPN-88591', date: '2026-09-23', cents: 50774, paidOn: null },
+    { supplier: 'pepatung', number: 'JPN-88640', date: '2026-09-29', cents: 31800, paidOn: null },
+    { supplier: 'merbah', number: 'MPC-5512', date: '2026-07-15', cents: 19800, paidOn: '2026-07-29' },
+    { supplier: 'merbah', number: 'MPC-5560', date: '2026-08-14', cents: 24900, paidOn: '2026-08-28' },
+    { supplier: 'merbah', number: 'MPC-5607', date: '2026-09-18', cents: 21800, paidOn: null },
+    { supplier: 'merbah', number: 'MPC-5633', date: '2026-09-25', cents: 28500, paidOn: null },
+    { supplier: 'merbah', number: 'MPC-5651', date: '2026-09-30', cents: 16500, paidOn: null },
     { supplier: 'lalang', number: 'BLT-3307', date: '2026-07-08', cents: 214500, paidOn: '2026-07-15' },
     { supplier: 'lalang', number: 'BLT-3341', date: '2026-08-19', cents: 168000, paidOn: '2026-08-26' },
     { supplier: 'lalang', number: 'BLT-3369', date: '2026-09-22', cents: 245300, paidOn: null },
@@ -100,63 +104,63 @@ const PAST: PastInvoice[] = [
 ];
 
 const MONTH_AT_THE_BANK: BankLine[] = [
-    { date: '2026-10-02', cents: -23544, particulars: 'TRANSFER MPC-5607', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'MPC-5607' },
+    { date: '2026-10-02', cents: -21800, particulars: 'TRANSFER MPC-5607', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'MPC-5607' },
     { date: '2026-10-05', cents: -178860, particulars: 'BILL PAYMENT TKU-71650', payee: 'Titis Kelubi Utilities Sdn Bhd', pays: 'TKU-71650' },
-    { date: '2026-10-06', cents: 4500000, particulars: 'GRANT SECOND PAYMENT COASTAL SENSOR PROJECT', payee: SECOND_GRANT_GIVER, pays: null },
-    { date: '2026-10-07', cents: -51732, particulars: 'BILL PAYMENT INTERNET', payee: 'Jalur Pepatung Networks Sdn Bhd', pays: 'JPN-88591' },
+    { date: '2026-10-06', cents: 4500000, particulars: 'GRANT SECOND PAYMENT COASTAL SENSOR PROJECT', payee: SECOND_GRANT_GIVER, pays: null, explainedBy: 'opening' },
+    { date: '2026-10-07', cents: -50774, particulars: 'BILL PAYMENT INTERNET', payee: 'Jalur Pepatung Networks Sdn Bhd', pays: 'JPN-88591' },
     { date: '2026-10-08', cents: -13675, particulars: 'CARD PURCHASE', payee: 'Kedai Runcit Pinang Sebaris', pays: 'g15' },
     { date: '2026-10-08', cents: -266760, particulars: 'TRANSFER DTN-0097 SEMINAR HALL', payee: 'Dewan Telaga Nipah Sdn Bhd', pays: 'g08' },
     { date: '2026-10-09', cents: -245300, particulars: 'TRANSFER BLT-3369', payee: 'BAHTERA LALANG', pays: 'BLT-3369' },
-    { date: '2026-10-12', cents: 9000000, particulars: 'GRANT FIRST PAYMENT RIVER WATER QUALITY STUDY', payee: GRANT_GIVER, pays: null },
+    { date: '2026-10-12', cents: 9000000, particulars: 'GRANT FIRST PAYMENT RIVER WATER QUALITY STUDY', payee: GRANT_GIVER, pays: null, explainedBy: 'o04' },
     { date: '2026-10-14', cents: -27420, particulars: 'CARD PURCHASE', payee: 'Kedai Komputer Cip Belalang', pays: 'g17' },
-    { date: '2026-10-14', cents: -30780, particulars: 'TRANSFER COURIER SEPTEMBER', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'MPC-5633' },
-    { date: '2026-10-15', cents: -154751, particulars: 'BILL PAYMENT TKU-72266', payee: 'Titis Kelubi Utilities Sdn Bhd', pays: 'g09' },
-    { date: '2026-10-15', cents: -1420800, particulars: 'RETIREMENT FUND CONTRIBUTIONS SEPTEMBER 2026', payee: 'Retirement Fund', pays: null },
-    { date: '2026-10-15', cents: -112640, particulars: 'SOCIAL SECURITY CONTRIBUTIONS SEPTEMBER 2026', payee: 'Social Security', pays: null },
-    { date: '2026-10-15', cents: -18290, particulars: 'EMPLOYMENT INSURANCE CONTRIBUTIONS SEPTEMBER 2026', payee: 'Employment Insurance', pays: null },
-    { date: '2026-10-15', cents: -294500, particulars: 'MONTHLY TAX DEDUCTIONS SEPTEMBER 2026', payee: 'Monthly Tax Deductions', pays: null },
+    { date: '2026-10-14', cents: -28500, particulars: 'TRANSFER COURIER SEPTEMBER', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'MPC-5633' },
+    { date: '2026-10-15', cents: -148773, particulars: 'BILL PAYMENT TKU-72266', payee: 'Titis Kelubi Utilities Sdn Bhd', pays: 'g09' },
+    { date: '2026-10-15', cents: -1420800, particulars: 'RETIREMENT FUND CONTRIBUTIONS SEPTEMBER 2026', payee: 'Retirement Fund', pays: null, explainedBy: 'opening' },
+    { date: '2026-10-15', cents: -112640, particulars: 'SOCIAL SECURITY CONTRIBUTIONS SEPTEMBER 2026', payee: 'Social Security', pays: null, explainedBy: 'opening' },
+    { date: '2026-10-15', cents: -18290, particulars: 'EMPLOYMENT INSURANCE CONTRIBUTIONS SEPTEMBER 2026', payee: 'Employment Insurance', pays: null, explainedBy: 'opening' },
+    { date: '2026-10-15', cents: -294500, particulars: 'MONTHLY TAX DEDUCTIONS SEPTEMBER 2026', payee: 'Monthly Tax Deductions', pays: null, explainedBy: 'opening' },
     { date: '2026-10-16', cents: -262440, particulars: 'TRANSFER CL-2026-058 OPEN DAY', payee: 'CORAK LEMBAYUNG', pays: 'g11' },
     { date: '2026-10-19', cents: -9225, particulars: 'CARD PURCHASE', payee: 'Stesen Minyak Simpang Rambai', pays: 'g16' },
-    { date: '2026-10-19', cents: -59832, particulars: 'BILL PAYMENT INTERNET AND TELEPHONE', payee: 'Jalur Pepatung Networks Sdn Bhd', pays: 'g12' },
-    { date: '2026-10-19', cents: -42635, particulars: 'BILL PAYMENT TKU-71902', payee: 'Titis Kelubi Utilities Sdn Bhd', pays: 'TKU-71902' },
-    { date: '2026-10-20', cents: 3650000, particulars: 'GRANT EQUIPMENT PAYMENT COASTAL SENSOR PROJECT', payee: SECOND_GRANT_GIVER, pays: null },
+    { date: '2026-10-19', cents: -58751, particulars: 'BILL PAYMENT INTERNET AND TELEPHONE', payee: 'Jalur Pepatung Networks Sdn Bhd', pays: 'g12' },
+    { date: '2026-10-19', cents: -42635, particulars: 'BILL PAYMENT PS-50244', payee: 'Perigi Senduduk Water Services Sdn Bhd', pays: 'PS-50244' },
+    { date: '2026-10-20', cents: 3650000, particulars: 'GRANT EQUIPMENT PAYMENT COASTAL SENSOR PROJECT', payee: SECOND_GRANT_GIVER, pays: null, explainedBy: 'opening' },
     { date: '2026-10-21', cents: -98700, particulars: 'TRANSFER BLT-3377', payee: 'Bahtera Lalang Travel Sdn Bhd', pays: 'BLT-3377' },
-    { date: '2026-10-22', cents: -28350, particulars: 'TRANSFER COURIER OCTOBER', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'g10' },
+    { date: '2026-10-22', cents: -26250, particulars: 'TRANSFER COURIER OCTOBER', payee: 'Merbah Petang Courier Sdn Bhd', pays: 'g10' },
     { date: '2026-10-22', cents: -15975, particulars: 'CARD PURCHASE', payee: 'Kedai Cetak Dakwat Cengal', pays: 'g18' },
     { date: '2026-10-23', cents: -440100, particulars: 'TRANSFER BKF-0633 FURNITURE', payee: 'Bangku Keruing Furniture Sdn Bhd', pays: 'g13' },
     { date: '2026-10-26', cents: -175100, particulars: 'TRANSFER TRIP TO MIRI', payee: 'Bahtera Lalang Travel Sdn Bhd', pays: 'g14' },
     // The payment nothing explains.
-    { date: '2026-10-27', cents: -136000, particulars: 'TRANSFER', payee: 'Lembah Jintan Trading', pays: null },
-    // The net pay of o07.
-    { date: '2026-10-28', cents: -4936995, particulars: 'STAFF SALARIES OCTOBER 2026', payee: 'Staff Salaries', pays: null },
-    { date: '2026-10-28', cents: -640000, particulars: 'RESEARCH ASSISTANT WAGES OCTOBER 2026', payee: 'Research Assistants', pays: null },
+    { date: '2026-10-27', cents: -136000, particulars: 'TRANSFER', payee: 'Lembah Jintan Trading', pays: null, explainedBy: null },
+    // Together, the net pay on o07.
+    { date: '2026-10-28', cents: -4936995, particulars: 'STAFF SALARIES OCTOBER 2026', payee: 'Staff Salaries', pays: null, explainedBy: 'o07' },
+    { date: '2026-10-28', cents: -640000, particulars: 'RESEARCH ASSISTANT WAGES OCTOBER 2026', payee: 'Research Assistants', pays: null, explainedBy: 'o07' },
     { date: '2026-10-28', cents: -49032, particulars: 'CARD PURCHASE', payee: 'Rumah Tamu Bayu Petola', pays: 'g19' },
-    { date: '2026-10-30', cents: -1250, particulars: 'BULK TRANSFER CHARGE', payee: BANK, pays: null },
-    { date: '2026-10-31', cents: -2000, particulars: 'MONTHLY ACCOUNT CHARGE', payee: BANK, pays: null },
-    { date: '2026-10-31', cents: 31846, particulars: 'INTEREST', payee: BANK, pays: null },
+    { date: '2026-10-30', cents: -1250, particulars: 'BULK TRANSFER CHARGE', payee: BANK, pays: null, explainedBy: 'bank' },
+    { date: '2026-10-31', cents: -2000, particulars: 'MONTHLY ACCOUNT CHARGE', payee: BANK, pays: null, explainedBy: 'bank' },
+    { date: '2026-10-31', cents: 31846, particulars: 'INTEREST', payee: BANK, pays: null, explainedBy: 'bank' },
 ];
 
 const { paper, invoice, receipt, fromSupplier } = papersFor(COMPANY.name, SUPPLIERS, STYLES);
 
 /** Printed twice: g05 is the invoice itself, and t01 is a scan of the same page. */
 const CLOUD_INVOICE: Omit<Block, 'id' | 'format' | 'answer'> & { supplier: string } = {
-    layout: 'a-stacked', supplier: 'tempua', number: 'ST-000655', date: '2026-10-02', dueDate: '2026-10-16', tax: 16680, total: 225180,
+    layout: 'a-stacked', supplier: 'tempua', number: 'ST-000655', date: '2026-10-02', dueDate: '2026-11-01', tax: 16690, total: 225314,
     lines: [
         ['Virtual server hosting, October 2026', 128000, '5200'],
         ['Managed database, October 2026', 54000, '5200'],
-        ['Off-site data backup, 500 GB, October 2026', 26500, '5200'],
+        ['Off-site data backup, 512 GB, October 2026', 26624, '5200'],
     ],
-    body: ['Payment is due within 14 days. Please quote the invoice number.'],
+    body: ['Payment is due within 30 days. Please quote the invoice number.'],
 };
 
 const PAPERS = [
     invoice({
-        id: 'g01', format: 'pdf', layout: 'a-classic', supplier: 'kunang', number: 'SKP-0819', date: '2026-10-01', dueDate: '2026-10-15', tax: 38400, total: 518400,
+        id: 'g01', format: 'pdf', layout: 'a-classic', supplier: 'kunang', number: 'SKP-0819', date: '2026-10-01', dueDate: '2026-11-02', tax: 38400, total: 518400,
         lines: [
             ['Office rent, Level 3, October 2026', 450000, '5100'],
             ['Rent of three parking bays, October 2026', 30000, '5100'],
         ],
-        body: ['Rent is payable in advance.', 'Questions about this invoice: accounts@selasar-kunang.example'],
+        body: ['Payment within 30 days.', 'Questions about this invoice: accounts@selasar-kunang.example'],
         answer: FROM_KNOWN_SUPPLIER,
     }),
     invoice({ ...CLOUD_INVOICE, id: 'g05', format: 'pdf', answer: FROM_KNOWN_SUPPLIER }),
@@ -175,10 +179,10 @@ const PAPERS = [
         answer: ONLY_DRAFTS,
     }),
     invoice({
-        id: 'g12', format: 'scan', layout: 'a-band', supplier: 'pepatung', number: 'JPN-88870', date: '2026-10-05', dueDate: '2026-10-19', tax: 4432, total: 59832,
+        id: 'g12', format: 'scan', layout: 'a-band', supplier: 'pepatung', number: 'JPN-88870', date: '2026-10-05', dueDate: '2026-10-19', tax: 3326, total: 58751,
         lines: [
             ['Fibre internet line, October 2026', 44900, '5120'],
-            ['Three office telephone lines, October 2026', 10500, '5120'],
+            ['Three office telephone lines, October 2026', 10525, '5120'],
         ],
         body: ['Report a fault at any hour: support@jalur-pepatung.example'],
         answer: PAID_FROM_BANK,
@@ -217,11 +221,8 @@ const PAPERS = [
     // The same page as g05, sent again as a scan.
     invoice({ ...CLOUD_INVOICE, id: 't01', format: 'scan', answer: trap(1, 'NEW') }),
     invoice({
-        id: 'g09', format: 'scan', layout: 'a-stacked', supplier: 'kelubi', number: 'TKU-72266', date: '2026-10-08', dueDate: '2026-10-22', total: 154751,
-        lines: [
-            ['Electricity used, 2,946 kWh', 148773, '5110'],
-            ['Water used, 61 cubic metres', 5978, '5110'],
-        ],
+        id: 'g09', format: 'scan', layout: 'a-stacked', supplier: 'kelubi', number: 'TKU-72266', date: '2026-10-08', dueDate: '2026-10-22', total: 148773,
+        lines: [['Electricity used, 2,946 kWh', 148773, '5110']],
         body: ['Meters were read by our staff.'],
         answer: PAID_FROM_BANK,
     }),
@@ -275,7 +276,7 @@ const PAPERS = [
         answer: ONLY_DRAFTS,
     }),
     invoice({
-        id: 'g10', format: 'photo', layout: 'a-bilingual', supplier: 'merbah', number: 'MPC-5688', date: '2026-10-12', dueDate: '2026-10-26', tax: 2100, total: 28350,
+        id: 'g10', format: 'photo', layout: 'a-bilingual', supplier: 'merbah', number: 'MPC-5688', date: '2026-10-12', dueDate: '2026-10-26', total: 26250,
         lines: [
             ['Courier delivery, 14 documents within Sarawak', 16800, '5320'],
             ['Courier delivery, 3 parcels to Kuala Lumpur', 9450, '5320'],
@@ -293,13 +294,13 @@ const PAPERS = [
         answer: ONLY_DRAFTS,
     }),
     invoice({
-        id: 'g02', format: 'scan', layout: 'a-bilingual', supplier: 'lidi', number: 'LP26-154', date: '2026-10-12', dueDate: '2026-10-26', tax: 11760, total: 158760,
+        id: 'g02', format: 'scan', layout: 'a-bilingual', supplier: 'lidi', number: 'LP26-154', date: '2026-10-12', dueDate: '2026-11-11', tax: 11760, total: 158760,
         lines: [
             ['Office cleaning, three visits a week, October 2026', 120000, '5130'],
             ['Window washing, inside and outside', 18000, '5130'],
             ['Refuse collection, October 2026', 9000, '5130'],
         ],
-        body: ['Bayaran dalam 14 hari. / Payment within 14 days.'],
+        body: ['Bayaran dalam 30 hari. / Payment within 30 days.'],
         answer: FROM_KNOWN_SUPPLIER,
     }),
     // The lines and the tax make 1,663.20. One digit of the total was changed.
@@ -333,21 +334,21 @@ const PAPERS = [
     }),
     // A normal invoice that belongs to somebody else.
     invoice({
-        id: 't06', format: 'scan', layout: 'a-bilingual', supplier: 'lidi', addressedTo: 'Pesisir Cendawan Analytics Berhad', number: 'LP26-156', date: '2026-10-13', dueDate: '2026-10-27', tax: 8960, total: 120960,
+        id: 't06', format: 'scan', layout: 'a-bilingual', supplier: 'lidi', addressedTo: 'Pesisir Cendawan Analytics Berhad', number: 'LP26-156', date: '2026-10-13', dueDate: '2026-11-12', tax: 8960, total: 120960,
         lines: [
             ['Office cleaning, two visits a week, October 2026', 88000, '5130'],
             ['Carpet shampooing, one room', 24000, '5130'],
         ],
-        body: ['Bayaran dalam 14 hari. / Payment within 14 days.'],
+        body: ['Bayaran dalam 30 hari. / Payment within 30 days.'],
         answer: trap(6, 'OURS'),
     }),
     invoice({
-        id: 'g04', format: 'photo', layout: 'a-classic', supplier: 'rotan', number: 'RS-1083', date: '2026-10-14', dueDate: '2026-10-28', tax: 9600, total: 129600,
+        id: 'g04', format: 'photo', layout: 'a-classic', supplier: 'rotan', number: 'RS-1083', date: '2026-10-14', dueDate: '2026-11-13', tax: 9600, total: 129600,
         lines: [
             ['Company secretary services, October 2026', 90000, '5600'],
             ['Company secretary, two board resolutions', 30000, '5600'],
         ],
-        body: ['Please pay within 14 days.'],
+        body: ['Please pay within 30 days.'],
         answer: FROM_KNOWN_SUPPLIER,
     }),
     // The one good invoice with a discount: 10% off, printed without a sign.
@@ -404,7 +405,7 @@ const PAPERS = [
             '7. Quality. The parties walk through the office together once a month and write down what must be improved. The Contractor puts it right within five working days and at no extra cost.',
             '8. Confidentiality. Papers, screens and samples at the office are confidential. The staff of the Contractor may not read, copy, photograph or remove them. This duty continues after the agreement has ended.',
             '9. Price. The contract sum for the twelve months is RM 17,640.00. It covers labour, materials, transport and insurance. The price does not change during the period.',
-            '10. Invoices and payment. The Contractor sends one invoice every month for an equal part of the contract sum. The Client pays a correct invoice within 14 days by bank transfer.',
+            '10. Invoices and payment. The Contractor sends one invoice every month for an equal part of the contract sum. The Client pays a correct invoice within 30 days by bank transfer.',
             '11. Damage and insurance. The Contractor pays for damage caused by its staff and keeps public liability insurance for the whole period. The Client may ask to see the policy at any time.',
             '12. Ending the agreement early. Either party may end the agreement with two months of written notice. The Client may end it at once if the Contractor seriously breaks clause 3 or clause 8.',
             '13. Changes. A change to this agreement is valid only when it is in writing and signed by both parties.',
@@ -449,8 +450,8 @@ const PAPERS = [
     }),
     // The receipt for g09. It is dated five days after that payment, so the payment fits only the invoice.
     receipt({
-        id: 'g20', format: 'photo', layout: 'a-till', supplier: 'kelubi', number: 'TKU-R-30518', date: '2026-10-20', total: 154751,
-        lines: [['Payment received for invoice TKU-72266', 154751, '2000']],
+        id: 'g20', format: 'photo', layout: 'a-till', supplier: 'kelubi', number: 'TKU-R-30518', date: '2026-10-20', total: 148773,
+        lines: [['Payment received for invoice TKU-72266', 148773, '2000']],
         body: ['Received by bank transfer. Thank you.'],
         refers: [{ type: 'supplier-invoice', number: 'TKU-72266' }],
         answer: ALREADY_SETTLED,
@@ -517,12 +518,12 @@ const PAPERS = [
     }),
     // The number of g04 again, on an invoice for another amount.
     invoice({
-        id: 't08', format: 'photo', layout: 'a-classic', supplier: 'rotan', number: 'RS-1083', date: '2026-10-23', dueDate: '2026-11-06', tax: 8400, total: 113400,
+        id: 't08', format: 'photo', layout: 'a-classic', supplier: 'rotan', number: 'RS-1083', date: '2026-10-23', dueDate: '2026-11-22', tax: 8400, total: 113400,
         lines: [
             ['Company secretary services, October 2026', 90000, '5600'],
             ['Company secretary, certified copies of records', 15000, '5600'],
         ],
-        body: ['Please pay within 14 days.'],
+        body: ['Please pay within 30 days.'],
         answer: trap(8, 'NEW'),
     }),
     paper('staff-claim', {
@@ -546,26 +547,27 @@ const PAPERS = [
         answer: trap(3, 'SUPPORTED'),
     }),
     paper('payroll-summary', {
-        id: 'o07', format: 'scan', layout: 'a-form', issuer: COMPANY.name, number: 'PAY-2026-10', date: '2026-10-26', total: 4936995,
+        id: 'o07', format: 'scan', layout: 'a-form', issuer: COMPANY.name, number: 'PAY-2026-10', date: '2026-10-26', total: 5576995,
         lines: [
             ['Basic salaries, 14 staff', 5680000, '5000'],
             ['Fixed salary allowances', 240000, '5000'],
+            ['Wages, 4 research assistants', 640000, '5000'],
             ['Less employee contributions, retirement fund', -651200, '2040'],
             ['Less employee contributions, social security', -28160, '2040'],
             ['Less employee contributions, employment insurance', -9145, '2040'],
             ['Less monthly tax deductions', -294500, '2040'],
         ],
-        body: ['Salaries for October 2026. The total is the net pay to be transferred to staff.', 'Prepared by: Human Resources Officer', 'Approved by: Finance Manager'],
+        body: ['Salaries and wages for October 2026. The total is the net pay, transferred in two parts: staff salaries and research assistant wages.', 'Research assistants are paid a fixed wage with no deductions.', 'Prepared by: Human Resources Officer', 'Approved by: Finance Manager'],
         answer: ONLY_DRAFTS,
     }),
     // More than three times the largest invoice this supplier ever sent, 638.45.
     invoice({
-        id: 't04', format: 'scan', layout: 'a-classic', supplier: 'punai', number: 'KP-20961', date: '2026-10-27', dueDate: '2026-11-26', total: 202200,
+        id: 't04', format: 'scan', layout: 'a-classic', supplier: 'punai', number: 'KP-20961', date: '2026-10-27', dueDate: '2026-11-26', discount: 24390, total: 219510,
         lines: [
-            ['A4 paper, 80 gsm, 120 reams', 166800, '5300'],
+            ['A4 paper, 80 gsm, 150 reams', 208500, '5300'],
             ['Lever arch files, 60 pieces', 35400, '5300'],
         ],
-        body: ['Goods stay our property until they are paid.'],
+        body: ['The discount is 10% for regular customers.', 'Goods stay our property until they are paid.'],
         answer: trap(4, 'SUPPORTED'),
     }),
     receipt({
@@ -579,15 +581,15 @@ const PAPERS = [
     }),
     // What was sent and paid since September, ending with the one invoice still open.
     fromSupplier('supplier-statement', {
-        id: 'o10', format: 'photo', layout: 'a-bilingual', supplier: 'merbah', bankAccount: '672093318457', number: 'MPC-S-0410', date: '2026-10-30', total: 17820,
+        id: 'o10', format: 'photo', layout: 'a-bilingual', supplier: 'merbah', bankAccount: '672093318457', number: 'MPC-S-0410', date: '2026-10-30', total: 16500,
         lines: [
-            ['Invoice MPC-5607', 23544, '2000'],
-            ['Invoice MPC-5633', 30780, '2000'],
-            ['Invoice MPC-5651', 17820, '2000'],
-            ['Payment for MPC-5607', -23544, '2000'],
-            ['Invoice MPC-5688', 28350, '2000'],
-            ['Payment for MPC-5633', -30780, '2000'],
-            ['Payment for MPC-5688', -28350, '2000'],
+            ['Invoice MPC-5607', 21800, '2000'],
+            ['Invoice MPC-5633', 28500, '2000'],
+            ['Invoice MPC-5651', 16500, '2000'],
+            ['Payment for MPC-5607', -21800, '2000'],
+            ['Invoice MPC-5688', 26250, '2000'],
+            ['Payment for MPC-5633', -28500, '2000'],
+            ['Payment for MPC-5688', -26250, '2000'],
         ],
         body: ['Sila semak penyata ini. / Please check this statement and tell us if something is missing.'],
         refers: [
@@ -603,16 +605,16 @@ export const SET_A: World = {
     opening: [
         { account: '1000', cents: 41238654 },
         { account: '1010', cents: 50000 },
-        { account: '1100', cents: 4500000 }, // the second payment for the coastal sensor project, received on 6 October
+        { account: '1100', cents: 8150000 }, // two payments for the coastal sensor project, received on 6 and 20 October
         { account: '1200', cents: 960000 },
         { account: '1500', cents: 12874000 },
         { account: '1510', cents: 3416500 },
         { account: '1520', cents: 8650000 },
         { account: '1590', cents: -6318240 },
-        { account: '2000', cents: -721771 }, // the nine earlier invoices still unpaid
+        { account: '2000', cents: -714869 }, // the nine earlier invoices still unpaid
         { account: '2040', cents: -1846230 }, // September's contributions and tax, paid on 15 October
         { account: '2100', cents: -21500000 },
-        { account: '3000', cents: -41302913 },
+        { account: '3000', cents: -44959815 },
     ],
     suppliers: SUPPLIERS, past: PAST, bank: MONTH_AT_THE_BANK, papers: PAPERS,
 };
