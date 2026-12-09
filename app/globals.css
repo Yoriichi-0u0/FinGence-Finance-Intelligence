@@ -81,10 +81,8 @@
   --bad-line: #f6bccb;
 
   --rail: #0d1233;
-  --rail-raise: #1a2150;
   --rail-ink: #eef1ff;
   --rail-muted: #aab4e2;
-  --rail-line: rgb(255 255 255 / 0.1);
   --rail-mark: #8b95ff;
 
   --gradient-brand: linear-gradient(#5a62ea, #5a62ea);
@@ -170,7 +168,6 @@
     --bad-soft: #321536;
     --bad-line: #6d2a50;
     --rail: #070b24;
-    --rail-raise: #141b47;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
     --chart-grid: #232c62;
   }
@@ -230,7 +227,6 @@
     --bad-soft: #321536;
     --bad-line: #6d2a50;
     --rail: #070b24;
-    --rail-raise: #141b47;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
     --chart-grid: #232c62;
   }
@@ -338,11 +334,6 @@ select {
   outline-offset: 2px;
 }
 
-/* On the dark menu the same outline takes a lighter indigo, so it can be seen there too. */
-.on-rail :focus-visible {
-  outline-color: var(--rail-mark);
-}
-
 ::selection {
   background: color-mix(in srgb, var(--brand) 22%, transparent);
 }
@@ -354,6 +345,21 @@ code {
 
 .panel-shadow {
   box-shadow: var(--shadow-panel);
+}
+
+/* The place you are in: one woven stitch, drawn flat, under its name in the top bar. */
+.woven-under::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0.2rem;
+  height: 5px;
+  background: repeating-linear-gradient(0deg, var(--brand) 0 1.3px, transparent 1.3px 2.6px);
+  clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+}
+@media (forced-colors: active) {
+  .woven-under {
+    text-decoration: underline;
+  }
 }
 
 .thin-scrollbar {
@@ -531,14 +537,6 @@ details[open] > summary .disclosure-chevron {
   select,
   textarea {
     font-size: max(16px, 1em);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .bar-material {
-    background-color: var(--surface);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 

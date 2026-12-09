@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { askRoom, hang, layOut, notePlace, outline, stitchAt } from '../../lib/woven/layout';
+import { hang, layOut, notePlace, outline, stitchAt } from '../../lib/woven/layout';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -172,18 +172,8 @@ describe('what hangs from the cloth', () => {
             for (let i = 1; i < across.length; i++) expect(across[i].left - across[i - 1].left - across[i - 1].width).toBeGreaterThanOrEqual(11.5);
         }
     });
-    it.each([600, 740, 980, 1200])('keeps clear of the right edge of a cloth %i px wide, where Ask Fin floats', width => {
-        const l = layOut(w, width), from = width < 700 ? 0 : 338, last = [w.stitches.at(-1)!.id], [near] = hang(l, last, from), [clear] = hang(l, last, from, 134);
-        expect(near.left + near.width).toBe(width); expect(clear.left + clear.width).toBe(width - 134); expect(clear.width).toBeGreaterThanOrEqual(220);
-    });
-    it('makes that room only where the button is, and only as much as it takes', () => {
-        expect(askRoom(1400, 1440)).toBe(134); expect(askRoom(984, 1024)).toBe(134);
-        // Phones and tablets have Fin in the bar below, and a wide window has the button beside the page.
-        expect(askRoom(728, 768)).toBe(0); expect(askRoom(359, 375)).toBe(0); expect(askRoom(1600, 1920)).toBe(0);
-    });
-    it('covers the edge rather than drop a tag or make one too narrow to read', () => {
-        for (const [width, n] of [[343, 1], [343, 24], [740, 2]]) expect(hang(layOut(w, width), some(n), 0, 134).length).toBe(hang(layOut(w, width), some(n), 0).length);
-        expect(hang(layOut(w, 343), some(1), 0, 134)).toEqual(hang(layOut(w, 343), some(1), 0)); expect(hang(layOut(w, 343), some(24), 0, 134)).toEqual(hang(layOut(w, 343), some(24), 0));
+    it('uses the cloth up to its right edge: Ask Fin is in the bar, not over the page', () => {
+        for (const width of [600, 980, 1200]) { const [near] = hang(layOut(w, width), [w.stitches.at(-1)!.id], 0); expect(near.left + near.width).toBe(width); }
     });
     it('ties each string to its own stitch and its own tag, and never crosses two', () => {
         const l = layOut(w, 1200), tags = hang(l, some(3), 0);
@@ -202,6 +192,24 @@ describe('what hangs from the cloth', () => {
         expect(html.indexOf('Open bank:BANK-FY-0496')).toBeGreaterThan(html.indexOf('<input')); expect(html.indexOf('Settled without you')).toBeGreaterThan(html.indexOf('Open bank:BANK-FY-0496'));
         // The list beside it names each kind with its count, so the cloth's own list would say it twice.
         expect(html).not.toContain('What each stitch means');
+    });
+    it('names the months on paper for the width of paper', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w }));
+        expect(html).toContain('<span class="print:hidden">September</span><span class="hidden print:inline">Sep</span>');
+    });
+    it('places tags as a share of the width, so they stay on the page when paper is narrower than the screen', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), beside: createElement('p', null, 'Settled') } }));
+        const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:([\d.]+)%"/.exec(html) ?? [];
+        expect(Number(wide) + Number(from)).toBeCloseTo(100, 1);
+        // The list beside them gives way by the same share, so the two never overlap.
+        expect(Number(/style="width:([\d.]+)%"><p>Settled/.exec(html)?.[1])).toBeLessThan(Number(from));
+    });
+    it('puts the list under the tags on paper, where beside them it would be too narrow to read', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), beside: createElement('p', null, 'Settled') } }));
+        const list = /<div class="([^"]*)" style="width:[\d.]+%"><p>Settled/.exec(html)?.[1] ?? '';
+        expect(list).toContain('print:row-start-auto'); expect(list).toContain('print:w-auto!');
+        // A page break never cuts a tag in two.
+        expect(/<div class="([^"]*)"[^>]*><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
     });
     it('still shows the list when nothing hangs', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, beside: createElement('p', null, 'Settled without you') } }));

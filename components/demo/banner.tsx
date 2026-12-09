@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Building2, Cpu, FileText, Fingerprint, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
 import { useDemoProcessing } from './context';
-import { periodLabel, usesOwnDocuments } from './shared';
+import { usesOwnDocuments } from './shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 
 const chip = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset';
@@ -17,7 +17,7 @@ function Chip({ tone = 'plain', icon, title, children }: { tone?: keyof typeof T
 }
 
 /**
- * One line of status chips above every page: whose workspace this is, which documents the page reflects, and how
+ * One line of status chips above every page: whose workspace this is, whether the documents are samples, and how
  * they were processed. Processing IDs and model names are shown to Admins and Superadmins only.
  */
 export function DemoBanner() {
@@ -48,10 +48,10 @@ export function DemoBanner() {
         {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${savedRun.by}` : ''}
             <button type="button" onClick={clear} className="ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
         {status === 'ready' && context ? s ? <>
-            <Chip icon={<FileText aria-hidden="true" size={13} />}>{s.businessName} · {periodLabel(s.period)} · {s.currency} · {usesOwnDocuments(context) ? 'your documents' : 'sample documents'}</Chip>
+            <Chip icon={<FileText aria-hidden="true" size={13} />}>{usesOwnDocuments(context) ? 'Your documents' : 'Sample documents'}</Chip>
             {method}
             {technical ? <Chip icon={<Fingerprint aria-hidden="true" size={13} className="text-[var(--brand)]" />} title={context.processingId}>Processing <code className="text-[var(--ink)]">{context.processingId.slice(0, 12)}…</code></Chip> : null}
         </> : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
-            : <>{method}{pathname !== '/data' && status !== 'loading' ? <Link href="/data" className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>Nothing processed yet · open Data<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}
+            : <>{method}{pathname !== '/data' && status !== 'loading' ? <Link href="/data" className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>Nothing processed yet · open Documents<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}
     </aside>;
 }

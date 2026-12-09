@@ -170,7 +170,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
         ...(confidence.status === 'MEASURED' && confidence.band === 'LOW' ? [{ level: 'attention' as const, count: `${confidence.percent}%`, title: 'Low confidence', detail: 'Do not rely on these figures yet.', href: '#how', verb: 'See why' }] : []),
         ...(alone.length ? [{ level: 'caution' as const, count: String(alone.length), title: `${many(alone.length, 'month')} not compared`, href: '/reconciliation#not-reconciled', verb: 'See why',
             detail: one ? `${monthName(one.period)}: only the ${side(one.side)} ${one.side === 'BANK' ? 'covers' : 'cover'} it.` : `Only one document covers each: ${alone.map(n => `${monthName(n.period)} (${side(n.side)})`).join(', ')}.` }] : []),
-        ...(documents ? [{ level: 'caution' as const, count: String(documents), title: `${many(documents, 'document')} set aside`, detail: 'See the reason on Data.', href: '/data', verb: 'See why' }] : []),
+        ...(documents ? [{ level: 'caution' as const, count: String(documents), title: `${many(documents, 'document')} set aside`, detail: 'See the reason on Documents.', href: '/data', verb: 'See why' }] : []),
         ...(confidence.status === 'MEASURED' && confidence.band === 'CHECK' ? [{ level: 'caution' as const, count: `${confidence.percent}%`, title: 'Check advised', detail: 'Most of the money is accounted for. Look at what fell short.', href: '#how', verb: 'See why' }] : []),
     ];
 

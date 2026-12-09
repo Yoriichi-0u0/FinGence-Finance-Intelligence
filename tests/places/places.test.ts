@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FIN_LINKS } from '../../lib/fin/contracts';
+import { attentionCounts, needsYou } from '../../lib/demo/attention';
+import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { menuPages, needsAt, PLACES, placeOf, placesFor } from '../../lib/places';
+
+/** Five places, and every page that had its own line in the old menu. */
+describe('the five places', () => {
+    const pages = PLACES.flatMap(p => p.pages.map(x => x.href));
+    it('are Today, Documents, Books, Outlook and Reports, in that order', () => {
+        expect(PLACES.map(p => p.label)).toEqual(['Today', 'Documents', 'Books', 'Outlook', 'Reports']);
+        expect(Object.fromEntries(PLACES.map(p => [p.label, p.pages.map(x => x.href)]))).toEqual({
+            Today: ['/'], Documents: ['/data'], Books: ['/reconciliation', '/transactions'],
+            Outlook: ['/forecasting', '/analytics', '/anomalies'], Reports: ['/reports', '/history'],
+        });
+    });
+    it('leave no page of the old menu without a way in', () => {
+        const everything = [...pages, ...menuPages({ workspace: true, admin: true }).map(p => p.href)];
+        for (const href of ['/', '/data', '/history', '/uat', '/transactions', '/reconciliation', '/analytics', '/forecasting', '/anomalies', '/reports', '/team', '/log', '/operations']) expect(everything.filter(h => h === href), href).toHaveLength(1);
+    });
+    it('hold every page Fin links to, apart from its own page and the account page', () => {
+        const everything = [...pages, ...menuPages({ workspace: true, admin: true }).map(p => p.href)];
+        expect(FIN_LINKS.filter(h => !everything.includes(h))).toEqual(['/chatbot', '/account']);
+    });
+    it('know where a person is, pages below a page included', () => {
+        const at = (path: string) => placeOf(path)?.label ?? null;
+        expect([at('/'), at('/data'), at('/data/c1'), at('/transactions'), at('/anomalies'), at('/history')]).toEqual(['Today', 'Documents', 'Documents', 'Books', 'Outlook', 'Reports']);
+        expect([at('/chatbot'), at('/team'), at('/uat'), at('/database'), at('/reports-old')]).toEqual([null, null, null, null, null]);
+    });
+    it('offer History only where runs are saved, so Reports is one page without sign-in', () => {
+        const reports = (workspace: boolean) => placesFor(workspace).find(p => p.label === 'Reports')!.pages.map(p => p.label);
+        expect([reports(true), reports(false)]).toEqual([['Reports', 'History'], ['Reports']]);
+    });
+});
+
+describe('the account menu', () => {
+    const labels = (flags: Parameters<typeof menuPages>[0]) => menuPages(flags).map(p => p.label);
+    it('gives everyone signed in the checklist, and Admins the three pages they run FinGence from', () => {
+        expect(labels({ workspace: true })).toEqual(['Testing checklist']);
+        expect(labels({ workspace: true, admin: true })).toEqual(['Team', 'Operations', 'Technical log', 'Testing checklist']);
+    });
+    it('has the two local pages only where the server enables them', () => {
+        expect(labels({})).toEqual([]);
+        expect(labels({ administration: true, management: true })).toEqual(['Administration', 'Management']);
+    });
+});
+
+describe('the counts beside the places', () => {
+    const doc = (path: string): DocumentInput => ({ name: path.split('/').at(-1)!, bytes: new Uint8Array(readFileSync(join('public/demo', path))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+    it('add up to what Today shows as open', async () => {
+        const c = await processDocuments(['demo-bank-statement-2026-q1-sgd.csv', 'demo-general-ledger-2026-q1-sgd.csv'].map(n => doc(`quarter/${n}`)));
+        const counts = attentionCounts(c), records = needsYou(c).length;
+        expect(records).toBeGreaterThan(0);
+        expect(PLACES.flatMap(p => p.pages).reduce((n, p) => n + needsAt(p.href, counts), 0)).toBe(records + counts.documents);
+    });
+    it('sit on the page that settles them', () => {
+        const counts = { anomalies: 2, reconciliation: 3, documents: 1 };
+        expect(PLACES.flatMap(p => p.pages).map(p => [p.href, needsAt(p.href, counts)]).filter(([, n]) => n)).toEqual([['/data', 1], ['/reconciliation', 3], ['/anomalies', 2]]);
+    });
+});
+
+describe('the name of a place', () => {
+    it('is the same on every page as in the menu: Documents, no longer Data', () => {
+        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today', 'lib/uat'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts', 'lib/fin/contracts.ts', 'lib/server/ai/fin.ts', 'components/fin/fin.tsx', 'components/management/console.tsx'];
+        expect(files.length).toBeGreaterThan(30);
+        const old = files.flatMap(f => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => /\b(?:[Oo]pen|[Oo]n|the|The|to|eyebrow=") ?\**Data\b(?! API)/.test(line) ? [`${f}:${i + 1}`] : []));
+        expect(old).toEqual([]);
+    });
+});

@@ -10,11 +10,11 @@ import { atLeast, ROLE_LABEL, useWorkspace, viewable, type WorkspaceRole } from 
 export function ViewSwitch() {
     const { session, viewRole, setViewAs } = useWorkspace();
     if (!session || !viewRole || !atLeast(session.role, 'ADMIN')) return null;
-    return <label className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-xs text-[var(--rail-muted)] ring-1 ring-inset ring-white/[0.06]">
-        <Eye aria-hidden="true" size={15} className="shrink-0 text-[var(--rail-mark)]" />
+    return <label className="flex items-center gap-2 px-3 text-[13px] text-[var(--muted)]">
+        <Eye aria-hidden="true" size={18} className="shrink-0" />
         <span className="shrink-0">View as</span>
         <select aria-label="Switch view" value={viewRole} onChange={e => setViewAs(e.target.value === session.role ? null : e.target.value as WorkspaceRole)}
-            className="min-h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-[var(--rail)] px-2 text-[13px] font-semibold text-white">
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-sm font-medium text-[var(--ink)] lg:min-h-10">
             {viewable(session.role).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>
     </label>;
@@ -38,9 +38,9 @@ export function OutsideView({ page }: { page: string }) {
     const { session, setViewAs } = useWorkspace();
     return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
-        <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their navigation shows only the finance pages.</p>
+        <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand)] px-3 font-semibold text-white">Open Data</Link>
+            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand)] px-3 font-semibold text-white">Open Documents</Link>
             {session ? <button type="button" onClick={() => setViewAs(null)} className="inline-flex min-h-10 items-center rounded-xl px-3 font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--brand-line)]">Back to {ROLE_LABEL[session.role]} view</button> : null}
         </div>
     </section>;

@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Expand, LoaderCircle, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
 import { useDemoProcessing } from '@/components/demo/context';
@@ -21,8 +21,8 @@ import { DEFAULT_PREFS, FIN_FALLBACK, FIN_NAME, FIN_PAGES, FIN_VERSION, MAX_MESS
 import { MAX_QUESTION } from '@/lib/grounded-qa/contracts';
 
 /**
- * Fin, on every page: a floating button (or Ctrl/⌘ K) opens a side panel that keeps the conversation while you move
- * between pages and knows which page you are on. Fin's own words never contain a figure; a money question goes to
+ * Fin, on every page: its button in the top bar (or Ctrl/⌘ K) opens a column beside the page that keeps the conversation
+ * while you move between pages and knows which page you are on. Fin's own words never contain a figure; a money question goes to
  * the grounded Q&A, so every figure on screen was filled in by FinGence from the verified records.
  */
 export type FinMessage =
@@ -84,7 +84,7 @@ function rememberHop(runId: string) {
 /** Without the model, Fin still says what the current page is for, and where to start. */
 function offlineGuide(page: FinPage | null) {
     const here = page && page !== '/chatbot' ? ` You're on ${FIN_PAGES[page].label}, which shows ${FIN_PAGES[page].about}.` : '';
-    return `I can't reach my AI right now, so here's the short version.${here} To get started, process a sample or your own documents on Data, and I can answer questions about the figures.`;
+    return `I can't reach my AI right now, so here's the short version.${here} To get started, process a sample or your own documents on Documents, and I can answer questions about the figures.`;
 }
 
 async function finAvailable() {
@@ -99,7 +99,16 @@ async function askFin(req: FinRequest): Promise<{ content: unknown } | { code: s
     } catch { return { code: 'UNREACHABLE' }; }
 }
 
-export function FinProvider({ children }: { children: React.ReactNode }) {
+/** What a key does to Fin: Ctrl/⌘ K opens and closes it, and Escape closes it unless it was meant for something else on the page.
+ * Where this server has no Fin beside the page, neither does anything. */
+export function finKey(e: { key: string; metaKey: boolean; ctrlKey: boolean }, { panel, focusOutside }: { panel: boolean; focusOutside: boolean }): 'toggle' | 'close' | null {
+    if (!panel) return null;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') return 'toggle';
+    return e.key === 'Escape' && !focusOutside ? 'close' : null;
+}
+
+/** `panel` says whether the shell shows Fin beside the page here; without it, Fin is never open. */
+export function FinProvider({ children, panel = true }: { children: React.ReactNode; panel?: boolean }) {
     const pathname = usePathname(), demo = useDemoProcessing(), workspace = useWorkspace();
     const [prefs, setPrefsState] = useState<AssistantPrefs>(DEFAULT_PREFS), prefsNow = useRef(DEFAULT_PREFS);
     const setPrefs = useCallback((p: AssistantPrefs) => { prefsNow.current = p; setPrefsState(p); }, []);
@@ -167,7 +176,7 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
         const set = (patch: Partial<Extract<FinMessage, { role: 'fin' }>>) => update(list => list.map(m => m.id === finId && m.role === 'fin' ? { ...m, ...patch } : m));
         setBusy(true);
         try {
-            // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Data first.
+            // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Documents first.
             if (!ai) {
                 setIssue(null);
                 if (facts) set({ pending: false, text: FIN_FALLBACK.unavailable, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)), links: [] });
@@ -206,14 +215,15 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
     }, [ai, busy, context, facts, index, name, pathname, prefs.tone, update]);
 
     const reset = useCallback(() => update(() => []), [update]);
-    // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it.
+    // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it. Fin can stay open beside the page, so Escape meant for
+    // something else on the page leaves it there.
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(o => !o); }
-            else if (e.key === 'Escape') setOpen(false);
+            const at = document.activeElement, does = finKey(e, { panel, focusOutside: !!at && at !== document.body && !at.closest('[data-fin]') });
+            if (does === 'toggle') { e.preventDefault(); setOpen(o => !o); } else if (does === 'close') setOpen(false);
         };
         window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-    }, []);
+    }, [panel]);
     // The mood comes from FinGence's own signals: processing, the reply in flight, the AI's state, the last turn's outcome,
     // what needs a person in this run and its confidence. Counts are code's; the model never sets a mood.
     const processing = demo.status === 'processing';
@@ -238,7 +248,7 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
         const timer = setTimeout(() => { rememberHop(runId); setHoppedRun(runId); }, 1200);
         return () => clearTimeout(timer);
     }, [hop, runId]);
-    const value = useMemo(() => ({ open, setOpen, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood }), [open, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood]);
+    const value = useMemo(() => ({ open: panel && open, setOpen, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood }), [panel, open, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood]);
     const look = useMemo(() => ({ character: prefs.character, hop }), [prefs.character, hop]);
     // Only "found something" is announced, once per change, on every screen size, so screen-reader users hear what needs
     // them and no chatter.
@@ -253,7 +263,7 @@ function Avatar({ size = 32, mood = 'idle' }: { size?: number; mood?: FinMood })
     return <span aria-hidden="true" className="grid shrink-0 place-items-center" style={{ width: size, height: size }}><AssistantFace size={size} mood={mood} /></span>;
 }
 
-/** The face for the assistant's current mood; quiet mode keeps it resting. Used by the dock, the page and the phone tab. */
+/** The face for the assistant's current mood; quiet mode keeps it resting. Used by the button, the column and the page. */
 export function useFace(): FinMood {
     const fin = useFin();
     if (!fin) return 'idle';
@@ -286,25 +296,26 @@ function suggestionsFor(page: FinPage | null, hasRun: boolean) {
 /** The conversation itself: used by the side panel and by the full-page /chatbot. */
 export function FinConversation({ compact = false }: { compact?: boolean }) {
     const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing();
-    const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
+    const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), talk = useRef<HTMLDivElement>(null);
     const messages = fin?.messages, open = fin?.open;
-    useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
-    useEffect(() => { if (open || !compact) input.current?.focus(); }, [open, compact]);
+    // Only the conversation scrolls, and focus follows it there: the page beside it stays where the person left it.
+    useEffect(() => { talk.current?.scrollTo({ top: talk.current.scrollHeight, behavior: 'instant' }); }, [messages]);
+    useEffect(() => { if (open || !compact) input.current?.focus({ preventScroll: true }); }, [open, compact]);
     if (!fin) return null;
     // While Fin is answering, Enter keeps what you typed instead of clearing it; send it when the reply is in.
     const submit = () => { if (fin.busy || !draft.trim()) return; const t = draft; setDraft(''); void fin.send(t); };
-    const hasRun = !!(demo.context && groundingIndex(demo.context));
+    const hasRun = !!(demo.context && groundingIndex(demo.context)), paper = compact ? 'bg-[var(--surface)]' : 'bg-[var(--surface-subtle)]';
     return <div className="flex min-h-0 flex-1 flex-col">
-        <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
-            <div className="flex gap-2.5"><Avatar /><div className="rounded-2xl rounded-tl-md bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]">{finGreeting(fin.name)}</div></div>
+        <div ref={talk} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
+            <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>{finGreeting(fin.name)}</div></div>
             {fin.messages.map(m => m.role === 'user'
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
                 : <div key={m.id} className="flex gap-2.5"><Avatar mood={m.pending || m.grounded === 'PENDING' ? 'thinking' : typeof m.grounded === 'object' && m.grounded.status === 'WITHHELD' ? 'unsure' : 'idle'} />
                     <div className="min-w-0 flex-1 space-y-2">
-                        {m.pending ? <p role="status" className="rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md bg-[var(--surface-subtle)] px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]"><TypingDots className="text-[var(--brand)]" /><span>{fin.name} is thinking</span></p>
-                            : <div className="rounded-2xl rounded-tl-md bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]">
+                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{fin.name} is thinking</span></p>
+                            : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>
                                 <p className="whitespace-pre-wrap">{m.text}</p>
-                                {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => compact && fin.setOpen(pathname === href)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
+                                {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => { if (compact && pathname !== href) stepAside(fin); }} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
                             </div>}
                         {m.grounded === 'PENDING' ? <p role="status" className="rise-in inline-flex items-center gap-2 text-xs text-[var(--muted)]"><TypingDots className="text-[var(--brand)]" />Reading the verified records</p>
                             : m.grounded ? <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm">{m.run && m.run.id !== demo.context?.processingId ? <p className="mb-2 rounded-lg bg-[var(--warn-soft)] px-2.5 py-1.5 text-xs text-[var(--warn-ink)]">From an earlier run: {m.run.label}. Your current figures may differ.</p> : null}<GroundedAnswer run={m.grounded} fallback={m.rule ? 'Here is FinGence\'s fixed-rule answer instead.' : ''} /></div> : null}
@@ -312,7 +323,6 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                     </div>
                 </div>)}
             {fin.messages.length === 0 ? <div className="flex flex-wrap gap-2 pl-[42px]" aria-label="Suggestions">{suggestionsFor(finPage(pathname), hasRun).map(q => <button key={q} type="button" disabled={fin.busy} onClick={() => void fin.send(q)} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-[13px] font-medium text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)]">{q}</button>)}</div> : null}
-            <div ref={end} />
         </div>
         <form className={`border-t border-[var(--border)] ${compact ? 'p-3' : 'pt-3'}`} onSubmit={e => { e.preventDefault(); submit(); }}>
             <div className="flex items-end gap-2">
@@ -327,41 +337,59 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
     </div>;
 }
 
-/** The floating button and side panel, mounted once by the app shell; desktop only (phones use the Chat tab and the full page). */
-export function FinDock() {
-    const fin = useFin(), pathname = usePathname(), face = useFace(), launcher = useRef<HTMLButtonElement>(null), wasOpen = useRef(false);
-    const [settings, setSettings] = useState(false);
-    useEffect(() => { if (wasOpen.current && !fin?.open) launcher.current?.focus(); wasOpen.current = !!fin?.open; }, [fin?.open]);
+/** From 1280 px the page makes room for Fin. Below that Fin lies over it, and below 1024 px it covers it. */
+const BESIDE = '(min-width: 1280px)', OVER = '(min-width: 1024px)';
+const subscribeTo = (query: string) => (changed: () => void) => { const m = window.matchMedia(query); m.addEventListener('change', changed); return () => m.removeEventListener('change', changed); };
+const watchOver = subscribeTo(OVER);
+/** Following a link leaves Fin open where it stands beside the page, and gets it out of the way where it does not. */
+const stepAside = (fin: FinValue) => { if (!window.matchMedia(BESIDE).matches) fin.setOpen(false); };
+/** Whether Fin is open here, and whether it hides the whole page. Its own page has no second Fin. */
+export function useFinOpen(): { open: boolean; covers: boolean } {
+    const fin = useFin(), pathname = usePathname(), open = !!fin?.open && pathname !== '/chatbot';
+    const wide = useSyncExternalStore(watchOver, () => window.matchMedia(OVER).matches, () => true);
+    return { open, covers: open && !wide };
+}
+
+/** Fin's button in the top bar. It says what Fin noticed; the counts themselves are beside the places. */
+export function FinButton() {
+    const fin = useFin(), pathname = usePathname(), face = useFace();
     if (!fin || pathname === '/chatbot') return null;
-    const { count, line } = fin.mood;
-    return <>
-        {fin.open ? null : <button ref={launcher} type="button" onClick={() => fin.setOpen(true)} aria-label={`Ask ${fin.name}, your FinGence AI assistant${count && line ? `. ${line}` : ''}`} title={`Ask ${fin.name} (Ctrl K)`}
-            className="fixed bottom-6 right-6 z-40 hidden h-14 items-center gap-2 rounded-full bg-[var(--brand-solid)] pl-2 pr-5 text-sm font-semibold text-white shadow-lg ring-4 ring-[var(--canvas)] transition-transform hover:-translate-y-0.5 hover:bg-[var(--brand-solid-hover)] lg:inline-flex print:hidden">
-            <span className="relative grid size-11 place-items-center rounded-full bg-white"><AssistantFace size={38} mood={face} />
-                {count ? <span aria-hidden="true" className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--caution)] px-1 text-[11px] font-bold tabular-nums text-white ring-2 ring-[var(--brand-solid)]">{count > 99 ? '99+' : count}</span> : null}
-            </span>Ask {fin.name}
-        </button>}
-        {fin.open ? <section role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
-            className="fixed inset-0 z-50 flex flex-col bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:inset-auto lg:bottom-6 lg:right-6 lg:h-[min(680px,calc(100dvh-3rem))] lg:w-[420px] lg:rounded-3xl lg:border lg:border-[var(--border)] lg:shadow-2xl print:hidden">
-            <header className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
-                <Avatar size={42} mood={face} />
-                <div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold leading-tight">{fin.name}</h2><p className="truncate text-xs text-[var(--muted)]">Your AI assistant</p></div>
-                <button type="button" onClick={() => setSettings(o => !o)} aria-expanded={settings} className="grid size-11 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-subtle)]" aria-label={`${fin.name}'s settings`} title="Settings"><SlidersHorizontal aria-hidden="true" size={17} /></button>
-                <button type="button" onClick={fin.reset} disabled={!fin.messages.length || fin.busy} className="grid size-11 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-subtle)] disabled:opacity-40" aria-label="Start a new conversation" title="New conversation"><RotateCcw aria-hidden="true" size={18} /></button>
-                <Link href="/chatbot" onClick={() => fin.setOpen(false)} className="hidden size-11 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-subtle)] lg:grid" aria-label="Open the full page" title="Full page"><Expand aria-hidden="true" size={18} /></Link>
-                <button type="button" onClick={() => fin.setOpen(false)} className="grid size-11 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-subtle)]" aria-label={`Close ${fin.name}`}><X aria-hidden="true" size={20} /></button>
-            </header>
-            {settings ? <AssistantSettingsPanel onDone={() => setSettings(false)} className="min-h-0 flex-1 overflow-y-auto px-4 py-4" />
-                : <><MoodLine className="border-b border-[var(--border)] px-4 py-2.5" onNavigate={() => fin.setOpen(false)} /><FinConversation compact /></>}
-        </section> : null}
-    </>;
+    return <button id="ask-fin" data-fin="" type="button" aria-expanded={fin.open} aria-controls="fin" onClick={() => fin.setOpen(!fin.open)} title={`Ask ${fin.name} (Ctrl K)`}
+        aria-label={`Ask ${fin.name}, your FinGence AI assistant${fin.mood.count && fin.mood.line ? `. ${fin.mood.line}` : ''}`}
+        className={`flex size-12 shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-[var(--muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--ink)] xl:h-12 xl:w-auto xl:bg-[var(--surface-subtle)] xl:pl-1.5 xl:pr-5 ${fin.open ? 'bg-[var(--surface-subtle)]' : ''}`}>
+        {fin.open ? <span aria-hidden="true" className="grid size-[38px] place-items-center"><MessageSquareText size={20} /></span> : <AssistantFace size={38} mood={face} />}<span className="hidden max-w-36 truncate xl:block">Ask {fin.name}</span>
+    </button>;
+}
+
+/** Fin beside the page. The shell gives it a column of its own where there is room. */
+export function FinPanel() {
+    const fin = useFin(), { open } = useFinOpen(), face = useFace(), wasOpen = useRef(false);
+    const [settings, setSettings] = useState(false);
+    useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus({ preventScroll: true }); wasOpen.current = open; }, [open]);
+    if (!fin || !open) return null;
+    const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
+    return <section id="fin" data-fin="" role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
+        className="fixed inset-0 z-50 flex flex-col bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
+        <header className="flex items-center gap-3 px-4 pb-2 pt-3">
+            <Avatar size={42} mood={face} />
+            <div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold leading-tight">{fin.name}</h2><p className="truncate text-xs text-[var(--muted)]">Your AI assistant</p></div>
+            <div className="flex">
+                <button type="button" onClick={() => setSettings(o => !o)} aria-expanded={settings} className={tool} aria-label={`${fin.name}'s settings`} title="Settings"><SlidersHorizontal aria-hidden="true" size={17} /></button>
+                <button type="button" onClick={fin.reset} disabled={!fin.messages.length || fin.busy} className={tool} aria-label="Start a new conversation" title="New conversation"><RotateCcw aria-hidden="true" size={18} /></button>
+                <Link href="/chatbot" onClick={() => fin.setOpen(false)} className={`${tool} max-lg:hidden`} aria-label="Open the full page" title="Full page"><Expand aria-hidden="true" size={18} /></Link>
+                <button type="button" onClick={() => fin.setOpen(false)} className={tool} aria-label={`Close ${fin.name}`}><X aria-hidden="true" size={20} /></button>
+            </div>
+        </header>
+        {settings ? <AssistantSettingsPanel onDone={() => setSettings(false)} className="min-h-0 flex-1 overflow-y-auto px-4 py-4" />
+            : <><MoodLine className="mx-4 rounded-xl px-3.5 py-2.5" onNavigate={() => stepAside(fin)} /><FinConversation compact /></>}
+    </section>;
 }
 
 /** The full-page conversation on /chatbot. */
 export function FinPage() {
     const fin = useFin(), face = useFace(), [settings, setSettings] = useState(false);
     const name = fin?.name ?? FIN_NAME;
-    return <div className="mx-auto flex h-[calc(100dvh-14rem-env(safe-area-inset-bottom))] max-w-3xl flex-col lg:h-[calc(100dvh-7rem)]">
+    return <div className="mx-auto flex h-[calc(100dvh-14rem-env(safe-area-inset-bottom))] max-w-3xl flex-col lg:h-[calc(100dvh-10rem)]">
         <header className="mb-4 flex items-center gap-4"><span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-[var(--brand-soft)] ring-1 ring-inset ring-[var(--brand-line)]"><AssistantFace size={52} mood={face} /></span>
             <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">AI assistant</p><h1 className="truncate text-2xl font-semibold">{name}</h1><p className="text-sm text-[var(--muted-strong)]">Your guide to FinGence, and a colleague who reads your verified figures with you.</p></div>
             {fin ? <button type="button" onClick={() => setSettings(o => !o)} aria-expanded={settings} className={`${button} shrink-0`}><SlidersHorizontal aria-hidden="true" size={16} />Settings</button> : null}</header>
@@ -420,7 +448,7 @@ function AssistantSettingsPanel({ onDone, className = '' }: { onDone: () => void
         </form>
         <div className="mt-2 divide-y divide-[var(--border)]">
             <Choice<Tone> legend="How it writes" value={p.tone} disabled={saving} onChange={tone => void apply({ tone })} options={[{ value: 'concise', label: 'Concise' }, { value: 'friendly', label: 'Friendly' }]} />
-            <Switch id="assistant-quiet" checked={p.quiet} disabled={saving} onChange={quiet => void apply({ quiet })} label="Quiet mode" detail="No status line or announcements. The count on the button stays." />
+            <Switch id="assistant-quiet" checked={p.quiet} disabled={saving} onChange={quiet => void apply({ quiet })} label="Quiet mode" detail="No status line or announcements. The counts in the menu stay." />
             <Switch id="assistant-character" checked={p.character} disabled={saving} onChange={character => void apply({ character })} label={`Show ${p.name}`} detail="Off shows a plain chat icon instead of the character." />
             <Choice<'device' | 'off'> legend="Motion" value={p.motion} disabled={saving} onChange={motion => void apply({ motion })} options={[{ value: 'device', label: 'Follow my device' }, { value: 'off', label: 'Off' }]} />
         </div>

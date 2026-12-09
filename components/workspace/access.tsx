@@ -40,7 +40,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
 function Heading({ title, children }: { title: string; children: React.ReactNode }) {
     return <header className="mb-6"><h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em]">{title}</h1><p className="mt-2 text-sm leading-relaxed text-[var(--muted-strong)]">{children}</p></header>;
 }
-// Every role processes documents, so everyone starts on Data.
+// Every role processes documents, so everyone starts on Documents.
 const HOME = '/data';
 
 async function post(path: string, body: unknown) {

@@ -88,7 +88,7 @@ export default function DemoDataWorkspace() {
     const checks = liveStages.flatMap(x => x.checks), passed = checks.filter(c => c.passed).length;
 
     return <>
-        <PageHeader eyebrow="Data" title="Process documents" description="Choose a bank statement and a general ledger, process them once, and every page shows the checked results." />
+        <PageHeader eyebrow="Documents" title="Process documents" description="Choose a bank statement and a general ledger, process them once, and every page shows the checked results." />
         <Steps current={current} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
         <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="mb-6 overflow-hidden rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] text-sm">
             <div className="flex gap-3 px-4 py-3">

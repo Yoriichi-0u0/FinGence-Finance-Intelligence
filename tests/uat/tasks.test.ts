@@ -24,8 +24,16 @@ describe('the UAT tasks', () => {
     it('call the first page Today, the name a tester sees on it', () => {
         expect(JSON.stringify(UAT_TASKS)).not.toMatch(/Overview|dashboard/i);
         expect(UAT_TASKS.flatMap(t => t.links).filter(l => l.href === '/').map(l => l.label)).toEqual(['Open Today']);
-        // Signing in opens Data, not the first page.
-        expect(UAT_TASKS[0].expected).toContain('You land on Data');
+        // Signing in opens Documents, not the first page.
+        expect(UAT_TASKS[0].expected).toContain('You land on Documents');
+    });
+    it('name places, tabs and buttons where they are now', () => {
+        const words = JSON.stringify(UAT_TASKS);
+        expect(words).not.toMatch(/bottom (left|right)|\*\*Chat\*\* tab|\*\*Data\*\*|Open Data|pencil/);
+        // A page that has no line of its own in the menu is reached through its place, or through the account menu.
+        for (const [page, place] of [['Reconciliation', 'Books'], ['Anomalies', 'Outlook'], ['History', 'Reports']])
+            expect(UAT_TASKS.flatMap(t => t.steps).find(s => s.includes(`**${page}**`)), page).toContain(`**${place}**`);
+        for (const page of ['Team', 'Testing checklist']) expect(UAT_TASKS.flatMap(t => t.steps).find(s => s.includes(`**${page}**`)), page).toContain('account menu');
     });
     it('the database accepts exactly the task IDs the app uses', () => {
         const sql = readFileSync('supabase/sql/workspace-v8-uat.sql', 'utf8');

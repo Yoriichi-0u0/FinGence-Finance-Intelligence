@@ -27,7 +27,7 @@ const RESULT_TONE: Record<UatResult, string> = {
 };
 const badge = 'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset';
 
-/** "Open **Data** and…" with the on-screen names in bold. */
+/** "Open **Documents** and…" with the on-screen names in bold. */
 function Rich({ text }: { text: string }) {
     return <>{text.split(/(\*\*[^*]+\*\*)/).map((part, i) => part.startsWith('**') ? <strong key={i} className="font-semibold text-[var(--ink)]">{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>)}</>;
 }
@@ -139,7 +139,7 @@ function MyChecklist({ admin }: { admin: boolean }) {
     }
 
     return <div className="grid min-w-0 gap-4">
-        <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 rounded-2xl lg:top-2 border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-panel)] sm:p-5">
+        <div className="sticky top-[calc(4.25rem+env(safe-area-inset-top))] z-10 rounded-2xl lg:top-20 border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-panel)] sm:p-5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <p className="font-semibold tabular-nums">{done.recorded} of {done.total} tasks recorded</p>
                 {submittedAt ? <span className={`${badge} ${RESULT_TONE.PASS}`}>Submitted {when(submittedAt)}</span> : null}

@@ -27,7 +27,7 @@ export const MAX_REPLY = 700;
 /** Every page Fin may link to, with what it is for. The guide and the link enum are built from this one list. */
 export const FIN_PAGES = {
     '/': { label: 'Today', about: 'what needs you first, the whole period woven as cloth so a missing record shows as a gap, then what was settled without you, the cash, the months and how everything was checked' },
-    '/data': { label: 'Data', about: 'choose a sample or your own documents, process them, and see what FinGence read beside each document' },
+    '/data': { label: 'Documents', about: 'choose a sample or your own documents, process them, and see what FinGence read beside each document' },
     '/history': { label: 'History', about: 'every run you processed, saved with its documents, to reopen exactly as it was' },
     '/transactions': { label: 'Transactions', about: 'every bank and ledger record FinGence read and checked' },
     '/reconciliation': { label: 'Reconciliation', about: 'bank against books: what matched, what was resolved by a stated rule, and what is still unexplained' },
@@ -148,7 +148,7 @@ export const FIN_FALLBACK = {
     greeting: finGreeting(FIN_NAME),
     unavailable: 'I can\'t reach my AI right now, so I\'ll answer with FinGence\'s fixed rules instead. Questions about your figures still work.',
     withheld: 'I started to answer, but my reply didn\'t pass FinGence\'s checks, so I\'ve held it back. Could you ask that another way?',
-    noRun: 'I can answer that once there are figures to read. Process a sample or your own documents on Data, then ask me again.',
+    noRun: 'I can answer that once there are figures to read. Process a sample or your own documents on Documents, then ask me again.',
 } as const;
 
 /**

@@ -97,9 +97,9 @@ describe('choosing a theme', () => {
     it('never prints the dark theme: paper gets every light colour, not a list of some of them', () => {
         for (const r of rules.filter(x => x.selector !== ':root' && Object.keys(x.tokens).length > 5)) expect(r.media, r.selector).toContain('screen');
     });
-    it('keeps the phone status bar the colour of the bar below it', () => {
-        const layout = readFileSync('app/layout.tsx', 'utf8'), bar = (scheme: string) => new RegExp(`prefers-color-scheme: ${scheme}\\)", color: "(#[0-9a-f]{6})"`).exec(layout)?.[1];
-        expect(bar('light')).toBe(value(THEMES.light, '--rail'));
-        expect(bar('dark')).toBe(value(THEMES.dark, '--rail'));
+    it.each([['app/layout.tsx', '--canvas'], ['components/workspace/auth-viewport.ts', '--rail']])('keeps the phone status bar of %s the colour of what is below it', (file, ground) => {
+        const source = readFileSync(file, 'utf8'), bar = (scheme: string) => new RegExp(`prefers-color-scheme: ${scheme}\\)['"], color: ['"](#[0-9a-f]{6})['"]`).exec(source)?.[1];
+        expect(bar('light')).toBe(value(THEMES.light, ground));
+        expect(bar('dark')).toBe(value(THEMES.dark, ground));
     });
 });
