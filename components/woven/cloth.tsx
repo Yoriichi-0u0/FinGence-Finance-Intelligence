@@ -80,12 +80,13 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                     </div> : null}
                 </div>
                 {hanging ? <div className="grid">
-                    {/* Each tag keeps its place by its margin, so the row is as tall as its tallest tag and nothing under it can be covered. */}
-                    {hung.length ? <div className={`pointer-events-none z-[1] col-start-1 min-w-0 ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
+                    {/* Each tag keeps its place by its margin, so the row is as tall as its tallest tag and nothing under it can be covered.
+                        On paper the list goes under the tags, because beside them it would be too narrow to read, and no tag is cut by a page break. */}
+                    {hung.length ? <div className={`pointer-events-none z-[1] col-start-1 min-w-0 print:break-inside-avoid ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
                         <ul aria-label="Needs you" className="flex items-start">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: share(t.width), marginLeft: share(t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0)) }}>{hanging.tag(t.id)}</li>)}</ul>
                         {left.length ? <div className="pointer-events-auto" style={{ marginLeft: beside ? share(LIST) : 0 }}>{hanging.more?.(left)}</div> : null}
                     </div> : null}
-                    <div className={`col-start-1 min-w-0 ${beside ? 'row-start-1' : ''}`} style={beside && hung.length ? { width: share(LIST - 26) } : undefined}>{hanging.beside}</div>
+                    <div className={`col-start-1 min-w-0 ${beside ? 'row-start-1 print:row-start-auto print:w-auto!' : ''}`} style={beside && hung.length ? { width: share(LIST - 26) } : undefined}>{hanging.beside}</div>
                 </div> : null}
             </div>
         </div>

@@ -204,6 +204,13 @@ describe('what hangs from the cloth', () => {
         // The list beside them gives way by the same share, so the two never overlap.
         expect(Number(/style="width:([\d.]+)%"><p>Settled/.exec(html)?.[1])).toBeLessThan(Number(from));
     });
+    it('puts the list under the tags on paper, where beside them it would be too narrow to read', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), beside: createElement('p', null, 'Settled') } }));
+        const list = /<div class="([^"]*)" style="width:[\d.]+%"><p>Settled/.exec(html)?.[1] ?? '';
+        expect(list).toContain('print:row-start-auto'); expect(list).toContain('print:w-auto!');
+        // A page break never cuts a tag in two.
+        expect(/<div class="([^"]*)"[^>]*><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
+    });
     it('still shows the list when nothing hangs', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, beside: createElement('p', null, 'Settled without you') } }));
         expect(html).toContain('Settled without you'); expect(html).not.toContain('<circle');
