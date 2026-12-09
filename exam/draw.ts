@@ -31,6 +31,8 @@ export type Layout = {
     typeLabels?: Partial<Record<PaperType, Labels>>;
     /** The title each type prints. An empty title prints none, as in a letter. */
     titles: Partial<Record<PaperType, string>>;
+    /** The title instead, on a paper that charges no tax, where the usual title names tax. */
+    untaxedTitles?: Partial<Record<PaperType, string>>;
     /** How many item lines page 1 holds when the key runs a paper over two pages. */
     firstPageLines?: number;
     css: string;
@@ -108,7 +110,8 @@ const PAGE_CSS = [
 
 /** One `<section class="page">` for each page of the paper, each with its own styles, drawn only from the key's prints, lines and paragraphs. */
 export function drawPaper(world: World, paper: Paper): string[] {
-    const layout = layoutOf(paper.layout), labels = labelsFor(paper.layout, paper.type, rateOf(world, paper)), title = layout.titles[paper.type];
+    const layout = layoutOf(paper.layout), labels = labelsFor(paper.layout, paper.type, rateOf(world, paper));
+    const title = paper.fields.tax ? layout.titles[paper.type] : layout.untaxedTitles?.[paper.type] ?? layout.titles[paper.type];
     if (title === undefined) throw new Error(`${paper.id}: ${paper.layout} has no title for ${paper.type}`);
     let money: Style['money'] | undefined;
     return partsOf(layout, paper).map(part => {

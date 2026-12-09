@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { bankCsv, printMoney, type Paper, type World } from '../../exam/world';
 import { SET_A } from '../../exam/set-a';
 import { SET_B } from '../../exam/set-b';
 import { drawPaper, LABELS, labelsFor, moneyStyleOf, rateOf, TYPE_LABELS } from '../../exam/draw';
-import { checkManifest, lookOf, type Manifest } from '../../exam/render';
+import { checkManifest, drawingOf, lookOf, putInPlace, renderSet, type Manifest } from '../../exam/render';
 import type { FieldName, TextLine } from '../../lib/papers/contract';
 import { fold, holds } from '../../lib/papers/values';
 
@@ -115,6 +117,15 @@ describe.each([SET_A, SET_B])('set $set drawn', (world) => {
         }
     });
 
+    it('says tax nowhere on a paper that charges none, beyond its own words', () => {
+        // Its paragraphs and line descriptions may speak of tax (a contract's clause, a payroll's deductions); its title and labels may not.
+        for (const p of world.papers.filter(x => !x.fields.tax)) {
+            const own = [...p.body, ...p.lines.map(l => l.description)].sort((a, b) => b.length - a.length);
+            const rest = own.reduce((t, k) => t.split(k).join(' '), text(pagesOf(world, p).join('')));
+            expect([p.id, rest.match(/\b(tax|cukai|sst)\b/gi)]).toEqual([p.id, null]);
+        }
+    });
+
     it('prints no way of paying on a receipt beyond its own words', () => {
         for (const p of world.papers.filter(x => x.type === 'receipt')) {
             const rest = p.body.reduce((t, para) => t.split(para).join(' '), text(pagesOf(world, p).join('')));
@@ -198,11 +209,11 @@ describe('drawing', () => {
 describe('the drawn files', () => {
     const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
     function drawn(world: World): { dir: string; manifest: Manifest } {
-        const dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
+        const dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-')), looks = lookOf(world);
         const files = world.papers.map(p => {
             const name = `${p.id}.${p.format === 'photo' ? 'jpg' : 'pdf'}`, bytes = Buffer.from(`drawn ${p.id}`);
             writeFileSync(join(dir, name), bytes);
-            return { paper: p.id, name, sha256: sha(bytes), bytes: bytes.length };
+            return { paper: p.id, name, sha256: sha(bytes), bytes: bytes.length, drawing: drawingOf(world, p, looks[p.id]) };
         });
         writeFileSync(join(dir, 'bank.csv'), bankCsv(world));
         const manifest: Manifest = { set: world.set, drawnAt: '2026-12-09T12:00:00.000Z', chrome: 'test', commit: 'test', bank: { name: 'bank.csv', sha256: sha(bankCsv(world)) }, files };
@@ -246,4 +257,147 @@ describe('the drawn files', () => {
         const dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
         try { await expect(checkManifest(SET_A, dir)).rejects.toThrow('EXAM_NOT_DRAWN'); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
+
+    describe('against the key', () => {
+        const g01 = SET_A.papers.find(p => p.id === 'g01')!;
+        const changed = (paper: Paper): World => ({ ...SET_A, papers: SET_A.papers.map(p => p === g01 ? paper : p) });
+
+        it('are refused once a printed field of the key changed', async () => {
+            const { dir } = drawn(SET_A);
+            try {
+                const number = g01.fields.number!;
+                const renumbered = changed({ ...g01, fields: { ...g01.fields, number: { ...number, print: `${number.print}7`, value: `${number.value}7` } } });
+                await expect(checkManifest(renumbered, dir)).rejects.toThrow('EXAM_KEY_CHANGED: g01');
+                const relabelled = changed({ ...g01, lines: [{ ...g01.lines[0], description: `${g01.lines[0].description}, again` }, ...g01.lines.slice(1)] });
+                await expect(checkManifest(relabelled, dir)).rejects.toThrow('EXAM_KEY_CHANGED: g01');
+            } finally { rmSync(dir, { recursive: true, force: true }); }
+        });
+
+        it('are refused once a paper would be drawn another way, or cannot be drawn at all', async () => {
+            const { dir } = drawn(SET_A);
+            try {
+                await expect(checkManifest(changed({ ...g01, format: 'scan' }), dir)).rejects.toThrow('EXAM_KEY_CHANGED: g01');
+                await expect(checkManifest(changed({ ...g01, layout: 'a-nowhere' }), dir)).rejects.toThrow('EXAM_KEY_CHANGED: g01');
+            } finally { rmSync(dir, { recursive: true, force: true }); }
+        });
+
+        it('are refused when the manifest does not say what decided each drawing', async () => {
+            const { dir, manifest } = drawn(SET_A);
+            try {
+                writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, files: manifest.files.map(f => ({ paper: f.paper, name: f.name, sha256: f.sha256, bytes: f.bytes })) }));
+                await expect(checkManifest(SET_A, dir)).rejects.toThrow('EXAM_KEY_CHANGED: g01');
+            } finally { rmSync(dir, { recursive: true, force: true }); }
+        });
+
+        it('are still accepted when only an unprinted part of the key changed', async () => {
+            // An account is never printed, so the drawing is still the drawing of this key.
+            const { dir, manifest } = drawn(SET_A);
+            try {
+                expect(g01.lines.some(l => l.account !== '1000')).toBe(true);
+                const moved = changed({ ...g01, lines: g01.lines.map(l => ({ ...l, account: '1000' as const })) });
+                await expect(checkManifest(moved, dir)).resolves.toEqual(manifest);
+            } finally { rmSync(dir, { recursive: true, force: true }); }
+        });
+    });
+
+    it('are put in place whole, keeping what else the folder held', () => {
+        const { dir, manifest } = drawn(SET_A), parent = tmpdir(), sibling = (n: string) => n.startsWith(`.${basename(dir)}-`);
+        const stage = mkdtempSync(join(parent, `.${basename(dir)}-drawing-`));
+        try {
+            mkdirSync(join(dir, 'answers'));
+            writeFileSync(join(dir, 'answers', 'saved.json'), '{}');
+            // The old drawing listed a paper the new one does not have.
+            writeFileSync(join(dir, 'z99.pdf'), 'drawn z99');
+            writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, files: [...manifest.files, { paper: 'z99', name: 'z99.pdf', sha256: '', bytes: 9, drawing: '' }] }));
+            writeFileSync(join(stage, 'g01.pdf'), 'drawn again');
+            writeFileSync(join(stage, 'bank.csv'), 'bank again');
+            writeFileSync(join(stage, 'manifest.json'), 'manifest again');
+            putInPlace(stage, dir);
+            expect(readdirSync(dir).sort()).toEqual(['answers', 'bank.csv', 'g01.pdf', 'manifest.json']);
+            expect(readFileSync(join(dir, 'g01.pdf'), 'utf8')).toBe('drawn again');
+            expect(readFileSync(join(dir, 'answers', 'saved.json'), 'utf8')).toBe('{}');
+            expect(readdirSync(parent).filter(sibling)).toEqual([]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+            rmSync(stage, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('drawing with a Chrome that fails', () => {
+    const made: string[] = [];
+    afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+    const temporary = () => readdirSync(tmpdir()).filter(n => /^fg-exam-(chrome|pages)-/.test(n));
+    // A stand-in for Chrome: it opens its debugging port and takes the connection, then answers nothing or hangs up.
+    const port = (then: string) => `const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const profile = process.argv.find(a => a.startsWith('--user-data-dir=')).slice('--user-data-dir='.length);
+const server = http.createServer();
+server.on('upgrade', (request, socket) => {
+    const accept = crypto.createHash('sha1').update(request.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n');
+    ${then}
+});
+server.listen(0, '127.0.0.1', () => fs.writeFileSync(path.join(profile, 'DevToolsActivePort'), server.address().port + '\\n/devtools/browser/stand-in\\n'));`;
+    function chrome(program: string | null): string {
+        const dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
+        made.push(dir);
+        const path = join(dir, 'chrome');
+        writeFileSync(path, program === null ? 'not a program' : `#!${process.execPath}\n${program}\n`);
+        if (program !== null) chmodSync(path, 0o755);
+        return path;
+    }
+    /** Draws over an old drawing with this Chrome, and checks the old drawing and the temporary folders are as they were. */
+    async function fails(path: string, timeout: number, error: RegExp): Promise<void> {
+        const before = temporary(), dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
+        made.push(dir);
+        writeFileSync(join(dir, 'manifest.json'), 'old manifest');
+        writeFileSync(join(dir, 'g01.pdf'), 'old g01');
+        await expect(renderSet(SET_A, dir, path, { timeout })).rejects.toThrow(error);
+        expect(readdirSync(dir).sort()).toEqual(['g01.pdf', 'manifest.json']);
+        expect(readFileSync(join(dir, 'g01.pdf'), 'utf8')).toBe('old g01');
+        expect(readdirSync(tmpdir()).filter(n => n.startsWith(`.${basename(dir)}-`))).toEqual([]);
+        expect(temporary().filter(n => !before.includes(n))).toEqual([]);
+    }
+
+    it('is refused, with nothing left behind, when CHROME cannot be run', async () => {
+        await fails(chrome(null), 10_000, /Chrome could not be started/);
+    }, 15_000);
+
+    it('gives up on a Chrome that does not answer', async () => {
+        await fails(chrome(port("socket.on('data', () => {});")), 300, /Chrome did not answer Browser\.getVersion within 300 ms/);
+    }, 15_000);
+
+    it('gives up at once on a Chrome that hangs up', async () => {
+        const started = Date.now();
+        await fails(chrome(port("socket.once('data', () => { socket.destroy(); process.exit(0); });")), 30_000, /Chrome (closed the connection|exited)/);
+        expect(Date.now() - started).toBeLessThan(10_000);
+    }, 20_000);
+});
+
+describe('the draw command', () => {
+    const script = fileURLToPath(new URL('../../scripts/exam.mjs', import.meta.url));
+    // Run from an empty folder with no Chrome, so a command that wrongly went ahead could neither draw nor write here.
+    function run(env: Record<string, string>, ...args: string[]) {
+        const cwd = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
+        try {
+            const result = spawnSync(process.execPath, ['--conditions=react-server', script, 'draw', '--set', 'a', ...args], { cwd, env: { ...process.env, CHROME: '/no/such/chrome', ...env }, encoding: 'utf8', timeout: 30_000 });
+            return { status: result.status, said: result.stderr + result.stdout };
+        } finally { rmSync(cwd, { recursive: true, force: true }); }
+    }
+
+    it('refuses an empty EXAM_DIR', () => {
+        const { status, said } = run({ EXAM_DIR: '' });
+        expect([status, said]).toEqual([1, expect.stringMatching(/EXAM_DIR is empty/)]);
+    }, 40_000);
+
+    it('refuses a set folder that holds anything, unless asked to draw again', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'fg-exam-test-'));
+        try {
+            mkdirSync(join(dir, 'a'));
+            writeFileSync(join(dir, 'a', 'g01.pdf'), 'half a drawing');
+            expect(Object.values(run({ EXAM_DIR: dir }))).toEqual([1, expect.stringMatching(/already holds/)]);
+            expect(Object.values(run({ EXAM_DIR: dir }, '--again'))).toEqual([1, expect.stringMatching(/No Chrome at \/no\/such\/chrome/)]);
+            expect(readdirSync(join(dir, 'a'))).toEqual(['g01.pdf']);
+        } finally { rmSync(dir, { recursive: true, force: true }); }
+    }, 60_000);
 });

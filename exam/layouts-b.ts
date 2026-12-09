@@ -22,6 +22,7 @@ export const LAYOUTS_B: Record<string, Layout> = {
         size: 'a4',
         labels: { number: 'Document No.', date: 'Dated', dueDate: 'Settle by', addressedTo: 'For the account of', subtotal: 'Sum of items', tax: 'Tax at {rate}%', total: 'Grand total', bankAccount: 'Remit to' },
         titles: { 'supplier-invoice': 'TAX INVOICE', 'sales-invoice': 'TAX INVOICE' },
+        untaxedTitles: { 'supplier-invoice': 'INVOICE', 'sales-invoice': 'INVOICE' },
         css: [
             '.b-ledger{font:10.5pt/1.5 Palatino,"Palatino Linotype",serif}',
             '.b-ledger .issuer{font-size:17pt;border-bottom:3px double #333;padding-bottom:2mm}',
@@ -59,7 +60,8 @@ export const LAYOUTS_B: Record<string, Layout> = {
         },
         titles: { 'supplier-invoice': 'INVOICE', 'purchase-order': 'LOCAL PURCHASE ORDER', 'credit-note': 'CREDIT MEMO' },
         css: [
-            '.b-centred{font:11pt/1.45 "Gill Sans","Gill Sans MT",sans-serif;text-align:center;word-spacing:.12em}',
+            // Futura draws its 1 with a flag, so a date or an amount never reads as a letter I.
+            '.b-centred{font:10.5pt/1.45 Futura,"Century Gothic",sans-serif;text-align:center}',
             '.b-centred .issuer{font-size:19pt;margin-top:2mm}.b-centred .motto{color:#555;margin-top:1mm}',
             '.b-centred .title{display:inline-block;border:1.5px solid #222;padding:1.5mm 8mm;margin:6mm 0 5mm;font-size:12pt}',
             '.b-centred .line{margin:0.8mm 0}.b-centred .k{color:#555;margin-right:3mm}',

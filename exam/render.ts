@@ -5,9 +5,9 @@
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { readPdf } from '../lib/interpretation/pdf';
 import type { FieldName, TextLine } from '../lib/papers/contract';
@@ -15,7 +15,8 @@ import { fold, holds } from '../lib/papers/values';
 import { drawPaper } from './draw';
 import { bankCsv, type Paper, type World } from './world';
 
-export type Manifest = { set: 'A' | 'B'; drawnAt: string; chrome: string; commit: string; bank: { name: string; sha256: string }; files: { paper: string; name: string; sha256: string; bytes: number }[] };
+/** What was drawn. For each paper, `drawing` is the sha256 of what decided its drawing (see `drawingOf`), so a drawing whose key has since changed is refused. */
+export type Manifest = { set: 'A' | 'B'; drawnAt: string; chrome: string; commit: string; bank: { name: string; sha256: string }; files: { paper: string; name: string; sha256: string; bytes: number; drawing: string }[] };
 
 /** How a paper is drawn: printed, scanned, or photographed in one of three ways, or so badly that nobody can read it. */
 export type Look = 'pdf' | 'scan' | 'light' | 'medium' | 'steep' | 'unreadable';
@@ -47,55 +48,97 @@ const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const FIXED_DATE = new Date('2026-12-01T00:00:00Z');
 const PX_PER_INCH = 96;
+/** How long Chrome may take over one call or one page load before the drawing gives up. */
+const CALL_TIMEOUT = 60_000;
+
+/**
+ * A fingerprint of everything the key decides about a paper's drawing: its pages as drawn from the key, its look, the camera
+ * and surface of that look, and its place in the set, which seeds the grain. It needs no Chrome, so a drawing can be checked
+ * against its key at any time. Parts of the key that are never printed, such as account codes, do not change it.
+ */
+export function drawingOf(world: World, paper: Paper, look: Look): string {
+    const camera = look === 'pdf' ? null : CAMERAS[look], surface = look === 'pdf' || look === 'scan' ? null : SURFACES[look];
+    return sha256(JSON.stringify({ pages: drawPaper(world, paper), look, camera, surface, place: world.papers.indexOf(paper) }));
+}
 
 type Browser = { version: string; send<T = Record<string, unknown>>(method: string, params?: Record<string, unknown>): Promise<T>; loaded(): Promise<void>; close(): Promise<void> };
 
-/** Starts Chrome headless with a temporary profile and one page to draw on. `close` always ends Chrome and removes the profile. */
-async function openChrome(path: string): Promise<Browser> {
+type Waiter = { resolve(value: unknown): void; reject(error: Error): void };
+
+/**
+ * Starts Chrome headless with a temporary profile and one page to draw on. Every call and page load has a time limit, and
+ * when Chrome exits or its connection closes, everything still waiting is refused at once. `close` always ends Chrome and
+ * removes the profile.
+ */
+async function openChrome(path: string, timeout: number): Promise<Browser> {
     const profile = mkdtempSync(join(tmpdir(), 'fg-exam-chrome-'));
+    const pending = new Map<number, Waiter>(), waiting = new Set<Waiter>();
+    // Why Chrome can no longer answer, once it cannot.
+    let gone: Error | null = null;
+    const fail = (error: Error) => {
+        gone ??= error;
+        for (const waiter of [...pending.values(), ...waiting]) waiter.reject(gone);
+        pending.clear();
+        waiting.clear();
+    };
+    /** A promise that is refused when Chrome is gone or takes longer than the time limit. */
+    const timed = <T>(what: string, register: (waiter: Waiter) => void, forget: (waiter: Waiter) => void) => new Promise<T>((resolve, reject) => {
+        if (gone) return reject(gone);
+        const timer = setTimeout(() => { forget(waiter); reject(new Error(`Chrome did not answer ${what} within ${timeout} ms`)); }, timeout);
+        const waiter: Waiter = { resolve: value => { clearTimeout(timer); resolve(value as T); }, reject: error => { clearTimeout(timer); reject(error); } };
+        register(waiter);
+    });
     // Drawn in software: the GPU can rasterize a filter slightly differently from one run to the next.
     const child: ChildProcess = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
         '--hide-scrollbars', '--font-render-hinting=none', '--disable-gpu', '--force-color-profile=srgb', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
-    const exited = new Promise<void>(resolve => child.once('exit', () => resolve()));
+    let ended = false;
+    const exited = new Promise<void>(resolve => {
+        const end = (error: Error) => { ended = true; fail(error); resolve(); };
+        child.once('exit', code => end(new Error(`Chrome exited (${code ?? 'killed'})`)));
+        // A path that cannot be run is reported here rather than thrown, and there may be no exit after it.
+        child.once('error', error => end(new Error(`Chrome could not be started at ${path}: ${error.message}`)));
+    });
     let ws: WebSocket | null = null;
     const close = async () => {
         try { ws?.close(); } catch { /* already closed */ }
-        if (child.exitCode === null) child.kill('SIGTERM');
+        if (!ended) child.kill('SIGTERM');
         await Promise.race([exited, sleep(5000)]);
-        if (child.exitCode === null) { child.kill('SIGKILL'); await Promise.race([exited, sleep(2000)]); }
+        if (!ended) { child.kill('SIGKILL'); await Promise.race([exited, sleep(2000)]); }
         // Chrome's helpers may still write into the profile as they shut down, so removing it is retried.
         rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     };
     try {
         const portFile = join(profile, 'DevToolsActivePort');
         let lines: string[] = [];
-        for (let i = 0; i < 150 && lines.length < 2; i++) { await sleep(100); if (existsSync(portFile)) lines = readFileSync(portFile, 'utf8').trim().split('\n'); }
+        for (let i = 0; i < 150 && lines.length < 2 && !gone; i++) { await sleep(100); if (existsSync(portFile)) lines = readFileSync(portFile, 'utf8').trim().split('\n'); }
+        if (gone) throw gone;
         if (lines.length < 2) throw new Error(`Chrome did not start: ${path}`);
         const socket = new WebSocket(`ws://127.0.0.1:${lines[0]}${lines[1]}`);
         ws = socket;
-        await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', reject); });
+        socket.addEventListener('close', () => fail(new Error('Chrome closed the connection')));
+        await timed('the connection', waiter => { waiting.add(waiter); socket.addEventListener('open', () => waiter.resolve(true)); socket.addEventListener('error', () => waiter.reject(new Error('Could not connect to Chrome'))); }, waiter => waiting.delete(waiter));
+        waiting.clear();
         let id = 0;
         // The page to draw on, once Chrome has attached to it; calls before that go to the browser itself.
         const page: { session?: string } = {};
-        const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>(), waiting: (() => void)[] = [];
         socket.addEventListener('message', (event: MessageEvent) => {
             const message = JSON.parse(String(event.data)) as { id?: number; method?: string; result?: unknown; error?: unknown };
-            if (message.method === 'Page.loadEventFired') waiting.splice(0).forEach(done => done());
+            if (message.method === 'Page.loadEventFired') { for (const waiter of waiting) waiter.resolve(true); waiting.clear(); }
             const call = message.id === undefined ? undefined : pending.get(message.id);
             if (!call) return;
             pending.delete(message.id!);
             if (message.error) call.reject(new Error(JSON.stringify(message.error))); else call.resolve(message.result);
         });
-        const send = <T>(method: string, params: Record<string, unknown> = {}, session = page.session) => new Promise<T>((resolve, reject) => {
+        const send = <T>(method: string, params: Record<string, unknown> = {}, session = page.session) => {
             const n = ++id;
-            pending.set(n, { resolve: v => resolve(v as T), reject });
-            socket.send(JSON.stringify({ id: n, method, params, sessionId: session }));
-        });
+            return timed<T>(method, waiter => { pending.set(n, waiter); socket.send(JSON.stringify({ id: n, method, params, sessionId: session })); }, () => pending.delete(n));
+        };
         const { product } = await send<{ product: string }>('Browser.getVersion', {}, undefined);
         const { targetId } = await send<{ targetId: string }>('Target.createTarget', { url: 'about:blank' }, undefined);
         page.session = (await send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true }, undefined)).sessionId;
         await send('Page.enable');
-        return { version: product, send: (method, params) => send(method, params), loaded: () => new Promise(resolve => waiting.push(resolve)), close };
+        const loaded = () => timed<void>('the page load', waiter => waiting.add(waiter), waiter => waiting.delete(waiter));
+        return { version: product, send: (method, params) => send(method, params), loaded, close };
     } catch (error) {
         await close();
         throw error;
@@ -109,9 +152,8 @@ async function open(browser: Browser, folder: string, html: string, width: numbe
     // Named by a counter, never by paper, so no file name can reach a page.
     const file = join(folder, `page-${++pageFile}.html`);
     writeFileSync(file, html);
-    const loaded = browser.loaded();
-    await browser.send('Page.navigate', { url: `file://${file}` });
-    await loaded;
+    // Waiting for the load starts before the navigation, so the load cannot be missed; both are awaited, so neither failure goes unheard.
+    await Promise.all([browser.loaded(), browser.send('Page.navigate', { url: `file://${file}` })]);
     // Fonts ready, then two frames, so the picture is whole before it is taken.
     await evaluate(browser, 'document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))');
 }
@@ -280,12 +322,52 @@ function commitOf(): string {
     } catch { return 'unknown'; }
 }
 
-/** Draws every paper of a set into `dir`, with bank.csv and manifest.json. A file an earlier drawing listed and this one does not is removed; nothing else in the folder is touched. */
-export async function renderSet(world: World, dir: string, chrome: string): Promise<Manifest> {
-    mkdirSync(dir, { recursive: true });
-    const previous = existsSync(join(dir, 'manifest.json')) ? JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Manifest : null;
-    const looks = lookOf(world), folder = mkdtempSync(join(tmpdir(), 'fg-exam-pages-')), browser = await openChrome(chrome);
+/**
+ * Draws every paper of a set into `dir`, with bank.csv and manifest.json. The set is drawn whole in a folder beside `dir` and
+ * only then put in its place, so a drawing that fails leaves the old one as it was. What the old folder held besides its
+ * drawing, such as saved answers, is kept. `timeout` limits each call to Chrome, in milliseconds.
+ */
+export async function renderSet(world: World, dir: string, chrome: string, options: { timeout?: number } = {}): Promise<Manifest> {
+    mkdirSync(dirname(dir), { recursive: true });
+    const stage = mkdtempSync(join(dirname(dir), `.${basename(dir)}-drawing-`));
+    let manifest: Manifest;
     try {
+        manifest = await drawInto(world, stage, chrome, options.timeout ?? CALL_TIMEOUT);
+    } catch (error) {
+        rmSync(stage, { recursive: true, force: true });
+        throw error;
+    }
+    putInPlace(stage, dir);
+    return manifest;
+}
+
+/**
+ * Puts a whole drawing, made in `stage`, in place of the one in `dir`. Whatever the old folder holds that is not part of its
+ * drawing (as its manifest lists it) moves into the new folder, unless the new drawing has a file of that name. `stage` is
+ * a folder beside `dir`, so each step is a rename on the same disk.
+ */
+export function putInPlace(stage: string, dir: string): void {
+    if (existsSync(dir)) {
+        let listed: string[] = [];
+        try {
+            const old = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Manifest;
+            listed = [old.bank.name, ...old.files.map(f => f.name)];
+        } catch { /* no readable manifest: nothing is known to be part of the old drawing */ }
+        const drawing = new Set(['manifest.json', 'bank.csv', ...listed]);
+        for (const name of readdirSync(dir)) if (!drawing.has(name) && !existsSync(join(stage, name))) renameSync(join(dir, name), join(stage, name));
+        const old = `${stage}-old`;
+        renameSync(dir, old);
+        renameSync(stage, dir);
+        rmSync(old, { recursive: true, force: true });
+    } else renameSync(stage, dir);
+}
+
+async function drawInto(world: World, dir: string, chrome: string, timeout: number): Promise<Manifest> {
+    const looks = lookOf(world);
+    let folder: string | null = null, browser: Browser | null = null;
+    try {
+        folder = mkdtempSync(join(tmpdir(), 'fg-exam-pages-'));
+        browser = await openChrome(chrome, timeout);
         const files: Manifest['files'] = [];
         for (const paper of world.papers) {
             const sections = drawPaper(world, paper), look = looks[paper.id];
@@ -305,26 +387,36 @@ export async function renderSet(world: World, dir: string, chrome: string): Prom
             }
             const name = `${paper.id}.${look === 'pdf' || look === 'scan' ? 'pdf' : 'jpg'}`;
             writeFileSync(join(dir, name), bytes);
-            files.push({ paper: paper.id, name, sha256: sha256(bytes), bytes: bytes.length });
+            files.push({ paper: paper.id, name, sha256: sha256(bytes), bytes: bytes.length, drawing: drawingOf(world, paper, look) });
         }
         const bank = bankCsv(world);
         writeFileSync(join(dir, 'bank.csv'), bank);
-        for (const old of previous?.files ?? []) if (!files.some(f => f.name === old.name)) rmSync(join(dir, old.name), { force: true });
         const manifest: Manifest = { set: world.set, drawnAt: new Date().toISOString(), chrome: browser.version, commit: commitOf(), bank: { name: 'bank.csv', sha256: sha256(bank) }, files };
         writeFileSync(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
         return manifest;
     } finally {
-        try { await browser.close(); } finally { rmSync(folder, { recursive: true, force: true }); }
+        try { await browser?.close(); } finally { if (folder) rmSync(folder, { recursive: true, force: true }); }
     }
 }
 
-/** The manifest of a drawn set, once every file and the bank statement are as drawn and the set still has those papers. */
+/**
+ * The manifest of a drawn set, once the set still has those papers, each would still be drawn as it was from the key
+ * (`EXAM_KEY_CHANGED`), and every file and the bank statement are as drawn (`EXAM_FILES_CHANGED`). Needs no Chrome.
+ */
 export async function checkManifest(world: World, dir: string): Promise<Manifest> {
     const path = join(dir, 'manifest.json');
     if (!existsSync(path)) throw new Error(`EXAM_NOT_DRAWN: ${dir}`);
     const manifest = JSON.parse(readFileSync(path, 'utf8')) as Manifest, changed = (name: string) => new Error(`EXAM_FILES_CHANGED: ${name}`);
     if (manifest.set !== world.set) throw changed('manifest.json');
     for (const paper of world.papers) if (manifest.files.filter(f => f.paper === paper.id).length !== 1) throw changed(paper.id);
+    const looks = lookOf(world);
+    for (const paper of world.papers) {
+        const keyChanged = new Error(`EXAM_KEY_CHANGED: ${paper.id}`);
+        let drawing: string;
+        // A key that can no longer be drawn at all has changed too.
+        try { drawing = drawingOf(world, paper, looks[paper.id]); } catch { throw keyChanged; }
+        if (manifest.files.find(f => f.paper === paper.id)!.drawing !== drawing) throw keyChanged;
+    }
     for (const file of manifest.files) {
         if (!world.papers.some(p => p.id === file.paper)) throw changed(file.paper);
         const at = join(dir, file.name);
