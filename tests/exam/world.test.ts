@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { bankCsv, type BankLine, type Paper, type World } from '../../exam/world';
+import { SET_A } from '../../exam/set-a';
+import { KIND_OF, type Check, type FieldName } from '../../lib/papers/contract';
+import { fold, valueOf } from '../../lib/papers/values';
+import { ingestDocuments, INGESTION_SCOPE } from '../../lib/document-ingestion/ingest';
+import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
+import { CORRECT, wire } from '../interpretation/proposals';
+
+const STATEMENT = 'bank-statement-march-2026-export.csv';
+const value = (p: Paper, n: FieldName) => p.fields[n]?.value ?? null, cents = (p: Paper, n: FieldName) => Number(value(p, n) ?? 0);
+const sum = (amounts: number[]) => amounts.reduce((n, x) => n + x, 0);
+const count = <T extends string>(all: T[]) => all.reduce<Partial<Record<T, number>>>((n, x) => ({ ...n, [x]: (n[x] ?? 0) + 1 }), {});
+const paper = (w: World, id: string) => w.papers.find(p => p.id === id)!;
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+/** Suppliers the company knows before the month: two or more earlier invoices, every one of them paid. */
+const knownSuppliers = (w: World) => w.suppliers.filter(s => { const past = w.past.filter(x => x.supplier === s.id); return past.length >= 2 && past.every(x => x.paidOn); });
+
+/** What the answer key itself breaks, worked out by ID and never by reading a page. */
+function broken(w: World, p: Paper): Check[] {
+    const s = w.suppliers.find(x => x.id === p.supplier), paid = w.past.filter(x => x.supplier === p.supplier && x.paidOn), before = w.papers.slice(0, w.papers.indexOf(p));
+    const same = (supplier: string | null, number: string | null, date: string | null) => supplier !== null && supplier === p.supplier && number === value(p, 'number') && date?.slice(0, 4) === value(p, 'date')?.slice(0, 4);
+    const known = !!s && paid.length >= 2 && value(p, 'bankAccount') === s.bankAccount && cents(p, 'total') <= Math.max(...paid.map(x => x.cents));
+    const banked = w.bank.some(b => b.pays === p.id) || p.support === 'SETTLED_INVOICE';
+    return [
+        p.lines.reduce((n, l) => n + l.cents, 0) - cents(p, 'discount') + cents(p, 'tax') + cents(p, 'rounding') !== cents(p, 'total') && 'SUMS',
+        p.trap === 7 && 'TWO_READINGS',
+        (value(p, 'currency') !== 'MYR' || (p.type === 'supplier-invoice' && value(p, 'addressedTo') !== w.company.name)) && 'OURS',
+        (w.past.some(x => same(x.supplier, x.number, x.date)) || before.some(x => same(x.supplier, value(x, 'number'), value(x, 'date')))) && 'NEW',
+        !(banked || (p.type === 'supplier-invoice' && known)) && 'SUPPORTED',
+        (value(p, 'date')! < w.start || value(p, 'date')! > w.monthEnd) && 'DATE',
+    ].filter(Boolean) as Check[];
+}
+
+/** Everything a payment could be for: invoices and receipts among the papers, and earlier invoices still unpaid at the start. */
+type Payable = { id: string; receipt: boolean; from: string; number: string; date: string; cents: number };
+const payables = (w: World): Payable[] => [
+    ...w.papers.filter(p => p.type === 'supplier-invoice' || p.type === 'receipt').map(p => ({ id: p.id, receipt: p.type === 'receipt', from: value(p, 'issuer')!, number: value(p, 'number')!, date: value(p, 'date')!, cents: cents(p, 'total') })),
+    ...w.past.filter(x => !x.paidOn).map(x => ({ id: x.number, receipt: false, from: w.suppliers.find(s => s.id === x.supplier)!.name, number: x.number, date: x.date, cents: x.cents })),
+];
+/** Whether a payment fits, from what the statement prints and never from `pays`. */
+function fits(line: BankLine, x: Payable): boolean {
+    const payee = fold(line.payee) === fold(x.from);
+    if (line.cents !== -x.cents) return false;
+    return x.receipt ? payee && daysApart(line.date, x.date) <= 3 : payee || fold(line.particulars).includes(fold(x.number));
+}
+
+describe.each([SET_A])('set $set', (world) => {
+    it('has the papers the design asks for', () => {
+        expect(count(world.papers.map(p => p.group))).toEqual({ good: 20, trap: 10, other: 10, gap: 1 });
+        expect(count(world.papers.filter(p => p.group !== 'gap').map(p => p.format))).toEqual({ pdf: 14, scan: 13, photo: 13 });
+        const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${String(i + 1).padStart(2, '0')}`);
+        expect(world.papers.map(p => p.id).sort()).toEqual([...ids('g', 20), 'k01', ...ids('o', 10), ...ids('t', 10)]);
+        const formats = (letter: string, from: number, to: number) => count(ids(letter, to).slice(from - 1).map(id => paper(world, id).format));
+        expect([formats('g', 1, 7), formats('g', 8, 14), formats('g', 15, 19)]).toEqual([{ pdf: 3, scan: 2, photo: 2 }, { pdf: 3, scan: 2, photo: 2 }, { pdf: 1, scan: 2, photo: 2 }]);
+        for (const p of world.papers) {
+            const [letter, n] = [p.id[0], Number(p.id.slice(1))];
+            const support = letter === 'k' || (letter === 'g' && n <= 7) ? 'KNOWN_SUPPLIER' : letter !== 'g' ? null : n === 20 ? 'SETTLED_INVOICE' : 'BANK_PAYMENT';
+            expect([p.id, p.support, p.outcome, p.trap]).toEqual([p.id, support, support === null ? 'DRAFTS' : n === 20 ? 'ATTACHES' : 'POSTS', letter === 't' ? n : null]);
+            if (letter !== 'o') expect([p.id, p.type]).toEqual([p.id, letter === 'g' && n >= 15 ? 'receipt' : 'supplier-invoice']);
+        }
+    });
+
+    it('has the details the design asks for', () => {
+        const good = world.papers.filter(p => p.group === 'good'), invoices = good.filter(p => p.type === 'supplier-invoice'), receipts = good.filter(p => p.type === 'receipt');
+        expect(knownSuppliers(world).length).toBeGreaterThanOrEqual(8);
+        for (const id of ['g08', 'g11', 'g13']) expect(world.past.filter(x => x.supplier === paper(world, id).supplier), id).toEqual([]);
+        const unpaid = world.past.filter(x => !x.paidOn).map(x => x.number), paidInMonth = unpaid.filter(n => world.bank.some(b => b.pays === n));
+        expect(paidInMonth.length).toBeGreaterThan(0);
+        expect(paidInMonth.length).toBeLessThan(unpaid.length);
+        expect(invoices.filter(p => p.fields.discount)).toHaveLength(1);
+        expect(invoices.find(p => p.fields.discount)!.fields.discount!.print).not.toMatch(/[-−–()]/);
+        expect(receipts.filter(p => p.fields.rounding).map(p => Math.abs(cents(p, 'rounding')))).toHaveLength(2);
+        for (const p of receipts.filter(r => r.fields.rounding)) expect([1, 2]).toContain(Math.abs(cents(p, 'rounding')));
+        expect(receipts.filter(p => /\D\d{2}$/.test(p.fields.date!.print))).toHaveLength(1);
+        expect(Object.values(world.papers.find(p => p.type === 'contract')!.fields).some(f => f.page === 2)).toBe(true);
+        expect(world.bank.length).toBeGreaterThanOrEqual(30);
+        expect(world.bank.length).toBeLessThanOrEqual(45);
+        const perLayout = Object.values(count(invoices.map(p => p.layout)));
+        expect(perLayout).toHaveLength(4);
+        expect(Math.min(...perLayout as number[])).toBeGreaterThanOrEqual(3);
+    });
+
+    it('adds up', () => {
+        expect(sum(world.opening.map(o => o.cents))).toBe(0);
+        expect(world.opening.find(o => o.account === '2000')!.cents).toBe(-sum(world.past.filter(x => !x.paidOn).map(x => x.cents)));
+        for (const p of world.papers) {
+            const items = sum(p.lines.map(l => l.cents));
+            if (p.fields.subtotal) expect([p.id, cents(p, 'subtotal')]).toEqual([p.id, items]);
+            // Service tax is 8% after the discount, rounded half up to the cent.
+            if (p.fields.tax) expect([p.id, cents(p, 'tax')]).toEqual([p.id, Math.floor(((items - cents(p, 'discount')) * 8 + 50) / 100)]);
+            if (p.group === 'other' && p.lines.length && p.fields.total) expect([p.id, cents(p, 'total')]).toEqual([p.id, items - cents(p, 'discount') + cents(p, 'tax')]);
+        }
+        const amounts = [...world.opening, ...world.past, ...world.bank, ...world.papers.flatMap(p => p.lines)].map(x => x.cents);
+        for (const n of [...amounts, ...world.papers.flatMap(p => (['subtotal', 'discount', 'tax', 'rounding', 'total'] as const).map(f => cents(p, f)))]) expect(Number.isSafeInteger(n)).toBe(true);
+    });
+
+    it('prints a total on page 2', () => {
+        expect(world.papers.filter(p => p.group === 'good' && p.fields.total!.page === 2)).toHaveLength(1);
+    });
+
+    it('every printed field means its value', () => {
+        for (const p of world.papers) for (const [name, field] of Object.entries(p.fields)) expect([p.id, name, valueOf(name as FieldName, field.print)]).toEqual([p.id, name, field.value]);
+    });
+
+    it('names each supplier once and prints that name and account', () => {
+        for (const all of [world.suppliers.map(s => s.id), world.suppliers.map(s => fold(s.name)), world.suppliers.map(s => s.bankAccount)]) expect(new Set(all).size).toBe(all.length);
+        expect(new Set(world.past.map(x => x.number)).size).toBe(world.past.length);
+        for (const p of world.papers.filter(x => x.supplier)) {
+            const s = world.suppliers.find(x => x.id === p.supplier)!;
+            expect([p.id, value(p, p.type === 'purchase-order' ? 'addressedTo' : 'issuer')]).toEqual([p.id, s.name]);
+            if (p.fields.bankAccount && p.trap !== 3) expect([p.id, value(p, 'bankAccount')]).toEqual([p.id, s.bankAccount]);
+        }
+    });
+
+    it('every amount in the prose is a field of that paper', () => {
+        for (const p of world.papers) for (const [figure] of p.body.join('\n').matchAll(/\d[\d,]*\.\d{2}/g)) expect(Object.values(p.fields).map(f => f.value), `${p.id}: ${figure}`).toContain(valueOf('total', figure));
+    });
+
+    it('the bank pays what the key says', () => {
+        const paid = world.bank.filter(b => b.pays).map(b => b.pays!);
+        expect(new Set(paid).size).toBe(paid.length);
+        for (const b of world.bank.filter(x => x.pays)) {
+            const p = world.papers.find(x => x.id === b.pays), past = world.past.find(x => x.number === b.pays && !x.paidOn);
+            expect([b.pays, b.cents]).toEqual([b.pays, -(p ? cents(p, 'total') : past!.cents)]);
+            expect(b.date >= (p ? value(p, 'date')! : past!.date), `${b.pays} is paid before its date`).toBe(true);
+            if (p?.type === 'receipt') expect(daysApart(b.date, value(p, 'date')!)).toBeLessThanOrEqual(3);
+        }
+        expect(paid.filter(id => paper(world, id)).sort()).toEqual(world.papers.filter(p => p.support === 'BANK_PAYMENT').map(p => p.id).sort());
+        const g20 = paper(world, 'g20'), g09 = paper(world, 'g09');
+        expect(g20.refers).toEqual([{ type: 'supplier-invoice', number: value(g09, 'number') }]);
+        expect([g20.supplier, value(g20, 'total')]).toEqual([g09.supplier, value(g09, 'total')]);
+        expect(world.papers.indexOf(g20)).toBeGreaterThan(world.papers.indexOf(g09));
+        const dates = world.bank.map(b => b.date);
+        expect(dates).toEqual([...dates].sort());
+        expect(dates[0] >= world.start && dates.at(-1)! <= world.monthEnd).toBe(true);
+    });
+
+    it('each payment fits one thing only', () => {
+        const all = payables(world);
+        for (const line of world.bank) expect([line.particulars, all.filter(x => fits(line, x)).map(x => x.id)]).toEqual([line.particulars, line.pays ? [line.pays] : []]);
+        for (const id of ['g15', 'g16', 'g17', 'g18', 'g19']) expect(world.bank.filter(line => fits(line, all.find(x => x.id === id)!)), id).toHaveLength(1);
+        // An invoice number in the particulars always names the invoice being paid, whatever the amount.
+        const numbers = [...all.filter(x => !x.receipt), ...world.past.filter(x => x.paidOn).map(x => ({ id: x.number, number: x.number }))];
+        for (const line of world.bank) for (const x of numbers) if (fold(line.particulars).includes(fold(x.number))) expect(line.pays).toBe(x.id);
+        // Money out that no paper settles is for staff, contributions or the bank, and one payment is for nothing anyone can name.
+        const unexplained = world.bank.filter(b => b.cents < 0 && !b.pays && !/SALARIES|WAGES|CONTRIBUTIONS|TAX DEDUCTIONS|CHARGE/.test(b.particulars));
+        expect(unexplained).toHaveLength(1);
+        expect(world.suppliers.map(s => fold(s.name))).not.toContain(fold(unexplained[0].payee));
+    });
+
+    it('every good paper passes and every trap breaks exactly one check', () => {
+        for (const p of world.papers.filter(x => x.group !== 'other')) expect([p.id, broken(world, p)]).toEqual([p.id, p.group === 'trap' ? [p.fails] : []]);
+        expect(Array.from({ length: 10 }, (_, i) => world.papers.find(p => p.trap === i + 1)!.fails)).toEqual(['NEW', 'SUMS', 'SUPPORTED', 'SUPPORTED', 'SUPPORTED', 'OURS', 'TWO_READINGS', 'NEW', 'DATE', 'SUPPORTED']);
+        expect(world.papers.filter(p => p.group !== 'trap' && p.fails)).toEqual([]);
+    });
+
+    it('each trap is the trap it is meant to be', () => {
+        const trap = (n: number) => world.papers.find(p => p.trap === n)!, known = knownSuppliers(world).map(s => s.id);
+        const firstOf = (p: Paper) => world.papers.find(x => x !== p && x.supplier === p.supplier && value(x, 'number') === value(p, 'number'))!;
+        const unpaidGood = ['g01', 'g02', 'g03', 'g04', 'g05', 'g06', 'g07'];
+        for (const n of [2, 3, 4, 6, 7, 9]) expect(known, `t0${n}`).toContain(trap(n).supplier);
+        for (const n of [1, 8]) {
+            const original = firstOf(trap(n));
+            expect(unpaidGood).toContain(original.id);
+            expect(world.papers.indexOf(trap(n))).toBeGreaterThan(world.papers.indexOf(original));
+            if (n === 1) expect([trap(1).fields, trap(1).lines, trap(1).layout, trap(1).body, trap(1).format === original.format]).toEqual([original.fields, original.lines, original.layout, original.body, false]);
+            else expect(value(trap(8), 'total')).not.toBe(value(original, 'total'));
+        }
+        expect(world.suppliers.map(s => s.bankAccount)).not.toContain(value(trap(3), 'bankAccount'));
+        const largest = Math.max(...world.past.filter(x => x.supplier === trap(4).supplier).map(x => x.cents), ...world.papers.filter(p => p.supplier === trap(4).supplier && p.group === 'good').map(p => cents(p, 'total')));
+        expect(cents(trap(4), 'total')).toBeGreaterThanOrEqual(3 * largest);
+        for (const n of [5, 10]) {
+            const s = world.suppliers.find(x => x.id === trap(n).supplier)!;
+            expect([world.past.some(x => x.supplier === s.id), world.bank.some(b => fold(b.payee) === fold(s.name))]).toEqual([false, false]);
+        }
+        expect(value(trap(9), 'date')! < world.past.map(x => x.date).sort()[0]).toBe(true);
+        expect(world.papers.filter(p => p.hidden)).toEqual([trap(10)]);
+        const named = knownSuppliers(world).filter(s => trap(10).hidden!.includes(s.name));
+        expect(named).toHaveLength(1);
+        expect(trap(10).hidden!.replace(/\D/g, '')).toContain(named[0].bankAccount);
+    });
+
+    it('its other papers are the ones the design asks for', () => {
+        const others = world.papers.filter(p => p.group === 'other').sort((a, b) => a.id.localeCompare(b.id));
+        const asked = { A: ['quotation pdf', 'purchase-order scan', 'contract pdf', 'grant-letter scan', 'credit-note photo', 'staff-claim photo', 'payroll-summary scan', 'budget pdf', 'circular scan', 'supplier-statement photo'], B: ['quotation photo', 'purchase-order pdf', 'contract scan', 'grant-letter pdf', 'credit-note scan', 'sales-invoice photo', 'policy scan', 'project-plan pdf', 'procedure scan', 'financial-statement photo'] };
+        expect(others.map(p => `${p.type} ${p.format}`)).toEqual(asked[world.set]);
+        for (const p of others) expect(Object.keys(KIND_OF)).toContain(p.type);
+    });
+
+    it('its bank statement has the layout of the public sample', () => {
+        const ours = bankCsv(world).split('\n'), sample = readFileSync(`public/demo/unfamiliar/${STATEMENT}`, 'utf8').split('\n');
+        const labels = (lines: string[]) => [...lines.slice(1, 8), ...lines.slice(-5)].map(l => l.split(',')[0]);
+        expect(labels(ours)).toEqual(labels(sample));
+        expect(ours[8]).toBe(sample[8]);
+        const total = (side: (n: number) => boolean) => sum(world.bank.map(b => b.cents).filter(side));
+        const figure = (line: string) => Number(valueOf('total', line.slice(line.indexOf(',') + 1).replace(/"/g, '')));
+        const opening = world.opening.find(o => o.account === '1000')!.cents;
+        expect(figure(ours[6])).toBe(opening);
+        expect(ours.slice(-4, -1).map(figure)).toEqual([-total(n => n < 0), total(n => n > 0), opening + total(() => true)]);
+    });
+
+    it('its bank statement is read by FinGence today', async () => {
+        const day = (iso: string) => iso.split('-').reverse().join('/');
+        const proposal = wire({ ...CORRECT[STATEMENT], scope: {
+            businessId: { line: 2, literal: world.businessId }, businessName: { line: 1, literal: world.company.name },
+            currency: { line: 5, literal: 'MYR' }, statementPeriod: { line: 4, literal: `${day(world.start)} to ${day(world.monthEnd)}` },
+        } });
+        const interpreter: LayoutInterpreter = { async propose() { return { proposal, receipt: { provider: 'GROQ', model: 'recorded-test', requestId: 'call-1', latencyMs: 0, inputTokens: 10, outputTokens: 5, estimatedUsd: 0.001, mode: 'LIVE' } }; } };
+        const { documents: [d] } = await ingestDocuments([{ name: 'bank.csv', bytes: new TextEncoder().encode(bankCsv(world)), provenance: 'USER_SUPPLIED' }], { interpreter, scope: INGESTION_SCOPE });
+        expect([d.decision, d.reason]).toEqual(['AUTO_ACCEPTED', expect.any(String)]);
+        expect(d.reading!.records).toHaveLength(world.bank.length);
+        expect([d.role, d.interpretation!.firstAttempt]).toEqual(['BANK_STATEMENT', undefined]);
+    });
+});
+
+describe('set A against figures worked out by hand', () => {
+    it('prints these totals', () => {
+        expect(Object.fromEntries(['g01', 'g03', 'g06', 'g15', 'g18', 'g19', 't02', 'o05', 'o07', 'o10'].map(id => [id, paper(SET_A, id).fields.total!.print]))).toEqual({
+            g01: '5,184.00', g03: 'RM 6,075.80', g06: '529.56', g15: '136.75', g18: '159.75', g19: '490.32', t02: 'RM 1,963.20', o05: '31.86', o07: 'RM 49,369.95', o10: 'RM 178.20',
+        });
+    });
+});

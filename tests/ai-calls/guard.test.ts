@@ -7,7 +7,7 @@ import { join } from 'node:path';
  * talks to a model provider directly must also use withAiCall. If this test fails for your file, wrap the call:
  * see docs/ai-integration/ai-calls.md.
  */
-const ROOTS = ['lib', 'app', 'components', 'scripts'];
+const ROOTS = ['lib', 'app', 'components', 'scripts', 'exam'];
 const SOURCE = /\.(ts|tsx|js|mjs|cjs)$/;
 const MODEL_CALL = /api\.groq\.com|api\.openai\.com|new OpenAI\(|new Groq\(|from ['"]groq-sdk['"]|require\(['"]groq-sdk['"]\)|\.chat\.completions\.create\(|\.responses\.create\(/;
 const files = (dir: string): string[] => readdirSync(dir).flatMap(name => {
