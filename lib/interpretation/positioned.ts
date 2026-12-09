@@ -70,6 +70,8 @@ function lines(words: Word[]): Line[] {
     }
     return out;
 }
+/** The words of each line as placed, cell by cell, before any table is made: what a reader of a whole paper looks at. */
+export const textLines = (words: Word[]): { page: number; cells: string[] }[] => lines(words).map(l => ({ page: l.page, cells: l.cells.map(c => c.text) }));
 
 const isHeading = (l: Line) => l.cells.length >= 3 && l.cells.every(c => !NUMERIC.test(c.text) && !DATE_LIKE.test(c.text));
 const isDated = (l: Line) => l.cells.length >= 3 && l.cells.some(c => DATE_LIKE.test(c.text));
