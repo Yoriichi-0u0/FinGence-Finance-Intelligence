@@ -193,6 +193,17 @@ describe('what hangs from the cloth', () => {
         // The list beside it names each kind with its count, so the cloth's own list would say it twice.
         expect(html).not.toContain('What each stitch means');
     });
+    it('names the months on paper for the width of paper', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w }));
+        expect(html).toContain('<span class="print:hidden">September</span><span class="hidden print:inline">Sep</span>');
+    });
+    it('places tags as a share of the width, so they stay on the page when paper is narrower than the screen', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), beside: createElement('p', null, 'Settled') } }));
+        const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:([\d.]+)%"/.exec(html) ?? [];
+        expect(Number(wide) + Number(from)).toBeCloseTo(100, 1);
+        // The list beside them gives way by the same share, so the two never overlap.
+        expect(Number(/style="width:([\d.]+)%"><p>Settled/.exec(html)?.[1])).toBeLessThan(Number(from));
+    });
     it('still shows the list when nothing hangs', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, beside: createElement('p', null, 'Settled without you') } }));
         expect(html).toContain('Settled without you'); expect(html).not.toContain('<circle');

@@ -9,8 +9,8 @@ import { Stitch } from './stitch';
 const colour = (thread: number) => `var(--thread-${thread + 1})`;
 /** Share of the thread spacing a thread fills, and how solid it is. */
 const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft: [0.76, 0.86], draft: [0.5, 0.8], faint: [0.76, 0.35] };
-/** The narrowest cloth with its list beside the tags, and the room that list takes. */
-const BESIDE = 700, LIST = 338;
+/** The narrowest cloth with its list beside the tags, the room that list takes, and the width of the cloth on an A4 page. */
+const BESIDE = 700, LIST = 338, PAPER = 560;
 
 /** What hangs under the cloth: the open stitches in order of importance, the tag for each, a line for those that do not fit, and what stands beside them. */
 export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; beside: ReactNode };
@@ -46,7 +46,9 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
     };
     const mark = at === null ? null : cloth.marks[at] ?? null, words = mark && stitchWords(mark.stitch, woven.currency), above = mark ? mark.y - mark.half > 132 : false;
-    const names = monthNames(cloth.months.map(m => m.month), width), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
+    const months = cloth.months.map(m => m.month), names = monthNames(months, width), onPaper = monthNames(months, Math.min(width, PAPER)), beside = width >= BESIDE, hung = hanging ? hang(cloth, hanging.ids, beside ? LIST : 0) : [], left = hanging?.ids.filter(id => !hung.some(t => t.id === id)) ?? [];
+    // A share of the width, not pixels: paper is narrower than the screen this was measured on.
+    const share = (x: number) => `${(x / cloth.width) * 100}%`;
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
     return <figure className={`m-0 min-w-0 ${className}`}>
@@ -56,7 +58,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
             </div>
             <div className="min-w-0 flex-1">
-                <div aria-hidden="true" className="relative h-7 text-[13px] text-[var(--muted)]">{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: `${(m.x / cloth.width) * 100}%`, width: `${(m.width / cloth.width) * 100}%` }}>{names[i].text}</span>)}</div>
+                <div aria-hidden="true" className="relative h-7 text-[13px] text-[var(--muted)]">{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: `${(m.x / cloth.width) * 100}%`, width: `${(m.width / cloth.width) * 100}%` }}><span className="print:hidden">{names[i].text}</span><span className="hidden print:inline">{onPaper[i].text}</span></span>)}</div>
                 <div ref={frame} data-cloth="" className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
                     <p id={about} className="sr-only">{clothSummary(woven)} Arrow keys move one record at a time, Page Up and Page Down one month.</p>
                     <input type="range" min={1} max={last + 1} value={reading + 1} aria-label="Every payment and receipt, by date" aria-valuetext={spoken(woven.stitches[reading], woven.currency)} aria-describedby={about}
@@ -80,10 +82,10 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                 {hanging ? <div className="grid">
                     {/* Each tag keeps its place by its margin, so the row is as tall as its tallest tag and nothing under it can be covered. */}
                     {hung.length ? <div className={`pointer-events-none z-[1] col-start-1 min-w-0 ${still ? '' : 'hang-in'} ${beside ? 'row-start-1' : ''}`} style={{ paddingTop: DROP }}>
-                        <ul aria-label="Needs you" className="flex items-start">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: t.width, marginLeft: t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0) }}>{hanging.tag(t.id)}</li>)}</ul>
-                        {left.length ? <div className="pointer-events-auto" style={{ marginLeft: beside ? LIST : 0 }}>{hanging.more?.(left)}</div> : null}
+                        <ul aria-label="Needs you" className="flex items-start">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: share(t.width), marginLeft: share(t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0)) }}>{hanging.tag(t.id)}</li>)}</ul>
+                        {left.length ? <div className="pointer-events-auto" style={{ marginLeft: beside ? share(LIST) : 0 }}>{hanging.more?.(left)}</div> : null}
                     </div> : null}
-                    <div className={`col-start-1 min-w-0 ${beside ? 'row-start-1' : ''}`} style={beside && hung.length ? { width: LIST - 26 } : undefined}>{hanging.beside}</div>
+                    <div className={`col-start-1 min-w-0 ${beside ? 'row-start-1' : ''}`} style={beside && hung.length ? { width: share(LIST - 26) } : undefined}>{hanging.beside}</div>
                 </div> : null}
             </div>
         </div>
