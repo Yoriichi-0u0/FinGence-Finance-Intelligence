@@ -99,7 +99,16 @@ async function askFin(req: FinRequest): Promise<{ content: unknown } | { code: s
     } catch { return { code: 'UNREACHABLE' }; }
 }
 
-export function FinProvider({ children }: { children: React.ReactNode }) {
+/** What a key does to Fin: Ctrl/⌘ K opens and closes it, and Escape closes it unless it was meant for something else on the page.
+ * Where this server has no Fin beside the page, neither does anything. */
+export function finKey(e: { key: string; metaKey: boolean; ctrlKey: boolean }, { panel, focusOutside }: { panel: boolean; focusOutside: boolean }): 'toggle' | 'close' | null {
+    if (!panel) return null;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') return 'toggle';
+    return e.key === 'Escape' && !focusOutside ? 'close' : null;
+}
+
+/** `panel` says whether the shell shows Fin beside the page here; without it, Fin is never open. */
+export function FinProvider({ children, panel = true }: { children: React.ReactNode; panel?: boolean }) {
     const pathname = usePathname(), demo = useDemoProcessing(), workspace = useWorkspace();
     const [prefs, setPrefsState] = useState<AssistantPrefs>(DEFAULT_PREFS), prefsNow = useRef(DEFAULT_PREFS);
     const setPrefs = useCallback((p: AssistantPrefs) => { prefsNow.current = p; setPrefsState(p); }, []);
@@ -206,15 +215,15 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
     }, [ai, busy, context, facts, index, name, pathname, prefs.tone, update]);
 
     const reset = useCallback(() => update(() => []), [update]);
-    // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it.
+    // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it. Fin can stay open beside the page, so Escape meant for
+    // something else on the page leaves it there.
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(o => !o); }
-            // Fin can stay open beside the page, so Escape meant for something else on the page leaves it there.
-            else if (e.key === 'Escape') { const at = document.activeElement; if (!at || at === document.body || at.closest('[data-fin]')) setOpen(false); }
+            const at = document.activeElement, does = finKey(e, { panel, focusOutside: !!at && at !== document.body && !at.closest('[data-fin]') });
+            if (does === 'toggle') { e.preventDefault(); setOpen(o => !o); } else if (does === 'close') setOpen(false);
         };
         window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-    }, []);
+    }, [panel]);
     // The mood comes from FinGence's own signals: processing, the reply in flight, the AI's state, the last turn's outcome,
     // what needs a person in this run and its confidence. Counts are code's; the model never sets a mood.
     const processing = demo.status === 'processing';
@@ -239,7 +248,7 @@ export function FinProvider({ children }: { children: React.ReactNode }) {
         const timer = setTimeout(() => { rememberHop(runId); setHoppedRun(runId); }, 1200);
         return () => clearTimeout(timer);
     }, [hop, runId]);
-    const value = useMemo(() => ({ open, setOpen, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood }), [open, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood]);
+    const value = useMemo(() => ({ open: panel && open, setOpen, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood }), [panel, open, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood]);
     const look = useMemo(() => ({ character: prefs.character, hop }), [prefs.character, hop]);
     // Only "found something" is announced, once per change, on every screen size, so screen-reader users hear what needs
     // them and no chatter.

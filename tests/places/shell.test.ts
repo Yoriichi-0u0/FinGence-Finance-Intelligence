@@ -6,6 +6,7 @@ const here = vi.hoisted(() => ({ path: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => here.path, useRouter: () => ({ push: () => undefined }) }));
 const { Company, PhoneTabs, PlaceNav, PlaceTabs } = await import('../../components/places');
 const { AppShell } = await import('../../components/app-shell');
+const { finKey } = await import('../../components/fin/fin');
 const { AccountPanel } = await import('../../components/workspace/account-menu');
 const { WorkspaceContext } = await import('../../components/workspace/context');
 type Role = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
@@ -104,5 +105,22 @@ describe('the shell', () => {
         const html = shell('/sign-in', { workspace: true });
         expect(html).toContain('The page');
         expect(html).not.toContain('aria-label="Places"');
+    });
+});
+
+describe("Fin's keys", () => {
+    const k = { key: 'k', metaKey: false, ctrlKey: true }, esc = { key: 'Escape', metaKey: false, ctrlKey: false };
+    it('open and close Fin with Ctrl or ⌘ K where Fin can open beside the page', () => {
+        expect(finKey(k, { panel: true, focusOutside: true })).toBe('toggle');
+        expect(finKey({ key: 'K', metaKey: true, ctrlKey: false }, { panel: true, focusOutside: false })).toBe('toggle');
+    });
+    it('do nothing where this server has no Fin beside the page, so nothing is held back for a panel that is not there', () => {
+        expect(finKey(k, { panel: false, focusOutside: true })).toBeNull();
+        expect(finKey(esc, { panel: false, focusOutside: false })).toBeNull();
+    });
+    it('close Fin with Escape, unless it was meant for something else on the page', () => {
+        expect(finKey(esc, { panel: true, focusOutside: false })).toBe('close');
+        expect(finKey(esc, { panel: true, focusOutside: true })).toBeNull();
+        expect(finKey({ key: 'j', metaKey: false, ctrlKey: true }, { panel: true, focusOutside: false })).toBeNull();
     });
 });

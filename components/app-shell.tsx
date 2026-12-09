@@ -94,7 +94,7 @@ export function AppShell({ children, aiGateway = false, workspace = false, ...fl
   return (
     <WorkspaceProvider enabled={workspace}>
       <DemoProcessingProvider enabled={!!flags.syntheticDemo} aiGateway={aiGateway} serverJobs={!!flags.serverJobs}>
-        <FinProvider><Frame flags={flags}>{children}</Frame></FinProvider>
+        <FinProvider panel={!!flags.syntheticDemo}><Frame flags={flags}>{children}</Frame></FinProvider>
       </DemoProcessingProvider>
     </WorkspaceProvider>
   );
