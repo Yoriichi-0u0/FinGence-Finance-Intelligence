@@ -285,7 +285,12 @@
 
 html {
   background: var(--canvas);
-  scroll-behavior: smooth;
+}
+/* Smooth scrolling only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -481,6 +486,7 @@ details[open] > summary .disclosure-chevron {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .rise-in,
   .weave-in,
   .hang-in {
     animation: none;
@@ -543,14 +549,26 @@ details[open] > summary .disclosure-chevron {
   }
 }
 
+/* Less motion: what moves or slides changes at once, while colour, outline and fade changes still show that something
+   changed. Animations that move are stopped where they are defined (rise-in, weave-in, the waiting shimmer and Fin). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
+  }
+  /* A spinner stops turning and fades softly instead, so "busy" still shows. */
+  .animate-spin {
+    animation: busy-fade 1.6s ease-in-out infinite;
+  }
+}
+@keyframes busy-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
   }
 }
 

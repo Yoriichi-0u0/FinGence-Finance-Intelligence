@@ -4,6 +4,7 @@ import { CirclePause, CirclePlay, LoaderCircle, RefreshCw } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, field, primaryButton, Stat, Table, money, periodLabel } from '@/components/demo/shared';
 import type { FlaggedItem, StageSummary } from '@/lib/processing/job-result';
+import { scrollBehavior } from '@/lib/motion';
 
 type Scope = { businessId: string; businessName: string; period: string; currency: string } | null;
 type JobRow = { id: string; createdAt: string; startedAt: string | null; finishedAt: string | null; status: string; documents: number; processingId: string | null; outcome: string | null; scope: Scope; summary: string | null; flaggedCount: number; ingestionRunId: string | null; error: string | null; stage: string | null };
@@ -37,7 +38,7 @@ export function ManagementConsole() {
     async function open(id: string) {
         const res = await fetch(`/api/management?job=${id}`, { cache: 'no-store' }).catch(() => null);
         setDetail(res?.ok ? await res.json() as Detail : null);
-        setTimeout(() => document.getElementById('job-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+        setTimeout(() => document.getElementById('job-detail')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
     }
     async function setPaused(paused: boolean) {
         setBusy(true); setNotice(null);
