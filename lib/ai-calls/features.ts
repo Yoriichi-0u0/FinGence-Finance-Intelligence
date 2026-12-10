@@ -14,6 +14,7 @@ export const AI_FEATURES = {
     'recon-suggest': { label: 'Reconciliation suggestions', owner: 'Celester' },
     'report-explain': { label: 'AI report', owner: 'Yuen Kai' },
     'forecast-note': { label: 'Forecast notes', owner: 'Frederick' },
+    'paper-reading': { label: 'Reading a paper', owner: 'Chia_0u0' },
 } as const satisfies Record<string, { label: string; owner: string }>;
 export type AiFeature = keyof typeof AI_FEATURES;
 export const featureLabel = (slug: string) => (AI_FEATURES as Record<string, { label: string } | undefined>)[slug]?.label ?? slug;
