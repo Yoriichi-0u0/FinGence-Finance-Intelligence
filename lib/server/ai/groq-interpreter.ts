@@ -1,8 +1,8 @@
 import 'server-only';
-import { modelProposalSchema, type InterpretationResult, type LayoutEvidence } from '../../interpretation/contracts';
+import { InterpreterUnavailable, modelProposalSchema, type InterpretationResult, type LayoutEvidence } from '../../interpretation/contracts';
 import { budgetStore } from './budget';
 import { DEFAULT_GROQ_MODEL, GROQ_MODELS, portableJsonSchema, structuredCompletion, worstCaseCompletionUsd, type GroqTransport } from './groq';
-import { localModelConfig, localStructuredCompletion, type LocalTransport } from './local-model';
+import { fallbackToGroq, localModelConfig, localStructuredCompletion, type LocalTransport } from './local-model';
 
 export { GROQ_PRICES, type GroqTransport } from './groq';
 export const INTERPRETER_MODELS = GROQ_MODELS;
@@ -103,8 +103,33 @@ export async function proposeLayout(evidence: LayoutEvidence, options: { model?:
         feature: 'layout-interpretation' as const, model, system: SYSTEM_PROMPT, user: JSON.stringify(evidence), schemaName: 'layout_proposal', schema: proposalJsonSchema(),
         maxCompletionTokens: MAX_COMPLETION_TOKENS, reasoningEffort: options.reasoningEffort ?? reasoningEffort(),
     };
-    // FINGENCE_INGESTION_PROVIDER=local reads layouts with a model on this machine; unset, Groq answers as before.
-    const local = localModelConfig();
-    const { content, receipt } = local ? await localStructuredCompletion(request, local, options.localTransport) : await structuredCompletion({ ...request, transport: options.transport });
-    return { proposal: content, receipt };
+    // FINGENCE_INGESTION_PROVIDER=local|remote reads layouts with a model FinGence hosts itself; unset, Groq answers as before.
+    const hosted = localModelConfig(), fallback = hosted ? fallbackToGroq() : false;
+    if (!hosted) {
+        const { content, receipt } = await structuredCompletion({ ...request, transport: options.transport });
+        return { proposal: content, receipt };
+    }
+    try {
+        const { content, receipt } = await localStructuredCompletion(request, hosted, options.localTransport);
+        return { proposal: content, receipt };
+    } catch (error) {
+        // With FINGENCE_INGESTION_FALLBACK=groq, a run-time failure of the self-hosted model (off, unreachable, too slow,
+        // invalid JSON, a refused key) sends this document to Groq once; the receipt says why. Groq's own outcome is final.
+        if (!fallback || !(error instanceof InterpreterUnavailable)) throw error;
+        const { content, receipt } = await structuredCompletion({ ...request, transport: options.transport });
+        return { proposal: content, receipt: { ...receipt, fallbackFrom: error.code } };
+    }
+}
+
+/**
+ * Where the Documents page tells people an unfamiliar layout is sent: Groq by default, or the self-hosted model (with
+ * its Groq fallback). null when the self-hosted settings cannot be used, so nothing unavailable is advertised.
+ */
+export function layoutModelLabel(): string | null {
+    const groq = `${interpreterModel()} on Groq`;
+    try {
+        const hosted = localModelConfig();
+        if (!hosted) return groq;
+        return `${hosted.model}, a model FinGence hosts itself${fallbackToGroq() ? ` (${groq} when it is unavailable)` : ''}`;
+    } catch { return null; }
 }

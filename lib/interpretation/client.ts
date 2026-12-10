@@ -1,13 +1,14 @@
 /** Browser-side interpreters: the server gateway (live) and replay of an earlier live proposal after reload. */
 import { InterpreterUnavailable, retryKey, type InterpretationResult, type LayoutInterpreter } from './contracts';
 
-export type GatewayStatus = { available: true; provider: 'GROQ'; model: string; sends: string } | { available: false };
+/** `model` is the Groq model (commentary, Q&A); `layoutModel` says where an unfamiliar layout is read, null when unavailable. */
+export type GatewayStatus = { available: true; provider: 'GROQ'; model: string; layoutModel: string | null; sends: string } | { available: false };
 export async function gatewayStatus(): Promise<GatewayStatus> {
     try {
         const response = await fetch('/api/ai/interpret', { cache: 'no-store' });
         if (!response.ok) return { available: false };
         const body = await response.json() as Partial<Extract<GatewayStatus, { available: true }>>;
-        return body.available === true && typeof body.model === 'string' ? { available: true, provider: 'GROQ', model: body.model, sends: String(body.sends ?? '') } : { available: false };
+        return body.available === true && typeof body.model === 'string' ? { available: true, provider: 'GROQ', model: body.model, layoutModel: typeof body.layoutModel === 'string' ? body.layoutModel : body.layoutModel === null ? null : `${body.model} on Groq`, sends: String(body.sends ?? '') } : { available: false };
     } catch { return { available: false }; }
 }
 

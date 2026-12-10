@@ -153,4 +153,17 @@ describe('AI interpretation gateway', () => {
         const refused = await r.POST(post({ evidence }, { 'x-forwarded-for': '192.0.2.99' }));
         expect(await refused.json()).toMatchObject({ code: 'DAILY_BUDGET_EXHAUSTED' });
     });
+    it('tells the Documents page which model reads layouts: Groq by default, the self-hosted model and its fallback when set', async () => {
+        expect((await (await (await route()).GET()).json()).layoutModel).toBe('openai/gpt-oss-120b on Groq');
+        for (const [k, v] of Object.entries({ FINGENCE_INGESTION_PROVIDER: 'remote', FINGENCE_INGESTION_REMOTE_URL: 'https://katana.example-tailnet.ts.net/v1', FINGENCE_INGESTION_REMOTE_MODEL: 'qwen4-35b-a3b-compact',
+            FINGENCE_INGESTION_REMOTE_KEY: 'remote-key-not-real', FINGENCE_INGESTION_REMOTE_AUTHORIZED: '1', FINGENCE_INGESTION_FALLBACK: 'groq' })) vi.stubEnv(k, v);
+        const body = await (await (await route()).GET()).json();
+        expect(body.layoutModel).toBe('qwen4-35b-a3b-compact, a model FinGence hosts itself (openai/gpt-oss-120b on Groq when it is unavailable)');
+        expect(body.model).toBe('openai/gpt-oss-120b');
+        expect(JSON.stringify(body)).not.toMatch(/remote-key|ts\.net/);
+    });
+    it('allows a slow self-hosted call and its Groq fallback to finish within one request', async () => {
+        const r = await route(), { REMOTE_TIMEOUT_MS } = await import('../../lib/server/ai/local-model');
+        expect(r.maxDuration * 1000).toBeGreaterThanOrEqual(REMOTE_TIMEOUT_MS + 45_000 + 10_000);
+    });
 });

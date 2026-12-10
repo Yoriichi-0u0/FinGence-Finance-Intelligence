@@ -1,17 +1,19 @@
 import { clientAddress } from '@/lib/server/ai/budget';
-import { aiGatewayEnabled, interpreterModel } from '@/lib/server/ai/groq-interpreter';
+import { aiGatewayEnabled, interpreterModel, layoutModelLabel } from '@/lib/server/ai/groq-interpreter';
 import { interpretEvidence } from '@/lib/server/ai/interpret';
 import { boundedJson, noStoreJson as json } from '@/lib/server/ai/request';
 import { aiCaller, processingGate } from '@/lib/server/workspace/session';
 import { runAsCaller } from '@/lib/ai-calls';
 
 export const dynamic = 'force-dynamic';
+/** A self-hosted model may take up to 75 s, and its Groq fallback up to 45 s more (lib/server/ai/local-model.ts). */
+export const maxDuration = 180;
 const MAX_BODY_BYTES = 48_000;
 const notFound = () => new Response('Not found', { status: 404 });
 /** Availability only; no secret, quota or configuration detail beyond the model name is disclosed. */
 export async function GET() {
     if (!aiGatewayEnabled()) return notFound();
-    return json({ available: true, provider: 'GROQ', model: interpreterModel(), sends: 'Column headings, column profiles and up to 21 lines of an unfamiliar document; never the whole file.' });
+    return json({ available: true, provider: 'GROQ', model: interpreterModel(), layoutModel: layoutModelLabel(), sends: 'Column headings, column profiles and up to 21 lines of an unfamiliar document; never the whole file.' });
 }
 
 /**

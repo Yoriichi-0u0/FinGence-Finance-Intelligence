@@ -117,11 +117,13 @@ export const evidenceSchema = z.strictObject({
 export type LayoutEvidence = z.infer<typeof evidenceSchema>;
 
 export type ModelReceipt = {
-    /** LOCAL: a model served on this machine (FINGENCE_INGESTION_PROVIDER=local, lib/server/ai/local-model.ts). */
-    provider: 'GROQ' | 'LOCAL'; model: string; requestId: string | null; latencyMs: number;
+    /** LOCAL / REMOTE: a model FinGence hosts itself, on this machine or over HTTPS (lib/server/ai/local-model.ts). */
+    provider: 'GROQ' | 'LOCAL' | 'REMOTE'; model: string; requestId: string | null; latencyMs: number;
     inputTokens: number | null; outputTokens: number | null; estimatedUsd: number | null;
     /** Why the model stopped ("stop", or "length" when it ran out of tokens), when the provider says. */
     finishReason?: string | null;
+    /** Set when this answer came from Groq because the self-hosted model failed first: that failure's code. */
+    fallbackFrom?: string;
     /** LIVE: returned by this call. REPLAYED: an earlier live proposal re-checked after reload (no new call). */
     mode: 'LIVE' | 'REPLAYED';
 };
