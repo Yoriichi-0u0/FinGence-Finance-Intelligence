@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Documents stays quick with long files:** the document and its verified records, at the bottom of Documents, are only drawn when you scroll near them, so a year of bank lines no longer slows the page. Choosing a line still brings its record into view (#185).
 - **Less motion keeps what shows a change:** with "reduce motion" on, nothing slides or scrolls smoothly, but colour and fade changes still show; dark devices no longer flash white while a page loads (#180).
 - **Five places instead of fourteen menu pages:** Today, Documents (was Data), Books, Outlook and Reports, in a bar at the top or along the bottom of a phone. Reconciliation and Transactions are in Books; Forecasting, Analytics and Anomalies in Outlook; History in Reports; and Team, Operations, the Technical log and the Testing checklist in the account menu. The bar names the company and period you are looking at, and Fin opens beside the page instead of over it on a wide screen. Every old link still works, and no figure changed (#177).
 - **Today is the new first page, in place of Overview:** it opens with the one thing to know, then shows every payment and receipt of the period as woven cloth, where a missing record is a gap and what needs you hangs from it. Below are what was settled without you, the prepared entries, the cash with its plan, the months and how it was all checked. Everyone sees the same page, so Customise dashboard is gone. Data's "Next month, expected net" now comes from the cash plan, as on Forecasting (#176).
