@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import Papa from 'papaparse';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
@@ -88,5 +89,19 @@ describe('Signal ledger on the results pages', () => {
         expect(page).toContain('Nothing needs your attention');
         expect(page).not.toContain('nothing says what');
         expect(page).toContain('under Sales receipts, like all 8 receipts from GrabFood Marketplace Payout that match your books');
+    });
+
+    it('Forecasting says why there is no cash plan when no categories were read from the books, and shows no plan of zeros', async () => {
+        // The March books with their CategoryLabel column left empty, as when a ledger has no category column at all.
+        const raw = Papa.parse<Record<string, string>>(readFileSync(join('public/demo', 'demo-general-ledger-2026-03.csv'), 'utf8'), { header: true, skipEmptyLines: 'greedy' }).data;
+        const bare: DocumentInput = { name: 'demo-general-ledger-2026-03.csv', bytes: new TextEncoder().encode(Papa.unparse(raw.map(r => ({ ...r, CategoryLabel: '' })))), provenance: 'USER_SUPPLIED' };
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), bare, doc('demo-bank-history-2025-04-to-2026-03.csv')]);
+        if (!isReady(c)) throw Error('sample did not process');
+        const f = c.outputs.forecast.forecast, page = text(createElement(DemoModule, { view: 'forecasting', context: c }));
+        if (f.status !== 'AVAILABLE') throw Error('the twelve-month history has a six-month average');
+        expect(page).toContain("No cash plan by category The cash plan is built category by category and needs your books' categories; none were read from the books for this run.");
+        expect(page).toContain(`Expected net ${money(c.scope.currency, f.net)}`);
+        expect(page).not.toContain('Tested accuracy');
+        expect(page).not.toContain('±100');
     });
 });

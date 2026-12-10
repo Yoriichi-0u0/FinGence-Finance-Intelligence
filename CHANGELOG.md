@@ -59,6 +59,7 @@ the new version and its date.
   with counts on the navigation and fewer status chips for Finance users (#123, #124, #125).
 
 ### Fixed
+- **No more cash plan of zeros when your books have no categories:** with a ledger that has no category column (as with the Unfamiliar CSV sample), Forecasting showed next month at MYR 0.00 and a tested accuracy of ±100%. It now says the cash plan needs your books' categories and shows the six-month average instead. Documents shows that average for next month, Today says why there is no plan, and the AI report no longer says the running balance was missing (#178).
 - A payment (or receipt) the bank statement shows twice under the same reference, while the books record it once, is now reported as a duplicate payment with a prepared entry "to be recovered", instead of making that month's reconciliation stop on its own checks (#159).
 - Testing checklist task 1 now asks testers to sign in with the account they were given, not an invitation code (#156).
 - Testing checklist: answers still being saved when a tester closes or reloads the tab are no longer lost (#155).
