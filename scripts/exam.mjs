@@ -1,10 +1,12 @@
 // The exam: made-up finance papers with an answer key. `pnpm exam draw --set a|b [--again]` draws a set's papers into
-// EXAM_DIR (default .local/exam), with the installed Google Chrome unless CHROME names another. Marking comes later.
+// EXAM_DIR (default .local/exam), with the installed Google Chrome unless CHROME names another. `pnpm exam` marks the drawn
+// set (A unless --set b) with the rules and, when the file in EXAM_ENV (default .env) holds a Groq key, with Groq too.
+// `--reader rules` leaves every model out, and `--limit n` asks a model for n papers only, for a first try.
 import './ai-runtime-03.mjs';
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const USAGE = 'Use: pnpm exam draw --set a|b [--again]';
+const USAGE = 'Use: pnpm exam [--set a|b] [--reader rules] [--limit n], or pnpm exam draw --set a|b [--again]';
 const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const args = process.argv.slice(2), [command] = args, option = name => args[args.indexOf(name) + 1];
 
@@ -23,6 +25,38 @@ if (command === 'draw') {
     const started = Date.now(), manifest = await renderSet(world, dir, chrome);
     const bytes = manifest.files.reduce((n, f) => n + f.bytes, 0);
     console.log(`Drew set ${manifest.set}: ${manifest.files.length} papers (${(bytes / 1e6).toFixed(1)} MB), bank.csv and manifest.json in ${dir}, in ${Math.round((Date.now() - started) / 1000)} s with ${manifest.chrome} at ${manifest.commit}.`);
+} else if (command === undefined || command.startsWith('--')) {
+    const given = {};
+    for (let i = 0; i < args.length; i += 2) {
+        const [name, value] = [args[i], args[i + 1]];
+        if (!['--set', '--reader', '--limit'].includes(name) || value === undefined || name in given) { console.error(USAGE); process.exit(1); }
+        given[name] = value;
+    }
+    const set = (given['--set'] ?? 'a').toLowerCase(), reader = given['--reader'], limit = given['--limit'];
+    if ((set !== 'a' && set !== 'b') || (reader !== undefined && reader !== 'rules') || (limit !== undefined && !/^[1-9]\d*$/.test(limit))) { console.error(USAGE); process.exit(1); }
+    if (process.env.EXAM_DIR !== undefined && !process.env.EXAM_DIR.trim()) { console.error('EXAM_DIR is empty. Leave it unset for .local/exam, or name a folder.'); process.exit(1); }
+    const dir = resolve(process.env.EXAM_DIR ?? '.local/exam', set), keyFile = resolve(process.env.EXAM_ENV ?? '.env');
+    const { loadExamKeys, runExam } = await import('../exam/run.ts');
+    const { rulesReader } = await import('../lib/papers/rules-reader.ts');
+    const readers = [rulesReader];
+    if (reader !== 'rules') {
+        // Only the two Groq keys are read from the file, and nothing of it is ever printed.
+        if (loadExamKeys(keyFile).length) readers.push((await import('../lib/server/papers/groq-reader.ts')).groqReader());
+        else console.log(`Groq is left out: ${keyFile} holds neither GROQ_API_KEY nor GROQ_API_KEY2. The rules still run.`);
+    }
+    const world = set === 'a' ? (await import('../exam/set-a.ts')).SET_A : (await import('../exam/set-b.ts')).SET_B;
+    try {
+        const { table } = await runExam(world, dir, readers, { limit: limit === undefined ? undefined : Number(limit) });
+        console.log(table);
+    } catch (error) {
+        // A refusal is printed as its code and reason, as given.
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(/^EXAM_[A-Z_]+: /.test(message) ? message : `The exam stopped: ${message}`);
+        process.exitCode = 1;
+    } finally {
+        // The scanner keeps a worker running, which would keep the command from ever ending.
+        await (await import('../lib/interpretation/ocr.ts')).stopOcr();
+    }
 } else {
     console.error(USAGE);
     process.exitCode = 1;
