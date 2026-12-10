@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ErrorSummary, Field, useChecks } from './form-checks';
 import { ArrowLeft, Calculator, KeyRound, LoaderCircle, LogIn, Sparkles, UserCheck } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import { plainMessage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './context';
@@ -54,10 +55,13 @@ export function SignIn() {
     const workspace = useWorkspace(), router = useRouter();
     const [email, setEmail] = useState(''), [password, setPassword] = useState('');
     const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+    const checks = useChecks([{ name: 'email', id: 'email', value: email, set: setEmail }, { name: 'password', id: 'password', value: password, set: setPassword }]);
     async function submit(event: React.FormEvent) {
-        event.preventDefault(); setBusy(true); setError(null);
+        event.preventDefault(); setError(null);
+        if (!checks.ready()) return;
+        setBusy(true);
         const result = await post('/api/workspace/sign-in', { email, password });
-        setPassword('');
+        setPassword(''); checks.forget('password');
         if (result.ok && result.body?.role) { await workspace.refresh(); router.push(HOME); return; }
         setError(plainMessage(result.body?.code)); setBusy(false);
     }
@@ -67,10 +71,11 @@ export function SignIn() {
     </>;
     return <>
         <Heading title="Sign in">FinGence is for SAIC users. Use the account your administrator set up for you.</Heading>
-        <form className={`${card} space-y-4`} onSubmit={e => void submit(e)}>
+        <form noValidate className={`${card} space-y-4`} onSubmit={e => void submit(e)}>
             {workspace.ended ? <p role="status" className="rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-sm text-[var(--warn-ink)] ring-1 ring-inset ring-[var(--warn-line)]">Your session has ended. Please sign in again.</p> : null}
-            <label className="block text-sm font-medium">Email<input className={field} type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-            <label className="block text-sm font-medium">Password<input className={field} type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
+            <ErrorSummary errors={checks.errors} />
+            <Field label="Email" inputClassName={field} type="email" autoComplete="username" required {...checks.bind('email')} />
+            <Field label="Password" inputClassName={field} type="password" autoComplete="current-password" required {...checks.bind('password')} />
             {error ? <p role="alert" className={errorText}>{error}</p> : null}
             <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <LogIn aria-hidden="true" size={16} />}Sign in</button>
         </form>
@@ -85,23 +90,28 @@ export function Join() {
     const workspace = useWorkspace(), router = useRouter();
     const [code, setCode] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
     const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+    const checks = useChecks([
+        { name: 'code', id: 'invitation-code', value: code, set: setCode },
+        { name: 'new', id: 'new-password', value: password, set: setPassword },
+        { name: 'repeat', id: 'repeat-password', value: again, set: setAgain },
+    ]);
     async function submit(event: React.FormEvent) {
         event.preventDefault(); setError(null);
-        if (password !== again) { setError('The two passwords are different.'); return; }
-        if ([...password].length < 12 || [...password].length > 128) { setError(plainMessage('PASSWORD_RULE')); return; }
+        if (!checks.ready()) return;
         setBusy(true);
         const result = await post('/api/workspace/join', { code: code.trim(), password });
-        setPassword(''); setAgain('');
+        setPassword(''); setAgain(''); checks.forget('new', 'repeat');
         if (result.ok && result.body?.role) { await workspace.refresh(); router.push(HOME); return; }
         if (result.ok) { router.push('/sign-in'); return; }
         setError(plainMessage(result.body?.code)); setBusy(false);
     }
     return <>
         <Heading title="Join FinGence">Enter the one-time invitation code from your administrator, then choose your password.</Heading>
-        <form className={`${card} space-y-4`} onSubmit={e => void submit(e)}>
-            <label className="block text-sm font-medium">Invitation code<input className={`${field} font-mono`} autoComplete="off" spellCheck={false} required value={code} onChange={e => setCode(e.target.value)} /></label>
-            <label className="block text-sm font-medium">New password <span className="font-normal text-[var(--muted)]">(12 to 128 characters)</span><input className={field} type="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
-            <label className="block text-sm font-medium">Repeat the password<input className={field} type="password" autoComplete="new-password" required value={again} onChange={e => setAgain(e.target.value)} /></label>
+        <form noValidate className={`${card} space-y-4`} onSubmit={e => void submit(e)}>
+            <ErrorSummary errors={checks.errors} />
+            <Field label="Invitation code" inputClassName={`${field} font-mono`} autoComplete="off" spellCheck={false} required {...checks.bind('code')} />
+            <Field label="New password" hint="12 to 128 characters" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('new')} />
+            <Field label="Repeat the password" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('repeat')} />
             {error ? <p role="alert" className={errorText}>{error}</p> : null}
             <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <KeyRound aria-hidden="true" size={16} />}Join and sign in</button>
         </form>

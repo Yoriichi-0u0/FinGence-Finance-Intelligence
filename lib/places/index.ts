@@ -24,6 +24,19 @@ export const placesFor = (workspace: boolean): Place[] => workspace ? PLACES : P
 export const isAt = (pathname: string, href: string) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
 export const placeOf = (pathname: string): Place | null => PLACES.find(p => p.pages.some(x => isAt(pathname, x.href))) ?? null;
 
+/** Every page of the places in the order the bar and the tabs show them, so a move along it has a direction. */
+const ORDER = PLACES.flatMap(p => p.pages.map(x => x.href));
+const indexOf = (pathname: string) => ORDER.findIndex(href => isAt(pathname, href));
+/**
+ * Which way a move between two pages goes: further along the bar is forward, earlier is back. None for the page one is
+ * already on, or when either page is outside the places (the account menu's pages), so those do not slide.
+ */
+export function direction(from: string, to: string): 'nav-forward' | 'nav-back' | undefined {
+    const a = indexOf(from), b = indexOf(to);
+    if (a < 0 || b < 0 || a === b) return undefined;
+    return b > a ? 'nav-forward' : 'nav-back';
+}
+
 /** The account menu's pages. The last two exist only on a computer whose server enables them. */
 export function menuPages({ workspace, admin, administration, management }: { workspace?: boolean; admin?: boolean; administration?: boolean; management?: boolean }): Page[] {
     return [
