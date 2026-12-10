@@ -32,13 +32,18 @@ type Row = { id: string; line: number; date: string; text: string; reference: st
  * Brings a highlighted line or record into view inside its own pane only. The page itself never scrolls, so a
  * selection made by hovering cannot move other lines under a still pointer and start a hover-scroll loop.
  */
-function reveal(el: HTMLElement | null) {
+function reveal(el: HTMLElement | null, tries = 3) {
     const box = el?.closest<HTMLElement>('[data-scroll]');
     if (!el || !box) return;
     const e = el.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (!b.height) return;
-    if (e.top < b.top || e.bottom > b.bottom) box.scrollTop += e.top - b.top - Math.max(0, (b.height - e.height) / 2);
-    if (e.left < b.left || e.right > b.right) box.scrollLeft += e.left - b.left - Math.max(0, (b.width - e.width) / 2);
+    const outY = e.top < b.top || e.bottom > b.bottom, outX = e.left < b.left || e.right > b.right;
+    if (outY) box.scrollTop += e.top - b.top - Math.max(0, (b.height - e.height) / 2);
+    if (outX) box.scrollLeft += e.left - b.left - Math.max(0, (b.width - e.width) / 2);
+    // Records not drawn yet hold an estimated height (.defer-row), so once the ones around this record are drawn at
+    // their real height it may have moved: look again once a frame has been drawn (the browser decides which deferred
+    // records to draw while rendering, after this frame's callbacks).
+    if ((outY || outX) && tries > 1) requestAnimationFrame(() => requestAnimationFrame(() => reveal(el, tries - 1)));
 }
 
 async function hex(bytes: Uint8Array) {
@@ -109,7 +114,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                 </> : <span className="text-xs">Tap a highlighted line or a record to see it here.</span>}
             </div> : null}
             <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <section aria-label="Document as supplied" className={`min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'records' ? 'hidden lg:block' : ''}`}>
+                <section aria-label="Document as supplied" className={`defer-block min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'records' ? 'hidden lg:block' : ''}`}>
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5">
                         <h3 className="text-[12px] font-semibold text-[var(--muted)]">Document as supplied</h3>
                         {drawn ? <div role="group" aria-label="Zoom" className="flex items-center gap-1">
@@ -126,11 +131,11 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                     {extracted && !extracted.geometry ? <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)]">This processing kept no word positions; showing the lines as read.</p> : null}
                     {drawn ? <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)] lg:hidden">Drag to move around the page. Tap a highlighted line to see its record.</p> : null}
                 </section>
-                <section aria-label="What FinGence read" className={`min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'document' ? 'hidden lg:block' : ''}`}>
+                <section aria-label="What FinGence read" className={`defer-block min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'document' ? 'hidden lg:block' : ''}`}>
                     <h3 className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-[12px] font-semibold text-[var(--muted)]">Verified records</h3>
                     <ol data-scroll className="thin-scrollbar max-h-[68vh] divide-y divide-[var(--border)] overflow-auto text-sm lg:max-h-[72vh]">
                         {rows.map(x => <li key={x.id} id={`rec-${doc.sha256.slice(0, 8)}-${x.line}`} tabIndex={0} onMouseEnter={() => setActive(x.line)} onFocus={() => setActive(x.line)} onClick={() => pick(x.line)} onKeyDown={e => { if (e.key === 'Enter') pick(x.line); }}
-                            className={`cursor-pointer px-3 py-2.5 transition-colors ${active === x.line ? 'bg-[var(--brand-soft)] shadow-[inset_3px_0_0_var(--brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>
+                            className={`defer-row cursor-pointer px-3 py-2.5 transition-colors ${active === x.line ? 'bg-[var(--brand-soft)] shadow-[inset_3px_0_0_var(--brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>
                             <div className="flex items-center justify-between gap-2">
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${FIELD.date.color}`}>{x.date}</span>
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${FIELD.amount.color}`}>{money(currency, x.signed)}</span>

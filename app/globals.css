@@ -376,6 +376,17 @@ input[aria-invalid="true"] {
   box-shadow: var(--shadow-panel);
 }
 
+/* Long lists below the fold (the evidence view on Documents) are laid out only when they come near the screen.
+   `auto` remembers each size once drawn, so the scrollbar does not jump. Not for table rows: it has no effect there. */
+.defer-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto calc(70vh + 2.5rem);
+}
+.defer-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 5.125rem; /* content height: the row adds its padding and border */
+}
+
 /* The place you are in: one woven stitch, drawn flat, under its name in the top bar. */
 .woven-under::after {
   content: "";
