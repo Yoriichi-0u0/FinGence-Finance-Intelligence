@@ -57,6 +57,11 @@ export type TextLine = { page: number; cells: string[] };
 export type PaperSources = { text: TextLine[] | null; scan: TextLine[]; seconds: { text: number; scan: number } };
 /** The text layer when the file has one, otherwise the lines read from the scan. */
 export const linesFor = (s: PaperSources): TextLine[] => s.text ?? s.scan;
+/**
+ * The codes a reader gives when it looked at the paper and found nothing it can read: the rules reader when no label it
+ * knows is on the page, a model reader when its grounded answer keeps no field and no line. Only these are a refusal.
+ */
+export const REFUSALS = ['NO_KNOWN_LABELS', 'NOTHING_READABLE'] as const;
 /** `seconds` is getting the lines it used plus reading them. `cannot` is a code when there is no reading. */
 export type PaperAttempt = { reading: PaperReading | null; cannot: string | null; faults: string[]; seconds: number; usd: number | null; inputTokens: number | null; outputTokens: number | null; retryAfterSeconds: number | null };
 /** `revision` names the saved answers of a model. Null means it costs nothing and is always read again. */
