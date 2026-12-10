@@ -368,7 +368,7 @@ export function FinPanel() {
     useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus({ preventScroll: true }); wasOpen.current = open; }, [open]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
-    return <section id="fin" data-fin="" role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
+    return <section id="fin" data-fin="" style={{ viewTransitionName: 'fin-panel' }} role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
         className="fixed inset-0 z-50 flex flex-col bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
         <header className="flex items-center gap-3 px-4 pb-2 pt-3">
             <Avatar size={42} mood={face} />

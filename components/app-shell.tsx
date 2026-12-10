@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,13 +47,17 @@ function isIllustrative(pathname: string, { localReconciliation, localFinancialC
     && !["/ai-ingestion", "/management", "/ai-ingestion/live", "/ai-ingestion/v2-i1", "/ai-ingestion/synthetic-financial"].includes(pathname);
 }
 
+/** React's ViewTransition, which Next's own React has; where React lacks it (as in the tests) the page simply swaps. */
+const Turn: typeof React.ViewTransition = React.ViewTransition ?? (({ children }: { children?: React.ReactNode }) => <>{children}</>);
+const SLIDE = { 'nav-forward': 'nav-forward', 'nav-back': 'nav-back', default: 'none' };
+
 /** The bar with the five places, the page, and Fin beside it. A phone has the places along the bottom instead. */
 function Frame({ flags, children }: { flags: Flags; children: React.ReactNode }) {
   const pathname = usePathname(), { enabled: workspace, session } = useWorkspace(), { context } = useDemoProcessing(), fin = useFinOpen();
   const places = { workspace, counts: attentionCounts(context) };
   return (
     <div className="min-h-dvh bg-[var(--canvas)]">
-      <header inert={fin.covers} className="sticky top-0 z-30 bg-[var(--canvas)] pt-[env(safe-area-inset-top)] print:hidden">
+      <header inert={fin.covers} style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 bg-[var(--canvas)] pt-[env(safe-area-inset-top)] print:hidden">
         <div className="mx-auto flex h-[3.875rem] max-w-[1480px] items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:h-[4.5rem] lg:gap-2 xl:px-10">
           <Link href="/" aria-label="FinGence, open Today" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">
             <Image src="/branding/FinGence_Mark_96.png" width={32} height={32} alt="" unoptimized priority className="size-8" />
@@ -77,7 +82,10 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
             </aside>
           ) : null}
           <ViewingAs />
-          <ShellPage pathname={pathname}>{children}</ShellPage>
+          {/* Moving between places slides the page forward or back (the links say which); anything else just swaps. */}
+          <Turn key={pathname} enter={SLIDE} exit={SLIDE} default="none">
+            <div><ShellPage pathname={pathname}>{children}</ShellPage></div>
+          </Turn>
         </main>
         {flags.syntheticDemo ? <FinPanel /> : null}
       </div>
