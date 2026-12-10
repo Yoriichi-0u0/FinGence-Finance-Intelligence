@@ -379,7 +379,7 @@ export function FinPanel() {
     }, [open, covers]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
-    return <dialog ref={dialog} id="fin" data-fin="" aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={() => fin.setOpen(false)}
+    return <dialog ref={dialog} id="fin" data-fin="" aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { if (settings) { e.preventDefault(); setSettings(false); } else fin.setOpen(false); }}
         className="fixed inset-0 z-50 m-0 h-auto max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain border-0 p-0 text-[var(--ink)] open:flex backdrop:bg-transparent bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
         <header className="flex items-center gap-3 px-4 pb-2 pt-3">
             <Avatar size={42} mood={face} />
@@ -447,7 +447,8 @@ function AssistantSettingsPanel({ onDone, className = '' }: { onDone: () => void
         if (problem) setError(problem); else if (close) onDone();
     };
     const p = fin.prefs;
-    return <div className={className} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }}>
+    // Esc goes back to the conversation. Cancelling the key also stops a modal Fin (a phone) from taking it as its own close.
+    return <div className={className} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onDone(); } }}>
         <form onSubmit={e => { e.preventDefault(); void apply({ name: draft }); }}>
             <label htmlFor="assistant-name" className="text-sm font-semibold">Your assistant&apos;s name</label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
