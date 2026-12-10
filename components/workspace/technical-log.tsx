@@ -6,6 +6,7 @@ import { button, chip, field, Stat, Table } from '@/components/demo/shared';
 import { featureLabel } from '@/lib/ai-calls/features';
 import { useWorkspace } from './context';
 import { Waiting } from '@/components/waiting';
+import { VisitSpeed } from './visit-speed';
 
 type LogDocument = { name: string; role: string | null; format: string; decision: string; method: string; model: string | null; receiptMode: string | null;
     inputTokens: number | null; outputTokens: number | null; estimatedUsd: number | string | null; checks: number; failedChecks: number };
@@ -101,6 +102,7 @@ export function TechnicalLog() {
                 : <p className="flex items-center gap-2.5 p-5 text-sm text-[var(--muted-strong)]"><ShieldCheck aria-hidden="true" size={18} className="text-[var(--good)]" />{show === 'problems' ? 'No problems in this period.' : 'Nothing happened in this period.'}</p>}
         </Panel>
         <p className="mt-4 text-xs text-[var(--muted)]">Kept for 90 days. Only metadata is recorded: which feature, model and key, tokens, cost, time and outcome. Questions, answers, document contents and amounts are never stored here.</p>
+        <VisitSpeed />
     </>;
 }
 

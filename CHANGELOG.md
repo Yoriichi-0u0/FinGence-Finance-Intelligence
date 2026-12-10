@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **The Technical log shows the speed of this visit:** Admins see how fast each page they opened in this browser tab loaded, answered clicks and kept still (LCP, INP and CLS), rated good, needs work or poor. The figures stay in the browser and are never sent or saved, so they clear when the tab reloads (#186).
 - **Documents stays quick with long files:** the document and its verified records, at the bottom of Documents, are only drawn when you scroll near them, so a year of bank lines no longer slows the page. Choosing a line still brings its record into view (#185).
 - **Google's Material colours in light and dark:** the dark theme is neutral grey instead of navy, with lighter grey for what sits higher and soft light accents; the light theme uses the same Material greys, and the dark band, tag and sign-in panel are charcoal instead of navy. Text stays readable in both, and chart colours and layouts are unchanged (#182).
 - **Moving between places slides the page:** going further along Today, Documents, Books, Outlook and Reports (or the tabs inside them) slides the page left, going back slides it right, while the bar, the phone tabs and Fin stay still. The browser back button just swaps the page, and with "reduce motion" nothing slides (#183).

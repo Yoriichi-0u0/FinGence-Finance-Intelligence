@@ -10,6 +10,7 @@ import {aiGatewayEnabled} from "@/lib/server/ai/groq-interpreter";
 import {workspaceEnabled} from "@/lib/server/workspace/store";
 import {budgetStore} from "@/lib/server/ai/budget";
 import {managementEnabled, processingStore} from "@/lib/server/processing/store";
+import {WebVitals} from "@/components/web-vitals";
 
 const geologica = Geologica({
   variable: "--font-geologica",
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("fingence-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t}}catch(e){}})()` }} />
       </head>
       <body className="min-h-full">
+        <WebVitals />
         <AppShell localFinancialConsumers={m3LocalEnabled()} localAdministration={m5LocalEnabled()} localReconciliation={pocLocalEnabled()} syntheticDemo={syntheticDemoEnabled()} aiGateway={aiGatewayEnabled()} serverJobs={!!processingStore() && !!budgetStore()} management={managementEnabled()} workspace={workspaceEnabled()}>{children}</AppShell>
       </body>
     </html>
