@@ -18,6 +18,7 @@ the new version and its date.
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
 
 ### Added
+- **Read document layouts with a model on your own machine:** setting `FINGENCE_INGESTION_PROVIDER=local` with a loopback `FINGENCE_INGESTION_LOCAL_URL` and `FINGENCE_INGESTION_LOCAL_MODEL` sends layout reading to a local OpenAI-compatible server (tested with Qwen4 on a GPU machine) instead of Groq, at no per-token cost. It is off by default, refused on Vercel and never falls back to Groq. A new opt-in test runs and times every sample set on the Documents page (PR pending).
 - **One Reports workspace:** the verified report and AI-written management report now sit behind two clear tabs on Reports; the duplicate AI Report navigation item is gone, and old links open the AI tab automatically (#173).
 - **Download the complete verified management report as a PDF:** Reports now exports its cash activity, period comparisons, reconciliation schedules, unusual-record dispositions, forecast evidence, sources, checks and limitations in one review-ready document (#172).
 - **A complete standard management report:** Reports now labels the reporting period, shows every month and the equal-length comparison, keeps each proposed reconciliation statement, lists every unusual record with its disposition, and includes the processing checks behind the figures; the AI report also states when provider limits can leave its checked fallback in place (#171).

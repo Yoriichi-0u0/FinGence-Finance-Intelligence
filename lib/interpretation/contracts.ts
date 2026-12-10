@@ -117,8 +117,11 @@ export const evidenceSchema = z.strictObject({
 export type LayoutEvidence = z.infer<typeof evidenceSchema>;
 
 export type ModelReceipt = {
-    provider: 'GROQ'; model: string; requestId: string | null; latencyMs: number;
+    /** LOCAL: a model served on this machine (FINGENCE_INGESTION_PROVIDER=local, lib/server/ai/local-model.ts). */
+    provider: 'GROQ' | 'LOCAL'; model: string; requestId: string | null; latencyMs: number;
     inputTokens: number | null; outputTokens: number | null; estimatedUsd: number | null;
+    /** Why the model stopped ("stop", or "length" when it ran out of tokens), when the provider says. */
+    finishReason?: string | null;
     /** LIVE: returned by this call. REPLAYED: an earlier live proposal re-checked after reload (no new call). */
     mode: 'LIVE' | 'REPLAYED';
 };

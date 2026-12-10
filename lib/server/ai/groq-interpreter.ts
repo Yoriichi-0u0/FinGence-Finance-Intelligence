@@ -2,6 +2,7 @@ import 'server-only';
 import { modelProposalSchema, type InterpretationResult, type LayoutEvidence } from '../../interpretation/contracts';
 import { budgetStore } from './budget';
 import { DEFAULT_GROQ_MODEL, GROQ_MODELS, portableJsonSchema, structuredCompletion, worstCaseCompletionUsd, type GroqTransport } from './groq';
+import { localModelConfig, localStructuredCompletion, type LocalTransport } from './local-model';
 
 export { GROQ_PRICES, type GroqTransport } from './groq';
 export const INTERPRETER_MODELS = GROQ_MODELS;
@@ -96,11 +97,14 @@ export function worstCaseUsd(evidence: LayoutEvidence, model = interpreterModel(
  * RATE_LIMITED with Retry-After so the BROWSER may make one new, separately budgeted request (lib/interpretation/client.ts).
  * The proposal is returned unparsed: the caller's gates decide.
  */
-export async function proposeLayout(evidence: LayoutEvidence, options: { model?: string; reasoningEffort?: 'low' | 'medium' | 'high'; transport?: GroqTransport } = {}): Promise<InterpretationResult> {
+export async function proposeLayout(evidence: LayoutEvidence, options: { model?: string; reasoningEffort?: 'low' | 'medium' | 'high'; transport?: GroqTransport; localTransport?: LocalTransport } = {}): Promise<InterpretationResult> {
     const model = options.model && INTERPRETER_MODELS.includes(options.model) ? options.model : interpreterModel();
-    const { content, receipt } = await structuredCompletion({
-        feature: 'layout-interpretation', model, system: SYSTEM_PROMPT, user: JSON.stringify(evidence), schemaName: 'layout_proposal', schema: proposalJsonSchema(),
-        maxCompletionTokens: MAX_COMPLETION_TOKENS, reasoningEffort: options.reasoningEffort ?? reasoningEffort(), transport: options.transport,
-    });
+    const request = {
+        feature: 'layout-interpretation' as const, model, system: SYSTEM_PROMPT, user: JSON.stringify(evidence), schemaName: 'layout_proposal', schema: proposalJsonSchema(),
+        maxCompletionTokens: MAX_COMPLETION_TOKENS, reasoningEffort: options.reasoningEffort ?? reasoningEffort(),
+    };
+    // FINGENCE_INGESTION_PROVIDER=local reads layouts with a model on this machine; unset, Groq answers as before.
+    const local = localModelConfig();
+    const { content, receipt } = local ? await localStructuredCompletion(request, local, options.localTransport) : await structuredCompletion({ ...request, transport: options.transport });
     return { proposal: content, receipt };
 }
