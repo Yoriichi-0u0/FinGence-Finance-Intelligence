@@ -2,22 +2,29 @@
 
 /*
  * FinGence design system: "Woven".
- * Cotton white or indigo dye for the ground, one indigo for anything you can press, and six thread colours for the
- * records themselves. Solid, dark objects are kept for what needs a person. Every colour is a token, so the whole app has
- * a light and a dark theme: the system setting by default, or the choice saved by the theme switch (data-theme on <html>).
- * tests/design/look.test.ts checks that text stays readable in both.
+ * Neutral grey ground, one indigo for anything you can press, and six thread colours for the records themselves. Solid,
+ * dark objects are kept for what needs a person. Every colour is a token, so the whole app has a light and a dark theme:
+ * the system setting by default, or the choice saved by the theme switch (data-theme on <html>).
+ *
+ * The colours follow Google's Material Design 3 (m3.material.io, colour roles and dark theme): every value is a tone of a
+ * tonal palette from Google's material-color-utilities 0.3.0, seeded with Woven's indigo #2b34c4. Grounds come from the
+ * neutral palettes (chroma 6 and 8, so grey with a trace of the indigo); in dark, a higher surface is a lighter tone
+ * (page 6, card 10, raised 12, sunken 22) and accents are the light tone 80. Indigo accents keep the seed's own chroma;
+ * soft fills use the M3 tonal-spot primary (chroma 36). Good and warning are M3 custom colours (chroma 48), bad is the
+ * M3 error palette. The six threads were validated for charts separately and are unchanged.
+ * tests/design/look.test.ts checks that text stays readable in both themes and that the grounds stay neutral.
  */
 :root {
   color-scheme: light;
-  --canvas: #ffffff;
+  --canvas: #fbf8ff;
   --surface: #ffffff;
-  --surface-subtle: #f1f3fc;
-  --surface-sunken: #e3e7f8;
-  --ink: #0d1233;
-  --muted: #4b5379;
-  --muted-strong: #2f3761;
-  --border: #d9def2;
-  --border-strong: #aab2da;
+  --surface-subtle: #f0ecf4;
+  --surface-sunken: #e4e1e9;
+  --ink: #1b1b21;
+  --muted: #46464f;
+  --muted-strong: #303038;
+  --border: #c7c5d0;
+  --border-strong: #777680;
 
   /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
      two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
@@ -27,12 +34,12 @@
   --thread-4: #c73b08;
   --thread-5: #9022f5;
   --thread-6: #bd8605;
-  --warp: rgb(43 52 196 / 0.15);
+  --warp: rgb(66 76 216 / 0.15);
   /* A tag hanging from the cloth: the one solid thing on the page, for what needs a person. */
-  --tag: #0d1233;
-  --on-tag: #ffffff;
-  --tag-muted: #bcc4ee;
-  --tag-line: #343c70;
+  --tag: #303036;
+  --on-tag: #f2eff7;
+  --tag-muted: #c7c5d0;
+  --tag-line: #47464c;
   /* Fin's own two blues. */
   --fin: #2f6df6;
   --fin-edge: #1e40af;
@@ -43,53 +50,53 @@
    * Headline: the dark band with white figures.
    * Routine: grey text and a green tick, no card.
    */
-  --attention: #c42a4a;
-  --caution: #9a4f06;
+  --attention: #ba1a1a;
+  --caution: #934b00;
   --on-solid: #ffffff;
-  --band: #0d1233;
+  --band: #303036;
   --band-ink: #ffffff;
-  --band-muted: #bcc4ee;
-  --band-good: #6fd8ad;
-  --band-line: #343c70;
-  --routine: #4b5379;
-  --tick: #0b6b4b;
+  --band-muted: #c7c5d0;
+  --band-good: #70dba8;
+  --band-line: #47464c;
+  --routine: #46464f;
+  --tick: #005236;
 
-  --brand: #2b34c4;
-  --brand-strong: #1f27a0;
-  --brand-ink: #1f27a0;
-  --brand-soft: #e8eafb;
-  --brand-line: #bcc4ee;
-  --brand-solid: #2b34c4;
-  --brand-solid-hover: #1f27a0;
+  --brand: #424cd8;
+  --brand-strong: #262fc0;
+  --brand-ink: #262fc0;
+  --brand-soft: #e0e0ff;
+  --brand-line: #bec2ff;
+  --brand-solid: #424cd8;
+  --brand-solid-hover: #262fc0;
   /* A quiet button: a tint of whatever it sits on. */
-  --press: rgb(43 52 196 / 0.08);
-  --press-hover: rgb(43 52 196 / 0.15);
+  --press: rgb(66 76 216 / 0.08);
+  --press-hover: rgb(66 76 216 / 0.15);
   --cyan: #087aa6;
   --violet: #7c2fd0;
 
-  --good: #0b7a53;
-  --good-ink: #0b6b4b;
-  --good-soft: #e4f5ed;
-  --good-line: #b3e0ca;
-  --warn: #a85808;
-  --warn-ink: #8a4a07;
-  --warn-soft: #fff5e5;
-  --warn-line: #f5d29b;
-  --bad: #c42a4a;
-  --bad-ink: #9f1d3a;
-  --bad-soft: #fff0f3;
-  --bad-line: #f6bccb;
+  --good: #006c48;
+  --good-ink: #005236;
+  --good-soft: #def7e6;
+  --good-line: #a7d0b7;
+  --warn: #934b00;
+  --warn-ink: #703800;
+  --warn-soft: #ffede3;
+  --warn-line: #f1bc97;
+  --bad: #ba1a1a;
+  --bad-ink: #93000a;
+  --bad-soft: #ffedea;
+  --bad-line: #f5b7b0;
 
-  --rail: #0d1233;
-  --rail-ink: #eef1ff;
-  --rail-muted: #aab4e2;
-  --rail-mark: #8b95ff;
+  --rail: #1b1b21;
+  --rail-ink: #f2eff7;
+  --rail-muted: #c7c5d0;
+  --rail-mark: #bec2ff;
 
-  --gradient-brand: linear-gradient(#5a62ea, #5a62ea);
+  --gradient-brand: linear-gradient(#5d67f2, #5d67f2);
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
   --shadow-panel: 0 0 #0000;
-  --shadow-raise: 0 1px 2px rgb(13 18 51 / 0.08), 0 18px 44px -18px rgb(13 18 51 / 0.28);
-  --chart-grid: #e3e7f8;
+  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 44px -18px rgb(0 0 0 / 0.24);
+  --chart-grid: #e4e1e9;
   --chart-in: var(--thread-2);
   --chart-out: var(--thread-4);
   --chart-net: var(--thread-1);
@@ -116,119 +123,129 @@
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #0b1030;
-    --surface: #101640;
-    --surface-subtle: #141b47;
-    --surface-sunken: #202960;
-    --ink: #eef1ff;
-    --muted: #aab4e2;
-    --muted-strong: #c5cbea;
-    --border: #2a3470;
-    --border-strong: #43509c;
+    --canvas: #131318;
+    --surface: #1b1b21;
+    --surface-subtle: #1f1f25;
+    --surface-sunken: #34343a;
+    --ink: #e4e1e9;
+    --muted: #c7c5d0;
+    --muted-strong: #e3e1ec;
+    --border: #46464f;
+    --border-strong: #91909a;
     --thread-1: #2ba5e2;
     --thread-2: #5759fd;
     --thread-3: #e666b6;
     --thread-4: #d54f08;
     --thread-5: #ae2dc7;
     --thread-6: #c29721;
-    --warp: rgb(170 184 255 / 0.17);
-    --tag: #eef1ff;
-    --on-tag: #0d1233;
-    --tag-muted: #4b5379;
-    --tag-line: #c5cbea;
+    --warp: rgb(190 194 255 / 0.17);
+    --tag: #e4e1e9;
+    --on-tag: #303036;
+    --tag-muted: #46464f;
+    --tag-line: #acaab4;
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #b3203f;
-    --caution: #9a4f06;
-    --band: #1b2357;
-    --band-line: #3c4799;
-    --routine: #aab4e2;
-    --tick: #6fd8ad;
-    --brand: #8b95ff;
-    --brand-strong: #a5adff;
-    --brand-ink: #b4bbff;
-    --brand-soft: #1d2660;
-    --brand-line: #3c4799;
-    --brand-solid: #5a62ea;
-    --brand-solid-hover: #4a52dc;
-    --press: rgb(139 149 255 / 0.16);
-    --press-hover: rgb(139 149 255 / 0.26);
+    --attention: #ba1a1a;
+    --caution: #934b00;
+    --band: #2a292f;
+    --band-line: #47464c;
+    --routine: #c7c5d0;
+    --tick: #70dba8;
+    --brand: #bec2ff;
+    --brand-strong: #e0e0ff;
+    --brand-ink: #e0e0ff;
+    --brand-soft: #3d4278;
+    --brand-line: #555a92;
+    --brand-solid: #424cd8;
+    --brand-solid-hover: #262fc0;
+    --press: rgb(190 194 255 / 0.16);
+    --press-hover: rgb(190 194 255 / 0.26);
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
-    --good: #3ccf8e;
-    --good-ink: #6fd8ad;
-    --good-soft: #0e2a33;
-    --good-line: #1d5751;
-    --warn: #f2aa4c;
-    --warn-ink: #f8c47c;
-    --warn-soft: #2d2022;
-    --warn-line: #6a4a2a;
-    --bad: #ff7a93;
-    --bad-ink: #ff9cb0;
-    --bad-soft: #321536;
-    --bad-line: #6d2a50;
-    --rail: #070b24;
+    --good: #53be8e;
+    --good-ink: #70dba8;
+    --good-soft: #20352a;
+    --good-line: #284e3b;
+    --warn: #ffb782;
+    --warn-ink: #ffdcc5;
+    --warn-soft: #422b1a;
+    --warn-line: #633e22;
+    --bad: #ffb4ab;
+    --bad-ink: #ffdad6;
+    --bad-soft: #442926;
+    --bad-line: #673b36;
+    --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #232c62;
+    --chart-grid: #303036;
+    --rail-mark: #bec2ff;
+    --rail-muted: #c7c5d0;
+    --rail-ink: #e4e1e9;
+    --band-good: #70dba8;
+    --band-muted: #c7c5d0;
   }
 }
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #0b1030;
-    --surface: #101640;
-    --surface-subtle: #141b47;
-    --surface-sunken: #202960;
-    --ink: #eef1ff;
-    --muted: #aab4e2;
-    --muted-strong: #c5cbea;
-    --border: #2a3470;
-    --border-strong: #43509c;
+    --canvas: #131318;
+    --surface: #1b1b21;
+    --surface-subtle: #1f1f25;
+    --surface-sunken: #34343a;
+    --ink: #e4e1e9;
+    --muted: #c7c5d0;
+    --muted-strong: #e3e1ec;
+    --border: #46464f;
+    --border-strong: #91909a;
     --thread-1: #2ba5e2;
     --thread-2: #5759fd;
     --thread-3: #e666b6;
     --thread-4: #d54f08;
     --thread-5: #ae2dc7;
     --thread-6: #c29721;
-    --warp: rgb(170 184 255 / 0.17);
-    --tag: #eef1ff;
-    --on-tag: #0d1233;
-    --tag-muted: #4b5379;
-    --tag-line: #c5cbea;
+    --warp: rgb(190 194 255 / 0.17);
+    --tag: #e4e1e9;
+    --on-tag: #303036;
+    --tag-muted: #46464f;
+    --tag-line: #acaab4;
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #b3203f;
-    --caution: #9a4f06;
-    --band: #1b2357;
-    --band-line: #3c4799;
-    --routine: #aab4e2;
-    --tick: #6fd8ad;
-    --brand: #8b95ff;
-    --brand-strong: #a5adff;
-    --brand-ink: #b4bbff;
-    --brand-soft: #1d2660;
-    --brand-line: #3c4799;
-    --brand-solid: #5a62ea;
-    --brand-solid-hover: #4a52dc;
-    --press: rgb(139 149 255 / 0.16);
-    --press-hover: rgb(139 149 255 / 0.26);
+    --attention: #ba1a1a;
+    --caution: #934b00;
+    --band: #2a292f;
+    --band-line: #47464c;
+    --routine: #c7c5d0;
+    --tick: #70dba8;
+    --brand: #bec2ff;
+    --brand-strong: #e0e0ff;
+    --brand-ink: #e0e0ff;
+    --brand-soft: #3d4278;
+    --brand-line: #555a92;
+    --brand-solid: #424cd8;
+    --brand-solid-hover: #262fc0;
+    --press: rgb(190 194 255 / 0.16);
+    --press-hover: rgb(190 194 255 / 0.26);
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
-    --good: #3ccf8e;
-    --good-ink: #6fd8ad;
-    --good-soft: #0e2a33;
-    --good-line: #1d5751;
-    --warn: #f2aa4c;
-    --warn-ink: #f8c47c;
-    --warn-soft: #2d2022;
-    --warn-line: #6a4a2a;
-    --bad: #ff7a93;
-    --bad-ink: #ff9cb0;
-    --bad-soft: #321536;
-    --bad-line: #6d2a50;
-    --rail: #070b24;
+    --good: #53be8e;
+    --good-ink: #70dba8;
+    --good-soft: #20352a;
+    --good-line: #284e3b;
+    --warn: #ffb782;
+    --warn-ink: #ffdcc5;
+    --warn-soft: #422b1a;
+    --warn-line: #633e22;
+    --bad: #ffb4ab;
+    --bad-ink: #ffdad6;
+    --bad-soft: #442926;
+    --bad-line: #673b36;
+    --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #232c62;
+    --chart-grid: #303036;
+    --rail-mark: #bec2ff;
+    --rail-muted: #c7c5d0;
+    --rail-ink: #e4e1e9;
+    --band-good: #70dba8;
+    --band-muted: #c7c5d0;
   }
 }
 
@@ -238,32 +255,32 @@
  */
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-slate-50: #141b47; --color-slate-100: #1a2253; --color-slate-200: #2a3470; --color-slate-300: #43509c; --color-slate-400: #7a84b8; --color-slate-500: #8f99cc; --color-slate-600: #aab4e2; --color-slate-700: #c5cbea; --color-slate-800: #d9def2; --color-slate-900: #e9ecfb; --color-slate-950: #f3f5ff;
-    --color-amber-50: #2d2022; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-    --color-red-50: #321536; --color-red-200: #6d2a50; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-    --color-green-50: #0e2a33; --color-green-100: #12352b; --color-green-200: #1d5751; --color-green-800: #6fd8ad;
-    --color-emerald-50: #0e2a33; --color-emerald-100: #12352b; --color-emerald-200: #1d5751; --color-emerald-800: #6fd8ad; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-    --color-teal-50: #1d2660; --color-teal-100: #252f73; --color-teal-200: #3c4799; --color-teal-300: #5a62ea; --color-teal-500: #8b95ff; --color-teal-600: #98a1ff; --color-teal-700: #a5adff; --color-teal-800: #b4bbff; --color-teal-900: #cbd0ff; --color-teal-950: #e2e5ff;
-    --color-indigo-50: #1d2660; --color-indigo-200: #3c4799; --color-indigo-400: #8b95ff; --color-indigo-500: #98a1ff; --color-indigo-700: #b4bbff; --color-indigo-900: #d3d7ff; --color-indigo-950: #e8eaff;
-    --color-blue-50: #152150; --color-blue-200: #2d4a8c; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-    --color-sky-50: #0f2348; --color-sky-100: #132c55; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-    --color-violet-100: #2a1c5d; --color-violet-950: #ece4ff;
-    --color-rose-100: #3a1434; --color-rose-950: #ffe4ea;
+    --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
+    --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
+    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
+    --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
+    --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
+    --color-indigo-50: #22265c; --color-indigo-200: #444980; --color-indigo-400: #8c94ff; --color-indigo-500: #99a1ff; --color-indigo-700: #b8bcff; --color-indigo-900: #d6d7ff; --color-indigo-950: #eae9ff;
+    --color-blue-50: #1b2055; --color-blue-200: #444980; --color-blue-700: #b4b9ff; --color-blue-900: #d9daff;
+    --color-sky-50: #142531; --color-sky-100: #1d2e3a; --color-sky-900: #c9e6ff; --color-sky-950: #e5f2ff;
+    --color-violet-100: #2a2538; --color-violet-950: #eee4ff;
+    --color-rose-100: #361d1a; --color-rose-950: #ffe5e2;
   }
 }
 @media screen {
   :root[data-theme="dark"] {
-    --color-slate-50: #141b47; --color-slate-100: #1a2253; --color-slate-200: #2a3470; --color-slate-300: #43509c; --color-slate-400: #7a84b8; --color-slate-500: #8f99cc; --color-slate-600: #aab4e2; --color-slate-700: #c5cbea; --color-slate-800: #d9def2; --color-slate-900: #e9ecfb; --color-slate-950: #f3f5ff;
-    --color-amber-50: #2d2022; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-    --color-red-50: #321536; --color-red-200: #6d2a50; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-    --color-green-50: #0e2a33; --color-green-100: #12352b; --color-green-200: #1d5751; --color-green-800: #6fd8ad;
-    --color-emerald-50: #0e2a33; --color-emerald-100: #12352b; --color-emerald-200: #1d5751; --color-emerald-800: #6fd8ad; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-    --color-teal-50: #1d2660; --color-teal-100: #252f73; --color-teal-200: #3c4799; --color-teal-300: #5a62ea; --color-teal-500: #8b95ff; --color-teal-600: #98a1ff; --color-teal-700: #a5adff; --color-teal-800: #b4bbff; --color-teal-900: #cbd0ff; --color-teal-950: #e2e5ff;
-    --color-indigo-50: #1d2660; --color-indigo-200: #3c4799; --color-indigo-400: #8b95ff; --color-indigo-500: #98a1ff; --color-indigo-700: #b4bbff; --color-indigo-900: #d3d7ff; --color-indigo-950: #e8eaff;
-    --color-blue-50: #152150; --color-blue-200: #2d4a8c; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-    --color-sky-50: #0f2348; --color-sky-100: #132c55; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-    --color-violet-100: #2a1c5d; --color-violet-950: #ece4ff;
-    --color-rose-100: #3a1434; --color-rose-950: #ffe4ea;
+    --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
+    --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
+    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
+    --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
+    --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
+    --color-indigo-50: #22265c; --color-indigo-200: #444980; --color-indigo-400: #8c94ff; --color-indigo-500: #99a1ff; --color-indigo-700: #b8bcff; --color-indigo-900: #d6d7ff; --color-indigo-950: #eae9ff;
+    --color-blue-50: #1b2055; --color-blue-200: #444980; --color-blue-700: #b4b9ff; --color-blue-900: #d9daff;
+    --color-sky-50: #142531; --color-sky-100: #1d2e3a; --color-sky-900: #c9e6ff; --color-sky-950: #e5f2ff;
+    --color-violet-100: #2a2538; --color-violet-950: #eee4ff;
+    --color-rose-100: #361d1a; --color-rose-950: #ffe5e2;
   }
 }
 
