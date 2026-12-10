@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Building2, Cpu, FileText, Fingerprint, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
 import { useDemoProcessing } from './context';
+import { receiptModelLabel } from '@/lib/interpretation/receipt-labels';
 import { usesOwnDocuments } from './shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 
@@ -24,13 +25,13 @@ export function DemoBanner() {
     const { status, context, savedRun, clear } = useDemoProcessing(), pathname = usePathname(), s = context?.scope;
     const { session, enabled: workspace, loading } = useWorkspace(), technical = useTechnicalDetail();
     // Only a model whose proposal was ACCEPTED shaped this processing; quarantined proposals did not.
-    const aiModels = [...new Set(context?.documents.flatMap(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt ? [d.interpretation.receipt.model] : []) ?? [])];
+    const aiModels = [...new Set(context?.documents.flatMap(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt ? [receiptModelLabel(d.interpretation.receipt)] : []) ?? [])];
     const aiRejected = !aiModels.length && !!context?.documents.some(d => d.interpretation?.receipt);
     // Signed-in workspace still loading its session: show nothing rather than a moment of public-demo wording.
     if (pathname === '/management' || (workspace && loading && !session)) return null;
     const where = context?.job ? 'Processed on the FinGence server and re-checked in your browser' : 'Processed in your browser';
     const method = aiModels.length
-        ? <Chip tone="brand" icon={<Sparkles aria-hidden="true" size={13} />} title={where}>{technical ? `AI layout (${aiModels.join(', ')} on Groq), checked by rules` : 'AI read the layout, rules checked every figure'}</Chip>
+        ? <Chip tone="brand" icon={<Sparkles aria-hidden="true" size={13} />} title={where}>{technical ? `AI layout (${aiModels.join(', ')}), checked by rules` : 'AI read the layout, rules checked every figure'}</Chip>
         : aiRejected ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />} title={where}>AI proposal quarantined, rules only</Chip>
         : <Chip icon={<Cpu aria-hidden="true" size={13} />} title={where}>{session ? session.ai.enabled ? 'Rule-based processing' : 'AI is off · rules only' : `rule-based processing ${context?.job ? 'on the FinGence server' : 'in your browser'}, not live AI`}</Chip>;
     // Finance users (Farish, 15 Nov): the status chips are noise. Keep only what they act on: the saved run they opened

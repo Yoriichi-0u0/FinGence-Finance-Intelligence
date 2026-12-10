@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { InterpreterUnavailable, type LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { CORRECT, wire } from './proposals';
+import { receiptModelLabel } from '../../lib/interpretation/receipt-labels';
 
 const doc = (dir: string, name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))), provenance: 'USER_SUPPLIED' });
 const sample = (name: string) => doc('public/demo', name), unfamiliar = (name: string) => doc('public/demo/unfamiliar', name);
@@ -36,6 +37,21 @@ describe('AI-interpreted unfamiliar layouts reproduce the Phase 1 results', () =
         const inputs = [unfamiliar('bank-statement-march-2026-export.csv'), unfamiliar('general-ledger-cash-march-2026.csv')];
         const a = await processDocuments(inputs, undefined, undefined, { interpreter: recorded }), b = await processDocuments([...inputs].reverse(), undefined, undefined, { interpreter: recorded });
         expect(b.processingId).toBe(a.processingId);
+    });
+});
+
+describe('the report names where the layout model ran', () => {
+    it('names a Groq model "on Groq" and a self-hosted model as hosted by FinGence, never "on Groq"', () => {
+        expect(receiptModelLabel({ provider: 'GROQ', model: 'openai/gpt-oss-120b' })).toBe('openai/gpt-oss-120b on Groq');
+        expect(receiptModelLabel({ provider: 'REMOTE', model: 'qwen4-35b-a3b-compact' })).toBe('qwen4-35b-a3b-compact, hosted by FinGence');
+        expect(receiptModelLabel({ provider: 'LOCAL', model: 'qwen4-35b-a3b-compact' })).toBe('qwen4-35b-a3b-compact, hosted by FinGence');
+    });
+    it('says a self-hosted model proposed the layouts when Qwen4 read them', async () => {
+        const remote: LayoutInterpreter = { async propose(e) { return { proposal: wire(CORRECT[e.fileName]), receipt: { ...receipt, provider: 'REMOTE', model: 'qwen-test', estimatedUsd: 0 } }; } };
+        const c = await processDocuments([unfamiliar('bank-statement-march-2026-export.csv'), unfamiliar('general-ledger-cash-march-2026.csv')], undefined, undefined, { interpreter: remote });
+        const text = c.outputs.report!.limitations.join(' ');
+        expect(text).toMatch(/proposed by a language model \(qwen-test, hosted by FinGence\)/);
+        expect(text).not.toMatch(/Groq/);
     });
 });
 

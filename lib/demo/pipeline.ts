@@ -15,6 +15,7 @@ import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cas
 import type { LayoutInterpreter } from '../interpretation/contracts';
 import type { Extractor } from '../interpretation/extract';
 import { ingestDocuments, INGESTION_SCOPE, sha256Hex, type Check, type Decision, type Digest, type DocumentInput, type DocumentRole, type ProcessedDocument } from '../document-ingestion/ingest';
+import { receiptModelLabel } from '../interpretation/receipt-labels';
 
 export { MAX_DOCUMENT_BYTES, sha256Hex } from '../document-ingestion/ingest';
 export type { Check, Decision, Digest, DocumentInput, DocumentRole, InterpretationRecord, ProcessedDocument, Provenance } from '../document-ingestion/ingest';
@@ -86,13 +87,14 @@ export const STAGE_TITLES: Record<StageId, string> = {
 };
 const SERVER_LIMITATION = 'Processed on the FinGence server as a processing job. The documents were sent to the server for that job only and are not stored; their fingerprints, decisions, verified records, reconciliation and anomaly results are stored in the FinGence database, and this browser re-checked the result from the same documents.';
 function limitations(models: string[], job: boolean) {
+    const where = models.every(m => m.endsWith(' on Groq')) ? 'the FinGence server and Groq' : 'the FinGence server and the layout model named below';
     return [
         job ? SERVER_LIMITATION : models.length
-            ? 'All calculations ran in this browser. For AI-interpreted documents only the headings, column profiles and a few sample lines were sent to the FinGence server and Groq. The input documents are kept temporarily in this browser tab\'s sessionStorage until results are cleared or the tab is closed.'
+            ? `All calculations ran in this browser. For AI-interpreted documents only the headings, column profiles and a few sample lines were sent to ${where}. The input documents are kept temporarily in this browser tab's sessionStorage until results are cleared or the tab is closed.`
             : 'Processed in this browser only; nothing is uploaded to a server or shared. The input documents are kept temporarily in this browser tab\'s sessionStorage until results are cleared or the tab is closed.',
         'Signed cash movement is bank cash in and out. It is not revenue, expenses, profit or a cash flow statement.',
         models.length
-            ? `Layouts of unfamiliar documents were proposed by a language model (${models.join(', ')} on Groq) and accepted only after deterministic checks on every row of the original document; the model never supplied an amount. Other documents were recognised by exact schema signatures.`
+            ? `Layouts of unfamiliar documents were proposed by a language model (${models.join(', ')}) and accepted only after deterministic checks on every row of the original document; the model never supplied an amount. Other documents were recognised by exact schema signatures.`
             : 'Document roles and column meanings come from exact schema signatures and configured cash conventions, not from a language model.',
         'Every reconciliation exception is resolved automatically by a stated rule: a late match, a timing difference or a correcting entry prepared for the books (not posted to any accounting system). Only an exception no rule explains is flagged.',
         'Unusual bank records found by the anomaly rules are checked against the books: a record the ledger also shows is a known transaction; only what the books cannot confirm is flagged. Findings are never fraud conclusions.',
@@ -137,7 +139,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     // 1. Identify each document's role from its exact column signature; an unfamiliar layout may be interpreted by the model and gates.
     // Ingestion scope: several months and any stated currency; one business and one currency per pair is enforced below.
     const { documents, effective } = await ingestDocuments(inputs, { digest, interpreter: options.interpreter, scope: INGESTION_SCOPE, extract: options.extract });
-    const aiModels = () => [...new Set(documents.filter(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt).map(d => d.interpretation!.receipt!.model))];
+    const aiModels = () => [...new Set(documents.filter(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt).map(d => receiptModelLabel(d.interpretation!.receipt!)))];
     const byRole = (role: DocumentRole) => documents.filter(d => d.role === role);
     for (const role of ['BANK_STATEMENT', 'GENERAL_LEDGER', 'BANK_HISTORY'] as const) {
         const list = byRole(role);
