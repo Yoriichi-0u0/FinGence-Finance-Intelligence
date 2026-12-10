@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const here = vi.hoisted(() => ({ path: '/' }));
@@ -124,3 +125,33 @@ describe("Fin's keys", () => {
         expect(finKey({ key: 'j', metaKey: false, ctrlKey: true }, { panel: true, focusOutside: false })).toBeNull();
     });
 });
+
+/** Overlays the browser draws itself (Chrome's Modern Web Guidance: popover, dialog, top-layer animation). */
+describe('the account menu and Fin as the browser\'s own overlays', () => {
+    const shell = (path: string, flags: Flags = {}) => at(path, createElement(AppShell, { ...flags, children: createElement('p', null, 'The page') } as Parameters<typeof AppShell>[0]));
+    const source = (f: string) => readFileSync(f, 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    it('opens the account menu as a popover, so the browser closes it on Esc or a tap elsewhere and returns focus', () => {
+        const html = shell('/', { syntheticDemo: true });
+        const panel = /<div [^>]*popover="auto"[^>]*>/.exec(html)?.[0] ?? '', id = /id="([^"]+)"/.exec(panel)?.[1];
+        expect(id).toBeTruthy();
+        expect(html).toMatch(new RegExp(`<button [^>]*popovertarget="${id}"`, 'i'));
+        expect(source('components/workspace/account-menu.tsx')).not.toMatch(/pointerdown|addEventListener\(\s*['"]keydown/);
+    });
+    it('shows Fin in a dialog: over the whole page on a phone, beside it on a wide screen', () => {
+        const fin = source('components/fin/fin.tsx');
+        expect(fin).toMatch(/<dialog\b/);
+        expect(fin).toMatch(/\.showModal\(\)/);
+        expect(fin).toMatch(/\.show\(\)/);
+        expect(fin).not.toMatch(/role="dialog"|aria-modal/);
+    });
+    it('leaves keeping the page out of reach to the dialog, not to inert set by hand', () => {
+        expect(source('components/app-shell.tsx')).not.toMatch(/inert=\{fin\.covers\}/);
+    });
+    it('animates the menu in and out in CSS, briefly, and not at all for people who ask for less motion', () => {
+        const css = readFileSync('app/globals.css', 'utf8');
+        expect(css).toMatch(/@starting-style/);
+        expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*overlay[^;]*allow-discrete/);
+        expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*display/);
+    });
+});
+

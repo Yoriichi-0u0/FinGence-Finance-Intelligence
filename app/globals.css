@@ -394,6 +394,54 @@ details[open] > summary .disclosure-chevron {
   transform: rotate(90deg);
 }
 
+/* Popovers (the account menu) come and go in the top layer: a short fade and a small drop, entirely in CSS. */
+[popover] {
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 0.12s ease-out, translate 0.12s ease-out, overlay 0.12s ease-out allow-discrete, display 0.12s ease-out allow-discrete;
+}
+[popover]:popover-open {
+  opacity: 1;
+  translate: none;
+}
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [popover],
+  [popover]:popover-open {
+    translate: none;
+  }
+}
+/* The account menu hangs under its button, at the right end of the top bar. Where anchor positioning is missing, the
+   same place is worked out from the bar's height and padding. */
+.account-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(env(safe-area-inset-top) + 3.875rem + 0.5rem);
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .account-pop { right: max(1.5rem, env(safe-area-inset-right)); }
+}
+@media (min-width: 1024px) {
+  .account-pop { top: calc(env(safe-area-inset-top) + 4.5rem + 0.5rem); }
+}
+@media (min-width: 1280px) {
+  .account-pop { right: max(2.5rem, calc((100vw - 1480px) / 2 + 2.5rem)); }
+}
+@supports (position-anchor: --account) {
+  .account-pop {
+    position-anchor: --account;
+    top: calc(anchor(bottom) + 0.5rem);
+    right: anchor(right);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;

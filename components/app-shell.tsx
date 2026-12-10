@@ -52,7 +52,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
   const places = { workspace, counts: attentionCounts(context) };
   return (
     <div className="min-h-dvh bg-[var(--canvas)]">
-      <header inert={fin.covers} className="sticky top-0 z-30 bg-[var(--canvas)] pt-[env(safe-area-inset-top)] print:hidden">
+      <header className="sticky top-0 z-30 bg-[var(--canvas)] pt-[env(safe-area-inset-top)] print:hidden">
         <div className="mx-auto flex h-[3.875rem] max-w-[1480px] items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:h-[4.5rem] lg:gap-2 xl:px-10">
           <Link href="/" aria-label="FinGence, open Today" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">
             <Image src="/branding/FinGence_Mark_96.png" width={32} height={32} alt="" unoptimized priority className="size-8" />
@@ -69,7 +69,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
       </header>
 
       <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
-        <main inert={fin.covers} className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 pt-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 lg:pt-5 xl:px-10">
+        <main className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 pt-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 lg:pt-5 xl:px-10">
           <PlaceTabs {...places} />
           {["/sign-in", "/join", "/team", "/operations", "/log"].includes(pathname) ? null : flags.syntheticDemo ? <DemoBanner /> : isIllustrative(pathname, flags) ? (
             <aside className="mb-5 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-sm text-[var(--warn-ink)]" aria-label="Illustrative page notice">
@@ -82,7 +82,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
         {flags.syntheticDemo ? <FinPanel /> : null}
       </div>
 
-      <div inert={fin.covers}><PhoneTabs {...places} /></div>
+      <PhoneTabs {...places} />
     </div>
   );
 }
