@@ -13,6 +13,7 @@ import {
 import { ReportPreview } from "@/components/report-preview";
 import { PageHeader, Panel, ProgressBar, PrototypeLabel, StatusBadge } from "@/components/ui";
 import { reportSections } from "@/lib/mock-data";
+import { scrollBehavior } from "@/lib/motion";
 
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -36,7 +37,7 @@ export default function ReportsPage() {
 
   function showPreview() {
     setPreviewVisible(true);
-    window.requestAnimationFrame(() => document.getElementById("report-preview")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    window.requestAnimationFrame(() => document.getElementById("report-preview")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }));
   }
 
   return (

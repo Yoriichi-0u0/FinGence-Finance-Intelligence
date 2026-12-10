@@ -16,6 +16,7 @@ import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, periodLabel, primaryButton } from './shared';
 import { RunTrace } from '@/components/fin/run-trace';
+import { scrollBehavior } from '@/lib/motion';
 
 const SAMPLE = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
 /** A second fictional business: one quarter (January to March 2026) in SGD, with timing differences that clear across months. */
@@ -82,7 +83,7 @@ export default function DemoDataWorkspace() {
     // When a run finishes here, bring its results into view (they sit below the fold, especially on a phone).
     const previous = useRef(status);
     useEffect(() => {
-        if (previous.current === 'processing' && status === 'ready') document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (previous.current === 'processing' && status === 'ready') document.getElementById('results')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
         previous.current = status;
     }, [status]);
     const checks = liveStages.flatMap(x => x.checks), passed = checks.filter(c => c.passed).length;

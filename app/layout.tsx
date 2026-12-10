@@ -30,6 +30,8 @@ export const viewport: Viewport = {
   ],
   // Lets the bars reach the screen edges; safe-area insets keep their contents clear.
   viewportFit: "cover",
+  // Both themes are drawn, so a dark device gets a dark canvas and dark controls before the styles load.
+  colorScheme: "light dark",
 };
 
 export const metadata: Metadata = {
@@ -51,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* The saved theme choice (if any) is applied before the first paint; otherwise the system setting is used. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("fingence-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()` }} />
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("fingence-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t}}catch(e){}})()` }} />
       </head>
       <body className="min-h-full">
         <AppShell localFinancialConsumers={m3LocalEnabled()} localAdministration={m5LocalEnabled()} localReconciliation={pocLocalEnabled()} syntheticDemo={syntheticDemoEnabled()} aiGateway={aiGatewayEnabled()} serverJobs={!!processingStore() && !!budgetStore()} management={managementEnabled()} workspace={workspaceEnabled()}>{children}</AppShell>
