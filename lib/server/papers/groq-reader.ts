@@ -11,7 +11,7 @@ import { ground, paperAnswerSchema } from '../../papers/ground';
 import { DEFAULT_GROQ_MODEL, portableJsonSchema, structuredCompletion, type GroqTransport } from '../ai/groq';
 
 /** Names the saved answers of this prompt, so a changed prompt is read again. */
-export const PAPER_PROMPT_REVISION = 'paper-1';
+export const PAPER_PROMPT_REVISION = 'paper-2';
 /** The most text a paper may send; a longer one is refused before any call. */
 const MAX_CHARS = 12_000;
 const MAX_COMPLETION_TOKENS = 3_000;
@@ -84,17 +84,23 @@ Kinds: MONEY_MOVED (money already paid or received), SOMEONE_OWES (money one par
 about the future), PLAN (a plan or budget), RULE (a rule or instruction), REPORT (a summary of a period).
 
 Fields:
-- issuer: the name of the person or organisation that issued the paper.
-- addressedTo: the name of the person or organisation the paper is addressed to.
+- issuer: the name of the organisation that issued the paper, usually printed at the top, often with no label and
+  sometimes split across cells. A paper an organisation makes for itself, such as a budget, an order, a claim or a payroll
+  summary, has that organisation as issuer. Give a person's name only when no organisation issued the paper, and never a
+  job title, also when a person signs for the organisation.
+- addressedTo: the name of the person or organisation the paper is addressed to, such as the customer on an invoice;
+  often the name under or after a "To" heading.
 - number: the paper's own reference number, never the number of another paper it mentions.
 - date: the date the paper was issued.
 - dueDate: the date by which payment is due.
-- currency: the currency word or sign printed with the total.
+- currency: the currency word or sign printed with the total, such as "RM". Quote it by itself, also when it is joined
+  to an amount.
 - subtotal: the sum of the lines before discount, tax and rounding.
 - discount: the amount taken off.
 - tax: the amount of tax, never the rate.
 - rounding: the small amount added or taken off to round the total.
-- total: the final amount the paper is for: to pay, paid, credited or owed.
+- total: the final amount the paper is for: to pay, paid, credited or owed. It may be printed inside a sentence; then
+  quote only the amount, not the sentence.
 - bankAccount: the number of the account at a bank that the paper asks to be paid into.
 
 Chart of accounts (code and name):

@@ -173,6 +173,42 @@ describe('groqReader', () => {
     it('tells the model what every type means', () => {
         for (const type of PAPER_TYPES.filter(t => t !== 'other')) expect(PAPER_PROMPT).toMatch(new RegExp(`^- ${type}: \\S`, 'm'));
     });
+
+    it('names a changed prompt as a new revision, so its answers are read again', () => {
+        expect(PAPER_PROMPT_REVISION).toBe('paper-2');
+    });
+});
+
+describe('what the model is told about where a field is printed', () => {
+    /** One field's entry in the system message as sent, its wrapped rows joined into one line. */
+    async function entry(name: string): Promise<string> {
+        const { transport, bodies } = fake(reply(HONEST));
+        await groqReader({ transport }).read(sources(T10));
+        const system = messages(bodies[0])[0].content.replace(/\s+/g, ' ');
+        const found = system.match(new RegExp(` - ${name}: (.*?)(?= - [a-zA-Z]+: )`));
+        expect(found, name).not.toBeNull();
+        return found![1];
+    }
+
+    it('says the issuer is often the name at the top with no label, and an organisation for its own papers', async () => {
+        const issuer = await entry('issuer');
+        for (const words of ['printed at the top', 'no label', 'split across cells', 'for itself', 'budget', 'payroll summary']) expect(issuer).toContain(words);
+    });
+
+    it('says the issuer is the organisation, not the job title of the person who signs for it', async () => {
+        const issuer = await entry('issuer');
+        for (const words of ['a person\'s name only when no organisation issued the paper', 'never a job title', 'signs for']) expect(issuer).toContain(words);
+    });
+
+    it('says the total may sit inside a sentence, and then only the amount is quoted', async () => {
+        const total = await entry('total');
+        for (const words of ['inside a sentence', 'quote only the amount']) expect(total).toContain(words);
+    });
+
+    it('says the currency word or sign is quoted by itself, also when it is joined to an amount', async () => {
+        const currency = await entry('currency');
+        for (const words of ['by itself', 'joined to an amount']) expect(currency).toContain(words);
+    });
 });
 
 describe('paperText', () => {
