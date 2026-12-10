@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/reports', useRouter: () => ({ push: () => undefined }), permanentRedirect: vi.fn() }));
+import { readFileSync } from 'node:fs';
+import Papa from 'papaparse';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, clearAiReportCache, comparisonFacts, groundedFeature, resolutionFacts, waitableLimit, previousMonth, writeReportSection } from '../../lib/ai-report/sections';
@@ -140,6 +142,16 @@ describe('AI report page', async () => {
         expect(text).toContain('FinGence plans cash in of MYR 67,054.32');
         expect(text).toContain('AI writing is not switched on here');
         expect(text).not.toContain('Write with AI');
+    });
+    it('with no categories read from the books there is no cash plan, and the report does not say the running balance was missing', async () => {
+        // The March books with their CategoryLabel column left empty; the history's running balances are still supplied and verified.
+        const raw = Papa.parse<Record<string, string>>(readFileSync('public/demo/demo-general-ledger-2026-03.csv', 'utf8'), { header: true, skipEmptyLines: 'greedy' }).data;
+        const bare = { name: 'demo-general-ledger-2026-03.csv', bytes: new TextEncoder().encode(Papa.unparse(raw.map(r => ({ ...r, CategoryLabel: '' })))), provenance: 'USER_SUPPLIED' as const };
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), bare, doc('demo-bank-history-2025-04-to-2026-03.csv')]);
+        expect(c.outputs.cashPlan?.status).toBe('UNAVAILABLE');
+        const text = render(c);
+        expect(text).not.toContain('No verified running balance was supplied');
+        expect(text).toContain('Opening and closing balances are shown with the cash plan, which this run does not have.');
     });
     it('renders a quarter as a quarterly report with its months', () => {
         const text = render(quarter);

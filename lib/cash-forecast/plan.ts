@@ -12,6 +12,7 @@
  *
  * The whole plan is then tested the same way on months already known (rolling origin), which gives its accuracy and
  * the range shown around each month: the average size of its past misses at that distance ahead.
+ * It is refused, with the reason, without twelve consecutive verified months or without categories from the books.
  * Pure and deterministic: integer cents, no I/O, no model.
  */
 import { DUPLICATE_BANK, NOT_CLASSIFIED, NOT_IN_BOOKS, activityOf, payeeKey, type Activity, type CashClassification } from '../cash-classification/classify';
@@ -153,6 +154,9 @@ export function planCash(input: { classification: CashClassification; historyRow
     const { months } = input, n = months.length;
     const consecutive = months.every((m, i) => i === 0 || addMonths(months[i - 1], 1) === m);
     if (n < MIN_HISTORY || !consecutive) return { version: CASH_FORECAST_VERSION, status: 'UNAVAILABLE', reason: `The cash plan needs at least ${MIN_HISTORY} consecutive months of verified bank history; ${n} ${consecutive ? '' : 'non-consecutive '}month${n === 1 ? '' : 's'} available.` };
+    // Without the books' categories every record is unexplained and left out, so a plan would be zeros (or bank charges
+    // alone) that missed every month it was tested on. Say so instead.
+    if (!input.classification.booksHaveCategories) return { version: CASH_FORECAST_VERSION, status: 'UNAVAILABLE', reason: "The cash plan is built category by category and needs your books' categories; none were read from the books for this run." };
     const series = categorySeries(input.classification, input.historyRows, months);
     const actual = months.map((_, i) => { let inn = 0n, out = 0n; for (const s of series) { const v = s.values[i]; if (v > 0n) inn += v; else out += v; } return { receipts: inn, payments: out, net: inn + out }; });
 

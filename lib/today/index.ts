@@ -124,7 +124,7 @@ function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['out
     };
 }
 
-/** Next month's expected net, the same on every page: the cash plan's, or the six-month average when the history is too short for a plan. */
+/** Next month's expected net, the same on every page: the cash plan's, or the six-month average when there is no plan. */
 export function nextNet(o: ProcessingContext['outputs']): { net: string; detail: string } | null {
     const plan = o.cashPlan?.status === 'AVAILABLE' ? o.cashPlan.projection[0] : null, mean = o.forecast?.forecast;
     return plan ? { net: plan.net, detail: `${monthName(plan.period)}, from the cash plan` } : mean?.status === 'AVAILABLE' ? { net: mean.net, detail: `${monthName(mean.period)}, six-month average` } : null;
