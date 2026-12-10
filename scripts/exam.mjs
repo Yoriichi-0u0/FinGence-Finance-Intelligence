@@ -36,7 +36,7 @@ if (command === 'draw') {
     if ((set !== 'a' && set !== 'b') || (reader !== undefined && reader !== 'rules') || (limit !== undefined && !/^[1-9]\d*$/.test(limit))) { console.error(USAGE); process.exit(1); }
     if (process.env.EXAM_DIR !== undefined && !process.env.EXAM_DIR.trim()) { console.error('EXAM_DIR is empty. Leave it unset for .local/exam, or name a folder.'); process.exit(1); }
     const dir = resolve(process.env.EXAM_DIR ?? '.local/exam', set), keyFile = resolve(process.env.EXAM_ENV ?? '.env');
-    const { loadExamKeys, runExam } = await import('../exam/run.ts');
+    const { loadExamKeys, runExam, stoppedLine } = await import('../exam/run.ts');
     const { rulesReader } = await import('../lib/papers/rules-reader.ts');
     const readers = [rulesReader];
     if (reader !== 'rules') {
@@ -49,14 +49,17 @@ if (command === 'draw') {
         const { table } = await runExam(world, dir, readers, { limit: limit === undefined ? undefined : Number(limit) });
         console.log(table);
     } catch (error) {
-        // A refusal is printed as its code and reason, as given.
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(/^EXAM_[A-Z_]+: /.test(message) ? message : `The exam stopped: ${message}`);
+        // A refusal is printed as its code and reason, as given; any other error by its kind only, never its message.
+        console.error(stoppedLine(error));
         process.exitCode = 1;
     } finally {
-        // The scanner keeps a worker running, which would keep the command from ever ending.
-        await (await import('../lib/interpretation/ocr.ts')).stopOcr();
+        // The scanner keeps a worker running. Stopping it may fail (a worker that never started), and that changes nothing.
+        try { await (await import('../lib/interpretation/ocr.ts')).stopOcr(); } catch { /* nothing left to stop */ }
     }
+    // A worker the scanner dropped after an error is still running and would keep the command alive, so the command ends
+    // itself, once what it printed has gone out. Results are written synchronously and each model call awaits its own record.
+    await Promise.all([process.stdout, process.stderr].map(stream => new Promise(done => stream.write('', done))));
+    process.exit(process.exitCode ?? 0);
 } else {
     console.error(USAGE);
     process.exitCode = 1;

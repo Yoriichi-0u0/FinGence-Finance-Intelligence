@@ -1,13 +1,16 @@
 /**
  * Gives the drawn papers of a set to the readers and marks what they read against the key. Only a model is asked again: its
- * answers are saved by file fingerprint and reader revision, so a run that was stopped carries on where it stopped. The
- * scanner's view of each file is saved too, so a file is scanned once. Everything it writes stays in the set's own folder.
+ * answers are saved by file fingerprint, scanner revision and reader revision, so a run that was stopped carries on where it
+ * stopped. The scanner's view of each file is saved too, so a file is scanned once by each revision of the scanner.
+ * Everything it writes stays in the set's own folder.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { z } from 'zod';
+import { InterpreterUnavailable } from '../lib/interpretation/contracts';
 import { FIELD_NAMES, paperReadingSchema, type PaperAttempt, type PaperReader, type PaperSources, type TextLine } from '../lib/papers/contract';
 import { readSources } from '../lib/papers/sources';
 import { holds, valueOf } from '../lib/papers/values';
@@ -16,6 +19,11 @@ import { checkManifest } from './render';
 import { score, scoreScanner, scoreTable, wasNotRead, type Marked, type Scanned, type Score } from './score';
 import type { World } from './world';
 
+/**
+ * The scanner's revision. A saved scan, and a model's answer to it, are used only when this revision made them, so a change to
+ * `readSources` or the OCR beneath it scans every file again and asks the model again. Raise it with any such change.
+ */
+export const SCAN_REVISION = 'scan-1';
 /** How many tokens a run may spend on a model before it stops asking. */
 export const MAX_TOKENS = 150_000;
 /** The longest wait a rate limit may ask for that the run sits out; a longer one stops the asking. */
@@ -41,6 +49,23 @@ export type RunOptions = {
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const readJson = (path: string): unknown => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
+
+const lines = z.array(z.object({ page: z.number(), cells: z.array(z.string()) }));
+/** A saved scan as this revision writes it; a file of any other shape is scanned again rather than trusted. */
+const savedScanSchema = z.object({
+    sha256: z.string(), scanRevision: z.literal(SCAN_REVISION),
+    sources: z.object({ text: lines.nullable(), scan: lines, seconds: z.object({ text: z.number(), scan: z.number() }) }),
+});
+
+/**
+ * The one line the command prints when a run stops. A refusal (`EXAM_*`) is printed as given. Anything else is named by its
+ * kind only, and an unavailable model by its code, because a message may carry a provider's words, a path or a secret.
+ */
+export function stoppedLine(error: unknown): string {
+    if (error instanceof Error && /^EXAM_[A-Z_]+: /.test(error.message)) return error.message;
+    if (error instanceof InterpreterUnavailable) return `The exam stopped: InterpreterUnavailable ${/^[A-Z0-9_]{1,60}$/.test(error.code) ? error.code : '(its code is not a code)'}`;
+    return `The exam stopped: ${error instanceof Error ? error.name : 'something that is not an error was thrown'}`;
+}
 
 /**
  * Copies only GROQ_API_KEY and GROQ_API_KEY2 from a key file into `env`, and gives the names it copied. The file is the only
@@ -94,13 +119,13 @@ function commitOf(): string {
 }
 
 /** What is saved of an attempt: what the reader made of the paper and what it cost, never the paper's text. */
-type Saved = { paper: string; sha256: string; reader: string; revision: string; attempt: Omit<PaperAttempt, 'retryAfterSeconds'> };
+type Saved = { paper: string; sha256: string; scanRevision: string; reader: string; revision: string; attempt: Omit<PaperAttempt, 'retryAfterSeconds'> };
 const STOPPED: PaperAttempt = { reading: null, cannot: 'STOPPED', faults: [], seconds: 0, usd: null, inputTokens: null, outputTokens: null, retryAfterSeconds: null };
 
-/** A saved answer, when it is for this very file and this revision of the reader and still fits the contract. */
+/** A saved answer, when it is for this very file, this scanner and this revision of the reader, and still fits the contract. */
 function savedAnswer(path: string, sha: string, reader: PaperReader): PaperAttempt | null {
     const saved = readJson(path) as Saved | null;
-    if (!saved || saved.sha256 !== sha || saved.revision !== reader.revision || saved.reader !== reader.name || !saved.attempt) return null;
+    if (!saved || saved.sha256 !== sha || saved.scanRevision !== SCAN_REVISION || saved.revision !== reader.revision || saved.reader !== reader.name || !saved.attempt) return null;
     const a = saved.attempt;
     if (a.reading !== null && !paperReadingSchema.safeParse(a.reading).success) return null;
     if (typeof a.seconds !== 'number' || !Array.isArray(a.faults) || wasNotRead(a.cannot)) return null;
@@ -134,24 +159,24 @@ export async function runExam(world: World, dir: string, readers: PaperReader[],
         appendFileSync(join(dir, 'runs.jsonl'), `${JSON.stringify({ date: new Date().toISOString(), commit: commitOf(), promptRevision })}\n`);
     }
 
-    // Each file as the readers get it, read once and saved by its fingerprint.
+    // Each file as the readers get it, read once and saved by its fingerprint and the scanner's revision.
     const scansDir = join(dir, 'scans'), sources = new Map<string, { sha: string; sources: PaperSources }>(), scans: Scanned[] = [];
-    let failed = 0;
+    const failed: string[] = [];
     for (const file of files) {
         const bytes = readFileSync(join(dir, file.name)), sha = sha256(bytes);
         if (sha !== file.sha256) throw new Error(`EXAM_FILES_CHANGED: ${file.name}`);
-        const path = join(scansDir, `${sha}.json`), saved = readJson(path) as { sha256?: string; sources?: PaperSources } | null;
+        const path = join(scansDir, `${SCAN_REVISION}-${sha}.json`), saved = savedScanSchema.safeParse(readJson(path));
         let read: PaperSources;
-        if (saved?.sha256 === sha && saved.sources) read = saved.sources;
+        if (saved.success && saved.data.sha256 === sha) read = saved.data.sources;
         else {
-            try { read = await readSources(new Uint8Array(bytes)); } catch { failed++; continue; }
+            try { read = await readSources(new Uint8Array(bytes)); } catch { failed.push(file.paper); continue; }
             mkdirSync(scansDir, { recursive: true });
-            writeFileSync(path, JSON.stringify({ sha256: sha, sources: read }));
+            writeFileSync(path, JSON.stringify({ sha256: sha, scanRevision: SCAN_REVISION, sources: read }));
         }
         sources.set(file.paper, { sha, sources: read });
         scans.push({ paper: file.paper, scan: read.scan, seconds: read.seconds.scan });
     }
-    if (failed) say(`${failed} of ${files.length} papers could not be scanned. No reader is marked on them, and the scanner's counts leave them out.`);
+    if (failed.length) say(`${failed.length} of ${files.length} papers could not be scanned. No reader is marked on them, and the scanner's counts leave them out.`);
 
     const scores: Score[] = [];
     for (const reader of readers) {
@@ -179,7 +204,7 @@ export async function runExam(world: World, dir: string, readers: PaperReader[],
             marked.push({ paper: paper.id, ...attempt });
             if (wasNotRead(attempt.cannot)) continue;
             const { reading, cannot, faults, seconds, usd, inputTokens, outputTokens } = attempt;
-            const saved: Saved = { paper: paper.id, sha256: given.sha, reader: reader.name, revision: reader.revision!, attempt: { reading, cannot, faults, seconds, usd, inputTokens, outputTokens } };
+            const saved: Saved = { paper: paper.id, sha256: given.sha, scanRevision: SCAN_REVISION, reader: reader.name, revision: reader.revision!, attempt: { reading, cannot, faults, seconds, usd, inputTokens, outputTokens } };
             mkdirSync(answers, { recursive: true });
             writeFileSync(path, `${JSON.stringify(saved)}\n`);
         }
@@ -194,7 +219,7 @@ export async function runExam(world: World, dir: string, readers: PaperReader[],
     writeFileSync(join(results, `${name}.md`), table);
     writeFileSync(join(results, `${name}.json`), `${JSON.stringify({
         set: world.set, at, commit: commitOf(), readers: readers.map(r => ({ name: r.name, revision: r.revision })),
-        scanFailed: failed, staleStaging: stale.length, scores, scanner,
+        scanFailed: failed.length, scanFailedPapers: failed, staleStaging: stale.length, scores, scanner,
     }, null, 2)}\n`);
     say(`Results: ${join(results, name)}.md and .json`);
     return { scores, table };
