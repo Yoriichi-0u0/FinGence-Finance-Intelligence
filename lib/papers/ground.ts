@@ -33,31 +33,40 @@ function fieldValue(name: FieldName, quote: string, page: TextLine[]): { value: 
     return holds(page, name, value) ? { value } : { fault: `NOT_ON_PAGE:${name}` };
 }
 
-type Word = { key: string; text: string };
+type Word = { key: string; text: string; row: number };
+// A figure with exactly two decimals, kept whole. It errs towards money: a row that might print an amount ends a wrap.
+const MONEY_FIGURE = /(?<![\d.,])\d+(?:,\d{3})*\.\d{2}(?![\d.])/;
 /**
- * Whether a line's description is a run of whole words on its page, read across cells and lines. The run may step over its
- * own amount once, with a currency word before it, as a description that wraps past its amount onto the next line does
- * ("HDMI cable, 2 metres, 4 | 79.60" over "units"). Any other amount in the way ends the run, so two lines never join into one.
+ * Whether a line's description is a run of whole words on its page, read across cells and lines. A description that wraps
+ * past its amount onto the next row ("HDMI cable, 2 metres, 4 | 79.60" over "units") may step over that amount once, with a
+ * currency word before it, but only where the amount ends its row; the rest of the description then starts the next row and
+ * stays on rows that print no money figure. So a row with an amount of its own is never joined on as a wrap of the one above.
  */
 function describedOnPage(page: TextLine[], description: string, cents: string): boolean {
     const target = fold(description);
     if (!target) return false;
-    const words: Word[] = page.flatMap(l => l.cells.flatMap(c => c.split(/\s+/))).map(text => ({ key: fold(text), text })).filter(w => w.key);
-    const amountAt = (i: number): number => {
+    const words: Word[] = page.flatMap((l, row) => l.cells.flatMap(c => c.split(/\s+/)).map(text => ({ key: fold(text), text, row })).filter(w => w.key));
+    // A row prints money when it holds a figure, or a word that reads as one, so the amount's own row always does.
+    const money = page.map((l, row) => MONEY_FIGURE.test(l.cells.join(' ')) || words.some(w => w.row === row && valueOf('total', w.text) !== null));
+    // How many words from i are this line's own amount, with its currency word before it; 0 when they are not.
+    const ownAmountAt = (i: number): number => {
         const currency = valueOf('currency', words[i]?.text ?? '') !== null ? 1 : 0;
         return valueOf('total', words[i + currency]?.text ?? '') === cents ? currency + 1 : 0;
     };
     return words.some((_, from) => {
-        let joined = '', skipped = false;
+        let joined = '', wrapped = false;
         for (let to = from; to < words.length;) {
+            // After the skip no word may sit on a row that prints money. The amount's own row does, so the amount must end its
+            // row, and the rest of the description starts the next row and stays on rows without an amount.
+            if (wrapped && money[words[to].row]) return false;
             if (target.startsWith(joined + words[to].key)) {
                 joined += words[to++].key;
                 if (joined === target) return true;
                 continue;
             }
-            const skip = joined && !skipped ? amountAt(to) : 0;
+            const skip = joined && !wrapped ? ownAmountAt(to) : 0;
             if (!skip) return false;
-            skipped = true;
+            wrapped = true;
             to += skip;
         }
         return false;

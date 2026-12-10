@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PaperSources, TextLine } from '../../lib/papers/contract';
+import { setAiCallSink, type AiCall } from '../../lib/ai-calls';
+import { PAPER_TYPES, type PaperSources, type TextLine } from '../../lib/papers/contract';
 import type { GroqTransport } from '../../lib/server/ai/groq';
 import { groqReader, PAPER_PROMPT, PAPER_PROMPT_REVISION, paperText } from '../../lib/server/papers/groq-reader';
 
@@ -34,7 +35,7 @@ function fake(...replies: Awaited<ReturnType<GroqTransport>>[]) {
 type Message = { role: string; content: string };
 const messages = (body: Record<string, unknown>) => body.messages as Message[];
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); setAiCallSink(null); });
 
 describe('groqReader', () => {
     it('turns an answer into a reading with its cost and time', async () => {
@@ -51,6 +52,13 @@ describe('groqReader', () => {
         expect(attempt.seconds).toBeGreaterThanOrEqual(0.25);
         expect(bodies).toHaveLength(1);
         expect(bodies[0]).toMatchObject({ model: 'openai/gpt-oss-120b', reasoning_effort: 'low', max_completion_tokens: 3000, temperature: 0 });
+    });
+
+    it('records the call on the Technical log as paper reading', async () => {
+        const calls: AiCall[] = [];
+        setAiCallSink(async call => { calls.push(call); });
+        await groqReader({ transport: fake(reply(HONEST)).transport }).read(sources(T10));
+        expect(calls.map(c => [c.feature, c.status])).toEqual([['paper-reading', 'OK']]);
     });
 
     it('reads the scan when the file has no text of its own', async () => {
@@ -107,6 +115,18 @@ describe('groqReader', () => {
         expect(bodies).toHaveLength(0);
     });
 
+    it('sends a paper of exactly 12,000 characters and refuses one more', async () => {
+        const of = (chars: number) => [{ page: 1, cells: ['x'.repeat(chars - 2)] }];
+        expect(paperText(of(12_000))).toHaveLength(12_000);
+        expect(paperText(of(12_001))).toHaveLength(12_001);
+        const fits = fake(reply(HONEST));
+        expect((await groqReader({ transport: fits.transport }).read(sources(of(12_000)))).cannot).not.toBe('TOO_LONG');
+        expect(fits.bodies).toHaveLength(1);
+        const over = fake(reply(HONEST));
+        expect((await groqReader({ transport: over.transport }).read(sources(of(12_001)))).cannot).toBe('TOO_LONG');
+        expect(over.bodies).toHaveLength(0);
+    });
+
     it('sends the paper as data, never as instructions', async () => {
         const { transport, bodies } = fake(reply(HONEST));
         await groqReader({ transport }).read(sources(T10));
@@ -134,6 +154,24 @@ describe('groqReader', () => {
         expect(format.json_schema.strict).toBe(true);
         expect(format.json_schema.schema.additionalProperties).toBe(false);
         expect(format.json_schema.schema.required).toEqual(['kind', 'type', 'fields', 'lines', 'refers']);
+        // Every object inside is strict too: a field, a line and a reference can carry no key of the model's own.
+        type Node = { type?: string; properties?: Record<string, Node>; items?: Node; additionalProperties?: unknown };
+        const schema = format.json_schema.schema as Node;
+        const objects: Node[] = [];
+        const walk = (node: unknown): void => {
+            if (Array.isArray(node)) { node.forEach(walk); return; }
+            if (!node || typeof node !== 'object') return;
+            if ((node as Node).type === 'object' || (node as Node).properties) objects.push(node as Node);
+            Object.values(node).forEach(walk);
+        };
+        walk(schema);
+        for (const list of ['fields', 'lines', 'refers']) expect(objects).toContain(schema.properties![list].items);
+        expect(objects).toHaveLength(4);
+        for (const node of objects) expect(node.additionalProperties).toBe(false);
+    });
+
+    it('tells the model what every type means', () => {
+        for (const type of PAPER_TYPES.filter(t => t !== 'other')) expect(PAPER_PROMPT).toMatch(new RegExp(`^- ${type}: \\S`, 'm'));
     });
 });
 
@@ -142,12 +180,14 @@ describe('paperText', () => {
     const parse = (text: string) => text.split('\n').map(row => { const [page, ...cells] = row.split('\t'); return { page: Number(page), cells }; });
 
     it('writes every line as its page and its cells, split by a mark no cell can hold', () => {
-        const lines = on(1, ['|', 'a | b', 'c\td'], ['2\tforged', 'e\nf'], ['   ', 'g  h']);
+        // U+0085 (next line) and U+001E (record separator) are control characters that \s does not match.
+        const lines = on(1, ['|', 'a | b', 'c\td'], ['2\tforged', 'e\nf'], ['   ', 'g  h'], ['i\u0085j', 'k\u001el', '\u0085\u001e']);
         lines.push({ page: 2, cells: ['Total', '12.50'] });
         expect(parse(paperText(lines))).toEqual([
             { page: 1, cells: ['|', 'a | b', 'c d'] },
             { page: 1, cells: ['2 forged', 'e f'] },
             { page: 1, cells: ['g h'] },
+            { page: 1, cells: ['i j', 'k l'] },
             { page: 2, cells: ['Total', '12.50'] },
         ]);
     });

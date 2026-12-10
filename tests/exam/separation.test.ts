@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Layout } from '../../exam/draw';
 import { LAYOUTS_A } from '../../exam/layouts-a';
 import { LAYOUTS_B } from '../../exam/layouts-b';
+import { PAPER_TYPES } from '../../lib/papers/contract';
 import { fold } from '../../lib/papers/values';
 
 /** The exam holds the answers, so the application must never be able to load it. */
@@ -39,12 +40,15 @@ const withHalves = (text: string) => [text, ...text.includes('/') ? text.split('
 /** The words of a source in lower case: split at anything but a letter or digit, and where camelCase starts a word. */
 const wordsOf = (text: string) => text.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
+/** The contract's type names as words ("project-plan" is "project plan"), folded: every reader is told them by the answer shape. */
+const TYPE_NAMES = PAPER_TYPES.map(type => fold(type.replace(/-/g, ' ')));
 /**
- * The labels and titles of two or more words that only set B prints, folded: not printed by set A, and not one half of a
- * set A text that prints two languages. A set B text in two languages counts whole and by its halves.
+ * The labels and titles of two or more words that only set B prints, folded: not printed by set A, not one half of a set A
+ * text that prints two languages, and not exactly a type name of the contract. A set B text in two languages counts whole
+ * and by its halves.
  */
 function onlyInB(layouts: Record<string, Printing>): string[] {
-    const a = new Set(printed(layouts, 'a-').flatMap(withHalves).map(text => fold(words(text))));
+    const a = new Set([...printed(layouts, 'a-').flatMap(withHalves).map(text => fold(words(text))), ...TYPE_NAMES]);
     const b = printed(layouts, 'b-').flatMap(withHalves).map(words).filter(text => wordsOf(text).length >= 2);
     return [...new Set(b.map(fold).filter(key => key && !a.has(key)))];
 }
@@ -64,15 +68,19 @@ describe('the readers were not taught set B', () => {
             'a-made-up': { labels: { number: 'Invoice No', date: 'Tarikh / Date' }, titles: { receipt: 'Cash Slip' } },
             'b-made-up': {
                 labels: { number: 'Invoice No.', date: 'Date', total: 'Grand Sum Payable', tax: 'Levy {rate}%', dueDate: 'Pay Before' },
-                typeLabels: { quotation: { total: 'Offer Sum' } }, titles: { receipt: 'CASH SLIP', 'supplier-invoice': 'Bill Sheet', budget: 'Plan' },
+                typeLabels: { quotation: { total: 'Offer Sum' } },
+                // A title that is exactly a type name is known; one that only holds a type name is not.
+                titles: { receipt: 'CASH SLIP', 'supplier-invoice': 'Bill Sheet', budget: 'Plan', 'purchase-order': 'PURCHASE ORDER', 'credit-note': 'Credit Note Advice' },
             },
         };
         const labels = onlyInB(layouts);
-        expect(labels.length).toBe(4);
+        expect(labels.length).toBe(5);
         expect(taught("const TOTAL = ['Grand sum payable'];", labels)).toBe(1);
         expect(taught('const grandSumPayable = 1; // GRANDSUM payable, Offer-Sum', labels)).toBe(2);
         expect(taught("const TITLE = 'BillSheet', AFTER = 'pay before';", labels)).toBe(2);
         expect(taught("const TOTAL = ['Invoice No.', 'Date', 'Cash slip', 'Pay Beforehand', 'grandsumpayables'];", labels)).toBe(0);
+        expect(taught("const TYPES = ['purchase-order', 'credit-note']; // a Purchase Order", labels)).toBe(0);
+        expect(taught("const TITLE = 'Credit note advice';", labels)).toBe(1);
     });
     it('finds none in the readers', () => {
         const labels = onlyInB({ ...LAYOUTS_A, ...LAYOUTS_B });

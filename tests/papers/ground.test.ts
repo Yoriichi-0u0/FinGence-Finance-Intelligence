@@ -120,6 +120,20 @@ describe('ground', () => {
         expect(ground(answer({ lines: [{ page: 1, description: 'Office cleaning, three visits a week', amount: '1,200.00', account: null }] }), twice).faults).toEqual(['LINE_NOT_ON_PAGE:1']);
     });
 
+    const lineFaults = (page: TextLine[], description: string, amount: string) => ground(answer({ lines: [{ page: 1, description, amount, account: null }] }), page).faults;
+
+    it('never joins a line to the next printed line, which has an amount of its own', () => {
+        expect(lineFaults(on(1, ['Widget A', '10.00'], ['Gadget B', '20.00']), 'Widget A Gadget B', '10.00')).toEqual(['LINE_NOT_ON_PAGE:1']);
+        expect(lineFaults(on(1, ['Coffee', '4.50'], ['Tea', '3.20']), 'Coffee Tea', '4.50')).toEqual(['LINE_NOT_ON_PAGE:1']);
+        // Each line alone stays.
+        expect(lineFaults(on(1, ['Widget A', '10.00'], ['Gadget B', '20.00']), 'Gadget B', '20.00')).toEqual([]);
+    });
+
+    it('steps over an amount only where it ends its row', () => {
+        expect(lineFaults(on(1, ['Widget A', '10.00', 'Gadget']), 'Widget A Gadget', '10.00')).toEqual(['LINE_NOT_ON_PAGE:1']);
+        expect(lineFaults(on(1, ['Widget A', '10.00'], ['Gadget']), 'Widget A Gadget', '10.00')).toEqual([]);
+    });
+
     it('accepts a quote that spans two cells', () => {
         // The till roll puts every word of the name in a cell of its own, and the currency word apart from its figure.
         const r = ground(answer({ fields: [f('issuer', 'Kedai Komputer Cip Belalang'), f('total', 'RM 274.20')] }), G17);

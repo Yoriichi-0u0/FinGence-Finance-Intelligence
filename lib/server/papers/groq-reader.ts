@@ -19,11 +19,12 @@ const MAX_COMPLETION_TOKENS = 3_000;
 // this late is the model being too slow on this paper, which is the reader's, not the provider's.
 const TIMED_OUT_AFTER_MS = 44_000;
 
-const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
+// Every control character (U+0085 and the C0 separators included, which \s misses) and every run of whitespace is one space.
+const tidy = (text: string) => text.replace(/[\p{Cc}\s]+/gu, ' ').trim();
 /**
  * The paper as the model reads it: one row a line, its page number first, then its cells, split by tabs. Every cell has its
- * spaces, tabs and line breaks made single spaces first, so no printed text, the "|" a scanner reads off a ruled line
- * included, can start a cell, a row or a page.
+ * spaces, tabs, line breaks and other control characters made single spaces first, so no printed text, the "|" a scanner
+ * reads off a ruled line included, can start a cell, a row or a page.
  */
 export function paperText(lines: TextLine[]): string {
     return lines.map(l => ({ page: l.page, cells: l.cells.map(tidy).filter(Boolean) })).filter(l => l.cells.length)
@@ -72,12 +73,12 @@ Types:
 - contract: an agreement between parties for work, services, rent or supply over time.
 - grant-letter: a letter that awards or promises a grant of funds.
 - budget: planned income and spending for a period or a purpose.
+- project-plan: the stages, dates, people and costs planned for one piece of work.
 - procedure: the steps to follow for a task.
 - circular: a notice sent to staff or members about a change or a rule.
 - policy: a rule the organisation sets for itself.
 - financial-statement: accounts of a period, such as an income statement or a balance sheet.
 - supplier-statement: a supplier's summary of the invoices, payments and balance on a customer's account.
-A type the answer allows that is not described here means what its name says.
 
 Kinds: MONEY_MOVED (money already paid or received), SOMEONE_OWES (money one party owes another), PROMISE (a commitment
 about the future), PLAN (a plan or budget), RULE (a rule or instruction), REPORT (a summary of a period).
