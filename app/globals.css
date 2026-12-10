@@ -500,6 +500,64 @@ details[open] > summary .disclosure-chevron {
   }
 }
 
+/*
+ * Moving between places (components/app-shell.tsx, the links in components/places.tsx): the page slides a short way the
+ * way the places are laid out, further along goes left, back goes right, with a fade. The bar, the phone tabs and Fin
+ * stay still above it. Clicks pass through while it runs, and with "reduce motion" the page simply swaps.
+ */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header),
+::view-transition-group(phone-tabs),
+::view-transition-group(fin-panel) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(phone-tabs),
+::view-transition-old(fin-panel) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(phone-tabs),
+::view-transition-new(fin-panel) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(.nav-forward) {
+    --slide-offset: -60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-forward) {
+    --slide-offset: 60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+  ::view-transition-old(.nav-back) {
+    --slide-offset: 60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-back) {
+    --slide-offset: -60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+}
+@keyframes vt-slide {
+  from { translate: var(--slide-offset); }
+  to { translate: 0; }
+}
+@keyframes vt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
 /* Waiting (components/waiting.tsx): a shimmer sweeps the outline of what is coming, the assistant's halo breathes and
    the typing dots take turns. All of it stops for reduced motion. */
 .skeleton {

@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Moving between places slides the page:** going further along Today, Documents, Books, Outlook and Reports (or the tabs inside them) slides the page left, going back slides it right, while the bar, the phone tabs and Fin stay still. The browser back button just swaps the page, and with "reduce motion" nothing slides (#183).
 - **The account menu and Fin are the browser's own popover and dialog:** Esc, a tap elsewhere and the phone's back gesture close them, and on a phone the page behind Fin is out of reach (#181).
 - **Forms say what is wrong after you use them:** on sign-in, joining and changing your password, nothing is red when the page opens. A field says what is wrong, in words above it, once you have left it or tried to send, and the words go as soon as it is right. Sending with a problem lists every problem at the top and puts the cursor in the first one. The password rule is now a hint above its field (#184).
 - **Less motion keeps what shows a change:** with "reduce motion" on, nothing slides or scrolls smoothly, but colour and fade changes still show; dark devices no longer flash white while a page loads (#180).
