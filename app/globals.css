@@ -348,6 +348,13 @@ code {
 }
 }
 
+/* A field a person got wrong (components/workspace/form-checks.tsx): the browser's :user-invalid
+   and the check's aria-invalid, kept in step. Outside the layers, so it beats the field's border utility. */
+input:user-invalid,
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
 .panel-shadow {
   box-shadow: var(--shadow-panel);
 }
@@ -410,6 +417,54 @@ details[open] > summary .disclosure-chevron {
   transform: rotate(90deg);
 }
 
+/* Popovers (the account menu) come and go in the top layer: a short fade and a small drop, entirely in CSS. */
+[popover] {
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 0.12s ease-out, translate 0.12s ease-out, overlay 0.12s ease-out allow-discrete, display 0.12s ease-out allow-discrete;
+}
+[popover]:popover-open {
+  opacity: 1;
+  translate: none;
+}
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [popover],
+  [popover]:popover-open {
+    translate: none;
+  }
+}
+/* The account menu hangs under its button, at the right end of the top bar. Where anchor positioning is missing, the
+   same place is worked out from the bar's height and padding. */
+.account-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(env(safe-area-inset-top) + 3.875rem + 0.5rem);
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .account-pop { right: max(1.5rem, env(safe-area-inset-right)); }
+}
+@media (min-width: 1024px) {
+  .account-pop { top: calc(env(safe-area-inset-top) + 4.5rem + 0.5rem); }
+}
+@media (min-width: 1280px) {
+  .account-pop { right: max(2.5rem, calc((100vw - 1480px) / 2 + 2.5rem)); }
+}
+@supports (position-anchor: --account) {
+  .account-pop {
+    position-anchor: --account;
+    top: calc(anchor(bottom) + 0.5rem);
+    right: anchor(right);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -452,6 +507,64 @@ details[open] > summary .disclosure-chevron {
   .rise-in,
   .weave-in,
   .hang-in {
+    animation: none;
+  }
+}
+
+/*
+ * Moving between places (components/app-shell.tsx, the links in components/places.tsx): the page slides a short way the
+ * way the places are laid out, further along goes left, back goes right, with a fade. The bar, the phone tabs and Fin
+ * stay still above it. Clicks pass through while it runs, and with "reduce motion" the page simply swaps.
+ */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header),
+::view-transition-group(phone-tabs),
+::view-transition-group(fin-panel) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(phone-tabs),
+::view-transition-old(fin-panel) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(phone-tabs),
+::view-transition-new(fin-panel) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(.nav-forward) {
+    --slide-offset: -60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-forward) {
+    --slide-offset: 60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+  ::view-transition-old(.nav-back) {
+    --slide-offset: 60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-back) {
+    --slide-offset: -60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+}
+@keyframes vt-slide {
+  from { translate: var(--slide-offset); }
+  to { translate: 0; }
+}
+@keyframes vt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation: none;
   }
 }
@@ -509,6 +622,10 @@ details[open] > summary .disclosure-chevron {
 @media print {
   .panel-shadow {
     box-shadow: none;
+  }
+  /* Fin stays off paper even while open: its `open:flex` is more specific than `print:hidden`. */
+  dialog[data-fin] {
+    display: none;
   }
 }
 

@@ -39,8 +39,10 @@ describe('motion', () => {
     it('stops every animation that moves or wipes, for people who ask for less motion', () => {
         const moving = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?)\n\}/g)].filter(m => /transform|translate|clip-path/.test(m[2])).map(m => m[1]);
         expect(moving.length).toBeGreaterThan(3);
+        // An animation set only inside `@media (prefers-reduced-motion: no-preference)` never runs for them, so it needs no stop.
+        const unconditional = blocks(/prefers-reduced-motion:\s*no-preference/).reduce((all, block) => all.replace(block, ''), css);
         for (const name of moving) {
-            const users = [...css.matchAll(new RegExp(`([^{}]+)\\{[^}]*animation:[^;]*\\b${name}\\b`, 'g'))].map(m => m[1].trim().split(/\s*,\s*/).pop()!);
+            const users = [...unconditional.matchAll(new RegExp(`([^{}]+)\\{[^}]*animation:[^;]*\\b${name}\\b`, 'g'))].map(m => m[1].trim().split(/\s*,\s*/).pop()!);
             // Fin's parts all sit inside .fin-mascot (components/fin/mascot.tsx), which one rule stops as a whole.
             for (const selector of users) expect(selector.startsWith('.fin-') ? /\.fin-mascot \*\s*\{\s*animation:\s*none/.test(reduce) : reduce.includes(selector.replace(/\s+/g, ' ')), `${name} on ${selector}`).toBe(true);
         }
