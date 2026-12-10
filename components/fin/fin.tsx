@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
@@ -361,15 +361,26 @@ export function FinButton() {
     </button>;
 }
 
-/** Fin beside the page. The shell gives it a column of its own where there is room. */
+/**
+ * Fin beside the page, in the browser's own dialog. The shell gives it a column of its own where there is room. Where it
+ * covers the page (below 1024 px) it is a modal dialog, so the page behind is out of reach, Esc and the phone's back
+ * gesture close it, and scrolling stays inside it; elsewhere it is an ordinary dialog next to the page.
+ */
 export function FinPanel() {
-    const fin = useFin(), { open } = useFinOpen(), face = useFace(), wasOpen = useRef(false);
-    const [settings, setSettings] = useState(false);
+    const fin = useFin(), { open, covers } = useFinOpen(), face = useFace(), wasOpen = useRef(false);
+    const [settings, setSettings] = useState(false), dialog = useRef<HTMLDialogElement>(null);
     useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus({ preventScroll: true }); wasOpen.current = open; }, [open]);
+    // Open it the right way for the width, and again the other way when the window crosses 1024 px.
+    useLayoutEffect(() => {
+        const d = dialog.current;
+        if (!d || !open || (d.open && d.matches(':modal') === covers)) return;
+        if (d.open) d.close();
+        if (covers) d.showModal(); else d.show();
+    }, [open, covers]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
-    return <section id="fin" data-fin="" role="dialog" aria-modal="false" aria-label={`${fin.name}, your FinGence AI assistant`}
-        className="fixed inset-0 z-50 flex flex-col bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
+    return <dialog ref={dialog} id="fin" data-fin="" aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { if (settings) { e.preventDefault(); setSettings(false); } else fin.setOpen(false); }}
+        className="fixed inset-0 z-50 m-0 h-auto max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain border-0 p-0 text-[var(--ink)] open:flex backdrop:bg-transparent bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
         <header className="flex items-center gap-3 px-4 pb-2 pt-3">
             <Avatar size={42} mood={face} />
             <div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold leading-tight">{fin.name}</h2><p className="truncate text-xs text-[var(--muted)]">Your AI assistant</p></div>
@@ -382,7 +393,7 @@ export function FinPanel() {
         </header>
         {settings ? <AssistantSettingsPanel onDone={() => setSettings(false)} className="min-h-0 flex-1 overflow-y-auto px-4 py-4" />
             : <><MoodLine className="mx-4 rounded-xl px-3.5 py-2.5" onNavigate={() => stepAside(fin)} /><FinConversation compact /></>}
-    </section>;
+    </dialog>;
 }
 
 /** The full-page conversation on /chatbot. */
@@ -436,7 +447,8 @@ function AssistantSettingsPanel({ onDone, className = '' }: { onDone: () => void
         if (problem) setError(problem); else if (close) onDone();
     };
     const p = fin.prefs;
-    return <div className={className} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }}>
+    // Esc goes back to the conversation. Cancelling the key also stops a modal Fin (a phone) from taking it as its own close.
+    return <div className={className} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onDone(); } }}>
         <form onSubmit={e => { e.preventDefault(); void apply({ name: draft }); }}>
             <label htmlFor="assistant-name" className="text-sm font-semibold">Your assistant&apos;s name</label>
             <div className="mt-2 flex flex-wrap items-center gap-2">

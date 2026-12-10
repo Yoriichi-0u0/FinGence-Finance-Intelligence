@@ -40,24 +40,21 @@ export function AccountPanel({ about, administration, management }: Props) {
 /** The last button in the top bar: the person's initials, or a settings button where nobody signs in. */
 export function AccountMenu(props: Props) {
     const { session, viewRole } = useWorkspace();
-    const pathname = usePathname(), [open, setOpen] = useState(false), [openedOn, setOpenedOn] = useState(pathname);
-    const root = useRef<HTMLDivElement>(null), id = useId();
-    // Moving to another page closes the menu, and so does choosing the page one is already on (below).
-    if (openedOn !== pathname) { setOpenedOn(pathname); setOpen(false); }
-    useEffect(() => {
-        if (!open) return;
-        const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-        const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); root.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus(); } };
-        document.addEventListener('pointerdown', away); document.addEventListener('keydown', escape);
-        return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); };
-    }, [open]);
+    const pathname = usePathname(), [open, setOpen] = useState(false);
+    const menu = useRef<HTMLDivElement>(null), id = useId();
+    // The menu is the browser's own popover: Esc, a tap elsewhere and focus going back to the button are the browser's.
+    // Moving to another page closes it, and so does choosing the page one is already on (below).
+    const close = () => { if (menu.current?.matches(':popover-open')) menu.current.hidePopover(); };
+    useEffect(close, [pathname]);
     if (!session && !props.about) return null;
     const role = !session ? '' : viewRole && viewRole !== session.role ? `Viewing as ${ROLE_LABEL[viewRole]}` : `${ROLE_LABEL[session.role]} · ${session.organization.name}`;
-    return <div ref={root} className="relative shrink-0">
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)} title={session ? `${session.email} · ${role}` : 'Settings'} className="grid size-11 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]">
+    return <div className="relative shrink-0">
+        <button type="button" aria-expanded={open} aria-controls={id} popoverTarget={id} style={{ anchorName: '--account' } as React.CSSProperties} title={session ? `${session.email} · ${role}` : 'Settings'} className="grid size-11 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]">
             {session ? <><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[var(--surface-sunken)] text-[13px] font-semibold text-[var(--brand-ink)]">{initials(session.email)}</span><span className="sr-only">Account menu, {session.email}, {role}</span></>
                 : <><SlidersHorizontal aria-hidden="true" size={19} /><span className="sr-only">Settings</span></>}
         </button>
-        {open ? <div id={id} role="region" aria-label={session ? 'Account' : 'Settings'} onClick={e => { if ((e.target as Element).closest('a')) setOpen(false); }} className="rise-in absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-raise)] lg:max-h-[calc(100dvh-6rem)]"><AccountPanel {...props} /></div> : null}
+        <div ref={menu} id={id} popover="auto" role="region" aria-label={session ? 'Account' : 'Settings'} onToggle={e => setOpen((e as unknown as ToggleEvent).newState === 'open')}
+            onClick={e => { if ((e.target as Element).closest('a')) close(); }}
+            className="account-pop max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[var(--shadow-raise)] lg:max-h-[calc(100dvh-6rem)]">{open ? <AccountPanel {...props} /> : null}</div>
     </div>;
 }

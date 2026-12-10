@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **The account menu and Fin are the browser's own popover and dialog:** Esc, a tap elsewhere and the phone's back gesture close them, and on a phone the page behind Fin is out of reach (#181).
 - **Forms say what is wrong after you use them:** on sign-in, joining and changing your password, nothing is red when the page opens. A field says what is wrong, in words above it, once you have left it or tried to send, and the words go as soon as it is right. Sending with a problem lists every problem at the top and puts the cursor in the first one. The password rule is now a hint above its field (#184).
 - **Less motion keeps what shows a change:** with "reduce motion" on, nothing slides or scrolls smoothly, but colour and fade changes still show; dark devices no longer flash white while a page loads (#180).
 - **Five places instead of fourteen menu pages:** Today, Documents (was Data), Books, Outlook and Reports, in a bar at the top or along the bottom of a phone. Reconciliation and Transactions are in Books; Forecasting, Analytics and Anomalies in Outlook; History in Reports; and Team, Operations, the Technical log and the Testing checklist in the account menu. The bar names the company and period you are looking at, and Fin opens beside the page instead of over it on a wide screen. Every old link still works, and no figure changed (#177).
