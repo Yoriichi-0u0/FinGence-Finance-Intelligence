@@ -178,7 +178,7 @@ export function LineChart({
               return (
                 <g key={item.label}>
                   <circle cx={tooltipX + 14} cy={33 + index * 17} r="3.5" fill={item.color} />
-                  <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="#e8ebf8">
+                  <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="var(--rail-ink)">
                     {item.label}: {formatValue(value)}
                   </text>
                 </g>
