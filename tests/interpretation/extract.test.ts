@@ -7,9 +7,11 @@ import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { extractDocument } from '../../lib/interpretation/extract';
 import { stopOcr } from '../../lib/interpretation/ocr';
 import { wordsToTable, type Word } from '../../lib/interpretation/positioned';
+import { needsYou } from '../../lib/demo/attention';
+import { weave } from '../../lib/woven/stitches';
 import { CORRECT, wire } from './proposals';
 
-const DIR = 'public/demo/unfamiliar', BANK_PDF = 'bank-statement-march-2026.pdf', LEDGER_PDF = 'general-ledger-cash-march-2026.pdf', LEDGER_SCAN = 'general-ledger-cash-march-2026-scan.jpg';
+const DIR = 'public/demo/unfamiliar', BANK_PDF = 'bank-statement-march-2026.pdf', LEDGER_PDF = 'general-ledger-cash-march-2026.pdf', LEDGER_SCAN = 'general-ledger-cash-march-2026-scan.jpg', BANK_SCAN = 'bank-statement-march-2026-scan.pdf';
 const BANK = 'demo-bank-statement-2026-03.csv', LEDGER = 'demo-general-ledger-2026-03.csv', HISTORY = 'demo-bank-history-2025-04-to-2026-03.csv';
 const input = (name: string, bytes: Uint8Array): DocumentInput => ({ name, bytes, provenance: 'USER_SUPPLIED' });
 const file = (dir: string, name: string) => input(name, new Uint8Array(readFileSync(join(dir, name))));
@@ -101,6 +103,26 @@ describe('OCR of a scanned ledger', () => {
         const matched = (x: ProcessingContext) => x.outputs.reconciliation!.counts.MATCH_EXACT + x.outputs.reconciliation!.counts.MATCH_DATE_SHIFT;
         expect(matched(c)).toBeLessThan(matched(baseline));
         expect(c.outputs.reconciliation!.results.length - matched(c)).toBeGreaterThan(9);
+    }, 180000);
+    // Documents › Scanned (OCR): the bank statement's OCR read the planted transposition's reference UBBVNKHA9U9W as
+    // UBBVNKHA9UOW (its second pass read UBBVNKHA9U9W), so the 239.54 bank payment and the 235.94 ledger entry were
+    // never paired: a payment "not in your books" was prepared and the ledger entry flagged, 60 records instead of 59.
+    it('the Scanned (OCR) sample pairs the planted transposition as the text PDFs do, and says which reading it chose', async () => {
+        const outcome = (c: ProcessingContext) => ({
+            entries: c.outputs.resolution!.entries.map(e => [e.date, e.category, e.description, e.cashEffect]),
+            unexplained: c.outputs.resolution!.totals.unexplained, attention: c.outputs.resolution!.attention.length,
+            needsYou: needsYou(c).length, records: weave(c)!.stitches.length,
+        });
+        const pdf = await processDocuments([file(DIR, BANK_PDF), file(DIR, LEDGER_PDF), file('public/demo', HISTORY)], undefined, undefined, { interpreter: recorded });
+        const scan = await processDocuments([file(DIR, BANK_SCAN), file(DIR, LEDGER_SCAN), file('public/demo', HISTORY)], undefined, undefined, { interpreter: recorded });
+        expect(scan.documents.slice(0, 2).map(d => [d.decision, d.source?.kind])).toEqual([['AUTO_ACCEPTED', 'OCR'], ['AUTO_ACCEPTED', 'OCR']]);
+        expect(outcome(scan)).toEqual(outcome(pdf));
+        expect(outcome(scan)).toMatchObject({ unexplained: '0.00', attention: 0, needsYou: 1, records: 59 });
+        expect(scan.outputs.resolution!.entries.find(e => e.category === 'LEDGER_AMOUNT_ERROR' && e.date === '2026-03-03')).toMatchObject({ description: 'Correct GL-DEMO-0004 to the bank amount (MYR 239.54)', cashEffect: '-3.60' });
+        // The choice is never silent: it is one of the run's checks.
+        expect(scan.stages.find(s => s.id === 'RECONCILE')!.checks.find(k => k.id === 'ocr-references')).toMatchObject({
+            passed: true, detail: expect.stringContaining('BANK-DEMO-0005: "UBBVNKHA9U9W" not "UBBVNKHA9UOW", as GL-DEMO-0004 in the ledger reads it'),
+        });
     }, 180000);
     it('a PDF with no readable text is quarantined with its reason', async () => {
         const doc = await PDFDocument.create(); doc.addPage([200, 200]);

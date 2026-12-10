@@ -59,6 +59,7 @@ the new version and its date.
   with counts on the navigation and fewer status chips for Finance users (#123, #124, #125).
 
 ### Fixed
+- **Scanned documents pair a payment again when OCR misreads one character of its reference:** where the two OCR passes read a reference differently and the other document shows exactly one of those readings, that reading is used for matching and named in the run's checks. Amounts and dates are never changed this way. The Scanned (OCR) sample once more pairs and corrects the 239.54 against 235.94 payment, so it shows 59 payments and receipts and one open item, not 60 and three.
 - A payment (or receipt) the bank statement shows twice under the same reference, while the books record it once, is now reported as a duplicate payment with a prepared entry "to be recovered", instead of making that month's reconciliation stop on its own checks (#159).
 - Testing checklist task 1 now asks testers to sign in with the account they were given, not an invitation code (#156).
 - Testing checklist: answers still being saved when a tester closes or reloads the tab are no longer lost (#155).
