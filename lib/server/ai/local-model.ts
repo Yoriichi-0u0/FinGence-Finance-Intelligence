@@ -8,7 +8,8 @@ import type { StructuredRequest } from './groq';
  * A model FinGence hosts itself (for example Qwen4 on a GPU box) behind an OpenAI-compatible chat completions API, for
  * layout interpretation only. FINGENCE_INGESTION_PROVIDER chooses it:
  * - unset or "groq": Groq, as before.
- * - "local": FINGENCE_INGESTION_LOCAL_URL (http, loopback only) and FINGENCE_INGESTION_LOCAL_MODEL; refused on Vercel.
+ * - "local": FINGENCE_INGESTION_LOCAL_URL (http, loopback only), FINGENCE_INGESTION_LOCAL_MODEL and, when the server asks
+ *   for one, FINGENCE_INGESTION_LOCAL_KEY (sent as a bearer token); refused on Vercel.
  * - "remote": FINGENCE_INGESTION_REMOTE_URL (https, e.g. a Tailscale Funnel address), FINGENCE_INGESTION_REMOTE_MODEL,
  *   FINGENCE_INGESTION_REMOTE_KEY (sent as a bearer token, never logged) and FINGENCE_INGESTION_REMOTE_AUTHORIZED=1.
  * Any other value, or a mode whose settings are incomplete or unsafe, fails closed with NOT_CONFIGURED.
@@ -39,7 +40,8 @@ export function localModelConfig(): SelfHostedConfig | null {
     if (provider === 'local') {
         const model = process.env.FINGENCE_INGESTION_LOCAL_MODEL?.trim() ?? '';
         if (process.env.VERCEL || !MODEL.test(model)) fail();
-        return { provider: 'LOCAL', baseUrl: baseUrl(process.env.FINGENCE_INGESTION_LOCAL_URL, 'http:', true), model, apiKey: null, timeoutMs: LOCAL_TIMEOUT_MS };
+        const apiKey = process.env.FINGENCE_INGESTION_LOCAL_KEY?.trim() || null;
+        return { provider: 'LOCAL', baseUrl: baseUrl(process.env.FINGENCE_INGESTION_LOCAL_URL, 'http:', true), model, apiKey, timeoutMs: LOCAL_TIMEOUT_MS };
     }
     if (provider === 'remote') {
         const model = process.env.FINGENCE_INGESTION_REMOTE_MODEL?.trim() ?? '', apiKey = process.env.FINGENCE_INGESTION_REMOTE_KEY?.trim() ?? '';

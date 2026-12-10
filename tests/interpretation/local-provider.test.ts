@@ -64,6 +64,14 @@ describe('FINGENCE_INGESTION_PROVIDER=local', () => {
         expect(error).toBeInstanceOf(InterpreterUnavailable);
         expect([error.code, calls]).toEqual(['NOT_CONFIGURED', 0]);
     });
+    it('sends FINGENCE_INGESTION_LOCAL_KEY as a bearer key when set, and none when unset', async () => {
+        useLocal(); vi.stubEnv('FINGENCE_INGESTION_LOCAL_KEY', 'local-key-not-real-0000');
+        const seen: Record<string, string>[] = [];
+        await proposeLayout(evidence, { localTransport: async (_u, _b, _s, headers) => { seen.push(headers); return localOk; } });
+        vi.stubEnv('FINGENCE_INGESTION_LOCAL_KEY', '');
+        await proposeLayout(evidence, { localTransport: async (_u, _b, _s, headers) => { seen.push(headers); return localOk; } });
+        expect(seen).toEqual([{ Authorization: 'Bearer local-key-not-real-0000' }, {}]);
+    });
     it('refuses without a model name', async () => {
         useLocal(undefined, '');
         const error = await proposeLayout(evidence, { localTransport: async () => localOk }).catch(e => e);

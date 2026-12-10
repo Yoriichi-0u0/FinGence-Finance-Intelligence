@@ -1,6 +1,6 @@
 /**
  * LIVE run of every sample set on the Data page's "Choose documents" card through the ingestion layer, timed
- * (opt-in): FINGENCE_SAMPLES_RUN=1, with either FINGENCE_INGESTION_PROVIDER=local (a model on this machine, see
+ * (opt-in): FINGENCE_SAMPLES_RUN=1, with FINGENCE_INGESTION_PROVIDER=local or remote (a self-hosted model, see
  * lib/server/ai/local-model.ts) or GROQ_API_KEY (billable). Each file is ingested as the app ingests it (ingestion scope,
  * public synthetic sample); documents are independent, so ingesting them one by one gives the same decisions as one
  * set at a time, with a time for each. AI-read documents are compared, row by row, with the canonical March files they
@@ -16,7 +16,7 @@ import type { LayoutInterpreter, ModelReceipt } from '../../lib/interpretation/c
 import { proposeLayout } from '../../lib/server/ai/groq-interpreter';
 import { stopOcr } from '../../lib/interpretation/ocr';
 
-const LIVE = process.env.FINGENCE_SAMPLES_RUN === '1' && (process.env.FINGENCE_INGESTION_PROVIDER === 'local' || !!process.env.GROQ_API_KEY);
+const LIVE = process.env.FINGENCE_SAMPLES_RUN === '1' && (['local', 'remote'].includes(process.env.FINGENCE_INGESTION_PROVIDER ?? '') || !!process.env.GROQ_API_KEY);
 const only = process.env.FINGENCE_SAMPLES_ONLY;
 const D = 'public/demo', HISTORY = 'demo-bank-history-2025-04-to-2026-03.csv';
 /** The card's sets, as in components/demo/data-workspace.tsx. */
@@ -39,7 +39,7 @@ describe.skipIf(!LIVE)('live run of every sample set', () => {
     it('ingests every sample; zero false acceptances', async () => {
         const out = process.env.FINGENCE_SAMPLES_OUT ?? `.local/benchmark/samples-${new Date().toISOString().slice(0, 10)}.json`;
         const results: Record<string, unknown>[] = [], sets: Record<string, unknown>[] = [], started = Date.now();
-        const save = (complete: boolean) => { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify({ date: new Date().toISOString(), provider: process.env.FINGENCE_INGESTION_PROVIDER || 'groq', model: process.env.FINGENCE_INGESTION_LOCAL_MODEL ?? null, complete, wallSeconds: (Date.now() - started) / 1000, sets, results }, null, 2)); };
+        const save = (complete: boolean) => { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify({ date: new Date().toISOString(), provider: process.env.FINGENCE_INGESTION_PROVIDER || 'groq', model: process.env.FINGENCE_INGESTION_LOCAL_MODEL ?? process.env.FINGENCE_INGESTION_REMOTE_MODEL ?? null, complete, wallSeconds: (Date.now() - started) / 1000, sets, results }, null, 2)); };
         for (const set of SAMPLE_SETS.filter(s => !only || s.label === only)) {
             const setStarted = Date.now();
             for (const path of set.paths) {
