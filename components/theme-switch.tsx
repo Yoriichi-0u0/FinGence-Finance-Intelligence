@@ -32,6 +32,8 @@ function choose(theme: Theme) {
   }
   if (theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", theme);
+  // The early script in app/layout.tsx pins the chosen scheme before the styles load; keep it in step.
+  document.documentElement.style.colorScheme = theme === "system" ? "" : theme;
   window.dispatchEvent(new Event(EVENT));
 }
 
