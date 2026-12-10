@@ -60,7 +60,7 @@ export function HeadlineBand({ figures, reconciled, report }: { figures: Figure[
         </div>
         {report ? <div className="mt-6 flex flex-col gap-3 border-t border-[var(--band-line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[15px] leading-snug text-[var(--band-muted)]">{report.detail}</p>
-            <Link href={report.href} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[14px] bg-white px-5 text-[16px] font-extrabold text-[#0d1233] transition-transform hover:-translate-y-0.5 focus-visible:outline-white"><FileDown aria-hidden="true" size={18} />Download report</Link>
+            <Link href={report.href} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[14px] bg-white px-5 text-[16px] font-extrabold text-[#1b1b21] transition-transform hover:-translate-y-0.5 focus-visible:outline-white"><FileDown aria-hidden="true" size={18} />Download report</Link>
         </div> : null}
     </section>;
 }

@@ -89,6 +89,35 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
     });
 });
 
+/**
+ * Material Design 3 (m3.material.io, colour roles and dark theme): the page and every surface on it are neutral greys from
+ * the neutral tonal palette, with only a trace of the brand hue, never a coloured ground like navy. In dark, a surface that
+ * sits higher is lighter instead of casting a shadow, and the accent is the light tone 80, not a saturated mid tone.
+ * Chroma here is OKLCH chroma; Material's neutral palette stays under 0.02.
+ */
+const chroma = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return Math.hypot(a, b); };
+const lightness = (hex: string) => oklab(hex, 'everyone')[0];
+const GROUNDS = [...PAPER, '--border', '--border-strong', '--rail', '--band', '--tag', '--chart-grid'];
+const OLD_PAGE_GROUNDS = ['--color-slate-50', '--color-slate-100', '--color-slate-200', '--color-slate-300'];
+
+describe.each(Object.entries(THEMES))('Material colour in the %s theme', (name, theme) => {
+    it.each(GROUNDS)('%s is a neutral grey', ground => {
+        expect(chroma(value(theme, ground))).toBeLessThan(0.02);
+    });
+    if (name === 'dark') {
+        it.each(OLD_PAGE_GROUNDS)('older pages get a neutral grey for %s too', ground => {
+            expect(chroma(value(theme, ground))).toBeLessThan(0.02);
+        });
+        it('lifts a surface by making it lighter: page, card, raised, sunken', () => {
+            const steps = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'].map(t => lightness(value(theme, t)));
+            for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
+        });
+        it.each(['--brand', '--brand-ink', '--ink'])('%s is a light tone that reads at 7 to 1 on the page', ink => {
+            expect(contrast(value(theme, ink), value(theme, '--canvas'))).toBeGreaterThanOrEqual(7);
+        });
+    }
+});
+
 describe('choosing a theme', () => {
     it('gives the same dark theme whether the device or the switch chose it', () => {
         expect(Object.keys(bySwitch).length).toBeGreaterThan(40);

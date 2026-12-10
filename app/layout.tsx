@@ -25,8 +25,8 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = {
   // The top bar is the page's own ground, so the status bar matches it.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1030" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf8ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#131318" },
   ],
   // Lets the bars reach the screen edges; safe-area insets keep their contents clear.
   viewportFit: "cover",
