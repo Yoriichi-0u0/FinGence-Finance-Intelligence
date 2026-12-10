@@ -31,7 +31,7 @@ import { CONFIDENCE_DEFINITION } from './confidence';
 import { HeadlineBand, NeedsYou, RoutineLine } from './signal';
 import { processingConfidence } from '@/lib/confidence';
 import { needsYou, openTotal } from '@/lib/demo/attention';
-import { DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
+import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport } from '@/lib/reporting/management-report';
 import { renderManagementReportPdf } from '@/lib/reporting/management-report-pdf';
 
@@ -215,6 +215,7 @@ function Forecasting({ c }: { c: Ready }) {
         <PageHeader eyebrow={resultsEyebrow(s)} title="Forecasting" description="Next month's expected cash, shown only when there is enough history to test it." />
         <SourceStrip context={c} />
         {f.status === 'UNAVAILABLE' ? <Unavailable title="No forecast for these documents" detail={`${f.detail} Available: ${bf.history.length} month${bf.history.length === 1 ? '' : 's'}. A bank history of at least seven consecutive months for the same business and currency is needed.`} action={{ href: '/data', label: 'Open Documents' }} /> : <>
+            {plan?.status === 'UNAVAILABLE' ? <Callout role="note" className="mb-5" title="No cash plan by category">{plan.reason} The six-month average below is shown instead.</Callout> : null}
             <div className="grid gap-3 sm:grid-cols-3"><Stat tone="brand" label="Expected cash in" value={money(s.currency, f.credits)} detail={periodLabel(f.period)} /><Stat tone="plain" label="Expected cash out" value={outflow(s.currency, f.debits)} detail={periodLabel(f.period)} /><Stat tone="brand" label="Expected net" value={money(s.currency, f.net)} detail="Cash in minus cash out; the least reliable of the three" /></div>
             <div className="mt-5 grid min-w-0 gap-5 ">
                 <Panel title="Net cash by month, and next month" eyebrow={`Average of ${periodLabel(`${f.basis.first}/${f.basis.last}`)}`}><div className="p-3"><LineChart ariaLabel="Monthly net movement and next-month baseline" labels={[...bf.history.map(m => m.period.slice(2)), f.period.slice(2)]} series={[{ label: 'Observed net', color: 'var(--chart-in)', values: [...bf.history.map(m => Number(m.net)), null], fill: true }, { label: 'Baseline', color: 'var(--chart-net)', dashed: true, values: [...bf.history.map((_, i) => i === bf.history.length - 1 ? Number(bf.history[i].net) : null), Number(f.net)] }]} /></div></Panel>

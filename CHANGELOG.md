@@ -60,6 +60,7 @@ the new version and its date.
 
 ### Fixed
 - **Scanned documents pair a payment again when OCR misreads one character of its reference:** where the two OCR passes read a reference differently and the other document shows exactly one of those readings, that reading is used for matching and named in the run's checks. Amounts and dates are never changed this way. The Scanned (OCR) sample once more pairs and corrects the 239.54 against 235.94 payment, so it shows 59 payments and receipts and one open item, not 60 and three (#179).
+- **No more cash plan of zeros when your books have no categories:** with a ledger that has no category column (as with the Unfamiliar CSV sample), Forecasting showed next month at MYR 0.00 and a tested accuracy of ±100%. It now says the cash plan needs your books' categories and shows the six-month average instead. Documents shows that average for next month, Today says why there is no plan, and the AI report no longer says the running balance was missing (#178).
 - A payment (or receipt) the bank statement shows twice under the same reference, while the books record it once, is now reported as a duplicate payment with a prepared entry "to be recovered", instead of making that month's reconciliation stop on its own checks (#159).
 - Testing checklist task 1 now asks testers to sign in with the account they were given, not an invitation code (#156).
 - Testing checklist: answers still being saved when a tester closes or reloads the tab are no longer lost (#155).

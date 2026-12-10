@@ -3,8 +3,10 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
-import { addMonths, planCash, verifiedClosingBalances, type CashForecastPlan } from '../../lib/cash-forecast/plan';
+import Papa from 'papaparse';
+import { CASH_FORECAST_VERSION, addMonths, planCash, verifiedClosingBalances, type CashForecastPlan } from '../../lib/cash-forecast/plan';
 import type { SourceRow } from '../../lib/poc-anomalies/source';
+import { nextNet } from '../../lib/today';
 
 const doc = (dir: string, name: string, bytes?: Uint8Array): DocumentInput => ({ name, bytes: bytes ?? new Uint8Array(readFileSync(join('public/demo', dir, name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 const FY = ['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv', 'demo-bank-history-2024-01-to-2025-12-myr.csv'];
@@ -85,6 +87,17 @@ describe('cash plan elsewhere', () => {
         const c = await processDocuments([doc('quarter', 'demo-bank-statement-2026-q1-sgd.csv'), doc('quarter', 'demo-general-ledger-2026-q1-sgd.csv')]);
         expect(c.outputs.cashPlan).toMatchObject({ status: 'UNAVAILABLE' });
         expect((c.outputs.cashPlan as { reason: string }).reason).toMatch(/at least 12 consecutive months/);
+    });
+
+    it('refuses when no categories were read from the books, instead of planning zeros', async () => {
+        // The full-year ledger with its CategoryLabel column left empty: the same records, and no categories to plan by.
+        const raw = Papa.parse<Record<string, string>>(readFileSync(join('public/demo/full-year', FY[1]), 'utf8'), { header: true, skipEmptyLines: 'greedy' }).data;
+        const bare: DocumentInput = { name: FY[1], bytes: new TextEncoder().encode(Papa.unparse(raw.map(r => ({ ...r, CategoryLabel: '' })))), provenance: 'USER_SUPPLIED' };
+        const c = await processDocuments([doc('full-year', FY[0]), bare, doc('full-year', FY[2])]);
+        expect(c.outputs.classification?.booksHaveCategories).toBe(false);
+        expect(c.outputs.cashPlan).toEqual({ version: CASH_FORECAST_VERSION, status: 'UNAVAILABLE', reason: "The cash plan is built category by category and needs your books' categories; none were read from the books for this run." });
+        // Next month's expected net then comes from the six-month average on every page, not from a plan of 0.00.
+        expect(nextNet(c.outputs)).toMatchObject({ net: c.outputs.forecast?.forecast.status === 'AVAILABLE' ? c.outputs.forecast.forecast.net : 'no baseline', detail: expect.stringMatching(/six-month average/) });
     });
 
     it('verifies running balances against every record', () => {
