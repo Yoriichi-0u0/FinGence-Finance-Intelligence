@@ -348,6 +348,13 @@ code {
 }
 }
 
+/* A field a person got wrong (components/workspace/form-checks.tsx): the browser's :user-invalid
+   and the check's aria-invalid, kept in step. Outside the layers, so it beats the field's border utility. */
+input:user-invalid,
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
 .panel-shadow {
   box-shadow: var(--shadow-panel);
 }
