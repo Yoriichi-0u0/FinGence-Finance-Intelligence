@@ -509,6 +509,19 @@ details[open] > summary .disclosure-chevron {
   *::after {
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
   }
+  /* A spinner stops turning and fades softly instead, so "busy" still shows. */
+  .animate-spin {
+    animation: busy-fade 1.6s ease-in-out infinite;
+  }
+}
+@keyframes busy-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 /*

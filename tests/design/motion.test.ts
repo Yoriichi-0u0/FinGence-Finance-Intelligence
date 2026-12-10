@@ -45,6 +45,16 @@ describe('motion', () => {
             for (const selector of users) expect(selector.startsWith('.fin-') ? /\.fin-mascot \*\s*\{\s*animation:\s*none/.test(reduce) : reduce.includes(selector.replace(/\s+/g, ' ')), `${name} on ${selector}`).toBe(true);
         }
     });
+    it('turns spinners into a soft fade for people who ask for less motion, so busy still shows without turning', () => {
+        const used = new Set(execSync(`git grep -ohE "animate-(spin|ping|bounce)" -- app components || true`, { encoding: 'utf8' }).split('\n').filter(Boolean));
+        expect(used.size).toBeGreaterThan(0);
+        for (const name of used) {
+            const rule = new RegExp(`\\.${name}\\s*\\{\\s*animation:\\s*([^;]+);`).exec(reduce)?.[1];
+            expect(rule, name).toBeTruthy();
+            const kf = rule!.split(/\s+/)[0], frames = new RegExp(`@keyframes\\s+${kf}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1] ?? '';
+            expect(rule === 'none' || (/opacity/.test(frames) && !/transform|rotate|scale|translate/.test(frames)), `${name}: ${rule}`).toBe(true);
+        }
+    });
     it('never asks the browser for a smooth scroll in code, so the setting is always heard', () => {
         const found = execSync(`git grep -nE "behavior: *['\\"]smooth['\\"]" -- app components lib || true`, { encoding: 'utf8' }).trim();
         expect(found).toBe('');
