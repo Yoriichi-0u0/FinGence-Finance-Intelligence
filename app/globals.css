@@ -554,6 +554,10 @@ details[open] > summary .disclosure-chevron {
   .panel-shadow {
     box-shadow: none;
   }
+  /* Fin stays off paper even while open: its `open:flex` is more specific than `print:hidden`. */
+  dialog[data-fin] {
+    display: none;
+  }
 }
 
 /* Less motion: what moves or slides changes at once, while colour, outline and fade changes still show that something

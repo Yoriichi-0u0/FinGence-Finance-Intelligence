@@ -153,5 +153,13 @@ describe('the account menu and Fin as the browser\'s own overlays', () => {
         expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*overlay[^;]*allow-discrete/);
         expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*display/);
     });
+    it('keeps Fin off a printed page even while it is open', () => {
+        // `open:flex` is more specific than `print:hidden`, so the hiding rule lives outside the layers, where it wins.
+        const css = readFileSync('app/globals.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const print = /@media print\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+        expect(print).toMatch(/dialog\[data-fin\][^{]*\{[^}]*display:\s*none/);
+        const at = css.indexOf('@media print'), before = css.slice(0, at);
+        expect(before.split('{').length - before.split('}').length, 'the print rule is inside a layer').toBe(0);
+    });
 });
 
