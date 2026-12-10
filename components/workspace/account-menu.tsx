@@ -55,6 +55,6 @@ export function AccountMenu(props: Props) {
         </button>
         <div ref={menu} id={id} popover="auto" role="region" aria-label={session ? 'Account' : 'Settings'} onToggle={e => setOpen((e as unknown as ToggleEvent).newState === 'open')}
             onClick={e => { if ((e.target as Element).closest('a')) close(); }}
-            className="account-pop max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[var(--shadow-raise)] lg:max-h-[calc(100dvh-6rem)]"><AccountPanel {...props} /></div>
+            className="account-pop max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[var(--shadow-raise)] lg:max-h-[calc(100dvh-6rem)]">{open ? <AccountPanel {...props} /> : null}</div>
     </div>;
 }
