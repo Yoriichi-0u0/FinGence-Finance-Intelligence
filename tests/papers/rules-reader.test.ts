@@ -215,7 +215,7 @@ describe('readByRules', () => {
             ['No.', 'akaun / Account no.', '7302', '1558 4096'],
         );
         const reading = readByRules(paper);
-        // The heading comes before any name, so the paper names no issuer.
+        // A label line comes before any name, so the paper names no issuer.
         expect(field(reading, 'issuer')).toBeUndefined();
         expect(value(reading, 'dueDate')).toBe('2026-11-11');
         expect(value(reading, 'subtotal')).toBe('121448');
@@ -243,6 +243,47 @@ describe('readByRules', () => {
         expect(value(reading, 'addressedTo')).toBe('All grant recipients');
         expect(field(reading, 'total')).toBeUndefined();
         expect(field(reading, 'currency')).toBeUndefined();
+    });
+
+    it('stops the lines at the first sums, even when a later page prints more amounts', () => {
+        const paper = [
+            ...on(1, ['Kedai Seri Mawar', 'INVOICE'], ['Invoice No', 'KS-1'], ['Description', 'Amount'], ['Fan repair', '5.00'], ['Total', '5.00']),
+            ...on(2, ['Terms'], ['Late payment charge per month', '10.00']),
+        ];
+        expect(lines(readByRules(paper))).toEqual([['Fan repair', 500]]);
+    });
+
+    it('never takes the table heading or a line bought for the issuer', () => {
+        const table = on(1, ['INVOICE'], ['Description', 'Amount (RM)'], ['Fan repair', '5.00'], ['Total (RM)', '5.00']);
+        expect(field(readByRules(table), 'issuer')).toBeUndefined();
+        const till = on(1, ['RECEIPT'], ['Sugar,', '2', 'kg', '7.80'], ['TOTAL', 'RM', '7.80']);
+        expect(field(readByRules(till), 'issuer')).toBeUndefined();
+        expect(lines(readByRules(till))).toEqual([['Sugar, 2 kg', 780]]);
+    });
+
+    it('never reads a time of day as a line amount, but still reads a point the scanner saw as a colon', () => {
+        const till = on(1,
+            ['Titis Kelubi Utilities Sdn Bhd'], ['RECEIPT'], ['Receipt', 'No', 'TR-1'], ['Time', '14:05'],
+            ['Payment', 'received', 'for', '1,487:73'], ['invoice', 'TKU-7'], ['TOTAL', 'RM', '1,487.73'],
+        );
+        expect(lines(readByRules(till))).toEqual([['Payment received for invoice TKU-7', 148773]]);
+    });
+
+    it('keeps a line whose description starts with a label word, and reads a label with one more word', () => {
+        const paper = on(1,
+            ['Rotan Senja Services Sdn Bhd', 'INVOICE'], ['Invoice No', 'RS-1'], ['Description', 'Amount'],
+            ['Tax agent fee, 2026', '300.00'], ['Total amount', 'RM 300.00'], ['Late fee per month', '10.00'],
+        );
+        const reading = readByRules(paper);
+        grounded(paper, reading);
+        expect(lines(reading)).toEqual([['Tax agent fee, 2026', 30000]]);
+        expect(value(reading, 'total')).toBe('30000');
+        expect(field(reading, 'tax')).toBeUndefined();
+    });
+
+    it('never gives an amount too large to count exactly', () => {
+        const paper = on(1, ['Kedai Seri Mawar', 'INVOICE'], ['Invoice No', 'KS-1'], ['Description', 'Amount'], ['Everything', '999,999,999,999,999,999.00'], ['Fan', '5.00']);
+        expect(lines(readByRules(paper))).toEqual([['Fan', 500]]);
     });
 });
 

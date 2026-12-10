@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { LABELS, TYPE_LABELS, type Labels } from '../../exam/draw';
+import type { Layout } from '../../exam/draw';
+import { LAYOUTS_A } from '../../exam/layouts-a';
+import { LAYOUTS_B } from '../../exam/layouts-b';
 import { fold } from '../../lib/papers/values';
 
 /** The exam holds the answers, so the application must never be able to load it. */
@@ -24,38 +26,56 @@ describe('the application never sees the exam', () => {
     });
 });
 
-/** Every label a layout prints, for any type, as written. */
-const printed = (layouts: Record<string, Labels>, types: Record<string, Record<string, Labels>>, set: string) => Object.keys(layouts)
-    .filter(name => name.startsWith(set))
-    .flatMap(name => [layouts[name], ...Object.values(types[name] ?? {})].flatMap(labels => Object.values(labels)));
+/** What a layout prints that names something: its labels for every type, and its titles. */
+type Printing = Pick<Layout, 'labels' | 'typeLabels' | 'titles' | 'untaxedTitles'>;
+const printed = (layouts: Record<string, Printing>, set: string) => Object.entries(layouts).filter(([name]) => name.startsWith(set)).flatMap(([, l]) => [
+    ...[l.labels, ...Object.values(l.typeLabels ?? {})].flatMap(labels => Object.values(labels ?? {})),
+    ...Object.values(l.titles), ...Object.values(l.untaxedTitles ?? {}),
+]).filter((text): text is string => !!text);
 // "Service Tax {rate}%" is the words "Service Tax": the rate is the supplier's own.
 const words = (label: string) => label.replace(/\{rate\}%?/g, ' ').trim();
-/** The words of a text in lower case, letters and digits only, one space apart: "Tarikh / Date:" is "tarikh date". */
-const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+/** A text, or each half of one that prints two languages ("Tarikh / Date"). */
+const withHalves = (text: string) => [text, ...text.includes('/') ? text.split('/') : []];
+/** The words of a source in lower case: split at anything but a letter or digit, and where camelCase starts a word. */
+const wordsOf = (text: string) => text.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
- * The labels of two or more words that only set B prints: not a label of set A, and not one half of a set A label that
- * prints two languages ("Tarikh / Date"), compared folded. Each is given as its words.
+ * The labels and titles of two or more words that only set B prints, folded: not printed by set A, and not one half of a
+ * set A text that prints two languages. A set B text in two languages counts whole and by its halves.
  */
-function onlyInB(layouts: Record<string, Labels>, types: Record<string, Record<string, Labels>>): string[] {
-    const a = new Set(printed(layouts, types, 'a-').flatMap(label => [label, ...label.split('/')]).map(label => fold(words(label))));
-    return [...new Set(printed(layouts, types, 'b-').map(label => wordsOf(words(label))).filter(label => label.split(' ').length >= 2 && !a.has(fold(label))))];
+function onlyInB(layouts: Record<string, Printing>): string[] {
+    const a = new Set(printed(layouts, 'a-').flatMap(withHalves).map(text => fold(words(text))));
+    const b = printed(layouts, 'b-').flatMap(withHalves).map(words).filter(text => wordsOf(text).length >= 2);
+    return [...new Set(b.map(fold).filter(key => key && !a.has(key)))];
 }
-/** How many of those labels the source holds as whole words, in any case and with any punctuation between them. */
-const taught = (source: string, labels: string[]) => labels.filter(label => ` ${wordsOf(source)} `.includes(` ${label} `)).length;
+/** How many of those the source holds as a run of whole words, joined and folded, as `holds` reads a name: "GrandSum payable" holds "grand sum payable". */
+function taught(source: string, labels: string[]): number {
+    const all = wordsOf(source);
+    return labels.filter(label => all.some((_, from) => {
+        let joined = '';
+        for (let to = from; to < all.length && label.startsWith(joined + all[to]); to++) if ((joined += all[to]) === label) return true;
+        return false;
+    })).length;
+}
 
 describe('the readers were not taught set B', () => {
-    it('knows a label only set B prints when it sees one', () => {
-        const layouts: Record<string, Labels> = { 'a-made-up': { number: 'Invoice No', date: 'Tarikh / Date' }, 'b-made-up': { number: 'Invoice No.', date: 'Date', total: 'Grand Sum Payable', tax: 'Levy {rate}%', dueDate: 'Pay Before' } };
-        const types = { 'b-made-up': { quotation: { total: 'Offer Sum' } } };
-        const labels = onlyInB(layouts, types);
-        expect(labels.length).toBe(3);
+    it('knows a label or title only set B prints when it sees one, however it is written', () => {
+        const layouts: Record<string, Printing> = {
+            'a-made-up': { labels: { number: 'Invoice No', date: 'Tarikh / Date' }, titles: { receipt: 'Cash Slip' } },
+            'b-made-up': {
+                labels: { number: 'Invoice No.', date: 'Date', total: 'Grand Sum Payable', tax: 'Levy {rate}%', dueDate: 'Pay Before' },
+                typeLabels: { quotation: { total: 'Offer Sum' } }, titles: { receipt: 'CASH SLIP', 'supplier-invoice': 'Bill Sheet', budget: 'Plan' },
+            },
+        };
+        const labels = onlyInB(layouts);
+        expect(labels.length).toBe(4);
         expect(taught("const TOTAL = ['Grand sum payable'];", labels)).toBe(1);
-        expect(taught("const TOTAL = ['Grand-Sum: Payable', 'Offer sum'];", labels)).toBe(2);
-        expect(taught("const TOTAL = ['Invoice No.', 'Date', 'Pay Beforehand'];", labels)).toBe(0);
+        expect(taught('const grandSumPayable = 1; // GRANDSUM payable, Offer-Sum', labels)).toBe(2);
+        expect(taught("const TITLE = 'BillSheet', AFTER = 'pay before';", labels)).toBe(2);
+        expect(taught("const TOTAL = ['Invoice No.', 'Date', 'Cash slip', 'Pay Beforehand', 'grandsumpayables'];", labels)).toBe(0);
     });
     it('finds none in the readers', () => {
-        const labels = onlyInB(LABELS, TYPE_LABELS);
+        const labels = onlyInB({ ...LAYOUTS_A, ...LAYOUTS_B });
         expect(labels.length).toBeGreaterThan(0);
         const readers = [join('lib', 'papers', 'rules-reader.ts'), join('lib', 'server', 'papers', 'groq-reader.ts')].filter(f => existsSync(f));
         expect(readers).toContain(join('lib', 'papers', 'rules-reader.ts'));

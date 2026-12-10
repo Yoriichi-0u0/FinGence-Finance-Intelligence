@@ -30,12 +30,12 @@ const TYPE_LABELS: Partial<Record<PaperType, Labels>> = {
     quotation: { number: ['Quotation #'], addressedTo: ['Quotation for'], total: ['Quoted total'] },
     'supplier-statement': { number: ['No. penyata / Statement no.'], total: ['Baki / Balance'] },
 };
-/** The title a paper prints, by type. */
+/** The title a paper prints, by type, longest first, so the first title that fits is the longest. */
 const TITLES = ([
     ['Purchase order', 'purchase-order'], ['Credit note', 'credit-note'], ['Invoice', 'supplier-invoice'], ['Invois', 'supplier-invoice'],
     ['Quotation', 'quotation'], ['Statement of account', 'supplier-statement'], ['Penyata akaun', 'supplier-statement'], ['Receipt', 'receipt'],
     ['Circular', 'circular'], ['Budget', 'budget'], ['Staff expense claim', 'staff-claim'], ['Payroll summary', 'payroll-summary'],
-] as const).map(([text, type]) => ({ key: keyOf(text), type: type as PaperType }));
+] as const).map(([text, type]) => ({ key: keyOf(text), type: type as PaperType })).sort((a, b) => b.key.length - a.key.length);
 /** The heading of a table of lines names what was bought and what it cost. */
 const HEADING = { what: ['description', 'item', 'perkara'], amount: ['amount', 'amaun'] };
 
@@ -45,6 +45,8 @@ const TEXT: readonly FieldName[] = ['issuer', 'addressedTo', 'number'];
 const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** A scanner reads the point of "0.02" as a colon now and then; a colon before exactly two final digits is read as the point. */
 const moneyText = (text: string) => text.replace(/(\d):(\d{2})(?!\d)/g, '$1.$2');
+/** On a line bought, only a colon after a thousands group or three digits is the point ("1,487:73"), so a time ("14:05") is never money. */
+const lineMoneyText = (text: string) => /(?:,\d{3}|\d{3}):\d{2}$/.test(text) ? text.replace(/:(\d{2})$/, '.$1') : text;
 const RATE = /^\(?\d+(?:\.\d+)?%\)?:?$/;
 const isCurrency = (text: string) => valueOf('currency', text) !== null;
 
@@ -85,6 +87,8 @@ function labelAt(tokens: Token[], i: number, labels: Label[]): Match | null {
 /** Whether printed words are a value of this field. A name or a number is any words; money, dates and accounts must read as one. */
 const reads = (name: FieldName, text: string) => TEXT.includes(name) ? !!text : valueOf(name, MONEY.includes(name) ? moneyText(text) : text) !== null;
 const DIGITS = /^[\d\s-]+$/;
+/** Whether a label found a value that reads as its field. */
+const readsValue = (m: Match | undefined) => !!m?.value && reads(m.name, m.value.text);
 
 /**
  * The labels of a line and the value beside each: the rest of the label's cell, or else the cells after it up to the next
@@ -105,7 +109,9 @@ function parse(line: TextLine, labels: Label[]): Parsed {
         const cell = tokens[m.to].cell;
         let rest = tokens.filter((t, i) => i > m.to && t.cell === cell).map(t => t.text);
         while (rest.length && (rest[0] === ':' || (m.name === 'tax' && RATE.test(rest[0])))) rest = rest.slice(1);
-        if (rest.length) { m.value = { text: rest.join(' '), cells: [cell] }; continue; }
+        // One more word after a money or date label ("Total amount") is still the label, and the value is in the cells after it.
+        const oneMoreWord = !TEXT.includes(m.name) && rest.length === 1 && !/\d/.test(rest[0]) && !reads(m.name, rest[0]);
+        if (rest.length && !oneMoreWord) { m.value = { text: rest.join(' '), cells: [cell] }; continue; }
         const after: number[] = [];
         for (let c = cell + 1; c < line.cells.length && !startsLabel(c); c++) if (tidy(line.cells[c])) after.push(c);
         if (m.name === 'tax' && after.length && RATE.test(tidy(line.cells[after[0]]))) after.shift();
@@ -181,15 +187,15 @@ function typeOf(lines: TextLine[]): PaperType | null {
 /** Whether this line heads the table of lines. */
 const heading = (p: Parsed) => p.tokens.some(t => HEADING.what.includes(t.key)) && p.tokens.some(t => HEADING.amount.includes(t.key));
 
-/** Whether this line is where the sums start: money labels from its first word, and otherwise only figures. */
+/** Whether this line is where the sums start: a money label at its first word whose value reads, or money labels and otherwise only figures. */
 function sums(p: Parsed): boolean {
     const first = p.matches[0], inLabel = (i: number) => p.matches.some(m => m.from <= i && i <= m.to);
-    return !!first && first.from === p.tokens.findIndex(t => t.key) && p.matches.every(m => MONEY.includes(m.name))
-        && p.tokens.every((t, i) => inLabel(i) || !/\p{L}/u.test(t.text) || isCurrency(t.text));
+    if (!first || first.from !== p.tokens.findIndex(t => t.key) || !MONEY.includes(first.name)) return false;
+    return readsValue(first) || (p.matches.every(m => MONEY.includes(m.name)) && p.tokens.every((t, i) => inLabel(i) || !/\p{L}/u.test(t.text) || isCurrency(t.text)));
 }
 
 /**
- * The lines bought: below the table heading, on every page from the one that prints it, until the sums. A paper with no
+ * The lines bought: below the table heading, on every page from the one that prints it, until the first sums. A paper with no
  * heading, such as a till roll, has its lines read from the top. A line with no amount that starts in lower case or with a
  * digit is the rest of the description above it, wrapped past its amount.
  */
@@ -197,13 +203,14 @@ function itemsOf(parsed: Parsed[]): PaperReading['lines'] {
     const start = parsed.findIndex(heading), out: PaperReading['lines'] = [];
     let open = start < 0, done = false, page = parsed[0]?.line.page, last = false;
     for (const p of parsed.slice(Math.max(start, 0))) {
-        if (p.line.page !== page) { page = p.line.page; done = false; last = false; }
+        if (p.line.page !== page) { page = p.line.page; last = false; }
         if (heading(p)) { open = true; last = false; continue; }
         if (!open || done) continue;
         if (sums(p)) { done = true; continue; }
-        const cells = p.line.cells.map(tidy).filter(Boolean), cents = cells.length > 1 ? valueOf('total', moneyText(cells.at(-1)!)) : null;
-        const labelled = p.matches.some(m => m.from === p.tokens.findIndex(t => t.key));
-        if (cents !== null && !labelled) {
+        const cells = p.line.cells.map(tidy).filter(Boolean), cents = cells.length > 1 ? valueOf('total', lineMoneyText(cells.at(-1)!)) : null;
+        // A line that starts with a label word is a field only when that label's value reads ("Tax agent fee, 2026" is bought).
+        const labelled = readsValue(p.matches.find(m => m.from === p.tokens.findIndex(t => t.key)));
+        if (cents !== null && !labelled && Number.isSafeInteger(Number(cents))) {
             const words = cells.slice(0, -1);
             while (words.length && isCurrency(words.at(-1)!)) words.pop();
             const description = words.join(' ');
@@ -218,17 +225,18 @@ function itemsOf(parsed: Parsed[]): PaperReading['lines'] {
 
 /**
  * The name at the top of page 1: the first cells that are not a title, a label or a value, joined, as a till roll splits a
- * name into words. It is printed above the labels and the table, so there is none when a label or the heading comes first.
+ * name into words. It is printed above the labels and the table, so there is none when a label, the heading or an amount comes first.
  */
 function issuerOf(parsed: Parsed[]): { text: string; page: number } | null {
     const first = Math.min(...parsed.map(p => p.line.page));
     for (const p of parsed.filter(q => q.line.page === first)) {
+        if (heading(p) || p.line.cells.some(cell => valueOf('total', cell) !== null)) return null;
         const labelAt = p.matches.length ? p.tokens[p.matches[0].from].cell : p.line.cells.length, titled = new Set(titlesIn(p.line).flatMap(t => t.cells));
         // A cell that begins with a label of any type, or carries a colon, is a statement, not a name.
         const name = p.line.cells.slice(0, labelAt).map(tidy).filter((cell, c) => cell && !p.used.has(c) && !titled.has(c)
             && !cell.includes(':') && !parse({ page: 1, cells: [cell] }, ALL).matches.length);
-        const text = name.join(' ');
-        if (/\p{L}{3}/u.test(text)) return { text, page: p.line.page };
+        const text = valueOf('issuer', name.join(' '));
+        if (text && /\p{L}{3}/u.test(text)) return { text, page: p.line.page };
         if (p.matches.length || heading(p)) return null;
     }
     return null;
