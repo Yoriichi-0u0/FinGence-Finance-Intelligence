@@ -11,11 +11,28 @@ import type { PaperSources, TextLine } from './contract';
 const SCAN_SCALE = 300 / 72;
 const secondsSince = (start: number) => Math.round(performance.now() - start) / 1000;
 
+/**
+ * Runs of text that touch, joined as written. Chrome writes a ligature ("fi") as a run of its own between the rest of its word,
+ * and placing words always puts a space between two runs, so "Scienti", "fi", "c" would read "Scienti fi c". Two runs join
+ * when they follow each other on one page, on the same baseline within a fifth of their height, with a gap or overlap of at
+ * most a tenth of their height, and with no space at the join. Anything further apart stays two words.
+ */
+function touching(words: Word[]): Word[] {
+    const out: Word[] = [];
+    for (const word of words) {
+        const last = out.at(-1), height = Math.min(word.y1 - word.y0, last ? last.y1 - last.y0 : 0);
+        if (last && last.page === word.page && Math.abs(word.y1 - last.y1) <= height * 0.2 && Math.abs(word.x0 - last.x1) <= height * 0.1 && !/\s$/.test(last.text) && !/^\s/.test(word.text))
+            out[out.length - 1] = { ...last, text: last.text + word.text, x1: Math.max(last.x1, word.x1), y0: Math.min(last.y0, word.y0), y1: Math.max(last.y1, word.y1) };
+        else out.push(word);
+    }
+    return out;
+}
+
 /** The PDF's own text, or null for a picture and for a PDF with any page that has none: nobody reads half a paper. */
 async function ownText(bytes: Uint8Array): Promise<TextLine[] | null> {
     if (!isPdf(bytes)) return null;
     const pdf = await readPdf(bytes);
-    try { return pdf.pages.some(p => p.scanned) ? null : textLines(pdf.pages.flatMap(p => p.words)); } finally { await pdf.close(); }
+    try { return pdf.pages.some(p => p.scanned) ? null : textLines(touching(pdf.pages.flatMap(p => p.words))); } finally { await pdf.close(); }
 }
 
 /** What the scanner reads from a picture of each page: the stored image when a page without text is one JPEG, otherwise the page rendered at 300 dpi. */

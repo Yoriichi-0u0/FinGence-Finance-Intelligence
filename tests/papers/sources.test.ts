@@ -51,7 +51,7 @@ it("reads the text layer and, separately, the scanner's view of the same pages",
     // White words on the first page are in the text layer, where nobody sees them; the scanner must not see them either.
     const pdf = await PDFDocument.load(await textPdf(INVOICE, TOTAL)), font = await pdf.embedFont(StandardFonts.Helvetica);
     pdf.getPage(0).drawText('Approved', { x: 20, y: 20, size: 16, font, color: rgb(1, 1, 1) });
-    const read = await readSources(new Uint8Array(await pdf.save()));
+    const bytes = new Uint8Array(await pdf.save()), started = performance.now(), read = await readSources(bytes), wall = (performance.now() - started) / 1000;
     expect(read.text).toEqual([{ page: 1, cells: INVOICE }, { page: 1, cells: ['Approved'] }, { page: 2, cells: TOTAL }]);
     for (const lines of [read.text!, read.scan]) {
         expect(holds(lines, 'number', 'INV-77')).toBe(true);
@@ -60,9 +60,27 @@ it("reads the text layer and, separately, the scanner's view of the same pages",
     }
     expect(read.scan.some(line => line.cells.join(' ').includes('Approved'))).toBe(false);
     // Each side has its own clock: reading the text layer takes a moment, and the scanner reads two pictures twice each.
+    // Neither clock counts the other side, so together they never run past the whole call (each is rounded to the millisecond).
     expect(read.seconds.text).toBeGreaterThanOrEqual(0);
     expect(read.seconds.text).toBeLessThan(read.seconds.scan);
+    expect(read.seconds.text + read.seconds.scan).toBeLessThanOrEqual(wall + 0.005);
 }, 120_000);
+
+it('keeps a word whole where its runs touch, and keeps the space at a real gap', async () => {
+    // Chrome writes a ligature ("fi") as a run of its own that touches its neighbours. pdf.js joins touching runs of one font
+    // by itself, so here the middle run is set in another font, which pdf.js keeps apart in the same way.
+    const pdf = await PDFDocument.create(), page = pdf.addPage(SIZE);
+    const plain = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    const runs = (y: number, gap: number, parts: [string, PDFFont][]) => parts.reduce((x, [text, font]) => {
+        page.drawText(text, { x, y, size: 16, font });
+        return x + font.widthOfTextAtSize(text, 16) + gap;
+    }, 20);
+    runs(80, 0, [['Scienti', plain], ['fi', bold], ['c', plain]]);
+    // A fifth of the type's height: narrower than a space, and still a gap between two words.
+    runs(40, 16 * 0.2, [['Pipit', plain], ['Kaca', bold]]);
+    const { text } = await readSources(new Uint8Array(await pdf.save()));
+    expect(text).toEqual([{ page: 1, cells: ['Scientific'] }, { page: 1, cells: ['Pipit Kaca'] }]);
+}, 60_000);
 
 it('has no text layer for a picture', async () => {
     const read = await readSources(await picture(INVOICE));
