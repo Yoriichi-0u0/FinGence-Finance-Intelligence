@@ -7,6 +7,7 @@ import { ErrorSummary, Field, useChecks } from './form-checks';
 import { ArrowLeft, Calculator, KeyRound, LoaderCircle, LogIn, Sparkles, UserCheck } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import { plainMessage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './context';
+import { ComingLater, PaperFlow } from './paper-flow';
 
 const field = 'mt-1.5 block min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus-visible:border-[var(--brand)]';
 const card = 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-panel)] sm:p-6';
@@ -22,13 +23,15 @@ const POINTS = [
 export function AuthLayout({ children }: { children: React.ReactNode }) {
     return <div className="min-h-dvh bg-[var(--canvas)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section className="relative overflow-hidden bg-[var(--rail)] px-5 py-6 text-white sm:px-8 lg:flex lg:min-h-dvh lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+            <PaperFlow />
             <div className="relative flex items-center gap-3">
                 <Image src="/branding/FinGence_Logo_96.png" width={44} height={44} alt="" unoptimized className="size-10 rounded-xl ring-1 ring-white/10 lg:size-11" />
                 <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-[11px] text-[var(--rail-muted)]">Finance + Intelligence</span></span>
             </div>
             <div className="relative mt-10 hidden max-w-md lg:block">
-                <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Bank statements and ledgers, reconciled and explained.</h2>
+                <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Finance and accounting papers, read by AI and checked by code.</h2>
                 <ul className="mt-8 space-y-4">{POINTS.map(({ Icon, text }) => <li key={text} className="flex gap-3 text-[15px] leading-relaxed text-[var(--rail-ink)]/90"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] ring-1 ring-inset ring-white/10"><Icon aria-hidden="true" size={17} className="text-[var(--rail-mark)]" /></span><span className="pt-1.5">{text}</span></li>)}</ul>
+                <ComingLater />
             </div>
             <p className="relative mt-10 hidden text-xs text-[var(--rail-muted)] lg:block">For SAIC users · by invitation only</p>
         </section>

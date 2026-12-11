@@ -91,6 +91,8 @@
   --rail-ink: #f2eff7;
   --rail-muted: #c7c5d0;
   --rail-mark: #bec2ff;
+  /* A tick on the rail. The rail is dark in both themes, so this is the dark theme's green, never the light one. */
+  --rail-good: #53be8e;
 
   --gradient-brand: linear-gradient(#5d67f2, #5d67f2);
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
@@ -761,3 +763,113 @@ details[open] > summary .disclosure-chevron {
 /* The person's own motion setting for the assistant ("Off"), whatever the device prefers. */
 [data-assistant-motion="off"] .fin-mascot *,
 [data-assistant-motion="off"] .wait-halo, [data-assistant-motion="off"] .wait-dots > span, [data-assistant-motion="off"] .skeleton::after { animation: none !important; }
+
+/* paper flow */
+/* The sign-in panel's backdrop (components/workspace/paper-flow.tsx and fin-flow.tsx): Fin eats the papers FinGence reads
+   today, the AI reads them, code checks their figures and they go on to the books. These rules are the still frame; the
+   motion is the browser's own animations, which fin-flow.tsx starts only where motion is allowed. The words in front keep
+   a soft halo of the rail colour, so they stay readable over whatever passes behind them. */
+.paper-flow ~ * { text-shadow: 0 0 18px var(--rail), 0 0 6px var(--rail); }
+.paper-flow-anchor {
+  position: absolute;
+  left: max(52%, calc(100% - 210px));
+  top: 30%;
+  width: 108px;
+  height: 108px;
+}
+/* With no open water above the words, Fin swims behind them, quieter, so the words lead. */
+.paper-flow-behind { opacity: 0.45; }
+/* A soft light in the water behind Fin. */
+.paper-flow-anchor::before {
+  content: "";
+  position: absolute;
+  inset: -110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rail-mark) 14%, transparent), transparent);
+}
+.paper-flow-fin { transition: translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.paper-flow-caption {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  width: 220px;
+  margin-left: -110px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--rail-muted);
+}
+.paper-flow-badge {
+  position: absolute;
+  top: 134px;
+  left: 50%;
+  width: 160px;
+  margin-left: -80px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rail-good);
+  opacity: 0;
+}
+.paper-flow-out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--rail-ink) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rail-ink) 7%, var(--rail));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--rail-ink);
+  opacity: 0;
+}
+.paper-flow-out svg { color: var(--rail-mark); }
+[data-step="still"] .paper-flow-badge,
+[data-step="still"] .paper-flow-out { opacity: 1; }
+.paper-flow-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 120px;
+  height: 76px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--rail-ink) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rail-ink) 9%, var(--rail));
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.35);
+  opacity: 0;
+}
+.paper-flow-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rail-ink);
+}
+.paper-flow-lines {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+.paper-flow-lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rail-ink) 22%, transparent);
+}
+.paper-flow-lines i:nth-child(2) { width: 78%; }
+.paper-flow-lines i:nth-child(3) { width: 56%; }
