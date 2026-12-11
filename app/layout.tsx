@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Geist_Mono, Geologica } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import "./globals.css";
@@ -11,6 +12,7 @@ import {workspaceEnabled} from "@/lib/server/workspace/store";
 import {budgetStore} from "@/lib/server/ai/budget";
 import {managementEnabled, processingStore} from "@/lib/server/processing/store";
 import {WebVitals} from "@/components/web-vitals";
+import {NONCE_HEADER} from "@/lib/security/csp";
 
 const geologica = Geologica({
   variable: "--font-geologica",
@@ -44,7 +46,10 @@ export const metadata: Metadata = {
     "FinGence — Finance + Intelligence. An interactive proof-of-concept for AI-assisted financial analysis and automated reporting for the Sarawak Artificial Intelligence Centre (SAIC).",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // The proxy's fresh nonce for this request. Reading it renders every page per request, which a nonce needs: a page
+  // built ahead of time would carry scripts without it, and the Content Security Policy would block them.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html
       lang="en"
@@ -54,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* The saved theme choice (if any) is applied before the first paint; otherwise the system setting is used. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("fingence-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t}}catch(e){}})()` }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("fingence-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t}}catch(e){}})()` }} />
       </head>
       <body className="min-h-full">
         <WebVitals />
