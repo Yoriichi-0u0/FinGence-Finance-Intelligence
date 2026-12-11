@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Fin dims only where it covers the sign-in words:** on screens like 1440x900, Fin now stays bright beside the headline and only goes quieter where it actually lies over a line of text (#190).
 - **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
 - **Only FinGence's own scripts can run:** every page now carries a strict Content Security Policy, so the browser refuses any script that FinGence did not stamp for that visit, as well as other sites framing it. Pages are now built for each visit, and reading scans in the browser still works (#188).
 - **Standard browser protections on every page:** FinGence now tells browsers never to guess file types, never to show it inside another site, to send only its name to outside links, and to turn off the camera, microphone, location and payment features it never uses (#187).
