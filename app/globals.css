@@ -777,7 +777,7 @@ details[open] > summary .disclosure-chevron {
   width: 108px;
   height: 108px;
 }
-/* With no open water above the words, Fin swims behind them, quieter, so the words lead. */
+/* Where Fin lies over a line of the words, it goes quieter, so the words lead. */
 .paper-flow-behind { opacity: 0.45; }
 /* A soft light in the water behind Fin. */
 .paper-flow-anchor::before {
