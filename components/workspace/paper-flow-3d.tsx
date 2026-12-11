@@ -20,7 +20,8 @@ export function PaperFlow3D({ papers }: { papers: Paper[] }) {
         let webgl: boolean | undefined;
         const allowed = () => wide.matches && moving.matches && (webgl ??= !!document.createElement('canvas').getContext('webgl2'));
         const sync = () => {
-            if (allowed() && !stop) void start().then(s => { if (cancelled || !allowed()) s(); else stop = s; });
+            // If WebGL fails after all, the CSS picture simply stays.
+            if (allowed() && !stop) void start().then(s => { if (cancelled || !allowed()) s(); else stop = s; }, () => track.querySelectorAll('.paper-flow-canvas').forEach(c => c.remove()));
             else if (!allowed() && stop) { stop(); stop = null; }
         };
         async function start() {
