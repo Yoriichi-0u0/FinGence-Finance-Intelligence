@@ -1,9 +1,11 @@
 import { Check } from 'lucide-react';
+import { PaperFlow3D } from './paper-flow-3d';
 
 /**
  * The sign-in panel's picture of what FinGence does: papers pass through "AI explains, code checks" and land in the books.
  * Only the papers FinGence reads today move; the numbers are an example month, not anyone's data. Pure CSS in
  * app/globals.css under "paper flow": it moves only when the device allows motion, and otherwise rests on a still frame.
+ * Where it can, PaperFlow3D draws the same story in 3D over it (components/workspace/paper-flow-3d.tsx).
  */
 const PAPERS = [
     { label: 'Bank statement', figures: 48, turn: 'paper-flow-first' },
@@ -16,6 +18,7 @@ const PLACES = ['Books', 'Reports', 'Questions'];
 export function PaperFlow() {
     return <div aria-hidden="true" className="paper-flow mb-9 select-none">
         <div className="paper-flow-track">
+            <PaperFlow3D papers={PAPERS} />
             <div className="paper-flow-ring"><span className="paper-flow-hoop" /></div>
             <span className="paper-flow-ring-label">AI explains · code checks</span>
             {PAPERS.map(({ label, figures, turn }) => <div key={label} className={`paper-flow-card ${turn}`}>

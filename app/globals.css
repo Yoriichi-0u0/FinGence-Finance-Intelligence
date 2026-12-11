@@ -898,6 +898,23 @@ details[open] > summary .disclosure-chevron {
   background: var(--rail-good);
   opacity: 0.45;
 }
+/* The 3D picture, once it is drawing, takes the place of the CSS papers and ring; the words stay in the page. */
+.paper-flow-canvas { display: none; }
+.paper-flow-depth .paper-flow-canvas {
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 24px);
+  /* Feathered edges, so the drawing melts into the rail instead of ending in a box. */
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent), linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 12px), transparent);
+  mask-composite: intersect;
+  animation: paper-flow-appear 0.6s ease-out both;
+}
+.paper-flow-depth .paper-flow-card,
+.paper-flow-depth .paper-flow-ring { visibility: hidden; }
+@keyframes paper-flow-appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .paper-flow-card {
     animation: paper-flow-travel 14s cubic-bezier(0.45, 0, 0.2, 1) var(--flow-delay) infinite both;
