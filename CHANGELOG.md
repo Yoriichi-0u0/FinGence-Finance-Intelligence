@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
 - **Standard browser protections on every page:** FinGence now tells browsers never to guess file types, never to show it inside another site, to send only its name to outside links, and to turn off the camera, microphone, location and payment features it never uses (#187).
 - **The Technical log shows the speed of this visit:** Admins see how fast each page they opened in this browser tab loaded, answered clicks and kept still (LCP, INP and CLS), rated good, needs work or poor. The figures stay in the browser and are never sent or saved, so they clear when the tab reloads (#186).
 - **Documents stays quick with long files:** the document and its verified records, at the bottom of Documents, are only drawn when you scroll near them, so a year of bank lines no longer slows the page. Choosing a line still brings its record into view (#185).
