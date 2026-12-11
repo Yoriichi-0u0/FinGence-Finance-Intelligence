@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
+// Plain browser protections on every response. Vercel already sends HSTS; the Content Security Policy needs a fresh
+// nonce per request, so the proxy sets it. The clipboard stays allowed: Admins copy join links.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   // PDF and OCR reading in a server processing job: pdf.js and tesseract.js load worker code from their own package files, which bundling breaks.
   serverExternalPackages: ["tesseract.js", "@tesseract.js-data/eng", "pdfjs-dist"],
   // A server processing job reads PDFs and scans in the hosted function, so the files pdf.js and tesseract.js load at run
