@@ -91,6 +91,8 @@
   --rail-ink: #f2eff7;
   --rail-muted: #c7c5d0;
   --rail-mark: #bec2ff;
+  /* A tick on the rail. The rail is dark in both themes, so this is the dark theme's green, never the light one. */
+  --rail-good: #53be8e;
 
   --gradient-brand: linear-gradient(#5d67f2, #5d67f2);
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
@@ -761,3 +763,180 @@ details[open] > summary .disclosure-chevron {
 /* The person's own motion setting for the assistant ("Off"), whatever the device prefers. */
 [data-assistant-motion="off"] .fin-mascot *,
 [data-assistant-motion="off"] .wait-halo, [data-assistant-motion="off"] .wait-dots > span, [data-assistant-motion="off"] .skeleton::after { animation: none !important; }
+
+/* paper flow */
+/* The sign-in panel's picture (components/workspace/paper-flow.tsx). Papers pass through a ring, seen at an
+   angle, and the browser sorts card and ring in depth. The rules below are the still frame: the first paper sits in the
+   ring, checked, and the second waits. It moves only for people who have not asked for less motion. */
+.paper-flow-track {
+  --flow-line: color-mix(in srgb, var(--rail-ink) 18%, transparent);
+  --ring-x: calc(44cqw - 70px);
+  --end-x: calc(100cqw - 196px);
+  position: relative;
+  height: 156px;
+  container-type: inline-size;
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+.paper-flow-ring {
+  position: absolute;
+  top: 4px;
+  left: calc(44cqw - 66px);
+  width: 132px;
+  height: 132px;
+  transform: rotateY(62deg);
+  transform-style: preserve-3d;
+}
+.paper-flow-hoop {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid var(--rail-mark);
+  opacity: 0.6;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--rail-mark) 35%, transparent), inset 0 0 18px color-mix(in srgb, var(--rail-mark) 25%, transparent);
+}
+.paper-flow-ring-label {
+  position: absolute;
+  top: 140px;
+  left: calc(44cqw - 80px);
+  width: 160px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--rail-muted);
+}
+.paper-flow-card {
+  position: absolute;
+  top: 37px;
+  left: 0;
+  width: 140px;
+  height: 66px;
+  padding: 8px 10px;
+  border: 1px solid var(--flow-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rail-ink) 9%, var(--rail));
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.35);
+  transform: rotateY(-24deg);
+  transform-origin: 50% 50%;
+}
+.paper-flow-first {
+  --flow-delay: -4.6s;
+  border-color: var(--rail-good);
+  transform: translate3d(var(--ring-x), 0, 0);
+}
+.paper-flow-second {
+  --flow-delay: -11.6s;
+}
+.paper-flow-title {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rail-ink);
+}
+.paper-flow-lines {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+}
+.paper-flow-lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rail-ink) 22%, transparent);
+}
+.paper-flow-lines i:nth-child(2) { width: 78%; }
+.paper-flow-lines i:nth-child(3) { width: 56%; }
+.paper-flow-done {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--rail-good);
+  opacity: 0;
+}
+.paper-flow-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--rail-mark) 30%, transparent), transparent 72%);
+  opacity: 0;
+}
+.paper-flow-first .paper-flow-done { opacity: 1; }
+.paper-flow-first .paper-flow-lines { opacity: 0; }
+.paper-flow-places {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  display: grid;
+  gap: 6px;
+  width: 84px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--rail-ink);
+}
+.paper-flow-places li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paper-flow-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rail-good);
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-flow-card {
+    animation: paper-flow-travel 14s cubic-bezier(0.45, 0, 0.2, 1) var(--flow-delay) infinite both;
+  }
+  .paper-flow-done {
+    animation: paper-flow-check 14s ease var(--flow-delay) infinite both;
+  }
+  .paper-flow-lines {
+    animation: paper-flow-read 14s ease var(--flow-delay) infinite both;
+  }
+  .paper-flow-glow {
+    animation: paper-flow-scan 14s ease var(--flow-delay) infinite both;
+  }
+  .paper-flow-hoop {
+    animation: paper-flow-pulse 7s ease-in-out -4.6s infinite both;
+  }
+  .paper-flow-mark {
+    animation: paper-flow-land 7s ease-out -4.6s infinite both;
+  }
+  .paper-flow-places li:nth-child(2) .paper-flow-mark { animation-delay: -4.45s; }
+  .paper-flow-places li:nth-child(3) .paper-flow-mark { animation-delay: -4.3s; }
+}
+@keyframes paper-flow-travel {
+  0% { transform: translate3d(-16px, 0, 0) rotateY(-24deg); opacity: 0; border-color: var(--flow-line); }
+  6%, 14% { transform: translate3d(0, 0, 0) rotateY(-24deg); opacity: 1; border-color: var(--flow-line); }
+  26% { transform: translate3d(var(--ring-x), 0, 0) rotateY(0deg); border-color: var(--flow-line); }
+  36%, 46% { transform: translate3d(var(--ring-x), 0, 0) rotateY(0deg); opacity: 1; border-color: var(--rail-good); }
+  58%, 100% { transform: translate3d(var(--end-x), 0, -90px) rotateY(22deg) scale(0.6); opacity: 0; border-color: var(--rail-good); }
+}
+@keyframes paper-flow-check { 0%, 34% { opacity: 0; } 38%, 100% { opacity: 1; } }
+@keyframes paper-flow-read { 0%, 34% { opacity: 1; } 38%, 100% { opacity: 0; } }
+@keyframes paper-flow-scan { 0%, 24% { opacity: 0; } 30% { opacity: 1; } 38% { opacity: 0.5; } 46%, 100% { opacity: 0; } }
+@keyframes paper-flow-pulse {
+  0%, 46% { opacity: 0.6; }
+  54%, 84% { opacity: 1; box-shadow: 0 0 28px color-mix(in srgb, var(--rail-mark) 55%, transparent), inset 0 0 22px color-mix(in srgb, var(--rail-mark) 40%, transparent); }
+  94%, 100% { opacity: 0.6; }
+}
+@keyframes paper-flow-land {
+  0%, 12% { opacity: 0.45; transform: none; }
+  18% { opacity: 1; transform: scale(1.7); }
+  32%, 100% { opacity: 0.45; transform: none; }
+}

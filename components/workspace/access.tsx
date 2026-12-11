@@ -7,6 +7,7 @@ import { ErrorSummary, Field, useChecks } from './form-checks';
 import { ArrowLeft, Calculator, KeyRound, LoaderCircle, LogIn, Sparkles, UserCheck } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import { plainMessage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './context';
+import { PaperFlow } from './paper-flow';
 
 const field = 'mt-1.5 block min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus-visible:border-[var(--brand)]';
 const card = 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-panel)] sm:p-6';
@@ -27,7 +28,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
                 <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-[11px] text-[var(--rail-muted)]">Finance + Intelligence</span></span>
             </div>
             <div className="relative mt-10 hidden max-w-md lg:block">
-                <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Bank statements and ledgers, reconciled and explained.</h2>
+                <PaperFlow />
+                <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Finance and accounting papers, read by AI and checked by code.</h2>
                 <ul className="mt-8 space-y-4">{POINTS.map(({ Icon, text }) => <li key={text} className="flex gap-3 text-[15px] leading-relaxed text-[var(--rail-ink)]/90"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] ring-1 ring-inset ring-white/10"><Icon aria-hidden="true" size={17} className="text-[var(--rail-mark)]" /></span><span className="pt-1.5">{text}</span></li>)}</ul>
             </div>
             <p className="relative mt-10 hidden text-xs text-[var(--rail-muted)] lg:block">For SAIC users · by invitation only</p>
