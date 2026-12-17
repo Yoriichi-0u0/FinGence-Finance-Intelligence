@@ -12,7 +12,9 @@
  * - exactly one of its other readings is a reference in the other document, carried there by exactly one record
  *   dated within the matcher's two-day window;
  * - no record of its own document already carries that reference, and no other record wants it;
- * - the other document does not want this record's reference in return (a swap is no choice).
+ * - the other document does not want this record's reference in return (a swap is no choice);
+ * - the matcher pairs neither record as read. A record it already pairs by amount and date keeps its reading: the
+ *   other document's reference may itself be misread, and nothing is left open that would need it.
  *
  * Only references change. Amounts and dates never change. Every choice is returned so the run can disclose it.
  * Pure and deterministic: every candidate is found before any is taken, so the order of records cannot decide.
@@ -22,7 +24,8 @@ import type { CashSourceRow } from '../poc-reconciliation/contracts';
 
 /** The matcher pairs a unique reference automatically within two posting days (`lib/poc-reconciliation/engine.ts`). */
 export const REFERENCE_DAYS = 2;
-export type ReferenceSide = { document: string; rows: CashSourceRow[]; alternatives: ReadonlyMap<string, string[]> };
+/** `paired`: the IDs of the records the matcher pairs with the references as read. */
+export type ReferenceSide = { document: string; rows: CashSourceRow[]; alternatives: ReadonlyMap<string, string[]>; paired: ReadonlySet<string> };
 export type ReferenceChoice = { side: 'BANK' | 'LEDGER'; document: string; recordId: string; read: string; chosen: string; partner: string };
 
 /** The other OCR readings of each record's reference, by record ID: none for a document not read by OCR. */
@@ -56,7 +59,8 @@ function candidates(own: ReferenceSide, other: ReferenceSide, label: ReferenceCh
 
 export function chooseOcrReferences(bank: ReferenceSide, ledger: ReferenceSide): { bank: CashSourceRow[]; ledger: CashSourceRow[]; choices: ReferenceChoice[] } {
     const all = [...candidates(bank, ledger, 'BANK'), ...candidates(ledger, bank, 'LEDGER')];
-    const taken = all.filter(c => all.every(o => o === c || (o.side !== c.side ? o.row !== c.partner && o.partner !== c.row : o.chosen !== c.chosen)));
+    const open = (c: Candidate) => { const [own, other] = c.side === 'BANK' ? [bank, ledger] : [ledger, bank]; return !own.paired.has(c.row.recordId) && !other.paired.has(c.partner.recordId); };
+    const taken = all.filter(c => open(c) && all.every(o => o === c || (o.side !== c.side ? o.row !== c.partner && o.partner !== c.row : o.chosen !== c.chosen)));
     const apply = (rows: CashSourceRow[], side: ReferenceChoice['side']) => rows.map(r => {
         const c = taken.find(t => t.side === side && t.row === r);
         return c ? { ...r, reference: c.chosen } : r;

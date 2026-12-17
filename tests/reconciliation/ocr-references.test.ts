@@ -5,7 +5,7 @@ import { chooseOcrReferences, ocrReferenceAlternatives, type ReferenceSide } fro
 
 const row = (recordId: string, reference: string, date = '2026-03-03', signedCents = '-23954'): CashSourceRow =>
     ({ recordId, sourceId: 's', row: 2, businessId: 'DEMO-001', currency: 'MYR', date, reference, description: 'Packaging purchase', signedCents, sourceTransactionId: null, evidenceIds: [] });
-const side = (document: string, rows: CashSourceRow[], alternatives: Record<string, string[]> = {}): ReferenceSide => ({ document, rows, alternatives: new Map(Object.entries(alternatives)) });
+const side = (document: string, rows: CashSourceRow[], alternatives: Record<string, string[]> = {}, paired: string[] = []): ReferenceSide => ({ document, rows, alternatives: new Map(Object.entries(alternatives)), paired: new Set(paired) });
 const refs = (rows: CashSourceRow[]) => rows.map(r => `${r.recordId}=${r.reference}`);
 
 describe('an OCR reference reading chosen by the other document', () => {
@@ -50,6 +50,12 @@ describe('an OCR reference reading chosen by the other document', () => {
     });
     it('keeps the reading when the two records are more than two days apart', () => {
         unchanged(side('b', [row('B1', 'REFX', '2026-03-06')], { B1: ['REF1'] }), side('l', [row('L1', 'REF1', '2026-03-03')]));
+    });
+    it('keeps the reading when the matcher already pairs the record by amount and date', () => {
+        unchanged(side('b', [row('B1', 'KX89GMGBWSSTF')], { B1: ['KX89GMGBWS5TF'] }, ['B1']), side('l', [row('L1', 'KX89GMGBWS5TF')], {}, ['L1']));
+    });
+    it('keeps the reading when the matcher already pairs the other document\'s record with something else', () => {
+        unchanged(side('b', [row('B1', 'REFX'), row('B2', 'REFY', '2026-03-03', '-100')], { B1: ['REF1'] }, ['B2']), side('l', [row('L1', 'REF1', '2026-03-03', '-100')], {}, ['L1']));
     });
     it('never takes an empty reading', () => {
         unchanged(side('b', [row('B1', 'REFX'), row('B2', '')], { B1: [''] }), side('l', [row('L1', '')]));

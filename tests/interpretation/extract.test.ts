@@ -121,8 +121,12 @@ describe('OCR of a scanned ledger', () => {
         expect(scan.outputs.resolution!.entries.find(e => e.category === 'LEDGER_AMOUNT_ERROR' && e.date === '2026-03-03')).toMatchObject({ description: 'Correct GL-DEMO-0004 to the bank amount (MYR 239.54)', cashEffect: '-3.60' });
         // The choice is never silent: it is one of the run's checks.
         expect(scan.stages.find(s => s.id === 'RECONCILE')!.checks.find(k => k.id === 'ocr-references')).toMatchObject({
-            passed: true, detail: expect.stringContaining('BANK-DEMO-0005: "UBBVNKHA9U9W" not "UBBVNKHA9UOW", as GL-DEMO-0004 in the ledger reads it'),
+            passed: true, detail: `${BANK_SCAN}, BANK-DEMO-0005: "UBBVNKHA9U9W" not "UBBVNKHA9UOW", as GL-DEMO-0004 in the ledger reads it`,
         });
+        // Only that record: a payment the matcher already pairs by amount and date keeps the reference OCR read.
+        const inLedger = new Set(scan.outputs.ledger!.rows.map(r => r.reference));
+        expect(inLedger.has(scan.outputs.bank!.rows.find(r => r.recordId === 'BANK-DEMO-0049')!.reference)).toBe(false);
+        expect(scan.outputs.reconciliation!.results.find(r => r.bankRecordId === 'BANK-DEMO-0049')).toMatchObject({ status: 'REFERENCE_MISMATCH_REVIEW' });
     }, 180000);
     it('a PDF with no readable text is quarantined with its reason', async () => {
         const doc = await PDFDocument.create(); doc.addPage([200, 200]);
