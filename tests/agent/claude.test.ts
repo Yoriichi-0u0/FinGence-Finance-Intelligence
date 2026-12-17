@@ -163,6 +163,8 @@ describe('which part uses Claude, and what comes after it', () => {
         for (const reason of ['REFUSED', 'TOO_LONG', 'LIMIT', 'CHECK_FAILED'] as const) expect(parts.map(p => afterClaude(p, reason))).toEqual(['RULES', 'RULES', 'RULES', 'NOTHING', 'NOTHING']);
     });
     it('with no key and no sign-in, stops at once and says so on the log', async () => {
+        // A developer's own sign-in on this computer (ant auth login) must not count, so the SDK looks in a folder that is not there.
+        vi.stubEnv('ANTHROPIC_CONFIG_DIR', '/nonexistent/fingence-test');
         const client = new Anthropic({ apiKey: null, authToken: null, maxRetries: 0, logLevel: 'off', fetch: async () => { throw new Error('sent'); } });
         await expect(askClaude({ feature: 'fin-assistant', system: [], messages: [{ role: 'user', content: 'x' }] }, new ClaudeTask(), { client })).rejects.toMatchObject({ reason: 'UNAVAILABLE', code: 'NOT_CONFIGURED' });
         expect(outcomes()).toEqual([['FAILED', 'NOT_CONFIGURED']]);
