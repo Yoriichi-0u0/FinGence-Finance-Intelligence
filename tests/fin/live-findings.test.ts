@@ -1,0 +1,72 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { checkAnswer } from '../../lib/fin/answer';
+import { periodCategories } from '../../lib/fin/question-filter';
+import { runFinTool } from '../../lib/fin/tools';
+import { formatValue, type Fact } from '../../lib/grounded-qa/facts';
+import { verifyAnswer } from '../../lib/grounded-qa/gates';
+import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/grounded-qa/tools';
+
+/** Faults found by reading all 44 live answers of 17 December 2026, each pinned with the words Claude really wrote. */
+const doc = (path: string): DocumentInput => ({ name: path.split('/').at(-1)!, bytes: new Uint8Array(readFileSync(join('public/demo', path))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+let month: GroundingIndex, quarter: GroundingIndex, year: GroundingIndex;
+beforeAll(async () => {
+    month = groundingIndex(await processDocuments(['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'].map(doc)))!;
+    quarter = groundingIndex(await processDocuments(['bank-statement-2026-q1-sgd', 'general-ledger-2026-q1-sgd', 'bank-history-2025-04-to-2026-03-sgd'].map(n => doc(`quarter/demo-${n}.csv`))))!;
+    year = groundingIndex(await processDocuments(['bank-statement-2025-fy-myr', 'general-ledger-2025-fy-myr', 'bank-history-2024-01-to-2025-12-myr'].map(n => doc(`full-year/demo-${n}.csv`))))!;
+}, 120_000);
+const facts = (index: GroundingIndex, name: string, args: object, ledger: Fact[] = []) => { const r = runFinTool(index, { name, arguments: args }, ledger); if (!r.ok) throw Error(r.error); return r.facts; };
+const check = (index: GroundingIndex, question: string, all: Fact[], text: string, ...cites: string[]) => {
+    const r = checkAnswer([JSON.stringify({ kind: 'ANSWER', parts: [{ about: 'question', sentences: [{ text, cites }] }], links: [], nextStep: null })], all, { question, catalogue: catalogue(index), categories: periodCategories(index), topics: ['question'] });
+    return r.ok ? null : `${r.code} ${r.problem}`;
+};
+const GRAB = { direction: 'IN', counterparty: 'GrabFood Marketplace Payout', sort: 'LARGEST', limit: 3 };
+
+describe('every lookup says which months it covers', () => {
+    it('so an answer never has to put something else there', () => {
+        const cases: [string, object][] = [['transactions', GRAB], ['counterparties', { direction: 'OUT', limit: 3 }], ['reconciliation', { status: 'ALL_EXCEPTIONS' }], ['anomalies', { severity: 'ANY' }], ['needs_you', {}], ['exceptions', {}], ['cash_flow_statement', {}], ['categories', { limit: 2 }], ['cash_summary', {}]];
+        for (const [name, args] of cases) expect(formatValue(facts(month, name, args)[0].fields.period), name).toBe('March 2026');
+        for (const f of facts(year, 'counterparties', { direction: 'OUT', limit: 3, from: '2025-10', to: '2025-12' })) expect(formatValue(f.fields.period)).toBe('October 2025 to December 2025');
+    });
+    it('a name where the months belong fails its check', () => {
+        const all = facts(month, 'transactions', GRAB), q = 'How much did we receive from GrabFood Marketplace Payout in March?';
+        expect(check(month, q, all, 'In {F1.counterparty} you received {F1.total} from {F1.counterparty}, across {F1.matching} payments.', 'F1')).toMatch(/^CHECK_COUNT_AS_PERIOD/);
+        expect(check(month, q, all, 'In {F1.period} you received {F1.total} from {F1.counterparty}, across {F1.matching} payments.', 'F1')).toBeNull();
+    });
+});
+
+describe('what the first matching pass left is not what is still open', () => {
+    const q = 'What is the difference between the bank statement and the ledger?';
+    it('the reconciliation says how many of its exceptions the rules settled afterwards, and how each one was', () => {
+        const [head, ...items] = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
+        expect(Object.fromEntries(['exceptions', 'settledByRules'].map(k => [k, formatValue(head.fields[k])]))).toEqual({ exceptions: '9', settledByRules: '9' });
+        // The quarter's flagged payment has a prepared entry and still needs a person, so it does not count as settled.
+        const [q1, ...rows] = facts(quarter, 'reconciliation', { status: 'BANK_ONLY' });
+        expect([formatValue(q1.fields.exceptions), formatValue(q1.fields.settledByRules)]).toEqual(['13', '12']);
+        expect(rows.filter(f => formatValue(f.fields.settled) === 'Still needs a person').map(f => formatValue(f.fields.bankRecord))).toEqual(['BANK-Q1-0101']);
+        for (const f of items) expect(formatValue(f.fields.settled), f.label).toMatch(/^(Matched|Timing difference|Correcting entry)/);
+    });
+    it('"9 items are still unexplained" no longer passes', () => {
+        const all = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
+        for (const text of ['{F1.matched} records matched, and {F1.exceptions} items are still unexplained.', '{F1.exceptions} items are still exceptions.', 'The largest unexplained item is {F2.bankRecord}.']) expect(check(month, q, all, text, 'F1', 'F2'), text).toMatch(/^CHECK_STILL_OPEN/);
+        for (const text of ['{F1.matched} records matched, and {F1.settledByRules} differences were settled by a stated rule.', '{F1.exceptions} records did not match in the initial pass.']) expect(check(month, q, all, text, 'F1'), text).toBeNull();
+        const open = facts(month, 'exceptions', {});
+        expect(check(month, q, open, 'There are {F1.items} unexplained differences.', 'F1')).toBeNull();
+    });
+});
+
+describe('the reason a record needs a person', () => {
+    const q = 'What should we do next?';
+    it('may follow "because", and a second sentence may start with an ordinary word', () => {
+        const all = facts(year, 'needs_you', {});
+        expect(check(year, q, all, 'It needs a person because {F2.needsYouBecause}. Its amount is {F2.amount}.', 'F2')).toBeNull();
+        expect(check(year, q, all, 'It needs a person because prices went up, for {F2.amount}.', 'F2')).toMatch(/^CHECK_CONCLUSIONS/);
+        expect(check(year, q, all, 'It needs a person. Acme was paid {F2.amount}.', 'F2')).toMatch(/^CHECK_ENTITIES/);
+    });
+    it('the Groq path\'s own check is unchanged', () => {
+        const all = facts(year, 'needs_you', {}), verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text: 'It is {F2.amount}. Its date is {F2.date}.', cites: ['F2'] }], derived: [] } }, all, { question: q, catalogue: catalogue(year) });
+        expect(verdict.checks.filter(c => !c.passed).map(c => c.id)).toEqual(['entities']);
+    });
+});

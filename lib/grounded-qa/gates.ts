@@ -95,8 +95,11 @@ function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['
     return { id: d.id, label, value: a.kind === 'MONEY' ? { kind: 'MONEY', cents: v.toString(), currency: a.currency } : { kind: 'COUNT', n: Number(v) }, from: [d.a, d.b] };
 }
 
-/** `headings`: takes out a statement's own headings before the conclusions check, given a sentence and the facts it cites. Left out, every word is checked. */
-export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string }): AnswerVerdict {
+/**
+ * Two options, both left out by the Groq path. `headings` takes out words the conclusions check may skip, given a sentence
+ * as written and the facts it cites. `openers` are ordinary words that may start a second sentence inside one text.
+ */
+export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string; openers?: ReadonlySet<string> }): AnswerVerdict {
     const checks: GateCheck[] = [], result = (decision: AnswerVerdict['decision'], extra: Partial<AnswerVerdict> = {}): AnswerVerdict => ({ decision, checks, sentences: null, cited: [], derived: [], missing: null, ...extra });
     const gate = (id: string, label: string, problems: string[]) => { checks.push({ id, label, passed: !problems.length, detail: problems.length ? problems.slice(0, 3).join('; ') : 'Passed' }); return !problems.length; };
     const parsed = answerSchema(facts.map(f => f.id)).safeParse(raw);
@@ -179,14 +182,14 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const entityProblems: string[] = [];
     for (const [i, t] of free.entries()) {
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);
-        const words = t.trim().split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
+        const words = (ctx.openers ? t.trim().replace(/(?<=[.!?:]\s+)[A-Z][a-z']*/g, w => ctx.openers!.has(w) ? w.toLowerCase() : w) : t.trim()).split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
         for (const w of words) if (!VOCABULARY.has(w) && !corpus.includes(w.toLowerCase())) entityProblems.push(`sentence ${i + 1}: unrecognised name "${w}"`);
     }
     if (!gate('entities', 'Every named counterparty or entity comes from a cited fact', entityProblems)) return result('WITHHELD');
 
     // 5. No conclusion the cash records cannot support (accounting classification, cause, advice, allegation).
     const plainText = free.map(t => withoutNames(t, known));
-    const conclusions = plainText.flatMap((t, i) => { const m = (ctx.headings?.(t, expand(answer.sentences[i].cites).map(id => byId.get(id)!)) ?? t).match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
+    const conclusions = plainText.flatMap((t, i) => { const said = ctx.headings ? withoutNames(ctx.headings(answer.sentences[i].text, expand(answer.sentences[i].cites).map(id => byId.get(id)!)).replace(PLACEHOLDER, ' '), known) : t, m = said.match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
     if (!gate('conclusions', 'No unsupported accounting conclusion, cause, advice or allegation', conclusions)) return result('WITHHELD');
     // 5b. No role or category the records do not contain (a correctly cited payee is not thereby a "supplier"),
     // unless the question itself used that word about a counterparty it named.

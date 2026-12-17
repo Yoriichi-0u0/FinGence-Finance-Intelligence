@@ -21,6 +21,7 @@ import { processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, openTotal, type NeedsYouRecord } from '../demo/attention';
 import { combinedSnapshot } from '../demo/pipeline';
 import { periodRange } from '../poc-reconciliation/engine';
+import { RESOLUTION_LABEL } from '../reconciliation/reconcile';
 
 export const MAX_ROWS = 20;
 /** Fields whose text comes from the documents, not from FinGence: quoted to the model as untrusted data. */
@@ -68,6 +69,24 @@ function within(index: GroundingIndex, args: Range, covers: 'STATEMENT' | 'HISTO
     };
 }
 
+/**
+ * The reconciliation lists what its first matching pass could not match. The rules settled most of it afterwards, so each
+ * exception says how, and the summary says how many: without that, "9 exceptions" reads as nine things still open.
+ */
+function settledAfterwards(whole: GroundingIndex, index: GroundingIndex, drafts: Draft[]) {
+    const { reconciliation, resolution } = index.context.outputs;
+    if (!reconciliation || !resolution || !drafts.length) return;
+    const open = new Set(needsYou(whole.context).flatMap(r => [r.bankRecordId, ...r.ledgerRecordIds])), how = new Map(resolution.periods.flatMap(p => p.items).flatMap(i => [i.bankRecordId, ...i.ledgerRecordIds].map(id => [id, i.resolution] as const)));
+    const ids = (r: { bankRecordId: string | null; ledgerRecordIds: string[] }) => [r.bankRecordId, ...r.ledgerRecordIds].filter((id): id is string => !!id);
+    const exceptions = reconciliation.results.filter(r => r.status !== 'MATCH_EXACT' && r.status !== 'MATCH_DATE_SHIFT');
+    Object.assign(drafts[0].fields, { settledByRules: count(exceptions.filter(r => !ids(r).some(id => open.has(id))).length), note: text('Exceptions are what the initial matching left. settledByRules counts those a stated rule settled afterwards; needs_you lists what is still open.') });
+    for (const d of drafts.slice(1)) {
+        const mine = d.sources.filter(s => s.kind !== 'RECONCILIATION').map(s => s.id), found = mine.map(id => how.get(id)).find(Boolean);
+        if (mine.some(id => open.has(id))) d.fields = { ...d.fields, settled: text('Still needs a person') };
+        else if (found) d.fields = { ...d.fields, settled: text(RESOLUTION_LABEL[found]) };
+    }
+}
+
 // ---- Read: the grounded Q&A tools, re-exposed with the catalogue's own enums checked at run time --------------------
 const direction = z.enum(['IN', 'OUT', 'ANY']);
 const grounded = (tool: ToolCall['tool'], covers: 'STATEMENT' | 'HISTORY' = 'STATEMENT') => (whole: GroundingIndex, { from, to, ...args }: Range & { period?: string }): Ran => {
@@ -78,7 +97,8 @@ const grounded = (tool: ToolCall['tool'], covers: 'STATEMENT' | 'HISTORY' = 'STA
     }
     // A name from anywhere in the run is valid: in these months it may simply have nothing.
     const call = toolCallSchema({ months: [...names.months, index.scope.period], counterparties: [...new Set([...names.counterparties, ...inside.counterparties])] }).parse({ tool, ...args });
-    const drafts: Draft[] = runQueries(index, [call]).map(f => ({ label: f.label, primary: f.primary, fields: f.fields, sources: f.sources }));
+    const drafts: Draft[] = runQueries(index, [call]).map(f => ({ label: f.label, primary: f.primary, fields: { period: { kind: 'PERIOD', ym: index.scope.period }, ...f.fields }, sources: f.sources }));
+    if (tool === 'reconciliation') settledAfterwards(whole, index, drafts);
     // The grounded tools list a bounded number of rows (a limit, or eight); their first fact counts every match. Keep that
     // full count, so a bounded list is never mistaken for a complete one.
     if (tool === 'cash_summary' && (from || to) && months.some(m => !whole.statementMonths.includes(m))) for (const d of drafts) d.sources = [{ kind: 'HISTORY', id: index.scope.period }];
@@ -97,7 +117,7 @@ function exceptions(index: GroundingIndex): Ran {
     const total = r.attention.reduce((n, i) => n + abs(toCents(i.effect)), 0n);
     return {
         drafts: [
-            { label: 'Unexplained reconciliation items', primary: 'items', fields: { items: count(r.attention.length), total: money(total, currency), note: text('Only items no stated rule explained; matched, timing and corrected items are not listed.') }, sources: r.attention.map(i => ({ kind: 'RECONCILIATION', id: i.id })) },
+            { label: 'Unexplained reconciliation items', primary: 'items', fields: { period: { kind: 'PERIOD', ym: index.scope.period }, items: count(r.attention.length), total: money(total, currency), note: text('Only items no stated rule explained; matched, timing and corrected items are not listed.') }, sources: r.attention.map(i => ({ kind: 'RECONCILIATION', id: i.id })) },
             ...r.attention.map((i, n): Draft => ({
                 label: `Unexplained item #${n + 1}`, primary: 'amount',
                 fields: { id: text(i.id), period: { kind: 'PERIOD', ym: i.period }, side: text(SIDE_TEXT[sideOf(i)]), amount: money(abs(toCents(i.effect)), currency), date: { kind: 'DATE', iso: i.date }, reference: text(i.reference), description: text(i.description), summary: text(i.summary) },
@@ -188,6 +208,8 @@ function candidateMatches(index: GroundingIndex, args: { id: string; limit: numb
 const NEEDS_A_PERSON = 'What needs a person';
 /** Whether a fact came from `needs_you`: only these may carry an answer about what is open. */
 export const saysWhatNeedsYou = (f: Fact) => f.label === NEEDS_A_PERSON || !!f.fields.needsYouBecause;
+/** Facts that may say something is still unexplained or open: the list itself, and the items no rule explained. */
+export const saysWhatIsOpen = (f: Fact) => saysWhatNeedsYou(f) || f.label.startsWith('Unexplained ');
 /** The list's first fact, when it says that no record and no document needs anyone. */
 export const listIsEmpty = (f: Fact) => f.label === NEEDS_A_PERSON && [f.fields.needYou, f.fields.documentsSetAside].every(v => v?.kind === 'COUNT' && v.n === 0);
 const OPEN_IN_THE_BOOKS = { UNEXPLAINED: 'no stated rule explains the difference', UNIDENTIFIED: 'the books do not show it, and nothing says what it was for' } as const;
@@ -204,7 +226,7 @@ function needsAPerson(index: GroundingIndex): Ran {
     const sourcesOf = (r: NeedsYouRecord): SourceRef[] => [...(r.bankRecordId ? [{ kind: 'BANK_ROW' as const, id: r.bankRecordId }] : []), ...r.ledgerRecordIds.map(id => ({ kind: 'LEDGER_ROW' as const, id }))];
     return {
         drafts: [
-            { label: NEEDS_A_PERSON, primary: 'needYou', fields: { needYou: count(open.length), total: money(toCents(openTotal(open).amount), currency), documentsSetAside: count(attentionCounts(context).documents), note: text('The same list as on Today. Everything else was matched, explained by a rule or confirmed by the books.') }, sources: open.flatMap(sourcesOf) },
+            { label: NEEDS_A_PERSON, primary: 'needYou', fields: { period: { kind: 'PERIOD', ym: index.scope.period }, needYou: count(open.length), total: money(toCents(openTotal(open).amount), currency), documentsSetAside: count(attentionCounts(context).documents), note: text('The same list as on Today. Everything else was matched, explained by a rule or confirmed by the books.') }, sources: open.flatMap(sourcesOf) },
             ...open.map((r, n): Draft => {
                 const row = r.bankRecordId ? rows.get(r.bankRecordId) : undefined, rec = (r.bankRecordId ? bank.get(r.bankRecordId) : undefined) ?? ledger.get(r.ledgerRecordIds[0] ?? '');
                 const signed = row ? toCents(row.signedAmount) : rec ? BigInt(rec.signedCents) : null, date = row?.date ?? rec?.date;
@@ -280,7 +302,7 @@ function cashFlow(index: GroundingIndex): Ran {
     const k = classification(index), currency = index.currency, sections = cashFlowStatement(k), drafts: Draft[] = [];
     const prior = (v: bigint | null): Value => v === null ? text('no prior period') : money(v, currency);
     // The total and the net of each activity come first, so a long list of categories can never push them out.
-    drafts.push({ label: 'Net cash movement, all activities', primary: 'current', fields: { current: money(BigInt(k.current.netCents), currency), prior: prior(k.prior ? BigInt(k.prior.netCents) : null) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
+    drafts.push({ label: 'Net cash movement, all activities', primary: 'current', fields: { period: { kind: 'PERIOD', ym: index.scope.period }, current: money(BigInt(k.current.netCents), currency), prior: prior(k.prior ? BigInt(k.prior.netCents) : null) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
     for (const s of sections) {
         drafts.push({ label: `Net cash from ${s.activity.toLowerCase()} activities`, primary: 'current', fields: { activity: text(s.activity), current: money(s.net.current, currency), prior: prior(s.net.prior) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
     }
@@ -399,7 +421,7 @@ export const FIN_TOOLS = {
     transactions: { tier: 'READ', description: 'Bank transactions, filtered by direction and counterparty, sorted, with record IDs.', args: z.strictObject({ direction, counterparty: z.string().nullable(), sort: z.enum(['LARGEST', 'EARLIEST', 'LATEST']), limit: z.number().int().min(1).max(8), ...range }), run: grounded('transactions', 'HISTORY') },
     counterparties: { tier: 'READ', description: 'The largest counterparties by money received, paid or both.', args: z.strictObject({ direction, limit: z.number().int().min(1).max(10), ...range }), run: grounded('counterparties', 'HISTORY') },
     monthly_history: { tier: 'READ', description: 'Money in, out and net for every month in the verified history.', args: z.strictObject({}), run: grounded('monthly_history') },
-    reconciliation: { tier: 'READ', description: 'Bank against books: the difference, matched counts, and items of one status.', args: z.strictObject({ status: z.enum(RECONCILIATION_FILTERS), ...range }), run: grounded('reconciliation') },
+    reconciliation: { tier: 'READ', description: 'Bank against books: the difference, matched counts, what the initial matching left, and how the rules settled each of those. For what is still open, use needs_you.', args: z.strictObject({ status: z.enum(RECONCILIATION_FILTERS), ...range }), run: grounded('reconciliation') },
     anomalies: { tier: 'READ', description: 'Unusual bank records and whether the books confirmed or flagged each. A candidate is never a finding of fraud.', args: z.strictObject({ severity: z.enum(['ANY', 'HIGH', 'MEDIUM']), ...range }), run: grounded('anomalies') },
     needs_you: { tier: 'READ', description: 'Everything in this period that still needs a person, the same list as on Today: records that look unusual and are not confirmed, differences no rule explains, and money nothing identifies, each with its reason. Use it for what is open, waiting or to check first.', args: z.strictObject({}), run: needsAPerson },
     exceptions: { tier: 'READ', description: 'Only the reconciliation items no stated rule explained, with their IDs. An empty list does not mean that nothing needs a person: use needs_you for that.', args: z.strictObject({}), run: exceptions },
