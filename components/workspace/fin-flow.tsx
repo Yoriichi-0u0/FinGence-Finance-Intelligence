@@ -94,14 +94,24 @@ export function FinFlow({ papers }: { papers: Paper[] }) {
             if (fin.current) fin.current.style.translate = '';
             phase = 'still'; setStep('still');
         };
-        // Fin swims in the open water above the words when there is room, and behind them when there is not.
+        // Does a box touch any line of text in the words? Text lines only: the blocks around them are wider than the text.
+        const over = (words: HTMLElement, box: DOMRect) => {
+            const lines = document.createTreeWalker(words, NodeFilter.SHOW_TEXT), range = document.createRange();
+            for (let node = lines.nextNode(); node; node = lines.nextNode()) {
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) if (r.width && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) return true;
+            }
+            return false;
+        };
+        // Fin swims in the open water above the words when there is room, and beside them when there is not. Only
+        // where Fin really lies over a line of the words does it go quieter, so the words lead.
         const place = () => {
             const words = panel.children[2] as HTMLElement | undefined, logo = panel.children[1] as HTMLElement | undefined;
             if (!anchor.current || !words || !logo) return;
             const top = logo.offsetTop + logo.offsetHeight, room = words.offsetTop - top;
             const open = room >= FIN + 150;
             anchor.current.style.top = open ? `${top + room / 2 - FIN / 2 + 20}px` : '';
-            anchor.current.classList.toggle('paper-flow-behind', !open);
+            anchor.current.classList.toggle('paper-flow-behind', over(words, anchor.current.getBoundingClientRect()));
         };
         const sync = () => {
             const allowed = wide.matches && moving.matches;
@@ -126,6 +136,7 @@ export function FinFlow({ papers }: { papers: Paper[] }) {
         const onVisible = () => { if (document.visibilityState === 'visible') shown?.(); };
 
         place(); sync();
+        void document.fonts.ready.then(place); // lines move once the web font arrives
         const resized = new ResizeObserver(place); resized.observe(panel);
         wide.addEventListener('change', sync); moving.addEventListener('change', sync);
         panel.addEventListener('pointermove', lean); panel.addEventListener('pointerdown', feed);

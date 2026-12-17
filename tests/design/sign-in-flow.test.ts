@@ -66,4 +66,9 @@ describe('the motion', () => {
         expect(scene).toMatch(/\.cancel\(\)/);
         expect(scene).toMatch(/removeEventListener\(['"]pointermove/);
     });
+    it('dims Fin only where it lies over a line of the words, not whenever space is short', () => {
+        expect(scene).toMatch(/createTreeWalker\([^)]*NodeFilter\.SHOW_TEXT/);
+        expect(scene).toMatch(/classList\.toggle\('paper-flow-behind', over\(/);
+        expect(scene).not.toMatch(/toggle\('paper-flow-behind', !open\)/);
+    });
 });
