@@ -61,7 +61,7 @@ export function checkAnswer(texts: string[], facts: Fact[], ctx: AnswerContext):
 }
 
 /** A statement about this business's money, which needs a cited fact: a movement, a rank or a verdict. */
-const CLAIM = /\b(rose|fell|grew|dropped|increased|decreased|declined|went (up|down))\b|\b(was|were|is|are)\b[^.]{0,40}\b(largest|biggest|highest|lowest|smallest|most|least|high|low|good|bad|fine|strong|weak|healthy|unhealthy)\b|\b(looks?|seems?|appears?)\b(?! (at|for|into|up|unusual)\b)(?= \w)/i;
+const CLAIM = /\b(rose|fell|grew|dropped|increased|decreased|declined|went (up|down))\b|\b(was|were|is|are)\b[^.]{0,40}\b(largest|biggest|highest|lowest|smallest|most|least|high|low|good|bad|fine|strong|weak|healthy|unhealthy)\b|\b(looks?|seems?|appears?)\b(?! (at|for|into|up|unusual|through|over|(in|on) (this|the|your|any))\b)(?= \w)/i;
 const JUDGEMENT = /\b(scam\w*|brib\w*|corrupt\w*|stolen|thie(f|ves)|illegal|(you|we|i) (should|must|ought)|afford|borrow\w*|likely|probably)\b/i;
 /** "The records do not say…", "I can't give…": what is missing, not what is so. Never "you cannot" or "that payment does not". */
 const LIMIT = /\b(records?|statements?|ledgers?|books|i|fingence)\b[^.]{0,30}?\b(can(no|')t|can not|(do|does)( not|n't) (say|show|hold|mark|give|record|include|state))\b/i;
@@ -75,8 +75,6 @@ const INVESTING_HEADING = /\binvesting(?=(?:,? (?:and )?(?:operating|financing))
 const SUGGESTS = /(?:^|[.,;:]|\b(?:to|then|now|please|let's|you|we))\s*(?:grow|expand|increase|raise|boost|cut|reduce|put|move|start|stop|try|do|make|use|fund|favou?r|choose|consider)\b|\b(?:would|could|might|can|should|better|best|worth|wise\w*|sensible|good|ideal|consider)\b/i;
 /** "9 items are still unexplained", from the first matching pass: the rules may have settled every one of them since. */
 const STILL_OPEN = /\b(still|remain\w*)\b[^.,;:]{0,30}\b(unexplained|unresolved|unsettled|unmatched|open|exceptions?|outstanding)\b|\bunexplained\b/i;
-/** Words that may start a second sentence. Anything else with a capital letter must be a name from the facts. */
-const OPENERS = new Set(['Its', 'They', 'Their', 'That', 'Those', 'These', 'Everything', 'Nothing', 'Most', 'Some', 'Only', 'Both', 'Next', 'Then', 'After', 'Before', 'Here', 'Altogether', 'Overall', 'Also', 'Please', 'You', 'We', 'Not', 'Yes', 'Other', 'Others']);
 const withoutHeading = (text: string) => SUGGESTS.test(text.trim()) ? text : text.replace(INVESTING_HEADING, ' ');
 /** In an answer with figures, the sentence must also rest on the statement itself. */
 const statementHeading = (text: string, cited: Fact[]): string => cited.some(f => /\binvesting\b|\ball activities\b/i.test(`${f.label} ${f.fields.activity?.kind === 'TEXT' ? f.fields.activity.text : ''}`)) ? withoutHeading(text) : text;
@@ -128,7 +126,7 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
     for (const part of reply.parts) {
         if (!ctx.topics.includes(part.about) || seen.has(part.about)) { problems.push({ id: 'PARTS', text: `"${part.about.slice(0, 80)}" was not asked for, or is there twice` }); continue; }
         seen.add(part.about);
-        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: allowedWords, openers: OPENERS });
+        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: allowedWords, manySentences: true });
         if (verdict.decision !== 'ACCEPTED') { const c = verdict.checks.find(x => !x.passed)!; problems.push({ id: c.id, text: `${part.about}: ${c.label} (${c.detail})` }); continue; }
         // Another period's figure reads like this period's unless its own sentence says which period it is.
         const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));

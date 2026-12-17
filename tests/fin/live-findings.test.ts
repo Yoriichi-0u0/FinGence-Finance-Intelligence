@@ -57,13 +57,22 @@ describe('what the first matching pass left is not what is still open', () => {
     });
 });
 
+describe('a name the records do not have', () => {
+    const say = (text: string) => { const r = checkAnswer([JSON.stringify({ kind: 'CANNOT', parts: [{ about: 'question', sentences: [{ text, cites: [] }] }], links: [], nextStep: null })], [], { question: 'List the payments we made to Acme Holdings Sdn Bhd.', catalogue: catalogue(month), categories: periodCategories(month), topics: ['question'] }); return r.ok ? null : r.code; };
+    it('can be said not to be there, with what else to look at', () => {
+        for (const text of ['I can list the payments to any name that does appear in this period.', 'You can also look through every record on the Transactions page.']) expect(say(text), text).toBeNull();
+        for (const text of ['Your cash looks good.', 'The payments appear normal.', 'It looks like fraud.']) expect(say(text), text).toBe('CHECK_UNCITED_CLAIM');
+    });
+});
+
 describe('the reason a record needs a person', () => {
     const q = 'What should we do next?';
     it('may follow "because", and a second sentence may start with an ordinary word', () => {
         const all = facts(year, 'needs_you', {});
         expect(check(year, q, all, 'It needs a person because {F2.needsYouBecause}. Its amount is {F2.amount}.', 'F2')).toBeNull();
         expect(check(year, q, all, 'It needs a person because prices went up, for {F2.amount}.', 'F2')).toMatch(/^CHECK_CONCLUSIONS/);
-        expect(check(year, q, all, 'It needs a person. Acme was paid {F2.amount}.', 'F2')).toMatch(/^CHECK_ENTITIES/);
+        for (const text of ['It needs a person. Being listed is a reason to look at {F2.amount}.', 'It was paid on {F2.date}. Correcting entries are prepared but not posted.', 'It needs a person. It\'s {F2.amount}, paid on {F2.date}.']) expect(check(year, q, all, text, 'F2'), text).toBeNull();
+        for (const text of ['It needs a person. Acme Holdings was paid {F2.amount}.', 'It needs a person, and Acme was paid {F2.amount}.']) expect(check(year, q, all, text, 'F2'), text).toMatch(/^CHECK_ENTITIES/);
     });
     it('the Groq path\'s own check is unchanged', () => {
         const all = facts(year, 'needs_you', {}), verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text: 'It is {F2.amount}. Its date is {F2.date}.', cites: ['F2'] }], derived: [] } }, all, { question: q, catalogue: catalogue(year) });
