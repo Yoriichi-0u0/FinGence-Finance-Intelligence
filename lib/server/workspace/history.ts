@@ -1,4 +1,5 @@
 import 'server-only';
+import { z } from 'zod';
 import { savedRunSchema } from '../../history/saved-run';
 import { boundedForm, noStoreJson as json, sameOrigin } from '../ai/request';
 import { fileStore, objectPath, type FileStore } from '../files/store';
@@ -27,6 +28,16 @@ export async function listHistory(request: Request, deps: HistoryDeps) {
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     const result = await rpc('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: scope }, deps.store, deps.transport);
     return result.ok ? json({ scope, role: who.principal.role, ...result.value as object }) : fail(result.error);
+}
+
+const ownRunSchema = z.object({ id: z.string(), at: z.string(), status: z.string(), businessName: z.string().nullable(), period: z.string().nullable(), currency: z.string().nullable(), filesKept: z.boolean() });
+export type OwnSavedRun = z.infer<typeof ownRunSchema>;
+/** The caller's own saved runs, newest first, for the assistant. Never anyone else's, whatever the caller's role. */
+export async function ownSavedRuns(headers: Headers, deps: HistoryDeps): Promise<OwnSavedRun[] | null> {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return null;
+    const result = await rpc<{ runs: unknown }>('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: 'mine' }, deps.store, deps.transport);
+    return result.ok ? z.array(ownRunSchema).safeParse(result.value.runs).data ?? null : null;
 }
 
 type Saved = { organizationId: string; documents: { sha256: string; contentType: string; name: string; stored: boolean; objectKey: string | null }[]; filesKept: boolean };

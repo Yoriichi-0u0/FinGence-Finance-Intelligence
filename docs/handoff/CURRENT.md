@@ -84,6 +84,16 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
 - **Data:** `supabase/sql/workspace-v4-preferences.sql`, one strict layout shape checked by the route, the function and the table (`lib/dashboard/layout.ts`). **Applied to FinGence-Production on 12 Nov 2026** (migration `fingence_workspace_v4_preferences`, on the owner's go-ahead), and verified there: RLS is forced, only the service role may execute the functions, and an unknown card is refused. With the workspace off, the layout is kept in the browser.
 - **Locally:** `scripts/dev-store.mjs` applies v4 on every start.
 
+## Claude groundwork for the assistant — 17 December 2026
+
+Built and tested with scripted replies only. **No route or screen uses it, and no live Claude call has been made.**
+
+- **Saved periods on the server:** `lib/server/agent/saved-period.ts` rebuilds a saved run from its stored documents, with the reader's own permissions. Tests compare every tool's result with what the browser gives.
+- **Client:** `askClaude` in `lib/server/ai/claude.ts`. See [ai-calls.md](../ai-integration/ai-calls.md).
+- **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 22 read-only tools, at most 12 requests or 240 seconds.
+- **Question filter:** `openCheck` in `lib/fin/question-filter.ts` lets through what a tool can answer, including the categories a period's books use. `preCheck` is unchanged and still guards the Groq path.
+- **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.
+
 ## Technical log and the AI-call door — 11 November 2026
 
 - **The door.** Every AI model call goes through `withAiCall` in `lib/ai-calls/`. It records metadata only: feature, model, key name, tokens, cost, time, outcome and who. The strict contract (`lib/ai-calls/contract.ts`) rejects anything else.

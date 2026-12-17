@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}));
 import type { PGlite } from '@electric-sql/pglite';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { interpretationsOf } from '../../lib/document-ingestion/ingest';
+import { modelView } from '../../lib/grounded-qa/facts';
 import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { replayRun } from '../../lib/history/replay';
 import { savedRunPayload, type RestoreBundle } from '../../lib/history/saved-run';
@@ -12,6 +13,7 @@ import { extractDocument } from '../../lib/interpretation/extract';
 import { stopOcr } from '../../lib/interpretation/ocr';
 import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
+import { agentEnv, MAX_OPENED, runAgentTool } from '../../lib/server/agent/tools';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
 import { createJob, runJob } from '../../lib/server/processing/jobs';
@@ -149,6 +151,48 @@ describe('a saved period is turned away, with a reason, when it cannot be proved
     }, 60_000);
     it('a run that verified nothing', async () => expect(await refusal(await saveInBrowser([doc(MARCH[0])]))).toBe('409 NOTHING_VERIFIED'));
     it('a damaged saved bundle', () => changed(`bundle = '{"interpretations": 4}'`, async () => expect(await refusal(id)).toBe('409 PERIOD_UNREADABLE')));
+});
+
+describe('the tools that read a person\'s other saved periods', () => {
+    let open: string, quarter: string, theirs: string;
+    beforeAll(async () => {
+        quarter = await saveInBrowser(SAMPLES.quarter(), 'admin@example.invalid'); open = await saveInBrowser(SAMPLES.month(), 'admin@example.invalid');
+        theirs = await saveInBrowser(SAMPLES.month(), 'finance2@example.invalid');
+    }, 60_000);
+    const envFor = async (id = open, cookie = admin, d = deps()) => { const p = await savedPeriod(as(cookie), id, deps()); if (!p.ok) throw Error(p.code); return agentEnv(p, as(cookie), d); };
+    const run = async (env: Awaited<ReturnType<typeof envFor>>, name: string, args: object = {}) => { const r = await runAgentTool(env, { name, arguments: args }, []); return r.ok ? modelView(r.facts) : r.error; };
+
+    it('list only the caller\'s own runs, without the open one, even for an Admin who may open anybody\'s', async () => {
+        const runs = await run(await envFor(), 'saved_runs') as { fields: Record<string, string> }[];
+        expect(runs.map(r => r.fields.id)).toEqual([quarter]);
+        expect(runs[0].fields).toMatchObject({ currency: 'SGD', canBeOpened: 'yes' });
+        expect((await savedPeriod(as(admin), theirs, deps())).ok).toBe(true);
+        expect(await run(await envFor(), 'saved_run_summary', { id: theirs })).toBe(`No saved period ${theirs}. Use saved_runs for the list.`);
+    });
+    it('give another period\'s own figures, each labelled with that period', async () => {
+        const facts = await run(await envFor(), 'saved_run_summary', { id: quarter }) as { label: string; fields: Record<string, string> }[];
+        const there = await savedPeriod(as(admin), quarter, deps());
+        if (!there.ok) throw Error(there.code);
+        const own = await runAgentTool(agentEnv(there, as(admin), deps()), { name: 'cash_summary', arguments: {} }, []);
+        expect(facts.length).toBeGreaterThan(3);
+        expect(facts.every(f => f.label.startsWith('Saved period '))).toBe(true);
+        expect(facts[0].fields).toEqual(own.ok && modelView(own.facts)[0].fields);
+        expect(JSON.stringify(facts)).toContain('SGD');
+    });
+    it('open at most two other periods in a task, and the same one again for free', async () => {
+        const env = await envFor();
+        for (let n = 0; n < MAX_OPENED; n++) env.opened.add(`other-${n}`);
+        expect(await run(env, 'saved_run_summary', { id: quarter })).toBe('Only two other periods can be opened in one task.');
+        env.opened.delete('other-0'); env.opened.add(quarter);
+        expect(Array.isArray(await run(env, 'saved_run_summary', { id: quarter }))).toBe(true);
+    });
+    it('say so when there are none, or when the store cannot be reached, and never throw', async () => {
+        const alone = await savedPeriod(as(finance2), theirs, deps());
+        if (!alone.ok) throw Error(alone.code);
+        expect(JSON.stringify(await run(agentEnv(alone, as(finance2), deps()), 'saved_runs'))).toContain('There are no other saved periods.');
+        const down = { ...deps(), transport: (async () => { throw new TypeError('network'); }) as typeof fetch };
+        for (const [name, args] of [['saved_runs', {}], ['saved_run_summary', { id: quarter }]] as const) expect(await run(await envFor(open, admin, down), name, args), name).toBe('The saved runs cannot be read right now.');
+    });
 });
 
 describe('who may have a period rebuilt', () => {

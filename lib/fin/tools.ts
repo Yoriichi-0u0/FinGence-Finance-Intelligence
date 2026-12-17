@@ -25,9 +25,9 @@ export const MAX_ROWS = 20;
 /** Fields whose text comes from the documents, not from FinGence: quoted to the model as untrusted data. */
 export const UNTRUSTED_FIELDS = new Set(['description', 'reference', 'counterparty', 'name', 'category', 'rationale', 'document']);
 
-type Draft = Omit<Fact, 'id' | 'query'>;
+export type Draft = Omit<Fact, 'id' | 'query'>;
 /** `total` counts every matching row; `truncated` is set when the wrapped code listed fewer than matched. */
-type Ran = { drafts: Draft[]; total: number; truncated?: boolean };
+export type Ran = { drafts: Draft[]; total: number; truncated?: boolean };
 export type ToolResult = { tool: string; ok: true; facts: Fact[]; total: number; truncated: boolean } | { tool: string; ok: false; error: string };
 
 const abs = (v: bigint) => v < 0n ? -v : v;
@@ -366,6 +366,14 @@ export const FIN_TOOLS = {
 export type FinToolName = keyof typeof FIN_TOOLS;
 export const FIN_TOOL_NAMES = Object.keys(FIN_TOOLS) as FinToolName[];
 
+/** What a tool found, with its facts numbered after the task's earlier ones. */
+export function numbered(tool: string, { drafts, total, truncated }: Ran, ledger: Fact[]): ToolResult {
+    const kept = drafts.slice(0, MAX_ROWS), query = new Set(ledger.map(f => f.query)).size;
+    return { tool, ok: true, facts: kept.map((d, n) => ({ ...d, id: `F${ledger.length + n + 1}`, query })), total, truncated: !!truncated || drafts.length > MAX_ROWS || total > kept.length };
+}
+/** Arguments that do not fit, as an error the model can read. */
+export const misfit = (tool: string, error: z.ZodError): ToolResult => ({ tool, ok: false, error: `The arguments do not fit: ${error.issues.map(i => `${i.path.join('.') || 'arguments'} ${i.message}`).join('; ')}`.slice(0, 300) });
+
 /**
  * Run one tool call: validate its arguments, run it, and number its facts after the task's earlier ones. Errors come
  * back as a result the model can read and recover from, never as an exception.
@@ -375,12 +383,9 @@ export function runFinTool(index: GroundingIndex, call: { name: string; argument
     const tool = Object.hasOwn(FIN_TOOLS, call.name) ? (FIN_TOOLS as Record<string, Tool>)[call.name] : undefined;
     if (!tool) return { tool: call.name, ok: false, error: `There is no tool called ${call.name}.` };
     const args = tool.args.safeParse(call.arguments);
-    if (!args.success) return { tool: call.name, ok: false, error: `The arguments do not fit: ${args.error.issues.map(i => `${i.path.join('.') || 'arguments'} ${i.message}`).join('; ')}`.slice(0, 300) };
-    try {
-        const { drafts, total, truncated } = tool.run(index, args.data as never, ledger);
-        const kept = drafts.slice(0, MAX_ROWS), query = new Set(ledger.map(f => f.query)).size;
-        return { tool: call.name, ok: true, facts: kept.map((d, n) => ({ ...d, id: `F${ledger.length + n + 1}`, query })), total, truncated: !!truncated || drafts.length > MAX_ROWS || total > kept.length };
-    } catch (error) {
+    if (!args.success) return misfit(call.name, args.error);
+    try { return numbered(call.name, tool.run(index, args.data as never, ledger), ledger); }
+    catch (error) {
         if (error instanceof ToolError) return { tool: call.name, ok: false, error: error.message };
         if (error instanceof z.ZodError) return { tool: call.name, ok: false, error: 'Those values are not in this run (for example a month or counterparty it does not have).' };
         throw error;

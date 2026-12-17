@@ -123,6 +123,16 @@ Use `askClaude` from `lib/server/ai/claude.ts`; do not build another Claude clie
 Each part uses Claude only when it is named in `FINGENCE_CLAUDE_TASKS` (`assistant`, `report`, `review`, `papers`,
 `proactive`, separated by commas). Empty or unset means none does. **No feature reads this setting yet.**
 
+For a task that looks things up, use `runAgent` (`lib/server/agent/loop.ts`), or `askAgent` (`question.ts`) for one
+question. They send the fixed rules and tools, run the read-only tools, check the answer in code and allow one correction.
+
+- **Keep the fixed part fixed.** The rules, tools and answer format must be the same for every person, period and task, or
+  the cache is lost. Names, months and the task go in the first message. A test compares the bytes.
+- **A new tool only reads.** Put it in `lib/fin/tools.ts` when it needs just the open period, otherwise in
+  `lib/server/agent/tools.ts`. Return facts, never sentences with figures.
+- **An answer that fails** goes back once with the check that failed, then the rules answer. The log shows `CHECK_…`,
+  `FORMAT` or `REQUEST_LIMIT`.
+
 Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is never built inside a test run.
 
 | Code on the log | Meaning |
