@@ -65,6 +65,19 @@ describe('a cash flow statement may use its own headings', () => {
     });
 });
 
+describe('an answer about some months can say which months', () => {
+    const half = { limit: 1, category: 'Rent', from: '2025-07', to: '2025-12' };
+    it('categories says which months it covers, on every fact', () => {
+        for (const f of facts('year', 'categories', half)) expect(formatValue(f.fields.period)).toBe('July 2025 to December 2025');
+        expect(formatValue(facts('month', 'categories', { limit: 1 })[0].fields.period)).toBe('March 2026');
+    });
+    it('and a count is never taken for the months: "In 14, you paid…" was shown live', () => {
+        const all = facts('year', 'categories', half), q = 'How much did we spend on rent in the second half of the year?', say = (text: string) => check('year', q, all, [{ text, cites: ['F1', 'F2'] }]);
+        for (const text of ['In {F1}, you paid {F2.moneyOut} under {F2.category}.', 'You paid {F2.moneyOut} under {F2.category} during {F1.categories}.', 'From the start to the end of the period ({F1}) you paid {F2.moneyOut} under {F2.category}.']) expect(say(text), text).toBe('CHECK_COUNT_AS_PERIOD');
+        for (const text of ['In {F1.period}, you paid {F2.moneyOut} under {F2.category}.', 'You paid {F2.moneyOut} under {F2.category} in {F2.records} payments.']) expect(say(text), text).toBeNull();
+    });
+});
+
 describe('money out has no minus sign, because the words already say so', () => {
     const value = (f: Fact, field: string) => BigInt((f.fields[field] as { cents: string }).cents);
     it('in categories, the cash flow statement and the cash plan, while net figures keep theirs', () => {

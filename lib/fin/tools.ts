@@ -256,17 +256,18 @@ function classification(index: GroundingIndex) {
 function categories(whole: GroundingIndex, args: Range & { limit: number; category?: string }): Ran {
     const k = classification(whole), { index, months } = within(whole, args, 'HISTORY'), currency = index.currency;
     const c = index === whole ? k.current : summarizeMonths(k, whole.history, months)!, inside = new Set(months);
+    const period: Value = { kind: 'PERIOD', ym: index.scope.period };
     const sorted = [...c.categories].sort((a, b) => Number(abs(BigInt(b.netCents)) - abs(BigInt(a.netCents))) || a.category.localeCompare(b.category));
     const wanted = args.category?.trim().toLowerCase(), list = wanted === undefined ? sorted : sorted.filter(t => t.category.toLowerCase() === wanted);
     if (!list.length && wanted !== undefined) throw new ToolError(`No category called ${args.category} in ${index.scope.period}. The categories are: ${sorted.map(t => t.category).join(', ')}.`.slice(0, 600));
     return {
         drafts: [
-            { label: `Cash by category, ${index.scope.period}`, primary: 'categories', fields: { categories: count(c.categories.length), classifiedShare: percentValue(c.classifiedShare), fromTheBooksShare: percentValue(c.booksShare), note: text('Categories come from the books\' own labels and a few stated bank rules, never from AI.') }, sources: [{ kind: 'TOTALS', id: index.scope.period }] },
+            { label: `Cash by category, ${index.scope.period}`, primary: 'categories', fields: { period, categories: count(c.categories.length), classifiedShare: percentValue(c.classifiedShare), fromTheBooksShare: percentValue(c.booksShare), note: text('Categories come from the books\' own labels and a few stated bank rules, never from AI.') }, sources: [{ kind: 'TOTALS', id: index.scope.period }] },
             ...list.slice(0, args.limit).map((t): Draft => {
                 const rows = k.rows.filter(r => r.category === t.category && inside.has(r.period)).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
                 return {
                     label: `Category #${sorted.indexOf(t) + 1} by size`, primary: 'net',
-                    fields: { category: text(t.category), activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(-BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
+                    fields: { category: text(t.category), period, activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(-BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
                     sources: rows.length ? rows : [{ kind: 'HISTORY', id: index.scope.period }],
                 };
             }),

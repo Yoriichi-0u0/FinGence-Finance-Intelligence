@@ -76,6 +76,8 @@ const SUGGESTS = /(?:^|[.,;:]|\b(?:to|then|now|please|let's|you|we))\s*(?:grow|e
 const withoutHeading = (text: string) => SUGGESTS.test(text.trim()) ? text : text.replace(INVESTING_HEADING, ' ');
 /** In an answer with figures, the sentence must also rest on the statement itself. */
 const statementHeading = (text: string, cited: Fact[]) => cited.some(f => /\binvesting\b|\ball activities\b/i.test(`${f.label} ${f.fields.activity?.kind === 'TEXT' ? f.fields.activity.text : ''}`)) ? withoutHeading(text) : text;
+/** A count standing where the months belong: "In 14, you paid…" is a real figure in the wrong place. */
+const COUNT_AS_PERIOD = /\b(?:in|during|since|until)\s+\{(F\d+)(?:\.(\w+))?\}(?=\s*(?:[,.;]|$))|\b(?:year|quarter|period)\s*\(\s*\{(F\d+)(?:\.(\w+))?\}\s*\)/gi;
 /** "Nothing needs you", however it is put. Only the list that Today shows can say so. */
 const NOTHING_OPEN = /\b(nothing(?! else)|none|no one|nobody|no(?! other| more)|not any\w*|zero)\b(?:(?!\b(?:and|but)\b)[^.,;:]){0,60}\b(needs? (you|your|a person|attention|review\w*|checking|action|to be)|need (you|your|a person|attention|review\w*|checking|action|to be)|(waiting|left) for (you|a person|someone|review)|still open|left to (do|check|review|settle))\b|\ball clear\b/i;
 
@@ -124,6 +126,8 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         // Another period's figure reads like this period's unless its own sentence says which period it is.
         const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));
         if (unnamed.length) { problems.push({ id: 'OTHER_PERIOD', text: `${part.about}: ${unnamed[0]} is from another period, so its sentence must include {${unnamed[0]}.savedPeriod}` }); continue; }
+        const counted = part.sentences.flatMap(s => [...s.text.matchAll(COUNT_AS_PERIOD)].filter(([, a, x, b, y]) => { const f = byId.get(a ?? b)!; return f.fields[x ?? y ?? f.primary].kind === 'COUNT'; }));
+        if (counted.length) { problems.push({ id: 'COUNT_AS_PERIOD', text: `${part.about}: "${counted[0][0]}" is a count, not the months it covers. Use a field that holds the period, such as {F1.period}` }); continue; }
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
