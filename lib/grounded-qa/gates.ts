@@ -24,7 +24,7 @@ export function namedCounterparties(text: string, counterparties: string[]): str
     return counterparties.filter(n => t.includes(n.toLowerCase()) || (first(n).length > 3 && new RegExp(`\\b${first(n)}\\b`).test(t)));
 }
 /** The text with every named counterparty removed, so a name like "POS Sales Settlement" is never read as a claim. */
-function withoutNames(text: string, counterparties: string[]) {
+export function withoutNames(text: string, counterparties: string[]) {
     return [...counterparties].sort((a, b) => b.length - a.length).reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' '), text);
 }
 
