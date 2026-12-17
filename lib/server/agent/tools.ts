@@ -9,7 +9,7 @@ import { ownSavedRuns, type HistoryDeps, type OwnSavedRun } from '../workspace/h
 import { savedPeriod, type SavedPeriod } from './saved-period';
 
 /**
- * Every tool Claude may use: the read-only tools over the open period (lib/fin/tools.ts), and five that need the server.
+ * Every tool Claude may use: the read-only tools over the open period (lib/fin/tools.ts), and four that need the server.
  * None changes anything, so an instruction hidden in a document has nothing to trigger. Database reads are named functions,
  * never a query from the model, and the person comes from their session, never from an argument.
  */
@@ -57,8 +57,8 @@ async function savedRunSummary(env: AgentEnv, args: { id: string }): Promise<Ran
     env.opened.add(args.id);
     const opened = await env.openRun(args.id);
     if (!opened.ok) throw new ToolError(opened.reason);
-    const { index } = opened, period = formatValue({ kind: 'PERIOD', ym: index.scope.period });
-    const first = (name: string, args: object): Draft[] => { const r = runFinTool(index, { name, arguments: args }, []); return r.ok ? r.facts.slice(0, 1).map(({ label, primary, fields, sources }) => ({ label: `Saved period ${period}: ${label}`.slice(0, 300), primary, fields, sources })) : []; };
+    const { index } = opened, when: Draft['fields'][string] = { kind: 'PERIOD', ym: index.scope.period }, period = formatValue(when);
+    const first = (name: string, args: object): Draft[] => { const r = runFinTool(index, { name, arguments: args }, []); return r.ok ? r.facts.slice(0, 1).map(({ label, primary, fields, sources }) => ({ label: `Saved period ${period}: ${label}`.slice(0, 300), primary, fields: { ...fields, savedPeriod: when }, sources })) : []; };
     const drafts = [...first('cash_summary', {}), ...first('categories', { limit: 1 }), ...first('reconciliation', { status: 'ALL_EXCEPTIONS' }), ...first('exceptions', {}), ...first('anomalies', { severity: 'ANY' }), ...first('confidence', {})];
     return { drafts, total: drafts.length };
 }

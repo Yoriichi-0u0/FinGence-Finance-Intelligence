@@ -176,7 +176,8 @@ describe('the tools that read a person\'s other saved periods', () => {
         const own = await runAgentTool(agentEnv(there, as(admin), deps()), { name: 'cash_summary', arguments: {} }, []);
         expect(facts.length).toBeGreaterThan(3);
         expect(facts.every(f => f.label.startsWith('Saved period '))).toBe(true);
-        expect(facts[0].fields).toEqual(own.ok && modelView(own.facts)[0].fields);
+        expect(facts.map(f => f.fields.savedPeriod)).toEqual(facts.map(() => 'January 2026 to March 2026'));
+        expect(facts[0].fields).toEqual(own.ok && { ...modelView(own.facts)[0].fields, savedPeriod: 'January 2026 to March 2026' });
         expect(JSON.stringify(facts)).toContain('SGD');
     });
     it('open at most two other periods in a task, and the same one again for free', async () => {

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/grounded-qa/tools';
 import type { Fact } from '../../lib/grounded-qa/facts';
 import { ANSWER_FORMAT, checkAnswer, NEXT_STEPS, plainWords, type AnswerContext } from '../../lib/fin/answer';
-import { FIN_LINKS } from '../../lib/fin/contracts';
+import { FIN_LINKS, FIN_PAGES } from '../../lib/fin/contracts';
 import { periodCategories } from '../../lib/fin/question-filter';
 import { runFinTool } from '../../lib/fin/tools';
 import { phase1 } from '../grounded-qa/fixtures';
@@ -73,6 +73,46 @@ describe('a guide answer, or one that says it cannot', () => {
         expect(problem(say('GUIDE', 'You paid about twenty thousand.'))).toBe('CHECK_FIGURE_IN_REPLY');
         expect(problem(say('GUIDE', 'Borneo Fresh Supplies was paid the most.'))).toBe('CHECK_UNCITED_NAME');
         expect(problem(say('CANNOT', 'The records do not say why Borneo Fresh Supplies changed its prices.'), ctx('Why did Borneo Fresh Supplies raise its prices?'))).toBeNull();
+    });
+    it.each([
+        'Payroll was your largest cost.', 'You should invest the spare cash.', 'I would put the spare money into shares and recommend it.', 'That payment looks like fraud.', 'That payment does not look like fraud.',
+        'Your cash fell last month.', 'Your profit was good.', 'The records look healthy.', 'Your largest payee is a supplier.', 'The records do not say why, but payroll was the largest.', 'Rent went up.',
+        'You cannot afford a loan.',
+    ])('may not slip in a claim, advice or an accusation, whichever kind Claude picks: %s', text => {
+        for (const kind of ['GUIDE', 'CANNOT']) expect(problem(say(kind, text)), kind).toBe('CHECK_UNCITED_CLAIM');
+    });
+    it.each([
+        'The records do not say why this happened.', 'Bank and cash records cannot give profit, revenue or tax.', 'The records do not mark who is a supplier, a customer or an employee.', 'I can\'t give advice on what to do with your money.',
+        'Cash records can\'t show fraud. I can show the records that look unusual and what your books say about each.', 'The records do not say why cash fell.',
+    ])('may say what the records cannot show: %s', text => expect(problem(say('CANNOT', text))).toBeNull());
+    it('may still explain every page', () => {
+        for (const [href, p] of Object.entries(FIN_PAGES)) expect(problem(say('GUIDE', `${p.label} is where you find ${p.about}.`)), href).toBeNull();
+        for (const text of ['Hello! What would you like to look at?', 'Open Documents, process a sample or your own files, then read Today.', 'An unusual record is a reason to look, not a verdict.', 'Confidence shows how much of the period code could check.']) expect(problem(say('GUIDE', text)), text).toBeNull();
+    });
+});
+
+describe('figures from another saved period', () => {
+    const saved = (f: Fact, id: string): Fact => ({ ...f, id, label: `Saved period January 2026: ${f.label}`, fields: { ...f.fields, savedPeriod: { kind: 'PERIOD', ym: '2026-01' } } });
+    const check = (texts: string[], all: Fact[], c = ctx()) => { const r = checkAnswer(texts, all, c); return r.ok ? null : r.code; };
+    it('are shown only in a sentence that names that period', () => {
+        const all = [...facts, saved(facts[0], 'F90')];
+        expect(check([answer([sentence('Net cash movement was {F90.net}.', 'F90')])], all)).toBe('CHECK_OTHER_PERIOD');
+        expect(check([answer([sentence('{F90.savedPeriod} is another period.', 'F90'), sentence('Net cash movement was {F90.net}.', 'F90')])], all), 'each sentence stands alone').toBe('CHECK_OTHER_PERIOD');
+        expect(check([answer([sentence('In {F90.savedPeriod}, net cash movement was {F90.net}.', 'F90')])], all)).toBeNull();
+    });
+    it('do not answer a question about a category of the open period', () => {
+        const rent = facts.find(f => f.id === categoryFact('Rent'))!, all = [...facts, saved(rent, 'F91')], c = ctx('How much did we spend on rent?');
+        expect(check([answer([sentence('In {F91.savedPeriod} it came to {F91.moneyOut}.', 'F91')])], all, c)).toBe('CHECK_RELEVANCE');
+        expect(check([answer([sentence(`It came to {${rent.id}.moneyOut}, against {F91.moneyOut} in {F91.savedPeriod}.`, rent.id, 'F91')])], all, c)).toBeNull();
+    });
+    it('keep their period through a calculation, and two currencies or two other periods never mix', () => {
+        const run = (other: Fact, refs: string[], more: Fact[] = []) => runFinTool(index, { name: 'compute', arguments: { op: 'difference', refs } }, [...facts, other, ...more]);
+        const a = saved(facts[0], 'F90'), r = run(a, ['F1.net', 'F90.net']);
+        expect(r.ok && r.facts[0].fields.savedPeriod).toEqual({ kind: 'PERIOD', ym: '2026-01' });
+        const sgd: Fact = { ...a, fields: { ...a.fields, net: { kind: 'MONEY', cents: '100', currency: 'SGD' } } };
+        expect(run(sgd, ['F1.net', 'F90.net'])).toMatchObject({ ok: false, error: 'Those amounts are in different currencies.' });
+        const b: Fact = { ...a, id: 'F92', fields: { ...a.fields, savedPeriod: { kind: 'PERIOD', ym: '2025-12' } } };
+        expect(run(a, ['F90.net', 'F92.net'], [b])).toMatchObject({ ok: false, error: expect.stringContaining('two other periods') });
     });
 });
 

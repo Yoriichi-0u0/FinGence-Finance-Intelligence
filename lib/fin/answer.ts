@@ -9,7 +9,8 @@
 import { z } from 'zod';
 import type { Catalogue } from '../grounded-qa/contracts';
 import type { Fact } from '../grounded-qa/facts';
-import { namedCounterparties, verifyAnswer, type Segment } from '../grounded-qa/gates';
+import { CLASSIFICATION, namedCounterparties, verifyAnswer, type Segment } from '../grounded-qa/gates';
+import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
 import { FIN_LINKS, verifyFinReply, type FinPage } from './contracts';
 import { askedCategories } from './question-filter';
 
@@ -58,6 +59,30 @@ export function checkAnswer(texts: string[], facts: Fact[], ctx: AnswerContext):
     return worst;
 }
 
+/** A statement about this business's money, which needs a cited fact: a movement, a rank or a verdict. */
+const CLAIM = /\b(rose|fell|grew|dropped|increased|decreased|declined|went (up|down))\b|\b(was|were|is|are)\b[^.]{0,40}\b(largest|biggest|highest|lowest|smallest|most|least|high|low|good|bad|fine|strong|weak|healthy|unhealthy)\b|\b(looks?|seems?|appears?)\b(?! (at|for|into|up|unusual)\b)(?= \w)/i;
+const JUDGEMENT = /\b(scam\w*|brib\w*|corrupt\w*|stolen|thie(f|ves)|illegal|(you|we|i) (should|must|ought)|afford|borrow\w*|likely|probably)\b/i;
+/** "The records do not say…", "I can't give…": what is missing, not what is so. Never "you cannot" or "that payment does not". */
+const LIMIT = /\b(records?|statements?|ledgers?|books|i|fingence)\b[^.]{0,30}?\b(can(no|')t|can not|(do|does)( not|n't) (say|show|hold|mark|give|record|include|state))\b/i;
+/** FinGence's own words for what it has, as its page descriptions put them. */
+const OWN_WORDS = /\bcash flow statements?\b|\bcash ratios?\b|\bnever a fraud finding\b|\bbursa-listed company's\b/gi;
+/**
+ * Words without a citation may explain FinGence or say what the records cannot show. They may not say what is so about
+ * this business, give advice or accuse anyone: Claude picks the kind of reply, so the kind cannot be a way around the checks.
+ */
+function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
+    const asked = askedCategories(ctx.question, ctx.categories);
+    for (const part of reply.replace(/\u2019/g, '\'').replace(OWN_WORDS, ' ').split(/(?<=[.!?])\s+|;|\b(?:but|while|whereas|although|however)\b/i)) {
+        // A category's name is a claim about its payments. A general word such as "rent" may still say what the records cannot show.
+        const category = askedCategories(part, ctx.categories).find(c => !asked.includes(c));
+        if (category && !CLASSIFICATION.test(category)) return category;
+        if (LIMIT.test(part)) continue;
+        const said = [ADVICE, JUDGEMENT, UNSUPPORTED, CLASSIFICATION, CLAIM].map(r => new RegExp(r.source, 'i').exec(part)).find(Boolean);
+        if (said) return said[0];
+    }
+    return null;
+}
+
 const asCode = (id: string) => `CHECK_${id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
 function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: AnswerContext): AnswerCheck {
     const links = [...new Set(reply.links)].slice(0, 3), { nextStep } = reply;
@@ -68,7 +93,9 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         if (fin.decision === 'WITHHELD') return fail(fin.reason, fin.reason === 'FIGURE_IN_REPLY' ? `A ${reply.kind} reply may not hold a figure or a number word. Use ANSWER with cited facts.` : 'The reply is empty or too long.');
         // Nothing here is cited, so it may not say anything about a counterparty the person did not name.
         const asked = namedCounterparties(ctx.question, ctx.catalogue.counterparties), named = namedCounterparties(text, ctx.catalogue.counterparties).filter(n => !asked.includes(n));
-        return named.length ? fail('UNCITED_NAME', `A ${reply.kind} reply may not name ${named[0]}. Use ANSWER with cited facts.`) : { ok: true, answer: { kind: reply.kind, text, links, nextStep } };
+        if (named.length) return fail('UNCITED_NAME', `A ${reply.kind} reply may not name ${named[0]}. Use ANSWER with cited facts.`);
+        const claim = uncitedClaim(text, ctx);
+        return claim ? fail('UNCITED_CLAIM', `A ${reply.kind} reply may not say "${claim.slice(0, 60)}" about this business. Use ANSWER with cited facts, or say only what the records do not show.`) : { ok: true, answer: { kind: reply.kind, text, links, nextStep } };
     }
     if (!facts.length) return fail('NO_FACTS', 'No fact was read, so nothing can be answered. Use a tool first, or reply with CANNOT.');
 
@@ -79,8 +106,11 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         seen.add(part.about);
         const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue });
         if (verdict.decision !== 'ACCEPTED') { const c = verdict.checks.find(x => !x.passed)!; problems.push({ id: c.id, text: `${part.about}: ${c.label} (${c.detail})` }); continue; }
+        // Another period's figure reads like this period's unless its own sentence says which period it is.
+        const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));
+        if (unnamed.length) { problems.push({ id: 'OTHER_PERIOD', text: `${part.about}: ${unnamed[0]} is from another period, so its sentence must include {${unnamed[0]}.savedPeriod}` }); continue; }
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
-        const about = verdict.cited.flatMap(id => { const v = byId.get(id)?.fields.category; return v?.kind === 'TEXT' ? [v.text.toLowerCase()] : []; });
+        const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
         passed.push({ about: part.about, sentences: verdict.sentences!, cited: verdict.cited });
     }

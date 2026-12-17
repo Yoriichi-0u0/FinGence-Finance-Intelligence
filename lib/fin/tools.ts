@@ -327,6 +327,9 @@ function compute(_index: GroundingIndex, args: { op: 'sum' | 'difference' | 'per
     if (new Set(vals.map(v => v.currency)).size > 1) throw new ToolError('Those amounts are in different currencies.');
     const need = args.op === 'sum' ? [2, 12] : [2, 2];
     if (vals.length < need[0] || vals.length > need[1]) throw new ToolError(args.op === 'sum' ? 'sum needs 2 to 12 amounts.' : `${args.op} needs exactly 2 amounts: the first, then the second.`);
+    // A figure from another saved period stays one: the answer must still say which period it is from.
+    const periods = new Map(vals.flatMap(v => { const p = v.fact.fields.savedPeriod; return p ? [[JSON.stringify(p), p] as const] : []; }));
+    if (periods.size > 1) throw new ToolError('Those amounts are from two other periods. Compare one other period with the open one at a time.');
     const currency = vals[0].currency, sources = vals.flatMap(v => v.fact.sources);
     const label = `${args.op.replace('_', ' ')} of ${args.refs.join(', ')}`;
     let result: Value;
@@ -334,7 +337,7 @@ function compute(_index: GroundingIndex, args: { op: 'sum' | 'difference' | 'per
     else if (args.op === 'difference') result = money(vals[0].cents - vals[1].cents, currency);
     else if (args.op === 'percent_change') { const t = tenthsOf(vals[0].cents - vals[1].cents, abs(vals[1].cents)); result = t === null ? text('not available: the earlier amount is zero') : { kind: 'PERCENT', tenths: t }; }
     else { const t = tenthsOf(vals[0].cents, vals[1].cents); result = t === null ? text('not available: the whole is zero') : { kind: 'PERCENT', tenths: t }; }
-    return { drafts: [{ label, primary: 'result', fields: { result, of: text(args.refs.join(', ')) }, sources }], total: 1 };
+    return { drafts: [{ label, primary: 'result', fields: { result, of: text(args.refs.join(', ')), ...(periods.size ? { savedPeriod: [...periods.values()][0] } : {}) }, sources }], total: 1 };
 }
 
 // ---- The registry --------------------------------------------------------------------------------------------------
