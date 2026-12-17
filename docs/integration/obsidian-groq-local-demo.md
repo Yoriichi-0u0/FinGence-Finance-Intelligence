@@ -30,6 +30,10 @@ The launcher generates `.local/obsidian-demo-groq-vault/FinGence Synthetic Finan
 
 The launcher passes the key to the local Next server through its environment, not command-line arguments, and prints only whether a key is configured. It clears the other local/hosted AI switches and uses the demo mode flag only in the child server. The POC launcher continues stripping Groq/provider environment variables, clears the Obsidian demo flag, and keeps its existing port and local-mode controls.
 
+## Let Claude answer
+
+Start it with `FINGENCE_CLAUDE_TASKS=assistant`, after `ant auth login` or with `ANTHROPIC_API_KEY` set. A Groq key is then optional. Claude answers without a preview, and the page says what is sent: the question and the lines of the notes it finds. It can quote a line of a note whole, but never a number out of it. If Claude is unavailable and a Groq key is set, the preview below opens instead.
+
 ## Verify the source fallback without a live Groq call
 
 ```powershell

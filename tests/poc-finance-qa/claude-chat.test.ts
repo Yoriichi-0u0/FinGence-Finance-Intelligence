@@ -30,7 +30,7 @@ describe('the finance chatbot, answered by Claude', () => {
         await c.ask(token, selection, 'What stands out this month?');
         const sent = JSON.stringify(c.script.sent.map(s => s.body));
         for (const secret of [march.selection.fileName, march.selection.businessId, march.selection.sourceId, march.selection.sha256, '"Test"', '"B3"', 'PAY-204', token]) expect(sent, secret).not.toContain(secret);
-        expect(JSON.parse(c.script.sent[0].body.messages[0].content as string)).toEqual({ task: 'Answer the question.', topics: ['question'], tone: 'concise', source: { period: '2026-03', currency: 'MYR' }, question: 'What stands out this month?' });
+        expect(JSON.parse(c.script.sent[0].body.messages[0].content as string)).toEqual({ task: 'Answer the question.', topics: ['question'], tone: 'concise', source: { period: '2026-03', currency: 'MYR' }, pages: expect.stringContaining('Anomalies'), question: 'What stands out this month?' });
     });
     it('keeps every refusal the chatbot had, before any fact is read or anything is sent', async () => {
         for (const [q, says] of [['How much profit or loss did we make?', /earned/], ['What\'s the most money we\'ve made in a month?', /earned/], ['Should we invest the spare cash?', /advice/], ['Is anyone stealing?', /advice/], ['Why did cash fall?', /not why/], ['Which supplier did we pay the most?', /who was paid/]] as const) {

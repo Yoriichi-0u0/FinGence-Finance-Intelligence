@@ -104,7 +104,7 @@ export function createFinanceClaudeChat(options: { resolveFacts: (token: string,
                 const resolved = await options.resolveFacts(token, selection);
                 if (resolved.status !== 'OK') throw new FinanceChatError('SOURCE_UNAVAILABLE', 404);
                 const { facts } = resolved, { period: month, currency } = facts.selection;
-                const reply = await askSource({ question, scope: { period: month, currency }, months: [...new Set([...facts.periods.slice(-24), month])], toolset: toolset(facts), pages: ['/transactions', '/analytics', '/anomalies', '/reconciliation', '/forecasting'] }, { client: options.client, sleep: options.sleep });
+                const reply = await askSource({ question, scope: { period: month, currency }, months: [...new Set([...facts.periods.slice(-24), month])], toolset: toolset(facts), pages: ['/transactions', '/analytics', '/anomalies', '/reconciliation', '/forecasting'], about: 'Transactions, Analytics and Forecasting show the open bank file. A new bank file is uploaded on Anomalies. The bank file and the books are uploaded together on Reconciliation.' }, { client: options.client, sleep: options.sleep });
                 if (reply.status !== 'FALL_BACK' || reply.next !== 'RULES') return { reply, rule: null };
                 const { headline, interpretation } = answerQuestion(facts, question);
                 return { reply, rule: { headline, interpretation } };
