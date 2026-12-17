@@ -62,7 +62,7 @@ export type AnswerVerdict = {
     checks: GateCheck[]; sentences: Segment[][] | null; cited: string[]; derived: DerivedFact[]; missing: string | null;
 };
 
-const PLACEHOLDER = /\{(F\d{1,2}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
+const PLACEHOLDER = /\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
 /** Count words. "one"/"once" included: "There was one payment" is a count claim; only the idioms "one of" and "no one" are not. */
 const NUMBER_WORDS = /\b(zero|one|once|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|twice|double|triple|percent|per cent)\b/i;
 const COUNT_IDIOMS = /\b(one of)\b/gi;
@@ -196,7 +196,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const COMPARISON = /\b(lower|higher|less|more|greater|smaller|below|above|exceed\w*|short\w*|behind|ahead)\b/i;
     const negative = (s: { text: string }) => [...s.text.matchAll(PLACEHOLDER)].some(([, id, field]) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); });
     // A direction verb followed by "by" and a negative amount ("decreased by −MYR 10,813.01") is the same double negative.
-    const DIRECTION_BY = /\b(decreas\w*|increas\w*|declin\w*|fell|fall\w*|dropp?\w*|rose|ris(?:e|es|en|ing)|grew|grow\w*|reduc\w*|went (?:up|down))\s+by\s+\{(F\d{1,2}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/gi;
+    const DIRECTION_BY = /\b(decreas\w*|increas\w*|declin\w*|fell|fall\w*|dropp?\w*|rose|ris(?:e|es|en|ing)|grew|grow\w*|reduc\w*|went (?:up|down))\s+by\s+\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/gi;
     const negativeValue = (id: string, field: string | undefined) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); };
     const signWording = answer.sentences.flatMap((s, i) => [
         ...(COMPARISON.test(free[i]) && negative(s) ? [`sentence ${i + 1}: "${free[i].match(COMPARISON)![0]}" with a negative amount`] : []),
