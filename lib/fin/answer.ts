@@ -12,7 +12,8 @@ import type { Fact } from '../grounded-qa/facts';
 import { CLASSIFICATION, namedCounterparties, verifyAnswer, type Segment } from '../grounded-qa/gates';
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
 import { FIN_LINKS, verifyFinReply, type FinPage } from './contracts';
-import { askedCategories } from './question-filter';
+import { askedCategories, asksWhatNeedsYou } from './question-filter';
+import { listIsEmpty, saysWhatNeedsYou } from './tools';
 
 /** What an answer may suggest doing next. Claude picks one by its key; the words and the page are fixed here. */
 export const NEXT_STEPS = {
@@ -67,6 +68,18 @@ const LIMIT = /\b(records?|statements?|ledgers?|books|i|fingence)\b[^.]{0,30}?\b
 /** FinGence's own words for what it has, as its page descriptions put them. */
 const OWN_WORDS = /\bcash flow statements?\b|\bcash ratios?\b|\bnever a fraud finding\b|\bbursa-listed company's\b/gi;
 /**
+ * "Investing activities" is a heading of the cash flow statement, not a thing to do, so the advice checks may skip it.
+ * It stays in, and is refused, wherever the sentence suggests something.
+ */
+const INVESTING_HEADING = /\binvesting(?=(?:,? (?:and )?(?:operating|financing))?,? activities\b)/gi;
+const SUGGESTS = /(?:^|[.,;:]|\b(?:to|then|now|please|let's|you|we))\s*(?:grow|expand|increase|raise|boost|cut|reduce|put|move|start|stop|try|do|make|use|fund|favou?r|choose|consider)\b|\b(?:would|could|might|can|should|better|best|worth|wise\w*|sensible|good|ideal|consider)\b/i;
+const withoutHeading = (text: string) => SUGGESTS.test(text.trim()) ? text : text.replace(INVESTING_HEADING, ' ');
+/** In an answer with figures, the sentence must also rest on the statement itself. */
+const statementHeading = (text: string, cited: Fact[]) => cited.some(f => /\binvesting\b|\ball activities\b/i.test(`${f.label} ${f.fields.activity?.kind === 'TEXT' ? f.fields.activity.text : ''}`)) ? withoutHeading(text) : text;
+/** "Nothing needs you", however it is put. Only the list that Today shows can say so. */
+const NOTHING_OPEN = /\b(nothing(?! else)|none|no one|nobody|no(?! other| more)|not any\w*|zero)\b(?:(?!\b(?:and|but)\b)[^.,;:]){0,60}\b(needs? (you|your|a person|attention|review\w*|checking|action|to be)|need (you|your|a person|attention|review\w*|checking|action|to be)|(waiting|left) for (you|a person|someone|review)|still open|left to (do|check|review|settle))\b|\ball clear\b/i;
+
+/**
  * Words without a citation may explain FinGence or say what the records cannot show. They may not say what is so about
  * this business, give advice or accuse anyone: Claude picks the kind of reply, so the kind cannot be a way around the checks.
  */
@@ -77,7 +90,9 @@ function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
         const category = askedCategories(part, ctx.categories).find(c => !asked.includes(c));
         if (category && !CLASSIFICATION.test(category)) return category;
         if (LIMIT.test(part)) continue;
-        const said = [ADVICE, JUDGEMENT, UNSUPPORTED, CLASSIFICATION, CLAIM].map(r => new RegExp(r.source, 'i').exec(part)).find(Boolean);
+        const open = NOTHING_OPEN.exec(part);
+        if (open) return open[0];
+        const said = [ADVICE, JUDGEMENT, UNSUPPORTED, CLASSIFICATION, CLAIM].map(r => new RegExp(r.source, 'i').exec(withoutHeading(part))).find(Boolean);
         if (said) return said[0];
     }
     return null;
@@ -104,7 +119,7 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
     for (const part of reply.parts) {
         if (!ctx.topics.includes(part.about) || seen.has(part.about)) { problems.push({ id: 'PARTS', text: `"${part.about.slice(0, 80)}" was not asked for, or is there twice` }); continue; }
         seen.add(part.about);
-        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue });
+        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: statementHeading });
         if (verdict.decision !== 'ACCEPTED') { const c = verdict.checks.find(x => !x.passed)!; problems.push({ id: c.id, text: `${part.about}: ${c.label} (${c.detail})` }); continue; }
         // Another period's figure reads like this period's unless its own sentence says which period it is.
         const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));
@@ -112,6 +127,12 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
+        // What is open is one list, the one Today shows. "None" from the reconciliation alone leaves out the flagged records.
+        const open = asksWhatNeedsYou(ctx.question) || part.sentences.some(s => NOTHING_OPEN.test(s.text.replace(/\{[^}]*\}/g, ' zero ')));
+        if (open && !verdict.cited.some(id => { const f = byId.get(id)!; return saysWhatNeedsYou(f) && !f.fields.savedPeriod; })) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: what still needs a person comes only from the needs_you tool, so call it and cite its facts` }); continue; }
+        // Citing the list is not enough: "nothing is open" must also be what the list says.
+        const none = part.sentences.some(s => NOTHING_OPEN.test(s.text.replace(/\{(F\d+)(?:\.(\w+))?\}/g, (_, id, field) => { const f = byId.get(id)!, v = f.fields[field ?? f.primary]; return v.kind === 'COUNT' && v.n === 0 ? ' zero ' : ' '; })));
+        if (none && !verdict.cited.some(id => listIsEmpty(byId.get(id)!))) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: it says that nothing is open, but the needs_you list is not empty` }); continue; }
         passed.push({ about: part.about, sentences: verdict.sentences!, cited: verdict.cited });
     }
     for (const topic of ctx.topics) if (!seen.has(topic)) problems.push({ id: 'PARTS', text: `there is no part about "${topic}"` });

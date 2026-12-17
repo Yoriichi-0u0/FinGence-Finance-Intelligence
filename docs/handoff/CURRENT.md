@@ -86,12 +86,13 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
 
 ## Claude groundwork for the assistant — 17 December 2026
 
-Built and tested with scripted replies only. **No route or screen uses it, and no live Claude call has been made.**
+Built and tested with scripted replies. **No route or screen uses it.** The only live Claude calls so far are a small pilot on the public samples, 17 December 2026.
 
 - **Saved periods on the server:** `lib/server/agent/saved-period.ts` rebuilds a saved run from its stored documents, with the reader's own permissions. Tests compare every tool's result with what the browser gives.
 - **Client:** `askClaude` in `lib/server/ai/claude.ts`. See [ai-calls.md](../ai-integration/ai-calls.md).
-- **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 22 read-only tools, at most 12 requests or 240 seconds.
+- **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 23 read-only tools, at most 12 requests or 240 seconds.
 - **Question filter:** `openCheck` in `lib/fin/question-filter.ts` lets through what a tool can answer, including the categories a period's books use. `preCheck` is unchanged and still guards the Groq path.
+- **What needs a person:** the `needs_you` tool gives the same list as Today (`needsYou` in `lib/demo/attention.ts`). An answer about what is open must cite it, or the check `CHECK_OPEN_ITEMS` stops it.
 - **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.
 
 ## Technical log and the AI-call door — 11 November 2026

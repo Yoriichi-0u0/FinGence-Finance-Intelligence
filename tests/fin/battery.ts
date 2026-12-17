@@ -24,7 +24,7 @@ export function everyToolResult(index: GroundingIndex): { call: string; result: 
     run('monthly_history', {});
     for (const status of RECONCILIATION_FILTERS) run('reconciliation', { status });
     for (const severity of ['ANY', 'HIGH', 'MEDIUM']) run('anomalies', { severity });
-    run('exceptions', {});
+    run('exceptions', {}); run('needs_you', {});
     for (const { id } of o.resolution?.periods.flatMap(p => p.items) ?? []) { run('exception_detail', { id }); run('candidate_matches', { id, limit: 5 }); }
     for (const a of o.anomalies) run('anomaly_detail', { rowId: a.row.rowId });
     run('categories', { limit: 19 }); run('cash_flow_statement', {}); run('biggest_changes', { limit: 6 }); run('cash_plan', {}); run('confidence', {}); run('cash_ratios', {});

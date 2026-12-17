@@ -18,6 +18,9 @@ export const periodCategories = (index: GroundingIndex): string[] => index.conte
 const ALLEGATION = /\b(fraud\w*|embezzl\w*|launder\w*|theft|thie(f|ves)|steal\w*|stole|stolen|crim(e|es|inal)|guilty|scam\w*|brib\w*|corrupt\w*)\b/;
 /** Looking into the records is what FinGence is for. Only as a "what" or "which" question: "should we look into buying…" is advice. */
 const WHAT_TO_CHECK = /\b(what|which|where)\b.*?\bshould (i|we) ((check|review|look at|look into|start|investigate|reconcile)\b|do( first| next| now| today| this (week|month))?\s*$)/;
+/** A heading of the cash flow statement, which the books fill. Doing more or less of it is a decision. */
+const INVESTING_HEADING = /\binvesting activities\b/g;
+const INVESTING_DECISION = /\b(can|could|would|may|might|must|want|need|how to|ought|let s|lets)\b.*\b(do|start|put|move|spend|increase|grow|expand|cut|reduce|stop|fund)\b.*\binvesting activities\b/;
 const ANSWERED_BY_A_TOOL = /\bcash flow statements?\b|\bcash ratios?\b|\binvestigat\w*/g;
 /** Borrowing is a decision; a loan the books already record is a category. */
 const BORROWING = /\b(can|could|would|may|might|must|to|want|need)\b.*\b(get|take|afford|apply|qualify|borrow|refinance)\b.*\bloans?\b/;
@@ -38,7 +41,8 @@ export function openCheck(question: string, counterparties: string[], categories
     let rest = words(withoutNames(q, counterparties)).join(' ');
     if (BORROWING.test(rest)) return 'ADVICE';
     if (WHAT_TO_CHECK.test(rest)) rest = rest.replace(/\bshould (i|we)\b/, ' ');
-    rest = rest.replace(ANSWERED_BY_A_TOOL, ' ');
+    if (INVESTING_DECISION.test(rest)) return 'ADVICE';
+    rest = rest.replace(ANSWERED_BY_A_TOOL, ' ').replace(INVESTING_HEADING, ' ');
     // A category's whole name, when it is more than one word: "supplier payments" is a category, "supplier" is a role.
     const left = words(rest), stems = left.map(stem), names = categories.map(c => words(c).map(stem));
     for (const name of names.filter(n => n.length > 1)) for (let at = find(stems, name); at >= 0; at = find(stems, name)) { left.splice(at, name.length); stems.splice(at, name.length); }
@@ -47,6 +51,13 @@ export function openCheck(question: string, counterparties: string[], categories
     if (ADVICE.test(rest)) return 'ADVICE';
     if (UNSUPPORTED.test(rest) || /\b(sales|turnover)\b/.test(rest)) return 'UNSUPPORTED_MEASURE';
     return (missing || CLASSIFICATION.test(rest)) && !namedCounterparties(q, counterparties).length ? 'CLASSIFICATION_NOT_RECORDED' : null;
+}
+
+const NEEDS_A_PERSON = /\bneeds?\b.{0,30}\b(person|people|human|someone|somebody|attention|review\w*|checking|looking|action|me|us)\b|\bwaiting (for|on) (me|us|my|our|a person|someone|somebody|review|approval)\b|\b(is|are|anything|something|what s) still open\b|\bopen items?\b|\b(anything|something|what|which)\b.*\bleft (for (me|us) )?to (do|check|review|settle|resolve)\b/;
+/** Whether a question is about what still needs a person, which only the list that Today shows can answer. */
+export function asksWhatNeedsYou(question: string): boolean {
+    const q = words(question).join(' ');
+    return WHAT_TO_CHECK.test(q) || NEEDS_A_PERSON.test(q);
 }
 
 /** The period's categories a question asks about. The answer must then be about one of them, never about another payment. */

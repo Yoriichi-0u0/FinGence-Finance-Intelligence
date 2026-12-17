@@ -18,6 +18,7 @@ import { biggestChanges, cashFlowStatement } from '../cash-classification/insigh
 import { summarizeMonths } from '../cash-classification/classify';
 import { addMonths } from '../cash-forecast/plan';
 import { processingConfidence } from '../confidence';
+import { attentionCounts, needsYou, openTotal, type NeedsYouRecord } from '../demo/attention';
 import { combinedSnapshot } from '../demo/pipeline';
 import { periodRange } from '../poc-reconciliation/engine';
 
@@ -183,6 +184,45 @@ function candidateMatches(index: GroundingIndex, args: { id: string; limit: numb
     };
 }
 
+// ---- Read: what needs a person, exactly as Today counts it ---------------------------------------------------------
+const NEEDS_A_PERSON = 'What needs a person';
+/** Whether a fact came from `needs_you`: only these may carry an answer about what is open. */
+export const saysWhatNeedsYou = (f: Fact) => f.label === NEEDS_A_PERSON || !!f.fields.needsYouBecause;
+/** The list's first fact, when it says that no record and no document needs anyone. */
+export const listIsEmpty = (f: Fact) => f.label === NEEDS_A_PERSON && [f.fields.needYou, f.fields.documentsSetAside].every(v => v?.kind === 'COUNT' && v.n === 0);
+const OPEN_IN_THE_BOOKS = { UNEXPLAINED: 'no stated rule explains the difference', UNIDENTIFIED: 'the books do not show it, and nothing says what it was for' } as const;
+function because(r: NeedsYouRecord, checked: boolean): string {
+    if (r.reason !== 'FLAGGED') return OPEN_IN_THE_BOOKS[r.reason].replace(/^./, c => c.toUpperCase());
+    return `It looks unusual, and ${r.reconciliation ? OPEN_IN_THE_BOOKS[r.reconciliation] : checked ? 'the books do not confirm it' : 'it was not checked against the books'}`;
+}
+function needsAPerson(index: GroundingIndex): Ran {
+    const { context, currency } = index, o = context.outputs;
+    // Without a reconciliation nothing was compared, so an empty list would read as "nothing is open".
+    if (!o.reconciliation || !o.resolution) return { drafts: [{ label: NEEDS_A_PERSON, primary: 'status', fields: { status: text('Not known: these documents were not reconciled, so nobody can say what is open.') }, sources: [] }], total: 1 };
+    const open = needsYou(context), { bank, ledger } = records(index), rows = new Map(index.rows.map(r => [r.rowId, r]));
+    const sourcesOf = (r: NeedsYouRecord): SourceRef[] => [...(r.bankRecordId ? [{ kind: 'BANK_ROW' as const, id: r.bankRecordId }] : []), ...r.ledgerRecordIds.map(id => ({ kind: 'LEDGER_ROW' as const, id }))];
+    return {
+        drafts: [
+            { label: NEEDS_A_PERSON, primary: 'needYou', fields: { needYou: count(open.length), total: money(toCents(openTotal(open).amount), currency), documentsSetAside: count(attentionCounts(context).documents), note: text('The same list as on Today. Everything else was matched, explained by a rule or confirmed by the books.') }, sources: open.flatMap(sourcesOf) },
+            ...open.map((r, n): Draft => {
+                const row = r.bankRecordId ? rows.get(r.bankRecordId) : undefined, rec = (r.bankRecordId ? bank.get(r.bankRecordId) : undefined) ?? ledger.get(r.ledgerRecordIds[0] ?? '');
+                const signed = row ? toCents(row.signedAmount) : rec ? BigInt(rec.signedCents) : null, date = row?.date ?? rec?.date;
+                return {
+                    label: `Needs a person #${n + 1}`, primary: 'amount',
+                    fields: {
+                        recordId: text(r.bankRecordId ?? r.ledgerRecordIds.join(', ')), needsYouBecause: text(because(r, !!o.anomalyResolution)), amount: money(r.cents, currency),
+                        ...(signed === null ? {} : { direction: text(signed < 0n ? 'Money out' : 'Money in') }), ...(date ? { date: { kind: 'DATE' as const, iso: date } } : {}), ...(row ? { counterparty: text(row.counterparty) } : {}),
+                        // Only a flagged record has an outcome: the answer check reads any other outcome as "confirmed".
+                        ...(r.reason === 'FLAGGED' && o.anomalyResolution ? { outcome: text('Flagged: the books do not confirm it') } : {}),
+                    },
+                    sources: sourcesOf(r),
+                };
+            }),
+        ],
+        total: open.length + 1,
+    };
+}
+
 // ---- Read: one anomaly ----------------------------------------------------------------------------------------------
 function anomalyDetail(index: GroundingIndex, args: { rowId: string }): Ran {
     const o = index.context.outputs, a = o.anomalies.find(x => x.row.rowId === args.rowId), currency = index.currency;
@@ -211,6 +251,8 @@ function classification(index: GroundingIndex) {
     if (!k) throw new ToolError('Cash categories are not available for this run (no reconciliation).');
     return k;
 }
+// Money out is stored below zero. A field whose name already says "out" or "payments" shows it without the minus, because
+// "paid −MYR 100" reads as money back; a net figure keeps its sign.
 function categories(whole: GroundingIndex, args: Range & { limit: number; category?: string }): Ran {
     const k = classification(whole), { index, months } = within(whole, args, 'HISTORY'), currency = index.currency;
     const c = index === whole ? k.current : summarizeMonths(k, whole.history, months)!, inside = new Set(months);
@@ -224,7 +266,7 @@ function categories(whole: GroundingIndex, args: Range & { limit: number; catego
                 const rows = k.rows.filter(r => r.category === t.category && inside.has(r.period)).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
                 return {
                     label: `Category #${sorted.indexOf(t) + 1} by size`, primary: 'net',
-                    fields: { category: text(t.category), activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
+                    fields: { category: text(t.category), activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(-BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
                     sources: rows.length ? rows : [{ kind: 'HISTORY', id: index.scope.period }],
                 };
             }),
@@ -233,12 +275,16 @@ function categories(whole: GroundingIndex, args: Range & { limit: number; catego
     };
 }
 function cashFlow(index: GroundingIndex): Ran {
-    const k = classification(index), currency = index.currency, drafts: Draft[] = [];
+    const k = classification(index), currency = index.currency, sections = cashFlowStatement(k), drafts: Draft[] = [];
     const prior = (v: bigint | null): Value => v === null ? text('no prior period') : money(v, currency);
-    for (const s of cashFlowStatement(k)) {
+    // The total and the net of each activity come first, so a long list of categories can never push them out.
+    drafts.push({ label: 'Net cash movement, all activities', primary: 'current', fields: { current: money(BigInt(k.current.netCents), currency), prior: prior(k.prior ? BigInt(k.prior.netCents) : null) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
+    for (const s of sections) {
         drafts.push({ label: `Net cash from ${s.activity.toLowerCase()} activities`, primary: 'current', fields: { activity: text(s.activity), current: money(s.net.current, currency), prior: prior(s.net.prior) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
-        for (const [kind, lines] of [['Receipts', s.receipts], ['Payments', s.payments]] as const)
-            for (const l of lines) drafts.push({ label: `${kind}: ${s.activity.toLowerCase()}`, primary: 'current', fields: { category: text(l.category), current: money(l.current, currency), prior: prior(l.prior) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
+    }
+    for (const s of sections) {
+        for (const [kind, lines, sign] of [['Receipts', s.receipts, 1n], ['Payments', s.payments, -1n]] as const)
+            for (const l of lines) drafts.push({ label: `${kind}: ${s.activity.toLowerCase()}`, primary: 'current', fields: { category: text(l.category), current: money(sign * l.current, currency), prior: prior(l.prior === null ? null : sign * l.prior) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
     }
     return { drafts, total: drafts.length };
 }
@@ -254,7 +300,7 @@ function cashPlan(index: GroundingIndex): Ran {
     const p = index.context.outputs.cashPlan, currency = index.currency;
     if (!p || p.status !== 'AVAILABLE') return { drafts: [{ label: 'Cash plan', primary: 'status', fields: { status: text(p?.status === 'UNAVAILABLE' ? p.reason : 'No cash plan for this run.') }, sources: [{ kind: 'FORECAST', id: 'unavailable' }] }], total: 1 };
     const m = (s: string | null): Value => s === null ? text('not available') : money(toCents(s), currency);
-    const drafts: Draft[] = p.projection.map(x => ({ label: `Planned month ${x.period}`, primary: 'net', fields: { period: { kind: 'PERIOD', ym: x.period }, receipts: m(x.receipts), payments: m(x.payments), net: m(x.net), balance: m(x.balance), low: m(x.low), high: m(x.high) }, sources: [{ kind: 'FORECAST', id: x.period }] }));
+    const drafts: Draft[] = p.projection.map(x => ({ label: `Planned month ${x.period}`, primary: 'net', fields: { period: { kind: 'PERIOD', ym: x.period }, receipts: m(x.receipts), payments: money(-toCents(x.payments), currency), net: m(x.net), balance: m(x.balance), low: m(x.low), high: m(x.high) }, sources: [{ kind: 'FORECAST', id: x.period }] }));
     if (p.accuracy) drafts.push({ label: 'How the plan tested on past months (rolling backtest)', primary: 'tests', fields: { tests: count(p.accuracy.tests), receiptsMiss: percentValue(p.accuracy.receiptsWape), paymentsMiss: percentValue(p.accuracy.paymentsWape), averageNetMiss: m(p.accuracy.netMiss), simpleAverageReceiptsMiss: percentValue(p.accuracy.baseline.receiptsWape) }, sources: [{ kind: 'FORECAST', id: 'backtest' }] });
     return { drafts, total: drafts.length };
 }
@@ -353,7 +399,8 @@ export const FIN_TOOLS = {
     monthly_history: { tier: 'READ', description: 'Money in, out and net for every month in the verified history.', args: z.strictObject({}), run: grounded('monthly_history') },
     reconciliation: { tier: 'READ', description: 'Bank against books: the difference, matched counts, and items of one status.', args: z.strictObject({ status: z.enum(RECONCILIATION_FILTERS), ...range }), run: grounded('reconciliation') },
     anomalies: { tier: 'READ', description: 'Unusual bank records and whether the books confirmed or flagged each. A candidate is never a finding of fraud.', args: z.strictObject({ severity: z.enum(['ANY', 'HIGH', 'MEDIUM']), ...range }), run: grounded('anomalies') },
-    exceptions: { tier: 'READ', description: 'The reconciliation items no stated rule explained, with their IDs.', args: z.strictObject({}), run: exceptions },
+    needs_you: { tier: 'READ', description: 'Everything in this period that still needs a person, the same list as on Today: records that look unusual and are not confirmed, differences no rule explains, and money nothing identifies, each with its reason. Use it for what is open, waiting or to check first.', args: z.strictObject({}), run: needsAPerson },
+    exceptions: { tier: 'READ', description: 'Only the reconciliation items no stated rule explained, with their IDs. An empty list does not mean that nothing needs a person: use needs_you for that.', args: z.strictObject({}), run: exceptions },
     exception_detail: { tier: 'READ', description: 'One reconciliation item with its bank and ledger records and any correcting entry.', args: z.strictObject({ id }), run: exceptionDetail },
     candidate_matches: { tier: 'COMPUTE', description: 'Records on the other side that might settle an item, ranked by code on amount, shared reference and days apart. Leads only, never confirmed matches.', args: z.strictObject({ id, limit: z.number().int().min(1).max(5) }), run: candidateMatches },
     anomaly_detail: { tier: 'READ', description: 'One anomaly candidate: its record, the rules it met, and what the books say.', args: z.strictObject({ rowId: id }), run: anomalyDetail },

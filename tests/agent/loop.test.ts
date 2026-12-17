@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { setAiCallSink, type AiCall } from '../../lib/ai-calls/index';
+import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { plainWords } from '../../lib/fin/answer';
 import { REFUSAL_REPLY } from '../../lib/fin/question-filter';
@@ -41,10 +42,10 @@ const withFact = (match: (f: View) => boolean, answer: (f: View) => Step) => (se
 
 describe('every question in the plan\'s table, from the filter to the checked answer', () => {
     const answered: [string, () => GroundingIndex, Step, (f: View) => boolean, string, (index: GroundingIndex) => string][] = [
-        ['What should I check first?', () => wrong, look(['exceptions', {}]), f => f.label === 'Unexplained item #1', 'Start with the item for {F.amount}: {F.summary}', i => i.context.outputs.resolution!.attention[0].summary],
-        ['What should we do next?', () => wrong, look(['exceptions', {}], ['anomalies', { severity: 'ANY' }]), f => f.label === 'Unexplained reconciliation items', 'There are {F.items} open items to look at.', i => String(i.context.outputs.resolution!.attention.length)],
+        ['What should I check first?', () => wrong, look(['needs_you', {}]), f => f.label === 'Needs a person #1', 'Start with the record for {F.amount}: {F.needsYouBecause}.', i => formatValue({ kind: 'MONEY', cents: needsYou(i.context)[0].cents.toString(), currency: 'MYR' })],
+        ['What should we do next?', () => wrong, look(['needs_you', {}], ['anomalies', { severity: 'ANY' }]), f => f.label === 'What needs a person', 'There are {F.needYou} open items to look at.', i => String(needsYou(i.context).length)],
         ...([['How much did we spend on rent?', 'Rent'], ['Show me the loan repayments', 'Loan repayment'], ['How much did we pay in taxes?', 'Taxes']] as const).map(([q, category]): [string, () => GroundingIndex, Step, (f: View) => boolean, string, (index: GroundingIndex) => string] =>
-            [q, () => year, look(['categories', { limit: 1, category }]), f => f.fields.category === category, 'Money out for {F.category} was {F.moneyOut}.', i => { const c = i.context.outputs.classification!.current.categories.find(x => x.category === category)!; return `${category} was ${formatValue({ kind: 'MONEY', cents: c.outCents, currency: 'MYR' })}`; }]),
+            [q, () => year, look(['categories', { limit: 1, category }]), f => f.fields.category === category, 'Money out for {F.category} was {F.moneyOut}.', i => { const c = i.context.outputs.classification!.current.categories.find(x => x.category === category)!; return `${category} was ${formatValue({ kind: 'MONEY', cents: (-BigInt(c.outCents)).toString(), currency: 'MYR' })}`; }]),
         ['Show me the cash flow statement', () => year, look(['cash_flow_statement', {}]), f => f.label === 'Net cash from operating activities', 'Net cash from operating activities was {F.current}.', i => formatValue({ kind: 'MONEY', cents: i.context.outputs.classification!.current.activities.OPERATING.netCents, currency: 'MYR' })],
         ['What is our cash ratio?', () => year, look(['cash_ratios', {}]), f => f.label.startsWith('Money in against'), 'Money in was {F.inAsShareOfOut} of money out.', () => '%'],
     ];
@@ -97,12 +98,21 @@ describe('the conversation', () => {
         for (const index of [march, year]) for (const name of catalogue(index).counterparties) expect(one[0]).not.toContain(name);
     });
     it('no tool can change, send or post anything', () => {
-        expect(AGENT_TOOLS.map(t => t.name)).toHaveLength(22);
+        expect(AGENT_TOOLS.map(t => t.name)).toHaveLength(23);
         for (const { name } of AGENT_TOOLS) expect(name).not.toMatch(/apply|write|post|delete|propose|update|send|create|set_|save_/);
     });
 });
 
 describe('when the answer does not pass', () => {
+    it('"nothing is open" from the reconciliation alone is sent back, and Claude can still look at the right list', async () => {
+        const script = scriptedClaude([
+            look(['exceptions', {}]), say('There are {F1.items} unexplained differences, so none is waiting for a person.', 'F1'), look(['needs_you', {}]),
+            withFact(f => f.label === 'What needs a person', f => say(`There are {${f.id}.needYou} records that need a person, {${f.id}.total} in all.`, f.id)),
+        ]), r = await askAgent(env(march), ask('Which differences between the bank and the books still need a person?'), script);
+        expect(r.status).toBe('ANSWERED');
+        expect(script.sent[2].body.messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringMatching(/needs_you/) });
+        expect(log.map(c => c.reasonCode)).toEqual([null, 'CHECK_OPEN_ITEMS', null, null]);
+    });
     const bad = say('Net cash movement was MYR 100.00.', 'F1'), good = say('Net cash movement was {F1.net}.', 'F1'), first = look(['cash_summary', {}]);
     it('one correction, told which check failed', async () => {
         const script = scriptedClaude([first, bad, good]), r = await askAgent(env(march), ask('What was our net cash movement?'), script);
