@@ -50,7 +50,9 @@ async function pass(image: Encoded, page: number, mode: '3' | '6'): Promise<Word
  * Words with their boxes on `page`. The page is read twice, as one uniform block of text (mode 6, the layout) and
  * with automatic layout analysis (mode 3); where the two readings of the same word differ, the reading the engine
  * is more confident of is used and the other is kept as an alternative. Only if the table then fails its arithmetic
- * may the gates try those alternatives (`verifyWithDisputes`), and only a single consistent choice is accepted.
+ * may the gates try those alternatives (`verifyWithDisputes`), and only a single consistent choice is accepted. A
+ * reference has no arithmetic: its alternative is used only when the other document carries exactly that reference
+ * (`lib/reconciliation/ocr-references.ts`).
  */
 /**
  * One OCR read at a time on the shared worker: a read changes the worker's settings (segmentation mode, character
