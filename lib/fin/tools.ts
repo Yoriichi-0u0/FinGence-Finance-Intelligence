@@ -191,9 +191,10 @@ export const saysWhatNeedsYou = (f: Fact) => f.label === NEEDS_A_PERSON || !!f.f
 /** The list's first fact, when it says that no record and no document needs anyone. */
 export const listIsEmpty = (f: Fact) => f.label === NEEDS_A_PERSON && [f.fields.needYou, f.fields.documentsSetAside].every(v => v?.kind === 'COUNT' && v.n === 0);
 const OPEN_IN_THE_BOOKS = { UNEXPLAINED: 'no stated rule explains the difference', UNIDENTIFIED: 'the books do not show it, and nothing says what it was for' } as const;
+/** A clause, not a sentence, so it can stand inside one: "It needs a person: it looks unusual, and…". */
 function because(r: NeedsYouRecord, checked: boolean): string {
-    if (r.reason !== 'FLAGGED') return OPEN_IN_THE_BOOKS[r.reason].replace(/^./, c => c.toUpperCase());
-    return `It looks unusual, and ${r.reconciliation ? OPEN_IN_THE_BOOKS[r.reconciliation] : checked ? 'the books do not confirm it' : 'it was not checked against the books'}`;
+    if (r.reason !== 'FLAGGED') return OPEN_IN_THE_BOOKS[r.reason];
+    return `it looks unusual, and ${r.reconciliation ? OPEN_IN_THE_BOOKS[r.reconciliation] : checked ? 'the books do not confirm it' : 'it was not checked against the books'}`;
 }
 function needsAPerson(index: GroundingIndex): Ran {
     const { context, currency } = index, o = context.outputs;

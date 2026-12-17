@@ -1,0 +1,61 @@
+/**
+ * What the browser and the server say to each other when Claude answers for the assistant. The browser sends words and
+ * which saved run it means, never a figure: the server rebuilds that run from its stored documents. While Claude works,
+ * the server sends the names of the lookups; the answer itself is sent once, after it passed its checks.
+ */
+import { z } from 'zod';
+import type { SourceRef } from '../grounded-qa/facts';
+import type { Segment } from '../grounded-qa/gates';
+import type { CheckedAnswer, NextStep } from './answer';
+import { finRequestSchema, hidesFigures, VERIFIED_PREFIX, type FinPage } from './contracts';
+
+export const AGENT_VERSION = 'fingence-agent-v1';
+const { name, tone, page, turns } = finRequestSchema.shape;
+export const agentRequestSchema = z.strictObject({
+    version: z.literal(AGENT_VERSION),
+    /** The saved run, and the processing the person has on screen: the two must be the same period. */
+    run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/),
+    name, tone, page, turns,
+});
+export type AgentRequestBody = z.infer<typeof agentRequestSchema>;
+
+/** A figure as shown: at most four of its source records, and how many there are. */
+export type ShownSegment = { text: string } | { value: string; ref: string; label: string; sources: SourceRef[]; sourceCount: number };
+export type ShownAnswer = { links: FinPage[]; nextStep: NextStep | null } & ({ kind: 'ANSWER'; sentences: ShownSegment[][] } | { kind: 'GUIDE' | 'CANNOT'; text: string });
+export type AgentReply =
+    | { status: 'ANSWERED'; answer: ShownAnswer; /** The model that wrote it, as a name, and whether it stood in for the usual one. */ by: string; switched: boolean; tools: string[]; seconds: number }
+    /** Refused by code before any model was asked, with a question that can be answered. */
+    | { status: 'REFUSED'; reply: string; ask: string }
+    | { status: 'FALL_BACK'; next: 'GROQ' | 'RULES'; reason: 'UNAVAILABLE' | 'REFUSED' | 'TOO_LONG' | 'LIMIT' | 'CHECK_FAILED'; code: string };
+/** One line of the reply's stream, as JSON. */
+export type AgentEvent = { type: 'step'; tools: string[] } | { type: 'done'; reply: AgentReply };
+
+const shown = (s: Segment): ShownSegment => 'text' in s ? s : { ...s, sources: s.sources.slice(0, 4), sourceCount: s.sources.length };
+export function shownAnswer(a: CheckedAnswer): ShownAnswer {
+    const { links, nextStep } = a;
+    return a.kind === 'ANSWER' ? { kind: 'ANSWER', links, nextStep, sentences: a.parts.flatMap(p => p.sentences.map(s => s.map(shown))) } : { kind: a.kind, links, nextStep, text: a.text };
+}
+/** "claude-opus-5-5" as "Claude Opus 5.5". */
+export function modelName(id: string): string {
+    const m = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
+    return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : 'Claude';
+}
+
+/** What a lookup is, in words, for the line shown while Claude works. */
+const LOOKUPS: Record<string, string> = {
+    cash_summary: 'the cash totals', transactions: 'the transactions', counterparties: 'who was paid and who paid', monthly_history: 'the months', reconciliation: 'the bank against the books',
+    anomalies: 'the unusual records', needs_you: 'what needs a person', exceptions: 'the open differences', exception_detail: 'one difference', candidate_matches: 'possible matches', anomaly_detail: 'one unusual record',
+    categories: 'the categories', cash_flow_statement: 'the cash flow statement', biggest_changes: 'what changed most', cash_plan: 'the cash plan', confidence: 'the confidence', cash_ratios: 'the cash ratios',
+    record_source: 'where a record came from', compute: 'a calculation', check_match: 'a possible match', saved_runs: 'your other saved periods', saved_run_summary: 'another saved period', standing_instructions: 'your instructions',
+};
+export function stepWords(tools: string[]): string {
+    const words = [...new Set(tools.map(t => LOOKUPS[t] ?? 'the records'))];
+    return words.length === 0 ? 'Reading the verified records' : `Looking at ${words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`}`;
+}
+
+/** What the assistant remembers of its answer for a follow-up question: its words and names, never a figure. */
+export function agentContext(reply: AgentReply | undefined): string | null {
+    if (reply?.status !== 'ANSWERED' || reply.answer.kind !== 'ANSWER') return null;
+    const words = reply.answer.sentences.map(s => s.map(x => 'text' in x ? x.text : hidesFigures(x.value)).join('')).join(' ').replace(/\s+/g, ' ').trim();
+    return words ? `${VERIFIED_PREFIX} ${words}`.slice(0, 400) : null;
+}

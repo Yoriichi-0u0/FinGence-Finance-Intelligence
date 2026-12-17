@@ -138,7 +138,7 @@ describe('a record that is open but not flagged', () => {
         const open = needsYou(wrong.context), row = r.facts[1];
         expect(open[0].reason).not.toBe('FLAGGED');
         expect(r.facts).toHaveLength(open.length + 1);
-        expect(formatValue(row.fields.needsYouBecause)).toBe('No stated rule explains the difference');
+        expect(formatValue(row.fields.needsYouBecause)).toBe('no stated rule explains the difference');
         expect(row.fields.outcome).toBeUndefined();
         const answer = JSON.stringify({ kind: 'ANSWER', parts: [{ about: 'question', sentences: [{ text: `The record for {${row.id}} from {${row.id}.date} is unexplained and needs review.`, cites: [row.id] }] }], links: [], nextStep: null });
         expect(checkAnswer([answer], r.facts, { question: 'What needs review?', catalogue: catalogue(wrong), categories: periodCategories(wrong), topics: ['question'] })).toMatchObject({ ok: true });
