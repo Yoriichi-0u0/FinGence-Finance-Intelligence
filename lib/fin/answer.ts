@@ -127,11 +127,11 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
-        // What is open is one list, the one Today shows. "None" from the reconciliation alone leaves out the flagged records.
-        const open = asksWhatNeedsYou(ctx.question) || part.sentences.some(s => NOTHING_OPEN.test(s.text.replace(/\{[^}]*\}/g, ' zero ')));
-        if (open && !verdict.cited.some(id => { const f = byId.get(id)!; return saysWhatNeedsYou(f) && !f.fields.savedPeriod; })) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: what still needs a person comes only from the needs_you tool, so call it and cite its facts` }); continue; }
-        // Citing the list is not enough: "nothing is open" must also be what the list says.
+        // What is open is one list, the one Today shows: "none" from the reconciliation alone leaves out the flagged records.
+        // A count of zero says "none" as much as the word does.
         const none = part.sentences.some(s => NOTHING_OPEN.test(s.text.replace(/\{(F\d+)(?:\.(\w+))?\}/g, (_, id, field) => { const f = byId.get(id)!, v = f.fields[field ?? f.primary]; return v.kind === 'COUNT' && v.n === 0 ? ' zero ' : ' '; })));
+        if ((none || asksWhatNeedsYou(ctx.question)) && !verdict.cited.some(id => { const f = byId.get(id)!; return saysWhatNeedsYou(f) && !f.fields.savedPeriod; })) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: what still needs a person comes only from the needs_you tool, so call it and cite its facts` }); continue; }
+        // Citing the list is not enough: "nothing is open" must also be what it says.
         if (none && !verdict.cited.some(id => listIsEmpty(byId.get(id)!))) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: it says that nothing is open, but the needs_you list is not empty` }); continue; }
         passed.push({ about: part.about, sentences: verdict.sentences!, cited: verdict.cited });
     }

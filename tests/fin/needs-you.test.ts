@@ -105,6 +105,11 @@ describe('the same answer by another door', () => {
         const none = facts('month', 'needs_you');
         for (const text of ['Nothing needs your attention.', 'There are {F1.needYou} records waiting for you.']) expect(check('month', q, none, [{ text, cites: ['F1'] }]), text).toBeNull();
     });
+    it('but a record that does need review may be called that, from any tool that says so', () => {
+        const all = facts('quarter', 'anomalies', { severity: 'ANY' }), flagged = all.find(f => f.fields.outcome && formatValue(f.fields.outcome).startsWith('Flagged'))!, say = (text: string) => check('quarter', 'Which records are unusual?', all, [{ text, cites: [flagged.id] }]);
+        for (const text of [`The record for {${flagged.id}.amount} needs review.`, `{${flagged.id}.counterparty} needs attention.`]) expect(say(text), text).toBeNull();
+        expect(say('No record needs attention.')).toBe('CHECK_OPEN_ITEMS');
+    });
     it('only questions about what is open need the list', () => {
         expect(QUESTIONS.filter(q => asksWhatNeedsYou(q.question)).map(q => q.question)).toEqual([]);
         for (const q of ['How much did we spend on ingredients in March?', 'Who did we pay the most, and what share of all money out was it?', 'Did our net cash get better or worse from January to March?', 'Show me the cash flow statement', 'What is our cash ratio?', 'Why did we pay out more in December than in November?', 'What does the cash plan show for the coming months?', 'What was our opening balance?', 'How much do we need for payroll?', 'Are we waiting for money from GrabFood?']) expect(asksWhatNeedsYou(q), q).toBe(false);
