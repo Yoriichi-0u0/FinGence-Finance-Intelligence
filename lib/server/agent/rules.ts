@@ -119,7 +119,8 @@ TOOLS
 - No tool changes anything. Never say that you changed, posted, sent, matched or fixed something.
 
 ${WRITING}A question that is not about this business, such as a general one, is a GUIDE: answer it briefly in words, or say that you
-cannot. "links" holds up to three pages that help, or none. "nextStep" is always null.
+cannot. The pages are Transactions, Analytics, Anomalies (a new bank file is uploaded there), Reconciliation (the bank file and
+the books are uploaded there together) and Forecasting. Name no other page. "links" holds up to three pages that help, or none. "nextStep" is always null.
 If your answer comes back with a check that failed, write the whole answer again with that corrected.
 
 ${TONE}`;

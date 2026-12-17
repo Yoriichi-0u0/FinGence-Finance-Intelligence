@@ -11,7 +11,7 @@ import type { Catalogue } from '../grounded-qa/contracts';
 import type { Fact } from '../grounded-qa/facts';
 import { CLASSIFICATION, namedCounterparties, verifyAnswer, type Segment } from '../grounded-qa/gates';
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
-import { FIN_LINKS, verifyFinReply, type FinPage } from './contracts';
+import { FIN_LINKS, FIN_PAGES, verifyFinReply, type FinPage } from './contracts';
 import { askedCategories, asksWhatNeedsYou } from './question-filter';
 import { listIsEmpty, saysWhatIsOpen, saysWhatNeedsYou } from './tools';
 
@@ -83,6 +83,7 @@ const COUNT_AS_PERIOD = /\b(?:in|during|since|until)\s+\{(F\d+)(?:\.(\w+))?\}(?=
 const NAME_AS_PERIOD = /\b(?:in|during)\s+\{F\d+\.(?:counterparty|name)\}(?!\S)/gi;
 /** The words the conclusions check may skip: that heading, and "because" where the reason after it is FinGence's own. */
 const allowedWords = (text: string, cited: Fact[]) => statementHeading(text.replace(/\bbecause(?=:?\s+\{F\d+\.needsYouBecause\})/gi, ' '), cited);
+const PAGE_NAMES = Object.values(FIN_PAGES).map(p => p.label);
 /** "Nothing needs you", however it is put. Only the list that Today shows can say so. */
 const NOTHING_OPEN = /\b(nothing(?! else)|none|no one|nobody|no(?! other| more)|not any\w*|zero)\b(?:(?!\b(?:and|but)\b)[^.,;:]){0,60}\b(needs? (you|your|a person|attention|review\w*|checking|action|to be)|need (you|your|a person|attention|review\w*|checking|action|to be)|(waiting|left) for (you|a person|someone|review)|still open|left to (do|check|review|settle))\b|\ball clear\b/i;
 
@@ -126,7 +127,7 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
     for (const part of reply.parts) {
         if (!ctx.topics.includes(part.about) || seen.has(part.about)) { problems.push({ id: 'PARTS', text: `"${part.about.slice(0, 80)}" was not asked for, or is there twice` }); continue; }
         seen.add(part.about);
-        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: allowedWords, manySentences: true });
+        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: allowedWords, manySentences: true, ownNames: PAGE_NAMES });
         if (verdict.decision !== 'ACCEPTED') { const c = verdict.checks.find(x => !x.passed)!; problems.push({ id: c.id, text: `${part.about}: ${c.label} (${c.detail})` }); continue; }
         // Another period's figure reads like this period's unless its own sentence says which period it is.
         const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));

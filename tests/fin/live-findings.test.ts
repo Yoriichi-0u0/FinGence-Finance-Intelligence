@@ -74,6 +74,11 @@ describe('the reason a record needs a person', () => {
         for (const text of ['It needs a person. Being listed is a reason to look at {F2.amount}.', 'It was paid on {F2.date}. Correcting entries are prepared but not posted.', 'It needs a person. It\'s {F2.amount}, paid on {F2.date}.']) expect(check(year, q, all, text, 'F2'), text).toBeNull();
         for (const text of ['It needs a person. Acme Holdings was paid {F2.amount}.', 'It needs a person, and Acme was paid {F2.amount}.']) expect(check(year, q, all, text, 'F2'), text).toMatch(/^CHECK_ENTITIES/);
     });
+    it('may name a page of FinGence, which is no company', () => {
+        const all = facts(year, 'needs_you', {});
+        for (const text of ['You can open the Anomalies page to see {F2.recordId}.', 'It is {F2.amount}; the Documents and Forecasting pages hold the rest.']) expect(check(year, q, all, text, 'F2'), text).toBeNull();
+        expect(check(year, q, all, 'You can ask Anomalia Holdings about {F2.recordId}.', 'F2')).toMatch(/^CHECK_ENTITIES/);
+    });
     it('the Groq path\'s own check is unchanged', () => {
         const all = facts(year, 'needs_you', {}), verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text: 'It is {F2.amount}. Its date is {F2.date}.', cites: ['F2'] }], derived: [] } }, all, { question: q, catalogue: catalogue(year) });
         expect(verdict.checks.filter(c => !c.passed).map(c => c.id)).toEqual(['entities']);

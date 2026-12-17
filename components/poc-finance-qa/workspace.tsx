@@ -268,6 +268,8 @@ type FinanceGroqChatPanelProps = {
     onApprove: () => void; onNew: () => void;
 };
 function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent, groqAvailable, claudeAvailable, draft, setDraft, busy, onAsk, onApprove, onNew }: FinanceGroqChatPanelProps) {
+    // Nobody can answer here: no Claude and no Groq.
+    const off = groqAvailable === false && !claudeAvailable;
     const starters = [
         'Can you explain the cash movement for this month?',
         'What stands out in the monthly history?',
@@ -283,7 +285,7 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
                     {claudeAvailable ? 'Claude available' : `Groq ${groqAvailable === null ? 'checking…' : groqAvailable ? 'available' : 'not available'}`}
                 </span>
             </div>
-            {groqAvailable === false && !claudeAvailable && <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">The local server is missing its Groq setup. Restart with the `poc:groq` launcher after setting `GROQ_API_KEY4`; no question has been sent.</p>}
+            {off && <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">The local server is missing its Groq setup. Restart with the `poc:groq` launcher after setting `GROQ_API_KEY4`; no question has been sent.</p>}
             <div className="max-h-[52vh] min-h-[260px] space-y-5 overflow-y-auto bg-[var(--surface-muted)] p-4 sm:p-6" aria-live="polite">
                 {!messages.length && !pending && <div className="flex max-w-3xl items-start gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
@@ -364,19 +366,19 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
             </div>
             {!messages.length && !pending && <div className="border-t border-[var(--border)] px-4 py-3">
                 <p className="mb-2 text-xs font-medium text-[var(--muted-strong)]">Try one of these, or ask in your own words</p>
-                <div className="flex gap-2 overflow-x-auto pb-1">{starters.map(q => <button key={q} className={chip + ' shrink-0'} disabled={busy || groqAvailable === false} onClick={() => onAsk(q)}>{q}</button>)}</div>
+                <div className="flex gap-2 overflow-x-auto pb-1">{starters.map(q => <button key={q} className={chip + ' shrink-0'} disabled={busy || off} onClick={() => onAsk(q)}>{q}</button>)}</div>
             </div>}
             {!pending && <form className="border-t border-[var(--border)] bg-[var(--surface)] p-4" onSubmit={event => { event.preventDefault(); if (draft.trim()) onAsk(draft.trim()); }}>
                 <label htmlFor="finance-chat-message" className="sr-only">Message FinGence</label>
                 <div className="flex items-end gap-2">
-                    <textarea id="finance-chat-message" value={draft} maxLength={MAX_QUESTION} rows={2} disabled={busy || groqAvailable === false}
+                    <textarea id="finance-chat-message" value={draft} maxLength={MAX_QUESTION} rows={2} disabled={busy || off}
                         onChange={event => setDraft(event.target.value)}
                         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (draft.trim()) onAsk(draft.trim()); } }}
-                        placeholder={groqAvailable === false ? 'Groq is not available on the local server' : 'Ask about this upload or anything else…'}
+                        placeholder={off ? 'Groq is not available on the local server' : 'Ask about this upload or anything else…'}
                         className="min-h-12 min-w-0 flex-1 resize-y rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20" />
-                    <button className="grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--teal)] text-white disabled:opacity-50" aria-label="Send message" disabled={busy || groqAvailable === false || !draft.trim()}><Send size={18} /></button>
+                    <button className="grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--teal)] text-white disabled:opacity-50" aria-label="Send message" disabled={busy || off || !draft.trim()}><Send size={18} /></button>
                 </div>
-                <p className="mt-2 text-xs text-[var(--muted)]">Enter to review · Shift+Enter for a new line · uploads and transaction rows are not sent to Groq</p>
+                <p className="mt-2 text-xs text-[var(--muted)]">{claudeAvailable ? 'Enter to send · Shift+Enter for a new line · records and names from your file are never sent' : 'Enter to review · Shift+Enter for a new line · uploads and transaction rows are not sent to Groq'}</p>
             </form>}
             {messages.length > 0 && !pending && <div className="border-t border-[var(--border)] px-4 py-2 text-right">
                 <button className="text-sm font-medium text-[var(--teal)] underline underline-offset-2" disabled={busy} onClick={onNew}>Start a new conversation</button>

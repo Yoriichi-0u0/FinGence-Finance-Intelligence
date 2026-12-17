@@ -77,7 +77,7 @@ describe('what the lookup says', () => {
         expect(fields('reconciliation')[0]).toMatchObject({ bankMovement: 'MYR 380.00', booksMovement: 'MYR 370.00', difference: 'MYR 10.00', matched: '2', notMatched: '3' });
     });
     it('does not call the list complete when the bank was never compared with the books', async () => {
-        expect(fields('needs_review', year)[0]).toMatchObject({ status: expect.stringMatching(/^Only partly known/) });
+        expect(fields('needs_review', year)[0]).toMatchObject({ status: expect.stringMatching(/^only partly known/) });
         const none = say('Nothing needs your attention.');
         expect((await chat([look('needs_review'), none, none], year).ask(token, selection, 'Which records need review?')).reply).toMatchObject({ status: 'FALL_BACK', code: 'CHECK_OPEN_ITEMS' });
     });

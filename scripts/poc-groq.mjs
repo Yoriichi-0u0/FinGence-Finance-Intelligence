@@ -36,7 +36,9 @@ process.stdout.write('Uploads: read by the signed-in local server; Claude reads 
 process.stdout.write('URL: http://127.0.0.1:' + port + '/chatbot\n');
 process.stdout.write('Stop with Ctrl+C. Do not run alongside poc:dev because both use the same local database.\n');
 const require = createRequire(import.meta.url);
-const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--webpack', '--hostname', '127.0.0.1', '--port', port], { env, stdio: 'inherit' });
+// Webpack only where it is needed, for Windows junction errors: it cannot build the scan reader's Node imports.
+const bundler = process.platform === 'win32' ? ['--webpack'] : [];
+const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', ...bundler, '--hostname', '127.0.0.1', '--port', port], { env, stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.on('exit', code => { process.exitCode = code ?? 1; });
 

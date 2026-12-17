@@ -96,11 +96,11 @@ function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['
 }
 
 /**
- * Two options, both left out by the Groq path. `headings` takes out words the conclusions check may skip, given a sentence
+ * Three options, all left out by the Groq path. `headings` takes out words the conclusions check may skip, given a sentence
  * as written and the facts it cites. `manySentences` reads each sentence inside one text the same way: its opening word may be any word, as the
- * first one's always could, unless a second capital follows it and makes it a name.
+ * first one's always could, unless a second capital follows it and makes it a name. `ownNames` are FinGence's page names.
  */
-export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string; manySentences?: boolean }): AnswerVerdict {
+export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string; manySentences?: boolean; ownNames?: string[] }): AnswerVerdict {
     const checks: GateCheck[] = [], result = (decision: AnswerVerdict['decision'], extra: Partial<AnswerVerdict> = {}): AnswerVerdict => ({ decision, checks, sentences: null, cited: [], derived: [], missing: null, ...extra });
     const gate = (id: string, label: string, problems: string[]) => { checks.push({ id, label, passed: !problems.length, detail: problems.length ? problems.slice(0, 3).join('; ') : 'Passed' }); return !problems.length; };
     const parsed = answerSchema(facts.map(f => f.id)).safeParse(raw);
@@ -179,7 +179,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const cited = [...new Set(answer.sentences.flatMap(s => s.cites).flatMap(c => derivedById.get(c)?.from ?? [c]))];
     const citedText = cited.flatMap(id => Object.values(byId.get(id)!.fields).filter(v => v.kind === 'TEXT').map(v => (v as { text: string }).text.toLowerCase()));
     const known = [ctx.catalogue.scope.businessName, ...ctx.catalogue.counterparties];
-    const corpus = [ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
+    const corpus = [...ctx.ownNames ?? [], ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
     const entityProblems: string[] = [];
     for (const [i, t] of free.entries()) {
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);

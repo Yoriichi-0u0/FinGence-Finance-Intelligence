@@ -30,7 +30,7 @@ const MATCHED = new Set(['MATCH_EXACT', 'MATCH_DATE_SHIFT']);
 export function sourceDrafts(f: QaFacts, topics: readonly Topic[]): { drafts: Draft[]; total: number } {
     const { currency, period: month } = f.selection, at = period(month), amount = (v: string) => money(toCents(v), currency), snapshot = f.reconciliation.status === 'AVAILABLE' ? f.reconciliation.snapshot : null;
     const totals: Draft['sources'] = [{ kind: 'TOTALS', id: month }], open = f.candidates.filter(c => c.review === 'OPEN'), exceptions = snapshot?.results.filter(r => !MATCHED.has(r.status)) ?? [];
-    const notCompared = (): Draft => ({ label: 'Bank against books', primary: 'status', fields: { period: at, status: text('Not available: no reconciliation was saved for this bank file and month.') }, sources: [] });
+    const notCompared = (): Draft => ({ label: 'Bank against books', primary: 'status', fields: { period: at, status: text('not available, because no reconciliation was saved for this bank file and month.') }, sources: [] });
     let left = 0;
     const of: Record<Topic, () => Draft[]> = {
         cash: () => [{ label: 'Cash movement of the month', primary: 'net', fields: { period: at, moneyIn: amount(f.totals.credits), moneyOut: money(size(f.totals.debits), currency), net: amount(f.totals.net), records: count(f.totals.rows), moneyInRecords: count(f.totals.creditRows), moneyOutRecords: count(f.totals.debitRows) }, sources: totals }],
@@ -46,11 +46,11 @@ export function sourceDrafts(f: QaFacts, topics: readonly Topic[]): { drafts: Dr
         // Without a reconciliation, the records nobody has looked at are only part of it, so the list is not called complete.
         needs_review: () => [{
             label: NEEDS_A_PERSON, primary: snapshot ? 'needYou' : 'status', sources: totals,
-            fields: { period: at, ...(snapshot ? { needYou: count(new Set([...open.map(c => c.rowId), ...exceptions.flatMap(r => r.bankRecordId ?? r.ledgerRecordIds)]).size), documentsSetAside: count(0), notMatched: count(exceptions.length) } : { status: text('Only partly known: the bank was not compared with the books for this month.') }), unusualNotReviewed: count(open.length), note: text('Unusual records nobody has reviewed, and records the bank and the books do not both show. A record that is both counts once.') },
+            fields: { period: at, ...(snapshot ? { needYou: count(new Set([...open.map(c => c.rowId), ...exceptions.flatMap(r => r.bankRecordId ?? r.ledgerRecordIds)]).size), documentsSetAside: count(0), notMatched: count(exceptions.length) } : { status: text('only partly known, because the bank was not compared with the books for this month.') }), unusualNotReviewed: count(open.length), note: text('Unusual records nobody has reviewed, and records the bank and the books do not both show. A record that is both counts once.') },
         }],
         next_month: () => {
             const b = f.forecast.forecast, c = f.forecast.currency ?? currency;
-            if (b.status !== 'AVAILABLE') return [{ label: 'Next month\'s baseline', primary: 'status', fields: { status: text('Not available: there is not enough history for a baseline.') }, sources: [] }];
+            if (b.status !== 'AVAILABLE') return [{ label: 'Next month\'s baseline', primary: 'status', fields: { status: text('not available, because there is not enough history for a baseline.') }, sources: [] }];
             return [{ label: 'Next month\'s baseline: an average of past months, not a promise', primary: 'net', fields: { period: period(b.period), moneyIn: money(toCents(b.credits), c), moneyOut: money(size(b.debits), c), net: money(toCents(b.net), c), basedOn: period(`${b.basis.first}/${b.basis.last}`), monthsTested: count(b.tests) }, sources: [{ kind: 'FORECAST', id: b.period }] }];
         },
     };
