@@ -205,7 +205,7 @@ function candidateMatches(index: GroundingIndex, args: { id: string; limit: numb
 }
 
 // ---- Read: what needs a person, exactly as Today counts it ---------------------------------------------------------
-const NEEDS_A_PERSON = 'What needs a person';
+export const NEEDS_A_PERSON = 'What needs a person';
 /** Whether a fact came from `needs_you`: only these may carry an answer about what is open. */
 export const saysWhatNeedsYou = (f: Fact) => f.label === NEEDS_A_PERSON || !!f.fields.needsYouBecause;
 /** Facts that may say something is still unexplained or open: the list itself, and the items no rule explained. */

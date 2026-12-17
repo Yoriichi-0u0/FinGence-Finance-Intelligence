@@ -46,7 +46,7 @@ const LOOKUPS: Record<string, string> = {
     cash_summary: 'the cash totals', transactions: 'the transactions', counterparties: 'who was paid and who paid', monthly_history: 'the months', reconciliation: 'the bank against the books',
     anomalies: 'the unusual records', needs_you: 'what needs a person', exceptions: 'the open differences', exception_detail: 'one difference', candidate_matches: 'possible matches', anomaly_detail: 'one unusual record',
     categories: 'the categories', cash_flow_statement: 'the cash flow statement', biggest_changes: 'what changed most', cash_plan: 'the cash plan', confidence: 'the confidence', cash_ratios: 'the cash ratios',
-    record_source: 'where a record came from', compute: 'a calculation', check_match: 'a possible match', saved_runs: 'your other saved periods', saved_run_summary: 'another saved period', standing_instructions: 'your instructions',
+    record_source: 'where a record came from', compute: 'a calculation', check_match: 'a possible match', saved_runs: 'your other saved periods', saved_run_summary: 'another saved period', standing_instructions: 'your instructions', source_summary: 'the checked summary', search_notes: 'your notes',
 };
 export function stepWords(tools: string[]): string {
     const words = [...new Set(tools.map(t => LOOKUPS[t] ?? 'the records'))];

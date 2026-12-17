@@ -6,6 +6,10 @@ import { Panel, PageHeader, EmptyState } from '@/components/ui';
 import { M2ClientFence, principalScope, type M2ClientPrincipal } from '@/lib/ai-ingestion/m2-client-state';
 import { readSelection, rememberSelection, forgetSelection, browserSelectionStorage, type PocSelection } from '@/lib/poc-insights/selection';
 import { groupDigits } from '@/lib/poc-anomalies/format';
+import { ClaudeAnswer } from '@/components/fin/claude-answer';
+import { BACKUP_ANSWERS, ENDED } from '@/lib/fin/agent-client';
+import type { AgentReply } from '@/lib/fin/agent-wire';
+import { FIN_PAGES } from '@/lib/fin/contracts';
 import { MAX_QUESTION, type QaAnswer, type Fact } from '@/lib/poc-finance-qa/answer';
 import type { QaContext, QaResult } from '@/lib/server/poc-finance-qa/service';
 import type { PocSource } from '@/lib/server/poc-anomalies/service';
@@ -23,7 +27,9 @@ type Asked = { id: number; answer: QaAnswer };
 type ChatPassage = { title: string; heading: string; snippet: string; link: string };
 type ChatPreview = { previewId: string; question: string; passages: ChatPassage[]; payloadHash: string; expiresAt: string };
 type ChatReply = { status: 'ANSWERED' | 'WITHHELD' | 'FALLBACK'; answerKind: 'GROUNDED_FINANCE' | 'GENERAL_INFORMATION'; groqUsed: boolean; providerAttempted: boolean; model: string | null; answer: string | null; explanation: string | null; citedSections: { title: string; heading: string; link: string }[] };
-type ChatMessage = { id: number; question: string; reply?: ChatReply };
+type ClaudeReply = { reply: AgentReply; rule: { headline: string; interpretation: string } | null };
+/** `note` says why something other than Claude answers. */
+type ChatMessage = { id: number; question: string; reply?: ChatReply; claude?: ClaudeReply; note?: string };
 type PendingPreview = { messageId: number; preview: ChatPreview };
 
 const chatError = (code: string) => {
@@ -56,7 +62,7 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
     const [consent, setConsent] = useState(false);
-    const [groqAvailable, setGroqAvailable] = useState<boolean | null>(null);
+    const [groqAvailable, setGroqAvailable] = useState<boolean | null>(null), [claudeAvailable, setClaudeAvailable] = useState(false);
     // Any principal, session or selection change drops every displayed figure and in-flight response.
     const clear = useCallback(() => { request.current.sequence++; setSources(null); setContext(null); setAnswers([]); setMessages([]); setPendingPreview(null); setConsent(false); setLoading(false); setAsking(false); }, []);
     const invalidate = useCallback(() => { forgetSelection(browserSelectionStorage, fence.current.principal); fence.current.invalidate(); clear(); setPrincipal(null); }, [clear]);
@@ -102,7 +108,7 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
         if (!groqChat) return;
         let live = true;
         fetch(api + '?action=chat-status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-            .then(value => { if (live) setGroqAvailable(value?.groqAvailable === true); })
+            .then(value => { if (live) { setGroqAvailable(value?.groqAvailable === true); setClaudeAvailable(value?.claudeAvailable === true); } })
             .catch(() => { if (live) setGroqAvailable(false); });
         return () => { live = false; };
     }, [groqChat]);
@@ -126,13 +132,27 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
         setAsking(true); setError(null);
         try {
             if (groqChat) {
-                const r = await fetch(api + '?action=chat-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+                const post = (action: string) => fetch(`${api}?action=${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
                     body: JSON.stringify({ source: c.selection.sourceId, business: c.selection.businessId, period: c.selection.period, currency: c.selection.currency, question }) });
+                let note: string | undefined;
+                if (claudeAvailable) {
+                    const r = await post('chat-claude'), body = await r.json();
+                    if (!r.ok) throw Error(chatErrorFromResponse(body));
+                    if (epoch !== fence.current.epoch || sequence !== request.current.sequence) return;
+                    const claude = body as ClaudeReply, { reply } = claude;
+                    note = reply.status !== 'FALL_BACK' ? undefined : reply.next === 'GROQ' ? groqAvailable ? `${BACKUP_ANSWERS} Review what it will receive first.` : 'Claude cannot be reached right now, and no backup AI is set up here. The figures are on the linked pages.' : ENDED[reply.reason];
+                    // Only an unavailable Claude goes on to Groq, and only through the review below: nothing is sent to it unseen.
+                    if (reply.status !== 'FALL_BACK' || reply.next === 'RULES' || !groqAvailable) {
+                        setMessages(list => [...list, { id: ++asked.current, question, claude, note }]); setDraft('');
+                        return;
+                    }
+                }
+                const r = await post('chat-preview');
                 const body = await r.json();
                 if (!r.ok) throw Error(chatErrorFromResponse(body));
                 if (epoch !== fence.current.epoch || sequence !== request.current.sequence) return;
                 const id = ++asked.current;
-                setMessages(list => [...list, { id, question }]);
+                setMessages(list => [...list, { id, question, note }]);
                 setPendingPreview({ messageId: id, preview: body as ChatPreview });
                 setConsent(false); setDraft('');
                 return;
@@ -185,7 +205,11 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
         catch { setError('Answers are cleared. Server sign-out could not be confirmed. Sign in explicitly to establish access again.'); }
     }
 
-    const banner = groqChat
+    const banner = groqChat && claudeAvailable
+        ? <aside aria-label="Assistant notice" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
+            <strong>Claude answers from checked figures.</strong> When you ask, your question, the month and currency, and the totals and counts Claude looks up are sent to Anthropic. File names, business names, payees and single records stay on this server. FinGence fills in every figure and checks each answer.
+        </aside>
+        : groqChat
         ? <aside aria-label="Assistant notice" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
             <strong>Groq explains verified source summaries.</strong> Your upload and transaction rows stay on this local server. Before each AI request, review the exact question and summary; only after you approve are those sent to Groq. Figures are checked against the displayed evidence.
         </aside>
@@ -219,7 +243,7 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
         {loading ? <p role="status" className="p-5 text-sm">Loading the authorized source…</p> : !c ? <EmptyState title={sources?.length ? 'No source selected' : 'No bank source uploaded'} description="Upload the supplied March bank statement or the full synthetic source on Anomalies (and the March bank and ledger pair on Reconciliation), then return here." /> : <>
             {groqChat ? <FinanceGroqChatPanel
                 context={c} messages={messages} pending={pendingPreview} consent={consent} setConsent={setConsent}
-                groqAvailable={groqAvailable} draft={draft} setDraft={setDraft} busy={busy}
+                groqAvailable={groqAvailable} claudeAvailable={claudeAvailable} draft={draft} setDraft={setDraft} busy={busy}
                 onAsk={ask} onApprove={sendApprovedPreview}
                 onNew={() => { setMessages([]); setPendingPreview(null); setConsent(false); setDraft(''); setError(null); }}
             /> : <>
@@ -239,11 +263,11 @@ export default function FinanceQuestionsWorkspace({ groqChat = false }: { groqCh
 
 type FinanceGroqChatPanelProps = {
     context: QaContext; messages: ChatMessage[]; pending: PendingPreview | null; consent: boolean;
-    setConsent: (value: boolean) => void; groqAvailable: boolean | null; draft: string;
+    setConsent: (value: boolean) => void; groqAvailable: boolean | null; claudeAvailable: boolean; draft: string;
     setDraft: (value: string) => void; busy: boolean; onAsk: (question: string) => void;
     onApprove: () => void; onNew: () => void;
 };
-function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent, groqAvailable, draft, setDraft, busy, onAsk, onApprove, onNew }: FinanceGroqChatPanelProps) {
+function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent, groqAvailable, claudeAvailable, draft, setDraft, busy, onAsk, onApprove, onNew }: FinanceGroqChatPanelProps) {
     const starters = [
         'Can you explain the cash movement for this month?',
         'What stands out in the monthly history?',
@@ -255,17 +279,17 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
         <div className="space-y-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3">
                 <p className="text-sm text-[var(--muted-strong)]">Ask naturally about the selected upload or ask a general help question.</p>
-                <span className={"rounded-full border px-3 py-1 text-xs font-semibold " + (groqAvailable ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-950')} role="status">
-                    Groq {groqAvailable === null ? 'checking…' : groqAvailable ? 'available' : 'not available'}
+                <span className={"rounded-full border px-3 py-1 text-xs font-semibold " + (claudeAvailable || groqAvailable ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-950')} role="status">
+                    {claudeAvailable ? 'Claude available' : `Groq ${groqAvailable === null ? 'checking…' : groqAvailable ? 'available' : 'not available'}`}
                 </span>
             </div>
-            {groqAvailable === false && <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">The local server is missing its Groq setup. Restart with the `poc:groq` launcher after setting `GROQ_API_KEY4`; no question has been sent.</p>}
+            {groqAvailable === false && !claudeAvailable && <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">The local server is missing its Groq setup. Restart with the `poc:groq` launcher after setting `GROQ_API_KEY4`; no question has been sent.</p>}
             <div className="max-h-[52vh] min-h-[260px] space-y-5 overflow-y-auto bg-[var(--surface-muted)] p-4 sm:p-6" aria-live="polite">
                 {!messages.length && !pending && <div className="flex max-w-3xl items-start gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
                     <div className="rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
                         <p className="font-semibold">Hi, I’m FinGence.</p>
-                        <p className="mt-1 text-sm leading-relaxed text-[var(--muted-strong)]">I can explain the verified summaries for the selected upload and help with general questions. I’ll show the exact summary before sending anything to Groq.</p>
+                        <p className="mt-1 text-sm leading-relaxed text-[var(--muted-strong)]">I can explain the verified summaries for the selected upload and help with general questions. {claudeAvailable ? 'Ask away: I look the figures up and FinGence checks my answer.' : 'I’ll show the exact summary before sending anything to Groq.'}</p>
                     </div>
                 </div>}
                 {messages.map(message => <div key={message.id} className="space-y-3">
@@ -276,6 +300,15 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
                         </div>
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted-strong)]"><UserRound size={17} /></span>
                     </div>
+                    {message.note && <p className="pl-12 text-xs text-[var(--muted-strong)]">{message.note}</p>}
+                    {message.claude && message.claude.reply.status !== 'FALL_BACK' && <div className="flex items-start gap-3">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
+                        <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-relaxed shadow-sm sm:max-w-[82%]">
+                            <ClaudeAnswer reply={message.claude.reply} busy={busy} onAsk={onAsk} onNavigate={() => undefined} earlier={null} />
+                            {message.claude.reply.status === 'ANSWERED' && message.claude.reply.answer.links.length > 0 && <p className="mt-2 flex flex-wrap gap-3">{message.claude.reply.answer.links.map(href => <Link key={href} className="text-[var(--teal)] underline underline-offset-2" href={href}>{FIN_PAGES[href].label}</Link>)}</p>}
+                        </article>
+                    </div>}
+                    {message.claude?.rule && <div className="pl-12"><article className="max-w-[92%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm sm:max-w-[82%]"><p className="font-semibold">{message.claude.rule.headline}</p><p className="mt-1 leading-relaxed text-[var(--muted-strong)]">{message.claude.rule.interpretation}</p></article></div>}
                     {message.reply && <div className="flex items-start gap-3">
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
                         <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:max-w-[82%]">

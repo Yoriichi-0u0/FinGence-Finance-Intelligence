@@ -3,7 +3,7 @@ import type { AiFeature } from '../../ai-calls/index';
 import { ANSWER_FORMAT, checkAnswer, type AnswerCheck, type AnswerContext, type CheckedAnswer, type CheckedPart } from '../../fin/answer';
 import { modelView, type Fact } from '../../grounded-qa/facts';
 import type { ToolResult } from '../../fin/tools';
-import { askClaude, ClaudeStopped, ClaudeTask, type ClaudeDeps, type ClaudeMessage, type ClaudeStopReason, type ClaudeToolCall } from '../ai/claude';
+import { askClaude, ClaudeStopped, ClaudeTask, type ClaudeDeps, type ClaudeMessage, type ClaudeRequest, type ClaudeStopReason, type ClaudeTool, type ClaudeToolCall } from '../ai/claude';
 import { AGENT_SYSTEM } from './rules';
 import { AGENT_TOOLS, runAgentTool, type AgentEnv } from './tools';
 
@@ -21,33 +21,35 @@ export type AgentOutcome = {
     /** No full answer. `kept` holds the parts that passed their check, for a task made of separate items. */
     | { status: 'STOPPED'; reason: ClaudeStopReason; code: string; kept: CheckedPart[] }
 );
+/** What one kind of task may look up, and the rules it works by. Both stay the same in every request of that kind. */
+export type Toolset = { system: ClaudeRequest['system']; tools: ClaudeTool[]; run: (call: { name: string; arguments: unknown }, facts: Fact[]) => Promise<ToolResult> };
 export type AgentRequest = {
     feature: AiFeature;
-    env: AgentEnv;
     /** The first message: the task and everything that differs between people and periods. */
     first: Record<string, unknown>;
     answer: AnswerContext;
     limits?: { requests?: number; ms?: number };
     /** Told which tools are about to run, by name only. */
     onStep?: (tools: string[]) => void;
-};
+} & (/** Fin's tools, over a saved period. */ { env: AgentEnv } | { toolset: Toolset });
+const finTools = (env: AgentEnv): Toolset => ({ system: AGENT_SYSTEM, tools: AGENT_TOOLS, run: (call, facts) => runAgentTool(env, call, facts) });
 
 export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promise<AgentOutcome> {
-    const task = new ClaudeTask(req.limits), facts: Fact[] = [], kept = new Map<string, CheckedPart>();
+    const task = new ClaudeTask(req.limits), facts: Fact[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
     const messages: ClaudeMessage[] = [{ role: 'user', content: JSON.stringify(req.first) }];
     let model: string | null = null, switched = false, corrected = false;
     try {
         for (;;) {
             let check: AnswerCheck | null = null;
             const turn = await askClaude({
-                feature: req.feature, system: AGENT_SYSTEM, tools: AGENT_TOOLS, messages, answerSchema: ANSWER_FORMAT,
+                feature: req.feature, system: kit.system, tools: kit.tools, messages, answerSchema: ANSWER_FORMAT,
                 judge: t => { if (t.toolCalls.length) return null; check = checkAnswer(t.texts, facts, req.answer); return check.ok ? { verdict: 'ANSWERED' } : { verdict: 'WITHHELD', reasonCode: check.code }; },
             }, task, deps);
             model = turn.servedBy; switched ||= turn.switched;
             messages.push(turn.echo);
             if (turn.toolCalls.length) {
                 req.onStep?.(turn.toolCalls.map(c => c.name));
-                messages.push({ role: 'user', content: await results(req.env, turn.toolCalls, facts) });
+                messages.push({ role: 'user', content: await results(kit, turn.toolCalls, facts) });
                 continue;
             }
             const verdict = (check as AnswerCheck | null) ?? checkAnswer(turn.texts, facts, req.answer);
@@ -64,10 +66,10 @@ export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promis
 }
 
 /** Runs the calls in order, so facts are numbered the same way every time, and answers all of them in one message. */
-async function results(env: AgentEnv, calls: ClaudeToolCall[], facts: Fact[]) {
+async function results(kit: Toolset, calls: ClaudeToolCall[], facts: Fact[]) {
     const out: { type: 'tool_result'; tool_use_id: string; content: string; is_error?: true }[] = [];
     for (const call of calls) {
-        const result: ToolResult = await runAgentTool(env, { name: call.name, arguments: call.input }, facts);
+        const result: ToolResult = await kit.run({ name: call.name, arguments: call.input }, facts);
         if (result.ok) facts.push(...result.facts);
         out.push({ type: 'tool_result', tool_use_id: call.id, ...(result.ok ? { content: JSON.stringify({ total: result.total, truncated: result.truncated, facts: modelView(result.facts) }) } : { content: result.error, is_error: true as const }) });
     }

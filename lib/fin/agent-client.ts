@@ -36,7 +36,8 @@ export async function savedRunId(context: Pick<ProcessingContext, 'processingId'
  */
 export type AgentTurn = { go: 'SHOW'; reply: Extract<AgentReply, { status: 'ANSWERED' | 'REFUSED' }> } | { go: 'RULES' | 'OTHER_AI'; note: string; code: string };
 export const BACKUP_ANSWERS = 'Claude cannot be reached right now, so the backup AI answers this one.';
-const ENDED: Record<Extract<AgentReply, { status: 'FALL_BACK' }>['reason'], string> = {
+/** Why something else answers instead of Claude, in words for the person. */
+export const ENDED: Record<Extract<AgentReply, { status: 'FALL_BACK' }>['reason'], string> = {
     UNAVAILABLE: BACKUP_ANSWERS,
     REFUSED: 'Claude declined this question, so here is FinGence\'s fixed-rule answer.',
     TOO_LONG: 'Claude\'s answer ran too long, so here is FinGence\'s fixed-rule answer.',
