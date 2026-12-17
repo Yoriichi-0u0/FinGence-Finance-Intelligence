@@ -6,6 +6,7 @@ import type { InterpretationResult } from '@/lib/interpretation/contracts';
 import { interpretationsOf } from '@/lib/document-ingestion/ingest';
 import { replayExtractor, type StoredExtraction } from '@/lib/processing/extractions';
 import { submitServerJob, type ServerProcessingState } from './server-jobs';
+import { replayRun } from '@/lib/history/replay';
 import type { RestoreBundle } from '@/lib/history/saved-run';
 import { clearAiReportCache } from '@/lib/ai-report/sections';
 
@@ -80,7 +81,7 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
 
     /** Recompute a stored processing from its documents (the same pure pipeline, the stored AI readings replayed). */
     const restore = useCallback((stored: Stored, restored: DocumentInput[], current: number) => new Promise<boolean>(done => {
-        browserDemoRunner.run(restored, undefined, { interpreter: replayInterpreter(stored.interpretations ?? {}, null), job: stored.job ? { id: stored.job.id, runner: 'BACKEND_JOB_RUNNER' } : null, extract: stored.extractions ? replayExtractor(stored.extractions) : undefined })
+        replayRun(restored, stored)
             .then(result => {
                 if (current !== run.current) return done(false);
                 // A server job's result is shown again only while it still reproduces the job (same pipeline, same readings).
