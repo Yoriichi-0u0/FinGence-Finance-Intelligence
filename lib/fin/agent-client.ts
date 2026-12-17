@@ -11,6 +11,9 @@ export async function agentAvailable(): Promise<boolean> {
     catch { return false; }
 }
 
+/** Whether any AI answers here. `backup` is null until its check is back, and then nothing is known yet: not "off". */
+export const aiHere = (claude: boolean, backup: boolean | null): boolean | null => claude || backup;
+
 const NOT_SAVED = 'This period is not in your History with its documents yet, so Claude cannot read it.';
 const found = new Map<string, string>();
 /** The saved run behind what is on screen: the one reopened from History, or the one this processing was saved as. */

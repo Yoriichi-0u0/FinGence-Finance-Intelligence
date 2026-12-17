@@ -10,7 +10,7 @@ import { useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
-import { agentAvailable, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
+import { agentAvailable, aiHere, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
 import { NEXT_STEPS } from '@/lib/fin/answer';
 import { agentContext, stepWords, type AgentReply } from '@/lib/fin/agent-wire';
 import { askGrounded, gatewayQaModel, type GroundedRun } from '@/lib/grounded-qa/client';
@@ -258,7 +258,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         const ready = !!context?.scope && !!context.outputs.reconciliation;
         const confidence = context ? processingConfidence(context) : null;
         return assistantMood({
-            processing, busy, ai: ai || claude, issue,
+            processing, busy, ai: aiHere(claude, ai), issue,
             attention: ready ? attentionCounts(context) : null,
             confidence: !confidence ? null : confidence.status === 'MEASURED' ? confidence.band : 'INCOMPLETE',
             period: context?.scope ? periodLabel(context.scope.period) : null,
@@ -358,7 +358,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                     placeholder={`Message ${fin.name}`} className={`${field} max-h-32 min-h-11 resize-none py-2.5 leading-snug`} />
                 <button type="submit" className={`${primaryButton} size-11 shrink-0 px-0`} disabled={!draft.trim() || fin.busy} aria-label="Send">{fin.busy ? <LoaderCircle aria-hidden="true" size={17} className="animate-spin" /> : <Send aria-hidden="true" size={17} />}</button>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-[var(--muted)]">{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{fin.claude ? 'Your question, and the records Claude looks up in this period to answer it, are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
+            <p className="mt-2 text-[11px] leading-snug text-[var(--muted)]">{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{fin.claude ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
         </form>
     </div>;
 }

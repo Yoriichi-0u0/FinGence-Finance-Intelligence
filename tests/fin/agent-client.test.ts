@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { agentAvailable, askAgentTurn, savedRunId } from '../../lib/fin/agent-client';
+import { agentAvailable, aiHere, askAgentTurn, savedRunId } from '../../lib/fin/agent-client';
 import { agentContext, agentRequestSchema, modelName, stepWords, type AgentReply } from '../../lib/fin/agent-wire';
 import { AGENT_TOOL_NAMES } from './agent-tool-names';
 import { FIN_LINKS } from '../../lib/fin/contracts';
+import { assistantMood } from '../../lib/fin/mood';
 import { restoreMessages } from '../../components/fin/fin';
 
 /** The browser's side of a question to Claude, and above all who may answer when Claude does not. */
@@ -33,6 +34,11 @@ describe('asking Claude', () => {
         serve(() => new Response('Not found', { status: 404 })); expect(await agentAvailable()).toBe(false);
         serve(() => Response.json({ available: true })); expect(await agentAvailable()).toBe(true);
     });
+});
+
+it('while either AI is still being checked for, the assistant is not shown as switched off', () => {
+    expect([aiHere(false, null), aiHere(true, null), aiHere(true, false), aiHere(false, true), aiHere(false, false)]).toEqual([null, true, true, true, false]);
+    expect(assistantMood({ processing: false, busy: false, ai: aiHere(false, null), issue: null, attention: null, confidence: null, period: null }).mood).toBe('resting');
 });
 
 describe('who answers when Claude does not', () => {
