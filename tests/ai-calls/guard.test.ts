@@ -9,7 +9,7 @@ import { join } from 'node:path';
  */
 const ROOTS = ['lib', 'app', 'components', 'scripts'];
 const SOURCE = /\.(ts|tsx|js|mjs|cjs)$/;
-const MODEL_CALL = /api\.groq\.com|api\.openai\.com|new OpenAI\(|new Groq\(|from ['"]groq-sdk['"]|require\(['"]groq-sdk['"]\)|\.chat\.completions\.create\(|\.responses\.create\(/;
+const MODEL_CALL = /api\.groq\.com|api\.openai\.com|new OpenAI\(|new Groq\(|from ['"]groq-sdk['"]|require\(['"]groq-sdk['"]\)|\.chat\.completions\.create\(|\.responses\.create\(|api\.anthropic\.com|new Anthropic\(|['"]@anthropic-ai\/sdk|\.messages\.(?:create|stream|parse|toolRunner)\(/;
 const files = (dir: string): string[] => readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
     return statSync(path).isDirectory() ? files(path) : SOURCE.test(name) ? [path] : [];
@@ -19,6 +19,10 @@ describe('the AI-call door is the only way to a model', () => {
     const callers = ROOTS.flatMap(files).filter(f => MODEL_CALL.test(readFileSync(f, 'utf8')));
     it('finds the known model clients (so the guard is really looking)', () => {
         expect(callers).toContain(join('lib', 'server', 'ai', 'groq.ts'));
+        expect(callers).toContain(join('lib', 'server', 'ai', 'claude.ts'));
+    });
+    it('spots a direct Claude call however it is written', () => {
+        for (const line of ["import Anthropic from '@anthropic-ai/sdk'", 'new Anthropic()', 'client.messages.create({', 'client.beta.messages.stream({', 'client.beta.messages.toolRunner({', "fetch('https://api.anthropic.com/v1/messages')"]) expect(MODEL_CALL.test(line), line).toBe(true);
     });
     it('every file that calls a model provider goes through withAiCall', () => {
         const bypass = callers.filter(f => !/\bwithAiCall\b|\bstructuredCompletion\b/.test(readFileSync(f, 'utf8')));

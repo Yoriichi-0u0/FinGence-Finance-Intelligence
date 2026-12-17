@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { InterpreterUnavailable, type ModelReceipt } from '../../interpretation/contracts';
 import { MODEL_PRICES, withAiCall, type AiFeature } from '../../ai-calls/index';
+import { DEAREST_PRICE } from '../../ai-calls/prices';
 
 /**
  * One strict-JSON-schema Groq completion, shared by every FinGence AI call (layout interpretation, grounded
@@ -21,9 +22,9 @@ export function portableJsonSchema(schema: z.ZodType) {
     return portable(z.toJSONSchema(schema)) as Record<string, unknown>;
 }
 
-/** Upper bound on one call's cost, reserved before dispatch: one token per prompt character plus the full completion budget. */
+/** Upper bound on one call's cost, reserved before dispatch: one token per prompt character plus the full completion budget. A model with no price counts as the dearest one. */
 export function worstCaseCompletionUsd(promptChars: number, maxCompletionTokens: number, model: string) {
-    const [inPrice, outPrice] = GROQ_PRICES[model] ?? GROQ_PRICES[DEFAULT_GROQ_MODEL];
+    const [inPrice, outPrice] = GROQ_PRICES[model] ?? DEAREST_PRICE;
     return ((promptChars + 64) * inPrice + maxCompletionTokens * outPrice) / 1_000_000;
 }
 

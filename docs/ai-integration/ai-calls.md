@@ -4,7 +4,7 @@
 
 It works with any provider SDK and with your own Groq key. It records **metadata only**. A logging problem never breaks your feature.
 
-CI enforces the rule: `tests/ai-calls/guard.test.ts` fails the build if a file calls a model provider (`api.groq.com`, `groq-sdk`, `new OpenAI(`, `.chat.completions.create(`, …) without `withAiCall`.
+CI enforces the rule: `tests/ai-calls/guard.test.ts` fails the build if a file calls a model provider (`api.groq.com`, `groq-sdk`, `new OpenAI(`, `@anthropic-ai/sdk`, `.chat.completions.create(`, `.messages.stream(`, …) without `withAiCall`.
 
 ## Quick start (three steps)
 
@@ -108,6 +108,31 @@ without it, and the Technical log shows the key's label (never the key).
 
 Put the key in your local `.env` for local runs. On Vercel, the owner adds it as a Sensitive variable for
 Production and Preview, then redeploys.
+
+## Calling Claude
+
+Use `askClaude` from `lib/server/ai/claude.ts`; do not build another Claude client. It sends one turn, and it already:
+
+- goes through the door, one log line per request, retries included, with provider `ANTHROPIC` and key label `claude`;
+- lets another Claude model answer when the first declines for safety, and logs the model that really answered;
+- counts cached tokens and prices each model tried at its own rate (`claudeUsage` in `lib/ai-calls/prices.ts`);
+- retries once after an outage, a short rate-limit wait or a cut-off answer, then throws `ClaudeStopped` with a reason.
+
+`afterClaude(part, reason)` says what answers instead: Groq only when Claude is unavailable, otherwise FinGence's rules.
+
+Each part uses Claude only when it is named in `FINGENCE_CLAUDE_TASKS` (`assistant`, `report`, `review`, `papers`,
+`proactive`, separated by commas). Empty or unset means none does. **No feature reads this setting yet.**
+
+Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is never built inside a test run.
+
+| Code on the log | Meaning |
+|---|---|
+| `SAFETY_REFUSAL_…` | Every Claude model declined; the ending is the category |
+| `HTTP_402` or another `HTTP_4…` | Credit used up, or a request or key problem. Not retried |
+| `MAX_TOKENS` | The answer was cut off |
+| `CONNECTION_DROPPED` | No complete reply arrived. The tokens shown are at least what it used |
+| `TIME_LIMIT` | The task's time ran out |
+| `NOT_CONFIGURED` | No key on this server |
 
 ## Who made the call
 
