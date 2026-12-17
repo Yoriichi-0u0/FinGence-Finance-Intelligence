@@ -15,11 +15,15 @@ import { count, money, text, type Fact, type SourceRef, type Value } from '../gr
 import { toCents } from '../poc-anomalies/source';
 import { RULES } from '../poc-anomalies/detector';
 import { biggestChanges, cashFlowStatement } from '../cash-classification/insights';
+import { summarizeMonths } from '../cash-classification/classify';
+import { addMonths } from '../cash-forecast/plan';
 import { processingConfidence } from '../confidence';
+import { combinedSnapshot } from '../demo/pipeline';
+import { periodRange } from '../poc-reconciliation/engine';
 
 export const MAX_ROWS = 20;
 /** Fields whose text comes from the documents, not from FinGence: quoted to the model as untrusted data. */
-export const UNTRUSTED_FIELDS = new Set(['description', 'reference', 'counterparty', 'name', 'category', 'rationale']);
+export const UNTRUSTED_FIELDS = new Set(['description', 'reference', 'counterparty', 'name', 'category', 'rationale', 'document']);
 
 type Draft = Omit<Fact, 'id' | 'query'>;
 /** `total` counts every matching row; `truncated` is set when the wrapped code listed fewer than matched. */
@@ -30,13 +34,53 @@ const abs = (v: bigint) => v < 0n ? -v : v;
 const percentValue = (percent: string | number | null): Value => percent === null ? text('not available') : { kind: 'PERCENT', tenths: Math.round(Number(percent) * 10) };
 const plain = (s: string | null | undefined) => text(s ?? 'none');
 
+// ---- Some months of the run ------------------------------------------------------------------------------------------
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const range = {
+    from: month.optional().describe('First month, as YYYY-MM. Leave from and to out for the whole statement period'),
+    to: month.optional().describe('Last month, as YYYY-MM'),
+};
+type Range = { from?: string; to?: string };
+/**
+ * The same run cut down to some of its months, so every tool counts only those. Months before the statement come from the
+ * verified bank history, for the tools that need nothing else (`HISTORY`); only the statement's own months were
+ * reconciled and checked for unusual records (`STATEMENT`). No months asked for: the run itself, untouched.
+ */
+function within(index: GroundingIndex, args: Range, covers: 'STATEMENT' | 'HISTORY'): { index: GroundingIndex; months: string[] } {
+    if (!args.from && !args.to) return { index, months: index.statementMonths };
+    const from = args.from ?? index.statementMonths[0], to = args.to ?? index.statementMonths.at(-1)!, months: string[] = [];
+    if (from > to) throw new ToolError(`from (${from}) is after to (${to}).`);
+    const statement = new Set(index.statementMonths), known = covers === 'STATEMENT' ? statement : new Set([...statement, ...index.history.map(r => r.period)]);
+    for (let m = from; m <= to; m = addMonths(m, 1)) {
+        if (!known.has(m)) throw new ToolError(covers === 'STATEMENT' ? `Only the months of the bank statement were reconciled and checked: the bank statement covers ${periodRange(index.statementMonths)}.` : `There are no verified records for ${m}.`);
+        months.push(m);
+    }
+    const period = periodRange(months), inside = new Set(months), o = index.context.outputs, periods = o.periods.filter(p => inside.has(p.period));
+    const outputs: typeof o = {
+        ...o, periods, notReconciled: o.notReconciled.filter(n => inside.has(n.period)), anomalies: o.anomalies.filter(a => inside.has(a.row.period)),
+        reconciliation: periods.length ? combinedSnapshot({ periods, scope: { periods: period } }) : null,
+        reconciliationView: periods.length ? o.reconciliationView : { status: 'UNAVAILABLE', reason: 'The books do not cover these months, so they were not reconciled.' },
+    };
+    return {
+        months,
+        index: { ...index, scope: { ...index.scope, period }, rows: [...index.history.filter(r => inside.has(r.period) && !statement.has(r.period)), ...index.rows.filter(r => inside.has(r.period))], statementMonths: months, context: { ...index.context, outputs } },
+    };
+}
+
 // ---- Read: the grounded Q&A tools, re-exposed with the catalogue's own enums checked at run time --------------------
 const direction = z.enum(['IN', 'OUT', 'ANY']);
-const grounded = (tool: ToolCall['tool']) => (index: GroundingIndex, args: object): Ran => {
-    const call = toolCallSchema(catalogue(index)).parse({ tool, ...args });
-    const drafts = runQueries(index, [call]).map(f => ({ label: f.label, primary: f.primary, fields: f.fields, sources: f.sources }));
+const grounded = (tool: ToolCall['tool'], covers: 'STATEMENT' | 'HISTORY' = 'STATEMENT') => (whole: GroundingIndex, { from, to, ...args }: Range & { period?: string }): Ran => {
+    const { index, months } = within(whole, { from, to }, covers), names = catalogue(whole), inside = catalogue(index);
+    if (tool === 'cash_summary') {
+        if (args.period && (from || to)) throw new ToolError('Give a period, or from and to, not both.');
+        args = { period: args.period ?? index.scope.period };
+    }
+    // A name from anywhere in the run is valid: in these months it may simply have nothing.
+    const call = toolCallSchema({ months: [...names.months, index.scope.period], counterparties: [...new Set([...names.counterparties, ...inside.counterparties])] }).parse({ tool, ...args });
+    const drafts: Draft[] = runQueries(index, [call]).map(f => ({ label: f.label, primary: f.primary, fields: f.fields, sources: f.sources }));
     // The grounded tools list a bounded number of rows (a limit, or eight); their first fact counts every match. Keep that
     // full count, so a bounded list is never mistaken for a complete one.
+    if (tool === 'cash_summary' && (from || to) && months.some(m => !whole.statementMonths.includes(m))) for (const d of drafts) d.sources = [{ kind: 'HISTORY', id: index.scope.period }];
     const countOf = (field: string) => { const v = drafts[0]?.fields[field]; return v?.kind === 'COUNT' ? v.n : drafts.length - 1; };
     const matching = call.tool === 'transactions' ? countOf('matching') : call.tool === 'reconciliation' ? countOf('selected') : call.tool === 'anomalies' ? countOf('candidates')
         : call.tool === 'counterparties' ? new Set(index.rows.filter(r => call.direction === 'ANY' || (call.direction === 'IN') === (toCents(r.signedAmount) > 0n)).map(r => r.counterparty)).size : null;
@@ -167,19 +211,25 @@ function classification(index: GroundingIndex) {
     if (!k) throw new ToolError('Cash categories are not available for this run (no reconciliation).');
     return k;
 }
-function categories(index: GroundingIndex, args: { limit: number }): Ran {
-    const k = classification(index), currency = index.currency, c = k.current;
+function categories(whole: GroundingIndex, args: Range & { limit: number; category?: string }): Ran {
+    const k = classification(whole), { index, months } = within(whole, args, 'HISTORY'), currency = index.currency;
+    const c = index === whole ? k.current : summarizeMonths(k, whole.history, months)!, inside = new Set(months);
     const sorted = [...c.categories].sort((a, b) => Number(abs(BigInt(b.netCents)) - abs(BigInt(a.netCents))) || a.category.localeCompare(b.category));
+    const wanted = args.category?.trim().toLowerCase(), list = wanted === undefined ? sorted : sorted.filter(t => t.category.toLowerCase() === wanted);
+    if (!list.length && wanted !== undefined) throw new ToolError(`No category called ${args.category} in ${index.scope.period}. The categories are: ${sorted.map(t => t.category).join(', ')}.`.slice(0, 600));
     return {
         drafts: [
             { label: `Cash by category, ${index.scope.period}`, primary: 'categories', fields: { categories: count(c.categories.length), classifiedShare: percentValue(c.classifiedShare), fromTheBooksShare: percentValue(c.booksShare), note: text('Categories come from the books\' own labels and a few stated bank rules, never from AI.') }, sources: [{ kind: 'TOTALS', id: index.scope.period }] },
-            ...sorted.slice(0, args.limit).map((t, n): Draft => ({
-                label: `Category #${n + 1} by size`, primary: 'net',
-                fields: { category: text(t.category), activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
-                sources: k.rows.filter(r => r.category === t.category).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId })),
-            })),
+            ...list.slice(0, args.limit).map((t): Draft => {
+                const rows = k.rows.filter(r => r.category === t.category && inside.has(r.period)).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
+                return {
+                    label: `Category #${sorted.indexOf(t) + 1} by size`, primary: 'net',
+                    fields: { category: text(t.category), activity: text(t.activity), basis: text(t.basis === 'BOOKS' ? 'From the books' : t.basis === 'BANK_RULE' ? 'Stated bank rule' : 'Not classified'), moneyIn: money(BigInt(t.inCents), currency), moneyOut: money(BigInt(t.outCents), currency), net: money(BigInt(t.netCents), currency), records: count(t.records) },
+                    sources: rows.length ? rows : [{ kind: 'HISTORY', id: index.scope.period }],
+                };
+            }),
         ],
-        total: c.categories.length + 1,
+        total: list.length + 1,
     };
 }
 function cashFlow(index: GroundingIndex): Ran {
@@ -221,6 +271,41 @@ function confidence(index: GroundingIndex): Ran {
     };
 }
 
+// ---- Read: what bank and cash records can say about financial health ------------------------------------------------
+function cashRatios(index: GroundingIndex): Ran {
+    const currency = index.currency, o = index.context.outputs, period = index.scope.period, whole: SourceRef[] = [{ kind: 'TOTALS', id: period }];
+    const share = (part: bigint, of: bigint): Value => { const t = tenthsOf(part, of); return t === null ? text('not available') : { kind: 'PERCENT', tenths: t }; };
+    const signed = index.rows.map(r => toCents(r.signedAmount)), moneyIn = signed.reduce((n, v) => v > 0n ? n + v : n, 0n), moneyOut = signed.reduce((n, v) => v < 0n ? n - v : n, 0n);
+    const largest = (who: 'payer' | 'payee', direction: 'IN' | 'OUT', of: bigint): Draft[] => runQueries(index, [{ tool: 'counterparties', direction, limit: 1 }])
+        .map(f => ({ label: `Largest ${who} in ${period}`, primary: 'share', fields: { name: f.fields.name, total: f.fields.total, share: share(BigInt((f.fields.total as { cents: string }).cents), of) }, sources: f.sources }));
+    const last = index.statementMonths.at(-1)!, plan = o.cashPlan, balance = plan?.status === 'AVAILABLE' ? plan.history.find(h => h.period === last)?.balance ?? null : null;
+    const months = balance === null || moneyOut === 0n ? null : tenthsOf(toCents(balance) * BigInt(index.statementMonths.length), moneyOut * 100n);
+    const left = `Months of cash left: the closing balance of ${last} against the average month's payments, if no money came in`, rec = o.reconciliation, matched = rec ? rec.counts.MATCH_EXACT + rec.counts.MATCH_DATE_SHIFT : 0;
+    const drafts: Draft[] = [
+        { label: `Money in against money out, ${period}`, primary: 'inAsShareOfOut', fields: { moneyIn: money(moneyIn, currency), moneyOut: money(moneyOut, currency), inAsShareOfOut: share(moneyIn, moneyOut) }, sources: whole },
+        balance === null ? { label: left, primary: 'status', fields: { status: text('Not available: these documents have no closing balance that FinGence could verify.') }, sources: whole }
+            : months === null || months < 0 ? { label: left, primary: 'status', fields: { status: text(months === null ? 'Not available: no money went out.' : 'None: the closing balance is below zero.'), closingBalance: money(toCents(balance), currency) }, sources: [{ kind: 'HISTORY', id: last }] }
+                : { label: left, primary: 'months', fields: { months: text((months / 10).toFixed(1)), closingBalance: money(toCents(balance), currency) }, sources: [{ kind: 'HISTORY', id: last }] },
+        ...largest('payer', 'IN', moneyIn), ...largest('payee', 'OUT', moneyOut),
+        rec ? { label: `Bank records matched to the books, ${rec.scope.period}`, primary: 'share', fields: { matched: count(matched), bankRecords: count(rec.rows.bank.length), share: share(BigInt(matched), BigInt(rec.rows.bank.length)) }, sources: [{ kind: 'RECONCILIATION', id: 'summary' }] }
+            : { label: 'Bank records matched to the books', primary: 'status', fields: { status: text('No reconciliation in this run.') }, sources: whole },
+        { label: 'Ratios that cannot be worked out here', primary: 'note', fields: { note: text('Profit margin, current ratio and debt ratio need a profit and loss account and a balance sheet. FinGence reads bank and cash records only.') }, sources: whole },
+    ];
+    return { drafts, total: drafts.length };
+}
+
+// ---- Read: where a record came from --------------------------------------------------------------------------------
+const ROLE_TEXT = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Books', BANK_HISTORY: 'Bank history' } as const;
+function recordSource(index: GroundingIndex, args: { recordId: string }): Ran {
+    // One transaction can stand in two documents (the statement and the bank history), so every place is listed.
+    const drafts = index.context.documents.flatMap((d): Draft[] => {
+        const at = d.role && d.reading?.records.find(r => r.id === args.recordId);
+        return !at ? [] : [{ label: `Where record ${args.recordId} was read from`, primary: 'document', fields: { document: text(d.name), kind: text(ROLE_TEXT[d.role!]), line: count(at.line + 1) }, sources: [{ kind: d.role === 'GENERAL_LEDGER' ? 'LEDGER_ROW' : 'BANK_ROW', id: args.recordId }] }];
+    });
+    if (!drafts.length) throw new ToolError(`No record ${args.recordId} in this run.`);
+    return { drafts, total: drafts.length };
+}
+
 // ---- Compute: the only way a derived number can appear ------------------------------------------------------------
 const REF = /^F([1-9]\d*)\.([A-Za-z][A-Za-z0-9]*)$/;
 function moneyOf(ledger: Fact[], ref: string): { cents: bigint; currency: string; fact: Fact } {
@@ -259,21 +344,23 @@ type Tool = { tier: 'READ' | 'COMPUTE'; description: string; args: z.ZodType; ru
 // long; the bound only keeps a request sane.
 const id = z.string().min(1).max(2000);
 export const FIN_TOOLS = {
-    cash_summary: { tier: 'READ', description: 'Money in, money out, net and counts for one month, or for the whole statement period.', args: z.strictObject({ period: z.string().describe('A month as YYYY-MM, or the statement period') }), run: grounded('cash_summary') },
-    transactions: { tier: 'READ', description: 'Bank transactions, filtered by direction and counterparty, sorted, with record IDs.', args: z.strictObject({ direction, counterparty: z.string().nullable(), sort: z.enum(['LARGEST', 'EARLIEST', 'LATEST']), limit: z.number().int().min(1).max(8) }), run: grounded('transactions') },
-    counterparties: { tier: 'READ', description: 'The largest counterparties by money received, paid or both.', args: z.strictObject({ direction, limit: z.number().int().min(1).max(10) }), run: grounded('counterparties') },
+    cash_summary: { tier: 'READ', description: 'Money in, money out, net and counts: for the statement period, for one month (period), or for some months (from, to).', args: z.strictObject({ period: z.string().optional().describe('One month as YYYY-MM. Leave out when using from and to'), ...range }), run: grounded('cash_summary', 'HISTORY') },
+    transactions: { tier: 'READ', description: 'Bank transactions, filtered by direction and counterparty, sorted, with record IDs.', args: z.strictObject({ direction, counterparty: z.string().nullable(), sort: z.enum(['LARGEST', 'EARLIEST', 'LATEST']), limit: z.number().int().min(1).max(8), ...range }), run: grounded('transactions', 'HISTORY') },
+    counterparties: { tier: 'READ', description: 'The largest counterparties by money received, paid or both.', args: z.strictObject({ direction, limit: z.number().int().min(1).max(10), ...range }), run: grounded('counterparties', 'HISTORY') },
     monthly_history: { tier: 'READ', description: 'Money in, out and net for every month in the verified history.', args: z.strictObject({}), run: grounded('monthly_history') },
-    reconciliation: { tier: 'READ', description: 'Bank against books: the difference, matched counts, and items of one status.', args: z.strictObject({ status: z.enum(RECONCILIATION_FILTERS) }), run: grounded('reconciliation') },
-    anomalies: { tier: 'READ', description: 'Unusual bank records and whether the books confirmed or flagged each. A candidate is never a finding of fraud.', args: z.strictObject({ severity: z.enum(['ANY', 'HIGH', 'MEDIUM']) }), run: grounded('anomalies') },
+    reconciliation: { tier: 'READ', description: 'Bank against books: the difference, matched counts, and items of one status.', args: z.strictObject({ status: z.enum(RECONCILIATION_FILTERS), ...range }), run: grounded('reconciliation') },
+    anomalies: { tier: 'READ', description: 'Unusual bank records and whether the books confirmed or flagged each. A candidate is never a finding of fraud.', args: z.strictObject({ severity: z.enum(['ANY', 'HIGH', 'MEDIUM']), ...range }), run: grounded('anomalies') },
     exceptions: { tier: 'READ', description: 'The reconciliation items no stated rule explained, with their IDs.', args: z.strictObject({}), run: exceptions },
     exception_detail: { tier: 'READ', description: 'One reconciliation item with its bank and ledger records and any correcting entry.', args: z.strictObject({ id }), run: exceptionDetail },
     candidate_matches: { tier: 'COMPUTE', description: 'Records on the other side that might settle an item, ranked by code on amount, shared reference and days apart. Leads only, never confirmed matches.', args: z.strictObject({ id, limit: z.number().int().min(1).max(5) }), run: candidateMatches },
     anomaly_detail: { tier: 'READ', description: 'One anomaly candidate: its record, the rules it met, and what the books say.', args: z.strictObject({ rowId: id }), run: anomalyDetail },
-    categories: { tier: 'READ', description: 'Cash by category, from the books\' own labels, largest first, with how much was classified.', args: z.strictObject({ limit: z.number().int().min(1).max(MAX_ROWS - 1) }), run: categories },
+    categories: { tier: 'READ', description: 'Cash by category, from the books\' own labels, largest first, with how much was classified.', args: z.strictObject({ limit: z.number().int().min(1).max(MAX_ROWS - 1), category: z.string().min(1).max(60).optional().describe('One category by its exact name'), ...range }), run: categories },
     cash_flow_statement: { tier: 'READ', description: 'The cash flow statement by activity and category, against the earlier period of the same length.', args: z.strictObject({}), run: cashFlow },
     biggest_changes: { tier: 'READ', description: 'The categories that changed most against the earlier period.', args: z.strictObject({ limit: z.number().int().min(1).max(6) }), run: changes },
     cash_plan: { tier: 'READ', description: 'The six-month cash plan by month, with its tested range and how it scored on past months.', args: z.strictObject({}), run: cashPlan },
     confidence: { tier: 'READ', description: 'How much of the bank movement FinGence read reliably, checked and explained, with what fell short.', args: z.strictObject({}), run: confidence },
+    cash_ratios: { tier: 'READ', description: 'Money in against money out, months of cash left, the share of the largest payer and payee, and the share of bank records matched. Also says which ratios bank and cash records cannot give.', args: z.strictObject({}), run: cashRatios },
+    record_source: { tier: 'READ', description: 'The document and line a bank or ledger record was read from.', args: z.strictObject({ recordId: id }), run: recordSource },
     compute: { tier: 'COMPUTE', description: 'Sum, difference, percent change or share of amounts already in this task\'s facts, cited as F3.net. The only way to derive a new figure.', args: z.strictObject({ op: z.enum(['sum', 'difference', 'percent_change', 'share']), refs: z.array(z.string().regex(REF)).min(2).max(12) }), run: compute },
 } satisfies Record<string, Tool>;
 export type FinToolName = keyof typeof FIN_TOOLS;

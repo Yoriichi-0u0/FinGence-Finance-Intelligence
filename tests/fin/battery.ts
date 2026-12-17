@@ -27,7 +27,14 @@ export function everyToolResult(index: GroundingIndex): { call: string; result: 
     run('exceptions', {});
     for (const { id } of o.resolution?.periods.flatMap(p => p.items) ?? []) { run('exception_detail', { id }); run('candidate_matches', { id, limit: 5 }); }
     for (const a of o.anomalies) run('anomaly_detail', { rowId: a.row.rowId });
-    run('categories', { limit: 19 }); run('cash_flow_statement', {}); run('biggest_changes', { limit: 6 }); run('cash_plan', {}); run('confidence', {});
+    run('categories', { limit: 19 }); run('cash_flow_statement', {}); run('biggest_changes', { limit: 6 }); run('cash_plan', {}); run('confidence', {}); run('cash_ratios', {});
+    // Every month on its own, through each tool that takes months.
+    for (const m of index.statementMonths) {
+        const range = { from: m, to: m };
+        run('cash_summary', range); run('transactions', { direction: 'ANY', counterparty: null, sort: 'LARGEST', limit: 8, ...range }); run('counterparties', { direction: 'OUT', limit: 10, ...range });
+        run('categories', { limit: 19, ...range }); run('reconciliation', { status: 'ALL_EXCEPTIONS', ...range }); run('anomalies', { severity: 'ANY', ...range });
+    }
+    for (const r of index.rows) run('record_source', { recordId: r.rowId });
     const money = ledger.flatMap(f => Object.entries(f.fields).filter(([, v]) => v.kind === 'MONEY').map(([k]) => `${f.id}.${k}`));
     for (const op of ['sum', 'difference', 'percent_change', 'share']) run('compute', { op, refs: money.slice(0, 2) });
     return out;
