@@ -7,7 +7,7 @@ import { openCheck } from '../../fin/question-filter';
 import { misfit, numbered, type Draft } from '../../fin/tools';
 import { preCheck } from '../../grounded-qa/gates';
 import { text } from '../../grounded-qa/facts';
-import { CLAUDE_MODEL, type ClaudeDeps, type ClaudeTool } from '../ai/claude';
+import { claudeDoes, CLAUDE_MODEL, type ClaudeDeps, type ClaudeTool } from '../ai/claude';
 import type { Toolset } from '../agent/loop';
 import { SOURCE_SYSTEM } from '../agent/rules';
 import { askSource } from '../agent/source-chat';
@@ -20,6 +20,10 @@ import { assertObsidianDemoAccess, retrieveObsidianPassages, type VaultPassage }
  * guarded, audited reader as before. A note is free text, so no figure in it is known to code: an answer can only quote one
  * of its lines whole, and may not type or pick out a number.
  */
+/** Nobody reviews what Claude finds before it is sent, so it may read only the one generated synthetic note, never a person's own. */
+const syntheticOnly = () => process.env.FINGENCE_OBSIDIAN_SYNTHETIC_ONLY === '1';
+export const claudeReadsNotes = () => claudeDoes('assistant') && syntheticOnly();
+
 const SNIPPET = 360;
 /** A passage as its separate lines. A passage cut at its longest length loses its last line, which may end inside a figure. */
 export function noteLines(p: VaultPassage): string[] {
@@ -48,6 +52,7 @@ export function createNotesChat(deps: Deps = {}) {
     };
     return async function ask(request: Request, raw: unknown): Promise<NotesReply> {
         assertObsidianDemoAccess(request);
+        if (!syntheticOnly()) throw new Error('OBSIDIAN_SYNTHETIC_VAULT_REQUIRED');
         if (typeof raw !== 'string' || !raw.trim() || raw.length > MAX_QUESTION) throw new Error('QUESTION_INVALID');
         const question = raw.trim();
         if (preCheck(question) ?? openCheck(question, [], [])) {

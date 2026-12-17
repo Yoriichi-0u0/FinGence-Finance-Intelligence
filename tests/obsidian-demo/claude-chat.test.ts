@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { setAiCallSink, type AiCall } from '../../lib/ai-calls/index';
 import type { AgentReply } from '../../lib/fin/agent-wire';
+import { GET as statusGet } from '../../app/api/obsidian-demo/status/route';
 import { createAskHandler } from '../../lib/server/obsidian-demo/api-handlers';
 import { createNotesChat, noteLines } from '../../lib/server/obsidian-demo/claude-chat';
 import type { VaultPassage } from '../../lib/server/obsidian-demo/vault';
@@ -16,7 +17,7 @@ const say = (text: string, kind = 'ANSWER'): Step => ({ usage, content: [{ type:
 const chat = (steps: Step[], found: VaultPassage[] = [passage]) => { const script = scriptedClaude(steps), retrieve = vi.fn(async () => found), audit = vi.fn(async () => undefined); return { script, retrieve, audit, ask: createNotesChat({ client: script.client, sleep: async () => undefined, retrieve, audit: audit as never }) }; };
 const words = (r: AgentReply) => r.status === 'ANSWERED' && r.answer.kind === 'ANSWER' ? r.answer.sentences.map(s => s.map(x => 'text' in x ? x.text : x.value).join('')).join(' ') : null;
 let log: AiCall[] = [];
-beforeEach(() => { log = []; setAiCallSink(async c => { log.push(c); }); vi.stubEnv('NODE_ENV', 'development'); vi.stubEnv('VERCEL', ''); vi.stubEnv('FINGENCE_OBSIDIAN_DEMO', '1'); for (const k of ['POC', 'M2', 'M3', 'M4', 'M5']) vi.stubEnv(`FINGENCE_${k}_LOCAL`, ''); });
+beforeEach(() => { log = []; setAiCallSink(async c => { log.push(c); }); vi.stubEnv('NODE_ENV', 'development'); vi.stubEnv('VERCEL', ''); vi.stubEnv('FINGENCE_OBSIDIAN_DEMO', '1'); vi.stubEnv('FINGENCE_OBSIDIAN_SYNTHETIC_ONLY', '1'); for (const k of ['POC', 'M2', 'M3', 'M4', 'M5']) vi.stubEnv(`FINGENCE_${k}_LOCAL`, ''); });
 afterEach(() => { setAiCallSink(null); vi.unstubAllEnvs(); });
 
 describe('the notes chat, answered by Claude', () => {
@@ -61,6 +62,14 @@ describe('the notes chat, answered by Claude', () => {
         vi.stubEnv('FINGENCE_OBSIDIAN_DEMO', '');
         await expect(c.ask(request(), 'Cash?')).rejects.toThrow('OBSIDIAN_DEMO_DISABLED');
         expect(c.script.sent).toEqual([]);
+    });
+    it('reads only the generated synthetic note: nobody reviews what Claude finds, so a person\'s own notes stay out', async () => {
+        vi.stubEnv('FINGENCE_OBSIDIAN_SYNTHETIC_ONLY', ''); vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'assistant');
+        const c = chat([]), status = async () => (await (await statusGet(request())).json()).claudeAvailable;
+        await expect(c.ask(request(), 'What was the total cash in?')).rejects.toThrow('OBSIDIAN_SYNTHETIC_VAULT_REQUIRED');
+        expect([c.retrieve.mock.calls.length, c.script.sent.length, await status()]).toEqual([0, 0, false]);
+        vi.stubEnv('FINGENCE_OBSIDIAN_SYNTHETIC_ONLY', '1');
+        expect(await status()).toBe(true);
     });
     it('the route is a 404 unless Claude is switched on, and takes only a question', async () => {
         const ask = vi.fn(async () => ({ reply: { status: 'REFUSED' as const, reply: 'x', ask: 'y' }, rule: null })), post = createAskHandler(ask as never);

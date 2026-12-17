@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { sendConsentedChat, ConsentChatError, explainChatError, type ChatResponse } from './consent-chat';
 import { createChatPreview, DEMO_SESSION_COOKIE, demoSessionId, explainChatError as explainPreviewError, newDemoSessionId, type PreviewResponse } from './consent-chat';
 import { boundedJson, noStoreJson } from '../ai/request';
-import { claudeDoes } from '../ai/claude';
-import { askNotes } from './claude-chat';
+import { askNotes, claudeReadsNotes } from './claude-chat';
 
 const previewBodySchema = z.object({ question: z.string().min(1).max(300) }).strict();
 const sendBodySchema = z.object({ previewId: z.string().uuid(), payloadHash: z.string().regex(/^[a-f0-9]{64}$/), consent: z.literal(true) }).strict();
@@ -32,7 +31,7 @@ export function createPreviewHandler(preview = createChatPreview) {
 /** Claude answers at once; the page says beforehand what is sent. A 404 wherever it is not switched on. */
 export function createAskHandler(ask = askNotes) {
     return async function POST(request: Request) {
-        if (!claudeDoes('assistant')) return noStoreJson({ code: 'UNAVAILABLE' }, 404);
+        if (!claudeReadsNotes()) return noStoreJson({ code: 'UNAVAILABLE' }, 404);
         const read = await boundedJson(request, 2048);
         if ('refusal' in read) return read.refusal;
         const parsed = previewBodySchema.safeParse(read.body);

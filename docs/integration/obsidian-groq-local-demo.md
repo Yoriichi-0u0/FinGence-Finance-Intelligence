@@ -32,7 +32,7 @@ The launcher passes the key to the local Next server through its environment, no
 
 ## Let Claude answer
 
-Start it with `FINGENCE_CLAUDE_TASKS=assistant`, after `ant auth login` or with `ANTHROPIC_API_KEY` set. A Groq key is then optional. Claude answers without a preview, and the page says what is sent: the question and the lines of the notes it finds. It can quote a line of a note whole, but never a number out of it. If Claude is unavailable and a Groq key is set, the preview below opens instead.
+Start it with `FINGENCE_CLAUDE_TASKS=assistant`, after `ant auth login` or with `ANTHROPIC_API_KEY` set. A Groq key is then optional. Claude answers without a preview, and the page says what is sent: the question and the lines of the notes it finds. Claude reads only the generated synthetic note (`FINGENCE_OBSIDIAN_SYNTHETIC_ONLY=1`, which the launcher sets): nobody reviews its searches, so any other vault stays on the Groq path with its preview. It can quote a line of a note whole, but never a number out of it. If Claude is unavailable and a Groq key is set, the preview below opens instead.
 
 ## Verify the source fallback without a live Groq call
 
