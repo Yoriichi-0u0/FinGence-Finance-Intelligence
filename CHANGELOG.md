@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Fin dims only where it covers the sign-in words:** on screens like 1440x900, Fin now stays bright beside the headline and only goes quieter where it actually lies over a line of text (#190).
 - **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
 - **Only FinGence's own scripts can run:** every page now carries a strict Content Security Policy, so the browser refuses any script that FinGence did not stamp for that visit, as well as other sites framing it. Pages are now built for each visit, and reading scans in the browser still works (#188).
 - **Standard browser protections on every page:** FinGence now tells browsers never to guess file types, never to show it inside another site, to send only its name to outside links, and to turn off the camera, microphone, location and payment features it never uses (#187).
@@ -70,6 +71,7 @@ the new version and its date.
   with counts on the navigation and fewer status chips for Finance users (#123, #124, #125).
 
 ### Fixed
+- **Scanned documents pair a payment again when OCR misreads one character of its reference:** where the two OCR passes read a reference differently and the other document shows exactly one of those readings, that reading is used for matching and named in the run's checks. It is used only when neither record could be paired as first read. Amounts and dates are never changed this way. The Scanned (OCR) sample once more pairs and corrects the 239.54 against 235.94 payment, so it shows 59 payments and receipts and one open item, not 60 and three (#179).
 - **No more cash plan of zeros when your books have no categories:** with a ledger that has no category column (as with the Unfamiliar CSV sample), Forecasting showed next month at MYR 0.00 and a tested accuracy of ±100%. It now says the cash plan needs your books' categories and shows the six-month average instead. Documents shows that average for next month, Today says why there is no plan, and the AI report no longer says the running balance was missing (#178).
 - A payment (or receipt) the bank statement shows twice under the same reference, while the books record it once, is now reported as a duplicate payment with a prepared entry "to be recovered", instead of making that month's reconciliation stop on its own checks (#159).
 - Testing checklist task 1 now asks testers to sign in with the account they were given, not an invitation code (#156).

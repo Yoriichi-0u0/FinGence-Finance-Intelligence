@@ -4,6 +4,7 @@ import type { CashSource, FinancePoCReconciliationV1 } from '../poc-reconciliati
 import type { ReconciliationStatement } from '../poc-reconciliation/statement';
 import { outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
 import { identifyEntries } from '../reconciliation/identify';
+import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
 import { parseSource, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
@@ -235,12 +236,26 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     }
     await emit('VERIFY', verified ? 'AUTO_ACCEPTED' : 'QUARANTINED', 'Independent parser and sums', verified ? `Bank and ledger figures independently verified${historyDoc ? outputs.history.accepted ? `; history agrees with the statement month${bankMonths.length > 1 ? 's' : ''}` : '; history quarantined' : ''}.` : 'Independent checks disagree; nothing downstream is computed.', [...coreChecks, ...historyChecks]);
     if (!verified) { quarantine.push({ kind: 'DOCUMENT', reference: `${bankDoc!.name} + ${ledgerDoc!.name}`, status: 'VERIFICATION_FAILED', reason: 'Independent checks disagree with the normalized records.' }); return finish('QUARANTINED', scope); }
+    // A reference the two OCR passes read differently takes the other reading only when the other document carries
+    // exactly that reference and the matcher pairs neither record as read (lib/reconciliation/ocr-references.ts).
+    // References only, never amounts or dates; disclosed below.
+    const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE };
+    const asRead = reconcile(bank, ledger, reconciliation);
+    const pairs = asRead.periods.flatMap(p => p.snapshot.results).filter(r => r.bankRecordId && r.ledgerRecordIds.length);
+    const references = chooseOcrReferences(
+        { document: bankDoc!.name, rows: bank.rows, alternatives: ocrReferenceAlternatives(bankDoc!), paired: new Set(pairs.map(r => r.bankRecordId!)) },
+        { document: ledgerDoc!.name, rows: ledger.rows, alternatives: ocrReferenceAlternatives(ledgerDoc!), paired: new Set(pairs.flatMap(r => r.ledgerRecordIds)) });
+    if (references.choices.length) {
+        bank = { ...bank, rows: references.bank }; ledger = { ...ledger, rows: references.ledger };
+        const chosen = new Map(references.choices.filter(c => c.side === 'BANK').map(c => [c.recordId, c.chosen]));
+        bankRows = bankRows.map(r => chosen.has(r.rowId) ? { ...r, reference: chosen.get(r.rowId)! } : r);
+    }
     outputs.bank = bank; outputs.ledger = ledger; outputs.bankRows = bankRows;
     if (outputs.history.accepted) { outputs.history.rows = historyScoped; outputs.history.months = [...new Set(historyScoped.map(r => r.period))].sort(); }
 
     // 5. Reconcile through the reconciliation layer: every month both documents cover goes through the unchanged
     //    matcher, then every exception is resolved by a stated rule. Only what no rule explains is quarantined.
-    const layer = reconcile(bank, ledger, { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE });
+    const layer = references.choices.length ? reconcile(bank, ledger, reconciliation) : asRead;
     const snapshot = combinedSnapshot(layer), multi = layer.periods.length > 1;
     const view = readReconciliation(snapshot, { ...scope, period: layer.scope.periods, bankSha256: bank.sha256 });
     outputs.reconciliation = snapshot; outputs.reconciliationView = view; outputs.resolution = outcomeOf(layer);
@@ -258,6 +273,8 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         check('bank-movement', 'Reconciled bank movement equals the verified bank total', reconciledBank + bankOutside === bankNormalized && snapshot.cashMovement.bank === fromCents(reconciledBank), `${snapshot.cashMovement.bank}${bankOutside ? ` reconciled + ${fromCents(bankOutside)} in months without a ledger` : ''}`),
         ...layer.periods.flatMap(p => p.checks.map(k => check(`statement-${multi ? `${p.period}-` : ''}${k.id}`, multi ? `${p.period}: ${k.label}` : k.label, k.passed, k.detail))),
         ...layer.checks.map(k => check(`layer-${k.id}`, k.label, k.passed, k.detail)),
+        ...(references.choices.length ? [check('ocr-references', 'References the two OCR passes read differently, settled by the other document', true, references.choices.map(c =>
+            `${c.document}, ${c.recordId}: "${c.chosen}" not "${c.read}", as ${c.partner} in the ${c.side === 'BANK' ? 'ledger' : 'bank statement'} reads it`).join('; '))] : []),
     ]);
 
     // 6. Analytics and anomaly candidates from the same verified bank records; each candidate is checked against the books.

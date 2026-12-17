@@ -78,6 +78,14 @@ export const CORRECT: Record<string, LayoutProposal> = {
         scope: { businessId: { line: 2, literal: 'DEMO-001' }, businessName: { line: 0, literal: 'Rimba Demo Kitchen (Synthetic)' }, currency: { line: 5, literal: 'RM' }, statementPeriod: { line: 4, literal: 'March 2026' } },
         rationale: 'Recorded test proposal.', unresolved: [],
     },
+    // The scanned bank statement's two pages read by OCR: no blank lines, so the heading is line 7.
+    'bank-statement-march-2026-scan.pdf': {
+        role: 'BANK_STATEMENT', headerLine: 7,
+        columns: { ...none, date: 0, recordId: 1, reference: 2, description: 3, counterparty: 4, moneyOut: 5, moneyIn: 6, balance: 7 },
+        representation: 'SPLIT_IN_OUT', directionTokens: noTokens, dateFormat: 'DD/MM/YYYY', numberFormat: 'COMMA_THOUSANDS_DOT_DECIMAL',
+        scope: { businessId: { line: 2, literal: 'DEMO-001' }, businessName: { line: 1, literal: 'Rimba Demo Kitchen (Synthetic)' }, currency: { line: 5, literal: 'MYR' }, statementPeriod: { line: 4, literal: '01/03/2026 to 31/03/2026' } },
+        rationale: 'Recorded test proposal.', unresolved: [],
+    },
     'general-ledger-cash-march-2026-scan.jpg': {
         role: 'GENERAL_LEDGER', headerLine: 5,
         columns: { ...none, date: 0, recordId: 1, reference: 2, description: 3, counterparty: 4, debit: 5, credit: 6 },
