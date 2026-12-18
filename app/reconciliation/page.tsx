@@ -2,7 +2,6 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { pocLocalEnabled, pocRequestAllowed } from '@/lib/server/poc-reconciliation/runtime';
 import ReconciliationWorkspace from '@/components/poc-reconciliation/workspace';
-import IllustrativePage from './illustrative';
 import { DemoGate } from '@/components/demo/gate';
 export default async function Page() {
     if (pocLocalEnabled()) {
@@ -12,5 +11,5 @@ export default async function Page() {
         if (!pocRequestAllowed(request)) notFound();
         return <ReconciliationWorkspace />;
     }
-    return <DemoGate view="reconciliation" illustrative={<IllustrativePage />} />;
+    return <DemoGate view="reconciliation" />;
 }

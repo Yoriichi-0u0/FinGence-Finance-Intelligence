@@ -3,22 +3,20 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useDemoProcessing } from './context';
 import { DemoModule, isReady, type DemoView } from './modules';
-import { primaryButton } from './shared';
+import { primaryButton, Unavailable } from './shared';
 import { Waiting } from '@/components/waiting';
-import { useWorkspace } from '@/components/workspace/context';
 import { GettingStarted, useGettingStarted } from '@/components/help/getting-started';
 
 const TITLES: Record<DemoView, string> = { today: 'Today', transactions: 'Transactions', reconciliation: 'Reconciliation', analytics: 'Analytics', anomalies: 'Anomalies', forecasting: 'Forecasting', reports: 'Reports', 'ai-report': 'AI report', ask: 'Finance Q&A' };
 
 /**
- * Hosted and default local pages: the connected view of the current processing context, or a clear
- * "nothing processed yet" state. Without sign-in the original illustrative page is kept, collapsed and labelled, so
- * sample figures are never presented as processed results. Local authenticated modes render the
- * illustrative child unchanged (their pages choose the local workspaces before reaching this gate).
+ * Hosted and default local pages: the connected view of the current processing context, or a clear "nothing processed
+ * yet" state. Local authenticated modes choose their own workspaces before reaching this gate; where one has no page
+ * of this kind, the gate says so.
  */
-export function DemoGate({ view, illustrative }: { view: DemoView; illustrative?: React.ReactNode }) {
-    const { enabled, status, context } = useDemoProcessing(), started = useGettingStarted(), { enabled: workspace } = useWorkspace();
-    if (!enabled) return <>{illustrative}</>;
+export function DemoGate({ view }: { view: DemoView }) {
+    const { enabled, status, context } = useDemoProcessing(), started = useGettingStarted();
+    if (!enabled) return <Unavailable title={`${TITLES[view]} is not part of this local mode`} detail="This server runs one of the local workspaces, which has no such page." action={{ href: '/data', label: 'Open Documents' }} />;
     if (isReady(context)) return <DemoModule key={context.processingId} view={view} context={context} />;
     const quarantined = status === 'ready' && context;
     const idle = status !== 'loading' && status !== 'processing';
@@ -37,10 +35,5 @@ export function DemoGate({ view, illustrative }: { view: DemoView; illustrative?
             </>}
             </div>
         </section>
-        {/* The prototype's made-up figures stay off the signed-in site, where they could be taken for results. */}
-        {illustrative && !workspace ? <details className="mt-5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-[var(--muted-strong)]">Original illustrative design preview (sample figures, not processed results)</summary>
-            <div className="mt-4">{illustrative}</div>
-        </details> : null}
     </>;
 }

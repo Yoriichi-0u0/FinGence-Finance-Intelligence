@@ -94,13 +94,8 @@ describe('the shell', () => {
     it('keeps the public demo warning in sight', () => {
         expect(shell('/', { syntheticDemo: true })).toContain('do not use confidential or real financial documents');
     });
-    it('still marks an example page as one, except where a local workspace takes its place', () => {
-        const notice = 'Illustrative prototype page.';
-        for (const path of ['/forecasting', '/transactions', '/anomalies', '/reports']) expect(shell(path), path).toContain(notice);
-        expect(shell('/forecasting', { localReconciliation: true })).not.toContain(notice);
-        expect(shell('/transactions', { localFinancialConsumers: true })).not.toContain(notice);
-        expect(shell('/anomalies', { localAdministration: true })).not.toContain(notice);
-        expect(shell('/data')).not.toContain(notice);
+    it('has no example pages left to warn about', () => {
+        for (const path of ['/forecasting', '/transactions', '/anomalies', '/reports']) expect(shell(path), path).not.toContain('Illustrative prototype page.');
     });
     it('leaves signing in on its own page, without the menu', () => {
         const html = shell('/sign-in', { workspace: true });
