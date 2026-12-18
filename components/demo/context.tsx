@@ -41,7 +41,8 @@ export type SavedRunLabel = { id: string; at: string; by: string | null };
 const SAVED_KEY = 'fingence-saved-run-v1';
 function readLabel(): SavedRunLabel | null { try { const raw = sessionStorage.getItem(SAVED_KEY); return raw ? JSON.parse(raw) as SavedRunLabel : null; } catch { return null; } }
 function writeLabel(label: SavedRunLabel | null) { try { if (label) sessionStorage.setItem(SAVED_KEY, JSON.stringify(label)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ } }
-const DemoContext = createContext<Value | null>(null);
+/** Exported for tests, which render pages in a given processing state. */
+export const DemoContext = createContext<Value | null>(null);
 
 const toBase64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
