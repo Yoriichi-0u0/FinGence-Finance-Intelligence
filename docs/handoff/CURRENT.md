@@ -4,8 +4,9 @@
 
 `/welcome` is for people with no account. With sign-in on, `proxy.ts` sends a visitor from `/` there; any other page still goes to `/sign-in`.
 
-- **What opened.** `/welcome` and the two files in `SAMPLE_FILES` (`lib/showcase/files.ts`), both fictional. No API, no other sample and no other page. `tests/showcase/showcase.test.ts` pins this.
-- **The check is real.** The visitor's browser fetches the two files and runs `processDocuments`. `readShowcase` (`lib/showcase/index.ts`) only reads the finished run, and each reason is the reconciliation's own sentence. No upload, AI, storage or API call.
+- **What opened.** `/welcome` and the three files in `SAMPLE_FILES` (`lib/showcase/files.ts`), all fictional. No API, no other sample and no other page. `tests/showcase/showcase.test.ts` pins this.
+- **The check is real.** The visitor's browser fetches the files and runs `processDocuments`. `readShowcase` (`lib/showcase/index.ts`) only reads the finished run, and each reason is the reconciliation's own sentence. No upload, AI, storage or API call.
+- **The whole path.** Under the cloth, `components/showcase/journey.tsx` shows eight steps of the same run, from its files to the report. Answers come from the fixed rules (`answerQuestion`), and the PDF is the app's own, made in the browser.
 - **The drawing.** `sheetsOf` (`lib/woven/sheets.ts`) splits the Today cloth into what each side holds. `strandsOf` was taken out of `layOut` for this, with the same output.
 - **Outside the app.** `AppShell` returns the page alone, with no session check, menu or assistant.
 - **Wording.** It names no customer and claims no endorsement, SAIC's included. Keep it so unless they agree in writing.

@@ -27,7 +27,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 | FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users. An invitation code is shown once | UAT-11, `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | UAT-11, `tests/ai-calls/guard.test.ts` |
 | FR-17 | Explain itself | Help says what each page is for, what the words mean, what is kept and for how long, and what AI is sent. New users get first steps on Documents and Today | `tests/help/help.test.ts` |
-| FR-18 | Introduce itself to outsiders | Without an account, a person sees what FinGence does and checks a fictional month in their own browser. Nothing else opens without signing in | `tests/showcase/showcase.test.ts` |
+| FR-18 | Introduce itself to outsiders | Without an account, a person sees what FinGence does and follows a fictional month in their own browser, from the documents to a PDF report. Nothing else opens without signing in | `tests/showcase/showcase.test.ts` |
 
 ## How it must behave
 

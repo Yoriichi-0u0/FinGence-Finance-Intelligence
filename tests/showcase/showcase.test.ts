@@ -4,7 +4,8 @@ import { NextRequest } from 'next/server';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
-import { readShowcase, SAMPLE_FILES } from '../../lib/showcase';
+import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
+import { forVisitor, readShowcase, SAMPLE_FILES } from '../../lib/showcase';
 import { layOut, strandsOf } from '../../lib/woven/layout';
 import { sheetsOf } from '../../lib/woven/sheets';
 
@@ -28,10 +29,10 @@ describe('who reaches the public page', () => {
         expect(at('/', `fingence_session=${'a'.repeat(43)}`).headers.get('x-middleware-next')).toBe('1');
         expect(at('/welcome').headers.get('x-middleware-next')).toBe('1');
     });
-    it('opens only the two fictional files it checks; every other page, file and API still needs a session', () => {
+    it('opens only the three fictional files it checks; every other page, file and API still needs a session', () => {
         workspaceOn();
         for (const name of SAMPLE_FILES) expect(at(`/demo/${name}`).headers.get('x-middleware-next'), name).toBe('1');
-        for (const p of ['/welcome/data', '/data', '/help', '/reports', '/history', '/demo/demo-bank-history-2025-04-to-2026-03.csv', '/demo/manifest.json', '/samples/x.csv', '/demo/', '/'])
+        for (const p of ['/welcome/data', '/data', '/help', '/reports', '/history', '/demo/quarter/', '/demo/unfamiliar/penyata-bank-mac-2026.csv', '/demo/manifest.json', '/samples/x.csv', '/demo/', '/'])
             expect(at(p).status, p).toBe(307);
         for (const p of ['/data', '/help', '/demo/manifest.json']) expect(at(p).headers.get('location'), p).toBe('http://localhost:3000/sign-in');
         expect(at('/api/processing/jobs').status).toBe(401);
@@ -66,6 +67,28 @@ describe('what the sample check shows', async () => {
         expect(readShowcase(null)).toBeNull();
         expect(readShowcase(await processDocuments([read(SAMPLE_FILES[0])]))).toBeNull();
     });
+    it('follows the whole path, from the files to the report, with the run\'s own results', () => {
+        expect(s.files).toEqual([{ name: 'demo-bank-statement-2026-03.csv', as: 'Bank statement' }, { name: 'demo-general-ledger-2026-03.csv', as: 'Cash ledger' }, { name: 'demo-bank-history-2025-04-to-2026-03.csv', as: 'Bank history' }]);
+        const all = context.stages.flatMap(x => x.checks);
+        expect(s.read).toEqual({ bank: 57, books: 57, history: 618, checks: { passed: all.filter(k => k.passed).length, total: all.length } });
+        expect([s.unusual.total, s.unusual.explained, s.unusual.items[0]]).toEqual([6, 6, { id: 'BANK-DEMO-0013', day: '7 Mar', who: 'Staff Payroll', amount: '9,405.37', explained: true }]);
+        expect(s.spending.map(x => [x.name, x.amount, x.share])).toEqual([['Payroll', '18,548.18', 100], ['Ingredients', '15,379.61', 82], ['Rent', '4,200.00', 22], ['Packaging', '1,547.37', 8], ['Utilities', '700.30', 3]]);
+        expect(s.plan).toMatchObject({ month: 'April 2026', net: '+35,230.80', range: '3,788.68' }); expect(s.plan!.line.observed).toHaveLength(12); expect(s.plan!.line.planned).toHaveLength(6);
+    });
+    it('answers by fixed rules, refuses what a bank statement cannot say, and names the month, not a code', () => {
+        expect(s.answers.map(a => [a.question, a.answered])).toEqual([['Which transactions require review?', true], ['What is net profit?', false], ['How much cash movement was recorded?', true]]);
+        expect(s.answers[2].headline).toContain('MYR 28,232.01'); expect(s.answers[0].headline).toBe('Nothing needs you in March 2026.');
+        expect(JSON.stringify(s.answers)).not.toMatch(/DEMO-001|2026-03|SHA/);
+    });
+    it('the report a visitor takes away says what is true here: nothing is uploaded or kept', () => {
+        const said = createManagementReport(forVisitor(context) as ReadyReportContext), was = JSON.stringify(createManagementReport(context as ReadyReportContext));
+        expect(was).toMatch(/sessionStorage/); expect(JSON.stringify(said)).not.toMatch(/sessionStorage|SAIC/); expect(JSON.stringify(said)).toContain('Processed in the browser of the person who downloaded it. Nothing was uploaded or kept.');
+        expect(context.outputs.report!.limitations.join()).toMatch(/sessionStorage/);
+    });
+    it('without the history there is no plan, and it does not pretend otherwise', async () => {
+        const short = readShowcase(await processDocuments(SAMPLE_FILES.slice(0, 2).map(read)))!;
+        expect([short.plan, short.read.history, short.both]).toEqual([null, 0, 51]);
+    });
     it('draws each side with the very threads the finished cloth has', () => {
         const l = layOut(s.woven, 900), settled = l.marks.filter(m => m.stitch.kind === 'agrees' || m.stitch.kind === 'dates');
         const lines = (strands: { thread: number; look: string; d: string }[]) => strands.flatMap(x => x.d.split('M').filter(Boolean).map(d => `${x.thread}:${x.look}:${d}`)).sort();
@@ -95,9 +118,15 @@ describe('the page itself', () => {
         expect(said).toMatch(/made-up restaurant/); expect(said).toMatch(/runs in your browser and saves nothing/);
         expect(said).not.toMatch(/SAIC|Sarawak|Swinburne|trusted by|customers/i);
     });
+    it('introduces every step from choosing documents to the report, and what comes with an account', () => {
+        const said = text(page(true)), steps = ['Choose your documents', 'Every record is read and checked', 'The two sides are compared', 'Unusual payments are looked into', 'See where the money went', 'Plan the months ahead', 'Ask about the figures', 'Take away the report'];
+        expect(steps.map(x => said.indexOf(x)).every((x, i, l) => x > 0 && (!i || x > l[i - 1]))).toBe(true);
+        for (const feature of ['History', 'Roles', 'AI report', 'Your data']) expect(said).toContain(feature);
+        expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*Download the sample report/);
+    });
     it('takes no document and no personal detail, and keeps its promise to save nothing', () => {
         expect(page(true)).not.toMatch(/<input|<form|<textarea/);
-        for (const f of ['components/showcase/welcome.tsx', 'lib/showcase/index.ts', 'app/welcome/page.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/localStorage|sessionStorage|document\.cookie|\/api\/|withAiCall/);
+        for (const f of ['components/showcase/welcome.tsx', 'components/showcase/journey.tsx', 'lib/showcase/index.ts', 'app/welcome/page.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/localStorage|sessionStorage|document\.cookie|\/api\/|withAiCall/);
     });
     it('stands alone: no app menu, assistant or session check', () => {
         const shell = renderToStaticMarkup(createElement(AppShell as (p: { workspace: boolean; syntheticDemo: boolean; children?: ReactNode }) => ReactNode, { workspace: true, syntheticDemo: true }, 'PAGE'));
