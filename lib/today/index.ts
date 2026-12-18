@@ -12,7 +12,7 @@ import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { groupDigits } from '../poc-anomalies/format';
-import { fromCents, toCents } from '../poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/statement';
 import { CASH_ACCOUNT, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { centsOf, dateOf, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
@@ -156,7 +156,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
     const woven = weave(c), o = c?.outputs;
     if (!c?.scope || !o?.totals || !woven?.stitches.length) return null;
     const s = c.scope, period = periodName(s.months), during = `${/ to /.test(period) ? 'from' : 'in'} ${period}`, confidence = processingConfidence(c), high = confidence.status === 'MEASURED' && confidence.band === 'HIGH';
-    const payee = new Map(o.bankRows.map(r => [r.rowId, r.counterparty])), stitchOf = new Map(woven.stitches.flatMap(x => [...(x.bank ? [[`b${x.bank.id}`, x] as const] : []), ...x.books.map(b => [`l${b.id}`, x] as const)]));
+    const payee = new Map(o.bankRows.filter(namesCounterparty).map(r => [r.rowId, r.counterparty])), stitchOf = new Map(woven.stitches.flatMap(x => [...(x.bank ? [[`b${x.bank.id}`, x] as const] : []), ...x.books.map(b => [`l${b.id}`, x] as const)]));
 
     const records = needsYou(c), hung = records.flatMap(r => { const stitch = stitchOf.get(r.bankRecordId ? `b${r.bankRecordId}` : `l${r.ledgerRecordIds[0]}`); return stitch ? [{ r, stitch }] : []; });
     const open = hung.map(({ r, stitch }): Open => ({

@@ -34,6 +34,10 @@ const layouts: Record<SourceLayout, Columns> = {
 /** Scoring columns: a file carrying any of these is an evaluator file and is never accepted as detector input. */
 export const EVALUATOR_COLUMNS = ['IsAnomaly', 'AnomalyType', 'ReviewExpected', 'GroundTruthAnomalyType', 'GroundTruthReviewExpected', 'GroundTruthAnomalies', 'HFCategoryGroundTruth', 'BusinessCategoryGroundTruth', 'ExpectedStatus'];
 export const MAX_SOURCE_ROWS = 20000;
+/** What a row with no payee records as its counterparty (#191): statements often name none for payroll, tax or bank charges. */
+export const COUNTERPARTY_NOT_STATED = 'Not stated in source';
+/** True when the row names a payee; rows without one are never grouped together as if they were one. */
+export const namesCounterparty = (row: Pick<SourceRow, 'counterparty'>) => { const name = row.counterparty.trim(); return name !== '' && name !== COUNTERPARTY_NOT_STATED; };
 const money = /^\d{1,12}\.\d{2}$/, signed = /^-?\d{1,12}\.\d{2}$/, id = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export function validDate(value: string) {
@@ -60,12 +64,12 @@ export function parseSource(bytes: Uint8Array): ParsedSource {
         const line = index + 2, row: SourceRow = {
             rowId: get('rowId'), sourceTransactionId: columns.sourceTransactionId ? get('sourceTransactionId') || null : null, businessId: get('businessId'), businessName: get('businessName'),
             currency: get('currency'), date: get('date'), period: get('period'), description: get('description'), direction: get('direction') as SourceRow['direction'],
-            amount: get('amount'), signedAmount: get('signedAmount'), counterparty: get('counterparty'), reference: get('reference'),
+            amount: get('amount'), signedAmount: get('signedAmount'), counterparty: get('counterparty') || COUNTERPARTY_NOT_STATED, reference: get('reference'),
         };
         const issue = !id.test(row.rowId) ? 'row identifier' : !id.test(row.businessId) ? 'business identifier' : !/^[A-Z]{3}$/.test(row.currency) ? 'currency'
             : !validDate(row.date) ? 'date' : row.period !== row.date.slice(0, 7) ? 'statement month' : row.direction !== 'Credit' && row.direction !== 'Debit' ? 'direction'
             : !money.test(row.amount) ? 'amount' : !signed.test(row.signedAmount) ? 'signed amount' : !row.description || row.description.length > 300 ? 'description'
-            : !row.counterparty || row.counterparty.length > 120 ? 'counterparty' : !row.reference || row.reference.length > 64 ? 'reference' : row.businessName.length > 120 ? 'business name' : null;
+            : row.counterparty.length > 120 ? 'counterparty' : !row.reference || row.reference.length > 64 ? 'reference' : row.businessName.length > 120 ? 'business name' : null;
         if (issue) problems.push(`Line ${line}: invalid ${issue}.`);
         else if (seen.has(row.rowId)) problems.push(`Line ${line}: duplicate row identifier.`);
         else { seen.add(row.rowId); rows.push(row); }
