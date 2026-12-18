@@ -34,8 +34,8 @@ export function Journey({ sample, context, meet }: { sample: Showcase | null; co
         <Stop n={1} title="Choose your documents" says="A bank statement and a cash ledger are enough. Use CSV, Excel, PDF, a scan or a photo, up to six files. You don’t label them: FinGence works out which is which.">
             {s ? <ul aria-label="The sample’s files">{s.files.map(f => <li key={f.name} className={`flex flex-wrap items-baseline justify-between gap-x-6 ${line}`}><span className="min-w-0 break-all text-[15px]">{f.name}</span><span className="font-semibold">{f.as}</span></li>)}</ul> : null}
         </Stop>
-        <Stop n={2} title="Every record is read and checked" says="Fixed rules read the layouts FinGence knows. For one it doesn’t, AI suggests what each column is, and code tests that on every row. What can’t be read is held back and listed.">
-            {s ? <Pairs rows={[['Bank records', s.read.bank], ['Entries in the books', s.read.books], ['Earlier bank records', s.read.history], ['Checks passed', `${s.read.checks.passed} of ${s.read.checks.total}`]]} /> : null}
+        <Stop n={2} title="Every record is read and checked" says="Fixed rules read the layouts FinGence knows. For one it doesn’t, AI suggests what each column is, and code tests that on every row. You can see each reading beside its document, and how far to trust the result.">
+            {s ? <Pairs rows={[['Bank records', s.read.bank], ['Entries in the books', s.read.books], ...(s.read.history ? [[`Bank history, ${s.read.months} months`, s.read.history] as [string, number]] : []), ['Checks passed', `${s.read.checks.passed} of ${s.read.checks.total}`], ...(s.read.confidence ? [['Confidence', s.read.confidence] as [string, string]] : [])]} /> : null}
         </Stop>
         <Stop n={3} title="The two sides are compared" says="Each payment and receipt is matched across both documents, and each difference gets a reason. Where the books need a correction, the entry is prepared for you to post.">
             {s ? <><ul aria-label="How the two sides compare">{STITCH_KINDS.filter(k => s.woven.counts[k]).map(k => <li key={k} className={`flex items-center gap-3 ${line}`}><Stitch kind={k} size={26} /><span className="min-w-0 flex-1">{KIND[k].title}</span><span className={`${figure} font-semibold`}>{s.woven.counts[k]}</span></li>)}</ul>
@@ -45,7 +45,7 @@ export function Journey({ sample, context, meet }: { sample: Showcase | null; co
             {s ? <><p className="mb-2 text-xl font-bold">{s.unusual.total} looked unusual. The books explain {s.unusual.explained === s.unusual.total ? 'all of them' : s.unusual.explained}.</p>
                 <ul aria-label="Payments that looked unusual">{s.unusual.items.map(a => <li key={a.id} className={`grid grid-cols-[4rem_minmax(0,1fr)_auto] items-baseline gap-3 ${line}`}><span className={`text-[15px] ${soft}`}>{a.day}</span><span>{a.who}</span><span className={figure}>{a.amount}</span></li>)}</ul></> : null}
         </Stop>
-        <Stop n={5} title="See where the money went" says="Payments and receipts are grouped by the categories your own books use, never by an AI’s guess.">
+        <Stop n={5} title="See where the money went" says="Payments and receipts are grouped by the categories your own books use, never by an AI’s guess. You also get a cash flow statement and what changed most since the period before.">
             {s ? <ul aria-label="Payments by category">{s.spending.map(x => <li key={x.name} className="py-2.5"><span className="flex items-baseline justify-between gap-6"><span>{x.name}</span><span className={figure}>{x.amount}</span></span><span aria-hidden="true" className="mt-1.5 block h-2 rounded-full" style={{ width: `${Math.max(2, x.share)}%`, background: colour(x.thread) }} /></li>)}</ul> : null}
         </Stop>
         <Stop n={6} title="Plan the months ahead" says="With a year of bank history, FinGence plans the next six months. It tests the plan on months that already happened, and shows how far off it was.">
@@ -90,6 +90,7 @@ function Report({ report, context }: { report: Showcase['report'] | null; contex
                 <div key={label} className={`flex justify-between gap-6 py-3 ${i ? 'border-t border-[#d8d6df]' : ''} ${i === 2 ? 'font-bold' : ''}`}><dt>{label}</dt><dd>{value?.replace('-', '−') ?? '\u00a0'}</dd></div>)}</dl>
         </div>
         <button type="button" onClick={() => void download()} disabled={!context || state === 'making'} className={`mt-5 ${press}`}>{state === 'making' ? 'Making the PDF…' : 'Download the sample report (PDF)'}</button>
+        <p className={`mt-3 text-[15px] ${soft}`}>The PDF’s outlook is a simpler six-month average, so its figure for next month differs a little from the plan above.</p>
         {state === 'failed' ? <p role="alert" className="mt-3 text-[15px] text-[var(--bad-ink)]">The PDF could not be made in this browser. Reload the page to try again.</p> : null}
     </>;
 }

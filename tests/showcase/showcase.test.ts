@@ -69,8 +69,9 @@ describe('what the sample check shows', async () => {
     });
     it('follows the whole path, from the files to the report, with the run\'s own results', () => {
         expect(s.files).toEqual([{ name: 'demo-bank-statement-2026-03.csv', as: 'Bank statement' }, { name: 'demo-general-ledger-2026-03.csv', as: 'Cash ledger' }, { name: 'demo-bank-history-2025-04-to-2026-03.csv', as: 'Bank history' }]);
-        const all = context.stages.flatMap(x => x.checks);
-        expect(s.read).toEqual({ bank: 57, books: 57, history: 618, checks: { passed: all.filter(k => k.passed).length, total: all.length } });
+        // The same checks and confidence the report states, so the page and the PDF never disagree.
+        expect(s.read).toEqual({ bank: 57, books: 57, history: 618, months: 12, checks: { passed: 26, total: 26 }, confidence: '100%, High' });
+        expect(JSON.stringify(createManagementReport(context as ReadyReportContext))).toContain('26 of 26 figure-producing checks');
         expect([s.unusual.total, s.unusual.explained, s.unusual.items[0]]).toEqual([6, 6, { id: 'BANK-DEMO-0013', day: '7 Mar', who: 'Staff Payroll', amount: '9,405.37', explained: true }]);
         expect(s.spending.map(x => [x.name, x.amount, x.share])).toEqual([['Payroll', '18,548.18', 100], ['Ingredients', '15,379.61', 82], ['Rent', '4,200.00', 22], ['Packaging', '1,547.37', 8], ['Utilities', '700.30', 3]]);
         expect(s.plan).toMatchObject({ month: 'April 2026', net: '+35,230.80', range: '3,788.68' }); expect(s.plan!.line.observed).toHaveLength(12); expect(s.plan!.line.planned).toHaveLength(6);
@@ -78,7 +79,7 @@ describe('what the sample check shows', async () => {
     it('answers by fixed rules, refuses what a bank statement cannot say, and names the month, not a code', () => {
         expect(s.answers.map(a => [a.question, a.answered])).toEqual([['Which transactions require review?', true], ['What is net profit?', false], ['How much cash movement was recorded?', true]]);
         expect(s.answers[2].headline).toContain('MYR 28,232.01'); expect(s.answers[0].headline).toBe('Nothing needs you in March 2026.');
-        expect(JSON.stringify(s.answers)).not.toMatch(/DEMO-001|2026-03|SHA/);
+        expect(JSON.stringify(s.answers)).not.toMatch(/DEMO-001|2026-03|SHA|upload/i); expect(s.answers[1].headline).toBe('Not answerable from the bank statement.');
     });
     it('the report a visitor takes away says what is true here: nothing is uploaded or kept', () => {
         const said = createManagementReport(forVisitor(context) as ReadyReportContext), was = JSON.stringify(createManagementReport(context as ReadyReportContext));
@@ -122,6 +123,8 @@ describe('the page itself', () => {
         const said = text(page(true)), steps = ['Choose your documents', 'Every record is read and checked', 'The two sides are compared', 'Unusual payments are looked into', 'See where the money went', 'Plan the months ahead', 'Ask about the figures', 'Take away the report'];
         expect(steps.map(x => said.indexOf(x)).every((x, i, l) => x > 0 && (!i || x > l[i - 1]))).toBe(true);
         for (const feature of ['History', 'Roles', 'AI report', 'Your data']) expect(said).toContain(feature);
+        // The report's outlook is the simpler six-month average, so its April figure is not the plan's.
+        expect(said).toMatch(/The PDF’s outlook is a simpler six-month average, so its figure for next month differs a little from the plan above/);
         expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*Download the sample report/);
     });
     it('takes no document and no personal detail, and keeps its promise to save nothing', () => {

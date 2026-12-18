@@ -3,6 +3,7 @@
  * from the run and every reason is the reconciliation's own sentence, so the page cannot claim more than FinGence did.
  * Pure: no I/O, no storage.
  */
+import { processingConfidence } from '../confidence';
 import type { DocumentRole, ProcessingContext } from '../demo/pipeline';
 import { qaFacts } from '../demo/questions';
 import { groupDigits } from '../poc-anomalies/format';
@@ -24,7 +25,7 @@ export type Difference = { id: string; day: string; who: string; gap: string; ti
 /** One question to the fixed rules, as the visitor reads it. A refusal is an answer too. */
 export type Answer = { question: string; answered: boolean; headline: string; detail: string };
 export type Showcase = {
-    files: { name: string; as: string }[]; read: { bank: number; books: number; history: number; checks: { passed: number; total: number } };
+    files: { name: string; as: string }[]; read: { bank: number; books: number; history: number; months: number; checks: { passed: number; total: number }; confidence: string | null };
     unusual: { total: number; explained: number; items: { id: string; day: string; who: string; amount: string; explained: boolean }[] };
     /** Payments by the books' own categories, the largest first; `share` is a percentage of the largest, for its bar. */
     spending: { name: string; amount: string; share: number; thread: number }[];
@@ -34,6 +35,7 @@ export type Showcase = {
 };
 
 const ROLE: Record<DocumentRole, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Cash ledger', BANK_HISTORY: 'Bank history' };
+const BAND = { HIGH: 'High', CHECK: 'Check advised', LOW: 'Low' };
 const QUESTIONS = ['Which transactions require review?', 'What is net profit?', 'How much cash movement was recorded?'];
 /** The kinds of payment shown; the rest of a longer list says little on an introduction. */
 const MOST = 5;
@@ -55,21 +57,22 @@ export function readShowcase(c: ProcessingContext | null): Showcase | null {
             bank: s.bank ? record(s.bank) : 'Nothing', books: first ? `${record(first)}${s.books.length > 1 ? ', twice' : ''}` : 'Nothing', reason: item?.summary ?? KIND[s.kind].detail,
         };
     });
-    const cash = o.reconciliation.cashMovement, checks = c.stages.flatMap(x => x.checks), month = on(`${woven.months[0]}-01`, { month: 'long', year: 'numeric' });
+    const cash = o.reconciliation.cashMovement, sure = processingConfidence(c), month = on(`${woven.months[0]}-01`, { month: 'long', year: 'numeric' });
     const looked = o.anomalyResolution?.items ?? [], thread = new Map(woven.groups.map(g => [g.name, g.thread]));
     const paid = (o.classification?.current.categories ?? []).map(x => ({ name: x.category, cents: -BigInt(x.outCents) })).filter(x => x.cents > 0n).sort((a, b) => (a.cents < b.cents ? 1 : a.cents > b.cents ? -1 : a.name.localeCompare(b.name))).slice(0, MOST);
+    const plain = (x: string) => x.replaceAll(here, month).replaceAll('uploaded bank source', 'bank statement');
     const today = readToday(c)?.cash, facts = qaFacts(c), here = `${c.scope!.businessId} · ${c.scope!.period}`;
     return {
         files: c.documents.flatMap(d => (d.role ? [{ name: d.name, as: ROLE[d.role] }] : [])),
-        read: { bank: o.bankRows.length, books: o.ledger!.rows.length, history: o.history.accepted ? o.history.rows.length : 0, checks: { passed: checks.filter(k => k.passed).length, total: checks.length } },
+        read: { bank: o.bankRows.length, books: o.ledger!.rows.length, history: o.history.accepted ? o.history.rows.length : 0, months: o.history.accepted ? new Set(o.history.rows.map(r => r.period)).size : 0, checks: sure.checks, confidence: sure.status === 'MEASURED' ? `${sure.percent}%, ${BAND[sure.band]}` : null },
         unusual: {
             total: looked.length, explained: looked.filter(a => a.resolution === 'CORROBORATED_BY_BOOKS').length,
             items: looked.map(a => ({ id: a.row.rowId, day: day(a.row.date), who: a.row.counterparty, amount: groupDigits(a.row.amount), explained: a.resolution === 'CORROBORATED_BY_BOOKS' })),
         },
         spending: paid.map(x => ({ name: x.name, amount: groupDigits(fromCents(x.cents)), share: Number((x.cents * 100n) / paid[0].cents), thread: thread.get(x.name) ?? 5 })),
         plan: today?.next ? { month: today.next.month, net: today.next.net, range: today.next.range, line: today.line } : null,
-        // The rules name a run by its business and month codes; a visitor knows it as the month.
-        answers: facts ? QUESTIONS.map(q => answerQuestion(facts, q)).map(a => ({ question: a.question, answered: a.status === 'ANSWERED', headline: a.headline.replaceAll(here, month), detail: a.interpretation.replaceAll(here, month) })) : [],
+        // The rules name a run by its business and month codes, and a document as uploaded. A visitor knows the month, and uploaded nothing.
+        answers: facts ? QUESTIONS.map(q => answerQuestion(facts, q)).map(a => ({ question: a.question, answered: a.status === 'ANSWERED', headline: plain(a.headline), detail: plain(a.interpretation) })) : [],
         woven, differences, both: woven.counts.agrees + woven.counts.dates, entries: o.resolution.entries.length,
         bankRecords: woven.stitches.filter(s => s.bank).length, bookEntries: woven.stitches.reduce((n, s) => n + s.books.length, 0),
         report: {
