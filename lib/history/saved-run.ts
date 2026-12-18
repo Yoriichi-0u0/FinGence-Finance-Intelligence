@@ -52,5 +52,6 @@ export const savedRunSchema = z.object({
     documents: z.array(z.object({ name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']), sha256: z.string().regex(/^[0-9a-f]{64}$/), bytes: z.number().int().min(1).max(50_000_000), contentType: z.string().regex(/^[a-z]+\/[a-z0-9.+-]{1,80}$/) }).strict()).min(1).max(20),
     confidence: z.object({ status: z.enum(['MEASURED', 'INCOMPLETE']), percent: z.number().min(0).max(100).optional(), band: z.enum(['HIGH', 'CHECK', 'LOW']).optional(), reason: z.string().max(400).optional() }).strict(),
     report: z.record(z.string(), z.unknown()).nullable(),
-    bundle: z.object({ interpretations: z.record(z.string(), z.unknown()), extractions: z.record(z.string(), z.unknown()).optional(), job: z.object({ id: z.string().uuid(), processingId: z.string() }).optional() }).strict(),
+    // No server job and none of its readings: a job saves its own run, and a reading is trusted only because it comes from one.
+    bundle: z.object({ interpretations: z.record(z.string(), z.unknown()) }).strict(),
 }).strict();
