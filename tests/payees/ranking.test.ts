@@ -78,6 +78,22 @@ describe('ranking payees when some rows name none', () => {
         expect(page).toContain('of receipts name no payer, so a few sources may account for more than this.');
         expect(page).not.toContain('Receipts are spread across several sources.');
     });
+    it('states the share with no payer beside a concentration warning, and when no customer is named at all', () => {
+        if (!isReady(named)) throw Error('sample did not process');
+        const context = named, k = named.outputs.classification!;
+        const page = (name: (payee: string) => string) => {
+            const rows = k.rows.map(r => ({ ...r, counterparty: name(r.counterparty) }));
+            const all = text(createElement(DemoModule, { view: 'analytics', context: { ...context, outputs: { ...context.outputs, classification: { ...k, rows } } } })), from = all.indexOf('Customer concentration');
+            return from < 0 ? '' : all.slice(from, all.indexOf('Key cash ratios', from));
+        };
+        // Two named customers pay 83% and the third's name is missing.
+        const heavy = page(p => p === 'Online Marketplace Payout' ? COUNTERPARTY_NOT_STATED : ['Sinar Demo Office Fitouts', 'Lembah Demo Property'].includes(p) ? 'Showroom Card Settlement' : p);
+        expect(heavy).toContain('Receipts depend heavily on a few sources. 16.8% of receipts name no payer');
+        const none = page(() => COUNTERPARTY_NOT_STATED);
+        expect(none).toContain('Largest source of receipts Not known');
+        expect(none).toContain('100.0% of receipts name no payer, so the largest sources are not known.');
+        expect(none).not.toContain('Top three together');
+    });
     it('shows them on Analytics as a last line of their own', () => {
         if (!isReady(c)) throw Error('sample did not process');
         const page = text(createElement(DemoModule, { view: 'analytics', context: c })), from = page.indexOf('Largest counterparties');
