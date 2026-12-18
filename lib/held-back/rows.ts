@@ -19,6 +19,27 @@ export function heldLinesAgree(first: { heldBack: { line: number }[]; rows: numb
     return !!second && lines(first.heldBack) === lines(second.heldBack) && first.rows === second.rows;
 }
 
+type Recorded = { date: string; reference: string; signedCents: string };
+/**
+ * Whether a record of another document is this held-back row: it agrees on every field that was readable, and at least
+ * the reference or the amount was. A date alone, or nothing readable, identifies no record.
+ */
+export const isHeldRow = (r: Recorded, h: HeldRow) => (h.reference !== null || h.signedCents !== null)
+    && (h.date === null || h.date === r.date) && (h.reference === null || h.reference.trim() === r.reference.trim()) && (h.signedCents === null || h.signedCents === r.signedCents);
+/** Whether every record can be given a held-back row of its own, each row used once, in whatever order they come. */
+export function accountedByHeldRows(records: Recorded[], held: HeldRow[]): boolean {
+    const usedBy = new Map<number, number>();
+    const place = (record: number, tried: Set<number>): boolean => held.some((h, i) => {
+        if (tried.has(i) || !isHeldRow(records[record], h)) return false;
+        tried.add(i);
+        const other = usedBy.get(i);
+        if (other !== undefined && !place(other, tried)) return false;
+        usedBy.set(i, record);
+        return true;
+    });
+    return records.length <= held.length && records.every((_, i) => place(i, new Set()));
+}
+
 /** The share of a document's rows that may be held back before the whole document is stopped: 10%. */
 export const MAX_HELD_PERCENT = 10;
 /** More than 10% of the rows held back (or all of them) stops the document. Integer arithmetic, so the boundary is exact. */

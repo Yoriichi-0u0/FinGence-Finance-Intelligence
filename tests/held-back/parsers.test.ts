@@ -4,7 +4,7 @@ import Papa from 'papaparse';
 import { normalizeCashSourceBytes, normalizeCashSourceLenient } from '../../lib/poc-reconciliation/engine';
 import { parseSource, parseSourceLenient, SourceError } from '../../lib/poc-anomalies/source';
 import { readLedgerIndependently } from '../../lib/held-back/ledger';
-import { heldLinesAgree, tooManyHeld } from '../../lib/held-back/rows';
+import { accountedByHeldRows, heldLinesAgree, tooManyHeld, type HeldRow } from '../../lib/held-back/rows';
 import { RECONCILIATION_SCOPE } from '../../lib/reconciliation/reconcile';
 
 // Issue #191: a row either reader cannot accept is held back by both, keyed by its CSV line (the header is line 1).
@@ -158,6 +158,23 @@ describe('the ledger normalizer and the independent ledger reader hold back the 
         expect(normalizeCashSourceLenient(bytes(BANK), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE).source).toEqual(normalizeCashSourceBytes(bytes(BANK), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE));
         expect(normalizeCashSourceLenient(bytes(LEDGER), 'ledger', 'ledger.csv', SHA, RECONCILIATION_SCOPE).source).toEqual(normalizeCashSourceBytes(bytes(LEDGER), 'ledger', 'ledger.csv', SHA, RECONCILIATION_SCOPE));
         expect(parseSourceLenient(bytes(BANK)).rows).toEqual(parseSource(bytes(BANK)).rows);
+    });
+});
+
+describe('records accounted for by held-back rows', () => {
+    const h = (fields: Partial<HeldRow>): HeldRow => ({ line: 2, reason: 'invalid date', recordId: null, date: null, reference: null, signedCents: null, ...fields });
+    const r = (reference: string, signedCents: string, date = '2026-03-01') => ({ date, reference, signedCents });
+    it('uses each held row once, whatever the order', () => {
+        // The vague row (amount only) could be either record; the precise one only A. Taking them in order must not fail.
+        const vague = h({ signedCents: '-500' }), precise = h({ signedCents: '-500', reference: 'A' });
+        for (const held of [[vague, precise], [precise, vague]]) for (const records of [[r('A', '-500'), r('B', '-500')], [r('B', '-500'), r('A', '-500')]]) expect(accountedByHeldRows(records, held)).toBe(true);
+        expect(accountedByHeldRows([r('B', '-500'), r('C', '-500')], [vague, precise])).toBe(false);
+        expect(accountedByHeldRows([r('A', '-500'), r('A', '-500')], [precise])).toBe(false);
+    });
+    it('a date alone, or nothing readable, identifies no record', () => {
+        expect(accountedByHeldRows([r('A', '-500')], [h({ date: '2026-03-01' })])).toBe(false);
+        expect(accountedByHeldRows([r('A', '-500')], [h({})])).toBe(false);
+        expect(accountedByHeldRows([], [h({})])).toBe(true);
     });
 });
 

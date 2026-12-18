@@ -20,6 +20,7 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
   - Today has a note and a headline. Confidence is at most "Check advised".
   - The PDF, verified and AI reports say the totals exclude them (`heldBackNote`).
 - **Balances.** No month-end balance is shown while a statement line is held back: the history's running balances include that row, and the totals do not. The forecast still uses the history.
+- **History.** With a statement line held back, the history is accepted only when every accepted statement row is in it and every other row of those months is a held line by each field that was readable, one line for one row (`accountedByHeldRows`). A line with neither reference nor amount readable identifies nothing, so the history is set aside.
 - **Stored jobs.** In memory a held row is a quarantine item of kind `ROW`. A job stores it as `DOCUMENT` with status `ROW_HELD_BACK`, so the flagged table needs no migration.
 - **Not changed.** `PIPELINE_VERSION`: a bump would make every saved server run fail its re-check on reopening. The bank history is still read by the throwing reader.
 

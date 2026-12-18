@@ -81,6 +81,41 @@ describe('a bank statement with one unreadable row (#191)', () => {
     });
 });
 
+describe('history rows the statement does not show are tied to the held line (#191)', () => {
+    const Q = { bank: 'quarter/demo-bank-statement-2026-q1-sgd.csv', ledger: 'quarter/demo-general-ledger-2026-q1-sgd.csv', history: 'quarter/demo-bank-history-2025-04-to-2026-03-sgd.csv' };
+    /** A history transaction no statement row or held line shows. */
+    const unrelated = (rows: Raw[], month: string, n: number): Raw => ({ ...rows.find(r => r.StatementMonth === month)!, TransactionID: `UNRELATED-${n}`, Reference: `UNRELATED${n}`, BankDirection: 'Debit', AmountMYR: '4321.00', SignedCashMovementMYR: '-4321.00' });
+    const accepted = async (bank: string, history: string, names = { bank: BANK, ledger: LEDGER }) => {
+        const c = await processDocuments([doc(names.bank, bank), doc(names.ledger), doc(names.bank === BANK ? HISTORY : Q.history, history)]);
+        expect(c.stages.find(s => s.id === 'VERIFY')!.decision).toBe('AUTO_ACCEPTED');
+        return c.outputs.history.accepted;
+    };
+    const badDate = (r: Raw) => { r.ValueDate = '2026-02-32'; };
+
+    it('one held line with no readable date never allows one extra row in every month', async () => {
+        const bank = edit(Q.bank, r => badDate(r.find(x => x.StatementMonth === '2026-02')!));
+        expect(await accepted(bank, text(Q.history), Q)).toBe(true);
+        expect(await accepted(bank, edit(Q.history, r => { r.push(unrelated(r, '2026-01', 1), unrelated(r, '2026-03', 2)); }), Q)).toBe(false);
+        expect(await accepted(bank, edit(Q.history, r => { r.push(unrelated(r, '2026-01', 1)); }), Q)).toBe(false);
+    });
+    it('the extra row must be the held line by every field that was readable', async () => {
+        const bank = edit(BANK, r => { line(r, 'BANK-DEMO-0057').BankAmountMYR = 'abc'; });
+        const reference = line(Papa.parse<Raw>(text(BANK), { header: true }).data, 'BANK-DEMO-0057').BankReference;
+        const swap = (change: Partial<Raw>) => edit(HISTORY, r => { Object.assign(r.find(x => x.Reference === reference)!, change); });
+        expect(await accepted(bank, text(HISTORY))).toBe(true);
+        expect(await accepted(bank, swap({ Reference: 'SOMETHINGELSE' }))).toBe(false);
+        expect(await accepted(bank, swap({ TransactionDate: '2026-03-30' }))).toBe(false);
+        const known = edit(BANK, r => { line(r, 'BANK-DEMO-0057').ValueDate = '2026-03-32'; });
+        expect(await accepted(known, text(HISTORY))).toBe(true);
+        expect(await accepted(known, swap({ AmountMYR: '99.00', SignedCashMovementMYR: '-99.00' }))).toBe(false);
+    });
+    it('a held line with nothing readable identifies no history row, so the history is set aside', async () => {
+        const lines = text(BANK).split('\n');
+        lines[57] = lines[57].split(',').slice(0, -1).join(',');
+        expect(await accepted(lines.join('\n'), text(HISTORY))).toBe(false);
+    });
+});
+
 describe('a general ledger with one unreadable row (#191)', () => {
     it('flags the bank receipt its line could match, instead of preparing an entry for it', async () => {
         // GL-DEMO-0055 (line 56) matches BANK-DEMO-0055, a receipt of 2107.92 on 27 March. A blank entry ID holds it back

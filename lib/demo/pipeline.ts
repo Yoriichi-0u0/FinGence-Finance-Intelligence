@@ -8,7 +8,7 @@ import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { readLedgerIndependently } from '../held-back/ledger';
-import { heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
+import { accountedByHeldRows, heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -247,20 +247,24 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const sameIds = bankRows.length === bank.rows.length && bankRows.every((r, i) => r.rowId === bank.rows[i].recordId);
     // Every statement month must appear in the history with exactly the statement's records and net.
     // A month that may hold a held-back statement line (#191): every accepted statement row must be in the history (same date,
-    // reference and signed amount), and the history may have at most one more row for each such line.
+    // reference and signed amount). Any other history row must be a held-back line by every field that was readable, one
+    // line for one row across the whole statement; otherwise the history is set aside.
     const heldBank = outputs.heldBack.filter(h => h.side === 'BANK');
+    const unmatched: SourceRow[] = [];
     const monthAgreement = bankMonths.map(m => {
         const h = historyScoped.filter(r => r.period === m), b = bank.rows.filter(r => r.date.startsWith(m));
         const hNet = h.length ? sumCents(h.map(r => r.signedAmount)) : null, bNet = b.reduce((n, r) => n + BigInt(r.signedCents), 0n);
         const possible = heldBank.filter(x => x.date === null || x.date.startsWith(m)).length;
         if (!possible || hNet === null) return { m, ok: hNet === bNet && h.length === b.length, detail: hNet === null ? `${m} absent from history` : `${m}: history ${fromCents(hNet)} over ${h.length} rows; statement ${fromCents(bNet)} over ${b.length} rows` };
-        const pool = new Map<string, number>(), key = (date: string, reference: string, cents: bigint) => `${date}|${reference}|${cents}`;
-        for (const r of h) { const k = key(r.date, r.reference, toCents(r.signedAmount)); pool.set(k, (pool.get(k) ?? 0) + 1); }
-        const found = b.filter(r => { const k = key(r.date, r.reference, BigInt(r.signedCents)), n = pool.get(k) ?? 0; if (n) pool.set(k, n - 1); return n > 0; }).length;
-        const extra = h.length - b.length;
-        return { m, ok: found === b.length && extra >= 0 && extra <= possible, detail: `${m}: ${found} of the statement's ${b.length} accepted rows found in the history, which has ${extra} more row${extra === 1 ? '' : 's'}; ${possible} held-back line${possible === 1 ? '' : 's'} may fall in this month` };
+        const pool = new Map<string, SourceRow[]>(), key = (date: string, reference: string, cents: bigint) => `${date}|${reference}|${cents}`;
+        for (const r of h) { const k = key(r.date, r.reference, toCents(r.signedAmount)); pool.set(k, [...(pool.get(k) ?? []), r]); }
+        const found = b.filter(r => !!pool.get(key(r.date, r.reference, BigInt(r.signedCents)))?.pop()).length, extra = h.length - b.length;
+        unmatched.push(...[...pool.values()].flat());
+        return { m, ok: found === b.length, detail: `${m}: ${found} of the statement's ${b.length} accepted rows found in the history, which has ${extra} more row${extra === 1 ? '' : 's'}; ${possible} held-back line${possible === 1 ? '' : 's'} may fall in this month` };
     });
-    const historyChecks = historyDoc && !historyProblem ? [check('history-period', bankMonths.length > 1 ? 'History months equal the verified statement' : 'History month equals the verified statement', monthAgreement.every(a => a.ok), monthAgreement.map(a => a.detail).join('; '))] : [];
+    const extrasAccounted = accountedByHeldRows(unmatched.map(r => ({ date: r.date, reference: r.reference, signedCents: toCents(r.signedAmount).toString() })), bankRead.heldBack);
+    const historyChecks = historyDoc && !historyProblem ? [check('history-period', bankMonths.length > 1 ? 'History months equal the verified statement' : 'History month equals the verified statement', monthAgreement.every(a => a.ok), monthAgreement.map(a => a.detail).join('; ')),
+        ...(heldBank.length ? [check('history-held-lines', 'Every other history row is a held-back statement line', extrasAccounted, `${unmatched.length} history row${unmatched.length === 1 ? '' : 's'} beyond the accepted statement rows; ${extrasAccounted ? 'each is one held-back line by every field that was readable' : 'not every one can be identified as a held-back line'}`)] : [])] : [];
     // Both readers of each document must hold back the same lines and between them account for every row.
     const words = (rows: { line: number }[]) => rows.length ? `line${rows.length === 1 ? '' : 's'} ${listLines(rows.map(r => r.line))}` : 'none';
     const bankAgree = heldLinesAgree(bankRead, bankSecond && { heldBack: bankSecond.heldBack, rows: bankSecond.total });
