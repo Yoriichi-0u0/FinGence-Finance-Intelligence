@@ -34,10 +34,10 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 - Report only what you looked up. If nothing else matters, one finding is the right answer.`;
 
 /** What a finding must hold beyond the checks every answer passes. */
-const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
+export const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
     // Record IDs are for Admins (the technical pages show them); everyone reads this.
-    const named = part.sentences.flat().find(s => 'value' in s && s.sources.some(x => s.value.includes(x.id)));
-    if (named) return `"${(named as { value: string }).value.slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead`;
+    const ids = part.cited.flatMap(id => byId.get(id)?.sources ?? []).map(x => x.id).filter(id => id.length > 3), said = part.sentences.flat().map(s => 'text' in s ? s.text : s.value), named = said.find(t => ids.some(id => t.includes(id)));
+    if (named) return `"${named.trim().slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead`;
     if (part.about === FINDINGS[0]) return part.cited.some(id => { const f = byId.get(id); return !!f && saysWhatNeedsYou(f) && !f.fields.savedPeriod; }) ? null : 'it must rest on the needs_you list, so call that tool and cite its facts';
     const same = earlier.find(e => part.cited.every(id => e.cited.includes(id)));
     return same ? `it says nothing that ${same.about} does not already say, so leave it out` : null;
