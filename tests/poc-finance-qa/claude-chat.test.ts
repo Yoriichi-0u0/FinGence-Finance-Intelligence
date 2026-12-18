@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { setAiCallSink, type AiCall } from '../../lib/ai-calls/index';
 import type { AgentReply, ShownSegment } from '../../lib/fin/agent-wire';
-import { createFinanceClaudeChat, sourceDrafts } from '../../lib/server/poc-finance-qa/claude-chat';
+import { createFinanceClaudeChat, refusalText, sourceDrafts } from '../../lib/server/poc-finance-qa/claude-chat';
 import { formatValue } from '../../lib/grounded-qa/facts';
 import { scriptedClaude, type Step } from '../agent/claude-script';
 import { march, year } from './support';
@@ -80,6 +80,18 @@ describe('what the lookup says', () => {
         expect(fields('needs_review', year)[0]).toMatchObject({ status: expect.stringMatching(/^only partly known/) });
         const none = say('Nothing needs your attention.');
         expect((await chat([look('needs_review'), none, none], year).ask(token, selection, 'Which records need review?')).reply).toMatchObject({ status: 'FALL_BACK', code: 'CHECK_OPEN_ITEMS' });
+    });
+    it('never says that all is clear from a count it does not have: this chat knows of no documents', async () => {
+        const settled = { ...march, candidates: [], reconciliation: { ...march.reconciliation, snapshot: { ...(march.reconciliation as { snapshot: { results: { status: string }[] } }).snapshot, results: (march.reconciliation as { snapshot: { results: { status: string }[] } }).snapshot.results.filter(r => r.status.startsWith('MATCH_')) } } } as unknown as typeof march;
+        expect(fields('needs_review', settled)[0]).toMatchObject({ needYou: '0' });
+        expect(fields('needs_review', settled)[0]).not.toHaveProperty('documentsSetAside');
+        const none = say('Nothing needs your attention.');
+        expect((await chat([look('needs_review'), none, none], settled).ask(token, selection, 'Which records need review?')).reply).toMatchObject({ status: 'FALL_BACK', next: 'RULES', code: 'CHECK_OPEN_ITEMS' });
+    });
+    it('gives each refusal its own words, and a reason it does not know neutral ones', () => {
+        const said = ['UNSUPPORTED_MEASURE', 'ADVICE', 'ALLEGATION', 'CAUSE_NOT_RECORDED', 'CAUSE_NOT_ESTABLISHED', 'CLASSIFICATION_NOT_RECORDED', 'SOMETHING_NEW'].map(refusalText);
+        expect([said[1] === said[2], said[3] === said[4], new Set(said).size]).toEqual([true, true, 5]);
+        expect(said[5]).toMatch(/who was paid/); expect(said[6]).not.toMatch(/who was paid|advice|earned|why/);
     });
     it('explains every rule, and gives the baseline with the months behind it', () => {
         expect(fields('unusual')).toHaveLength(8);

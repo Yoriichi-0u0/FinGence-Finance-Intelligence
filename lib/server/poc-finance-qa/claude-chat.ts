@@ -43,10 +43,11 @@ export function sourceDrafts(f: QaFacts, topics: readonly Topic[]): { drafts: Dr
             ...(Object.keys(RULES) as RuleId[]).map((id): Draft => ({ label: `Rule for unusual records: ${RULES[id].title}`, primary: 'records', fields: { period: at, rule: text(RULES[id].title), meaning: text(RULES[id].basis), records: count(f.candidates.filter(c => c.rules.includes(id)).length) }, sources: totals })),
         ],
         reconciliation: () => !snapshot ? [notCompared()] : [{ label: 'Bank against books', primary: 'difference', fields: { period: at, bankMovement: amount(snapshot.cashMovement.bank), booksMovement: amount(snapshot.cashMovement.ledger), difference: amount(snapshot.cashMovement.signedDifference), matched: count(snapshot.results.length - exceptions.length), notMatched: count(exceptions.length), ...Object.fromEntries(Object.entries(snapshot.counts).map(([k, n]) => [k.toLowerCase().replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), count(n)])) }, sources: [{ kind: 'RECONCILIATION', id: 'summary' }] }],
+        // This chat cannot see whether a document was set aside, so it says nothing about that, and an all-clear is never accepted.
         // Without a reconciliation, the records nobody has looked at are only part of it, so the list is not called complete.
         needs_review: () => [{
             label: NEEDS_A_PERSON, primary: snapshot ? 'needYou' : 'status', sources: totals,
-            fields: { period: at, ...(snapshot ? { needYou: count(new Set([...open.map(c => c.rowId), ...exceptions.flatMap(r => r.bankRecordId ?? r.ledgerRecordIds)]).size), documentsSetAside: count(0), notMatched: count(exceptions.length) } : { status: text('only partly known, because the bank was not compared with the books for this month.') }), unusualNotReviewed: count(open.length), note: text('Unusual records nobody has reviewed, and records the bank and the books do not both show. A record that is both counts once.') },
+            fields: { period: at, ...(snapshot ? { needYou: count(new Set([...open.map(c => c.rowId), ...exceptions.flatMap(r => r.bankRecordId ?? r.ledgerRecordIds)]).size), notMatched: count(exceptions.length) } : { status: text('only partly known, because the bank was not compared with the books for this month.') }), unusualNotReviewed: count(open.length), note: text('Unusual records nobody has reviewed, and records the bank and the books do not both show. A record that is both counts once.') },
         }],
         next_month: () => {
             const b = f.forecast.forecast, c = f.forecast.currency ?? currency;
@@ -79,9 +80,10 @@ const REFUSED: Record<string, string> = {
     MEASURE: 'This source holds bank and cash movement, and that can\'t show what the business earned, such as profit, revenue or sales.',
     ADVICE: 'I don\'t give advice or say that someone did something wrong. I can show which records look unusual and what each rule means.',
     CAUSE: 'The records show what moved, not why.',
+    OTHER: 'This chat can\'t answer that. It reads the totals and counts of the open bank file.',
     NAMES: 'This chat reads totals and counts only, so it can\'t say who was paid or what a payment was for.',
 };
-const refusalText = (code: string) => REFUSED[/MEASURE|METRIC/.test(code) ? 'MEASURE' : /ADVICE|ALLEGATION/.test(code) ? 'ADVICE' : /CAUSE/.test(code) ? 'CAUSE' : 'NAMES'];
+export const refusalText = (code: string) => REFUSED[/MEASURE|METRIC/.test(code) ? 'MEASURE' : /ADVICE|ALLEGATION/.test(code) ? 'ADVICE' : /CAUSE/.test(code) ? 'CAUSE' : /CLASSIFICATION|NAME/.test(code) ? 'NAMES' : 'OTHER'];
 const REFUSAL_ASK = 'What was the net cash movement this month?';
 
 /** `rule` is the fixed-rule answer, for when Claude's did not pass and no other AI may be asked. */

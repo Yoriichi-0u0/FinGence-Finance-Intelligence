@@ -72,9 +72,27 @@ describe('which saved run is on screen', () => {
     const runs = (...list: object[]) => serve(() => Response.json({ runs: list }));
     it('is the reopened one, or the one this processing was saved as with its documents', async () => {
         runs(); expect(await savedRunId({ processingId: 'x1' }, { id: RUN })).toBe(RUN); expect(calls).toEqual([]);
-        runs({ id: 'other', processingId: 'x3', filesKept: true }, { id: 'bare', processingId: 'x2', filesKept: false }); expect(await savedRunId({ processingId: 'x2' }, null)).toBeNull();
+        runs({ id: 'other', processingId: 'x3', filesKept: true }, { id: 'bare', processingId: 'x4', filesKept: false }); expect(await savedRunId({ processingId: 'x4' }, null)).toBeNull();
         runs({ id: RUN, processingId: 'x2', filesKept: true }); expect(await savedRunId({ processingId: 'x2' }, null)).toBe(RUN);
         serve(() => { throw Error('offline'); }); expect(await savedRunId({ processingId: 'x2' }, null)).toBe(RUN); expect(await savedRunId({ processingId: 'x9' }, null)).toBeNull();
+    });
+    it('does not ask again at once for a period that is not saved, but does soon after, in case it was saved since', async () => {
+        vi.useFakeTimers();
+        try {
+            runs(); expect(await savedRunId({ processingId: 'm1' }, null)).toBeNull();
+            runs({ id: RUN, processingId: 'm1', filesKept: true }); expect(await savedRunId({ processingId: 'm1' }, null)).toBeNull(); expect(calls).toEqual([]);
+            vi.advanceTimersByTime(10_001); expect(await savedRunId({ processingId: 'm1' }, null)).toBe(RUN);
+        } finally { vi.useRealTimers(); }
+    });
+    it('a History that cannot be reached is not remembered as "not saved"', async () => {
+        serve(() => Response.json({}, { status: 503 })); expect(await savedRunId({ processingId: 'm2' }, null)).toBeNull();
+        runs({ id: RUN, processingId: 'm2', filesKept: true }); expect(await savedRunId({ processingId: 'm2' }, null)).toBe(RUN);
+    });
+    it('forgets a run the server no longer has', async () => {
+        const gone = '99999999-9999-4999-8999-999999999999';
+        runs({ id: gone, processingId: 'm3', filesKept: true }); expect(await savedRunId({ processingId: 'm3' }, null)).toBe(gone);
+        serve(() => Response.json({ code: 'NOT_FOUND', reason: 'This saved run was not found.' }, { status: 404 })); expect((await ask(gone)).turn).toMatchObject({ go: 'OTHER_AI', code: 'NOT_FOUND' });
+        runs({ id: RUN, processingId: 'm3', filesKept: true }); expect(await savedRunId({ processingId: 'm3' }, null)).toBe(RUN);
     });
 });
 

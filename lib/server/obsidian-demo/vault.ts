@@ -9,7 +9,21 @@ export const MIN_PASSAGE_SCORE = 0.5;
 export const MAX_RESULTS = 3;
 const STOP_WORDS = new Set(['a', 'an', 'and', 'are', 'as', 'at', 'be', 'for', 'from', 'how', 'i', 'in', 'is', 'it', 'of', 'on', 'our', 'the', 'to', 'was', 'we', 'what', 'were', 'with', 'you']);
 
-export type VaultPassage = { title: string; heading: string; snippet: string; link: string; score: number };
+/** `lines`: the whole lines of the note inside the snippet, for a reader that may only quote a line as it stands. */
+export type VaultPassage = { title: string; heading: string; snippet: string; link: string; score: number; lines?: string[] };
+export const SNIPPET = 360;
+/** The note's own lines, without their bullets, as far as they fit whole into the snippet. A dash inside a line is only text. */
+export function passageLines(body: string): string[] {
+    const lines: string[] = [];
+    let end = -1;
+    for (const line of body.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+        end += 1 + line.length;
+        if (end > SNIPPET) break;
+        const text = line.replace(/^[-*] /, '');
+        if (text) lines.push(text);
+    }
+    return lines;
+}
 export type GeneratedVaultNote = { processingId: string; period: string; currency: string; sourceHashes: string[]; noteTitle: string; relativePath: string };
 
 function inside(root: string, target: string): boolean {
@@ -193,7 +207,7 @@ export async function retrieveObsidianPassages(request: Request, query: string):
     }
     return bm25(query, passages).map(({ doc, score }) => ({
         title: doc.title, heading: doc.heading,
-        snippet: doc.body.replace(/\s+/g, ' ').slice(0, 360),
+        snippet: doc.body.replace(/\s+/g, ' ').slice(0, SNIPPET), lines: passageLines(doc.body),
         link: doc.link, score: Number(score.toFixed(4)),
     }));
 }

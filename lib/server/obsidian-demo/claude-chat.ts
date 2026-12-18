@@ -13,7 +13,7 @@ import { SOURCE_SYSTEM } from '../agent/rules';
 import { askSource } from '../agent/source-chat';
 import { auditVaultRetrieval } from './audit';
 import { MAX_QUESTION } from './consent-chat';
-import { assertObsidianDemoAccess, retrieveObsidianPassages, type VaultPassage } from './vault';
+import { assertObsidianDemoAccess, retrieveObsidianPassages, SNIPPET, type VaultPassage } from './vault';
 
 /**
  * The notes chat answered by Claude, on this computer only. It may search the notes as often as it needs, through the same
@@ -24,12 +24,8 @@ import { assertObsidianDemoAccess, retrieveObsidianPassages, type VaultPassage }
 const syntheticOnly = () => process.env.FINGENCE_OBSIDIAN_SYNTHETIC_ONLY === '1';
 export const claudeReadsNotes = () => claudeDoes('assistant') && syntheticOnly();
 
-const SNIPPET = 360;
-/** A passage as its separate lines. A passage cut at its longest length loses its last line, which may end inside a figure. */
-export function noteLines(p: VaultPassage): string[] {
-    const lines = p.snippet.split(/(?:^|\s)- /).map(l => l.trim()).filter(Boolean);
-    return p.snippet.length >= SNIPPET ? lines.slice(0, -1) : lines;
-}
+/** A passage as the note's own whole lines. A line that does not fit is left out, as it would end inside a figure. */
+export const noteLines = (p: VaultPassage): string[] => p.lines ?? [];
 const args = z.strictObject({ query: z.string().min(1).max(MAX_QUESTION) });
 const { $schema: _, ...schema } = z.toJSONSchema(args);
 void _;

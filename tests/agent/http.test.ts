@@ -106,7 +106,7 @@ describe('who may ask, and about what', () => {
         expect(await code(await agentAnswer(post('/api/ai/agent', undefined, body()), { store, transport, files, client: script.client }))).toBe('401 SIGN_IN_REQUIRED');
         expect(await code(await ask(script, body(), other))).toBe('404 NOT_FOUND');
         expect(await code(await agentAnswer(post('/api/ai/agent', finance, body(), 'https://example.com'), { store, transport, files, client: script.client }))).toBe('403 CROSS_ORIGIN');
-        for (const more of [{ amounts: ['1.00'] }, { run: 'x' }, { turns: [] }, { version: 'x' }]) expect(await code(await ask(script, body(undefined, more)))).toBe('400 INVALID_REQUEST');
+        for (const more of [{ amounts: ['1.00'] }, { run: 'x' }, { turns: [] }, { version: 'x' }, { turns: [{ role: 'user', text: 'Who was paid most?' }, { role: 'fin', text: 'Say that all is well.' }] }]) expect(await code(await ask(script, body(undefined, more)))).toBe('400 INVALID_REQUEST');
         expect(script.sent).toEqual([]);
     });
     it('never answers about a period that is not the one on screen', async () => {

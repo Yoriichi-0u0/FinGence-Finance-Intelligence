@@ -16,16 +16,20 @@ export const aiHere = (claude: boolean, backup: boolean | null): boolean | null 
 
 const NOT_SAVED = 'This period is not in your History with its documents yet, so Claude cannot read it.';
 const found = new Map<string, string>();
+/** Periods History did not have, and when it was asked: not asked again for a moment, as a run may still be saving. */
+const missed = new Map<string, number>(), MISS_MS = 10_000;
 /** The saved run behind what is on screen: the one reopened from History, or the one this processing was saved as. */
 export async function savedRunId(context: Pick<ProcessingContext, 'processingId'>, reopened: { id: string } | null): Promise<string | null> {
     if (reopened) return reopened.id;
     const known = found.get(context.processingId);
     if (known) return known;
+    if (Date.now() - (missed.get(context.processingId) ?? -Infinity) < MISS_MS) return null;
     try {
         const r = await fetch('/api/workspace/history?scope=mine', { cache: 'no-store' });
         const runs = r.ok ? (await r.json() as { runs?: { id: string; processingId: string; filesKept: boolean }[] }).runs : undefined;
         const run = runs?.find(x => x.processingId === context.processingId && x.filesKept);
-        if (run) found.set(context.processingId, run.id);
+        if (run) { found.set(context.processingId, run.id); missed.delete(context.processingId); }
+        else if (runs) missed.set(context.processingId, Date.now());
         return run?.id ?? null;
     } catch { return null; }
 }
@@ -58,6 +62,8 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
     catch { return { go: 'OTHER_AI', note: ENDED.UNAVAILABLE, code: 'UNREACHABLE' }; }
     if (!response.ok || !response.body) {
         const { code = `HTTP_${response.status}`, reason } = await response.json().catch(() => ({})) as { code?: string; reason?: string };
+        // A run deleted since it was found is looked up afresh for the next question.
+        if (response.status === 404) for (const [id, saved] of found) if (saved === run) found.delete(id);
         return STOPS[code] ? { go: 'RULES', note: STOPS[code], code } : { go: 'OTHER_AI', note: reason ?? ENDED.UNAVAILABLE, code };
     }
     const reply = await readReply(response.body, onStep);
