@@ -97,6 +97,8 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
 
 export function AppShell({ children, aiGateway = false, workspace = false, ...flags }: Flags & { children: React.ReactNode; aiGateway?: boolean; workspace?: boolean }) {
   const pathname = usePathname();
+  // The public page is for people with no account: no menu, no assistant and no session check.
+  if (pathname === "/welcome") return <>{children}</>;
   // Signing in and joining stand on their own page, without the navigation a visitor cannot use yet.
   if (workspace && (pathname === "/sign-in" || pathname === "/join")) return <WorkspaceProvider enabled><AuthLayout>{children}</AuthLayout></WorkspaceProvider>;
   return (

@@ -19,9 +19,10 @@ run is recorded automatically; people act only around the processing.
   gives only roles below their own. Nobody changes their own role. Superadmin is never granted in the app: only the owner
   bootstrap issues a Superadmin code, so no one can remove the last Superadmin from inside the app either.
 - **One organization:** the database refuses a second one.
-- **Sign-in required everywhere:** there is no public demo once the workspace is on. `proxy.ts` sends a request without a
+- **Sign-in required everywhere except the public page:** `/welcome` (since 18 December 2026) introduces FinGence and checks two fictional files in the visitor's browser. It opens no data route. `proxy.ts` sends a request without a
   session cookie to `/sign-in` (pages) or answers 401 (APIs); every data route then checks the session, role and
-  organization in the database. Only `/sign-in`, `/join` and the sign-in/join/session/sign-out APIs are open.
+  organization in the database. Only `/sign-in`, `/join`, `/welcome`, its two
+  sample files and the sign-in/join/session/sign-out APIs are open.
 - **AI switch:** when a Superadmin turns the AI off, `/api/ai/interpret` and `/api/ai/ask` answer 423 `AI_OFF`, and server
   jobs run with no model (known layouts by the rules; unfamiliar ones are set aside). Nothing is sent to the provider.
 - **One pause switch:** server processing jobs belong to the signed-in member's organization, and the workspace pause is

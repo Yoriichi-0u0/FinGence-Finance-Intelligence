@@ -86,6 +86,7 @@ export function SignIn() {
             <span className="text-[var(--muted-strong)]">New here? Use the one-time code your administrator gave you.</span>
             <Link href="/join" className={`${button} shrink-0`}><KeyRound aria-hidden="true" size={16} />I have a code</Link>
         </div>
+        <Link href="/welcome" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-ink)]">See what FinGence does</Link>
     </>;
 }
 

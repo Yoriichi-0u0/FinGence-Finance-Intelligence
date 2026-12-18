@@ -6,9 +6,9 @@ import { KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches'
 import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
 
-const colour = (thread: number) => `var(--thread-${thread + 1})`;
+export const colour = (thread: number) => `var(--thread-${thread + 1})`;
 /** Share of the thread spacing a thread fills, and how solid it is. */
-const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft: [0.76, 0.86], draft: [0.5, 0.8], faint: [0.76, 0.35] };
+export const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1], soft: [0.76, 0.86], draft: [0.5, 0.8], faint: [0.76, 0.35] };
 /** The narrowest cloth with its list beside the tags, the room that list takes, and the width of the cloth on an A4 page. */
 const BESIDE = 700, LIST = 338, PAPER = 560;
 
