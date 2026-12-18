@@ -8,11 +8,14 @@ import type { GroundedRun } from '../grounded-qa/client';
 import { AI_REPORT_SECTIONS, type AiReportSectionId } from './sections';
 
 export type WrittenReport = { runs: Record<AiReportSectionId, GroundedRun>; by: string | null };
-/** Claude could not be asked, so the other writer may take over. A refusal, a limit or a failed check is an answer, and no other model is asked. */
+/**
+ * Claude could not be asked, so the other writer may take over. A refusal, a limit or a failed check is an answer, and no
+ * other model is asked; nor after a broken connection, when the report may already have been written and paid for.
+ */
 const NOT_ASKED = /^(NOT_SAVED|UNAVAILABLE|BUDGET_UNAVAILABLE|FILES_\w+|FILE_CHANGED|READING_NOT_KEPT|PERIOD_\w+|OTHER_PERIOD|NOTHING_VERIFIED|NOT_FOUND|HTTP_5\d\d)$/;
 
-const run = (question: string, sentences: ReportSentences | null): GroundedRun => ({
-    question, status: sentences ? 'ANSWERED' : 'WITHHELD', refusal: null, queries: [], planChecks: [], facts: [], receipts: [], error: null,
+const run = (question: string, sentences: ReportSentences | null, without: 'WITHHELD' | 'UNAVAILABLE'): GroundedRun => ({
+    question, status: sentences ? 'ANSWERED' : without, refusal: null, queries: [], planChecks: [], facts: [], receipts: [], error: null,
     verdict: sentences ? { decision: 'ACCEPTED', checks: [], sentences, cited: [], derived: [], missing: null } : null,
 });
 type ReportSentences = Extract<ReportReply, { status: 'WRITTEN' }>['sections'][number]['sentences'];
@@ -24,5 +27,7 @@ export async function writeWithClaude(processingId: string, reopened: { id: stri
     const code = 'code' in done ? done.code : done.reply.status === 'STOPPED' ? done.reply.reason : null;
     if (code && NOT_ASKED.test(code)) return null;
     const reply = 'reply' in done && done.reply.status === 'WRITTEN' ? done.reply : null, written = new Map(reply?.sections.map(s => [s.id, s.sentences]));
-    return { by: reply?.by ?? null, runs: Object.fromEntries(AI_REPORT_SECTIONS.map(s => [s.id, run(s.question, written.get(s.id) ?? null)])) as WrittenReport['runs'] };
+    // "Did not pass its checks" is said only of a section that did not.
+    const without = !code || code === 'CHECK_FAILED' ? 'WITHHELD' : 'UNAVAILABLE';
+    return { by: reply?.by ?? null, runs: Object.fromEntries(AI_REPORT_SECTIONS.map(s => [s.id, run(s.question, written.get(s.id) ?? null, without)])) as WrittenReport['runs'] };
 }

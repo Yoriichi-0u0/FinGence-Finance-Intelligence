@@ -26,11 +26,19 @@ describe('a report written by Claude', () => {
         const r = await writeWithClaude('abc', { id: RUN }, () => undefined);
         expect(IDS.map(id => r!.runs[id as 'cash'].status)).toEqual(['ANSWERED', 'ANSWERED', 'WITHHELD', 'WITHHELD', 'WITHHELD']);
     });
+    it('says a section failed its checks only when it did', async () => {
+        const summary = async (a: () => Response) => { answer = a; return (await writeWithClaude('abc', { id: RUN }, () => undefined))!.runs.summary.status; };
+        expect(await summary(() => stream({ status: 'STOPPED', reason: 'CHECK_FAILED', code: 'CHECK_OPEN_ITEMS' }))).toBe('WITHHELD');
+        for (const reason of ['REFUSED', 'LIMIT', 'TOO_LONG'] as const) expect(await summary(() => stream({ status: 'STOPPED', reason, code: 'X' })), reason).toBe('UNAVAILABLE');
+        // It may already have been written, and paid for, so a broken connection is not taken to another model either.
+        expect(await summary(() => new Response(`${JSON.stringify({ type: 'step', tools: [] })}\n`))).toBe('UNAVAILABLE');
+        expect(await summary(() => Response.json({ code: 'BUSY' }, { status: 409 }))).toBe('UNAVAILABLE');
+    });
     it('leaves it to the other writer only when Claude could not be asked', async () => {
         const go = async (a: () => Response) => { answer = a; return writeWithClaude('abc', { id: RUN }, () => undefined); };
         expect(await go(() => stream({ status: 'STOPPED', reason: 'UNAVAILABLE', code: 'HTTP_402' }))).toBeNull();
         expect(await go(() => Response.json({ code: 'READING_NOT_KEPT' }, { status: 409 }))).toBeNull();
-        for (const reason of ['REFUSED', 'CHECK_FAILED', 'LIMIT', 'TOO_LONG'] as const) expect((await go(() => stream({ status: 'STOPPED', reason, code: 'X' })))!.runs.summary.status, reason).toBe('WITHHELD');
+        for (const reason of ['REFUSED', 'CHECK_FAILED', 'LIMIT', 'TOO_LONG'] as const) expect(await go(() => stream({ status: 'STOPPED', reason, code: 'X' })), reason).not.toBeNull();
         for (const code of ['AI_OFF', 'PROCESSING_PAUSED', 'SIGN_IN_REQUIRED', 'BUSY']) expect((await go(() => Response.json({ code }, { status: 423 })))!.by, code).toBeNull();
         runs = []; vi.resetModules(); ({ writeWithClaude } = await import('../../lib/ai-report/agent-writer'));
         expect(await writeWithClaude('unsaved', null, () => undefined)).toBeNull();

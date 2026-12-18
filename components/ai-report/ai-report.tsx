@@ -214,7 +214,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         setRuns({}); setBy(null); saveRuns(c.processingId, {}, null);
         if (claude && allowed) {
             setStudying([]);
-            const report = await writeWithClaude(c.processingId, savedRun, tools => { if (mounted.current) setStudying(tools); });
+            const report = await writeWithClaude(c.processingId, savedRun, tools => { if (mounted.current) setStudying(tools); }).catch(() => null);
             if (!mounted.current) return;
             setStudying(null);
             if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
