@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Papa from 'papaparse';
+import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { COUNTERPARTY_NOT_STATED, parseSource, SourceError } from '../../lib/poc-anomalies/source';
 import { detectAnomalies } from '../../lib/poc-anomalies/detector';
@@ -57,8 +58,26 @@ describe('a statement with no payee on some rows (#191)', () => {
         const findings = detectAnomalies(c.outputs.bankRows).filter(a => ids.has(a.row.rowId)).flatMap(a => a.findings);
         expect(findings.filter(f => partyRules.includes(f.ruleId))).toEqual([]);
         expect(findings.filter(f => f.rationale.includes(COUNTERPARTY_NOT_STATED))).toEqual([]);
-        // Monthly payroll is far above the business's typical payment; without a payee it has no peers to compare with.
-        expect(findings.filter(f => f.ruleId === 'AMOUNT_OUTLIER')).toEqual([]);
+    });
+    it('still checks the amount of a row without a payee, and the books settle the ordinary large ones', () => {
+        // Monthly payroll is far above the business's typical payment: looked at, confirmed by the books, nothing flagged.
+        const large = c.outputs.anomalyResolution!.items.filter(i => i.row.counterparty === COUNTERPARTY_NOT_STATED && i.findings.some(f => f.ruleId === 'AMOUNT_OUTLIER'));
+        expect(large.length).toBeGreaterThan(0);
+        expect(large.every(i => i.resolution === 'CORROBORATED_BY_BOOKS')).toBe(true);
+        expect(c.outputs.anomalyResolution!.flagged).toBe(1);
+    });
+    it('asks a person about a large payment without a payee that the books show as a smaller one', async () => {
+        // The reconciliation alone prepares an entry to match the bank and asks nobody, so the amount check must.
+        const parsed = Papa.parse<Record<string, string>>(bank.csv, { header: true, skipEmptyLines: 'greedy' });
+        const row = parsed.data.find(r => r.Counterparty === 'Rapid Demo Logistics' && r.StatementMonth === '2025-05')!;
+        Object.assign(row, { BankAmountMYR: '500000.00', SignedCashMovementMYR: '-500000.00', BankDescription: 'TRANSFER', Counterparty: '' });
+        const run = await processDocuments([doc(BANK, Papa.unparse(parsed.data, { columns: parsed.meta.fields, newline: '\n' }) + '\n'), doc(LEDGER, text(LEDGER))]);
+        expect(needsYou(run).find(r => r.bankRecordId === row.BankTransactionID)).toMatchObject({ reason: 'FLAGGED' });
+    });
+    it('leaves the findings on rows that do name a payee as they were', () => {
+        const named = parseSource(new TextEncoder().encode(text(BANK))).rows, still = new Set(c.outputs.bankRows.filter(r => r.counterparty !== COUNTERPARTY_NOT_STATED).map(r => r.rowId));
+        const of = (rows: typeof named) => detectAnomalies(rows).filter(a => still.has(a.row.rowId)).map(a => [a.row.rowId, a.findings]);
+        expect(of(c.outputs.bankRows)).toEqual(of(named));
     });
     it('gives earlier history rows without a payee no category borrowed from other unnamed rows', () => {
         const k = c.outputs.classification!;
@@ -71,11 +90,10 @@ describe('the anomaly rules with no payee', () => {
         rowId: `R${i}`, sourceTransactionId: null, businessId: 'B1', businessName: 'B', currency: 'MYR', date: `2025-01-${String(i % 28 + 1).padStart(2, '0')}`, period: '2025-01',
         description: 'PAYMENT', direction, amount, signedAmount: direction === 'Credit' ? amount : `-${amount}`, counterparty, reference: `REF${String(i).padStart(6, '0')}`,
     });
-    it('takes no payee or amount finding for a row without a payee, but still compares named rows', () => {
-        // Ten small named debits, one large unnamed one (like payroll) and one large named one.
-        const rows = [...Array.from({ length: 10 }, (_, i) => row(i, 'Payment', 'Debit', `1${i}.00`)), row(10, COUNTERPARTY_NOT_STATED, 'Debit', '5000.00'), row(11, 'Payment', 'Debit', '5000.00'), row(12, COUNTERPARTY_NOT_STATED, 'Credit', '7.00')];
-        const found = detectAnomalies(rows).flatMap(a => a.findings.map(f => [a.row.rowId, f.ruleId]));
-        expect(found).toContainEqual(['R11', 'AMOUNT_OUTLIER']);
-        expect(found.filter(([id]) => id === 'R10' || id === 'R12')).toEqual([]);
+    it('compares an unnamed amount with the whole business, and gives it no payee finding', () => {
+        // Ten small named debits, then one large unnamed one and an unnamed credit.
+        const rows = [...Array.from({ length: 10 }, (_, i) => row(i, 'Payment', 'Debit', `1${i}.00`)), row(10, COUNTERPARTY_NOT_STATED, 'Debit', '5000.00'), row(11, COUNTERPARTY_NOT_STATED, 'Credit', '7.00')];
+        const found = detectAnomalies(rows).flatMap(a => a.findings.map(f => ({ id: a.row.rowId, ruleId: f.ruleId, rationale: f.rationale })));
+        expect(found).toEqual([{ id: 'R10', ruleId: 'AMOUNT_OUTLIER', rationale: expect.stringMatching(/debits of B1\.$/) }]);
     });
 });

@@ -40,8 +40,9 @@ export function detectAnomalies(rows: SourceRow[]): Candidate[] {
     const flag = (row: SourceRow, finding: Finding) => { const list = findings.get(row.rowId); if (list) list.push(finding); else findings.set(row.rowId, [finding]); };
     const business = (r: SourceRow) => `${r.businessId}\u0000${r.currency}`;
     const party = (r: SourceRow) => `${business(r)}\u0000${r.counterparty.toLowerCase()}`;
-    // Rows that name no payee are not one payee: they take no payee rule and no amount rule (#191). Their amounts have
-    // no like-for-like peers (monthly payroll against small debits); one the books do not show is listed by reconciliation.
+    // Rows that name no payee are not one payee, so they take no payee rule (#191). Their amounts are still checked, against
+    // every payment or receipt of the business: where the books show another amount, reconciliation alone asks nobody. They
+    // count in that business-wide group as well, like any other payment it made.
     const named = rows.filter(namesCounterparty);
     const byBusiness = groupBy(rows, business), byParty = groupBy(named, party), byDirection = groupBy(rows, r => `${business(r)}\u0000${r.direction}`);
     const byPartyDirection = groupBy(named, r => `${party(r)}\u0000${r.direction}`);
@@ -85,8 +86,8 @@ export function detectAnomalies(rows: SourceRow[]): Candidate[] {
         if (!s) { const values = peers.map(r => Number(toCents(r.amount))), m = median(values); s = { median: m, mad: median(values.map(v => Math.abs(v - m))) }; statistics.set(peers, s); }
         return s;
     };
-    for (const row of named) {
-        const own = byPartyDirection.get(`${party(row)}\u0000${row.direction}`)!, counterparty = own.length >= THRESHOLDS.counterpartyPeers;
+    for (const row of rows) {
+        const own = namesCounterparty(row) ? byPartyDirection.get(`${party(row)}\u0000${row.direction}`)! : [], counterparty = own.length >= THRESHOLDS.counterpartyPeers;
         const peers = counterparty ? own : byDirection.get(`${business(row)}\u0000${row.direction}`)!, { median: m, mad } = stats(peers);
         if (!mad || peers.length < THRESHOLDS.counterpartyPeers) continue;
         const z = 0.6745 * (Number(toCents(row.amount)) - m) / mad;
