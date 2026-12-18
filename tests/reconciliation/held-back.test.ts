@@ -76,8 +76,14 @@ describe('reconciliation aware of held-back lines', () => {
         expect(outcome(amount([held('LEDGER', { signedCents: '-5000' })]))).toEqual({ B1: 'UNEXPLAINED' });
         expect(allPassed(amount([held('LEDGER', { signedCents: '-5000' })]))).toBe(true);
     });
-    it('states the rule only when lines were held back', () => {
+    it('states the rule only when lines were held back, and never sums up as nothing open', () => {
         expect(run().rules.some(r => r.includes('held back'))).toBe(false);
         expect(run([held('BANK')]).rules.some(r => r.includes('held back'))).toBe(true);
+        // A held line that partners nothing still leaves figures that are not the whole documents.
+        const quiet = run([held('BANK', { signedCents: '99900' })]);
+        expect(quiet.attention).toEqual([]);
+        expect(quiet.summary).not.toContain('Nothing needs your attention');
+        expect(quiet.summary).toContain('1 held-back line is not in these figures.');
+        expect(run([held('BANK')]).summary).toContain('1 held-back line is not in these figures.');
     });
 });

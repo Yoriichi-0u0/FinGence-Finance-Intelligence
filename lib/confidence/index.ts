@@ -15,6 +15,11 @@ import type { ProcessedDocument, ProcessingContext } from '../demo/pipeline';
  *   Explained      the record is matched to the books or resolved by a stated rule, against a ledger that was itself
  *                  read reliably, and it is not an unusual record the books could not settle.
  *
+ *   Held back      a row of the statement or ledger that a reader could not accept (#191) is in no total. A held bank
+ *                  row counts as money not read: its amount when that was readable, and always as a record. A held
+ *                  ledger row is named among what the books could not explain. While any row is held back the band is
+ *                  at most Check advised, because part of the period's money is not known.
+ *
  * Bands: 98% and above High, 90% to 98% Check advised, below 90% Low. The thresholds are calibrated on the evaluation
  * corpus (docs/evaluation) and kept here, in one place.
  */
@@ -108,18 +113,28 @@ export function processingConfidence(c: ProcessingContext): Confidence {
         counted += cents * readWeight * explainedWeight;
         if (readWeight === 1000n && explainedWeight === 1000n) countedRecords++;
     }
+    // Held-back rows (#191): a bank row's known amount is money not read; every held row is named, per document.
+    const held = o.heldBack, heldBank = held.filter(h => h.side === 'BANK');
+    for (const h of heldBank) { const cents = h.signedAmount === null ? 0n : abs(toCents(h.signedAmount)); total += cents; readShort += cents * 1000n * 1000n; readRecords++; }
+    const heldReasons = (side: 'BANK' | 'LEDGER') => [...new Set(held.filter(h => h.side === side).map(h => h.document))].map(document => {
+        const rows = held.filter(h => h.side === side && h.document === document), shown = rows.slice(0, 3).map(h => `line ${h.line}: ${h.reason}${h.signedAmount === null ? '; amount unknown' : ''}`);
+        return `${rows.length} row${rows.length === 1 ? '' : 's'} of ${document} ${rows.length === 1 ? 'was' : 'were'} held back and ${rows.length === 1 ? 'is' : 'are'} in no total (${shown.join(', ')}${rows.length > 3 ? `, and ${rows.length - 3} more` : ''})`;
+    });
+    for (const reason of heldReasons('BANK')) readReasons.add(reason);
     if (total === 0n) return { status: 'INCOMPLETE', reason: 'The bank records add up to no movement, so there is nothing to measure.', checks };
 
     const explainReasons = [
         ...(notMatchedRecords ? [`${money(currency, notMatched)} across ${notMatchedRecords} record${notMatchedRecords === 1 ? '' : 's'} not matched or explained by the books`] : []),
         ...(flagged.size ? [`${flagged.size} unusual record${flagged.size === 1 ? '' : 's'} (${money(currency, flaggedCents)}) the books could not settle`] : []),
         ...ledgerConcerns,
+        ...heldReasons('LEDGER'),
     ];
     // Rounded down to one decimal, so 99.96% never shows as 100%. The shortfalls are rounded up, so each adds up with what counted.
     const percent = Math.floor(Number(counted / (total * 1000n))) / 10, up = (millionths: bigint) => (millionths + 999_999n) / 1_000_000n;
     counted /= 1_000_000n; readShort = up(readShort); explainShort = up(explainShort);
+    const band = held.length && bandOf(percent) === 'HIGH' ? 'CHECK' : bandOf(percent);
     return {
-        status: 'MEASURED', percent, band: bandOf(percent), currency, totalCents: total.toString(), countedCents: counted.toString(), records: rows.length, counted: countedRecords,
+        status: 'MEASURED', percent, band, currency, totalCents: total.toString(), countedCents: counted.toString(), records: rows.length + heldBank.length, counted: countedRecords,
         read: { cents: readShort.toString(), records: readRecords, reasons: [...readReasons] },
         explained: { cents: explainShort.toString(), records: explainRecords, reasons: explainReasons },
         checks,

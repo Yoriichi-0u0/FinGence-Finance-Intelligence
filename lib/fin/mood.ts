@@ -5,7 +5,7 @@
  *   working   processing is running, or the assistant is waiting for a reply
  *   paused    the AI is off here, or at its limit: FinGence's own checks still work
  *   unsure    the last reply failed FinGence's checks, or this run's confidence is low
- *   found     flagged payments, differences no rule explained, money with no known purpose, or documents set aside
+ *   found     flagged payments, differences no rule explained, money with no known purpose, documents set aside, or rows held back
  *   pleased   every stage verified, nothing left to look at and confidence high: the only cheerful mood, earned by code
  *   resting   everything else
  *
@@ -29,7 +29,7 @@ export type MoodInput = {
     /** Whether the assistant can reach its AI here: null while still checking. */
     ai: boolean | null;
     issue: Issue;
-    attention: { reconciliation: number; anomalies: number; documents: number } | null;
+    attention: { reconciliation: number; anomalies: number; documents: number; rows: number } | null;
     /** The run's confidence band, 'INCOMPLETE' when a stage was set aside, null without a run. */
     confidence: 'HIGH' | 'CHECK' | 'LOW' | 'INCOMPLETE' | null;
     /** The run's period in words, for the one cheerful line ("March 2026"). */
@@ -48,11 +48,12 @@ export function assistantMood(i: MoodInput): MoodView {
     if (i.issue === 'WITHHELD') return { mood: 'unsure', count: 0, line: 'I couldn\'t back my last reply with the verified records, so I held it back. Try asking another way.', link: null };
     if (i.confidence === 'LOW' || i.confidence === 'INCOMPLETE') return { mood: 'unsure', count: 0, line: i.confidence === 'LOW' ? 'Confidence is low for this run. The Today page shows what fell short.' : 'Part of this run was set aside, so its figures are incomplete. The Documents page shows why.', link: i.confidence === 'LOW' ? '/' : '/data' };
     const a = i.attention;
-    if (a && a.reconciliation + a.anomalies + a.documents > 0) {
-        const count = a.reconciliation + a.anomalies + a.documents;
+    if (a && a.reconciliation + a.anomalies + a.documents + a.rows > 0) {
+        const count = a.reconciliation + a.anomalies + a.documents + a.rows;
         const line = a.reconciliation ? `${plural(a.reconciliation, 'reconciliation item still needs', 'reconciliation items still need')} you.`
             : a.anomalies ? `${plural(a.anomalies, 'payment is', 'payments are')} worth a second look.`
-            : `${plural(a.documents, 'document was', 'documents were')} set aside.`;
+            : a.documents ? `${plural(a.documents, 'document was', 'documents were')} set aside.`
+            : `${plural(a.rows, 'row was', 'rows were')} held back.`;
         return { mood: 'found', count, line, link: a.reconciliation ? '/reconciliation' : a.anomalies ? '/anomalies' : '/data' };
     }
     if (a && i.confidence === 'HIGH') return { mood: 'pleased', count: 0, line: `${i.period ?? 'This run'} reconciles: every check passed and nothing needs you.`, link: '/' };

@@ -275,12 +275,14 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
     const resolutions = Object.fromEntries(RESOLUTIONS.map(r => [r, allItems.filter(i => i.resolution === r).length])) as Record<Resolution, number>;
     const matched = periods.reduce((n, p) => n + p.matched, 0), attention = allItems.filter(i => i.resolution === 'UNEXPLAINED');
     const status: PeriodStatus = !checks.every(c => c.passed) ? 'CHECKS_FAILED' : attention.length ? 'UNEXPLAINED_DIFFERENCE' : entries.length ? 'BALANCED_AFTER_ENTRIES' : 'BALANCED';
+    // With rows held back (#191) the figures are not the whole documents, so the summary never ends "nothing needs your attention".
+    const heldTail = heldBack.length ? `${heldBack.length} held-back line${heldBack.length === 1 ? ' is' : 's are'} not in these figures.` : NOTHING_OPEN;
     const currency = bank.currency, span = months.length > 1 ? `${monthName(months[0])} to ${monthName(months.at(-1)!)}` : monthName(months[0]);
     const timing = allItems.filter(i => (i.resolution === 'TIMING_CLEARED' || i.resolution === 'TIMING_OPEN') && i.category !== 'CLEARED_PRIOR_PERIOD_ITEM').length;
     const transactions = matched + allItems.filter(i => i.resolution === 'MATCHED_LATE' && i.bankRecordId).length + resolutions.MATCHED_BY_AMOUNT;
     const done = [`${transactions} transaction${transactions === 1 ? '' : 's'} matched`, timing ? `${timing} timing difference${timing === 1 ? '' : 's'} identified${resolutions.TIMING_OPEN ? ` (${resolutions.TIMING_OPEN === timing ? timing === 1 ? 'it is' : 'all' : resolutions.TIMING_OPEN} expected on the next statement)` : ''}` : '', entries.length ? `${entries.length} correcting entr${entries.length === 1 ? 'y' : 'ies'} prepared for your books` : ''].filter(Boolean);
     const summary = status === 'CHECKS_FAILED' ? `FinGence stopped: its own checks on the ${span} reconciliation did not agree. Your technical team has been alerted; no result is shown as final.`
-        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'has' : 'have'} been flagged for your technical team.` : entries.length ? `With these entries your books agree with the bank. ${NOTHING_OPEN}` : `Your bank and your books agree. ${NOTHING_OPEN}`}`;
+        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'has' : 'have'} been flagged for your technical team.` : entries.length ? `With these entries your books agree with the bank. ${heldTail}` : `Your bank and your books agree. ${heldTail}`}${attention.length && heldBack.length ? ` ${heldTail}` : ''}`;
     return {
         version: RECONCILIATION_LAYER_VERSION, origin: 'DETERMINISTIC_RULES',
         scope: { organizationId: options.organizationId, businessId: bank.businessId, currency, periods: periodRange(months), months },

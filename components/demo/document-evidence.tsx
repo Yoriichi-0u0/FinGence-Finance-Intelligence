@@ -79,7 +79,10 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
     // Selecting a line on the document scrolls the record list to it (and the reverse, in the document panes).
     useEffect(() => { if (active !== null && doc) reveal(document.getElementById(`rec-${doc.sha256.slice(0, 8)}-${active}`)); }, [active, doc]);
     if (!doc?.reading) return null;
-    const r = doc.reading, read = new Set(r.records.map(x => x.line)), ai = new Set(r.aiLines);
+    // Held-back lines (#191) were read but not accepted: they stay dim like lines nothing was read from, and are counted apart.
+    // A reading counts lines from 0 at the header; a held-back row's line counts from 1, as in the CSV.
+    const heldLines = context.outputs.heldBack.filter(h => h.document === doc.name).map(h => h.line), held = new Set(heldLines.map(l => l - 1));
+    const r = doc.reading, read = new Set(r.records.map(x => x.line).filter(l => !held.has(l))), ai = new Set(r.aiLines);
     const cellField = new Map(r.columns.map(c => [c.column, fieldKey(c.field)]));
     const disputes = new Set((doc.source?.kind === 'OCR' ? doc.source.disputes : []).map(x => `${x.line}:${x.column}`));
     const extracted = doc.source && doc.source.kind !== 'WORKSHEET' ? doc.source : null;
@@ -96,7 +99,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                 {docs.map((d, i) => <button key={d.sha256} type="button" role="tab" aria-selected={d === doc} className={`${chip(d === doc)} shrink-0`} onClick={() => { setIndex(i); setActive(null); }}><FileText aria-hidden="true" size={14} />{d.role ? ROLE[d.role] : 'Not identified'} · <span className="max-w-[11rem] truncate font-medium">{d.name}</span></button>)}
             </div>
             <p className="text-sm leading-relaxed text-[var(--muted-strong)]">
-                {r.records.length ? <>FinGence read <strong>{r.records.length} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : <>, by its exact column names (no AI)</>}. Lines nothing was read from (headings, totals, page text) stay dim.</>
+                {r.records.length ? <>FinGence read <strong>{read.size} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : <>, by its exact column names (no AI)</>}.{heldLines.length ? <> <a href="#held-back" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">{heldLines.length === 1 ? `Line ${heldLines[0]} was` : `${heldLines.length} lines were`} held back</a> and {heldLines.length === 1 ? 'is' : 'are'} in no total.</> : null} Lines nothing was read from (headings, totals, page text) stay dim.</>
                     : <>No records were taken from this document: {doc.reason}</>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Legend">

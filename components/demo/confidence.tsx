@@ -51,7 +51,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
                 <Condition ok={c.status === 'MEASURED' && c.explained.records === 0} title="Explained by your books"
                     detail={c.status !== 'MEASURED' ? '—' : c.explained.records === 0 ? 'Every bank record is matched to the books or resolved by a stated rule.' : `${c.explained.reasons.join('; ')}.`} />
             </ul>
-            <p className="text-xs text-[var(--muted)]">Bands: {BANDS.HIGH}% and above High · {BANDS.CHECK}% to {BANDS.HIGH}% Check advised · below {BANDS.CHECK}% Low. <Link href="/reconciliation" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Reconciliation</Link> · <Link href="/anomalies" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Anomalies</Link></p>
+            <p className="text-xs text-[var(--muted)]">Bands: {BANDS.HIGH}% and above High · {BANDS.CHECK}% to {BANDS.HIGH}% Check advised · below {BANDS.CHECK}% Low.{context.outputs.heldBack.length ? ' While a row is held back, the band is at most Check advised.' : ''} <Link href="/reconciliation" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Reconciliation</Link> · <Link href="/anomalies" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Anomalies</Link></p>
             {technical && c.status === 'MEASURED' ? <p className="text-xs text-[var(--muted)] tabular-nums">Counted in full {c.counted} of {c.records} bank records · {money(c.currency, c.countedCents)} of {money(c.currency, c.totalCents)} absolute movement (lib/confidence).</p> : null}
         </div> : null}
     </section>;

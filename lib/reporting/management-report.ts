@@ -115,6 +115,7 @@ function executiveSummary(context: ReadyReportContext, confidence: Confidence): 
         ? `Processing confidence is ${confidence.percent}% (${confidence.band === 'HIGH' ? 'high' : confidence.band === 'CHECK' ? 'check advised' : 'low'}): ${confidence.counted} of ${confidence.records} bank records were read reliably, checked and explained.`
         : `No processing confidence percentage is shown: ${confidence.reason}`;
     return [
+        ...heldBackSentence(context),
         `${scope.businessName} recorded bank cash receipts of ${money(scope.currency, outputs.totals.credits)}, payments of ${outflowMoney(scope.currency, outputs.totals.debits)}, and net bank cash movement of ${money(scope.currency, outputs.totals.net)} for ${periodLabel(scope.period)}.`,
         resolved?.summary ?? 'A completed deterministic reconciliation outcome was not available.',
         anomalies?.summary ?? `${outputs.anomalies.length} unusual-record candidates were identified by transparent rules.`,
@@ -122,6 +123,18 @@ function executiveSummary(context: ReadyReportContext, confidence: Confidence): 
         'These figures describe verified bank cash movement and cash-account reconciliation. They are not revenue, expenses, profit, an audited statement, or a statutory cash-flow statement.',
     ];
 }
+
+/**
+ * Rows held back (#191) are in no figure of a report: one sentence, written by code, with each row's line, reason and
+ * amount where known. The PDF report says it first; the on-screen report says it under its cover.
+ */
+export function heldBackNote(held: ProcessingContext['outputs']['heldBack'], amount: (signed: string) => string, more = 'listed in the evidence section'): string | null {
+    const n = held.length;
+    if (!n) return null;
+    const shown = held.slice(0, 5).map(h => `${h.document} line ${h.line} (${h.reason}), ${h.signedAmount === null ? 'amount unknown' : amount(h.signedAmount)}`);
+    return `These totals exclude ${n} row${n === 1 ? '' : 's'} held back because ${n === 1 ? 'it' : 'they'} could not be read: ${shown.join('; ')}${n > 5 ? `; and ${n - 5} more, ${more}` : ''}.`;
+}
+const heldBackSentence = (context: ReadyReportContext) => { const note = heldBackNote(context.outputs.heldBack, v => money(context.scope.currency, v)); return note ? [note] : []; };
 
 function monthlySection(context: ReadyReportContext): ReportSection | null {
     if (context.scope.months.length < 2) return null;
@@ -297,6 +310,7 @@ function evidenceSection(context: ReadyReportContext, confidence: Confidence): R
         tables: [
             { title: 'Source documents', columns: ['Role', 'Filename', 'Source period', 'SHA-256'], rows: sources.map(source => [source.role.replaceAll('_', ' '), source.name, sourcePeriod(context, source.sha256), source.sha256]) },
             { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stage.summary]) },
+            ...(context.outputs.heldBack.length ? [{ title: 'Rows held back', columns: ['Document', 'Line', 'Reason', 'Record', 'Amount'], rows: context.outputs.heldBack.map(h => [h.document, h.line, h.reason, h.recordId ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(context.scope.currency, h.signedAmount)]) }] : []),
         ],
         bullets: [
             ...context.outputs.report.limitations,
