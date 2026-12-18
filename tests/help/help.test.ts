@@ -125,6 +125,12 @@ describe('the privacy notice says what the code does (#110)', () => {
         expect(text(documents)).not.toMatch(/not uploaded/);
         expect(text(html(null, createElement(DemoDataWorkspace)))).toMatch(/not uploaded to a server/);
     });
+    it('without sign-in, says saving or server processing stores the records, never the files', () => {
+        const said = text(html(null, createElement(HelpPage)));
+        expect(said).toMatch(/Save verified records, the records, file names and checks are stored in the FinGence database, never the files/);
+        expect(said).toMatch(/files are sent there for that job and not stored, but the records and results are/);
+        expect(said).not.toMatch(/unless you choose Save verified records/);
+    });
     it('asks for fictional or anonymised documents until SAIC approves real ones', () => {
         expect(text(html('FINANCE', createElement(HelpPage)))).toMatch(/fictional or anonymised documents only/i);
     });

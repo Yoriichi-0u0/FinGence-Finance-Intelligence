@@ -72,7 +72,7 @@ export function HelpPage() {
                 <div className={body}>
                     <Callout tone="warn" role="note" title="Use fictional or anonymised documents only.">FinGence has not been approved for real financial or personal data yet.</Callout>
                     {signedIn ? <p>This is what FinGence keeps when you are signed in, and for how long.</p>
-                        : <p>Nobody signs in to this copy of FinGence, so it has no History. Your documents stay in this browser tab until you choose Clear results or close it, unless you choose Save verified records, or the Documents page says that processing runs on the server.</p>}
+                        : <p>Nobody signs in to this copy of FinGence, so it has no History. Your documents stay in this browser tab until you choose Clear results or close it. If you choose Save verified records, the records, file names and checks are stored in the FinGence database, never the files. If Documents says that processing runs on the server, your files are sent there for that job and not stored, but the records and results are.</p>}
                 </div>
                 {signedIn ? <Table caption="What FinGence keeps" columns={['What', 'Where', 'For how long', 'Who can see it']} rows={STORED.map(r => [r.what, r.where, r.kept, r.who])} /> : null}
                 <div className={`${body} border-t border-[var(--border)]`}>
