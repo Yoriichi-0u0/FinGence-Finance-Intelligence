@@ -110,11 +110,14 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
 
 ## Claude groundwork for the assistant — 17 December 2026
 
-Built and tested with scripted replies. **No route or screen uses it.** The only live Claude calls so far are a small pilot on the public samples, 17 December 2026.
+**Off unless `FINGENCE_CLAUDE_TASKS` names `assistant`, which no deployment does yet.** Live Claude calls so far were made from the owner's computer, on the public samples only.
 
 - **Saved periods on the server:** `lib/server/agent/saved-period.ts` rebuilds a saved run from its stored documents, with the reader's own permissions. Tests compare every tool's result with what the browser gives.
 - **Client:** `askClaude` in `lib/server/ai/claude.ts`. See [ai-calls.md](../ai-integration/ai-calls.md).
 - **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 23 read-only tools, at most 12 requests or 240 seconds.
+- **Fin:** `/api/ai/agent` (`lib/server/agent/http.ts`) takes a saved run's ID and the question, rebuilds the period and streams the lookups, then the checked answer. `lib/fin/agent-client.ts` decides who answers when Claude does not: the Groq path only when Claude is unavailable or cannot read the run, otherwise the fixed rules. With the setting off, Fin works exactly as before.
+- **Needs:** the workspace on, a signed-in member, and a run saved to History with its documents. One question at a time for each person.
+- **The two local chats** (`finance-chat`) use the same loop and checks, each with one lookup of its own: the finance chatbot (`pnpm poc:groq`) reads totals and counts from its open source (`lib/server/poc-finance-qa/claude-chat.ts`), and the notes chat (`pnpm demo:groq`) quotes whole lines of the local notes (`lib/server/obsidian-demo/claude-chat.ts`). Their Groq path keeps its review before sending, and takes over only when Claude is unavailable. The hosted finance chat (`docs/integration/finance-chat-hosted.md`) is not built.
 - **Question filter:** `openCheck` in `lib/fin/question-filter.ts` lets through what a tool can answer, including the categories a period's books use. `preCheck` is unchanged and still guards the Groq path.
 - **What needs a person:** the `needs_you` tool gives the same list as Today (`needsYou` in `lib/demo/attention.ts`). An answer about what is open must cite it, or the check `CHECK_OPEN_ITEMS` stops it.
 - **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.

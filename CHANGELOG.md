@@ -31,6 +31,8 @@ the new version and its date.
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
 
 ### Added
+- **Claude can answer in Fin, once it is switched on:** Fin shows what it is looking up, then an answer whose figures FinGence filled in and checked, with the model that wrote it and where each figure came from. It can also answer about rent, loans, taxes, the cash flow statement and what to check first. If Claude cannot answer, Fin says why and uses the backup AI or its fixed rules. It is off everywhere for now, so nothing changes until then (#193).
+- **The two local chats can use Claude too:** the finance chatbot and the notes chat answer straight away from checked figures, and say beforehand what is sent. Groq stays as the backup, with its review before sending. The finance chatbot also starts again on a Mac, and the notes chat can be read in the dark theme (#193).
 - **Groundwork for Claude as the assistant:** the server can rebuild a saved period, look things up in it with read-only tools, and check an answer before anyone sees it. Nothing uses it yet, so every page works as before (#192).
 - **One Reports workspace:** the verified report and AI-written management report now sit behind two clear tabs on Reports; the duplicate AI Report navigation item is gone, and old links open the AI tab automatically (#173).
 - **Download the complete verified management report as a PDF:** Reports now exports its cash activity, period comparisons, reconciliation schedules, unusual-record dispositions, forecast evidence, sources, checks and limitations in one review-ready document (#172).

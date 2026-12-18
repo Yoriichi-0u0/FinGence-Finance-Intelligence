@@ -11,9 +11,9 @@ import type { Catalogue } from '../grounded-qa/contracts';
 import type { Fact } from '../grounded-qa/facts';
 import { CLASSIFICATION, namedCounterparties, verifyAnswer, type Segment } from '../grounded-qa/gates';
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
-import { FIN_LINKS, verifyFinReply, type FinPage } from './contracts';
+import { FIN_LINKS, FIN_PAGES, verifyFinReply, type FinPage } from './contracts';
 import { askedCategories, asksWhatNeedsYou } from './question-filter';
-import { listIsEmpty, saysWhatNeedsYou } from './tools';
+import { listIsEmpty, saysWhatIsOpen, saysWhatNeedsYou } from './tools';
 
 /** What an answer may suggest doing next. Claude picks one by its key; the words and the page are fixed here. */
 export const NEXT_STEPS = {
@@ -61,7 +61,7 @@ export function checkAnswer(texts: string[], facts: Fact[], ctx: AnswerContext):
 }
 
 /** A statement about this business's money, which needs a cited fact: a movement, a rank or a verdict. */
-const CLAIM = /\b(rose|fell|grew|dropped|increased|decreased|declined|went (up|down))\b|\b(was|were|is|are)\b[^.]{0,40}\b(largest|biggest|highest|lowest|smallest|most|least|high|low|good|bad|fine|strong|weak|healthy|unhealthy)\b|\b(looks?|seems?|appears?)\b(?! (at|for|into|up|unusual)\b)(?= \w)/i;
+const CLAIM = /\b(rose|fell|grew|dropped|increased|decreased|declined|went (up|down))\b|\b(was|were|is|are)\b[^.]{0,40}\b(largest|biggest|highest|lowest|smallest|most|least|high|low|good|bad|fine|strong|weak|healthy|unhealthy)\b|\b(looks?|seems?|appears?)\b(?! (at|for|into|up|unusual|through|over|(in|on) (this|the|your|any))\b)(?= \w)/i;
 const JUDGEMENT = /\b(scam\w*|brib\w*|corrupt\w*|stolen|thie(f|ves)|illegal|(you|we|i) (should|must|ought)|afford|borrow\w*|likely|probably)\b/i;
 /** "The records do not say…", "I can't give…": what is missing, not what is so. Never "you cannot" or "that payment does not". */
 const LIMIT = /\b(records?|statements?|ledgers?|books|i|fingence)\b[^.]{0,30}?\b(can(no|')t|can not|(do|does)( not|n't) (say|show|hold|mark|give|record|include|state))\b/i;
@@ -73,9 +73,17 @@ const OWN_WORDS = /\bcash flow statements?\b|\bcash ratios?\b|\bnever a fraud fi
  */
 const INVESTING_HEADING = /\binvesting(?=(?:,? (?:and )?(?:operating|financing))?,? activities\b)/gi;
 const SUGGESTS = /(?:^|[.,;:]|\b(?:to|then|now|please|let's|you|we))\s*(?:grow|expand|increase|raise|boost|cut|reduce|put|move|start|stop|try|do|make|use|fund|favou?r|choose|consider)\b|\b(?:would|could|might|can|should|better|best|worth|wise\w*|sensible|good|ideal|consider)\b/i;
+/** "9 items are still unexplained", from the first matching pass: the rules may have settled every one of them since. */
+const STILL_OPEN = /\b(still|remain\w*)\b[^.,;:]{0,30}\b(unexplained|unresolved|unsettled|unmatched|open|exceptions?|outstanding)\b|\bunexplained\b/i;
 const withoutHeading = (text: string) => SUGGESTS.test(text.trim()) ? text : text.replace(INVESTING_HEADING, ' ');
 /** In an answer with figures, the sentence must also rest on the statement itself. */
-const statementHeading = (text: string, cited: Fact[]) => cited.some(f => /\binvesting\b|\ball activities\b/i.test(`${f.label} ${f.fields.activity?.kind === 'TEXT' ? f.fields.activity.text : ''}`)) ? withoutHeading(text) : text;
+const statementHeading = (text: string, cited: Fact[]): string => cited.some(f => /\binvesting\b|\ball activities\b/i.test(`${f.label} ${f.fields.activity?.kind === 'TEXT' ? f.fields.activity.text : ''}`)) ? withoutHeading(text) : text;
+/** Something else standing where the months belong: "In 14, you paid…", "In GrabFood you received…". */
+const COUNT_AS_PERIOD = /\b(?:in|during|since|until)\s+\{(F\d+)(?:\.(\w+))?\}(?=\s*(?:[,.;]|$))|\b(?:year|quarter|period)\s*\(\s*\{(F\d+)(?:\.(\w+))?\}\s*\)/gi;
+const NAME_AS_PERIOD = /\b(?:in|during)\s+\{F\d+\.(?:counterparty|name)\}(?!\S)/gi;
+/** The words the conclusions check may skip: that heading, and "because" where the reason after it is FinGence's own. */
+const allowedWords = (text: string, cited: Fact[]) => statementHeading(text.replace(/\bbecause(?=:?\s+\{F\d+\.needsYouBecause\})/gi, ' '), cited);
+const PAGE_NAMES = Object.values(FIN_PAGES).map(p => p.label);
 /** "Nothing needs you", however it is put. Only the list that Today shows can say so. */
 const NOTHING_OPEN = /\b(nothing(?! else)|none|no one|nobody|no(?! other| more)|not any\w*|zero)\b(?:(?!\b(?:and|but)\b)[^.,;:]){0,60}\b(needs? (you|your|a person|attention|review\w*|checking|action|to be)|need (you|your|a person|attention|review\w*|checking|action|to be)|(waiting|left) for (you|a person|someone|review)|still open|left to (do|check|review|settle))\b|\ball clear\b/i;
 
@@ -119,14 +127,18 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
     for (const part of reply.parts) {
         if (!ctx.topics.includes(part.about) || seen.has(part.about)) { problems.push({ id: 'PARTS', text: `"${part.about.slice(0, 80)}" was not asked for, or is there twice` }); continue; }
         seen.add(part.about);
-        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: statementHeading });
+        const verdict = verifyAnswer({ answer: { kind: 'ANSWERED', sentences: part.sentences, derived: [] } }, facts, { question: ctx.question, catalogue: ctx.catalogue, headings: allowedWords, manySentences: true, ownNames: PAGE_NAMES });
         if (verdict.decision !== 'ACCEPTED') { const c = verdict.checks.find(x => !x.passed)!; problems.push({ id: c.id, text: `${part.about}: ${c.label} (${c.detail})` }); continue; }
         // Another period's figure reads like this period's unless its own sentence says which period it is.
         const unnamed = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.savedPeriod && !s.text.includes(`{${id}.savedPeriod}`)));
         if (unnamed.length) { problems.push({ id: 'OTHER_PERIOD', text: `${part.about}: ${unnamed[0]} is from another period, so its sentence must include {${unnamed[0]}.savedPeriod}` }); continue; }
+        const counted = part.sentences.flatMap(s => [...s.text.matchAll(COUNT_AS_PERIOD)].filter(([, a, x, b, y]) => { const f = byId.get(a ?? b)!; return f.fields[x ?? y ?? f.primary].kind === 'COUNT'; }).map(m => m[0]).concat(...s.text.matchAll(NAME_AS_PERIOD)));
+        if (counted.length) { problems.push({ id: 'COUNT_AS_PERIOD', text: `${part.about}: "${counted[0]}" is not the months it covers. Use a field that holds the period, such as {F1.period}` }); continue; }
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
+        const open = part.sentences.find(s => STILL_OPEN.test(s.text) && !s.cites.some(id => saysWhatIsOpen(byId.get(id)!)));
+        if (open) { problems.push({ id: 'STILL_OPEN', text: `${part.about}: "${STILL_OPEN.exec(open.text)![0]}" needs a fact from needs_you or exceptions in the same sentence. Exceptions of the reconciliation are only what the initial matching left, and the rules may have settled them` }); continue; }
         // What is open is one list, the one Today shows: "none" from the reconciliation alone leaves out the flagged records.
         // A count of zero says "none" as much as the word does.
         const none = part.sentences.some(s => NOTHING_OPEN.test(s.text.replace(/\{(F\d+)(?:\.(\w+))?\}/g, (_, id, field) => { const f = byId.get(id)!, v = f.fields[field ?? f.primary]; return v.kind === 'COUNT' && v.n === 0 ? ' zero ' : ' '; })));
