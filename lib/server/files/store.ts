@@ -14,6 +14,13 @@ export const FILES_BUCKET = process.env.FINGENCE_FILES_BUCKET ?? 'fingence-docum
 export const objectPath = (organization: string, sha256: string, key: string) => `${organization}/${sha256}/${key}`;
 const SAFE_PATH = /^[0-9a-f-]{36}\/[0-9a-f]{64}\/[0-9a-f-]{36}$/;
 
+/**
+ * Where a browser is sent for a saved document (`signedUrl`), for the Content Security Policy to allow: our own bucket's
+ * signed links and nothing else of that project. Null when the bytes come from this app.
+ */
+export const signedLinksAt = (store: Store | null = workspaceStore()): string | null =>
+    store && store.key !== 'local-development' ? `${store.url}/storage/v1/object/sign/${FILES_BUCKET}/` : null;
+
 export type FileStore = {
     put: (path: string, bytes: Uint8Array, contentType: string) => Promise<boolean>;
     /** A short-lived link the browser can fetch directly, or null when the store serves bytes itself (local). */
