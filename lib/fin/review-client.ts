@@ -3,7 +3,7 @@
  * opened from History. It lives outside the pages, so reading another page neither stops it nor starts (and pays for) a
  * second one, and what it found is kept in this tab with the run.
  */
-import { readReply, savedRunId } from './agent-client';
+import { runTask, savedRunId, taskAvailable } from './agent-client';
 import { REVIEW_VERSION, type ReviewReply, type ReviewRequestBody } from './agent-wire';
 
 export type Reviewed = Extract<ReviewReply, { status: 'REVIEWED' }>;
@@ -42,10 +42,7 @@ export function reviewOf(id: string): ReviewState {
 /** Whether a review of this run was started in this tab before, finished or not. */
 export const wasStarted = (id: string) => (states.get(id) ?? IDLE).status !== 'IDLE' || list<string>(STARTED).includes(id);
 
-export async function reviewAvailable(): Promise<boolean> {
-    try { const r = await fetch('/api/ai/agent/review', { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
-    catch { return false; }
-}
+export const reviewAvailable = () => taskAvailable('review');
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. */
@@ -57,10 +54,8 @@ export async function startReview(processingId: string, reopened: { id: string }
     // History is asked again only after its own pause for a run it did not have (savedRunId).
     for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId }, reopened); }
     if (!run) { put(processingId, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
-    try {
-        const response = await fetch('/api/ai/agent/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: REVIEW_VERSION, run, processingId } satisfies ReviewRequestBody) });
-        if (!response.ok || !response.body) { end((await response.json().catch(() => ({})) as { code?: string }).code ?? ''); return; }
-        const tools: string[] = [], reply = await readReply<ReviewReply>(response.body, more => { tools.push(...more); put(processingId, { status: 'RUNNING', tools: [...tools] }); });
-        if (reply?.status === 'REVIEWED') { keep(processingId, reply); put(processingId, { status: 'DONE', reply }); } else end(reply?.reason ?? '');
-    } catch { end('UNAVAILABLE'); }
+    const done = await runTask<ReviewReply>('review', { version: REVIEW_VERSION, run, processingId } satisfies ReviewRequestBody, tools => put(processingId, { status: 'RUNNING', tools }));
+    if (!('reply' in done)) end(done.code);
+    else if (done.reply.status === 'REVIEWED') { keep(processingId, done.reply); put(processingId, { status: 'DONE', reply: done.reply }); }
+    else end(done.reply.reason);
 }

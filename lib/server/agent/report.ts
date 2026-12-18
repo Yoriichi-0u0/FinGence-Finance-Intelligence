@@ -20,7 +20,8 @@ export const REPORT_TOPICS = AI_REPORT_SECTIONS.map(s => s.id);
 const TASK = `Write the commentary of this period's report, for the people who run the business. The tables and notes beside it are already done.
 STUDY THE PERIOD FIRST. Start with cash_summary, cash_flow_statement, biggest_changes, reconciliation, needs_you, anomalies and cash_plan in one
 turn. Then look up what explains the largest movements: the categories, the counterparties and single payments behind them.
-THEN WRITE one part for each topic, in this order, two to four short sentences each. Do not say in one section what another already said.
+THEN WRITE one part for each topic, in this order, two or three short sentences each, with no more than three figures in a sentence. A reader
+should get the point at once: leave out what the tables already list. Do not say in one section what another already said.
 - "summary": how the period went. Money in, money out and the net, the change that matters most, and whether anything is open.
 - "cash": what money came in from and went out on, and which categories, payees or single payments explain the change from the earlier period.
 - "reconciliation": how far the bank and the books agree, what the stated rules settled, and what is still open, from needs_you.
