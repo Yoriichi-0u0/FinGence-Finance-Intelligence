@@ -37,6 +37,7 @@ A pull request is ready to merge when:
 - [ ] It is up to date with `main` and has no merge conflicts.
 
 Merging to `main` publishes to Production, so the owner merges once the Definition of Done is met.
+The steps, the SQL rule and how to undo a release are in [docs/product/RELEASE.md](docs/product/RELEASE.md).
 
 ## Issues
 
