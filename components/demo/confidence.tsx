@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, Gauge, Info } from 'lucide-react';
-import { BANDS, processingConfidence, type Band } from '@/lib/confidence';
+import { BANDS, OCR_MIN_CONFIDENCE, ocrChecks, processingConfidence, type Band } from '@/lib/confidence';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { useTechnicalDetail } from '@/components/workspace/context';
 import { groupDigits } from '@/lib/poc-anomalies/format';
@@ -20,7 +20,7 @@ export const CONFIDENCE_DEFINITION = 'Confidence is how much of this period’s 
  * (mouse) shows how it is measured and exactly what fell short; clicking, tapping or Enter keeps that open or closes it.
  */
 export function ConfidenceCard({ context, className = '' }: { context: ProcessingContext; className?: string }) {
-    const c = useMemo(() => processingConfidence(context), [context]), technical = useTechnicalDetail();
+    const c = useMemo(() => processingConfidence(context), [context]), bar = useMemo(() => ocrChecks(context).filter(k => !k.passed), [context]), technical = useTechnicalDetail();
     const [pinned, setPinned] = useState(false), [hover, setHover] = useState(false), open = pinned || hover, id = useId();
     const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
     const band = c.status === 'MEASURED' ? BAND[c.band] : null;
@@ -46,13 +46,13 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
             <ul className="space-y-2.5">
                 <Condition ok={c.status === 'MEASURED' && c.read.records === 0} title="Read reliably"
                     detail={c.status !== 'MEASURED' ? '—' : c.read.records === 0 ? 'Every bank record came from a document read by a known layout, by an AI layout that passed every check, or by OCR at 90% confidence or more with its amounts confirmed.' : `${money(c.currency, c.read.cents)} across ${c.read.records} record${c.read.records === 1 ? '' : 's'} not counted: ${c.read.reasons.join('; ')}.`} />
-                <Condition ok={c.status === 'MEASURED'} title="Checked"
-                    detail={`${c.checks.passed} of ${c.checks.total} automated checks behind the figures passed.${c.status === 'MEASURED' ? '' : ' Without every check passing, FinGence gives no percentage.'}`} />
+                <Condition ok={c.status === 'MEASURED' && c.checks.passed === c.checks.total} title="Checked"
+                    detail={`${c.checks.passed} of ${c.checks.total} automated checks behind the figures passed.${c.status === 'MEASURED' ? '' : ' Without every check passing, FinGence gives no percentage.'}${bar.length ? ` Not passed: ${bar.map(k => `${k.label} (${k.detail.replace(/^Read/, 'read').replace(/\.$/, '')})`).join('; ')}. A scan read below ${OCR_MIN_CONFIDENCE}% counts at the confidence it was read with.` : ''}`} />
                 <Condition ok={c.status === 'MEASURED' && c.explained.records === 0} title="Explained by your books"
                     detail={c.status !== 'MEASURED' ? '—' : c.explained.records === 0 ? 'Every bank record is matched to the books or resolved by a stated rule.' : `${c.explained.reasons.join('; ')}.`} />
             </ul>
             <p className="text-xs text-[var(--muted)]">Bands: {BANDS.HIGH}% and above High · {BANDS.CHECK}% to {BANDS.HIGH}% Check advised · below {BANDS.CHECK}% Low. <Link href="/reconciliation" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Reconciliation</Link> · <Link href="/anomalies" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Anomalies</Link></p>
-            {technical && c.status === 'MEASURED' ? <p className="text-xs text-[var(--muted)] tabular-nums">Counted {c.counted} of {c.records} bank records · {money(c.currency, c.countedCents)} of {money(c.currency, c.totalCents)} absolute movement (lib/confidence).</p> : null}
+            {technical && c.status === 'MEASURED' ? <p className="text-xs text-[var(--muted)] tabular-nums">Counted in full {c.counted} of {c.records} bank records · {money(c.currency, c.countedCents)} of {money(c.currency, c.totalCents)} absolute movement (lib/confidence).</p> : null}
         </div> : null}
     </section>;
 }

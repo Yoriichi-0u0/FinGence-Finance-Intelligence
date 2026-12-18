@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **A scan read a little below 90% lowers confidence in part, not to zero:** its money now counts at the confidence it was read with, so the Scanned sample shows 85% (Low) instead of 0%. The 90% bar is also listed as a check of its own, so the checks no longer read "all passed" beside a low figure (#194).
 - **Fin dims only where it covers the sign-in words:** on screens like 1440x900, Fin now stays bright beside the headline and only goes quieter where it actually lies over a line of text (#190).
 - **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
 - **Only FinGence's own scripts can run:** every page now carries a strict Content Security Policy, so the browser refuses any script that FinGence did not stamp for that visit, as well as other sites framing it. Pages are now built for each visit, and reading scans in the browser still works (#188).

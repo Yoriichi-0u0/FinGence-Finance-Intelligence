@@ -7,6 +7,8 @@ import type { ProcessedDocument, ProcessingContext } from '../demo/pipeline';
  *
  *   Read reliably  the record comes from a document read by a known layout, by an AI-proposed layout that passed every
  *                  gate, or by OCR at a mean confidence of at least 90% with its amounts confirmed by the arithmetic anchor.
+ *                  OCR below 90%, with nothing else wrong, counts in part: at the confidence it was read with. A ledger read
+ *                  that way lowers what it explains in the same proportion. Anything else wrong counts as nothing.
  *   Checked        every stage that produces or checks the bank figures was verified (identify, extract, interpret,
  *                  verify, reconcile, analyse). If any was not, there is no percentage: the result is incomplete. The
  *                  forecast and report stages do not count: a forecast is legitimately unavailable without enough history.
@@ -24,6 +26,7 @@ export type Confidence =
     | { status: 'MEASURED'; percent: number; band: Band; currency: string; totalCents: string; countedCents: string; records: number; counted: number;
         read: Shortfall; explained: Shortfall; checks: { passed: number; total: number } }
     | { status: 'INCOMPLETE'; reason: string; checks: { passed: number; total: number } };
+export type ConfidenceCheck = { id: 'ocr-bar'; label: string; passed: boolean; detail: string };
 
 /** The stages that produce or check the bank figures; a forecast that cannot be made (too little history) is not a doubt about them. */
 export const FIGURE_STAGES = new Set(['IDENTIFY', 'EXTRACT', 'INTERPRET', 'VERIFY', 'RECONCILE', 'ANALYZE']);
@@ -44,8 +47,23 @@ export function readingConcern(d: ProcessedDocument): string | null {
     return null;
 }
 
+/** OCR below the bar with nothing else wrong: the confidence it was read with, which is how much of it counts. */
+function partlyRead(d: ProcessedDocument): number | null {
+    const s = d.source;
+    if (d.decision !== 'AUTO_ACCEPTED' || (d.interpretation && d.interpretation.decision !== 'AUTO_ACCEPTED') || s?.kind !== 'OCR') return null;
+    const read = s.confidence ?? 0, anchor = d.interpretation?.checks.find(c => c.id === 'anchor');
+    return read < OCR_MIN_CONFIDENCE && (!d.interpretation || anchor?.passed) ? read : null;
+}
+/** How much of a document's money counts, in thousandths: all of it, its OCR confidence, or none. */
+const weightOf = (d: ProcessedDocument | undefined): bigint => { if (!d) return 0n; if (!readingConcern(d)) return 1000n; const read = partlyRead(d); return read === null ? 0n : BigInt(Math.round(read * 10)); };
+
+/** The 90% bar for each document read by OCR, as a check of its own: shown in every count of checks, so it is never hidden. */
+export function ocrChecks(c: ProcessingContext): ConfidenceCheck[] {
+    return c.documents.flatMap(d => d.source?.kind !== 'OCR' ? [] : [{ id: 'ocr-bar' as const, label: `${d.name} read clearly enough to count in full`, passed: (d.source.confidence ?? 0) >= OCR_MIN_CONFIDENCE, detail: `Read by OCR at ${d.source.confidence ?? 0}% confidence; the bar is ${OCR_MIN_CONFIDENCE}%.` }]);
+}
+
 export function processingConfidence(c: ProcessingContext): Confidence {
-    const figureStages = c.stages.filter(s => FIGURE_STAGES.has(s.id)), stageChecks = figureStages.flatMap(s => s.checks), checks = { passed: stageChecks.filter(k => k.passed).length, total: stageChecks.length };
+    const figureStages = c.stages.filter(s => FIGURE_STAGES.has(s.id)), stageChecks = [...figureStages.flatMap(s => s.checks), ...ocrChecks(c)], checks = { passed: stageChecks.filter(k => k.passed).length, total: stageChecks.length };
     if (!c.scope || !c.outputs.reconciliation || c.status === 'QUARANTINED') return { status: 'INCOMPLETE', reason: 'The documents were set aside, so there are no figures to measure.', checks };
     const failedStage = figureStages.find(s => s.decision !== 'AUTO_ACCEPTED');
     if (failedStage) return { status: 'INCOMPLETE', reason: `The stage "${failedStage.title}" did not pass all its checks, so FinGence gives no confidence figure.`, checks };
@@ -58,7 +76,9 @@ export function processingConfidence(c: ProcessingContext): Confidence {
     const docOf = new Map<string, ProcessedDocument>();
     for (const d of statements) for (const r of d.reading?.records ?? []) docOf.set(r.id, d);
     const statementOf = (rowId: string) => docOf.get(rowId) ?? (statements.length === 1 ? statements[0] : undefined);
-    const ledgerConcerns = ledgers.map(readingConcern).filter((x): x is string => !!x);
+    // A ledger read partly lowers what it explains in proportion; one wrong in any other way explains nothing.
+    const ledgerWeight = ledgers.reduce((w, d) => { const x = weightOf(d); return x < w ? x : w; }, 1000n);
+    const ledgerConcerns = ledgers.flatMap(d => { const concern = readingConcern(d), read = partlyRead(d); return !concern ? [] : read === null ? [`the ledger is not reliable: ${concern}`] : [`the ledger was read by OCR at ${read}% confidence (below ${OCR_MIN_CONFIDENCE}%), so what it explains counts at ${read}%`]; });
 
     // Every bank record's reconciliation outcome, across all months.
     const results = o.periods.length ? o.periods.flatMap(p => p.snapshot.results) : reconciliation?.results ?? [];
@@ -76,24 +96,28 @@ export function processingConfidence(c: ProcessingContext): Confidence {
     const readReasons = new Set<string>();
     for (const row of rows) {
         const cents = abs(toCents(row.signedAmount)); total += cents;
-        const doc = statementOf(row.rowId), concern = doc ? readingConcern(doc) : 'a bank record could not be traced to its document';
-        if (concern) { readShort += cents; readRecords++; readReasons.add(concern); }
+        const doc = statementOf(row.rowId), concern = doc ? readingConcern(doc) : 'a bank record could not be traced to its document', read = doc && concern ? partlyRead(doc) : null;
+        // In millionths of a cent, so a share of many records is rounded once, at the end.
+        const readWeight = weightOf(doc);
+        if (concern) { readShort += cents * (1000n - readWeight) * 1000n; readRecords++; readReasons.add(read === null ? concern : `${concern}, so its money counts at ${read}%`); }
         const settled = (matched.has(row.rowId) || resolved.has(row.rowId)) && !unexplained.has(row.rowId);
-        const isFlagged = flagged.has(row.rowId), explained = settled && !isFlagged && !ledgerConcerns.length;
-        if (!explained) { explainShort += cents; explainRecords++; }
+        const isFlagged = flagged.has(row.rowId), explained = settled && !isFlagged, explainedWeight = explained ? ledgerWeight : 0n;
+        if (explainedWeight < 1000n) { explainShort += cents * (1000n - explainedWeight) * 1000n; explainRecords++; }
         if (!settled) { notMatched += cents; notMatchedRecords++; }
         if (isFlagged) flaggedCents += cents;
-        if (!concern && explained) { counted += cents; countedRecords++; }
+        counted += cents * readWeight * explainedWeight;
+        if (readWeight === 1000n && explainedWeight === 1000n) countedRecords++;
     }
     if (total === 0n) return { status: 'INCOMPLETE', reason: 'The bank records add up to no movement, so there is nothing to measure.', checks };
 
     const explainReasons = [
         ...(notMatchedRecords ? [`${money(currency, notMatched)} across ${notMatchedRecords} record${notMatchedRecords === 1 ? '' : 's'} not matched or explained by the books`] : []),
         ...(flagged.size ? [`${flagged.size} unusual record${flagged.size === 1 ? '' : 's'} (${money(currency, flaggedCents)}) the books could not settle`] : []),
-        ...ledgerConcerns.map(x => `the ledger is not reliable: ${x}`),
+        ...ledgerConcerns,
     ];
-    // Rounded down to one decimal, so 99.96% never shows as 100%.
-    const percent = Math.floor(Number((counted * 1000n) / total)) / 10;
+    // Rounded down to one decimal, so 99.96% never shows as 100%. The shortfalls are rounded up, so each adds up with what counted.
+    const percent = Math.floor(Number(counted / (total * 1000n))) / 10, up = (millionths: bigint) => (millionths + 999_999n) / 1_000_000n;
+    counted /= 1_000_000n; readShort = up(readShort); explainShort = up(explainShort);
     return {
         status: 'MEASURED', percent, band: bandOf(percent), currency, totalCents: total.toString(), countedCents: counted.toString(), records: rows.length, counted: countedRecords,
         read: { cents: readShort.toString(), records: readRecords, reasons: [...readReasons] },
