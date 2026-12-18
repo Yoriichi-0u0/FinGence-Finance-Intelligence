@@ -117,12 +117,11 @@ describe('when a file is not processed at all (#191)', () => {
         expect(six.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', reference: BANK, status: 'TOO_MANY_BAD_ROWS' }));
         expect(six.outputs.reconciliation).toBeNull();
     });
-    it('stops when one reader holds back a line the other accepts', async () => {
-        // A space before the amount: the normalizer refuses it, the anomaly reader trims it. They disagree, so nothing is computed.
+    it('holds back a padded amount in both readers instead of stopping', async () => {
+        // A space before the amount: the normalizer does not trim, so both readers hold the row back (disagreement is tested in tests/held-back).
         const c = await processDocuments([doc(BANK, edit(BANK, r => { const x = line(r, 'BANK-DEMO-0010'); x.BankAmountMYR = ` ${x.BankAmountMYR}`; })), doc(LEDGER)]);
-        expect(c.status).toBe('QUARANTINED');
-        expect(c.stages.at(-1)).toMatchObject({ id: 'VERIFY', decision: 'QUARANTINED' });
-        expect(c.stages.at(-1)!.checks.find(k => k.id === 'held-lines')).toMatchObject({ passed: false });
+        expect(c.outputs.heldBack.map(h => [h.line, h.reason])).toEqual([[11, 'invalid amount']]);
+        expect(c.stages.find(s => s.id === 'VERIFY')!.checks.find(k => k.id === 'held-lines')).toMatchObject({ passed: true });
     });
     it('still stops an unreadable file and a mixed business', async () => {
         const header = await processDocuments([doc(BANK), doc(LEDGER, text(LEDGER).replace('CashAccountDebitMYR', 'Debit'))]);

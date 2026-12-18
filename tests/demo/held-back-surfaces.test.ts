@@ -10,6 +10,8 @@ import { processingConfidence } from '../../lib/confidence';
 import { readToday } from '../../lib/today';
 import { assistantMood } from '../../lib/fin/mood';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
+import { renderManagementReportPdf } from '../../lib/reporting/management-report-pdf';
+import { pdfText } from '../poc-anomalies/support';
 
 // Issue #191, batch 2: held-back rows are counted on Today, keep confidence from High, and are counted in the report.
 // The case that matters most: BANK-DEMO-0057 (line 58) held back with its amount still readable, so nothing else is
@@ -75,5 +77,24 @@ describe('held-back rows are counted where people look (#191)', () => {
         const unknown = createManagementReport(loud as ReadyReportContext, '2026-12-18T00:00:00.000Z').sections[0].paragraphs!.join(' ');
         expect(unknown).toContain(`${BANK} line 58 (invalid amount), amount unknown.`);
         expect(createManagementReport(clean as ReadyReportContext).sections[0].paragraphs!.join(' ')).not.toContain('held back');
+        // Nothing in the summary says that nothing needs attention while a row is held back.
+        expect(summary).not.toContain('Nothing needs your attention');
+        expect(quiet.outputs.anomalyResolution!.summary).toBe('6 unusual bank records checked against your books: 6 confirmed as known transactions. 1 held-back bank line was not checked.');
+        expect(clean.outputs.anomalyResolution!.summary).toContain('Nothing needs your attention');
+    });
+    it('the PDF says so and lists the row', async () => {
+        const text = pdfText(await renderManagementReportPdf(createManagementReport(quiet as ReadyReportContext, '2026-12-18T00:00:00.000Z')));
+        expect(text).toContain('These totals exclude 1 row held back');
+        expect(text).toContain('Rows held back');
+        expect(text).toContain('BANK-DEMO-0057');
+    });
+    it('shows no month-end balance while a statement line is held back, so balance and movement always foot', () => {
+        // The history's running balances include the held row; every total here leaves it out.
+        expect(readToday(clean)!.cash.closing).not.toBeNull();
+        expect(readToday(quiet)!.cash.closing).toBeNull();
+        const plan = quiet.outputs.cashPlan;
+        expect(plan?.status).toBe('AVAILABLE');
+        if (plan?.status === 'AVAILABLE') expect(plan.history.every(h => h.balance === null)).toBe(true);
+        expect(quiet.outputs.forecast!.forecast.status).toBe('AVAILABLE');
     });
 });

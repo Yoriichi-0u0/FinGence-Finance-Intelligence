@@ -10,6 +10,15 @@ export type HeldRow = { line: number; reason: string; recordId: string | null; d
 /** A held row as the reconciliation needs it: which document and side it came from. */
 export type HeldLine = HeldRow & { side: 'BANK' | 'LEDGER'; document: string };
 
+/**
+ * Whether two readers of one document agree on what they held back: the same lines, and between them every data row
+ * (the second reader's kept and held rows add up to the first reader's row count). Disagreement stops the run.
+ */
+export function heldLinesAgree(first: { heldBack: { line: number }[]; rows: number }, second: { heldBack: { line: number }[]; rows: number } | null): boolean {
+    const lines = (h: { line: number }[]) => h.map(x => x.line).join(',');
+    return !!second && lines(first.heldBack) === lines(second.heldBack) && first.rows === second.rows;
+}
+
 /** The share of a document's rows that may be held back before the whole document is stopped: 10%. */
 export const MAX_HELD_PERCENT = 10;
 /** More than 10% of the rows held back (or all of them) stops the document. Integer arithmetic, so the boundary is exact. */

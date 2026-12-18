@@ -47,6 +47,8 @@ export function validDate(value: string) {
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+/** Values the cash normalizer checks by format without trimming: padded, they are held back by both readers (#191). */
+const PADDING_CHECKED: [keyof Columns, string][] = [['rowId', 'row identifier'], ['businessId', 'business identifier'], ['currency', 'currency'], ['date', 'date'], ['period', 'statement month'], ['direction', 'direction'], ['amount', 'amount'], ['signedAmount', 'signed amount']];
 
 export function parseSource(bytes: Uint8Array): ParsedSource {
     const { layout, rows, problems } = readSource(bytes, false);
@@ -57,7 +59,8 @@ export function parseSource(bytes: Uint8Array): ParsedSource {
 /**
  * The same reader for the processing pipeline (#191): a row that breaks a rule is held back with its line and reason
  * instead of refusing the file. It adds the rules the cash normalizer applies to a bank statement (a signed amount that
- * agrees with the direction, no cell over 2000 characters), so both readers hold back the same lines. A file that is
+ * agrees with the direction, no cell over 2000 characters, and no spaces around an identifier, currency, date, month,
+ * direction or amount, which the normalizer does not trim), so both readers hold back the same lines. A file that is
  * not a supported, readable layout still throws.
  */
 export function parseSourceLenient(bytes: Uint8Array): ParsedSource & { heldBack: HeldRow[]; total: number } {
@@ -89,12 +92,13 @@ function readSource(bytes: Uint8Array, lenient: boolean) {
         };
         if (lenient && ragged.has(index)) { held.push({ line, reason: 'wrong number of cells', recordId: null, date: null, reference: null, signedCents: null }); return; }
         const directionOk = row.direction === 'Credit' || row.direction === 'Debit';
+        const padded = lenient ? PADDING_CHECKED.find(([key]) => { const v = raw[columns[key]!]; return typeof v === 'string' && v !== v.trim(); })?.[1] : undefined;
         const agrees = directionOk && money.test(row.amount) && signed.test(row.signedAmount) && toCents(row.signedAmount) === (row.direction === 'Credit' ? 1n : -1n) * toCents(row.amount);
         const issue = !id.test(row.rowId) ? 'row identifier' : !id.test(row.businessId) ? 'business identifier' : !/^[A-Z]{3}$/.test(row.currency) ? 'currency'
             : !validDate(row.date) ? 'date' : row.period !== row.date.slice(0, 7) ? 'statement month' : !directionOk ? 'direction'
             : !money.test(row.amount) ? 'amount' : !signed.test(row.signedAmount) ? 'signed amount' : !row.description || row.description.length > 300 ? 'description'
             : row.counterparty.length > 120 ? 'counterparty' : !row.reference || row.reference.length > 64 ? 'reference' : row.businessName.length > 120 ? 'business name'
-            : lenient && !agrees ? 'signed amount' : lenient && Object.values(raw).some(v => typeof v === 'string' && v.length > 2000) ? 'cell' : null;
+            : padded ? `${padded} (spaces around it)` : lenient && !agrees ? 'signed amount' : lenient && Object.values(raw).some(v => typeof v === 'string' && v.length > 2000) ? 'cell' : null;
         if (lenient && (issue || seen.has(row.rowId))) {
             held.push({ line, reason: issue ? `invalid ${issue}` : 'duplicate row identifier', recordId: row.rowId && row.rowId.length <= 64 ? row.rowId : null, date: validDate(row.date) ? row.date : null,
                 reference: row.reference && row.reference.length <= 64 ? row.reference : null, signedCents: agrees ? toCents(row.signedAmount).toString() : null });

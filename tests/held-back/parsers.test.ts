@@ -4,7 +4,7 @@ import Papa from 'papaparse';
 import { normalizeCashSourceBytes, normalizeCashSourceLenient } from '../../lib/poc-reconciliation/engine';
 import { parseSource, parseSourceLenient, SourceError } from '../../lib/poc-anomalies/source';
 import { readLedgerIndependently } from '../../lib/held-back/ledger';
-import { tooManyHeld } from '../../lib/held-back/rows';
+import { heldLinesAgree, tooManyHeld } from '../../lib/held-back/rows';
 import { RECONCILIATION_SCOPE } from '../../lib/reconciliation/reconcile';
 
 // Issue #191: a row either reader cannot accept is held back by both, keyed by its CSV line (the header is line 1).
@@ -42,6 +42,10 @@ const bankCases: Case[] = [
     { name: 'counterparty over 120 characters', change: r => { r[at(LINE)].Counterparty = 'x'.repeat(121); }, strict: { engine: false, parser: true } },
     { name: 'business name over 120 characters', change: r => { r[at(LINE)].BusinessName = 'x'.repeat(121); }, strict: { engine: false, parser: true } },
     { name: 'a cell over 2000 characters', change: r => { r[at(LINE)].AccountNumber = 'x'.repeat(2001); }, strict: { engine: true, parser: false } },
+    // Spaces around a value the normalizer checks by format: it does not trim, so both readers hold the row back.
+    { name: 'spaces around the amount', change: r => { r[at(LINE)].BankAmountMYR = ` ${r[at(LINE)].BankAmountMYR}`; }, strict: { engine: true, parser: false } },
+    { name: 'spaces around the record ID', change: r => { r[at(LINE)].BankTransactionID = `${r[at(LINE)].BankTransactionID} `; }, strict: { engine: false, parser: false } },
+    { name: 'spaces around the date', change: r => { r[at(LINE)].ValueDate = ` ${r[at(LINE)].ValueDate}`; }, strict: { engine: true, parser: false } },
 ];
 const ragged = (csv: string, line: number) => { const lines = csv.split('\n'); lines[line - 1] = lines[line - 1].split(',').slice(0, -1).join(','); return lines.join('\n'); };
 
@@ -72,6 +76,22 @@ describe('both bank readers hold back the same lines (#191)', () => {
         expect(engine.heldBack.map(h => h.line)).toEqual([LINE]);
         expect(parser.heldBack.map(h => h.line)).toEqual([LINE]);
         expect(engine.source.rows.find(r => r.row === LINE + 1)?.recordId).toBe('BANK-DEMO-0007');
+    });
+    it('spaces around a description or reference are kept by both readers, as before', () => {
+        for (const column of ['BankDescription', 'BankReference']) {
+            const csv = edit(BANK, r => { r[at(LINE)][column] = ` ${r[at(LINE)][column]} `; });
+            expect(normalizeCashSourceLenient(bytes(csv), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE).heldBack).toEqual([]);
+            expect(parseSourceLenient(bytes(csv)).heldBack).toEqual([]);
+        }
+    });
+    it('the agreement check compares lines and row counts', () => {
+        const held = (...lines: number[]) => lines.map(line => ({ line }));
+        expect(heldLinesAgree({ heldBack: held(7), rows: 57 }, { heldBack: held(7), rows: 57 })).toBe(true);
+        expect(heldLinesAgree({ heldBack: held(), rows: 57 }, { heldBack: held(), rows: 57 })).toBe(true);
+        expect(heldLinesAgree({ heldBack: held(7), rows: 57 }, { heldBack: held(), rows: 57 })).toBe(false);
+        expect(heldLinesAgree({ heldBack: held(7), rows: 57 }, { heldBack: held(8), rows: 57 })).toBe(false);
+        expect(heldLinesAgree({ heldBack: held(7), rows: 57 }, { heldBack: held(7), rows: 56 })).toBe(false);
+        expect(heldLinesAgree({ heldBack: held(), rows: 57 }, null)).toBe(false);
     });
     it('keeps only the fields of a held row that passed their own checks', () => {
         const unreadable = normalizeCashSourceLenient(bytes(edit(BANK, r => { r[at(LINE)].BankAmountMYR = 'abc'; })), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE).heldBack[0];

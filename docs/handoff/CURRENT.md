@@ -1,5 +1,28 @@
 # FinGence — current technical entrypoint
 
+## Rows held back — 18 December 2026
+
+A bank statement or ledger with a few unreadable rows is processed. Each such row is held back, listed, and left out of every total. Issue #191, part 2.
+
+- **Rules.** The lenient readers hold back a row that breaks a rule, keyed by its CSV line (the header is line 1):
+  - `normalizeCashSourceLenient` in `lib/poc-reconciliation/engine.ts`;
+  - `parseSourceLenient` in `lib/poc-anomalies/source.ts`;
+  - `readLedgerIndependently` in `lib/held-back/ledger.ts`, the second ledger reader.
+  The throwing readers and their server callers are unchanged. Spaces around an ID, date, currency, month, direction or amount hold the row back.
+- **When the whole file still stops.**
+  - It cannot be read as one document (encoding, header, mixed business or currency).
+  - More than 10% of its rows are held back (`tooManyHeld`).
+  - A row is held back in a document whose rows were rebuilt (a worksheet, a PDF, a scan or an AI layout), because its line is not the original's.
+  - The two readers of a document hold back different lines (`heldLinesAgree`, checked in Verify).
+- **Reconciliation.** `reconcile` receives the held lines. A record that a held line of the other document could be the partner of is unexplained, never "in transit", "not yet presented" or given a correcting entry. A readable amount must match, and a readable date must fall within the clearing windows. The reference never narrows it.
+- **Where it shows.**
+  - `outputs.heldBack` holds the rows. Documents lists them (`#held-back`) and its badge counts them.
+  - Today has a note and a headline. Confidence is at most "Check advised".
+  - The PDF, verified and AI reports say the totals exclude them (`heldBackNote`).
+- **Balances.** No month-end balance is shown while a statement line is held back: the history's running balances include that row, and the totals do not. The forecast still uses the history.
+- **Stored jobs.** In memory a held row is a quarantine item of kind `ROW`. A job stores it as `DOCUMENT` with status `ROW_HELD_BACK`, so the flagged table needs no migration.
+- **Not changed.** `PIPELINE_VERSION`: a bump would make every saved server run fail its re-check on reopening. The bank history is still read by the throwing reader.
+
 ## Five places — 9 December 2026
 
 The menu is five places in a bar at the top (along the bottom on a phone), and Fin opens beside the page. **No address changed**, so every old link still opens the same page. The Data page is called **Documents** on screen and is still `/data`.

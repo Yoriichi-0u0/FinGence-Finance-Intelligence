@@ -8,7 +8,7 @@ import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { readLedgerIndependently } from '../held-back/ledger';
-import { tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
+import { heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -184,11 +184,11 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         await emit('EXTRACT', 'QUARANTINED', 'Shared normalizer', `Normalization refused the documents (${code}).`, [check('normalize', 'Rows normalize under the supported schema', false, code)]);
         return finish('QUARANTINED', null);
     }
-    // More than 10% of a document's rows held back stops it. So does any held row in a document read from its layout
-    // (AI or OCR): its rows were rebuilt, so the line could not be pointed to in the original.
+    // More than 10% of a document's rows held back stops it. So does any held row in a document whose rows were rebuilt
+    // (read from a worksheet, a PDF or a scan, or laid out by AI): its line could not be pointed to in the original.
     for (const [d, read] of [[bankDoc!, bankRead], [ledgerDoc!, ledgerRead]] as const) {
         const stop = tooManyHeld(read.heldBack.length, read.rows) ? { status: 'TOO_MANY_BAD_ROWS', reason: `${read.heldBack.length} of its ${read.rows} rows could not be read, more than 10%, so the document is not processed.` }
-            : d.interpretation && read.heldBack.length ? { status: 'HELD_ROWS_IN_READ_DOCUMENT', reason: 'Some rows could not be read, and this document\'s rows were rebuilt from its layout, so they cannot be pointed to in the original.' } : null;
+            : (d.interpretation || d.source) && read.heldBack.length ? { status: 'HELD_ROWS_IN_READ_DOCUMENT', reason: 'Some rows could not be read, and this document\'s rows were rebuilt from a worksheet, PDF, scan or AI layout, so they cannot be pointed to in the original.' } : null;
         if (!stop) continue;
         quarantine.push({ kind: 'DOCUMENT', reference: d.name, ...stop });
         await emit('EXTRACT', 'QUARANTINED', 'Shared normalizer', `${d.name}: ${stop.reason}`, [check('held-back-share', 'No more than 10% of rows held back', false, `${d.name}: ${read.heldBack.length} of ${read.rows} rows`)]);
@@ -262,9 +262,9 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     });
     const historyChecks = historyDoc && !historyProblem ? [check('history-period', bankMonths.length > 1 ? 'History months equal the verified statement' : 'History month equals the verified statement', monthAgreement.every(a => a.ok), monthAgreement.map(a => a.detail).join('; '))] : [];
     // Both readers of each document must hold back the same lines and between them account for every row.
-    const linesOf = (rows: { line: number }[]) => rows.map(r => r.line).join(','), words = (rows: { line: number }[]) => rows.length ? `line${rows.length === 1 ? '' : 's'} ${listLines(rows.map(r => r.line))}` : 'none';
-    const bankAgree = !!bankSecond && linesOf(bankSecond.heldBack) === linesOf(bankRead.heldBack) && bankSecond.total === bankRead.rows;
-    const ledgerAgree = linesOf(ledgerSecond.heldBack) === linesOf(ledgerRead.heldBack) && ledgerSecond.rows.length + ledgerSecond.heldBack.length === ledgerRead.rows;
+    const words = (rows: { line: number }[]) => rows.length ? `line${rows.length === 1 ? '' : 's'} ${listLines(rows.map(r => r.line))}` : 'none';
+    const bankAgree = heldLinesAgree(bankRead, bankSecond && { heldBack: bankSecond.heldBack, rows: bankSecond.total });
+    const ledgerAgree = heldLinesAgree(ledgerRead, { heldBack: ledgerSecond.heldBack, rows: ledgerSecond.rows.length + ledgerSecond.heldBack.length });
     const anyHeld = bankRead.heldBack.length + ledgerRead.heldBack.length + (bankSecond?.heldBack.length ?? 0) + ledgerSecond.heldBack.length > 0;
     const coreChecks = [
         ...(anyHeld ? [check('held-lines', 'Both readers of each document held back the same lines', bankAgree && ledgerAgree, bankAgree && ledgerAgree
@@ -331,7 +331,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     // 6. Analytics and anomaly candidates from the same verified bank records; each candidate is checked against the books.
     outputs.totals = cashTotals(bankRows);
     outputs.anomalies = detectAnomalies(bankRows);
-    outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer);
+    outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer, { heldBack: heldBank.length });
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
     // Money the books do not show is named where the books or the bank's own wording prove what it was for.
     outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
@@ -349,7 +349,9 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         let closing: Record<string, bigint> | null = null;
         if (outputs.history.accepted && historyDoc) {
             const raw = Papa.parse<Record<string, string>>(new TextDecoder().decode(bytesOf(historyDoc)).replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: 'greedy' }).data;
-            if (history.length === historyScoped.length) closing = verifiedClosingBalances(raw, history);
+            // The history's running balances include any held-back statement line (#191), while every total here leaves it
+            // out: balance and movement would not foot, so no month-end balance is shown then.
+            if (history.length === historyScoped.length && !heldBank.length) closing = verifiedClosingBalances(raw, history);
         }
         outputs.cashPlan = planCash({ classification: outputs.classification, historyRows: outputs.history.accepted ? outputs.history.rows : bankRows, months: outputs.history.accepted ? outputs.history.months : scope.months, currency: scope.currency, closing, balanceSource: closing && historyDoc ? historyDoc.name : null });
     }
