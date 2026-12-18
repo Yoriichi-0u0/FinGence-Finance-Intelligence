@@ -199,6 +199,13 @@ export default function DemoDataWorkspace() {
                 </nav>
                 {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
             </Panel> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No financial outputs were produced because the documents were quarantined. See the stage checks above for the exact reason.</p></Panel>}
+            {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
+            {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
+                <p className="px-4 pt-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">FinGence could not read {out.heldBack.length === 1 ? 'this row' : 'these rows'}, so {out.heldBack.length === 1 ? 'it is' : 'they are'} in no total and no match. Correct {out.heldBack.length === 1 ? 'it' : 'them'} in the original document, then process again. Records {out.heldBack.length === 1 ? 'it' : 'they'} could be the other side of are flagged, not explained away.</p>
+                <div className="p-4 sm:p-5"><Table caption="Rows held back" numeric={[1, 5]} columns={['Document', 'Line', 'Why', 'Record', 'Date', 'Amount']} rows={out.heldBack.map(h => [
+                    <span key="d" className="break-all">{h.document}</span>, h.line, h.reason, h.recordId ?? 'Unreadable', h.date ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(scope?.currency ?? '', h.signedAmount),
+                ])} /></div>
+            </Panel> : null}
             {/* What FinGence read, next to each document as supplied: open at once, as SAIC asked. */}
             <DocumentEvidenceEntry context={context} inputs={inputs} defaultOpen />
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}

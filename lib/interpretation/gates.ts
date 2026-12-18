@@ -9,6 +9,8 @@ import { parseProposal, type LayoutProposal } from './contracts';
 import { NUMBER_FORMAT_LIST, MALAY_MONTH_NAMES, MONTH_NAMES, SWAPPED, cents, parseAmount, parseDate, type DateFormat } from './formats';
 import { cashAccountAgreement, headingAgreement, roleAgreement, signedAgreement, tokenAgreement, type Agreement, type Meaning } from './lexicon';
 import type { Table } from './evidence';
+import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
+export { COUNTERPARTY_NOT_STATED };
 
 export type GateCheck = { id: string; label: string; passed: boolean; detail: string };
 export type FieldMapping = { field: string; column: number; heading: string; agreement: Agreement | null };
@@ -36,7 +38,6 @@ const csvCell = (v: string) => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 const csv = (header: string[], rows: Record<string, string>[]) => [header.join(','), ...rows.map(r => header.map(h => csvCell(r[h] ?? '')).join(','))].join('\n') + '\n';
 export const CANONICAL_BANK_HEADER = ['BankTransactionID', 'BusinessID', 'BusinessName', 'AccountNumber', 'Currency', 'ValueDate', 'StatementMonth', 'BankReference', 'BankDescription', 'BankDirection', 'BankAmountMYR', 'SignedCashMovementMYR', 'Counterparty', 'SourceTransactionID'];
 export const CANONICAL_LEDGER_HEADER = ['LedgerEntryID', 'BusinessID', 'PostingDate', 'CashAccount', 'Currency', 'LedgerReference', 'LedgerMemo', 'Counterparty', 'CashAccountDebitMYR', 'CashAccountCreditMYR', 'SignedCashMovementMYR', 'CategoryLabel'];
-export const COUNTERPARTY_NOT_STATED = 'Not stated in source';
 
 const REPRESENTATION_FIELDS = {
     SIGNED_AMOUNT: ['amount'], AMOUNT_AND_DIRECTION: ['amount', 'direction'], SPLIT_IN_OUT: ['moneyIn', 'moneyOut'], DEBIT_CREDIT: ['debit', 'credit'],

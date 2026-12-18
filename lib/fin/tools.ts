@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { catalogue, runQueries, type GroundingIndex } from '../grounded-qa/tools';
 import { RECONCILIATION_FILTERS, toolCallSchema, type ToolCall } from '../grounded-qa/contracts';
 import { count, money, text, type Fact, type SourceRef, type Value } from '../grounded-qa/facts';
+import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
 import { RULES } from '../poc-anomalies/detector';
 import { biggestChanges, cashFlowStatement } from '../cash-classification/insights';
@@ -83,10 +84,12 @@ const grounded = (tool: ToolCall['tool'], covers: 'STATEMENT' | 'HISTORY' = 'STA
     // full count, so a bounded list is never mistaken for a complete one.
     if (tool === 'cash_summary' && (from || to) && months.some(m => !whole.statementMonths.includes(m))) for (const d of drafts) d.sources = [{ kind: 'HISTORY', id: index.scope.period }];
     const countOf = (field: string) => { const v = drafts[0]?.fields[field]; return v?.kind === 'COUNT' ? v.n : drafts.length - 1; };
+    // The unnamed total follows the ranked payees and is not one of them.
+    const ranking = call.tool === 'counterparties' ? rankPayees(index.rows, call.direction) : null;
     const matching = call.tool === 'transactions' ? countOf('matching') : call.tool === 'reconciliation' ? countOf('selected') : call.tool === 'anomalies' ? countOf('candidates')
-        : call.tool === 'counterparties' ? new Set(index.rows.filter(r => call.direction === 'ANY' || (call.direction === 'IN') === (toCents(r.signedAmount) > 0n)).map(r => r.counterparty)).size : null;
+        : ranking ? ranking.payees.length : null;
     if (matching === null) return { drafts, total: drafts.length };
-    const listed = call.tool === 'counterparties' ? drafts.length : drafts.length - 1;
+    const listed = ranking ? drafts.length - (ranking.unnamed ? 1 : 0) : drafts.length - 1;
     return { drafts, total: matching + drafts.length - listed, truncated: listed < matching };
 };
 

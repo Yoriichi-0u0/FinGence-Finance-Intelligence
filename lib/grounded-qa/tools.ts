@@ -6,6 +6,7 @@ import type { ProcessingContext } from '../demo/pipeline';
 import { RULES } from '../poc-anomalies/detector';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 import { toCents, type SourceRow } from '../poc-anomalies/source';
+import { rankPayees, type PayeeTotal } from '../payees';
 import { QA_VERSION, MAX_FACTS, CATALOGUE_MONTHS, type Catalogue, type ToolCall } from './contracts';
 import { count, money, text, type Fact, type SourceRef, type Value } from './facts';
 
@@ -87,14 +88,13 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
             ];
         }
         case 'counterparties': {
-            const groups = new Map<string, SourceRow[]>();
-            for (const r of index.rows) if (q.direction === 'ANY' || (q.direction === 'IN') === (cents(r) > 0n)) groups.set(r.counterparty, [...(groups.get(r.counterparty) ?? []), r]);
-            const ranked = [...groups].map(([name, rows]) => ({ name, rows, volume: rows.reduce((n, r) => n + abs(cents(r)), 0n) })).sort((a, b) => Number(b.volume - a.volume) || a.name.localeCompare(b.name));
-            return ranked.slice(0, q.limit).map((g, i) => ({
-                label: `Counterparty #${i + 1} by ${q.direction === 'IN' ? 'money received' : q.direction === 'OUT' ? 'money paid' : 'total movement'} in ${index.scope.period}`, primary: 'total',
-                fields: { name: text(g.name), total: money(g.volume, currency), transactions: count(g.rows.length), ...(q.direction === 'ANY' ? { moneyIn: totalsFields(g.rows, currency).moneyIn, moneyOut: totalsFields(g.rows, currency).moneyOut } : {}) },
-                sources: g.rows.map(rowRef),
-            }));
+            const { payees, unnamed } = rankPayees(index.rows, q.direction), moved = q.direction === 'IN' ? 'money received' : q.direction === 'OUT' ? 'money paid' : 'total movement';
+            const fields = (t: PayeeTotal): Record<string, Value> => ({ total: money(t.volume, currency), transactions: count(t.rows.length), ...(q.direction === 'ANY' ? { moneyIn: money(t.moneyIn, currency), moneyOut: money(t.moneyOut, currency) } : {}) });
+            return [
+                ...payees.slice(0, q.limit).map((g, i): Draft => ({ label: `Counterparty #${i + 1} by ${moved} in ${index.scope.period}`, primary: 'total', fields: { name: text(g.name), ...fields(g) }, sources: g.rows.map(rowRef) })),
+                // Not a payee, so it has no rank; stated so that the ranked payees are never taken for all the money.
+                ...(unnamed ? [{ label: `${moved[0].toUpperCase()}${moved.slice(1)} with no payee stated in ${index.scope.period}`, primary: 'total', fields: fields(unnamed), sources: unnamed.rows.map(rowRef) }] : []),
+            ];
         }
         case 'reconciliation': {
             const rec = o.reconciliation;

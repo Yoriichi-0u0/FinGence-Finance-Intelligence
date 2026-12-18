@@ -53,10 +53,10 @@ describe('the counts beside the places', () => {
         const c = await processDocuments(['demo-bank-statement-2026-q1-sgd.csv', 'demo-general-ledger-2026-q1-sgd.csv'].map(n => doc(`quarter/${n}`)));
         const counts = attentionCounts(c), records = needsYou(c).length;
         expect(records).toBeGreaterThan(0);
-        expect(PLACES.flatMap(p => p.pages).reduce((n, p) => n + needsAt(p.href, counts), 0)).toBe(records + counts.documents);
+        expect(PLACES.flatMap(p => p.pages).reduce((n, p) => n + needsAt(p.href, counts), 0)).toBe(records + counts.documents + counts.rows);
     });
     it('sit on the page that settles them', () => {
-        const counts = { anomalies: 2, reconciliation: 3, documents: 1 };
+        const counts = { anomalies: 2, reconciliation: 3, documents: 1, rows: 0 };
         expect(PLACES.flatMap(p => p.pages).map(p => [p.href, needsAt(p.href, counts)]).filter(([, n]) => n)).toEqual([['/data', 1], ['/reconciliation', 3], ['/anomalies', 2]]);
     });
 });
