@@ -83,6 +83,6 @@ export function readShowcase(c: ProcessingContext | null): Showcase | null {
 export function forVisitor(c: ProcessingContext): ProcessingContext {
     const report = c.outputs.report;
     if (!report) return c;
-    const limitations = report.limitations.map(x => (x.includes('sessionStorage') ? 'Processed in the browser of the person who downloaded it. Nothing was uploaded or kept.' : x));
+    const limitations = report.limitations.map(x => (x.startsWith('Processed in this browser only') ? 'Processed in the browser of the person who downloaded it. Nothing was uploaded or kept.' : x));
     return { ...c, outputs: { ...c.outputs, report: { ...report, limitations } } };
 }
