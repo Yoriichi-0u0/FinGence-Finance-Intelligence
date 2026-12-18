@@ -1,4 +1,5 @@
 import { RULES, type Candidate, type RuleId } from '../poc-anomalies/detector';
+import { namesCounterparty } from '../poc-anomalies/source';
 import type { ReconciliationResult } from '../reconciliation/reconcile';
 
 /**
@@ -43,7 +44,7 @@ export function resolveAnomalies(candidates: Candidate[], layer: ReconciliationR
     const booked = layer ? bookings(layer) : new Map<string, BookedAs>();
     const reconciledMonths = new Set(layer?.scope.months ?? []);
     const items = candidates.map((c): ResolvedAnomaly => {
-        const r = c.row, what = `${r.direction === 'Credit' ? 'Receipt' : 'Payment'} of ${amount(r.currency, r.signedAmount)} ${r.direction === 'Credit' ? 'from' : 'to'} ${r.counterparty} on ${longDate(r.date)}`;
+        const r = c.row, what = `${r.direction === 'Credit' ? 'Receipt' : 'Payment'} of ${amount(r.currency, r.signedAmount)} ${namesCounterparty(r) ? `${r.direction === 'Credit' ? 'from' : 'to'} ${r.counterparty}` : 'with no payee stated'} on ${longDate(r.date)}`;
         const why = c.findings.map(f => RULES[f.ruleId].title.toLowerCase()).join(', ');
         const contradiction = c.findings.find(f => SELF_CONTRADICTION.includes(f.ruleId));
         const b = booked.get(r.rowId) ?? null;

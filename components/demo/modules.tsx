@@ -7,7 +7,7 @@ import { ArrowRight, ChevronRight, Download, Printer, Search, Send, Sparkles } f
 import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { RULES, type RuleId } from '@/lib/poc-anomalies/detector';
-import { fromCents, toCents } from '@/lib/poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '@/lib/poc-anomalies/source';
 import { cashTotals } from '@/lib/poc-insights/model';
 import { reconciliationStatuses, type ReconciliationStatus } from '@/lib/poc-reconciliation/contracts';
 import { answerQuestion, suggestions, MAX_QUESTION, type QaAnswer } from '@/lib/poc-finance-qa/answer';
@@ -411,7 +411,7 @@ function Ask({ c }: { c: Ready }) {
 /** Suggestions from this processing: its own period wording and its largest money-in counterparty, never a fixed sample name. */
 function aiSuggestions(c: Ready) {
     const span = c.scope.months.length > 1 ? 'over these months' : 'this month';
-    const inflow = new Map<string, bigint>(); for (const r of c.outputs.bankRows) if (r.direction === 'Credit') inflow.set(r.counterparty, (inflow.get(r.counterparty) ?? 0n) + toCents(r.amount));
+    const inflow = new Map<string, bigint>(); for (const r of c.outputs.bankRows) if (r.direction === 'Credit' && namesCounterparty(r)) inflow.set(r.counterparty, (inflow.get(r.counterparty) ?? 0n) + toCents(r.amount));
     const top = [...inflow.entries()].sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0))[0]?.[0];
     return [`Who did we pay the most ${span}?`, ...(top ? [`How much did we receive from ${top}?`] : []), 'Which reconciliation items still need review, and what reason was recorded?', 'How much more money came in than went out?'];
 }
