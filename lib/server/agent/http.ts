@@ -1,38 +1,41 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
-import { agentRequestSchema, modelName, shownAnswer, type AgentEvent, type AgentReply, type AgentRequestBody } from '../../fin/agent-wire';
+import type { z } from 'zod';
+import { agentRequestSchema, modelName, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
-import { claudeDoes, ClaudeStopped, type ClaudeDeps } from '../ai/claude';
+import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, processingGate } from '../workspace/session';
 import { askAgent } from './question';
-import { savedPeriod } from './saved-period';
+import { reviewPeriod } from './review';
+import { savedPeriod, type SavedPeriod } from './saved-period';
 import { agentEnv } from './tools';
 
 /**
- * The assistant's questions, answered by Claude over a saved run. It exists only where the workspace is on and
- * FINGENCE_CLAUDE_TASKS names `assistant`; anywhere else a question is a 404 and the assistant works as before. The caller must be
- * a signed-in member allowed to use AI, and the run must be one they may open. These calls do not go through the shared
- * Groq budget, whose limits would stop a task halfway; one person has one question at a time instead.
+ * Claude's work over a saved run: the assistant's questions, and Fin's own review. Each exists only where the workspace is on
+ * and FINGENCE_CLAUDE_TASKS names it (`assistant`, `review`); anywhere else it is a 404 and FinGence works as before. The caller
+ * must be a signed-in member allowed to use AI, and the run must be one they may open. These calls do not go through the shared
+ * Groq budget, whose limits would stop a task halfway; one person has one question and one review at a time instead.
  */
 export type AgentHttpDeps = HistoryDeps & ClaudeDeps;
 const MAX_BODY_BYTES = 16_000;
 const notFound = () => new Response('Not found', { status: 404 });
-const on = (deps: AgentHttpDeps) => claudeDoes('assistant') && !!deps.store;
+const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => claudeDoes(task) && !!deps.store;
 
 /** Asked on every page, so "no" is an answer and not an error in the browser's console. */
-export const agentStatus = (deps: AgentHttpDeps) => json({ available: on(deps) });
+export const agentStatus = (deps: AgentHttpDeps) => json({ available: on('assistant', deps) });
+export const reviewStatus = (deps: AgentHttpDeps) => json({ available: on('review', deps) });
 
 const WINDOW_MS = 300_000;
 /**
- * One question at a time for each person, across tabs and servers, so a double click cannot pay twice. A server that
+ * One question, and one review, at a time for each person, across tabs and servers, so a double click cannot pay twice. A server that
  * stops halfway never gives its turn back, so turns are counted in five-minute windows: this one and the one before.
  */
-async function takeTurn(member: string): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
+async function takeTurn(kind: 'turn' | 'review', member: string): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
     const budget = budgetStore();
     if (!budget) return 'UNAVAILABLE';
-    const window = Math.floor(Date.now() / WINDOW_MS), key = (w: number) => `fg:agent:turn:${member}:${w}`, ttl = 2 * WINDOW_MS / 1000;
+    const window = Math.floor(Date.now() / WINDOW_MS), key = (w: number) => `fg:agent:${kind}:${member}:${w}`, ttl = 2 * WINDOW_MS / 1000;
     const giveBack = async () => { await budget.store.add(key(window), -1, ttl).catch(() => undefined); };
     try {
         if (await budget.store.add(key(window), 1, ttl) > 1 || await budget.store.add(key(window - 1), 0, ttl) > 0) { await giveBack(); return 'BUSY'; }
@@ -40,15 +43,18 @@ async function takeTurn(member: string): Promise<(() => Promise<void>) | 'BUSY' 
     } catch { return 'UNAVAILABLE'; }
 }
 
-export async function agentAnswer(request: Request, deps: AgentHttpDeps): Promise<Response> {
-    if (!on(deps)) return notFound();
+type Ready = Extract<SavedPeriod, { ok: true }>;
+const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
+/** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
+async function overRun<B extends { run: string; processingId: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: 'turn' | 'review'; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void) => Promise<R> }): Promise<Response> {
+    if (!on(task.name, deps)) return notFound();
     const read = await boundedJson(request, MAX_BODY_BYTES);
     if ('refusal' in read) return read.refusal;
     const gate = await processingGate(request.headers, { ai: true }, deps.store, deps.transport);
     if ('refusal' in gate) return json({ code: gate.refusal.code }, gate.refusal.status);
-    const parsed = agentRequestSchema.safeParse(read.body);
+    const parsed = task.body.safeParse(read.body);
     if (!parsed.success) return json({ code: 'INVALID_REQUEST' }, 400);
-    const body = parsed.data, done = await takeTurn(gate.principal!.memberId);
+    const body = parsed.data, done = await takeTurn(task.turn, gate.principal!.memberId);
     if (done === 'BUSY') return json({ code: 'BUSY' }, 409);
     if (done === 'UNAVAILABLE') return json({ code: 'BUDGET_UNAVAILABLE' }, 503);
     let streaming = false;
@@ -57,9 +63,26 @@ export async function agentAnswer(request: Request, deps: AgentHttpDeps): Promis
         if (!period.ok) return json({ code: period.code, reason: period.reason }, period.status);
         if (period.index.processingId !== body.processingId) return json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, 409);
         streaming = true;
-        const work = (send: (tools: string[]) => void) => runAsCaller(aiCaller(gate.principal), () => reply(period, body, request.headers, deps, send));
-        return new Response(lines(work, done), { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' } });
+        return new Response(lines(send => runAsCaller(aiCaller(gate.principal), () => task.work(period, body, send)), done, task.broken), { headers: STREAM });
     } finally { if (!streaming) await done(); }
+}
+
+export const agentAnswer = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<AgentRequestBody, AgentReply>(request, deps, {
+    name: 'assistant', turn: 'turn', body: agentRequestSchema, broken: { status: 'FALL_BACK', next: 'RULES', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    work: (period, body, send) => reply(period, body, request.headers, deps, send),
+});
+/** Fin looks into a run by itself. Nothing is asked and nothing is stored; the person who opened the run sees what it found. */
+export const reviewRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reviewRequestSchema>, ReviewReply>(request, deps, {
+    name: 'review', turn: 'review', body: reviewRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    work: (period, _, send) => review(period, request.headers, deps, send),
+});
+const since = (started: number) => Math.round((Date.now() - started) / 100) / 10;
+
+async function review(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
+    const started = Date.now(), tools = new Set<string>();
+    const r = await reviewPeriod(agentEnv(period, headers, deps), { client: deps.client, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
+    return { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
 }
 
 async function reply(period: Parameters<typeof agentEnv>[0], body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
@@ -68,20 +91,20 @@ async function reply(period: Parameters<typeof agentEnv>[0], body: AgentRequestB
     const r = await askAgent(agentEnv(period, headers, deps), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, sleep: deps.sleep, onStep });
     if (r.status === 'REFUSED') return { status: 'REFUSED', reply: r.reply, ask: r.ask };
     if (r.status === 'FALL_BACK') return { status: 'FALL_BACK', next: r.next, reason: r.reason, code: r.code };
-    return { status: 'ANSWERED', answer: shownAnswer(r.answer), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...new Set(tools)], seconds: Math.round((Date.now() - started) / 100) / 10 };
+    return { status: 'ANSWERED', answer: shownAnswer(r.answer), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...new Set(tools)], seconds: since(started) };
 }
 
 /** The reply as lines of JSON: each step as it starts, then the checked answer. */
-function lines(work: (send: (tools: string[]) => void) => Promise<AgentReply>, done: () => Promise<void>): ReadableStream<Uint8Array> {
+function lines<R>(work: (send: (tools: string[]) => void) => Promise<R>, done: () => Promise<void>, broken: R): ReadableStream<Uint8Array> {
     const encoder = new TextEncoder();
     let gone = false;
     return new ReadableStream({
         async start(controller) {
-            const send = (event: AgentEvent) => { if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); };
-            let answer: AgentReply;
+            const send = (event: { type: 'step'; tools: string[] } | { type: 'done'; reply: R }) => { if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); };
+            let answer: R;
             // Nobody is reading any more, so the task ends before its next lookup instead of spending on.
             try { answer = await work(tools => { if (gone) throw new ClaudeStopped('LIMIT', 'READER_GONE'); send({ type: 'step', tools }); }); }
-            catch { answer = { status: 'FALL_BACK', next: 'RULES', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' }; }
+            catch { answer = broken; }
             // The turn is given back before the answer is sent, or a quick next question would be told to wait.
             await done();
             send({ type: 'done', reply: answer });

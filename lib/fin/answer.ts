@@ -36,7 +36,13 @@ const replySchema = z.strictObject({
 export const ANSWER_FORMAT: Record<string, unknown> = (() => { const { $schema: _, ...schema } = z.toJSONSchema(replySchema); void _; return schema; })();
 
 /** `topics`: what the task asked about, each needing one part. A question has one, "question"; other tasks name their items. */
-export type AnswerContext = { question: string; catalogue: Catalogue; categories: string[]; topics: string[] };
+export type AnswerContext = {
+    question: string; catalogue: Catalogue; categories: string[]; topics: string[];
+    /** Topics that may be left out, for a task that decides itself how much there is to say. */
+    optional?: string[];
+    /** What this kind of task asks of a part beyond the checks every part passes: what is wrong with it, or null. */
+    partCheck?: (part: CheckedPart, byId: Map<string, Fact>, earlier: CheckedPart[]) => string | null;
+};
 export type CheckedPart = { about: string; sentences: Segment[][]; cited: string[] };
 export type CheckedAnswer = { links: FinPage[]; nextStep: NextStep | null } & ({ kind: 'ANSWER'; parts: CheckedPart[] } | { kind: 'GUIDE' | 'CANNOT'; text: string });
 export type AnswerCheck =
@@ -145,8 +151,10 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         if ((none || asksWhatNeedsYou(ctx.question)) && !verdict.cited.some(id => { const f = byId.get(id)!; return saysWhatNeedsYou(f) && !f.fields.savedPeriod; })) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: what still needs a person comes only from the needs_you tool, so call it and cite its facts` }); continue; }
         // Citing the list is not enough: "nothing is open" must also be what it says.
         if (none && !verdict.cited.some(id => listIsEmpty(byId.get(id)!))) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: it says that nothing is open, but the needs_you list is not empty` }); continue; }
-        passed.push({ about: part.about, sentences: verdict.sentences!, cited: verdict.cited });
+        const checked: CheckedPart = { about: part.about, sentences: verdict.sentences!, cited: verdict.cited }, missing = ctx.partCheck?.(checked, byId, passed);
+        if (missing) { problems.push({ id: 'TASK', text: `${part.about}: ${missing}` }); continue; }
+        passed.push(checked);
     }
-    for (const topic of ctx.topics) if (!seen.has(topic)) problems.push({ id: 'PARTS', text: `there is no part about "${topic}"` });
+    for (const topic of ctx.topics) if (!seen.has(topic) && !ctx.optional?.includes(topic)) problems.push({ id: 'PARTS', text: `there is no part about "${topic}"` });
     return problems.length ? fail(problems[0].id, problems.map(p => p.text).slice(0, 5).join('. '), passed) : { ok: true, answer: { kind: 'ANSWER', parts: passed, links, nextStep } };
 }

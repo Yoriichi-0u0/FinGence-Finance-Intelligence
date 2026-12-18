@@ -4,7 +4,7 @@
  * or an answer that failed its checks ends at FinGence's own rules, so no other model is asked until one says yes.
  */
 import type { ProcessingContext } from '../demo/pipeline';
-import { AGENT_VERSION, type AgentEvent, type AgentReply, type AgentRequestBody } from './agent-wire';
+import { AGENT_VERSION, type AgentReply, type AgentRequestBody } from './agent-wire';
 
 export async function agentAvailable(): Promise<boolean> {
     try { const r = await fetch('/api/ai/agent', { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
@@ -73,7 +73,8 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
     return { go: reply.next === 'GROQ' ? 'OTHER_AI' : 'RULES', note: ENDED[reply.reason], code: reply.code };
 }
 
-async function readReply(body: ReadableStream<Uint8Array>, onStep: (tools: string[]) => void): Promise<AgentReply | null> {
+/** The reply at the end of a stream of steps, or null when it broke before one came. */
+export async function readReply<R = AgentReply>(body: ReadableStream<Uint8Array>, onStep: (tools: string[]) => void): Promise<R | null> {
     const reader = body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>).getReader();
     let rest = '';
     try {
@@ -83,7 +84,7 @@ async function readReply(body: ReadableStream<Uint8Array>, onStep: (tools: strin
             const lines = rest.split('\n');
             rest = lines.pop()!;
             for (const line of lines) {
-                const event = JSON.parse(line) as AgentEvent;
+                const event = JSON.parse(line) as { type: 'step'; tools: string[] } | { type: 'done'; reply: R };
                 if (event.type === 'done') return event.reply;
                 onStep(event.tools);
             }

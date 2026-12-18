@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { SourceRef } from '../grounded-qa/facts';
 import type { Segment } from '../grounded-qa/gates';
-import type { CheckedAnswer, NextStep } from './answer';
+import type { CheckedAnswer, CheckedPart, NextStep } from './answer';
 import { finRequestSchema, hidesFigures, VERIFIED_PREFIX, type FinPage } from './contracts';
 
 export const AGENT_VERSION = 'fingence-agent-v1';
@@ -29,6 +29,19 @@ export type AgentReply =
     | { status: 'FALL_BACK'; next: 'GROQ' | 'RULES'; reason: 'UNAVAILABLE' | 'REFUSED' | 'TOO_LONG' | 'LIMIT' | 'CHECK_FAILED'; code: string };
 /** One line of the reply's stream, as JSON. */
 export type AgentEvent = { type: 'step'; tools: string[] } | { type: 'done'; reply: AgentReply };
+
+// ---- Fin's own review of a run, which nobody asked a question for ----
+export const REVIEW_VERSION = 'fingence-review-v1';
+export const reviewRequestSchema = z.strictObject({ version: z.literal(REVIEW_VERSION), run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/) });
+export type ReviewRequestBody = z.infer<typeof reviewRequestSchema>;
+export type ReviewFinding = { sentences: ShownSegment[][] };
+export type ReviewReply =
+    /** Most important first, one to three. `partial`: another finding did not pass its check and was left out. `lookups`: how many it made. */
+    | { status: 'REVIEWED'; findings: ReviewFinding[]; nextStep: NextStep | null; partial: boolean; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
+    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+export type ReviewEvent = { type: 'step'; tools: string[] } | { type: 'done'; reply: ReviewReply };
+/** Labels and sources name records by ID, which only the technical pages show, so a finding leaves the server without them. */
+export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: part.sentences.map(s => s.map(x => 'text' in x ? x : { ...x, label: '', sources: [], sourceCount: 0 })) });
 
 const shown = (s: Segment): ShownSegment => 'text' in s ? s : { ...s, sources: s.sources.slice(0, 4), sourceCount: s.sources.length };
 export function shownAnswer(a: CheckedAnswer): ShownAnswer {
