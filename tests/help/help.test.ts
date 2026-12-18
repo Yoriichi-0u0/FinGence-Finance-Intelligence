@@ -7,12 +7,13 @@ import { AI_SHARING, MEANINGS, STORED } from '../../lib/help/content';
 import { buildEvidence } from '../../lib/interpretation/evidence';
 import { HISTORY, menuPages, PLACES } from '../../lib/places';
 import { KNOWN_LIMITATIONS } from '../../lib/uat/tasks';
+import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/help', useRouter: () => ({ push: () => undefined }) }));
 const { WorkspaceContext } = await import('../../components/workspace/context');
 const { HelpPage } = await import('../../components/help/help');
-const { GettingStartedCard, storageKey } = await import('../../components/help/getting-started');
+const { GettingStartedCard, stepsDone, storageKey } = await import('../../components/help/getting-started');
 const { CONFIDENCE_DEFINITION } = await import('../../components/demo/confidence');
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { default: DemoDataWorkspace } = await import('../../components/demo/data-workspace');
@@ -36,6 +37,11 @@ describe('the help page (#107)', () => {
         for (const p of [...PLACES.flatMap(x => x.pages)]) { expect(page, p.href).toContain(`href="${p.href}"`); expect(said).toContain(p.label); }
         // Without sign-in no run is saved, so there is no History to point to.
         expect(html(null, createElement(HelpPage))).not.toContain(`href="${HISTORY.href}"`);
+    });
+    it('is right before the session check answers: whether people sign in is known from the server', () => {
+        const value = { enabled: true, loading: true, session: null, viewRole: null, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        const early = renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(HelpPage)));
+        expect(early).toContain(`href="${HISTORY.href}"`); expect(text(early)).not.toContain('Nobody signs in to this copy');
     });
     it('explains confidence in the card\'s own words and bands', () => {
         expect(said).toContain(CONFIDENCE_DEFINITION);
@@ -148,6 +154,15 @@ describe('the Getting started card', () => {
         expect(text(card()).match(/\(done\)/g)).toBeNull();
         expect(text(card({ sampleDone: true })).match(/\(done\)/g)).toHaveLength(1);
         expect(text(card({ sampleDone: true, ownDone: true })).match(/\(done\)/g)).toHaveLength(2);
+    });
+    it('ticks a step only for a run that finished, not one that was set aside', async () => {
+        const doc = (name: string, provenance: DocumentInput['provenance']): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(`public/demo/${name}`)), provenance });
+        const bank = 'demo-bank-statement-2026-03.csv', ledger = 'demo-general-ledger-2026-03.csv';
+        const run = (...d: DocumentInput[]) => processDocuments(d).then(stepsDone);
+        expect(stepsDone(null)).toEqual({ sample: false, own: false });
+        expect(await run(doc(bank, 'PUBLIC_SYNTHETIC_SAMPLE'))).toEqual({ sample: false, own: false });
+        expect(await run(doc(bank, 'PUBLIC_SYNTHETIC_SAMPLE'), doc(ledger, 'PUBLIC_SYNTHETIC_SAMPLE'))).toEqual({ sample: true, own: false });
+        expect(await run(doc(bank, 'USER_SUPPLIED'), doc(ledger, 'USER_SUPPLIED'))).toEqual({ sample: false, own: true });
     });
     it('is remembered for each person in this browser, without keeping their email there', () => {
         const a = storageKey('pat.lee@saic-test.invalid'), b = storageKey('kim@saic-test.invalid');
