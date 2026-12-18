@@ -127,6 +127,14 @@ describe('the page itself', () => {
         expect(said).toMatch(/The PDF’s outlook is a simpler six-month average, so its figure for next month differs a little from the plan above/);
         expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*Download the sample report/);
     });
+    it('promises only the files a run can use, and a History that has its limit', async () => {
+        // One of each kind finishes; a second statement is ambiguous, so the run is set aside.
+        expect((await processDocuments([...SAMPLE_FILES.map(read), { ...read(SAMPLE_FILES[0]), name: 'another-statement.csv' }])).status).toBe('QUARANTINED');
+        const said = text(page(true));
+        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one of each/i);
+        expect(readFileSync('supabase/sql/workspace-v6-saved-runs.sql', 'utf8')).toMatch(/files_kept/);
+        expect(said).toMatch(/When storage is full, a run is kept without its documents and can’t be opened again/);
+    });
     it('takes no document and no personal detail, and keeps its promise to save nothing', () => {
         expect(page(true)).not.toMatch(/<input|<form|<textarea/);
         for (const f of ['components/showcase/welcome.tsx', 'components/showcase/journey.tsx', 'lib/showcase/index.ts', 'app/welcome/page.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/localStorage|sessionStorage|document\.cookie|\/api\/|withAiCall/);

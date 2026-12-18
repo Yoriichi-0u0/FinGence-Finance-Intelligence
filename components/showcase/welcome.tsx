@@ -24,7 +24,7 @@ async function checkSample(): Promise<Run> {
 
 type Run = { context: ProcessingContext; shown: Showcase };
 const WITH_ACCOUNT = [
-    ['History', 'Every run is saved with its documents, and opens again with the same figures.'],
+    ['History', 'Runs are saved with their documents and open again with the same figures. When storage is full, a run is kept without its documents and can’t be opened again.'],
     ['AI report', 'A longer report in plain words. AI writes the sentences, and code fills in and checks every figure.'],
     ['Roles', 'Finance users process documents. Admins invite people, pause processing and see how each run went.'],
     ['Your data', 'A plain notice says what is kept, where, for how long, who can see it and what AI is sent.'],

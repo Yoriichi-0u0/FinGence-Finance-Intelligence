@@ -31,7 +31,7 @@ const Pairs = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl>{rows.map
 export function Journey({ sample, context, meet }: { sample: Showcase | null; context: ProcessingContext | null; meet: () => void }) {
     const s = sample;
     return <ol className="mt-12 lg:mt-16">
-        <Stop n={1} title="Choose your documents" says="A bank statement and a cash ledger are enough. Use CSV, Excel, PDF, a scan or a photo, up to six files. You don’t label them: FinGence works out which is which.">
+        <Stop n={1} title="Choose your documents" says="A bank statement and a cash ledger are enough. Add your bank history if you have it, one of each. Use CSV, Excel, PDF, a scan or a photo. You don’t label them: FinGence works out which is which.">
             {s ? <ul aria-label="The sample’s files">{s.files.map(f => <li key={f.name} className={`flex flex-wrap items-baseline justify-between gap-x-6 ${line}`}><span className="min-w-0 break-all text-[15px]">{f.name}</span><span className="font-semibold">{f.as}</span></li>)}</ul> : null}
         </Stop>
         <Stop n={2} title="Every record is read and checked" says="Fixed rules read the layouts FinGence knows. For one it doesn’t, AI suggests what each column is, and code tests that on every row. You can see each reading beside its document, and how far to trust the result.">
