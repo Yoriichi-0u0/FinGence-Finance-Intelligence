@@ -6,7 +6,7 @@ import { checkAnswer } from '../../lib/fin/answer';
 import { periodCategories } from '../../lib/fin/question-filter';
 import { runFinTool } from '../../lib/fin/tools';
 import { formatValue, type Fact } from '../../lib/grounded-qa/facts';
-import { verifyAnswer } from '../../lib/grounded-qa/gates';
+import { verifyAnswer, opensOrdinarily } from '../../lib/grounded-qa/gates';
 import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/grounded-qa/tools';
 
 /** Faults found by reading all 44 live answers of 17 December 2026, each pinned with the words Claude really wrote. */
@@ -73,6 +73,18 @@ describe('the reason a record needs a person', () => {
         expect(check(year, q, all, 'It needs a person because prices went up, for {F2.amount}.', 'F2')).toMatch(/^CHECK_CONCLUSIONS/);
         for (const text of ['It needs a person. Being listed is a reason to look at {F2.amount}.', 'It was paid on {F2.date}. Correcting entries are prepared but not posted.', 'It needs a person. It\'s {F2.amount}, paid on {F2.date}.']) expect(check(year, q, all, text, 'F2'), text).toBeNull();
         for (const text of ['It needs a person. Acme Holdings was paid {F2.amount}.', 'It needs a person, and Acme was paid {F2.amount}.']) expect(check(year, q, all, text, 'F2'), text).toMatch(/^CHECK_ENTITIES/);
+    });
+    it('no sentence may open with a name the records do not have, first or later (#193 review)', () => {
+        const all = facts(year, 'needs_you', {});
+        for (const text of ['Acme paid us {F2.amount}.', 'It needs a person. Acme paid us {F2.amount}.', 'It needs a person! Acme, on {F2.date}, paid {F2.amount}.', 'It needs a person (see {F2.recordId}.) Acme paid {F2.amount}.', "Acme's payment was {F2.amount}.", 'Total Energies paid {F2.amount}.', 'It needs a person.\nAcme paid {F2.amount}.'])
+            expect(check(year, q, all, text, 'F2'), text).toMatch(/^CHECK_ENTITIES/);
+        // A name the question itself uses may be answered about.
+        expect(check(year, 'What is open with Acme?', all, 'Acme is not in these records, but {F2.amount} needs a person.', 'F2') ?? '').not.toMatch(/^CHECK_ENTITIES/);
+    });
+    it('every word that opened a sentence in the recorded live answers still may', () => {
+        const opened = ['A', 'Across', 'All', 'Being', 'Confidence', 'Correcting', 'December', 'Everything', 'FinGence', 'Financing', 'For', 'From', 'I', 'If', 'In', 'Initial', 'Investing', 'It', "It's", 'Its', 'Look', 'Money', 'Most', 'Net', 'Next', 'No', 'None', 'Not', 'Nothing', 'Only', 'Operating', 'Outside', 'Over', 'Second', 'Separately', 'Smaller', 'Stated', 'That', 'The', 'There', 'These', 'They', 'This', 'Those', 'What', 'Yes', 'You', 'Your'];
+        expect(opened.filter(w => !opensOrdinarily(w))).toEqual([]);
+        expect(['Acme', 'Grab', 'Shell', 'Tiong', "Acme's"].filter(opensOrdinarily)).toEqual([]);
     });
     it('may name a page of FinGence, which is no company', () => {
         const all = facts(year, 'needs_you', {});

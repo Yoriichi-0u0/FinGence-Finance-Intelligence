@@ -78,6 +78,19 @@ const MONTH_NAMES = [['january', 'januari'], ['february', 'februari'], ['march',
 const CONCLUSIONS = /\b(profit\w*|loss[- ]making|revenues?|income|earnings|margins?|ebitda|expenses?|tax(es|ation)?|vat|gst|sst|solven\w*|insolven\w*|bankrupt\w*|liquidity|healthy|unhealthy|fraud\w*|embezzl\w*|launder\w*|theft|stole|steal\w*|illegal|crim(e|es|inal)|guilty|errors?|mistakes?|intentional\w*|deliberate\w*|because|caused|causes?|due to|likely|probably|perhaps|presumably|possibly|should|recommend\w*|advi[cs]e\w*|must|ought|invest\w*)\b/i;
 const VOCABULARY = new Set(['MYR', 'RM', 'I', 'AI', 'The', 'This', 'These', 'There', 'It', 'In', 'Of', 'On', 'At', 'For', 'From', 'To', 'And', 'With', 'Bank', 'Ledger', 'Money', 'Net', 'Total', 'No', 'None', 'Your', 'All', 'Each', 'A', 'An', 'By', 'As', 'Over']);
 
+/**
+ * Ordinary words that may open a sentence. A capital there is only grammar for these; any other opening word may be a name,
+ * so it must come from the question or the facts ("Acme paid us ..."). A word missing here costs one correction, never a
+ * wrong answer, so add plain words only and never one that could be a business.
+ */
+const OPENERS = new Set(('fingence a about above according across actually additionally after again against all almost already also although altogether always among amounts an and any anything apart are around as aside at balance bank based because before being below beside besides beyond books both briefly but by can cash checking checks compared comparing confidence confirmed consider correcting counting currently deposits despite differences do does during each earlier either else even every everything exactly except excluding fees fewer figures finally financing first for forecasts from further given going half he her here how however i if in including incoming individually initial instead investing is it its just keep largest last later ledger less let like listed look looking matched matching missing money month monthly months more moreover most mostly movements much my net neither next no none nor not note nothing now of on once one only open opening operating or other others otherwise our outgoing outside over overall payments payouts per please processing receipts records refunds regular remaining right same second see seen separately settled she similarly since small smaller so some something sorry spending stated still such taken taking that the their them then there these they things this those though through throughout thus to today together total totals transactions try two under unfortunately unlike unmatched until unusual up using was we well were what whatever when where whether which while who why with withdrawals within without yes yet you your '
+    + 'ask avoid build choose collect cut decide ensure focus follow grow improve increase invest lower move pay plan prepare raise record reduce review save send spend start stop talk tell '
+    + 'january february march april may june july august september october november december').split(' '));
+/** Whether a word may open a sentence without being read as a name. */
+export const opensOrdinarily = (word: string) => OPENERS.has(word.toLowerCase().replace(/'(?:s|re|ve|d|ll|m|t)$/, ''));
+/** A text's opening words, one per sentence: at its start, and after a full stop, question or exclamation mark. */
+const OPENING = /(^|[.!?]["')\]]*\s+)(["'(\[]*)([A-Z][A-Za-z']*)/g;
+
 function fieldOf(f: Fact, field: string | null | undefined) { return f.fields[field ?? f.primary]; }
 function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['derived']>[number], facts: Map<string, Fact>): DerivedFact | string {
     const a = fieldOf(facts.get(d.a)!, d.aField), b = fieldOf(facts.get(d.b)!, d.bField);
@@ -97,8 +110,8 @@ function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['
 
 /**
  * Three options, all left out by the Groq path. `headings` takes out words the conclusions check may skip, given a sentence
- * as written and the facts it cites. `manySentences` reads each sentence inside one text the same way: its opening word may be any word, as the
- * first one's always could, unless a second capital follows it and makes it a name. `ownNames` are FinGence's page names.
+ * as written and the facts it cites. `manySentences` reads every sentence inside one text, the first too: its opening word is an ordinary word
+ * or a name to check like any other. `ownNames` are FinGence's page names.
  */
 export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string; manySentences?: boolean; ownNames?: string[] }): AnswerVerdict {
     const checks: GateCheck[] = [], result = (decision: AnswerVerdict['decision'], extra: Partial<AnswerVerdict> = {}): AnswerVerdict => ({ decision, checks, sentences: null, cited: [], derived: [], missing: null, ...extra });
@@ -183,7 +196,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const entityProblems: string[] = [];
     for (const [i, t] of free.entries()) {
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);
-        const words = (ctx.manySentences ? t.trim().replace(/(?<=[.!?]\s+)[A-Z][a-z']*(?=\s+[^A-Z\s]|[,;:]|\s*$)/g, w => w.toLowerCase()) : t.trim()).split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
+        const words = (ctx.manySentences ? t.trim().replace(OPENING, (m, before, quote, w) => opensOrdinarily(w) ? before + quote + w.toLowerCase() : m).split(/\s+/) : t.trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
         for (const w of words) if (!VOCABULARY.has(w) && !corpus.includes(w.toLowerCase())) entityProblems.push(`sentence ${i + 1}: unrecognised name "${w}"`);
     }
     if (!gate('entities', 'Every named counterparty or entity comes from a cited fact', entityProblems)) return result('WITHHELD');
