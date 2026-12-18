@@ -57,6 +57,8 @@ describe('a statement with no payee on some rows (#191)', () => {
         const findings = detectAnomalies(c.outputs.bankRows).filter(a => ids.has(a.row.rowId)).flatMap(a => a.findings);
         expect(findings.filter(f => partyRules.includes(f.ruleId))).toEqual([]);
         expect(findings.filter(f => f.rationale.includes(COUNTERPARTY_NOT_STATED))).toEqual([]);
+        // Monthly payroll is far above the business's typical payment; without a payee it has no peers to compare with.
+        expect(findings.filter(f => f.ruleId === 'AMOUNT_OUTLIER')).toEqual([]);
     });
     it('gives earlier history rows without a payee no category borrowed from other unnamed rows', () => {
         const k = c.outputs.classification!;
@@ -69,12 +71,11 @@ describe('the anomaly rules with no payee', () => {
         rowId: `R${i}`, sourceTransactionId: null, businessId: 'B1', businessName: 'B', currency: 'MYR', date: `2025-01-${String(i % 28 + 1).padStart(2, '0')}`, period: '2025-01',
         description: 'PAYMENT', direction, amount, signedAmount: direction === 'Credit' ? amount : `-${amount}`, counterparty, reference: `REF${String(i).padStart(6, '0')}`,
     });
-    it('compares an unnamed amount with the business, not with other unnamed rows', () => {
-        // Ten small unnamed debits and one large one: as one "party" the large one would be an outlier against the small ones.
-        const rows = [...Array.from({ length: 10 }, (_, i) => row(i, COUNTERPARTY_NOT_STATED, 'Debit', '10.00')), row(10, COUNTERPARTY_NOT_STATED, 'Debit', '5000.00'), row(11, COUNTERPARTY_NOT_STATED, 'Credit', '7.00')];
-        const findings = detectAnomalies(rows).flatMap(a => a.findings);
-        expect(findings.map(f => f.ruleId)).not.toContain('UNUSUAL_DIRECTION_FOR_COUNTERPARTY');
-        expect(findings.map(f => f.ruleId)).not.toContain('DESCRIPTION_COUNTERPARTY_MISMATCH');
-        expect(findings.filter(f => f.rationale.includes(COUNTERPARTY_NOT_STATED))).toEqual([]);
+    it('takes no payee or amount finding for a row without a payee, but still compares named rows', () => {
+        // Ten small named debits, one large unnamed one (like payroll) and one large named one.
+        const rows = [...Array.from({ length: 10 }, (_, i) => row(i, 'Payment', 'Debit', `1${i}.00`)), row(10, COUNTERPARTY_NOT_STATED, 'Debit', '5000.00'), row(11, 'Payment', 'Debit', '5000.00'), row(12, COUNTERPARTY_NOT_STATED, 'Credit', '7.00')];
+        const found = detectAnomalies(rows).flatMap(a => a.findings.map(f => [a.row.rowId, f.ruleId]));
+        expect(found).toContainEqual(['R11', 'AMOUNT_OUTLIER']);
+        expect(found.filter(([id]) => id === 'R10' || id === 'R12')).toEqual([]);
     });
 });
