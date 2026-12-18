@@ -10,6 +10,7 @@ import { interpretationsOf } from '../../lib/document-ingestion/ingest';
 import { REVIEW_VERSION, type ReviewEvent, type ReviewReply } from '../../lib/fin/agent-wire';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { agentAnswer, reviewRun, reviewStatus } from '../../lib/server/agent/http';
+import { findingCheck } from '../../lib/server/agent/review';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
 import * as h from '../../lib/server/workspace/handlers';
@@ -112,6 +113,17 @@ describe('what a review must hold', () => {
         expect(JSON.stringify(reply)).not.toMatch(/BANK-|GL-/);
         expect(words(reply)).toEqual(['1 record needs you: MYR 4,200.00 to Jalan Demo Properties on 14 March 2026.']);
         expect(correction(script, 2)).toMatch(/finding 1.*record's ID/);
+    });
+    it('nor by an ID it typed itself, even one without digits', () => {
+        const facts = new Map([['F1', { id: 'F1', query: 0, label: 'Needs a person #1', primary: 'needsYouBecause', fields: { needsYouBecause: { kind: 'TEXT' as const, text: 'it looks unusual' } }, sources: [{ kind: 'BANK_ROW' as const, id: 'RENT-MARCH' }] }]]);
+        const part = (text: string) => ({ about: 'finding 1', sentences: [[{ text }]], cited: ['F1'] });
+        expect(findingCheck!(part('Look at RENT-MARCH first.'), facts, [])).toMatch(/record's ID/);
+        expect(findingCheck!(part('Look at the rent first.'), facts, [])).toBeNull();
+    });
+    it('a sentence without a citation never reaches these checks: every one must cite a fact', async () => {
+        const script = scriptedClaude([look('needs_you'), say(NOTHING, ['finding 2', 'The rest looks settled.', []]), say(NOTHING)]);
+        expect((await replyOf(await review(script))).status).toBe('REVIEWED');
+        expect(correction(script, 2)).toMatch(/finding 2: Answer matches the strict grounded-answer schema/);
     });
     it('holds at most three findings, and each says something new', async () => {
         const four = scriptedClaude([look('needs_you', 'cash_summary'), say(NOTHING, CASH, ['finding 4', 'Net cash movement was {F2.net}.', ['F2']]), say(NOTHING)]);

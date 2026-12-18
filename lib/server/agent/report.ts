@@ -45,7 +45,7 @@ const SUBJECT: Record<AiReportSectionId, { is: (f: Fact) => boolean; from: strin
     outlook: { is: about('FORECAST', /^(Cash plan|Planned month|Next-month cash baseline)/), from: 'cash_plan' },
 };
 const sectionCheck: AnswerContext['partCheck'] = (part, byId) => {
-    const named = namesARecord(part), cited = part.cited.map(id => byId.get(id)!), subject = SUBJECT[part.about as AiReportSectionId];
+    const named = namesARecord(part, byId), cited = part.cited.map(id => byId.get(id)!), subject = SUBJECT[part.about as AiReportSectionId];
     if (named) return named;
     if (!cited.some(f => !f.fields.savedPeriod && subject.is(f))) return `it must rest on facts from ${subject.from}`;
     return null;

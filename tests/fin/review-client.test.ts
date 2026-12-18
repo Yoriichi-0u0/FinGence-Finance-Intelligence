@@ -38,6 +38,12 @@ describe('Fin\'s own review in the browser', () => {
         await client.startReview('def', null, now); await load();
         expect([client.reviewOf('def').status, client.wasStarted('def')]).toEqual(['IDLE', true]);
     });
+    it('a run reviewed long ago in this tab is not started, and paid for, again', async () => {
+        for (let n = 0; n < 8; n++) { runs = [{ id: RUN, processingId: `run${n}`, filesKept: true }]; await client.startReview(`run${n}`, null, now); }
+        await load();
+        expect(client.reviewOf('run0').status).toBe('IDLE');
+        expect(client.wasStarted('run0')).toBe(true);
+    });
     it('waits for a run that is still being saved, then says so when it never is', async () => {
         vi.useFakeTimers({ now: 0 }); runs = [];
         await client.startReview('abc', null, async ms => { vi.setSystemTime(Date.now() + ms); runs = [{ id: RUN, processingId: 'abc', filesKept: true }]; });

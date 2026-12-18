@@ -2,6 +2,7 @@ import 'server-only';
 import type { AnswerContext, CheckedPart, NextStep } from '../../fin/answer';
 import { periodCategories } from '../../fin/question-filter';
 import { saysWhatNeedsYou } from '../../fin/tools';
+import type { Fact } from '../../grounded-qa/facts';
 import { catalogue } from '../../grounded-qa/tools';
 import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
@@ -33,15 +34,15 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 - Name each month with a period field, never "the earlier period".
 - Report only what you looked up. If nothing else matters, one finding is the right answer.`;
 
-/** Record IDs are for Admins (the technical pages show them), and everyone reads what Fin writes by itself. */
-export function namesARecord(part: CheckedPart): string | null {
-    const named = part.sentences.flat().find(s => 'value' in s && s.sources.some(x => s.value.includes(x.id)));
-    return named ? `"${(named as { value: string }).value.slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
+/** Record IDs are for Admins (the technical pages show them), and everyone reads what Fin writes by itself: no ID, filled in or typed. */
+export function namesARecord(part: CheckedPart, byId: Map<string, Fact>): string | null {
+    const ids = part.cited.flatMap(id => byId.get(id)?.sources ?? []).map(x => x.id).filter(id => id.length > 3), said = part.sentences.flat().map(s => 'text' in s ? s.text : s.value), named = said.find(t => ids.some(id => t.includes(id)));
+    return named ? `"${named.trim().slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
 }
 
 /** What a finding must hold beyond the checks every answer passes. */
-const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
-    const named = namesARecord(part);
+export const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
+    const named = namesARecord(part, byId);
     if (named) return named;
     if (part.about === FINDINGS[0]) return part.cited.some(id => { const f = byId.get(id); return !!f && saysWhatNeedsYou(f) && !f.fields.savedPeriod; }) ? null : 'it must rest on the needs_you list, so call that tool and cite its facts';
     const same = earlier.find(e => part.cited.every(id => e.cited.includes(id)));
