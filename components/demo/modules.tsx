@@ -7,7 +7,8 @@ import { ArrowRight, ChevronRight, Download, Printer, Search, Send, Sparkles } f
 import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { RULES, type RuleId } from '@/lib/poc-anomalies/detector';
-import { fromCents, namesCounterparty, toCents } from '@/lib/poc-anomalies/source';
+import { NO_PAYEE, rankPayees } from '@/lib/payees';
+import { fromCents, toCents } from '@/lib/poc-anomalies/source';
 import { cashTotals } from '@/lib/poc-insights/model';
 import { reconciliationStatuses, type ReconciliationStatus } from '@/lib/poc-reconciliation/contracts';
 import { answerQuestion, suggestions, MAX_QUESTION, type QaAnswer } from '@/lib/poc-finance-qa/answer';
@@ -141,9 +142,9 @@ function Reconciliation({ c }: { c: Ready }) {
 function Analytics({ c }: { c: Ready }) {
     const s = c.scope, o = c.outputs, days = useMemo(() => dailyCumulative(o.bankRows), [o.bankRows]);
     const months = monthlyTotals(c), multi = s.months.length > 1;
-    const parties = useMemo(() => { const map = new Map<string, { in: bigint; out: bigint; n: number }>(); for (const r of o.bankRows) { const e = map.get(r.counterparty) ?? { in: 0n, out: 0n, n: 0 }; const v = toCents(r.signedAmount); if (v >= 0n) e.in += v; else e.out += v; e.n++; map.set(r.counterparty, e); } return [...map.entries()].sort((a, b) => Number((b[1].in - b[1].out) - (a[1].in - a[1].out))).slice(0, 8); }, [o.bankRows]);
+    const parties = useMemo(() => { const r = rankPayees(o.bankRows, 'ANY'); return [...r.payees.slice(0, 8), ...(r.unnamed ? [{ name: null, ...r.unnamed }] : [])]; }, [o.bankRows]);
     const k = o.classification, classified = !!k && k.booksHaveCategories && k.checks.every(x => x.passed);
-    const counterparties = <div className="mt-5"><Panel title="Largest counterparties" eyebrow={multi ? 'Statement period' : 'Statement month'}><Table caption="Counterparties" numeric={[1, 2, 3]} columns={['Counterparty', 'Records', 'Cash in', 'Cash out']} rows={parties.map(([name, e]) => { const total = Number(e.in - e.out) || 1; return [<span key="n" className="grid gap-1.5"><span>{name}{classified ? <span className="ml-2 text-xs text-[var(--muted)]">{categoryOf(k!, name)}</span> : null}</span><span aria-hidden="true" className="flex h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><span className="bg-[var(--chart-in)]" style={{ width: `${(Number(e.in) / total) * 100}%` }} /><span className="bg-[var(--chart-out)]" style={{ width: `${(Number(-e.out) / total) * 100}%` }} /></span></span>, e.n, <span key="i" className="whitespace-nowrap tabular-nums">{money(s.currency, fromCents(e.in))}</span>, <span key="o" className="whitespace-nowrap tabular-nums">{outflow(s.currency, fromCents(e.out))}</span>]; })} /></Panel></div>;
+    const counterparties = <div className="mt-5"><Panel title="Largest counterparties" eyebrow={multi ? 'Statement period' : 'Statement month'}><Table caption="Counterparties" numeric={[1, 2, 3]} columns={['Counterparty', 'Records', 'Cash in', 'Cash out']} rows={parties.map(({ name, rows, moneyIn, moneyOut, volume }) => { const total = Number(volume) || 1; return [<span key="n" className="grid gap-1.5"><span>{name ?? NO_PAYEE}{classified && name ? <span className="ml-2 text-xs text-[var(--muted)]">{categoryOf(k!, name)}</span> : null}</span><span aria-hidden="true" className="flex h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><span className="bg-[var(--chart-in)]" style={{ width: `${(Number(moneyIn) / total) * 100}%` }} /><span className="bg-[var(--chart-out)]" style={{ width: `${(Number(moneyOut) / total) * 100}%` }} /></span></span>, rows.length, <span key="i" className="whitespace-nowrap tabular-nums">{money(s.currency, fromCents(moneyIn))}</span>, <span key="o" className="whitespace-nowrap tabular-nums">{outflow(s.currency, fromCents(-moneyOut))}</span>]; })} /></Panel></div>;
     if (classified) return <><ClassifiedAnalytics c={c} k={k!} />{counterparties}</>;
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Analytics" description="Where cash came from and went, from the checked bank records." />
@@ -411,8 +412,7 @@ function Ask({ c }: { c: Ready }) {
 /** Suggestions from this processing: its own period wording and its largest money-in counterparty, never a fixed sample name. */
 function aiSuggestions(c: Ready) {
     const span = c.scope.months.length > 1 ? 'over these months' : 'this month';
-    const inflow = new Map<string, bigint>(); for (const r of c.outputs.bankRows) if (r.direction === 'Credit' && namesCounterparty(r)) inflow.set(r.counterparty, (inflow.get(r.counterparty) ?? 0n) + toCents(r.amount));
-    const top = [...inflow.entries()].sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0))[0]?.[0];
+    const top = rankPayees(c.outputs.bankRows, 'IN').payees[0]?.name;
     return [`Who did we pay the most ${span}?`, ...(top ? [`How much did we receive from ${top}?`] : []), 'Which reconciliation items still need review, and what reason was recorded?', 'How much more money came in than went out?'];
 }
 
