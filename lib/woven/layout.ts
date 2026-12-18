@@ -9,7 +9,8 @@ import { centsOf, dateOf, KIND, type Half, type Stitch, type Woven } from './sti
 
 /** A drawn half: -1 is the bank's, above the row's middle, and 1 the books', below it. */
 export type HalfMark = { side: -1 | 1; x: number; look: Exclude<Half, 'none'> };
-export type Mark = { stitch: Stitch; x: number; y: number; half: number; wide: number; halves: HalfMark[] };
+/** `halves` is what the cloth draws; `held` is every record the two sides really hold, whatever was concluded about it. */
+export type Mark = { stitch: Stitch; x: number; y: number; half: number; wide: number; halves: HalfMark[]; held: HalfMark[] };
 /** Threads of one colour and strength, as one SVG path. */
 export type Strand = { thread: number; look: 'strong' | 'soft' | 'draft' | 'faint'; d: string };
 export type Layout = {
@@ -30,6 +31,27 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 /** A repeatable source of small irregularities, so the threads look woven and never change between two drawings. */
 function grain(seed: number) {
     return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** The threads of these marks, on both sides or on one. Pure, and the same every time. */
+export function strandsOf(marks: Mark[], only?: HalfMark['side']): Strand[] {
+    const paths = new Map<string, string[]>();
+    const draw = (thread: number, look: Strand['look'], d: string) => { const key = `${thread}:${look}`; if (!paths.has(key)) paths.set(key, []); paths.get(key)!.push(d); };
+    // Large stitches first, so a small one that shares its place stays visible on top.
+    [...marks].sort((a, b) => b.half - a.half || a.stitch.id.localeCompare(b.stitch.id)).forEach((m, n) => {
+        const { stitch: s, half, wide } = m, random = grain(n * 7919 + 11);
+        for (const { side, x: cx, look } of m.halves) {
+            let line = 0;
+            for (let o = PITCH / 2; o < half; o += PITCH, line++) {
+                const w1 = wide * (1 - o / half) + 0.8 + (look === 'whole' ? random() * 1.5 : 0), yy = r1((Math.floor((m.y + side * o) / PITCH) + 0.5) * PITCH);
+                if (look === 'draft' && line % 2) continue;
+                const thick = look === 'whole' ? (random() < 0.5 ? 'strong' : 'soft') : look;
+                // Left out only here, after the chances are drawn, so one side alone has the same threads as in the whole cloth.
+                if (!only || side === only) draw(s.thread, thick, `M${r1(cx - w1)} ${yy}H${r1(cx + w1)}`);
+            }
+        }
+    });
+    return [...paths].map(([key, d]) => ({ thread: Number(key.split(':')[0]), look: key.split(':')[1] as Strand['look'], d: d.join('') }));
 }
 
 export function layOut(w: Woven, width: number): Layout {
@@ -81,25 +103,11 @@ export function layOut(w: Woven, width: number): Layout {
         else for (const b of s.books) out.push({ side: 1, x: x(b.date), look: s.kind === 'apart' || (s.kind === 'loose' && s.bank) ? 'faint' : 'whole' });
         return out;
     };
-    const marks = w.stitches.map((s): Mark => ({ stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half: halfOf(s), wide: wideOf(s), halves: halvesOf(s) }));
-    const paths = new Map<string, string[]>();
-    const draw = (thread: number, look: Strand['look'], d: string) => { const key = `${thread}:${look}`; if (!paths.has(key)) paths.set(key, []); paths.get(key)!.push(d); };
-    // Large stitches first, so a small one that shares its place stays visible on top.
-    [...marks].sort((a, b) => b.half - a.half || a.stitch.id.localeCompare(b.stitch.id)).forEach((m, n) => {
-        const { stitch: s, half, wide } = m, random = grain(n * 7919 + 11);
-        for (const { side, x: cx, look } of m.halves) {
-            let line = 0;
-            for (let o = PITCH / 2; o < half; o += PITCH, line++) {
-                const w1 = wide * (1 - o / half) + 0.8 + (look === 'whole' ? random() * 1.5 : 0), yy = r1((Math.floor((m.y + side * o) / PITCH) + 0.5) * PITCH);
-                if (look === 'draft' && line % 2) continue;
-                draw(s.thread, look === 'whole' ? (random() < 0.5 ? 'strong' : 'soft') : look, `M${r1(cx - w1)} ${yy}H${r1(cx + w1)}`);
-            }
-        }
-    });
+    const marks = w.stitches.map((s): Mark => ({ stitch: s, x: x(dateOf(s)), y: row.get(s.payee)!, half: halfOf(s), wide: wideOf(s), halves: halvesOf(s), held: [...(s.bank ? [{ side: -1 as const, x: x(s.bank.date), look: 'whole' as const }] : []), ...s.books.map(b => ({ side: 1 as const, x: x(b.date), look: 'whole' as const }))] }));
     const loose = grain(5);
     let warp = '';
     for (let yy = PITCH / 2; yy < height; yy += PITCH) warp += `M${r1(loose() * EDGE * 0.9)} ${r1(yy)}H${r1(width - loose() * EDGE * 0.9)}`;
-    return { width, height, pitch: PITCH, marks, strands: [...paths].map(([key, d]) => ({ thread: Number(key.split(':')[0]), look: key.split(':')[1] as Strand['look'], d: d.join('') })), warp, groups, months };
+    return { width, height, pitch: PITCH, marks, strands: strandsOf(marks), warp, groups, months };
 }
 
 /**

@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { workspaceEnabled } from '@/lib/server/workspace/store';
+import { SAMPLE_FILES } from '@/lib/showcase/files';
 import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/csp';
 
 /**
- * SAIC users only: with the workspace on, every page and API needs a session, except signing in and joining.
+ * SAIC users only: with the workspace on, every page and API needs a session, except signing in, joining and the public
+ * page (/welcome), which shows a fictional sample and reads no one's data.
  * This is the optimistic check (is there a session cookie at all); every data route also verifies the session, the role
  * and the organization in the database, so an ended or forged cookie gets nothing. With the workspace off, nothing changes.
  *
@@ -11,15 +13,18 @@ import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/c
  * nonce and policy to the page render, where Next.js stamps its own scripts with it and the root layout stamps the
  * theme script.
  */
-const OPEN_PAGES = new Set(['/sign-in', '/join']);
+const OPEN_PAGES = new Set(['/sign-in', '/join', '/welcome']);
+/** The two fictional documents the public page checks in the visitor's browser. Every other sample still needs a session. */
+const OPEN_FILES = new Set(SAMPLE_FILES.map(name => `/demo/${name}`));
 const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out']);
 
 function signInGate(request: NextRequest): NextResponse | null {
     if (!workspaceEnabled()) return null;
     const { pathname } = request.nextUrl;
-    if (OPEN_PAGES.has(pathname) || OPEN_APIS.has(pathname) || request.cookies.has('fingence_session')) return null;
+    if (OPEN_PAGES.has(pathname) || OPEN_FILES.has(pathname) || OPEN_APIS.has(pathname) || request.cookies.has('fingence_session')) return null;
     if (pathname.startsWith('/api/')) return NextResponse.json({ code: 'SIGN_IN_REQUIRED' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
-    return NextResponse.redirect(new URL('/sign-in', request.url));
+    // The main address introduces FinGence to someone who is not signed in; any page inside it asks them to sign in.
+    return NextResponse.redirect(new URL(pathname === '/' ? '/welcome' : '/sign-in', request.url));
 }
 
 export function proxy(request: NextRequest) {

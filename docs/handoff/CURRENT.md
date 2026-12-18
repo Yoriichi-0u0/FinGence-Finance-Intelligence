@@ -1,5 +1,15 @@
 # FinGence — current technical entrypoint
 
+## The public page — 18 December 2026
+
+`/welcome` is for people with no account. With sign-in on, `proxy.ts` sends a visitor from `/` there; any other page still goes to `/sign-in`.
+
+- **What opened.** `/welcome` and the two files in `SAMPLE_FILES` (`lib/showcase/files.ts`), both fictional. No API, no other sample and no other page. `tests/showcase/showcase.test.ts` pins this.
+- **The check is real.** The visitor's browser fetches the two files and runs `processDocuments`. `readShowcase` (`lib/showcase/index.ts`) only reads the finished run, and each reason is the reconciliation's own sentence. No upload, AI, storage or API call.
+- **The drawing.** `sheetsOf` (`lib/woven/sheets.ts`) splits the Today cloth into what each side holds. `strandsOf` was taken out of `layOut` for this, with the same output.
+- **Outside the app.** `AppShell` returns the page alone, with no session check, menu or assistant.
+- **Wording.** It names no customer and claims no endorsement, SAIC's included. Keep it so unless they agree in writing.
+
 ## Help and the privacy notice — 18 December 2026
 
 `/help` is for everyone who can open FinGence, first in the account menu. Issue #107, and the in-app part of #110.
@@ -191,7 +201,7 @@ Checkpoint 10 (#78). Processing can run as server jobs; the contract is [docs/ar
 The hosted workspace is in [docs/architecture/workspace-roles.md](../architecture/workspace-roles.md): Supabase schema `fingence_workspace` (`supabase/sql/workspace-v1.sql`, then `workspace-v2-saic.sql`), `lib/server/workspace/*` and `proxy.ts`.
 
 - **Roles:** Finance user < Admin < Superadmin, each including the one below; each manages only people below their own role. Management (Technical) is retired.
-- **SAIC only:** one organization, sign-in required for every page and API, no public demo.
+- **SAIC only:** one organization, sign-in required for every page and API. Since 18 December the public page (above) is the one exception.
 - **Admin:** `/team` (Finance users) and `/operations` (runs, checks, model receipts, sessions, pause). **Superadmin:** also Admins, the audit trail and the AI switch.
 - **Switch:** on with `FINGENCE_WORKSPACE=1`; v2 is not yet applied to Production.
 - **Replaces:** the env-gated `/management` console (off when the workspace is on). The local-only M5 `/admin` and `/enroll` are unchanged.
