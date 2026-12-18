@@ -1,5 +1,14 @@
 # FinGence — current technical entrypoint
 
+## One figure for next month — 19 December 2026
+
+`nextMonth` in `lib/cash-forecast/next.ts` is the only source for next month's expected cash: the cash plan's first month, or the six-month average when there is no plan.
+
+- **Who uses it.** `nextNet` (Documents), the stored summary (`outputs.report.forecast`, now with `from` and `range`), Finance Q&A (`QaFacts.next`), the grounded `forecast` lookup (`plannedMonth`, shared with the AI report) and the local Obsidian note. The PDF's outlook reads the same plan.
+- **Where the average stays.** On Forecasting, labelled as the simple baseline for comparison. `outputs.forecast` is unchanged.
+- **Keep it so.** `tests/cash-forecast/one-figure.test.ts` checks eight places on three samples, with a plan and without. A new place that states next month belongs there.
+- **Saved runs.** A run opened again is recomputed, so its report now shows the plan's figure. `PIPELINE_VERSION` did not change: the processing ID comes from the documents.
+
 ## No example pages — 19 December 2026
 
 The first design's pages and `lib/mock-data.ts` are gone, with the parts only they used. `DemoGate` now shows the run, "nothing processed yet", or, in a local mode without such a page, where to go instead. `tests/demo/no-example-figures.test.ts` keeps made-up figures out. The matching suggestions (#121) stay on the real Reconciliation page.

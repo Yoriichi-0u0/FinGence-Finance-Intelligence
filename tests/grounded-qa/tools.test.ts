@@ -42,7 +42,7 @@ describe('tools reproduce the verified Phase 1 figures', () => {
     });
     it('the forecast and monthly history equal the forecast page', async () => {
         const index = groundingIndex(await phase1())!, [f] = runQueries(index, [{ tool: 'forecast' }]);
-        expect([show(f, 'period'), show(f, 'net'), show(f, 'basisMonths')]).toEqual(['April 2026', 'MYR 35,446.45', '6']);
+        expect([show(f, 'period'), show(f, 'net'), show(f, 'typicalMiss')]).toEqual(['April 2026', 'MYR 35,230.80', 'MYR 3,788.68']);
         expect(runQueries(index, [{ tool: 'monthly_history' }])).toHaveLength(12);
     });
     it('transaction and counterparty queries agree with an independent recomputation from the rows', async () => {

@@ -1,6 +1,7 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { nextMonth } from '../../cash-forecast/next';
 import type { ProcessingContext } from '../../demo/pipeline';
 import { processDocuments } from '../../demo/pipeline';
 import { cashTotals } from '../../poc-insights/model';
@@ -52,8 +53,10 @@ function markdownFor(context: ProcessingContext): { markdown: string; metadata: 
     const candidateCount = context.outputs.anomalies.length;
     const confirmedCount = anomaly?.corroborated ?? 0;
     const flaggedCount = anomaly?.flagged ?? 0;
-    const forecast = context.outputs.forecast?.forecast;
-    const forecastText = forecast?.status === 'AVAILABLE'
+    const next = nextMonth(context.outputs), forecast = context.outputs.forecast?.forecast;
+    const forecastText = next?.from === 'CASH_PLAN'
+        ? `- Planned period: ${next.period}.\n- Cash in: ${currency} ${next.receipts}; cash out: ${currency} ${next.payments}; net cash movement: ${currency} ${next.net}.\n- Basis: the cash plan, category by category from verified history; not a promise.`
+        : forecast?.status === 'AVAILABLE'
         ? `- Next-month baseline period: ${forecast.period}.\n- Cash in: ${currency} ${forecast.credits}; cash out: ${currency} ${forecast.debits}; net cash movement: ${currency} ${forecast.net}.\n- Basis: mean of ${forecast.basis.months} months from ${forecast.basis.first} through ${forecast.basis.last}; this is a baseline, not a prediction of specific transactions.`
         : `- Unavailable: ${forecast?.detail ?? 'No verified forecast output was produced.'}`;
     const counts = Object.entries(reconciliation.counts).map(([name, count]) => `- ${name}: ${count}`).join('\n');
@@ -100,7 +103,7 @@ ${counts}
 
 ${history || '- No verified monthly history is available.'}
 
-## Next-month cash baseline
+## Next month's expected cash
 
 ${forecastText}
 `;

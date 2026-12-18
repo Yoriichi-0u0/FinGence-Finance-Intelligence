@@ -10,7 +10,7 @@ import { COMMENTARY_QUESTION, writeFixed } from '../grounded-qa/commentary';
 import type { ToolCall } from '../grounded-qa/contracts';
 import { count, money, type Fact, type Value } from '../grounded-qa/facts';
 import { toCents } from '../poc-anomalies/source';
-import type { GroundingIndex } from '../grounded-qa/tools';
+import { plannedMonth, type GroundingIndex } from '../grounded-qa/tools';
 
 export const AI_REPORT_VERSION = 'fingence-ai-report-v1';
 /** The browser tab's copy of the written sections (facts and paragraphs). Cleared with the processing results. */
@@ -73,11 +73,9 @@ export function resolutionFacts(index: GroundingIndex): Omit<Fact, 'id' | 'query
 export function cashPlanFacts(index: GroundingIndex): Omit<Fact, 'id' | 'query'>[] {
     const plan = index.context.outputs.cashPlan, cur = index.currency;
     if (plan?.status !== 'AVAILABLE') return [];
-    const next = plan.projection[0], end = plan.projection.at(-1)!, last = plan.history.at(-1)!;
+    const end = plan.projection.at(-1)!, last = plan.history.at(-1)!;
     return [
-        { label: `Cash plan for ${next.period}, planned category by category from the verified history (not a promise)`, primary: 'net',
-            fields: { period: { kind: 'PERIOD', ym: next.period }, moneyIn: money(toCents(next.receipts), cur), moneyOut: money(-toCents(next.payments), cur), net: money(toCents(next.net), cur), ...(next.range ? { typicalMiss: money(toCents(next.range), cur) } : {}) } as Record<string, Value>,
-            sources: [{ kind: 'FORECAST', id: next.period }] },
+        plannedMonth(index)!,
         ...(end.balance !== null ? [{ label: `Planned cash balance at the end of ${end.period}, from the verified balance at the end of ${last.period}`, primary: 'balance',
             fields: { period: { kind: 'PERIOD', ym: end.period }, balance: money(toCents(end.balance), cur), ...(end.low && end.high ? { likelyLow: money(toCents(end.low), cur), likelyHigh: money(toCents(end.high), cur) } : {}), from: { kind: 'PERIOD', ym: last.period }, fromBalance: money(toCents(last.balance!), cur) } as Record<string, Value>,
             sources: [{ kind: 'FORECAST' as const, id: end.period }, { kind: 'HISTORY' as const, id: last.period }] }] : []),
