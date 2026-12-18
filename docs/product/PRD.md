@@ -26,6 +26,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 | FR-14 | Plan the coming months | With enough verified history, a six-month cash plan is shown with its tested range. Without it, FinGence says the plan is not available | `tests/cash-forecast/plan.test.ts` |
 | FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users. An invitation code is shown once | UAT-11, `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | UAT-11, `tests/ai-calls/guard.test.ts` |
+| FR-17 | Explain itself | Help says what each page is for, what the words mean, what is kept and for how long, and what AI is sent. New users get first steps on Documents and Today | `tests/help/help.test.ts` |
 
 ## How it must behave
 
@@ -41,5 +42,5 @@ What FinGence must do for a user, when each part counts as done, and what proves
 
 - **Documents made by others:** in the November external test, 0 of 11 valid documents were accepted, and none was accepted wrongly. See [issue 106](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/106).
 - **Excel, PDF and scanned files:** one bad row still stops these, because the line number would not match the original.
-- **Privacy:** the in-app notice and the retention rule are not done. Until they are, use fictional or anonymised documents only. See [issue 110](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/110).
+- **Privacy:** the in-app notice is done. The retention rule, the deletion of verified records and SAIC's written approval are not. Until they are, use fictional or anonymised documents only. See [issue 110](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/110).
 - **Security:** there has been no independent review yet. See [issue 111](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/111).

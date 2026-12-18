@@ -37,9 +37,10 @@ export function direction(from: string, to: string): 'nav-forward' | 'nav-back' 
     return b > a ? 'nav-forward' : 'nav-back';
 }
 
-/** The account menu's pages. The last two exist only on a computer whose server enables them. */
+/** The account menu's pages, Help first. The last two exist only on a computer whose server enables them. */
 export function menuPages({ workspace, admin, administration, management }: { workspace?: boolean; admin?: boolean; administration?: boolean; management?: boolean }): Page[] {
     return [
+        { href: '/help', label: 'Help' },
         ...(admin ? [{ href: '/team', label: 'Team' }, { href: '/operations', label: 'Operations' }, { href: '/log', label: 'Technical log' }] : []),
         ...(workspace ? [{ href: '/uat', label: 'Testing checklist' }] : []),
         ...(administration ? [{ href: '/admin', label: 'Administration' }] : []),
