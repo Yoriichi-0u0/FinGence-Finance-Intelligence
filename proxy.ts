@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { signedLinksAt } from '@/lib/server/files/store';
 import { workspaceEnabled } from '@/lib/server/workspace/store';
 import { SAMPLE_FILES } from '@/lib/showcase/files';
 import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/csp';
@@ -29,7 +30,7 @@ function signInGate(request: NextRequest): NextResponse | null {
 
 export function proxy(request: NextRequest) {
     const nonce = makeNonce();
-    const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');
+    const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development', signedLinksAt());
     let response = signInGate(request);
     if (!response) {
         const headers = new Headers(request.headers);

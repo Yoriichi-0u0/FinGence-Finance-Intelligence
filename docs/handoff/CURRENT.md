@@ -9,6 +9,13 @@
 - **Keep it so.** `tests/cash-forecast/one-figure.test.ts` checks eight places on three samples, with a plan and without. A new place that states next month belongs there.
 - **Saved runs.** A run opened again is recomputed, so its report now shows the plan's figure. `PIPELINE_VERSION` did not change: the processing ID comes from the documents.
 
+## Saved documents and the security policy — 19 December 2026
+
+Opening a saved run fetches its documents from `/api/workspace/history/:id/document/:i`, which on the hosted app redirects to a 60-second signed link at Supabase Storage. `connect-src` must allow that address, or Open and Download report fail in the browser only.
+
+- **One source.** `signedLinksAt` (`lib/server/files/store.ts`) gives the address: our bucket's signed links, nothing else of that project. `proxy.ts` adds it to the policy of every page, the sign-in page too, because moving on from it keeps its policy.
+- **Why local runs never showed it.** The local store streams the bytes itself, so there is no redirect. `tests/security/saved-documents-csp.test.ts` checks the hosted address against the policy. A new outside address the browser must reach needs the same check.
+
 ## No example pages — 19 December 2026
 
 The first design's pages and `lib/mock-data.ts` are gone, with the parts only they used. `DemoGate` now shows the run, "nothing processed yet", or, in a local mode without such a page, where to go instead. `tests/demo/no-example-figures.test.ts` keeps made-up figures out. The matching suggestions (#121) stay on the real Reconciliation page.
