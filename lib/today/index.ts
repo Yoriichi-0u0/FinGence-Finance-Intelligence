@@ -4,15 +4,15 @@
  * It concludes nothing of its own. What is open comes from the shared "Needs you" rule (lib/demo/attention.ts), the cloth and
  * its counts from lib/woven, entries and months from the reconciliation, the plan from lib/cash-forecast, and how far to
  * trust the figures from lib/confidence. The headline says that everything is explained only when nothing is open, every
- * month was compared, no document was set aside and confidence is high.
+ * month was compared, no document was set aside, no row was held back and confidence is high.
  *
  * Amounts are exact cents, written here once; they become plain numbers only to draw the cash line. Pure.
  */
-import { processingConfidence } from '../confidence';
+import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { groupDigits } from '../poc-anomalies/format';
-import { fromCents, toCents } from '../poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/statement';
 import { CASH_ACCOUNT, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { centsOf, dateOf, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
@@ -156,7 +156,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
     const woven = weave(c), o = c?.outputs;
     if (!c?.scope || !o?.totals || !woven?.stitches.length) return null;
     const s = c.scope, period = periodName(s.months), during = `${/ to /.test(period) ? 'from' : 'in'} ${period}`, confidence = processingConfidence(c), high = confidence.status === 'MEASURED' && confidence.band === 'HIGH';
-    const payee = new Map(o.bankRows.map(r => [r.rowId, r.counterparty])), stitchOf = new Map(woven.stitches.flatMap(x => [...(x.bank ? [[`b${x.bank.id}`, x] as const] : []), ...x.books.map(b => [`l${b.id}`, x] as const)]));
+    const payee = new Map(o.bankRows.filter(namesCounterparty).map(r => [r.rowId, r.counterparty])), stitchOf = new Map(woven.stitches.flatMap(x => [...(x.bank ? [[`b${x.bank.id}`, x] as const] : []), ...x.books.map(b => [`l${b.id}`, x] as const)]));
 
     const records = needsYou(c), hung = records.flatMap(r => { const stitch = stitchOf.get(r.bankRecordId ? `b${r.bankRecordId}` : `l${r.ledgerRecordIds[0]}`); return stitch ? [{ r, stitch }] : []; });
     const open = hung.map(({ r, stitch }): Open => ({
@@ -164,26 +164,28 @@ export function readToday(c: ProcessingContext | null): Today | null {
         needs: needs(r), href: r.reason === 'FLAGGED' ? '/anomalies' : '/reconciliation',
     }));
 
-    const alone = o.notReconciled, { documents } = attentionCounts(c), one = alone.length === 1 ? alone[0] : null, side = (x: 'BANK' | 'LEDGER') => (x === 'BANK' ? 'bank statement' : 'books');
+    const alone = o.notReconciled, { documents, rows: heldRows } = attentionCounts(c), one = alone.length === 1 ? alone[0] : null, side = (x: 'BANK' | 'LEDGER') => (x === 'BANK' ? 'bank statement' : 'books');
     const notes: Note[] = [
         ...(confidence.status === 'INCOMPLETE' ? [{ level: 'attention' as const, title: 'No confidence figure', detail: confidence.reason, href: '#how', verb: 'See why' }] : []),
         ...(confidence.status === 'MEASURED' && confidence.band === 'LOW' ? [{ level: 'attention' as const, count: `${confidence.percent}%`, title: 'Low confidence', detail: 'Do not rely on these figures yet.', href: '#how', verb: 'See why' }] : []),
         ...(alone.length ? [{ level: 'caution' as const, count: String(alone.length), title: `${many(alone.length, 'month')} not compared`, href: '/reconciliation#not-reconciled', verb: 'See why',
             detail: one ? `${monthName(one.period)}: only the ${side(one.side)} ${one.side === 'BANK' ? 'covers' : 'cover'} it.` : `Only one document covers each: ${alone.map(n => `${monthName(n.period)} (${side(n.side)})`).join(', ')}.` }] : []),
         ...(documents ? [{ level: 'caution' as const, count: String(documents), title: `${many(documents, 'document')} set aside`, detail: 'See the reason on Documents.', href: '/data', verb: 'See why' }] : []),
+        ...(heldRows ? [{ level: 'caution' as const, count: String(heldRows), title: heldRows === 1 ? 'Row held back' : 'Rows held back', detail: `${heldRows === 1 ? 'It is' : 'They are'} left out of every total. See ${heldRows === 1 ? 'the line' : 'each line'} and why on Documents.`, href: '/data#held-back', verb: 'See why' }] : []),
         ...(confidence.status === 'MEASURED' && confidence.band === 'CHECK' ? [{ level: 'caution' as const, count: `${confidence.percent}%`, title: 'Check advised', detail: 'Most of the money is accounted for. Look at what fell short.', href: '#how', verb: 'See why' }] : []),
     ];
 
     const n = records.length, out = hung.filter(h => centsOf(h.stitch) < 0n).length, kind = out === n ? 'payment' : out === 0 && hung.length === n ? 'receipt' : 'record', unnamed = records.every(r => r.reconciliation);
-    const explained = !!o.resolution && o.resolution.status !== 'CHECKS_FAILED' && high && confidence.explained.records === 0;
+    const explained = !!o.resolution && o.resolution.status !== 'CHECKS_FAILED' && high && confidence.explained.records === 0 && !heldRows;
     const headline = confidence.status === 'INCOMPLETE' || !o.resolution ? `The figures for ${period} are not confirmed`
         : confidence.band === 'LOW' ? `Do not rely on the figures for ${period} yet`
         : n ? `${inWords(n)} ${many(n, kind)} ${during} ${unnamed ? `${many(n, 'has', 'have')} no explanation` : `${many(n, 'needs', 'need')} you`}`
         : one ? `${monthName(one.period)} could not be compared` : alone.length ? `${inWords(alone.length)} months could not be compared`
         : documents ? `${inWords(documents)} ${many(documents, 'document')} could not be used`
+        : heldRows ? `${inWords(heldRows)} ${many(heldRows, 'row')} could not be read`
         : explained ? `Every payment and receipt ${during} is explained` : `Most of the money ${during} is accounted for`;
 
-    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee), known = o.anomalyResolution?.corroborated ?? 0, checks = c.stages.flatMap(x => x.checks);
+    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
         business: s.businessName, currency: s.currency, period, headline, woven, open, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },

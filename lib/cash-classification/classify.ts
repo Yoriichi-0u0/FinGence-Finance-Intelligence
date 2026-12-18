@@ -14,7 +14,7 @@
  * and are never read; only the ledger's own `CategoryLabel` is.
  */
 import type { SourceRow } from '../poc-anomalies/source';
-import { fromCents, toCents } from '../poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import type { PeriodReconciliation } from '../reconciliation/reconcile';
 
 export const CLASSIFICATION_VERSION = 'fingence-cash-classification-v1';
@@ -151,7 +151,8 @@ export function classifyCash(input: { bankRows: SourceRow[]; months: string[]; l
 
     // Payee and direction → category, only where this period's books use exactly one category for that payee and direction.
     const seen = new Map<string, Set<string>>();
-    for (const r of rows) if (r.basis === 'BOOKS' || r.category === BANK_CHARGES || r.category === INTEREST_RECEIVED) { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); seen.set(key, (seen.get(key) ?? new Set()).add(r.category)); }
+    // A row that names no payee is not a payee: it gives no category to other unnamed rows (#191).
+    for (const r of rows) if ((r.basis === 'BOOKS' || r.category === BANK_CHARGES || r.category === INTEREST_RECEIVED) && namesCounterparty(r)) { const key = payeeKey(r.counterparty, BigInt(r.signedCents)); seen.set(key, (seen.get(key) ?? new Set()).add(r.category)); }
     const payees = Object.fromEntries([...seen.entries()].filter(([, s]) => s.size === 1).map(([p, s]) => [p, [...s][0]]).sort());
 
     // The preceding months of equal length, when the verified history has every one of them.

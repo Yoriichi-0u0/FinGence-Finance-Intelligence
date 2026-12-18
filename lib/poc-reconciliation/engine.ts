@@ -5,6 +5,7 @@
  */
 import Papa from 'papaparse';
 import { normalizeDate, normalizeDecimal, subtractDecimals } from '../ingestion/normalizer';
+import type { HeldRow } from '../held-back/rows';
 import { reconciliationStatuses, type CashSource, type CashSourceKind, type CashSourceRow, type FinancePoCReconciliationV1, type ReconciliationStatus } from './contracts';
 const common = ['BusinessID', 'Currency', 'SignedCashMovementMYR'];
 /** Required columns per cash source; exported so document-role identification uses the same contract. */
@@ -71,6 +72,75 @@ export function normalizeCashSourceBytes(bytes: Uint8Array, kind: CashSourceKind
     }
     source.period = periodRange(months);
     return source;
+}
+
+const MONEY = /^\d{1,12}\.\d{2}$/, SIGNED = /^-?\d{1,12}\.\d{2}$/, RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const isoDate = (value: string) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; try { normalizeDate(value, 'ISO'); return true; } catch { return false; } };
+export type LenientCashSource = { source: CashSource; heldBack: HeldRow[]; rows: number };
+/**
+ * The same normalizer for the processing pipeline (#191): a row that breaks a rule is held back with its line and
+ * reason instead of refusing the file. The rules are the throwing normalizer's, plus those the anomaly-source reader
+ * applies to a bank statement (record IDs, two-decimal amounts, sign and direction, description, reference, names),
+ * so both readers hold back the same lines; the pipeline checks that they did. A file that cannot be read as one
+ * document (encoding, header, digest, mixed business or currency) still throws, and so does one with no row left.
+ */
+export function normalizeCashSourceLenient(bytes: Uint8Array, kind: CashSourceKind, filename: string, sha256: string, scope: CashSourceScope = PHASE1_CASH_SCOPE): LenientCashSource {
+    if (!/\.csv$/i.test(filename) || !bytes.length || bytes.length > 512000) throw Error('BOUNDED_CSV_REQUIRED');
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+    const parsed = Papa.parse<string[]>(text, { skipEmptyLines: 'greedy', dynamicTyping: false });
+    const [header, ...data] = parsed.data;
+    if (parsed.errors.length || !header || new Set(header).size !== header.length || header.some(h => !h) || !data.length || data.length > 5000 || CASH_SOURCE_FIELDS[kind].some(f => !header.includes(f))) throw Error('UNSUPPORTED_CSV_SCHEMA');
+    if (!/^[0-9a-f]{64}$/.test(sha256)) throw Error('INVALID_SOURCE_DIGEST');
+    const source: CashSource = { kind, sha256, sourceId: sha256, filename: filename.split(/[/\\]/).pop()!.slice(0, 120), businessId: '', currency: '', period: '', rows: [], evidence: {} };
+    const seen = new Set<string>(), months = new Set<string>(), heldBack: HeldRow[] = [];
+    const bank = kind === 'bank';
+    for (const [index, cells] of data.entries()) {
+        const line = index + 2;
+        if (cells.length !== header.length) { heldBack.push({ line, reason: 'wrong number of cells', recordId: null, date: null, reference: null, signedCents: null }); continue; }
+        const raw: Record<string, string> = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
+        const recordId = raw[bank ? 'BankTransactionID' : 'LedgerEntryID'], date = raw[bank ? 'ValueDate' : 'PostingDate'], reference = raw[bank ? 'BankReference' : 'LedgerReference'];
+        const currencyOk = scope.currencies === 'MYR' ? raw.Currency === 'MYR' : /^[A-Z]{3}$/.test(raw.Currency);
+        // Text values are judged without the spaces around them, as the anomaly-source reader judges them; the row keeps them as supplied.
+        const trimmed = (field: string) => (raw[field] ?? '').trim();
+        // The signed amount is known only when every amount check of the row passes.
+        let signed: bigint | null = null, problem: string | null;
+        if (bank) {
+            const amountOk = MONEY.test(raw.BankAmountMYR), signedOk = SIGNED.test(raw.SignedCashMovementMYR), directionOk = raw.BankDirection === 'Credit' || raw.BankDirection === 'Debit';
+            const consistent = amountOk && signedOk && directionOk && cashCents(raw.SignedCashMovementMYR) === (raw.BankDirection === 'Credit' ? 1n : -1n) * cashCents(raw.BankAmountMYR);
+            if (consistent) signed = cashCents(raw.SignedCashMovementMYR);
+            problem = !RECORD_ID.test(recordId) ? 'invalid record identifier' : !RECORD_ID.test(raw.BusinessID) ? 'invalid business identifier' : !currencyOk ? 'invalid currency'
+                : !isoDate(date) ? 'invalid date' : raw.StatementMonth !== date.slice(0, 7) ? 'invalid statement month' : !directionOk ? 'invalid direction'
+                : !amountOk ? 'invalid amount' : !consistent ? 'invalid signed amount' : !trimmed('BankDescription') || trimmed('BankDescription').length > 300 ? 'invalid description'
+                : !reference.trim() || reference.trim().length > 64 ? 'invalid reference' : trimmed('Counterparty').length > 120 ? 'invalid counterparty' : trimmed('BusinessName').length > 120 ? 'invalid business name' : null;
+        } else {
+            const debitOk = MONEY.test(raw.CashAccountDebitMYR), creditOk = MONEY.test(raw.CashAccountCreditMYR), signedOk = SIGNED.test(raw.SignedCashMovementMYR);
+            const oneSide = debitOk && creditOk && (cashCents(raw.CashAccountDebitMYR) === 0n || cashCents(raw.CashAccountCreditMYR) === 0n);
+            const consistent = oneSide && signedOk && cashCents(raw.SignedCashMovementMYR) === cashCents(raw.CashAccountDebitMYR) - cashCents(raw.CashAccountCreditMYR);
+            if (consistent) signed = cashCents(raw.SignedCashMovementMYR);
+            problem = !recordId.trim() ? 'invalid record identifier' : !raw.BusinessID.trim() ? 'invalid business identifier' : !currencyOk ? 'invalid currency' : !isoDate(date) ? 'invalid date'
+                : raw.CashAccount !== '1000-BANK' ? 'invalid cash account' : !debitOk ? 'invalid debit' : !creditOk ? 'invalid credit' : !oneSide ? 'debit and credit both filled'
+                : !consistent ? 'invalid signed amount' : null;
+        }
+        problem ??= cells.some(c => c.length > 2000) ? 'cell too long' : seen.has(recordId) ? 'duplicate record identifier' : null;
+        if (problem) {
+            heldBack.push({ line, reason: problem, recordId: recordId.trim() && recordId.length <= 64 ? recordId : null, date: isoDate(date) ? date : null, reference: reference.trim() && reference.length <= 64 ? reference : null, signedCents: signed === null ? null : signed.toString() });
+            continue;
+        }
+        seen.add(recordId);
+        // Business, currency and period come from the first accepted row; a valid row of another business or currency still stops the file.
+        const period = bank ? raw.StatementMonth : date.slice(0, 7);
+        if (source.rows.length && (source.businessId !== raw.BusinessID || source.currency !== raw.Currency || (scope.months === 'ONE' && source.period !== period))) throw Error('MIXED_SOURCE_SCOPE');
+        source.businessId = raw.BusinessID; source.currency = raw.Currency; months.add(period); if (!source.rows.length) source.period = period;
+        const evidenceIds = CASH_SOURCE_FIELDS[kind].map(field => {
+            const id = `${sha256}:record:${line}:${field}`;
+            source.evidence[id] = { sourceId: sha256, recordId, row: line, field, literal: raw[field] };
+            return id;
+        });
+        source.rows.push({ recordId, sourceId: sha256, row: line, businessId: raw.BusinessID, currency: raw.Currency, date, reference, description: raw[bank ? 'BankDescription' : 'LedgerMemo'], signedCents: signed!.toString(), sourceTransactionId: bank ? raw.SourceTransactionID : null, evidenceIds });
+    }
+    if (!source.rows.length) throw Error('NO_READABLE_ROWS');
+    source.period = periodRange(months);
+    return { source, heldBack, rows: data.length };
 }
 const days = (a: CashSourceRow, b: CashSourceRow) => Math.abs(Date.parse(a.date) - Date.parse(b.date)) / 86400000;
 /** Deterministic evidence rules. No oracle, learned scores, SourceTransactionID join or financial publication. */

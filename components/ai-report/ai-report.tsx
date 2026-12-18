@@ -16,7 +16,9 @@ import type { Segment } from '@/lib/grounded-qa/gates';
 import { groundingIndex } from '@/lib/grounded-qa/tools';
 import { RULES } from '@/lib/poc-anomalies/detector';
 import { reportDocument, type ReportDocument } from '@/lib/ai-report/document';
-import { fromCents, toCents, type SourceRow } from '@/lib/poc-anomalies/source';
+import { heldBackNote } from '@/lib/reporting/management-report';
+import { NO_PAYEE, rankPayees, type PayeeRanking } from '@/lib/payees';
+import { fromCents, toCents } from '@/lib/poc-anomalies/source';
 import { cashTotals, type BankTotals } from '@/lib/poc-insights/model';
 
 type Ready = ProcessingContext & { scope: NonNullable<ProcessingContext['scope']>; outputs: ProcessingContext['outputs'] & { reconciliation: NonNullable<ProcessingContext['outputs']['reconciliation']>; totals: NonNullable<ProcessingContext['outputs']['totals']>; forecast: NonNullable<ProcessingContext['outputs']['forecast']>; report: NonNullable<ProcessingContext['outputs']['report']> } };
@@ -37,11 +39,18 @@ function saveRuns(processingId: string, runs: Runs) {
 }
 
 const abs = (v: bigint) => v < 0n ? -v : v;
-/** Top counterparties by money received or paid, from the verified bank records. */
-function topCounterparties(rows: SourceRow[], direction: 'Credit' | 'Debit', limit = 5) {
-    const groups = new Map<string, { total: bigint; n: number }>();
-    for (const r of rows) if (r.direction === direction) { const g = groups.get(r.counterparty) ?? { total: 0n, n: 0 }; g.total += abs(toCents(r.signedAmount)); g.n++; groups.set(r.counterparty, g); }
-    return [...groups].map(([name, g]) => ({ name, ...g })).sort((a, b) => Number(b.total - a.total) || a.name.localeCompare(b.name)).slice(0, limit);
+/** The cash paragraph written by code: the totals, the largest payee each way, and the money that names none. */
+export function cashSentence(c: Pick<ProcessingContext, 'outputs' | 'scope'>): string {
+    const { bankRows, totals } = c.outputs;
+    if (!totals) return '';
+    const cur = c.scope?.currency ?? 'MYR', into = rankPayees(bankRows, 'IN'), outOf = rankPayees(bankRows, 'OUT'), shown = (v: bigint) => money(cur, fromCents(v));
+    const unnamed = [...(into.unnamed ? [`${shown(into.unnamed.volume)} of the cash in`] : []), ...(outOf.unnamed ? [`${shown(outOf.unnamed.volume)} of the cash out`] : [])];
+    return [
+        `Cash in was ${money(cur, totals.credits)} across ${totals.creditRows} receipts and cash out ${outflow(cur, totals.debits)} across ${totals.debitRows} payments.`,
+        ...(into.payees[0] ? [`The most money came from ${into.payees[0].name} (${shown(into.payees[0].volume)}).`] : []),
+        ...(outOf.payees[0] ? [`The most money went to ${outOf.payees[0].name} (${shown(outOf.payees[0].volume)}).`] : []),
+        ...(unnamed.length ? [`The bank statement names no payee for ${unnamed.join(' and ')}.`] : []),
+    ].join(' ');
 }
 
 /** What the report is called, like a listed company's: monthly, quarterly (a calendar quarter) or annual. */
@@ -173,7 +182,8 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         const rows = o.history.accepted ? o.history.rows : s.months.length > 1 ? o.bankRows : [], list = o.history.accepted ? o.history.months : s.months.length > 1 ? s.months : [];
         return list.map(p => ({ p, ...cashTotals(rows.filter(x => x.period === p)) }));
     }, [o.history, o.bankRows, s.months]);
-    const into = useMemo(() => topCounterparties(o.bankRows, 'Credit'), [o.bankRows]), outOf = useMemo(() => topCounterparties(o.bankRows, 'Debit'), [o.bankRows]);
+    const into = useMemo(() => rankPayees(o.bankRows, 'IN'), [o.bankRows]), outOf = useMemo(() => rankPayees(o.bankRows, 'OUT'), [o.bankRows]);
+    const payeeRows = (r: PayeeRanking, whole: string) => [...r.payees.slice(0, 5), ...(r.unnamed ? [{ name: NO_PAYEE, ...r.unnamed }] : [])].map(x => [x.name, money(cur, fromCents(x.volume)), share(x.volume, whole)]);
     const resolution = o.anomalyResolution, flaggedItems = (resolution?.items ?? []).filter(i => i.resolution === 'FLAGGED');
     const flagged = resolution ? flaggedItems.length : o.anomalies.length, confirmed = resolution ? resolution.items.length - flaggedItems.length : 0;
     const periods = o.periods.length ? o.periods : o.statement ? [{ period: s.period, statement: o.statement }] : [];
@@ -182,7 +192,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
 
     const fallback: Record<AiReportSectionId, string> = {
         summary: `In ${periodLabel(s.period)}, cash in was ${money(cur, rep.cash.credits)} and cash out ${outflow(cur, rep.cash.debits)}, a net movement of ${money(cur, rep.cash.net)}. ${matched} of ${r.results.length} records matched the books directly${o.resolution ? `; FinGence's stated rules resolved ${Math.max(0, resolvedByRule)} of the ${exceptions} exceptions and ${unexplained} remain${unexplained === 1 ? 's' : ''} unexplained` : `, with ${exceptions} exceptions`}. ${flagged} bank record${flagged === 1 ? ' is' : 's are'} marked for a second look.${forecast.status === 'AVAILABLE' ? ` The next-month baseline is a net ${money(cur, forecast.net)}.` : ''}`,
-        cash: `Cash in was ${money(cur, rep.cash.credits)} across ${rep.cash.creditRows} receipts and cash out ${outflow(cur, rep.cash.debits)} across ${rep.cash.debitRows} payments.${into[0] ? ` The most money came from ${into[0].name} (${money(cur, fromCents(into[0].total))}).` : ''}${outOf[0] ? ` The most money went to ${outOf[0].name} (${money(cur, fromCents(outOf[0].total))}).` : ''}`,
+        cash: cashSentence(c),
         reconciliation: `Bank movement of ${money(cur, r.cashMovement.bank)} against ledger movement of ${money(cur, r.cashMovement.ledger)} leaves a difference of ${money(cur, r.cashMovement.signedDifference)}. ${matched} records matched directly and the matcher raised ${exceptions} exceptions${o.resolution ? `; after FinGence's stated rules, ${unexplained} remain${unexplained === 1 ? 's' : ''} unexplained. ${o.resolution.summary}` : '.'}`,
         review: resolution ? `${resolution.items.length} bank record${resolution.items.length === 1 ? ' was' : 's were'} marked by a rule: the books confirm ${confirmed}, and ${flagged} remain${flagged === 1 ? 's' : ''} open for a second look. A mark is a reason to review, not a finding.` : `${o.anomalies.length} bank record${o.anomalies.length === 1 ? ' is' : 's are'} marked for a second look. A mark is a reason to review, not a finding.`,
         outlook: plan ? `For ${periodLabel(plan.projection[0].period)}, FinGence plans cash in of ${money(cur, plan.projection[0].receipts)} and cash out of ${outflow(cur, plan.projection[0].payments)}, a net ${money(cur, plan.projection[0].net)}${plan.projection[0].range ? `, typically within ± ${money(cur, plan.projection[0].range)}` : ''}.${plan.projection.at(-1)!.balance ? ` Cash and bank balances are planned at ${money(cur, plan.projection.at(-1)!.balance!)} by the end of ${periodLabel(plan.projection.at(-1)!.period)}.` : ''} The plan is built from recent months, category by category; it is not a promise.`
@@ -254,6 +264,8 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                 </div> : null}
                 <p className="text-xs leading-relaxed text-[var(--muted)]">Unaudited · prepared by FinGence from the verified bank statement and ledger{preparedOn ? ` on ${preparedOn}` : ''} · {usesOwnDocuments(c) ? 'from your documents' : 'from the fictional sample documents'} · {confidence.status === 'MEASURED' ? `${confidence.percent}% confidence (${confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low'})` : 'confidence incomplete'} · a draft for review, not for financial publication.</p>
             </header>
+            {/* Rows held back (#191): stated by code, never left to the AI's sections. */}
+            {o.heldBack.length ? <p role="note" className="mt-6 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-[13px] leading-6 text-[var(--ink)]">{heldBackNote(o.heldBack, v => money(cur, v), 'listed on Documents')}</p> : null}
 
             {doc ? <section aria-labelledby="report-statement" className="report-break pt-8">
                 <h2 id="report-statement" className="report-h2">Unaudited condensed statement of cash flows</h2>
@@ -291,8 +303,8 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                     {months.length > 1 ? <div className="report-keep mb-4 rounded-2xl border border-[var(--border)] p-3"><LineChart ariaLabel="Cash in and cash out by month" labels={months.slice(-12).map(m => m.p.slice(2))} series={[{ label: 'Cash in', color: 'var(--chart-in)', values: months.slice(-12).map(m => Number(m.credits)) }, { label: 'Cash out', color: 'var(--chart-out)', values: months.slice(-12).map(m => -Number(m.debits)) }]} height={200} /></div> : null}
                     {months.length > 1 ? <div className="mb-4"><Table caption="Cash by month" stack={false} numeric={[1, 2, 3]} columns={['Month', 'Cash in', 'Cash out', 'Net']} rows={months.filter(m => s.months.includes(m.p)).map(m => [periodLabel(m.p), money(cur, m.credits), outflow(cur, m.debits), money(cur, m.net)])} /></div> : null}
                     <div className="grid gap-4 md:grid-cols-2 print:grid-cols-2">
-                        <Table caption="Largest sources of cash in" stack={false} numeric={[1, 2]} columns={['Received from', 'Amount', 'Share']} rows={into.map(x => [x.name, money(cur, fromCents(x.total)), share(x.total, rep.cash.credits)])} />
-                        <Table caption="Largest uses of cash out" stack={false} numeric={[1, 2]} columns={['Paid to', 'Amount', 'Share']} rows={outOf.map(x => [x.name, money(cur, fromCents(x.total)), share(x.total, rep.cash.debits)])} />
+                        <Table caption="Largest sources of cash in" stack={false} numeric={[1, 2]} columns={['Received from', 'Amount', 'Share']} rows={payeeRows(into, rep.cash.credits)} />
+                        <Table caption="Largest uses of cash out" stack={false} numeric={[1, 2]} columns={['Paid to', 'Amount', 'Share']} rows={payeeRows(outOf, rep.cash.debits)} />
                     </div>
                 </Section>
                 <Section {...sectionProps('reconciliation', 'B3')}>

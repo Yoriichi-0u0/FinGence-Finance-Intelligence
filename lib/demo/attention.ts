@@ -33,10 +33,13 @@ export function needsYou(c: ProcessingContext | null): NeedsYouRecord[] {
     return [...flagged, ...rest(unexplained, 'UNEXPLAINED'), ...rest(unidentified, 'UNIDENTIFIED')];
 }
 
-/** The same records as one number for each page that settles them; together they are everything Today shows as open. */
-export function attentionCounts(c: ProcessingContext | null): { anomalies: number; reconciliation: number; documents: number } {
+/**
+ * The same records as one number for each page that settles them; together they are everything Today shows as open.
+ * `rows`: rows held back from the bank statement or ledger (#191), listed on Documents beside the documents set aside.
+ */
+export function attentionCounts(c: ProcessingContext | null): { anomalies: number; reconciliation: number; documents: number; rows: number } {
     const records = needsYou(c), anomalies = records.filter(r => r.reason === 'FLAGGED').length;
-    return { anomalies, reconciliation: records.length - anomalies, documents: hasResults(c) ? c.quarantine.filter(q => q.kind === 'DOCUMENT' || q.kind === 'HISTORY').length : 0 };
+    return { anomalies, reconciliation: records.length - anomalies, documents: hasResults(c) ? c.quarantine.filter(q => q.kind === 'DOCUMENT' || q.kind === 'HISTORY').length : 0, rows: hasResults(c) ? c.outputs.heldBack.length : 0 };
 }
 
 /** What one page still has to say about records the reconciliation left open: how many, and how much money in all. */

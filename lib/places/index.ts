@@ -49,4 +49,4 @@ export function menuPages({ workspace, admin, administration, management }: { wo
 
 /** How many things on a page need a person: the page that settles a record carries its count, once. */
 export const needsAt = (href: string, counts: ReturnType<typeof attentionCounts>) =>
-    href === '/anomalies' ? counts.anomalies : href === '/reconciliation' ? counts.reconciliation : href === '/data' ? counts.documents : 0;
+    href === '/anomalies' ? counts.anomalies : href === '/reconciliation' ? counts.reconciliation : href === '/data' ? counts.documents + counts.rows : 0;

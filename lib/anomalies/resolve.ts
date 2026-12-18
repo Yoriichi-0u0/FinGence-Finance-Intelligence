@@ -1,4 +1,5 @@
 import { RULES, type Candidate, type RuleId } from '../poc-anomalies/detector';
+import { namesCounterparty } from '../poc-anomalies/source';
 import type { ReconciliationResult } from '../reconciliation/reconcile';
 
 /**
@@ -38,11 +39,12 @@ function bookings(layer: ReconciliationResult) {
     return booked;
 }
 
-export function resolveAnomalies(candidates: Candidate[], layer: ReconciliationResult | null): AnomalyOutcome {
+/** `heldBack`: bank lines held back (#191). They were never checked, so the summary does not say nothing needs attention. */
+export function resolveAnomalies(candidates: Candidate[], layer: ReconciliationResult | null, options: { heldBack?: number } = {}): AnomalyOutcome {
     const booked = layer ? bookings(layer) : new Map<string, BookedAs>();
     const reconciledMonths = new Set(layer?.scope.months ?? []);
     const items = candidates.map((c): ResolvedAnomaly => {
-        const r = c.row, what = `${r.direction === 'Credit' ? 'Receipt' : 'Payment'} of ${amount(r.currency, r.signedAmount)} ${r.direction === 'Credit' ? 'from' : 'to'} ${r.counterparty} on ${longDate(r.date)}`;
+        const r = c.row, what = `${r.direction === 'Credit' ? 'Receipt' : 'Payment'} of ${amount(r.currency, r.signedAmount)} ${namesCounterparty(r) ? `${r.direction === 'Credit' ? 'from' : 'to'} ${r.counterparty}` : 'with no payee stated'} on ${longDate(r.date)}`;
         const why = c.findings.map(f => RULES[f.ruleId].title.toLowerCase()).join(', ');
         const contradiction = c.findings.find(f => SELF_CONTRADICTION.includes(f.ruleId));
         const b = booked.get(r.rowId) ?? null;
@@ -52,8 +54,9 @@ export function resolveAnomalies(candidates: Candidate[], layer: ReconciliationR
         return { ...c, resolution: 'FLAGGED', booked: null, rule: noLedger ? 'No ledger was supplied for this month, so the books cannot confirm the record.' : 'The books do not record this transaction, so nothing confirms it.', summary: `${what} looked unusual (${why}) and ${noLedger ? 'no ledger covers that month' : 'your books do not record it'}. Flagged for your technical team.` };
     });
     const flagged = items.filter(i => i.resolution === 'FLAGGED').length, corroborated = items.length - flagged;
-    const summary = !items.length ? 'No rule found anything unusual in the bank records.'
-        : `${items.length} unusual bank record${items.length === 1 ? '' : 's'} checked against your books: ${corroborated} confirmed as known transaction${corroborated === 1 ? '' : 's'}${flagged ? `, ${flagged} flagged for your technical team` : '. Nothing needs your attention'}.`;
+    const held = options.heldBack ?? 0;
+    const summary = !items.length ? `No rule found anything unusual in the bank records.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`
+        : `${items.length} unusual bank record${items.length === 1 ? '' : 's'} checked against your books: ${corroborated} confirmed as known transaction${corroborated === 1 ? '' : 's'}${flagged ? `, ${flagged} flagged for your technical team` : held ? '' : '. Nothing needs your attention'}.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`;
     return {
         version: ANOMALY_RESOLUTION_VERSION, items, corroborated, flagged, summary,
         rules: [

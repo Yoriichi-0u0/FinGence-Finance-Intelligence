@@ -14,6 +14,7 @@ import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import type { CashSourceRow } from '../poc-reconciliation/contracts';
 import type { ResolvedItem } from '../reconciliation/reconcile';
+import { namesCounterparty } from '../poc-anomalies/source';
 
 export const STITCH_KINDS = ['agrees', 'dates', 'drafted', 'loose', 'waiting', 'apart'] as const;
 export type StitchKind = typeof STITCH_KINDS[number];
@@ -50,7 +51,7 @@ export function weave(c: ProcessingContext | null): Woven | null {
     const o = c?.outputs;
     if (!c?.scope || !o?.bank || !o.ledger || !o.reconciliation) return null;
     const bank = new Map(o.bank.rows.map(r => [r.recordId, r])), ledger = new Map(o.ledger.rows.map(r => [r.recordId, r]));
-    const classified = new Map((o.classification?.rows ?? []).map(r => [r.rowId, r])), counterparty = new Map(o.bankRows.map(r => [r.rowId, r.counterparty]));
+    const classified = new Map((o.classification?.rows ?? []).map(r => [r.rowId, r])), counterparty = new Map(o.bankRows.filter(namesCounterparty).map(r => [r.rowId, r.counterparty]));
     const used = new Set<string>(), drawn: { kind: StitchKind; bank: CashSourceRow | null; books: CashSourceRow[] }[] = [];
     const add = (kind: (b: CashSourceRow | null, l: CashSourceRow[]) => StitchKind, bankId: string | null, ledgerIds: string[]) => {
         const b = bankId ? bank.get(bankId) ?? null : null, l = ledgerIds.flatMap(id => ledger.get(id) ?? []);
@@ -79,6 +80,7 @@ export function weave(c: ProcessingContext | null): Woven | null {
     for (const r of bank.values()) add(() => 'apart', r.recordId, []);
     for (const r of ledger.values()) add(() => 'apart', null, [r.recordId]);
 
+    // A bank record that names no payee goes by the bank's own words, so payroll and charges stay apart (#191).
     // The books name no payee, so an entry the bank has not shown takes the payee the same wording belongs to elsewhere in the run.
     const wording = new Map<string, string>();
     for (const d of drawn) if (d.bank && d.books.length === 1) wording.set(d.books[0].description, counterparty.get(d.bank.recordId) ?? d.bank.description);

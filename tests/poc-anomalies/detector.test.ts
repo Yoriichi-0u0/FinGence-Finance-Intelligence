@@ -27,8 +27,10 @@ describe('PoC anomaly source parsing', () => {
         expect(refusal(new TextEncoder().encode('a,b\n1,2'))).toBe('UNSUPPORTED_LAYOUT');
         expect(refusal(new Uint8Array([0xff, 0xfe, 0x00]))).toBe('NOT_UTF8');
         expect(refusal(new TextEncoder().encode(HEADER + '\n'))).toBe('EMPTY');
-        for (const bad of [{ amount: '1.5' }, { amount: '-1.00' }, { date: '2026-02-30' }, { counterparty: '' }])
+        for (const bad of [{ amount: '1.5' }, { amount: '-1.00' }, { date: '2026-02-30' }, { counterparty: 'x'.repeat(121) }])
             expect(refusal(csv([{ id: 'X', ...bad }]))).toBe('INVALID_ROWS');
+        // A row that names no payee is read, not refused (#191).
+        expect(refusal(csv([{ id: 'N', counterparty: '' }]))).toBeNull();
         // A signed amount that contradicts its direction is a review candidate, not a parse error.
         expect(refusal(csv([{ id: 'S', signed: '12.00' }]))).toBeNull();
         expect(refusal(csv([{ id: 'DUP' }, { id: 'DUP' }]))).toBe('INVALID_ROWS');

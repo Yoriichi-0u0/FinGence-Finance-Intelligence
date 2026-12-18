@@ -5,7 +5,7 @@ import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { fromCents } from '@/lib/poc-anomalies/source';
 import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/cash-classification/classify';
-import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, operatingByMonth, type Ratio } from '@/lib/cash-classification/insights';
+import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { Amount, SourceStrip, Stat, Unavailable, money, periodLabel, resultsEyebrow } from './shared';
 
@@ -38,6 +38,16 @@ function Bars({ title, rows, currency, total, priorLabel }: { title: string; row
             </li>;
         })}</ul>
     </Panel>;
+}
+
+/** What the concentration figures allow anyone to say. The share with no payer is always stated when there is one. */
+function concentrationNote(c: Concentration): string {
+    const heavy = (c.topThreeShare ?? 0) > 75 ? 'Receipts depend heavily on a few sources.' : null;
+    if (c.unnamedShare === null) return heavy ?? 'Receipts are spread across several sources.';
+    // Even if every unnamed receipt belonged to the top three, they would not pass the same mark.
+    if (c.top && (c.topThreeShare ?? 0) + c.unnamedShare <= 75) return `Receipts are spread across several sources. ${pct(c.unnamedShare)} of receipts name no payer.`;
+    const unnamed = `${pct(c.unnamedShare)} of receipts name no payer, so`;
+    return c.top ? `${heavy ? `${heavy} ` : ''}${unnamed} a few sources may account for more than this.` : `${unnamed} the largest sources are not known.`;
 }
 
 export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: NonNullable<ProcessingContext['scope']> }; k: CashClassification }) {
@@ -91,10 +101,10 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
             <Bars title="Where cash went" rows={payments} currency={currency} total={BigInt(act.OPERATING.outCents)} priorLabel={priorName} />
             <div className="min-w-0 space-y-5">
                 <Bars title="Where cash came from" rows={receipts} currency={currency} total={BigInt(act.OPERATING.inCents)} priorLabel={priorName} />
-                {customers.top ? <Panel title="Customer concentration" eyebrow={`${customers.customers} paying customers and channels`}>
+                {customers.top || customers.unnamedShare !== null ? <Panel title="Customer concentration" eyebrow={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'}>
                     <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
-                        <div><p className="text-[12px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top.name}</p><p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p></div>
-                        <div><p className="text-[12px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p><p className="text-xs text-[var(--muted)]">{(customers.topThreeShare ?? 0) > 75 ? 'Receipts depend heavily on a few sources.' : 'Receipts are spread across several sources.'}</p></div>
+                        <div><p className="text-[12px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
+                        <div>{customers.top ? <><p className="text-[12px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-xs text-[var(--muted)]">{concentrationNote(customers)}</p></div>
                     </div>
                 </Panel> : null}
             </div>
