@@ -33,18 +33,19 @@ describe('before anything is processed', async () => {
         const s = role ? session(role) : null, value = { enabled: role !== null, loading: false, session: s && { ...s, ai: { enabled: ai } }, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
         return renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: empty as never }, child))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     };
-    const gate = (view: 'today' | 'reports') => createElement(DemoGate, { view, illustrative: createElement('p', null, 'RM 1,284,500') });
+    const gate = (view: 'today' | 'reports') => createElement(DemoGate, { view });
     it('does not say where figures are computed: the live site processes on the server', () => {
         for (const role of ['FINANCE', 'SUPERADMIN', null] as const) {
             expect(idle(role, gate('today'))).toContain('This page then shows the checked results.');
             expect(idle(role, gate('today'))).not.toContain('computed in your browser');
         }
     });
-    it('signed in, shows no prototype with made-up figures on any page; the local demo keeps it, labelled', () => {
-        for (const view of ['today', 'reports'] as const) {
-            for (const role of ['FINANCE', 'SUPERADMIN'] as const) { expect(idle(role, gate(view))).not.toContain('illustrative design preview'); expect(idle(role, gate(view))).not.toContain('RM 1,284,500'); }
-            expect(idle(null, gate(view))).toContain('Original illustrative design preview (sample figures, not processed results)');
-        }
+    it('offers nobody example figures, signed in or not', () => {
+        for (const view of ['today', 'reports'] as const) for (const role of ['FINANCE', 'SUPERADMIN', null] as const) expect(idle(role, gate(view))).not.toMatch(/illustrative|sample figures/i);
+    });
+    it('in a local mode that has no such page, says so and points to Documents', () => {
+        const html = renderToStaticMarkup(createElement(DemoContext.Provider, { value: { ...empty, enabled: false } as never }, gate('reports')));
+        expect(html).toContain('Reports is not part of this local mode'); expect(html).toContain('href="/data"');
     });
     it('signed in, the banner names no method until there is a run, but still says when the AI is off', () => {
         const banner = createElement(DemoBanner);
