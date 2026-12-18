@@ -121,10 +121,11 @@ Use `askClaude` from `lib/server/ai/claude.ts`; do not build another Claude clie
 `afterClaude(part, reason)` says what answers instead: Groq only when Claude is unavailable, otherwise FinGence's rules.
 
 Each part uses Claude only when it is named in `FINGENCE_CLAUDE_TASKS` (`assistant`, `report`, `review`, `papers`,
-`proactive`, separated by commas). Empty or unset means none does. **No feature reads this setting yet.**
+`proactive`, separated by commas). Empty or unset means none does. Today only `assistant` is read: it lets Claude answer in Fin (`/api/ai/agent`) and in the two local chats.
 
 For a task that looks things up, use `runAgent` (`lib/server/agent/loop.ts`), or `askAgent` (`question.ts`) for one
 question. They send the fixed rules and tools, run the read-only tools, check the answer in code and allow one correction.
+A chat over a source of its own passes its own lookup as a `toolset` and calls `askSource` (`source-chat.ts`).
 
 - **Keep the fixed part fixed.** The rules, tools and answer format must be the same for every person, period and task, or
   the cache is lost. Names, months and the task go in the first message. A test compares the bytes.

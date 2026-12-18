@@ -54,11 +54,11 @@ describe('the assistant\'s tools on every sample', () => {
         expect(ledger.length).toBeGreaterThan(FIN_TOOL_NAMES.length);
     });
 
-    it('re-exposes the grounded Q&A tools unchanged', () => {
+    it('re-exposes the grounded Q&A tools with the same figures, plus the months they cover', () => {
         const { index } = runs.march;
         const mine = runFinTool(index, { name: 'counterparties', arguments: { direction: 'IN', limit: 5 } }, []);
         const theirs = runQueries(index, [{ tool: 'counterparties', direction: 'IN', limit: 5 }]);
-        expect(mine.ok && mine.facts.map(f => f.fields)).toEqual(theirs.map(f => f.fields));
+        expect(mine.ok && mine.facts.map(f => f.fields)).toEqual(theirs.map(f => ({ period: { kind: 'PERIOD', ym: '2026-03' }, ...f.fields })));
     });
     it('counts every changed category, so the largest few are not mistaken for all of them', () => {
         const { index } = runs['full year'], changed = biggestChanges(index.context.outputs.classification!, Number.MAX_SAFE_INTEGER).length;

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { sendConsentedChat, ConsentChatError, explainChatError, type ChatResponse } from './consent-chat';
 import { createChatPreview, DEMO_SESSION_COOKIE, demoSessionId, explainChatError as explainPreviewError, newDemoSessionId, type PreviewResponse } from './consent-chat';
 import { boundedJson, noStoreJson } from '../ai/request';
+import { askNotes, claudeReadsNotes } from './claude-chat';
 
 const previewBodySchema = z.object({ question: z.string().min(1).max(300) }).strict();
 const sendBodySchema = z.object({ previewId: z.string().uuid(), payloadHash: z.string().regex(/^[a-f0-9]{64}$/), consent: z.literal(true) }).strict();
@@ -23,6 +24,23 @@ export function createPreviewHandler(preview = createChatPreview) {
             const status = code === 'OBSIDIAN_DEMO_DISABLED' || code === 'OBSIDIAN_DEMO_LOOPBACK_REQUIRED' ? 404
                 : code.startsWith('QUESTION_REFUSED_') || code === 'SOURCE_EVIDENCE_UNAVAILABLE' ? 422 : code === 'QUESTION_INVALID' ? 400 : 503;
             return noStoreJson({ status: 'ERROR', groqUsed: false, model: null, citedSections: [], code, explanation: explainPreviewError(code) }, status);
+        }
+    };
+}
+
+/** Claude answers at once; the page says beforehand what is sent. A 404 wherever it is not switched on. */
+export function createAskHandler(ask = askNotes) {
+    return async function POST(request: Request) {
+        if (!claudeReadsNotes()) return noStoreJson({ code: 'UNAVAILABLE' }, 404);
+        const read = await boundedJson(request, 2048);
+        if ('refusal' in read) return read.refusal;
+        const parsed = previewBodySchema.safeParse(read.body);
+        if (!parsed.success) return noStoreJson({ code: 'QUESTION_INVALID', explanation: 'Enter a question of 300 characters or fewer.' }, 400);
+        try { return noStoreJson(await ask(request, parsed.data.question)); }
+        catch (error) {
+            const code = error instanceof Error ? error.message : 'CHAT_FAILED';
+            const status = code === 'OBSIDIAN_DEMO_DISABLED' || code === 'OBSIDIAN_DEMO_LOOPBACK_REQUIRED' ? 404 : code === 'QUESTION_INVALID' ? 400 : code === 'CHAT_BUSY' ? 409 : 503;
+            return noStoreJson({ code, explanation: code === 'CHAT_BUSY' ? 'Your last question is still being answered. Please wait for it first.' : explainChatError(code) }, status);
         }
     };
 }

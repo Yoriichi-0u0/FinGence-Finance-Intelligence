@@ -5,10 +5,14 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
+import { ClaudeAnswer } from './claude-answer';
 import { useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
+import { agentAvailable, aiHere, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
+import { NEXT_STEPS } from '@/lib/fin/answer';
+import { agentContext, stepWords, type AgentReply } from '@/lib/fin/agent-wire';
 import { askGrounded, gatewayQaModel, type GroundedRun } from '@/lib/grounded-qa/client';
 import { preCheck } from '@/lib/grounded-qa/gates';
 import { catalogue, groundingIndex } from '@/lib/grounded-qa/tools';
@@ -27,14 +31,16 @@ import { MAX_QUESTION } from '@/lib/grounded-qa/contracts';
  */
 export type FinMessage =
     | { id: number; role: 'user'; text: string }
-    | { id: number; role: 'fin'; text: string; links: FinPage[]; pending?: boolean; grounded?: GroundedRun | 'PENDING'; rule?: QaAnswer; run?: { id: string; label: string } };
+    | { id: number; role: 'fin'; text: string; links: FinPage[]; pending?: boolean; grounded?: GroundedRun | 'PENDING'; rule?: QaAnswer; run?: { id: string; label: string };
+        /** Claude's answer, the lookup it is on while it works, and why something else answered instead. */
+        claude?: AgentReply; step?: string; note?: string };
 
 const STORE = 'fingence-fin-v1', KEEP = 30;
 /** The conversation saved in this tab. It may be from an earlier version of the app, so its links are checked again. */
 export function restoreMessages(raw: string | null): FinMessage[] {
     try {
         const list = raw ? JSON.parse(raw) as FinMessage[] : [];
-        return Array.isArray(list) ? list.slice(-KEEP).map(m => m.role === 'fin' ? { ...m, links: knownLinks(m.links), pending: false, grounded: m.grounded === 'PENDING' ? undefined : m.grounded } : m) : [];
+        return Array.isArray(list) ? list.slice(-KEEP).map(m => m.role === 'fin' ? { ...m, links: knownLinks(m.links), pending: false, step: undefined, grounded: m.grounded === 'PENDING' ? undefined : m.grounded } : m) : [];
     } catch { return []; }
 }
 function load(): FinMessage[] { try { return restoreMessages(sessionStorage.getItem(STORE)); } catch { return []; } }
@@ -42,6 +48,8 @@ function save(list: FinMessage[]) { try { sessionStorage.setItem(STORE, JSON.str
 
 type FinValue = {
     open: boolean; setOpen: (open: boolean) => void; messages: FinMessage[]; busy: boolean; send: (text: string) => Promise<void>; reset: () => void; ai: boolean | null;
+    /** Whether Claude answers here. It reads the saved period on the server, so the panel says so before anything is sent. */
+    claude: boolean;
     /** The assistant's name: the one this person gave it, or Fin. */
     name: string;
     /** Rename the assistant, or return to Fin with null. Resolves to an error message, or null when saved. */
@@ -117,14 +125,14 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
     const prefEdits = useRef(0);
     // What the assistant's last turn ran into: it decides the paused and unsure moods until the next turn goes through.
     const [issue, setIssue] = useState<Issue>(null);
-    const [open, setOpen] = useState(false), [messages, setMessages] = useState<FinMessage[]>([]), [busy, setBusy] = useState(false), [ai, setAi] = useState<boolean | null>(null);
+    const [open, setOpen] = useState(false), [messages, setMessages] = useState<FinMessage[]>([]), [busy, setBusy] = useState(false), [ai, setAi] = useState<boolean | null>(null), [claude, setClaude] = useState(false);
     const next = useRef(1), latest = useRef<FinMessage[]>([]);
     useEffect(() => {
         const list = load(); latest.current = list; next.current = Math.max(0, ...list.map(m => m.id)) + 1;
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only state after hydration
         setMessages(list);
     }, []);
-    useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); return () => { live = false; }; }, []);
+    useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); agentAvailable().then(a => { if (live) setClaude(a); }); return () => { live = false; }; }, []);
     // The choices follow the person: from the workspace when signed in, from this browser when the workspace is off.
     const email = workspace.session?.email ?? null;
     useEffect(() => {
@@ -161,7 +169,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
     }, [prefs.motion]);
     const update = useCallback((fn: (list: FinMessage[]) => FinMessage[]) => { setMessages(prev => { const list = fn(prev); latest.current = list; save(list); return list; }); }, []);
 
-    const context = demo.context;
+    const context = demo.context, { savedRun } = demo;
     const index = useMemo(() => context ? groundingIndex(context) : null, [context]);
     const facts = useMemo(() => context ? qaFacts(context) : null, [context]);
 
@@ -171,11 +179,28 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         const userId = next.current++, finId = next.current++;
         // The words sent are the conversation so far plus this message (Fin's figures-free replies and the user's own text).
         // A verified answer's names travel with Fin's turn so "them" or "that payee" can be resolved; its figures do not.
-        const turns: FinTurn[] = [...latest.current.filter(m => m.text).map(m => ({ role: m.role, text: (m.role === 'fin' ? [m.text, verifiedContext(m.grounded)].filter(Boolean).join(' ') : m.text).slice(0, MAX_MESSAGE) })), { role: 'user' as const, text }].slice(-MAX_TURNS);
+        const turns: FinTurn[] = [...latest.current.map(m => ({ role: m.role, text: (m.role === 'fin' ? [m.text, verifiedContext(m.grounded), agentContext(m.claude)].filter(Boolean).join(' ') : m.text).slice(0, MAX_MESSAGE) })).filter(t => t.text), { role: 'user' as const, text }].slice(-MAX_TURNS);
         update(list => [...list, { id: userId, role: 'user', text }, { id: finId, role: 'fin', text: '', links: [], pending: true }]);
         const set = (patch: Partial<Extract<FinMessage, { role: 'fin' }>>) => update(list => list.map(m => m.id === finId && m.role === 'fin' ? { ...m, ...patch } : m));
         setBusy(true);
         try {
+            const source = index ? { id: context?.processingId ?? '', label: `${index.scope.businessName} · ${index.scope.period} · ${index.scope.currency}` } : undefined;
+            if (claude && index && context) {
+                const turn = await askAgentTurn(await savedRunId(context, savedRun), { processingId: context.processingId, name, tone: prefs.tone, page: finPage(pathname), turns }, tools => set({ step: stepWords(tools) }));
+                if (turn.go === 'SHOW') {
+                    const { reply } = turn, a = reply.status === 'ANSWERED' ? reply.answer : null;
+                    setIssue(null);
+                    set({ pending: false, step: undefined, claude: reply, run: source, text: reply.status === 'REFUSED' ? reply.reply : a!.kind === 'ANSWER' ? '' : a!.text, links: a?.links.filter(l => !a.nextStep || NEXT_STEPS[a.nextStep].href !== l) ?? [] });
+                    return;
+                }
+                // With no backup AI here either, the reply below already says that the AI cannot be reached.
+                set({ note: !ai && turn.note === BACKUP_ANSWERS ? undefined : turn.note, step: undefined });
+                if (turn.go === 'RULES') {
+                    setIssue(turn.code.startsWith('CHECK_') || turn.code === 'FORMAT' ? 'WITHHELD' : turn.code === 'AI_OFF' ? 'OFF' : null);
+                    set({ pending: false, rule: facts ? answerQuestion(facts, text.slice(0, MAX_QUESTION)) : undefined });
+                    return;
+                }
+            }
             // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Documents first.
             if (!ai) {
                 setIssue(null);
@@ -199,7 +224,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             const reply = verdict.reply;
             if (reply.kind !== 'FINANCE' || !index || !reply.financeQuestion) { set({ pending: false, text: reply.reply, links: reply.links }); return; }
             // The answer is tied to the run it was read from, so it is labelled if you switch runs while it is pending.
-            const cat = catalogue(index), source = { id: context?.processingId ?? '', label: `${cat.scope.businessName} · ${cat.scope.period} · ${cat.scope.currency}` };
+            const cat = catalogue(index);
             set({ pending: false, text: reply.reply, links: reply.links, grounded: 'PENDING', run: source });
             // FinGence's deterministic refusals apply to the user's own words too, so a rewrite can never erase one
             // (for example "which supplier…" rewritten as "who…").
@@ -212,7 +237,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             else if (grounded.status === 'UNAVAILABLE') setIssue(issueOf(grounded.error ?? 'UNREACHABLE'));
             set({ grounded, rule: grounded.status === 'ANSWERED' || !facts ? undefined : answerQuestion(facts, reply.financeQuestion) });
         } finally { setBusy(false); }
-    }, [ai, busy, context, facts, index, name, pathname, prefs.tone, update]);
+    }, [ai, busy, claude, context, facts, index, name, pathname, prefs.tone, savedRun, update]);
 
     const reset = useCallback(() => update(() => []), [update]);
     // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it. Fin can stay open beside the page, so Escape meant for
@@ -233,12 +258,12 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         const ready = !!context?.scope && !!context.outputs.reconciliation;
         const confidence = context ? processingConfidence(context) : null;
         return assistantMood({
-            processing, busy, ai, issue,
+            processing, busy, ai: aiHere(claude, ai), issue,
             attention: ready ? attentionCounts(context) : null,
             confidence: !confidence ? null : confidence.status === 'MEASURED' ? confidence.band : 'INCOMPLETE',
             period: context?.scope ? periodLabel(context.scope.period) : null,
         });
-    }, [processing, busy, ai, issue, context]);
+    }, [processing, busy, ai, claude, issue, context]);
     // "Pleased" hops once per run, not on every page or panel open: it is meant to be rare.
     const runId = context?.processingId ?? null;
     const [hoppedRun, setHoppedRun] = useState<string | null>(null);
@@ -248,7 +273,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         const timer = setTimeout(() => { rememberHop(runId); setHoppedRun(runId); }, 1200);
         return () => clearTimeout(timer);
     }, [hop, runId]);
-    const value = useMemo(() => ({ open: panel && open, setOpen, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood }), [panel, open, messages, busy, send, reset, ai, name, rename, prefs, savePrefs, mood]);
+    const value = useMemo(() => ({ open: panel && open, setOpen, messages, busy, send, reset, ai, claude, name, rename, prefs, savePrefs, mood }), [panel, open, messages, busy, send, reset, ai, claude, name, rename, prefs, savePrefs, mood]);
     const look = useMemo(() => ({ character: prefs.character, hop }), [prefs.character, hop]);
     // Only "found something" is announced, once per change, on every screen size, so screen-reader users hear what needs
     // them and no chatter.
@@ -312,9 +337,10 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
                 : <div key={m.id} className="flex gap-2.5"><Avatar mood={m.pending || m.grounded === 'PENDING' ? 'thinking' : typeof m.grounded === 'object' && m.grounded.status === 'WITHHELD' ? 'unsure' : 'idle'} />
                     <div className="min-w-0 flex-1 space-y-2">
-                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{fin.name} is thinking</span></p>
-                            : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>
-                                <p className="whitespace-pre-wrap">{m.text}</p>
+                        {m.note ? <p className="text-xs leading-snug text-[var(--muted)]">{m.note}</p> : null}
+                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}</span></p>
+                            : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>
+                                {m.claude ? <ClaudeAnswer reply={m.claude} busy={fin.busy} onAsk={q => void fin.send(q)} onNavigate={href => { if (compact && pathname !== href) stepAside(fin); }} earlier={m.run && m.run.id !== demo.context?.processingId ? m.run.label : null} /> : <p className="whitespace-pre-wrap">{m.text}</p>}
                                 {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => { if (compact && pathname !== href) stepAside(fin); }} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
                             </div>}
                         {m.grounded === 'PENDING' ? <p role="status" className="rise-in inline-flex items-center gap-2 text-xs text-[var(--muted)]"><TypingDots className="text-[var(--brand)]" />Reading the verified records</p>
@@ -332,7 +358,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                     placeholder={`Message ${fin.name}`} className={`${field} max-h-32 min-h-11 resize-none py-2.5 leading-snug`} />
                 <button type="submit" className={`${primaryButton} size-11 shrink-0 px-0`} disabled={!draft.trim() || fin.busy} aria-label="Send">{fin.busy ? <LoaderCircle aria-hidden="true" size={17} className="animate-spin" /> : <Send aria-hidden="true" size={17} />}</button>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-[var(--muted)]">{fin.ai === false ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
+            <p className="mt-2 text-[11px] leading-snug text-[var(--muted)]">{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{fin.claude ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
         </form>
     </div>;
 }

@@ -87,6 +87,8 @@ export type FinVerdict =
  */
 const FIGURE = /\d|[$€£¥%]|\b(?:MYR|SGD|USD|EUR|GBP|RM)\b/i;
 const NUMBER_WORD = /\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|dozens?|half|halves|twice|percent|per cent|quarter of)\b/i;
+/** A filled-in value as it may travel back to a model: a name stays, anything with a figure in it does not. */
+export const hidesFigures = (value: string) => FIGURE.test(value) || NUMBER_WORD.test(value) ? '[figure]' : value;
 export function verifyFinReply(content: unknown, req: Pick<FinRequest, 'run'>): FinVerdict {
     const parsed = finReplySchema.safeParse(content);
     if (!parsed.success) return { decision: 'WITHHELD', reason: 'SCHEMA' };
@@ -158,7 +160,6 @@ export const FIN_FALLBACK = {
 export const VERIFIED_PREFIX = 'Verified answer (figures withheld):';
 export function verifiedContext(run: GroundedRun | 'PENDING' | undefined): string | null {
     if (!run || run === 'PENDING' || run.status !== 'ANSWERED' || !run.verdict?.sentences) return null;
-    const words = run.verdict.sentences.map(sentence => sentence.map(seg => 'text' in seg ? seg.text
-        : FIGURE.test(seg.value) || NUMBER_WORD.test(seg.value) ? '[figure]' : seg.value).join('')).join(' ').replace(/\s+/g, ' ').trim();
+    const words = run.verdict.sentences.map(sentence => sentence.map(seg => 'text' in seg ? seg.text : hidesFigures(seg.value)).join('')).join(' ').replace(/\s+/g, ' ').trim();
     return words ? `${VERIFIED_PREFIX} ${words}`.slice(0, 400) : null;
 }

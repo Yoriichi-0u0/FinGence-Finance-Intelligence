@@ -171,7 +171,8 @@ const promptFor = (payload: Payload) => {
     return '<UNTRUSTED_FINANCE_CHAT_JSON>\n' + safe + '\n</UNTRUSTED_FINANCE_CHAT_JSON>';
 };
 const hashPayload = (payload: Payload) => createHash('sha256').update(promptFor(payload)).digest('hex');
-function questionRefusal(question: string): string | null {
+/** The chatbot's own refusals, whichever AI would answer. */
+export function questionRefusal(question: string): string | null {
     if (/\b(?:profit|loss(?:es)?|revenue|income|sales?|earnings?)\b/i.test(question)
         || /\b(?:money|cash)\b.{0,40}\b(?:made|earned)\b|\b(?:made|earned)\b.{0,40}\b(?:money|cash|this month|per month|monthly)\b/i.test(question)) return 'UNSUPPORTED_MEASURE';
     const guarded = preCheck(question);
@@ -265,6 +266,7 @@ export function financeChatErrorExplanation(code: string) {
     if (code === 'MODEL_CITATION_REQUIRED' || code === 'MODEL_CITATION_INVALID') return 'FinGence withheld the answer because its source citations could not be verified.';
     if (code === 'MODEL_RESPONSE_REFUSED') return 'FinGence withheld the answer because it did not pass the financial safety checks.';
     if (code.startsWith('QUESTION_REFUSED_')) return 'FinGence refused this question under its financial safety rules.';
+    if (code === 'CHAT_BUSY') return 'Your last question is still being answered. Please wait for it first.';
     if (code === 'PREVIEW_STALE') return 'The uploaded source or its verified summary changed after preview. Review a fresh preview before sending.';
     if (code === 'PREVIEW_EXPIRED') return 'This review expired. Create and approve a fresh preview.';
     if (code.includes('SESSION') || code.includes('PREVIEW')) return 'This review no longer matches this browser session. Create a new preview in this session.';
