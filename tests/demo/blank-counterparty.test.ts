@@ -2,10 +2,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Papa from 'papaparse';
+import { reportDocument } from '../../lib/ai-report/document';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
-import { COUNTERPARTY_NOT_STATED, parseSource, SourceError } from '../../lib/poc-anomalies/source';
+import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, SourceError } from '../../lib/poc-anomalies/source';
 import { detectAnomalies } from '../../lib/poc-anomalies/detector';
+import { readToday } from '../../lib/today';
+import { weave } from '../../lib/woven/stitches';
 
 // Issue #191: real statements often name no payee for payroll, statutory contributions, tax and bank charges.
 // The public full-year sample, read in memory with those payees blanked (the pinned file itself is never changed).
@@ -34,6 +37,8 @@ describe('a statement with no payee on some rows (#191)', () => {
         const rows = parseSource(new TextEncoder().encode(bank.csv)).rows;
         expect(rows).toHaveLength(633);
         expect(rows.filter(r => r.counterparty === COUNTERPARTY_NOT_STATED)).toHaveLength(47);
+        // Spaces alone are a blank too, in the file and wherever a row is asked whether it names a payee.
+        expect([' ', '', ` ${COUNTERPARTY_NOT_STATED} `, 'Staff Payroll'].map(counterparty => namesCounterparty({ counterparty }))).toEqual([false, false, false, true]);
         // Still refused: a counterparty longer than the limit is not a missing one.
         const long = bank.csv.replace(',Showroom Card Settlement,', `,${'x'.repeat(121)},`);
         expect(() => parseSource(new TextEncoder().encode(long))).toThrow(SourceError);
@@ -66,13 +71,12 @@ describe('a statement with no payee on some rows (#191)', () => {
         expect(large.every(i => i.resolution === 'CORROBORATED_BY_BOOKS')).toBe(true);
         expect(c.outputs.anomalyResolution!.flagged).toBe(1);
     });
-    it('asks a person about a large payment without a payee that the books show as a smaller one', async () => {
-        // The reconciliation alone prepares an entry to match the bank and asks nobody, so the amount check must.
-        const parsed = Papa.parse<Record<string, string>>(bank.csv, { header: true, skipEmptyLines: 'greedy' });
-        const row = parsed.data.find(r => r.Counterparty === 'Rapid Demo Logistics' && r.StatementMonth === '2025-05')!;
-        Object.assign(row, { BankAmountMYR: '500000.00', SignedCashMovementMYR: '-500000.00', BankDescription: 'TRANSFER', Counterparty: '' });
-        const run = await processDocuments([doc(BANK, Papa.unparse(parsed.data, { columns: parsed.meta.fields, newline: '\n' }) + '\n'), doc(LEDGER, text(LEDGER))]);
-        expect(needsYou(run).find(r => r.bankRecordId === row.BankTransactionID)).toMatchObject({ reason: 'FLAGGED' });
+    it('keeps unnamed rows apart in the cloth, each under the words the bank uses', () => {
+        const w = weave(c)!, shown = w.stitches.map(x => x.payee);
+        expect(shown).not.toContain(COUNTERPARTY_NOT_STATED);
+        const ids = new Set(c.outputs.bankRows.filter(r => r.counterparty === COUNTERPARTY_NOT_STATED).map(r => r.rowId));
+        expect(new Set(w.stitches.filter(x => x.bank && ids.has(x.bank.id)).map(x => x.payee)).size).toBeGreaterThan(3);
+        expect(JSON.stringify(readToday(c), (_, v) => typeof v === 'bigint' ? v.toString() : v)).not.toMatch(/(to|from|for) Not stated in source/);
     });
     it('leaves the findings on rows that do name a payee as they were', () => {
         const named = parseSource(new TextEncoder().encode(text(BANK))).rows, still = new Set(c.outputs.bankRows.filter(r => r.counterparty !== COUNTERPARTY_NOT_STATED).map(r => r.rowId));
@@ -95,5 +99,30 @@ describe('the anomaly rules with no payee', () => {
         const rows = [...Array.from({ length: 10 }, (_, i) => row(i, 'Payment', 'Debit', `1${i}.00`)), row(10, COUNTERPARTY_NOT_STATED, 'Debit', '5000.00'), row(11, COUNTERPARTY_NOT_STATED, 'Credit', '7.00')];
         const found = detectAnomalies(rows).flatMap(a => a.findings.map(f => ({ id: a.row.rowId, ruleId: f.ruleId, rationale: f.rationale })));
         expect(found).toEqual([{ id: 'R10', ruleId: 'AMOUNT_OUTLIER', rationale: expect.stringMatching(/debits of B1\.$/) }]);
+    });
+});
+
+describe('two large payments without a payee on one day, which the books show as smaller ones (#191)', () => {
+    // The reconciliation alone prepares entries to match the bank and asks nobody, so the amount check must.
+    let run: ProcessingContext, ids: string[];
+    beforeAll(async () => {
+        const parsed = Papa.parse<Record<string, string>>(bank.csv, { header: true, skipEmptyLines: 'greedy' });
+        const debits = parsed.data.filter(r => r.BankDirection === 'Debit' && r.Counterparty && r.StatementMonth === '2025-05');
+        const pair = debits.flatMap(r => { const same = debits.filter(x => x.ValueDate === r.ValueDate); return same.length > 1 ? [same.slice(0, 2)] : []; })[0];
+        pair.forEach((r, i) => Object.assign(r, { BankAmountMYR: `${5 + i}00000.00`, SignedCashMovementMYR: `-${5 + i}00000.00`, BankDescription: 'TRANSFER', Counterparty: '' }));
+        ids = pair.map(r => r.BankTransactionID);
+        run = await processDocuments([doc(BANK, Papa.unparse(parsed.data, { columns: parsed.meta.fields, newline: '\n' }) + '\n'), doc(LEDGER, text(LEDGER)), doc(HISTORY, history.csv)]);
+    });
+    it('asks a person about both', () => {
+        for (const id of ids) expect(needsYou(run).find(r => r.bankRecordId === id), id).toMatchObject({ reason: 'FLAGGED' });
+    });
+    it('describes them without inventing a payee', () => {
+        const items = run.outputs.anomalyResolution!.items.filter(i => ids.includes(i.row.rowId));
+        for (const i of items) expect(i.summary).toMatch(/^Payment of MYR [56]00,000\.00 with no payee stated on \d+ May 2025 looked unusual/);
+        expect(readToday(run)!.open.filter(o => ids.includes(o.id.replace('bank:', ''))).map(o => o.payee)).toEqual(['TRANSFER', 'TRANSFER']);
+    });
+    it('lists both in the report, not one for the two', () => {
+        const unusual = reportDocument(run)!.notes.unusual.filter(u => u.label === COUNTERPARTY_NOT_STATED).map(u => u.amount);
+        expect(unusual).toEqual(expect.arrayContaining([-50000000n, -60000000n]));
     });
 });

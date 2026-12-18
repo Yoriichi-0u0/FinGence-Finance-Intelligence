@@ -112,7 +112,9 @@ export function reportDocument(c: ProcessingContext): ReportDocument | null {
     }
     const rule = (id: string) => flagged.get(id)!.findings.map(f => RULES[f.ruleId].title.toLowerCase()).join('; ');
     for (const r of k.rows) if (r.category === NOT_IN_BOOKS && months.includes(r.period)) unusual.push({ when: r.date, label: r.counterparty, amount: BigInt(r.signedCents), why: flagged.has(r.rowId) ? `Not recorded in the books and still flagged: ${rule(r.rowId)}.` : 'Not recorded in the books; a correcting entry has been prepared.' });
-    for (const [id, a] of flagged) if (!unusual.some(u => u.label === a.row.counterparty && u.when === a.row.date)) unusual.push({ when: a.row.date, label: a.row.counterparty, amount: toCents(a.row.signedAmount), why: `Still flagged after checking the books: ${rule(id)}.` });
+    // By record, not by payee and date: two on one day, above all two that name no payee, are two records (#191).
+    const listed = new Set(k.rows.filter(r => r.category === NOT_IN_BOOKS && months.includes(r.period)).map(r => r.rowId));
+    for (const [id, a] of flagged) if (!listed.has(id)) unusual.push({ when: a.row.date, label: a.row.counterparty, amount: toCents(a.row.signedAmount), why: `Still flagged after checking the books: ${rule(id)}.` });
 
     const periods = c.outputs.resolution?.periods ?? [];
     return {

@@ -37,7 +37,7 @@ export const MAX_SOURCE_ROWS = 20000;
 /** What a row with no payee records as its counterparty (#191): statements often name none for payroll, tax or bank charges. */
 export const COUNTERPARTY_NOT_STATED = 'Not stated in source';
 /** True when the row names a payee; rows without one are never grouped together as if they were one. */
-export const namesCounterparty = (row: Pick<SourceRow, 'counterparty'>) => row.counterparty !== COUNTERPARTY_NOT_STATED;
+export const namesCounterparty = (row: Pick<SourceRow, 'counterparty'>) => { const name = row.counterparty.trim(); return name !== '' && name !== COUNTERPARTY_NOT_STATED; };
 const money = /^\d{1,12}\.\d{2}$/, signed = /^-?\d{1,12}\.\d{2}$/, id = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export function validDate(value: string) {
