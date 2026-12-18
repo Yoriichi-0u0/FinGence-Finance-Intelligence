@@ -24,6 +24,36 @@ function as(role: Role | null, child: ReactNode, viewRole: Role | null = role) {
     return renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(Provider, { enabled: true }, child))).replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 }
 
+describe('before anything is processed', async () => {
+    const { DemoGate } = await import('../../components/demo/gate');
+    const { DemoContext } = await import('../../components/demo/context');
+    const empty = { enabled: true, status: 'empty', context: null, savedRun: null, clear: () => undefined };
+    /** The page as it stands once the browser has found no stored run. */
+    const idle = (role: Role | null, child: ReactNode, ai = true) => {
+        const s = role ? session(role) : null, value = { enabled: role !== null, loading: false, session: s && { ...s, ai: { enabled: ai } }, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        return renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: empty as never }, child))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    };
+    const gate = (view: 'today' | 'reports') => createElement(DemoGate, { view, illustrative: createElement('p', null, 'RM 1,284,500') });
+    it('does not say where figures are computed: the live site processes on the server', () => {
+        for (const role of ['FINANCE', 'SUPERADMIN', null] as const) {
+            expect(idle(role, gate('today'))).toContain('This page then shows the checked results.');
+            expect(idle(role, gate('today'))).not.toContain('computed in your browser');
+        }
+    });
+    it('signed in, shows no prototype with made-up figures on any page; the local demo keeps it, labelled', () => {
+        for (const view of ['today', 'reports'] as const) {
+            for (const role of ['FINANCE', 'SUPERADMIN'] as const) { expect(idle(role, gate(view))).not.toContain('illustrative design preview'); expect(idle(role, gate(view))).not.toContain('RM 1,284,500'); }
+            expect(idle(null, gate(view))).toContain('Original illustrative design preview (sample figures, not processed results)');
+        }
+    });
+    it('signed in, the banner names no method until there is a run, but still says when the AI is off', () => {
+        const banner = createElement(DemoBanner);
+        expect(idle('ADMIN', banner)).toContain('SAIC'); expect(idle('ADMIN', banner)).not.toContain('Rule-based processing');
+        expect(idle('ADMIN', banner, false)).toContain('AI is off · rules only');
+        expect(idle(null, banner)).toContain('rule-based processing in your browser, not live AI');
+    });
+});
+
 describe('page chrome by role', async () => {
     const context: ProcessingContext = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
     const fingerprint = context.documents[0].sha256.slice(0, 12);
