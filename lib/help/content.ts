@@ -1,0 +1,45 @@
+/**
+ * What the Help page says, in one place. The privacy rows state what the code and the SQL really do:
+ * tests/help/help.test.ts fails when the two stop agreeing, so a change to what is stored changes these words too.
+ */
+export const MEANINGS: { term: string; meaning: string; todo: string; href: string; page: string }[] = [
+    { term: 'Set aside', href: '/data', page: 'Documents', meaning: 'FinGence could not check a whole document, so it gives no figures from it instead of guessing.',
+        todo: 'Open Documents and read the reason beside the document. Correct the file or export it again, then process it once more.' },
+    { term: 'Held back', href: '/data#held-back', page: 'Documents', meaning: 'One row of a CSV file could not be read. The rest was processed, and that row is in no total.',
+        todo: 'Documents lists the row with its line and the reason. Correct that line in your file, then process it again.' },
+    { term: 'Needs you', href: '/', page: 'Today', meaning: 'A record looks unusual, has no explanation, or is missing from your books. It is a reason to look, never a finding of fraud.',
+        todo: 'Compare it with the original papers, correct your books if they are wrong, then process again.' },
+    { term: 'Prepared entry', href: '/reconciliation', page: 'Reconciliation', meaning: 'An entry that would make your books agree with the bank. FinGence prepares it and never posts it anywhere.',
+        todo: 'Check it, then enter it in your accounting system yourself.' },
+];
+
+const ORGANIZATION = 'You, and Admins and Superadmins of your organization.';
+/** What is kept for a person who signs in: what, where, for how long, and who can see it in FinGence. */
+export const STORED: { what: string; where: string; kept: string; who: string }[] = [
+    { what: 'The documents you process', where: 'Private file storage (Supabase, Singapore), one copy of each', who: ORGANIZATION,
+        kept: 'Until you or an Admin delete every saved run that uses them. When storage is full, new documents are not kept.' },
+    { what: 'The saved run: business, period, confidence, a summary of the report, and what was read from the documents', where: 'FinGence database (Supabase, Singapore)', who: ORGANIZATION,
+        kept: 'Until you or an Admin delete the run in History.' },
+    { what: 'The verified records and results: dates, amounts, references, descriptions and payees, with each file name and its checks', where: 'FinGence database (Supabase, Singapore)', who: 'No page shows these records to other people. Admins and Superadmins see each file name, its checks and how many records it had.',
+        kept: 'They stay after you delete the run. There is no automatic deletion yet, so ask the FinGence team to remove them.' },
+    { what: 'Matching suggestions, where they are on: the references of two records and why they may belong together', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.',
+        kept: 'They stay after you delete the run. There is no automatic deletion yet.' },
+    { what: 'A copy of your documents and results, and your chat with the assistant', where: 'This browser tab only', who: 'Anyone using this tab.',
+        kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
+    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password is stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
+        kept: 'There is no automatic deletion yet.' },
+    { what: 'Your assistant settings and your Testing checklist answers', where: 'FinGence database (Supabase, Singapore)', who: 'Only you see your settings. Admins and Superadmins also see your checklist answers.',
+        kept: 'Until you change them. There is no automatic deletion yet.' },
+    { what: 'A code made from your network address, used to limit how often FinGence can be used. The address itself is not kept.', where: 'FinGence database (Supabase, Singapore) and a usage counter (Upstash)', who: 'No page shows it.',
+        kept: 'In the counter for about a day. With a run processed on the server there is no automatic deletion yet.' },
+    { what: 'A record of each AI call: feature, model, time and outcome, never the question, the answer or an amount', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins, on the Technical log.',
+        kept: 'For 90 days. Older ones are removed when the next AI call is made.' },
+];
+
+/** What leaves FinGence for an AI provider, by feature. A feature that is off sends nothing. */
+export const AI_SHARING: { feature: string; sent: string; to: string }[] = [
+    { feature: 'Reading an unfamiliar layout', to: 'Groq', sent: 'The file name, up to 25 lines of the document, and each heading with up to five examples from each column. A second try also says which check failed. A short document can be sent whole. A document in a layout FinGence knows sends nothing.' },
+    { feature: 'Questions to your assistant', to: 'Groq, or Anthropic where Claude is on', sent: 'Your question and recent messages, the business, the names and months of the period, and the checked figures or records needed to answer. Claude can also look at your other saved periods.' },
+    { feature: 'The AI report', to: 'Groq', sent: 'The business, the period, and the checked figures and names each section is about.' },
+    { feature: 'Matching suggestions, where they are on', to: 'Groq', sent: 'The date, amount and reference of the bank and ledger records that may belong together.' },
+];

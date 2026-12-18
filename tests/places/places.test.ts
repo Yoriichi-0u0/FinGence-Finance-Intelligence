@@ -38,12 +38,12 @@ describe('the five places', () => {
 describe('the account menu', () => {
     const labels = (flags: Parameters<typeof menuPages>[0]) => menuPages(flags).map(p => p.label);
     it('gives everyone signed in the checklist, and Admins the three pages they run FinGence from', () => {
-        expect(labels({ workspace: true })).toEqual(['Testing checklist']);
-        expect(labels({ workspace: true, admin: true })).toEqual(['Team', 'Operations', 'Technical log', 'Testing checklist']);
+        expect(labels({ workspace: true })).toEqual(['Help', 'Testing checklist']);
+        expect(labels({ workspace: true, admin: true })).toEqual(['Help', 'Team', 'Operations', 'Technical log', 'Testing checklist']);
     });
     it('has the two local pages only where the server enables them', () => {
-        expect(labels({})).toEqual([]);
-        expect(labels({ administration: true, management: true })).toEqual(['Administration', 'Management']);
+        expect(labels({})).toEqual(['Help']);
+        expect(labels({ administration: true, management: true })).toEqual(['Help', 'Administration', 'Management']);
     });
 });
 

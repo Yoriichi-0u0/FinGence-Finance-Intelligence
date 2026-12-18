@@ -11,7 +11,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 /** Availability only; no secret, quota or configuration detail beyond the model name is disclosed. */
 export async function GET() {
     if (!aiGatewayEnabled()) return notFound();
-    return json({ available: true, provider: 'GROQ', model: interpreterModel(), sends: 'Column headings, column profiles and up to 21 lines of an unfamiliar document; never the whole file.' });
+    return json({ available: true, provider: 'GROQ', model: interpreterModel(), sends: 'The file name, up to 25 lines of an unfamiliar document and up to five examples from each column; a short document can be sent whole.' });
 }
 
 /**
