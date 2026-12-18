@@ -369,7 +369,7 @@ financial access is enabled. The older M3/Production page branches remain intact
 replaces the mock with a deterministic six-month-mean baseline over the Finance-uploaded source,
 with rolling-origin WAPE/MAE backtests (pooled receipts 18.01%, payments 9.81%, net 52.85% —
 worse than last month's 46.90%). Bank receipts/payments only; not AI, revenue or a cash flow
-statement. GET-only, Finance-only, audited; the illustrative page remains when the PoC is off.
+statement. GET-only, Finance-only, audited; without the PoC the page shows the current run (the illustrative page went on 19 December 2026).
 
 ## Issue #34 combined local PoC — 31 October 2026
 
@@ -637,9 +637,8 @@ test resolvers do not implement production authentication or authorization.
 
 **Izzat:** consume agreed backend/API reporting DTOs, or the typed in-memory analytics view
 from [the team example](../../examples/integration/team-reuse.ts) when explicitly building a
-local demonstration. Keep warning indicators and source drill-down. Other illustrative
-pages are not automatically populated from uploads; never turn their mock values into
-claims about processed client data. AI reporting output/eligibility remains a separate contract.
+local demonstration. Keep warning indicators and source drill-down. The illustrative
+pages went on 19 December 2026; never bring example values back beside processed data. AI reporting output/eligibility remains a separate contract.
 
 Teammate feature branches can contain newer unpublished-to-main interfaces. Inspect their
 actual commits before integration; this guide does not merge or certify them. Resolve
