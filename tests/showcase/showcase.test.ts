@@ -5,7 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { readShowcase, SAMPLE_FILES } from '../../lib/showcase';
-import { layOut } from '../../lib/woven/layout';
+import { layOut, strandsOf } from '../../lib/woven/layout';
 import { sheetsOf } from '../../lib/woven/sheets';
 
 vi.mock('server-only', () => ({}));
@@ -65,6 +65,11 @@ describe('what the sample check shows', async () => {
     it('shows nothing for a run that did not finish', async () => {
         expect(readShowcase(null)).toBeNull();
         expect(readShowcase(await processDocuments([read(SAMPLE_FILES[0])]))).toBeNull();
+    });
+    it('draws each side with the very threads the finished cloth has', () => {
+        const l = layOut(s.woven, 900), settled = l.marks.filter(m => m.stitch.kind === 'agrees' || m.stitch.kind === 'dates');
+        const lines = (strands: { thread: number; look: string; d: string }[]) => strands.flatMap(x => x.d.split('M').filter(Boolean).map(d => `${x.thread}:${x.look}:${d}`)).sort();
+        expect([...lines(strandsOf(settled, -1)), ...lines(strandsOf(settled, 1))].sort()).toEqual(lines(strandsOf(settled)));
     });
     it('draws what each side holds on its own sheet, and the prepared entries only once they meet', () => {
         const l = layOut(s.woven, 900), sheets = sheetsOf(l), held = (side: -1 | 1) => l.marks.reduce((n, m) => n + m.held.filter(h => h.side === side).length, 0);

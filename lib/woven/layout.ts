@@ -41,12 +41,13 @@ export function strandsOf(marks: Mark[], only?: HalfMark['side']): Strand[] {
     [...marks].sort((a, b) => b.half - a.half || a.stitch.id.localeCompare(b.stitch.id)).forEach((m, n) => {
         const { stitch: s, half, wide } = m, random = grain(n * 7919 + 11);
         for (const { side, x: cx, look } of m.halves) {
-            if (only && side !== only) continue;
             let line = 0;
             for (let o = PITCH / 2; o < half; o += PITCH, line++) {
                 const w1 = wide * (1 - o / half) + 0.8 + (look === 'whole' ? random() * 1.5 : 0), yy = r1((Math.floor((m.y + side * o) / PITCH) + 0.5) * PITCH);
                 if (look === 'draft' && line % 2) continue;
-                draw(s.thread, look === 'whole' ? (random() < 0.5 ? 'strong' : 'soft') : look, `M${r1(cx - w1)} ${yy}H${r1(cx + w1)}`);
+                const thick = look === 'whole' ? (random() < 0.5 ? 'strong' : 'soft') : look;
+                // Left out only here, after the chances are drawn, so one side alone has the same threads as in the whole cloth.
+                if (!only || side === only) draw(s.thread, thick, `M${r1(cx - w1)} ${yy}H${r1(cx + w1)}`);
             }
         }
     });
