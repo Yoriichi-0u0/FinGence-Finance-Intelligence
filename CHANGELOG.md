@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **One bad row no longer stops the whole run:** in a CSV bank statement or ledger, a row FinGence cannot read is now held back and the rest is processed. Documents lists each held row with its line and reason, Today counts it, confidence is at most "Check advised", and the reports say their totals leave it out. A record that row could have matched is flagged, not explained away. A file still stops when more than 10% of its rows are bad (#197).
 - **A scan read a little below 90% lowers confidence in part, not to zero:** its money now counts at the confidence it was read with, so the Scanned sample shows 85% (Low) instead of 0%. The 90% bar is also listed as a check of its own, so the checks no longer read "all passed" beside a low figure (#194).
 - **Fin dims only where it covers the sign-in words:** on screens like 1440x900, Fin now stays bright beside the headline and only goes quieter where it actually lies over a line of text (#190).
 - **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
