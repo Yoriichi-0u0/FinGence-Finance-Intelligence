@@ -44,3 +44,13 @@ The bank file's own category columns (for example `HFCategoryLabel`) are evaluat
 - A ledger without a category column falls back to the payee view, and the page says why.
 
 It is cash basis only: never revenue, expenses or profit.
+
+## Earlier amounts that are not known
+
+Earlier months are classified by payee, so a payment that names no payee stays "Not classified". When a category shows nothing in the earlier period while money in the same direction could not be classified, its amount is **not known**, never zero (`amountNotKnown`).
+
+- The statement and the AI report show a dash. The money stays in "Not classified", so the column still adds up.
+- A ratio that rests on such an amount is not available.
+- "What changed" leaves the category out, and `notCompared` names it on the page and in Fin's answer.
+
+A category that is only partly classified still shows the part that is known.

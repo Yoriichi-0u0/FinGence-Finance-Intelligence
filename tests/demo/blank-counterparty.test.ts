@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Papa from 'papaparse';
 import { reportDocument } from '../../lib/ai-report/document';
+import { biggestChanges, cashFlowStatement, cashRatios, notCompared } from '../../lib/cash-classification/insights';
 import { needsYou } from '../../lib/demo/attention';
+import { runFinTool } from '../../lib/fin/tools';
+import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, SourceError } from '../../lib/poc-anomalies/source';
 import { detectAnomalies } from '../../lib/poc-anomalies/detector';
@@ -86,6 +89,50 @@ describe('a statement with no payee on some rows (#191)', () => {
     it('gives earlier history rows without a payee no category borrowed from other unnamed rows', () => {
         const k = c.outputs.classification!;
         expect(Object.keys(k.payees).filter(key => key.startsWith(COUNTERPARTY_NOT_STATED))).toEqual([]);
+    });
+});
+
+describe('earlier months whose payments name no payee (#191)', () => {
+    // Earlier rows are classified by payee, so payroll, tax and charges of 2024 cannot be told apart here. They are not zero.
+    it('gives no earlier ratio that rests on them, and keeps the ones that do not', () => {
+        const ratios = Object.fromEntries(cashRatios(c.outputs.classification!).map(r => [r.id, [r.current, r.prior]]));
+        expect(ratios).toEqual({ 'operating-margin': [19.58, 7.28], payroll: [33.95, null], direct: [31.82, 36.98], 'fixed-cover': [2.16, null] });
+    });
+    it('leaves their earlier amount out of the statement, whose earlier column still adds up', () => {
+        const k = c.outputs.classification!, sections = cashFlowStatement(k), lines = sections.flatMap(s => [...s.receipts, ...s.payments]), prior = (name: string) => lines.find(l => l.category === name)!.prior;
+        expect(['Payroll', 'Taxes', 'Equipment'].map(prior)).toEqual([null, null, null]);
+        expect(prior('Rent')).toBe(-11400000n);
+        expect(prior('Not classified')).toBe(-51197237n);
+        for (const s of sections) expect([...s.receipts, ...s.payments].reduce((t, l) => t + (l.prior ?? 0n), 0n), s.activity).toBe(s.net.prior);
+    });
+    it('never calls them new or ranks a change from nothing, and names what was not compared', () => {
+        const k = c.outputs.classification!;
+        expect(biggestChanges(k).map(x => x.category)).toEqual(['Trade receipts', 'Sales receipts', 'Materials', 'Delivery', 'Utilities']);
+        expect(notCompared(k)).toEqual(['Equipment', 'Insurance', 'Payroll', 'Sales refunds', 'Taxes']);
+    });
+    it('compares nothing by category when no earlier row names a payee', async () => {
+        const parsed = Papa.parse<Record<string, string>>(text(HISTORY), { header: true, skipEmptyLines: 'greedy' });
+        const unnamed = Papa.unparse(parsed.data.map(r => ({ ...r, Counterparty: '' })), { columns: parsed.meta.fields, newline: '\n' }) + '\n';
+        const k = (await processDocuments([doc(BANK, text(BANK)), doc(LEDGER, text(LEDGER)), doc(HISTORY, unnamed)])).outputs.classification!;
+        expect(cashRatios(k).map(r => [r.id, r.prior])).toEqual([['operating-margin', 3.14], ['payroll', null], ['direct', null], ['fixed-cover', null]]);
+        expect(biggestChanges(k)).toEqual([]);
+        expect(cashFlowStatement(k).flatMap(s => [...s.receipts, ...s.payments]).filter(l => l.prior !== null).map(l => l.category)).toEqual(['Not classified', 'Not classified']);
+    });
+    it('still says a category is new when every earlier row is classified', async () => {
+        const k = (await processDocuments([doc(BANK, text(BANK)), doc(LEDGER, text(LEDGER)), doc(HISTORY, text(HISTORY))])).outputs.classification!;
+        expect(notCompared(k)).toEqual([]);
+        expect(biggestChanges(k).find(x => x.category === 'Equipment')).toMatchObject({ prior: 0n, percent: null });
+    });
+    it('Fin says the earlier amount is not known, never that it was zero or that there is no earlier period', () => {
+        const index = groundingIndex(c)!, said = (name: string, args: object) => JSON.stringify(runFinTool(index, { name, arguments: args }, []), (_, v) => typeof v === 'bigint' ? v.toString() : v);
+        expect(said('cash_flow_statement', {})).toContain('not known: some earlier records could not be classified');
+        expect(said('cash_flow_statement', {})).not.toContain('no prior period');
+        expect(said('biggest_changes', { limit: 6 })).toContain('Equipment, Insurance, Payroll, Sales refunds, Taxes');
+    });
+    it('the AI report prints no zero for them, and its earlier column still adds up', () => {
+        const d = reportDocument(c)!, operating = d.statement.find(s => s.activity === 'OPERATING')!, line = (name: string) => [...operating.receipts, ...operating.payments].find(l => l.category === name)!.values[1];
+        expect([line('Payroll'), line('Taxes'), line('Rent')]).toEqual([null, null, -11400000n]);
+        for (const s of d.statement) expect([...s.receipts, ...s.payments].reduce((t, l) => t + (l.values[1] ?? 0n), 0n), s.activity).toBe(s.net[1]);
     });
 });
 
