@@ -3,6 +3,7 @@
  * cash-basis ratios and monthly activity series. Pure, integer cents; every figure traces to classified bank records.
  */
 import { ACTIVITIES, BANK_CHARGES, DUPLICATE_BANK, INTEREST_RECEIVED, NOT_CLASSIFIED, NOT_IN_BOOKS, type Activity, type CashClassification, type CategoryTotal } from './classify';
+import { namesCounterparty } from '../poc-anomalies/source';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
 const big = (v: string | undefined) => BigInt(v ?? '0');
@@ -93,13 +94,17 @@ export function cashRatios(k: CashClassification): Ratio[] {
     return out;
 }
 
-export type Concentration = { customers: number; top: { name: string; share: number | null } | null; topThreeShare: number | null };
-/** How much of customer receipts the largest payers account for (the books' operating receipts only). */
+export type Concentration = { customers: number; top: { name: string; share: number | null } | null; topThreeShare: number | null; unnamedShare: number | null };
+/**
+ * How much of customer receipts the largest payers account for (the books' operating receipts only). Receipts that name no
+ * payer are not one customer (#191): they stay in the total, and `unnamedShare` says how much of it they are.
+ */
 export function customerConcentration(k: CashClassification): Concentration {
     const byPayer = new Map<string, bigint>();
-    for (const r of k.rows) if (r.basis === 'BOOKS' && r.activity === 'OPERATING' && BigInt(r.signedCents) > 0n) byPayer.set(r.counterparty, (byPayer.get(r.counterparty) ?? 0n) + BigInt(r.signedCents));
-    const total = [...byPayer.values()].reduce((t, v) => t + v, 0n), ranked = [...byPayer.entries()].sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : a[0].localeCompare(b[0]));
-    return { customers: ranked.length, top: ranked[0] ? { name: ranked[0][0], share: ratioPercent(ranked[0][1], total) } : null, topThreeShare: ratioPercent(ranked.slice(0, 3).reduce((t, [, v]) => t + v, 0n), total) };
+    let unnamed = 0n;
+    for (const r of k.rows) if (r.basis === 'BOOKS' && r.activity === 'OPERATING' && BigInt(r.signedCents) > 0n) if (!namesCounterparty(r)) unnamed += BigInt(r.signedCents); else byPayer.set(r.counterparty, (byPayer.get(r.counterparty) ?? 0n) + BigInt(r.signedCents));
+    const total = [...byPayer.values()].reduce((t, v) => t + v, unnamed), ranked = [...byPayer.entries()].sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : a[0].localeCompare(b[0]));
+    return { customers: ranked.length, top: ranked[0] ? { name: ranked[0][0], share: ratioPercent(ranked[0][1], total) } : null, topThreeShare: ratioPercent(ranked.slice(0, 3).reduce((t, [, v]) => t + v, 0n), total), unnamedShare: unnamed ? ratioPercent(unnamed, total) : null };
 }
 
 export type ActivityMonth = { period: string; receipts: bigint; payments: bigint; net: bigint; priorNet: bigint | null };

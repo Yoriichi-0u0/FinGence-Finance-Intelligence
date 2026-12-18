@@ -94,7 +94,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
                 {customers.top ? <Panel title="Customer concentration" eyebrow={`${customers.customers} paying customers and channels`}>
                     <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
                         <div><p className="text-[12px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top.name}</p><p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p></div>
-                        <div><p className="text-[12px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p><p className="text-xs text-[var(--muted)]">{(customers.topThreeShare ?? 0) > 75 ? 'Receipts depend heavily on a few sources.' : 'Receipts are spread across several sources.'}</p></div>
+                        <div><p className="text-[12px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p><p className="text-xs text-[var(--muted)]">{(customers.topThreeShare ?? 0) > 75 ? 'Receipts depend heavily on a few sources.' : customers.unnamedShare !== null ? `${pct(customers.unnamedShare)} of receipts name no payer, so a few sources may account for more than this.` : 'Receipts are spread across several sources.'}</p></div>
                     </div>
                 </Panel> : null}
             </div>
