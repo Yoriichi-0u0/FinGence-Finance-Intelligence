@@ -8,7 +8,7 @@
  *
  * Amounts are exact cents, written here once; they become plain numbers only to draw the cash line. Pure.
  */
-import { processingConfidence } from '../confidence';
+import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { groupDigits } from '../poc-anomalies/format';
@@ -183,7 +183,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
         : documents ? `${inWords(documents)} ${many(documents, 'document')} could not be used`
         : explained ? `Every payment and receipt ${during} is explained` : `Most of the money ${during} is accounted for`;
 
-    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee), known = o.anomalyResolution?.corroborated ?? 0, checks = c.stages.flatMap(x => x.checks);
+    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
         business: s.businessName, currency: s.currency, period, headline, woven, open, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },
