@@ -44,6 +44,8 @@ function Bars({ title, rows, currency, total, priorLabel }: { title: string; row
 function concentrationNote(c: Concentration): string {
     const heavy = (c.topThreeShare ?? 0) > 75 ? 'Receipts depend heavily on a few sources.' : null;
     if (c.unnamedShare === null) return heavy ?? 'Receipts are spread across several sources.';
+    // Even if every unnamed receipt belonged to the top three, they would not pass the same mark.
+    if (c.top && (c.topThreeShare ?? 0) + c.unnamedShare <= 75) return `Receipts are spread across several sources. ${pct(c.unnamedShare)} of receipts name no payer.`;
     const unnamed = `${pct(c.unnamedShare)} of receipts name no payer, so`;
     return c.top ? `${heavy ? `${heavy} ` : ''}${unnamed} a few sources may account for more than this.` : `${unnamed} the largest sources are not known.`;
 }

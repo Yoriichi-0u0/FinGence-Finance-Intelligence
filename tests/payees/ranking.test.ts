@@ -89,6 +89,11 @@ describe('ranking payees when some rows name none', () => {
         // Two named customers pay 83% and the third's name is missing.
         const heavy = page(p => p === 'Online Marketplace Payout' ? COUNTERPARTY_NOT_STATED : ['Sinar Demo Office Fitouts', 'Lembah Demo Property'].includes(p) ? 'Showroom Card Settlement' : p);
         expect(heavy).toContain('Receipts depend heavily on a few sources. 16.8% of receipts name no payer');
+        // Ten payers of similar size, one unnamed: even if all of that belonged to the top three, they would not dominate.
+        let i = 0;
+        const spread = page(() => i++ % 10 ? `Customer ${i % 10}` : COUNTERPARTY_NOT_STATED);
+        expect(spread).toMatch(/Receipts are spread across several sources\. \d+\.\d% of receipts name no payer\./);
+        expect(spread).not.toContain('may account for more');
         const none = page(() => COUNTERPARTY_NOT_STATED);
         expect(none).toContain('Largest source of receipts Not known');
         expect(none).toContain('100.0% of receipts name no payer, so the largest sources are not known.');
