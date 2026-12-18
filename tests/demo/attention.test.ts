@@ -21,20 +21,20 @@ describe('what needs a person, counted once for every page, the navigation badge
     const unflagged = (c: ProcessingContext): ProcessingContext => ({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } });
 
     it('counts nothing before anything is processed', () => {
-        expect(attentionCounts(null)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0 });
+        expect(attentionCounts(null)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0, rows: 0 });
         expect(needsYou(null)).toEqual([]);
     });
     it('finds nothing in March, and one payment in the quarter and in the full year', () => {
-        expect(attentionCounts(march)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0 });
-        expect(attentionCounts(quarter)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0 });
-        expect(attentionCounts(year)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0 });
+        expect(attentionCounts(march)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0, rows: 0 });
+        expect(attentionCounts(quarter)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0, rows: 0 });
+        expect(attentionCounts(year)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0, rows: 0 });
     });
     it('counts a payment once when it is both flagged and missing from the books', () => {
         expect(needsYou(year)).toEqual([{ reason: 'FLAGGED', bankRecordId: 'BANK-FY-0496', ledgerRecordIds: [], cents: 745000n, reconciliation: 'UNIDENTIFIED' }]);
     });
     it('counts money nobody has named even when nothing about it is unusual', () => {
         expect(needsYou(unflagged(year))).toEqual([{ reason: 'UNIDENTIFIED', bankRecordId: 'BANK-FY-0496', ledgerRecordIds: [], cents: 745000n, reconciliation: 'UNIDENTIFIED' }]);
-        expect(attentionCounts(unflagged(year))).toEqual({ anomalies: 0, reconciliation: 1, documents: 0 });
+        expect(attentionCounts(unflagged(year))).toEqual({ anomalies: 0, reconciliation: 1, documents: 0, rows: 0 });
     });
     it('keeps a flagged record that the books do hold off the Reconciliation page', () => {
         const a = year.outputs.anomalyResolution!, booked = a.items.find(i => i.booked)!;
@@ -47,11 +47,11 @@ describe('what needs a person, counted once for every page, the navigation badge
         const ledgerOnly = { ...item, id: 'ledger-only', bankRecordId: null, ledgerRecordIds: ['LEDGER-Y'], effect: '50.00' };
         const c: ProcessingContext = { ...year, outputs: { ...year.outputs, resolution: { ...r, attention: [item, ledgerOnly] } } };
         expect(needsYou(c).map(i => [i.reason, i.reconciliation, i.bankRecordId, i.cents])).toEqual([['FLAGGED', 'UNEXPLAINED', 'BANK-FY-0496', 745000n], ['UNEXPLAINED', 'UNEXPLAINED', null, 5000n]]);
-        expect(attentionCounts(c)).toEqual({ anomalies: 1, reconciliation: 1, documents: 0 });
+        expect(attentionCounts(c)).toEqual({ anomalies: 1, reconciliation: 1, documents: 0, rows: 0 });
     });
     it('counts documents that were set aside', () => {
         const c: ProcessingContext = { ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] };
-        expect(attentionCounts(c)).toEqual({ anomalies: 0, reconciliation: 0, documents: 1 });
+        expect(attentionCounts(c)).toEqual({ anomalies: 0, reconciliation: 0, documents: 1, rows: 0 });
     });
     it('is also what the rule-based answer to "What still needs my review?" counts', () => {
         const ask = (c: ProcessingContext) => answerQuestion(qaFacts(c)!, 'What still needs my review?');

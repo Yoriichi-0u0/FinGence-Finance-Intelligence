@@ -105,6 +105,15 @@ describe('an Excel workbook gives exactly the Phase 1 results', () => {
         expect(figures(c)).toEqual(figures(baseline));
         expect(c.documents.every(d => d.interpretation === null)).toBe(true);
     });
+    it('a held-back row in a worksheet stops it: its line is not the worksheet row (#191)', async () => {
+        const text = (name: string) => readFileSync(join('public/demo', name), 'utf8');
+        const bank = text(BANK).replace(',2026-03-31,2026-03,XCF2297N2XYL,', ',2026-03-32,2026-03,XCF2297N2XYL,');
+        expect(bank).not.toBe(text(BANK));
+        const c = await processDocuments([input('books.xlsx', textWorkbook([['Bank', bank], ['Ledger', text(LEDGER)]]))]);
+        expect(c.status).toBe('QUARANTINED');
+        expect(c.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
+        expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', status: 'HELD_ROWS_IN_READ_DOCUMENT' }));
+    });
     it('two bank statements in one workbook are ambiguous, as two files would be', async () => {
         const text = readFileSync(join('public/demo', BANK), 'utf8');
         const c = await processDocuments([input('two.xlsx', textWorkbook([['March', text], ['March copy', text]])), sample(LEDGER)]);

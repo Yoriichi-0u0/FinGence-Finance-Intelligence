@@ -13,7 +13,7 @@ const { WorkspaceContext } = await import('../../components/workspace/context');
 type Role = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
 type Flags = Omit<Parameters<typeof AppShell>[0], 'children'>;
 
-const none = { anomalies: 0, reconciliation: 0, documents: 0 }, some = { anomalies: 1, reconciliation: 3, documents: 0 };
+const none = { anomalies: 0, reconciliation: 0, documents: 0, rows: 0 }, some = { anomalies: 1, reconciliation: 3, documents: 0, rows: 0 };
 const at = (path: string, child: ReactNode) => { here.path = path; return renderToStaticMarkup(child); };
 /** Every link as [address, what a screen reader says, aria-current]. */
 const links = (html: string) => [...html.matchAll(/<a ([^>]*)>(.*?)<\/a>/g)].map(([, tag, inside]) => [/href="([^"]*)"/.exec(tag)![1],

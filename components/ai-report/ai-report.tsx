@@ -16,6 +16,7 @@ import type { Segment } from '@/lib/grounded-qa/gates';
 import { groundingIndex } from '@/lib/grounded-qa/tools';
 import { RULES } from '@/lib/poc-anomalies/detector';
 import { reportDocument, type ReportDocument } from '@/lib/ai-report/document';
+import { heldBackNote } from '@/lib/reporting/management-report';
 import { NO_PAYEE, rankPayees, type PayeeRanking } from '@/lib/payees';
 import { fromCents, toCents } from '@/lib/poc-anomalies/source';
 import { cashTotals, type BankTotals } from '@/lib/poc-insights/model';
@@ -263,6 +264,8 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                 </div> : null}
                 <p className="text-xs leading-relaxed text-[var(--muted)]">Unaudited · prepared by FinGence from the verified bank statement and ledger{preparedOn ? ` on ${preparedOn}` : ''} · {usesOwnDocuments(c) ? 'from your documents' : 'from the fictional sample documents'} · {confidence.status === 'MEASURED' ? `${confidence.percent}% confidence (${confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low'})` : 'confidence incomplete'} · a draft for review, not for financial publication.</p>
             </header>
+            {/* Rows held back (#191): stated by code, never left to the AI's sections. */}
+            {o.heldBack.length ? <p role="note" className="mt-6 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-[13px] leading-6 text-[var(--ink)]">{heldBackNote(o.heldBack, v => money(cur, v), 'listed on Documents')}</p> : null}
 
             {doc ? <section aria-labelledby="report-statement" className="report-break pt-8">
                 <h2 id="report-statement" className="report-h2">Unaudited condensed statement of cash flows</h2>
