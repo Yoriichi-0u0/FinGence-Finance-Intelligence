@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import type { HeldRow } from '../held-back/rows';
 
 /**
  * PoC anomaly source rows. Only the feature columns below are ever read; category labels,
@@ -48,6 +49,23 @@ export function validDate(value: string) {
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
 export function parseSource(bytes: Uint8Array): ParsedSource {
+    const { layout, rows, problems } = readSource(bytes, false);
+    if (problems.length) throw new SourceError('INVALID_ROWS', problems.slice(0, 10));
+    return { layout, rows };
+}
+
+/**
+ * The same reader for the processing pipeline (#191): a row that breaks a rule is held back with its line and reason
+ * instead of refusing the file. It adds the rules the cash normalizer applies to a bank statement (a signed amount that
+ * agrees with the direction, no cell over 2000 characters), so both readers hold back the same lines. A file that is
+ * not a supported, readable layout still throws.
+ */
+export function parseSourceLenient(bytes: Uint8Array): ParsedSource & { heldBack: HeldRow[]; total: number } {
+    const { layout, rows, held, total } = readSource(bytes, true);
+    return { layout, rows, heldBack: held, total };
+}
+
+function readSource(bytes: Uint8Array, lenient: boolean) {
     let text: string;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch { throw new SourceError('NOT_UTF8'); }
@@ -58,7 +76,10 @@ export function parseSource(bytes: Uint8Array): ParsedSource {
     if (!layout) throw new SourceError('UNSUPPORTED_LAYOUT');
     if (!parsed.data.length) throw new SourceError('EMPTY');
     if (parsed.data.length > MAX_SOURCE_ROWS) throw new SourceError('TOO_MANY_ROWS');
-    const columns = layouts[layout], rows: SourceRow[] = [], problems: string[] = [], seen = new Set<string>();
+    const columns = layouts[layout], rows: SourceRow[] = [], problems: string[] = [], seen = new Set<string>(), held: HeldRow[] = [];
+    // A row with the wrong number of cells has no reliable fields. Any other parse error leaves the file unreadable.
+    const ragged = new Set(parsed.errors.filter(e => e.type === 'FieldMismatch' && e.row !== undefined).map(e => e.row!));
+    if (lenient && parsed.errors.some(e => e.type !== 'FieldMismatch' || e.row === undefined)) throw new SourceError('INVALID_ROWS', parsed.errors.slice(0, 5).map(e => `Line ${(e.row ?? 0) + 2}: ${e.code}.`));
     parsed.data.forEach((raw, index) => {
         const get = (key: keyof Columns) => clean(raw[columns[key]!]);
         const line = index + 2, row: SourceRow = {
@@ -66,17 +87,23 @@ export function parseSource(bytes: Uint8Array): ParsedSource {
             currency: get('currency'), date: get('date'), period: get('period'), description: get('description'), direction: get('direction') as SourceRow['direction'],
             amount: get('amount'), signedAmount: get('signedAmount'), counterparty: get('counterparty') || COUNTERPARTY_NOT_STATED, reference: get('reference'),
         };
+        if (lenient && ragged.has(index)) { held.push({ line, reason: 'wrong number of cells', recordId: null, date: null, reference: null, signedCents: null }); return; }
+        const directionOk = row.direction === 'Credit' || row.direction === 'Debit';
+        const agrees = directionOk && money.test(row.amount) && signed.test(row.signedAmount) && toCents(row.signedAmount) === (row.direction === 'Credit' ? 1n : -1n) * toCents(row.amount);
         const issue = !id.test(row.rowId) ? 'row identifier' : !id.test(row.businessId) ? 'business identifier' : !/^[A-Z]{3}$/.test(row.currency) ? 'currency'
-            : !validDate(row.date) ? 'date' : row.period !== row.date.slice(0, 7) ? 'statement month' : row.direction !== 'Credit' && row.direction !== 'Debit' ? 'direction'
+            : !validDate(row.date) ? 'date' : row.period !== row.date.slice(0, 7) ? 'statement month' : !directionOk ? 'direction'
             : !money.test(row.amount) ? 'amount' : !signed.test(row.signedAmount) ? 'signed amount' : !row.description || row.description.length > 300 ? 'description'
-            : row.counterparty.length > 120 ? 'counterparty' : !row.reference || row.reference.length > 64 ? 'reference' : row.businessName.length > 120 ? 'business name' : null;
-        if (issue) problems.push(`Line ${line}: invalid ${issue}.`);
+            : row.counterparty.length > 120 ? 'counterparty' : !row.reference || row.reference.length > 64 ? 'reference' : row.businessName.length > 120 ? 'business name'
+            : lenient && !agrees ? 'signed amount' : lenient && Object.values(raw).some(v => typeof v === 'string' && v.length > 2000) ? 'cell' : null;
+        if (lenient && (issue || seen.has(row.rowId))) {
+            held.push({ line, reason: issue ? `invalid ${issue}` : 'duplicate row identifier', recordId: row.rowId && row.rowId.length <= 64 ? row.rowId : null, date: validDate(row.date) ? row.date : null,
+                reference: row.reference && row.reference.length <= 64 ? row.reference : null, signedCents: agrees ? toCents(row.signedAmount).toString() : null });
+        } else if (issue) problems.push(`Line ${line}: invalid ${issue}.`);
         else if (seen.has(row.rowId)) problems.push(`Line ${line}: duplicate row identifier.`);
         else { seen.add(row.rowId); rows.push(row); }
     });
-    if (parsed.errors.length) problems.push(...parsed.errors.slice(0, 5).map(e => `Line ${(e.row ?? 0) + 2}: ${e.code}.`));
-    if (problems.length) throw new SourceError('INVALID_ROWS', problems.slice(0, 10));
-    return { layout, rows };
+    if (!lenient && parsed.errors.length) problems.push(...parsed.errors.slice(0, 5).map(e => `Line ${(e.row ?? 0) + 2}: ${e.code}.`));
+    return { layout, rows, problems, held, total: parsed.data.length };
 }
 
 /** Exact decimal strings with two places ↔ integer cents. */

@@ -19,6 +19,7 @@
 import { formatCents, periodRange, reconcileCashSources, type CashSourceScope } from '../poc-reconciliation/engine';
 import type { CashSource, CashSourceRow, FinancePoCReconciliationV1 } from '../poc-reconciliation/contracts';
 import { assembleStatement, buildStatement, duplicateChoice, money, signed, type ItemCategory, type ReconciliationStatement, type StatementCheck, type StatementItem } from '../poc-reconciliation/statement';
+import type { HeldLine } from '../held-back/rows';
 
 export const RECONCILIATION_LAYER_VERSION = 'fingence-reconciliation-layer-v1' as const;
 /** What the layer accepts: several months and any one currency per business. */
@@ -110,8 +111,30 @@ function linkable(a: Open, b: Open) {
     return -gap <= CLEARING_DAYS.ledgerLate;
 }
 
-export function reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope }): ReconciliationResult {
-    const scope = options.scope ?? RECONCILIATION_SCOPE;
+/** Within the clearing windows, as `linkable` reads them: the bank `gap` days after the ledger (negative when before). */
+function withinWindow(gap: number, cents: bigint) { return gap >= 0 ? gap <= (cents > 0n ? CLEARING_DAYS.receipt : CLEARING_DAYS.payment) : -gap <= CLEARING_DAYS.ledgerLate; }
+/**
+ * Whether a held-back line of the other document could be this record's partner (#191). Only fields that passed the
+ * reader's own checks narrow it: a readable amount must be the record's, a readable date must fall within the clearing
+ * windows. The reference never narrows it, because the matcher also pairs records by amount and date alone.
+ */
+function couldPartner(record: CashSourceRow, side: 'BANK' | 'LEDGER', held: HeldLine) {
+    if (held.side === side || (held.signedCents !== null && held.signedCents !== record.signedCents)) return false;
+    if (held.date === null) return true;
+    return withinWindow(side === 'BANK' ? day(record.date) - day(held.date) : day(held.date) - day(record.date), BigInt(record.signedCents));
+}
+const lineList = (held: HeldLine[]) => {
+    const shown = held.slice(0, 3).map(h => `line ${h.line} of ${h.document}`);
+    return held.length > 3 ? `${shown.join(', ')} and ${held.length - 3} more held-back lines` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0];
+};
+
+/**
+ * `heldBack`: lines the readers held back (#191). A resolution that says a record has no partner on the other side
+ * (in transit, a cheque not yet presented, a correcting entry) is not given when a held-back line of the other
+ * document could be that partner: the item is unexplained instead. Pairings found among accepted records stand.
+ */
+export function reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope; heldBack?: HeldLine[] }): ReconciliationResult {
+    const scope = options.scope ?? RECONCILIATION_SCOPE, heldBack = options.heldBack ?? [];
     if (bank.kind !== 'bank' || ledger.kind !== 'ledger') throw Error('SOURCE_KIND_MISMATCH');
     if (bank.businessId !== ledger.businessId) throw Error('BUSINESS_MISMATCH');
     if (bank.currency !== ledger.currency) throw Error('CURRENCY_MISMATCH');
@@ -159,6 +182,12 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
             const resolved = (change: Partial<StatementItem>, resolution: Resolution, summary: string, link: LinkedRecord | null = null, entryIds: string[] = []): ResolvedItem =>
                 ({ ...item, ...change, id, period, resolution, summary, link, entryIds });
             const amount = money(abs(cents(item.effect)), currency);
+            // Held-back lines of the other document that could be this item's missing partner.
+            const records: [CashSourceRow, 'BANK' | 'LEDGER'][] = [...(item.bankRecordId ? [[bankRows.get(item.bankRecordId)!, 'BANK'] as [CashSourceRow, 'BANK']] : []), ...item.ledgerRecordIds.map(id => [ledgerRows.get(id)!, 'LEDGER'] as [CashSourceRow, 'LEDGER'])];
+            const held = heldBack.filter(h => records.some(([row, side]) => couldPartner(row, side, h)));
+            const was = held.length === 1 ? 'was' : 'were';
+            const notAssumed = () => resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Not assumed: ${lineList(held)} ${was} held back and could be the other side of it.`, note: null },
+                'UNEXPLAINED', `${amount} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. FinGence has flagged it for your technical team.`);
             if (self && other) {
                 const link: LinkedRecord = { period: other.period, side: other.side, recordId: other.row.recordId, date: other.row.date };
                 const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment';
@@ -181,12 +210,14 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     const due = new Date((day(row.date) + window) * 86400000).toISOString().slice(0, 10);
                     if (due <= coverageEnd) return resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Expected on the bank statement by ${due}; the statements to ${coverageEnd} do not show it.` },
                         'UNEXPLAINED', `${amount} recorded on ${longDate(row.date)} should have appeared at the bank by ${longDate(due)} but did not. FinGence has flagged it for your technical team.`);
+                    if (held.length) return notAssumed();
                     return resolved({}, 'TIMING_OPEN', item.category === 'DEPOSIT_IN_TRANSIT' ? `${amount} you recorded on ${longDate(row.date)} had not reached the bank by the end of ${monthName(period)}. FinGence expects it on the next statement.` : `A cheque of ${amount} you recorded on ${longDate(row.date)} had not been cashed by the end of ${monthName(period)}. FinGence expects it on a coming statement.`);
                 }
                 case 'REFERENCE_ONLY': return resolved({}, 'MATCHED_BY_AMOUNT', `The same amount, ${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}, was recorded on the same day on both sides; only the reference differs.`);
                 case 'DUPLICATE_BANK_MATCHED': return resolved({}, 'MATCHED_BY_AMOUNT', `Found in both the bank statement and your books (${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}). The bank shows it more than once; the repeat is listed separately.`);
                 case 'UNEXPLAINED': return resolved({}, 'UNEXPLAINED', `FinGence could not explain ${amount} here. It has been flagged for your technical team.`);
                 default: {
+                    if (held.length) return notAssumed();
                     // A duplicate bank record's entry names the bank copy that matches the books, and that ledger entry.
                     const original = item.category === 'DUPLICATE_BANK_PAYMENT' || item.category === 'DUPLICATE_BANK_RECEIPT'
                         ? listed.find(o => o.category === 'DUPLICATE_BANK_MATCHED' && o.reference === item.reference && bankRows.get(o.bankRecordId!)?.signedCents === bankRows.get(item.bankRecordId!)?.signedCents) : undefined;
@@ -264,6 +295,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
             'A reference the bank shows more than once with identical amounts, recorded once in the ledger, is matched to the bank copy closest to the ledger date; each other copy is a duplicate payment or receipt.',
             'Correcting entries are prepared automatically: bank charges, receipts and payments missing from the ledger, ledger amount errors, duplicate postings and duplicate bank payments or receipts. Unidentified receipts and payments go to a "to be identified" account. They are prepared for the books, not posted to any accounting system.',
             'Months that only one side covers are reported and not reconciled.',
+            ...(heldBack.length ? [`${heldBack.length} line${heldBack.length === 1 ? ' was' : 's were'} held back because a reader could not accept ${heldBack.length === 1 ? 'it' : 'them'}. A record such a line could be the other side of, by amount and within the clearing windows, is never assumed in transit or missing from the books: it is unexplained.`] : []),
         ],
     };
 }

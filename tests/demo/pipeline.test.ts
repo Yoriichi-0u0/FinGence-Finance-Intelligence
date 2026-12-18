@@ -72,9 +72,15 @@ describe('one-action processing of the public synthetic documents', () => {
         const otherBusiness = await processDocuments([doc(BANK), doc(LEDGER, text(LEDGER).replaceAll(',DEMO-001,', ',DEMO-002,'))]);
         expect(otherBusiness.status).toBe('QUARANTINED');
         expect(otherBusiness.stages.at(-1)).toMatchObject({ id: 'INTERPRET', decision: 'QUARANTINED' });
+        // One inconsistent ledger row is held back and listed, and the rest is processed (#191; was: the whole run stopped).
         const broken = await processDocuments([doc(BANK), doc(LEDGER, replaceCell(text(LEDGER), 3, 'SignedCashMovementMYR', '1.00'))]);
-        expect(broken.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
-        expect(broken.outputs.reconciliation).toBeNull();
+        expect(broken.outputs.heldBack.map(h => [h.side, h.line, h.reason])).toEqual([['LEDGER', 4, 'invalid signed amount']]);
+        expect(broken.outputs.reconciliation).not.toBeNull();
+        // More than 10% of the rows inconsistent still stops the whole run.
+        const ruined = [3, 4, 5, 6, 7, 8].reduce((body, row) => replaceCell(body, row, 'SignedCashMovementMYR', '1.00'), text(LEDGER));
+        const stopped = await processDocuments([doc(BANK), doc(LEDGER, ruined)]);
+        expect(stopped.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
+        expect(stopped.outputs.reconciliation).toBeNull();
     });
     it('quarantines a history that disagrees with the verified statement, without blocking reconciliation', async () => {
         const body = text(HISTORY), lines = body.split('\n'), header = lines[0].split(',');

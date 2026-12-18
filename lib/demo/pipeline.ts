@@ -1,12 +1,14 @@
 import Papa from 'papaparse';
-import { normalizeCashSourceBytes, periodRange } from '../poc-reconciliation/engine';
+import { normalizeCashSourceLenient, periodRange, type LenientCashSource } from '../poc-reconciliation/engine';
 import type { CashSource, FinancePoCReconciliationV1 } from '../poc-reconciliation/contracts';
 import type { ReconciliationStatement } from '../poc-reconciliation/statement';
 import { outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
 import { identifyEntries } from '../reconciliation/identify';
 import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
-import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
+import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
+import { readLedgerIndependently } from '../held-back/ledger';
+import { tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -38,7 +40,10 @@ export type StageId = 'IDENTIFY' | 'EXTRACT' | 'INTERPRET' | 'VERIFY' | 'RECONCI
 export type Stage = { id: StageId; title: string; decision: Decision; method: string; summary: string; checks: Check[] };
 /** `job`: the server job this run belongs to (the job itself, or the browser re-checking its result). */
 export type ProcessingOptions = { interpreter?: LayoutInterpreter | null; job?: { id: string; runner: ProcessingRunner['kind'] } | null; extract?: Extractor };
-export type Quarantined = { kind: 'DOCUMENT' | 'RECONCILIATION_EXCEPTION' | 'ANOMALY_CANDIDATE' | 'HISTORY'; reference: string; status: string; reason: string };
+/** `ROW`: one held-back row (#191), its reference `<document> line <n>`. It exists only in memory; a stored job records it as a DOCUMENT (lib/processing/job-result.ts). */
+export type Quarantined = { kind: 'DOCUMENT' | 'RECONCILIATION_EXCEPTION' | 'ANOMALY_CANDIDATE' | 'HISTORY' | 'ROW'; reference: string; status: string; reason: string };
+/** A row of the bank statement or ledger that a reader could not accept (#191): left out of every total, listed with its line and reason. Fields are null unless readable. */
+export type HeldBackRow = { document: string; side: 'BANK' | 'LEDGER'; line: number; reason: string; recordId: string | null; date: string | null; reference: string | null; signedAmount: string | null };
 export type ProcessingContext = {
     version: typeof PIPELINE_VERSION; processingId: string; runner: ProcessingRunner['kind'];
     /** Set when the run was processed by a server job: its ID. The browser's re-check of that job carries it too. */
@@ -70,6 +75,8 @@ export type ProcessingContext = {
         classification: CashClassification | null;
         /** Category-driven cash plan for the next months with its tested range (cash-forecast v2); null before classification. */
         cashPlan: CashForecastPlan | null;
+        /** Rows held back from the bank statement and the ledger, in document then line order (#191). */
+        heldBack: HeldBackRow[];
     };
     quarantine: Quarantined[];
 };
@@ -102,6 +109,12 @@ function limitations(models: string[], job: boolean) {
 }
 
 const check = (id: string, label: string, passed: boolean, detail: string): Check => ({ id, label, passed, detail });
+const listLines = (lines: number[]) => lines.length > 1 ? `${lines.slice(0, -1).join(', ')} and ${lines.at(-1)}` : String(lines[0]);
+/** The held-back rows for a check: each document's lines with their reasons, at most ten, then how many more. */
+function heldSummary(rows: HeldBackRow[]) {
+    const shown = rows.slice(0, 10).map(h => `${h.document} line ${h.line}: ${h.reason}`);
+    return `${shown.join('; ')}${rows.length > 10 ? `; and ${rows.length - 10} more` : ''}.`;
+}
 const sumCents = (values: string[]) => values.reduce((n, v) => n + toCents(v), 0n);
 /** The whole run's matcher snapshot: a one-month run's own snapshot, or every reconciled month's results combined. */
 function combinedSnapshot(layer: ReconciliationResult): FinancePoCReconciliationV1 {
@@ -124,7 +137,7 @@ async function processingIdentity(digest: Digest, parts: string[]) {
 export async function processDocuments(inputs: DocumentInput[], digest: Digest = sha256Hex, onStage?: (stage: Stage) => void | Promise<void>, options: ProcessingOptions = {}): Promise<ProcessingContext> {
     const stages: Stage[] = [], quarantine: Quarantined[] = [];
     const emit = async (id: StageId, decision: Decision, method: string, summary: string, checks: Check[]) => { const stage = { id, title: STAGE_TITLES[id], decision, method, summary, checks }; stages.push(stage); await onStage?.(stage); return stage; };
-    const outputs: ProcessingContext['outputs'] = { bank: null, ledger: null, bankRows: [], reconciliation: null, reconciliationView: { status: 'UNAVAILABLE', reason: 'Documents were not processed.' }, statement: null, periods: [], notReconciled: [], resolution: null, totals: null, anomalies: [], anomalyResolution: null, history: { accepted: false, rows: [], months: [] }, forecast: null, report: null, classification: null, cashPlan: null };
+    const outputs: ProcessingContext['outputs'] = { bank: null, ledger: null, bankRows: [], reconciliation: null, reconciliationView: { status: 'UNAVAILABLE', reason: 'Documents were not processed.' }, statement: null, periods: [], notReconciled: [], resolution: null, totals: null, anomalies: [], anomalyResolution: null, history: { accepted: false, rows: [], months: [] }, forecast: null, report: null, classification: null, cashPlan: null, heldBack: [] };
     const conventions = ['Bank: Credit adds cash, Debit removes cash; SignedCashMovementMYR must equal the signed BankAmountMYR.', 'Ledger: cash account 1000-BANK; Debit adds cash, Credit removes cash; SignedCashMovementMYR must equal Debit − Credit.', 'One currency per processing, as the documents state it; no foreign-exchange conversion.'];
     const finish = async (status: ProcessingContext['status'], scope: ProcessingContext['scope']) => {
         // An AI-interpreted document is identified by its bytes AND the accepted mapping, so a different accepted reading is a different processing.
@@ -159,31 +172,48 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const bytesOf = (d: ProcessedDocument) => effective[documents.indexOf(d)];
 
     // 2. Extract and normalize with the shared reconciliation normalizer and the history reader.
-    let bank: CashSource, ledger: CashSource, history: SourceRow[] = [], historyProblem: string | null = null;
+    // A row that breaks a rule is held back and listed (#191); the file stops only when it cannot be read as one document.
+    let bank: CashSource, ledger: CashSource, bankRead: LenientCashSource, ledgerRead: LenientCashSource, history: SourceRow[] = [], historyProblem: string | null = null;
     try {
-        bank = normalizeCashSourceBytes(bytesOf(bankDoc!), 'bank', bankDoc!.name.endsWith('.csv') ? bankDoc!.name : `${bankDoc!.name}.csv`, bankDoc!.sha256, RECONCILIATION_SCOPE);
-        ledger = normalizeCashSourceBytes(bytesOf(ledgerDoc!), 'ledger', ledgerDoc!.name.endsWith('.csv') ? ledgerDoc!.name : `${ledgerDoc!.name}.csv`, ledgerDoc!.sha256, RECONCILIATION_SCOPE);
+        bankRead = normalizeCashSourceLenient(bytesOf(bankDoc!), 'bank', bankDoc!.name.endsWith('.csv') ? bankDoc!.name : `${bankDoc!.name}.csv`, bankDoc!.sha256, RECONCILIATION_SCOPE);
+        ledgerRead = normalizeCashSourceLenient(bytesOf(ledgerDoc!), 'ledger', ledgerDoc!.name.endsWith('.csv') ? ledgerDoc!.name : `${ledgerDoc!.name}.csv`, ledgerDoc!.sha256, RECONCILIATION_SCOPE);
+        bank = bankRead.source; ledger = ledgerRead.source;
     } catch (error) {
         const code = error instanceof Error ? error.message : 'UNREADABLE';
         quarantine.push({ kind: 'DOCUMENT', reference: 'bank statement / general ledger', status: code, reason: 'Records could not be normalized under the supported schema and cash conventions.' });
         await emit('EXTRACT', 'QUARANTINED', 'Shared normalizer', `Normalization refused the documents (${code}).`, [check('normalize', 'Rows normalize under the supported schema', false, code)]);
         return finish('QUARANTINED', null);
     }
+    // More than 10% of a document's rows held back stops it. So does any held row in a document read from its layout
+    // (AI or OCR): its rows were rebuilt, so the line could not be pointed to in the original.
+    for (const [d, read] of [[bankDoc!, bankRead], [ledgerDoc!, ledgerRead]] as const) {
+        const stop = tooManyHeld(read.heldBack.length, read.rows) ? { status: 'TOO_MANY_BAD_ROWS', reason: `${read.heldBack.length} of its ${read.rows} rows could not be read, more than 10%, so the document is not processed.` }
+            : d.interpretation && read.heldBack.length ? { status: 'HELD_ROWS_IN_READ_DOCUMENT', reason: 'Some rows could not be read, and this document\'s rows were rebuilt from its layout, so they cannot be pointed to in the original.' } : null;
+        if (!stop) continue;
+        quarantine.push({ kind: 'DOCUMENT', reference: d.name, ...stop });
+        await emit('EXTRACT', 'QUARANTINED', 'Shared normalizer', `${d.name}: ${stop.reason}`, [check('held-back-share', 'No more than 10% of rows held back', false, `${d.name}: ${read.heldBack.length} of ${read.rows} rows`)]);
+        return finish('QUARANTINED', null);
+    }
+    const heldOf = (d: ProcessedDocument, side: HeldBackRow['side'], rows: HeldRow[]) => rows.map((h): HeldBackRow => ({ document: d.name, side, line: h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedAmount: h.signedCents === null ? null : fromCents(BigInt(h.signedCents)) }));
+    outputs.heldBack = [...heldOf(bankDoc!, 'BANK', bankRead.heldBack), ...heldOf(ledgerDoc!, 'LEDGER', ledgerRead.heldBack)];
+    for (const h of outputs.heldBack) quarantine.push({ kind: 'ROW', reference: `${h.document} line ${h.line}`, status: 'ROW_HELD_BACK', reason: h.reason });
+    const heldLines: HeldLine[] = outputs.heldBack.map(h => ({ side: h.side, document: h.document, line: h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedCents: h.signedAmount === null ? null : toCents(h.signedAmount).toString() }));
     if (historyDoc) {
         try { history = parseSource(bytesOf(historyDoc)).rows; }
         catch (error) { historyProblem = error instanceof SourceError ? `${error.code}${error.details.length ? `: ${error.details[0]}` : ''}` : 'UNREADABLE'; }
     }
     // The anomaly-source reader's view of the bank statement; verification below compares it with the normalized records.
-    let bankRows: SourceRow[] = [];
-    try { bankRows = parseSource(bytesOf(bankDoc!)).rows; } catch { /* reported by verification below */ }
+    let bankRows: SourceRow[] = [], bankSecond: ReturnType<typeof parseSourceLenient> | null = null;
+    try { bankSecond = parseSourceLenient(bytesOf(bankDoc!)); bankRows = bankSecond.rows; } catch { /* reported by verification below */ }
     const unnamed = { bank: bankRows.filter(r => !namesCounterparty(r)).length, history: history.filter(r => !namesCounterparty(r)).length };
     const monthsOf = (s: CashSource) => [...new Set(s.rows.map(r => r.date.slice(0, 7)))].sort();
     for (const [d, s] of [[bankDoc!, bank], [ledgerDoc!, ledger]] as const) Object.assign(d, { rows: s.rows.length, businessId: s.businessId, currency: s.currency, periods: monthsOf(s) });
     if (historyDoc && !historyProblem) Object.assign(historyDoc, { rows: history.length, businessId: [...new Set(history.map(r => r.businessId))].join(', '), currency: [...new Set(history.map(r => r.currency))].join(', '), periods: [...new Set(history.map(r => r.period))].sort() });
-    await emit('EXTRACT', 'AUTO_ACCEPTED', 'Shared normalizer (lib/poc-reconciliation/engine.ts)', `${bank.rows.length} bank records and ${ledger.rows.length} ledger cash entries normalized${historyDoc ? historyProblem ? '; bank history unreadable' : `; ${history.length} history records read` : ''}.`, [
+    await emit('EXTRACT', 'AUTO_ACCEPTED', 'Shared normalizer (lib/poc-reconciliation/engine.ts)', `${bank.rows.length} bank records and ${ledger.rows.length} ledger cash entries normalized${outputs.heldBack.length ? `; ${outputs.heldBack.length} row${outputs.heldBack.length === 1 ? '' : 's'} held back` : ''}${historyDoc ? historyProblem ? '; bank history unreadable' : `; ${history.length} history records read` : ''}.`, [
         check('bank-rows', 'Bank records normalized', true, `${bank.rows.length} rows, unique record IDs, ISO dates, ${bank.currency}`),
         check('ledger-rows', 'Ledger cash entries normalized', true, `${ledger.rows.length} rows, cash account 1000-BANK`),
         ...(historyDoc ? [check('history-rows', 'Bank history readable', !historyProblem, historyProblem ?? `${history.length} rows`)] : []),
+        ...(outputs.heldBack.length ? [check('held-back', 'Rows that break a rule are held back and listed', true, heldSummary(outputs.heldBack))] : []),
         ...(unnamed.bank || unnamed.history ? [check('counterparty-not-stated', 'Rows without a counterparty are kept and marked', true, `${unnamed.bank} bank rows${historyDoc ? ` and ${unnamed.history} history rows` : ''} have no counterparty; recorded as "${COUNTERPARTY_NOT_STATED}".`)] : []),
     ]);
 
@@ -208,20 +238,38 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     }
 
     // 4. Independent verification: a second parser and independent sums must agree with the normalized records.
-    const ledgerRaw = Papa.parse<Record<string, string>>(new TextDecoder().decode(bytesOf(ledgerDoc!)).replace(/^﻿/, ''), { header: true, skipEmptyLines: 'greedy' }).data;
+    // The second ledger reader keeps and holds back rows by its own rules; only the rows it keeps are summed and used below.
+    const ledgerSecond = readLedgerIndependently(new TextDecoder().decode(bytesOf(ledgerDoc!))), ledgerRaw = ledgerSecond.rows.map(r => r.raw);
     const bankNormalized = bank.rows.reduce((n, r) => n + BigInt(r.signedCents), 0n), ledgerNormalized = ledger.rows.reduce((n, r) => n + BigInt(r.signedCents), 0n);
     const bankIndependent = bankRows.length ? sumCents(bankRows.map(r => r.signedAmount)) : null;
     let ledgerSides: bigint | null = null, ledgerColumn: bigint | null = null;
     try { ledgerSides = ledgerRaw.reduce((n, r) => n + toCents(r.CashAccountDebitMYR.trim()) - toCents(r.CashAccountCreditMYR.trim()), 0n); ledgerColumn = sumCents(ledgerRaw.map(r => r.SignedCashMovementMYR.trim())); } catch { /* recorded as a failed check */ }
     const sameIds = bankRows.length === bank.rows.length && bankRows.every((r, i) => r.rowId === bank.rows[i].recordId);
     // Every statement month must appear in the history with exactly the statement's records and net.
+    // A month that may hold a held-back statement line (#191): every accepted statement row must be in the history (same date,
+    // reference and signed amount), and the history may have at most one more row for each such line.
+    const heldBank = outputs.heldBack.filter(h => h.side === 'BANK');
     const monthAgreement = bankMonths.map(m => {
         const h = historyScoped.filter(r => r.period === m), b = bank.rows.filter(r => r.date.startsWith(m));
         const hNet = h.length ? sumCents(h.map(r => r.signedAmount)) : null, bNet = b.reduce((n, r) => n + BigInt(r.signedCents), 0n);
-        return { m, ok: hNet === bNet && h.length === b.length, detail: hNet === null ? `${m} absent from history` : `${m}: history ${fromCents(hNet)} over ${h.length} rows; statement ${fromCents(bNet)} over ${b.length} rows` };
+        const possible = heldBank.filter(x => x.date === null || x.date.startsWith(m)).length;
+        if (!possible || hNet === null) return { m, ok: hNet === bNet && h.length === b.length, detail: hNet === null ? `${m} absent from history` : `${m}: history ${fromCents(hNet)} over ${h.length} rows; statement ${fromCents(bNet)} over ${b.length} rows` };
+        const pool = new Map<string, number>(), key = (date: string, reference: string, cents: bigint) => `${date}|${reference}|${cents}`;
+        for (const r of h) { const k = key(r.date, r.reference, toCents(r.signedAmount)); pool.set(k, (pool.get(k) ?? 0) + 1); }
+        const found = b.filter(r => { const k = key(r.date, r.reference, BigInt(r.signedCents)), n = pool.get(k) ?? 0; if (n) pool.set(k, n - 1); return n > 0; }).length;
+        const extra = h.length - b.length;
+        return { m, ok: found === b.length && extra >= 0 && extra <= possible, detail: `${m}: ${found} of the statement's ${b.length} accepted rows found in the history, which has ${extra} more row${extra === 1 ? '' : 's'}; ${possible} held-back line${possible === 1 ? '' : 's'} may fall in this month` };
     });
     const historyChecks = historyDoc && !historyProblem ? [check('history-period', bankMonths.length > 1 ? 'History months equal the verified statement' : 'History month equals the verified statement', monthAgreement.every(a => a.ok), monthAgreement.map(a => a.detail).join('; '))] : [];
+    // Both readers of each document must hold back the same lines and between them account for every row.
+    const linesOf = (rows: { line: number }[]) => rows.map(r => r.line).join(','), words = (rows: { line: number }[]) => rows.length ? `line${rows.length === 1 ? '' : 's'} ${listLines(rows.map(r => r.line))}` : 'none';
+    const bankAgree = !!bankSecond && linesOf(bankSecond.heldBack) === linesOf(bankRead.heldBack) && bankSecond.total === bankRead.rows;
+    const ledgerAgree = linesOf(ledgerSecond.heldBack) === linesOf(ledgerRead.heldBack) && ledgerSecond.rows.length + ledgerSecond.heldBack.length === ledgerRead.rows;
+    const anyHeld = bankRead.heldBack.length + ledgerRead.heldBack.length + (bankSecond?.heldBack.length ?? 0) + ledgerSecond.heldBack.length > 0;
     const coreChecks = [
+        ...(anyHeld ? [check('held-lines', 'Both readers of each document held back the same lines', bankAgree && ledgerAgree, bankAgree && ledgerAgree
+            ? `Both bank readers held back ${words(bankRead.heldBack)}; the ledger readers held back ${words(ledgerRead.heldBack)}.`
+            : `Bank: normalizer ${words(bankRead.heldBack)}, second reader ${bankSecond ? words(bankSecond.heldBack) : 'unreadable'}. Ledger: normalizer ${words(ledgerRead.heldBack)}, second reader ${words(ledgerSecond.heldBack)}.`)] : []),
         check('bank-parser', 'Second bank parser reads the same records', sameIds, `${bankRows.length} rows from the anomaly-source reader vs ${bank.rows.length} normalized`),
         check('bank-total', 'Bank signed total agrees across parsers', bankIndependent === bankNormalized, `${bankIndependent === null ? 'unavailable' : fromCents(bankIndependent)} vs ${fromCents(bankNormalized)}`),
         check('ledger-sides', 'Ledger Debit − Credit equals the signed column', ledgerSides !== null && ledgerSides === ledgerColumn, `${ledgerSides === null ? 'unavailable' : fromCents(ledgerSides)} vs ${ledgerColumn === null ? 'unavailable' : fromCents(ledgerColumn)}`),
@@ -242,7 +290,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     // A reference the two OCR passes read differently takes the other reading only when the other document carries
     // exactly that reference and the matcher pairs neither record as read (lib/reconciliation/ocr-references.ts).
     // References only, never amounts or dates; disclosed below.
-    const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE };
+    const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE, heldBack: heldLines };
     const asRead = reconcile(bank, ledger, reconciliation);
     const pairs = asRead.periods.flatMap(p => p.snapshot.results).filter(r => r.bankRecordId && r.ledgerRecordIds.length);
     const references = chooseOcrReferences(

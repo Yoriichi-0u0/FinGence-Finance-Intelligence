@@ -1,0 +1,16 @@
+/**
+ * Rows held back (#191): a row a reader cannot accept is left out of every total and listed with its line and reason,
+ * and the rest of the document is processed. Each reader decides on its own rules; the pipeline checks that the
+ * readers of one document held back the same lines.
+ *
+ * `line` is the CSV line, the header being line 1, the same numbering the accepted rows and their evidence use.
+ * Every other field is null unless it passed that reader's own check, so nothing unverified narrows a later rule.
+ */
+export type HeldRow = { line: number; reason: string; recordId: string | null; date: string | null; reference: string | null; signedCents: string | null };
+/** A held row as the reconciliation needs it: which document and side it came from. */
+export type HeldLine = HeldRow & { side: 'BANK' | 'LEDGER'; document: string };
+
+/** The share of a document's rows that may be held back before the whole document is stopped: 10%. */
+export const MAX_HELD_PERCENT = 10;
+/** More than 10% of the rows held back (or all of them) stops the document. Integer arithmetic, so the boundary is exact. */
+export const tooManyHeld = (held: number, rows: number) => held * 100 > rows * MAX_HELD_PERCENT || (rows > 0 && held >= rows);
