@@ -11,7 +11,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 | ID | Requirement | Done when | Proved by |
 | --- | --- | --- | --- |
 | FR-01 | Only invited SAIC members can use FinGence | Every page except sign-in and joining needs a session. A member can sign in, sign out and change their own password | UAT-01, `tests/workspace/workspace.test.ts` |
-| FR-02 | Read a bank statement and a cash ledger without setup | CSV, Excel, PDF, scans and photos are accepted, up to 6 files of at most 4 MB each. The documents are identified without labels | UAT-02, UAT-09, `docs/evaluation/automated-ingestion-evaluation.md` |
+| FR-02 | Read a bank statement and a cash ledger without setup | CSV, Excel, PDF, scans and photos are accepted, up to 6 files of at most 4 MB each. On the live site, one run takes about 4.3 MB of files in all, and a larger set is refused with the reason. The documents are identified without labels | UAT-02, UAT-09, `docs/evaluation/automated-ingestion-evaluation.md` |
 | FR-03 | Never show a figure that was not checked | A document that fails a check is set aside with its reason, and gives no figures | UAT-09, `tests/demo/pipeline.test.ts` |
 | FR-04 | One bad row does not stop the run | In a CSV file, a row that cannot be read is held back and listed with its line and reason. It is in no total. The file stops when over 10% of its rows are bad | `tests/demo/held-back.test.ts` |
 | FR-05 | Show what was read beside the document | Every verified record points to its line in the document as supplied | UAT-02, `tests/document-ingestion/reading.test.ts` |
@@ -22,7 +22,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 | FR-10 | Produce a management report | The verified report downloads as a PDF with the same figures as the pages | UAT-05, `tests/reporting/management-report.test.ts` |
 | FR-11 | Write the report's commentary with AI | Code fills in and checks every figure in AI text. A section that fails shows FinGence's own summary | UAT-06, `tests/ai-report/ai-report.test.ts` |
 | FR-12 | Answer questions about the run | Fin answers from verified records, points to the right page, and declines advice | UAT-07, `tests/fin/tools.test.ts` |
-| FR-13 | Keep earlier runs | A saved run reopens with the same figures. The person who ran it, or an Admin, can delete it | UAT-08, `tests/workspace/history.test.ts` |
+| FR-13 | Keep earlier runs | A run saved with its documents reopens with the same figures. When storage is full, the run is kept without them, and History says that it cannot be reopened. The person who ran it, or an Admin, can delete it | UAT-08, `tests/workspace/history.test.ts` |
 | FR-14 | Plan the coming months | With enough verified history, a six-month cash plan is shown with its tested range. Without it, FinGence says the plan is not available | `tests/cash-forecast/plan.test.ts` |
 | FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users. An invitation code is shown once | UAT-11, `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | UAT-11, `tests/ai-calls/guard.test.ts` |
