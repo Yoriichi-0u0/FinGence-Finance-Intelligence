@@ -1,4 +1,5 @@
 import 'server-only';
+import { z } from 'zod';
 import { savedRunSchema } from '../../history/saved-run';
 import { boundedForm, noStoreJson as json, sameOrigin } from '../ai/request';
 import { fileStore, objectPath, type FileStore } from '../files/store';
@@ -15,8 +16,9 @@ export type HistoryDeps = { store: Store | null; transport: typeof fetch; files?
 const notFound = () => new Response('Not found', { status: 404 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const status = (error: string) => error.startsWith('STORE_') ? 503 : error === 'FORBIDDEN' ? 403 : error === 'NOT_FOUND' ? 404 : error === 'STORAGE_FULL' ? 507 : 502;
-const fail = (error: string) => json({ code: error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : error }, status(error));
-const filesOf = (deps: HistoryDeps) => deps.files === undefined ? fileStore(deps.store, deps.transport) : deps.files;
+const refused = (error: string) => ({ ok: false as const, code: error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : error, status: status(error) });
+const fail = (error: string) => { const r = refused(error); return json({ code: r.code }, r.status); };
+export const filesOf = (deps: HistoryDeps) => deps.files === undefined ? fileStore(deps.store, deps.transport) : deps.files;
 export const MAX_SAVE_BYTES = 4_000_000;
 
 export async function listHistory(request: Request, deps: HistoryDeps) {
@@ -28,20 +30,31 @@ export async function listHistory(request: Request, deps: HistoryDeps) {
     return result.ok ? json({ scope, role: who.principal.role, ...result.value as object }) : fail(result.error);
 }
 
+const ownRunSchema = z.object({ id: z.string(), at: z.string(), status: z.string(), businessName: z.string().nullable(), period: z.string().nullable(), currency: z.string().nullable(), filesKept: z.boolean() });
+export type OwnSavedRun = z.infer<typeof ownRunSchema>;
+/** The caller's own saved runs, newest first, for the assistant. Never anyone else's, whatever the caller's role. */
+export async function ownSavedRuns(headers: Headers, deps: HistoryDeps): Promise<OwnSavedRun[] | null> {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return null;
+    const result = await rpc<{ runs: unknown }>('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: 'mine' }, deps.store, deps.transport);
+    return result.ok ? z.array(ownRunSchema).safeParse(result.value.runs).data ?? null : null;
+}
+
 type Saved = { organizationId: string; documents: { sha256: string; contentType: string; name: string; stored: boolean; objectKey: string | null }[]; filesKept: boolean };
-async function load(request: Request, id: string, deps: HistoryDeps) {
-    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
-    if ('refusal' in who) return { ok: false as const, response: json({ code: who.refusal.code }, who.refusal.status) };
-    if (!UUID.test(id)) return { ok: false as const, response: json({ code: 'NOT_FOUND' }, 404) };
+/** One saved run the caller may open: their own, or any in their organization for an Admin and above. The database decides. */
+export async function loadSavedRun(headers: Headers, id: string, deps: HistoryDeps) {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return { ok: false as const, ...who.refusal };
+    if (!UUID.test(id)) return refused('NOT_FOUND');
     const result = await rpc<Saved & Record<string, unknown>>('fingence_workspace_saved_run', { p_token_hash: who.tokenHash, p_id: id }, deps.store, deps.transport);
-    return result.ok ? { ok: true as const, run: result.value, who } : { ok: false as const, response: fail(result.error) };
+    return result.ok ? { ok: true as const, run: result.value, who } : refused(result.error);
 }
 
 /** One saved run: what is needed to reopen it (the restore bundle and the list of its documents). */
 export async function openSaved(request: Request, id: string, deps: HistoryDeps) {
     if (!deps.store) return notFound();
-    const got = await load(request, id, deps);
-    if (!got.ok) return got.response;
+    const got = await loadSavedRun(request.headers, id, deps);
+    if (!got.ok) return json({ code: got.code }, got.status);
     const { organizationId: _org, ...run } = got.run;
     void _org;
     return json({ ...run, documents: run.documents.map(({ objectKey: _key, ...d }) => { void _key; return d; }) });
@@ -50,8 +63,8 @@ export async function openSaved(request: Request, id: string, deps: HistoryDeps)
 /** One document of a saved run. */
 export async function savedDocument(request: Request, id: string, index: string, deps: HistoryDeps) {
     if (!deps.store) return notFound();
-    const got = await load(request, id, deps);
-    if (!got.ok) return got.response;
+    const got = await loadSavedRun(request.headers, id, deps);
+    if (!got.ok) return json({ code: got.code }, got.status);
     const i = Number(index), doc = Number.isInteger(i) ? got.run.documents[i] : undefined;
     if (!doc || !got.run.filesKept || !doc.stored || !doc.objectKey) return json({ code: 'FILE_NOT_KEPT' }, 404);
     const files = filesOf(deps), path = objectPath(got.run.organizationId, doc.sha256, doc.objectKey);

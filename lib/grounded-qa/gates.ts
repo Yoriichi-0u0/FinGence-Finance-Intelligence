@@ -24,7 +24,7 @@ export function namedCounterparties(text: string, counterparties: string[]): str
     return counterparties.filter(n => t.includes(n.toLowerCase()) || (first(n).length > 3 && new RegExp(`\\b${first(n)}\\b`).test(t)));
 }
 /** The text with every named counterparty removed, so a name like "POS Sales Settlement" is never read as a claim. */
-function withoutNames(text: string, counterparties: string[]) {
+export function withoutNames(text: string, counterparties: string[]) {
     return [...counterparties].sort((a, b) => b.length - a.length).reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' '), text);
 }
 
@@ -62,7 +62,7 @@ export type AnswerVerdict = {
     checks: GateCheck[]; sentences: Segment[][] | null; cited: string[]; derived: DerivedFact[]; missing: string | null;
 };
 
-const PLACEHOLDER = /\{(F\d{1,2}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
+const PLACEHOLDER = /\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
 /** Count words. "one"/"once" included: "There was one payment" is a count claim; only the idioms "one of" and "no one" are not. */
 const NUMBER_WORDS = /\b(zero|one|once|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|twice|double|triple|percent|per cent)\b/i;
 const COUNT_IDIOMS = /\b(one of)\b/gi;
@@ -95,7 +95,8 @@ function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['
     return { id: d.id, label, value: a.kind === 'MONEY' ? { kind: 'MONEY', cents: v.toString(), currency: a.currency } : { kind: 'COUNT', n: Number(v) }, from: [d.a, d.b] };
 }
 
-export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue }): AnswerVerdict {
+/** `headings`: takes out a statement's own headings before the conclusions check, given a sentence and the facts it cites. Left out, every word is checked. */
+export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string }): AnswerVerdict {
     const checks: GateCheck[] = [], result = (decision: AnswerVerdict['decision'], extra: Partial<AnswerVerdict> = {}): AnswerVerdict => ({ decision, checks, sentences: null, cited: [], derived: [], missing: null, ...extra });
     const gate = (id: string, label: string, problems: string[]) => { checks.push({ id, label, passed: !problems.length, detail: problems.length ? problems.slice(0, 3).join('; ') : 'Passed' }); return !problems.length; };
     const parsed = answerSchema(facts.map(f => f.id)).safeParse(raw);
@@ -185,7 +186,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
 
     // 5. No conclusion the cash records cannot support (accounting classification, cause, advice, allegation).
     const plainText = free.map(t => withoutNames(t, known));
-    const conclusions = plainText.flatMap((t, i) => { const m = t.match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
+    const conclusions = plainText.flatMap((t, i) => { const m = (ctx.headings?.(t, expand(answer.sentences[i].cites).map(id => byId.get(id)!)) ?? t).match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
     if (!gate('conclusions', 'No unsupported accounting conclusion, cause, advice or allegation', conclusions)) return result('WITHHELD');
     // 5b. No role or category the records do not contain (a correctly cited payee is not thereby a "supplier"),
     // unless the question itself used that word about a counterparty it named.
@@ -196,7 +197,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const COMPARISON = /\b(lower|higher|less|more|greater|smaller|below|above|exceed\w*|short\w*|behind|ahead)\b/i;
     const negative = (s: { text: string }) => [...s.text.matchAll(PLACEHOLDER)].some(([, id, field]) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); });
     // A direction verb followed by "by" and a negative amount ("decreased by −MYR 10,813.01") is the same double negative.
-    const DIRECTION_BY = /\b(decreas\w*|increas\w*|declin\w*|fell|fall\w*|dropp?\w*|rose|ris(?:e|es|en|ing)|grew|grow\w*|reduc\w*|went (?:up|down))\s+by\s+\{(F\d{1,2}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/gi;
+    const DIRECTION_BY = /\b(decreas\w*|increas\w*|declin\w*|fell|fall\w*|dropp?\w*|rose|ris(?:e|es|en|ing)|grew|grow\w*|reduc\w*|went (?:up|down))\s+by\s+\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/gi;
     const negativeValue = (id: string, field: string | undefined) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); };
     const signWording = answer.sentences.flatMap((s, i) => [
         ...(COMPARISON.test(free[i]) && negative(s) ? [`sentence ${i + 1}: "${free[i].match(COMPARISON)![0]}" with a negative amount`] : []),

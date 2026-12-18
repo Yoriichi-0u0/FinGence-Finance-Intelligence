@@ -31,6 +31,7 @@ the new version and its date.
 - AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
 
 ### Added
+- **Groundwork for Claude as the assistant:** the server can rebuild a saved period, look things up in it with read-only tools, and check an answer before anyone sees it. Nothing uses it yet, so every page works as before (#192).
 - **One Reports workspace:** the verified report and AI-written management report now sit behind two clear tabs on Reports; the duplicate AI Report navigation item is gone, and old links open the AI tab automatically (#173).
 - **Download the complete verified management report as a PDF:** Reports now exports its cash activity, period comparisons, reconciliation schedules, unusual-record dispositions, forecast evidence, sources, checks and limitations in one review-ready document (#172).
 - **A complete standard management report:** Reports now labels the reporting period, shows every month and the equal-length comparison, keeps each proposed reconciliation statement, lists every unusual record with its disposition, and includes the processing checks behind the figures; the AI report also states when provider limits can leave its checked fallback in place (#171).

@@ -117,7 +117,7 @@ function heldSummary(rows: HeldBackRow[]) {
 }
 const sumCents = (values: string[]) => values.reduce((n, v) => n + toCents(v), 0n);
 /** The whole run's matcher snapshot: a one-month run's own snapshot, or every reconciled month's results combined. */
-function combinedSnapshot(layer: ReconciliationResult): FinancePoCReconciliationV1 {
+export function combinedSnapshot(layer: { periods: { snapshot: FinancePoCReconciliationV1 }[]; scope: { periods: string } }): FinancePoCReconciliationV1 {
     const list = layer.periods.map(p => p.snapshot);
     if (list.length === 1) return list[0];
     const total = (k: 'bank' | 'ledger' | 'signedDifference') => fromCents(list.reduce((n, x) => n + toCents(x.cashMovement[k]), 0n));

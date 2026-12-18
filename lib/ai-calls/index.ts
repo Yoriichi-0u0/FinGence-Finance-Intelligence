@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { rpc, workspaceStore } from '../server/workspace/store';
 import { aiCallSchema, type AiCall, type AiCaller } from './contract';
 import type { AiFeature } from './features';
-import { estimateUsd } from './prices';
+import { claudeUsage, estimateUsd, type ClaudeReply } from './prices';
 
 /**
  * The door every AI call goes through. Wrap the call in withAiCall: it times it, reads the model, request ID and
@@ -66,7 +66,7 @@ export async function recordAiRefusal(meta: AiCallMeta, reasonCode: string) {
 }
 
 type Usage = { model?: string; requestId?: string | null; inputTokens?: number | null; outputTokens?: number | null; estimatedUsd?: number | null };
-/** Reads usage from a FinGence `{ receipt }`, an OpenAI-compatible chat completion (Groq, OpenAI) or a Responses API reply. */
+/** Reads usage from a FinGence `{ receipt }`, a Claude message, an OpenAI-compatible chat completion (Groq, OpenAI) or a Responses API reply. */
 function usageOf(result: unknown, fallbackModel: string): Usage {
     const r = result as { receipt?: { provider?: unknown; model?: unknown; requestId?: unknown; inputTokens?: unknown; outputTokens?: unknown; estimatedUsd?: unknown };
         id?: unknown; model?: unknown; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; input_tokens?: unknown; output_tokens?: unknown } } | null;
@@ -78,6 +78,10 @@ function usageOf(result: unknown, fallbackModel: string): Usage {
         return { model: str(x.model) ?? fallbackModel, requestId: str(x.requestId), inputTokens: num(x.inputTokens), outputTokens: num(x.outputTokens), estimatedUsd: num(x.estimatedUsd) };
     }
     const u = r.usage && typeof r.usage === 'object' ? r.usage : null;
+    // A Claude message counts cached tokens apart from the rest, and each kind has its own price.
+    if ((r as { type?: unknown }).type === 'message' && u && num(u.input_tokens) !== null && num(u.output_tokens) !== null) {
+        return { model: str(r.model) ?? fallbackModel, requestId: str(r.id), ...claudeUsage({ ...r, model: str(r.model) ?? fallbackModel } as ClaudeReply) };
+    }
     return { model: str(r.model) ?? fallbackModel, requestId: str(r.id), inputTokens: num(u?.prompt_tokens) ?? num(u?.input_tokens), outputTokens: num(u?.completion_tokens) ?? num(u?.output_tokens) };
 }
 
@@ -87,7 +91,7 @@ function failure(error: unknown): { status: AiCall['status']; reasonCode: string
     const e = error as { code?: unknown; status?: unknown } | null;
     const code = typeof e?.code === 'string' ? e.code : null, status = typeof e?.status === 'number' ? e.status : null;
     if (code === 'RATE_LIMITED' || status === 429) return { status: 'RATE_LIMITED', reasonCode: 'RATE_LIMITED' };
-    if (code?.startsWith('PROVIDER_HTTP_')) return { status: 'REFUSED', reasonCode: toCode(code) };
+    if (code?.startsWith('PROVIDER_HTTP_') || code?.startsWith('SAFETY_REFUSAL')) return { status: 'REFUSED', reasonCode: toCode(code) };
     if (status !== null && status >= 400 && status < 500) return { status: 'REFUSED', reasonCode: `HTTP_${status}` };
     if (status !== null) return { status: 'FAILED', reasonCode: `HTTP_${status}` };
     return { status: 'FAILED', reasonCode: code ? toCode(code) : 'ERROR' };
@@ -101,7 +105,7 @@ async function record(meta: AiCallMeta & Usage, note: AiCallNote, outcome: { sta
     const model = note.model ?? meta.model, inputTokens = note.inputTokens ?? meta.inputTokens ?? null, outputTokens = note.outputTokens ?? meta.outputTokens ?? null;
     const label = note.keyLabel ?? meta.keyLabel ?? process.env.AI_KEY_LABEL ?? null;
     const call = aiCallSchema.safeParse({
-        feature: meta.feature, provider: meta.provider ?? 'GROQ', model, keyLabel: label, requestId: note.requestId ?? meta.requestId ?? null,
+        feature: meta.feature, provider: meta.provider ?? (model.startsWith('claude-') ? 'ANTHROPIC' : 'GROQ'), model, keyLabel: label, requestId: note.requestId ?? meta.requestId ?? null,
         status: outcome.status, verdict: outcome.verdict, reasonCode: outcome.reasonCode ? toCode(outcome.reasonCode) : null,
         inputTokens, outputTokens, estimatedUsd: note.estimatedUsd ?? meta.estimatedUsd ?? estimateUsd(model, inputTokens, outputTokens),
         latencyMs: Math.max(0, Math.round(latencyMs)), processingId: meta.processingId ?? null,
