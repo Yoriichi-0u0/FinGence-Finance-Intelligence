@@ -36,7 +36,8 @@ const csvCell = (v: string) => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 const csv = (header: string[], rows: Record<string, string>[]) => [header.join(','), ...rows.map(r => header.map(h => csvCell(r[h] ?? '')).join(','))].join('\n') + '\n';
 export const CANONICAL_BANK_HEADER = ['BankTransactionID', 'BusinessID', 'BusinessName', 'AccountNumber', 'Currency', 'ValueDate', 'StatementMonth', 'BankReference', 'BankDescription', 'BankDirection', 'BankAmountMYR', 'SignedCashMovementMYR', 'Counterparty', 'SourceTransactionID'];
 export const CANONICAL_LEDGER_HEADER = ['LedgerEntryID', 'BusinessID', 'PostingDate', 'CashAccount', 'Currency', 'LedgerReference', 'LedgerMemo', 'Counterparty', 'CashAccountDebitMYR', 'CashAccountCreditMYR', 'SignedCashMovementMYR', 'CategoryLabel'];
-export const COUNTERPARTY_NOT_STATED = 'Not stated in source';
+export { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
+import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
 
 const REPRESENTATION_FIELDS = {
     SIGNED_AMOUNT: ['amount'], AMOUNT_AND_DIRECTION: ['amount', 'direction'], SPLIT_IN_OUT: ['moneyIn', 'moneyOut'], DEBIT_CREDIT: ['debit', 'credit'],

@@ -6,7 +6,7 @@ import { outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome,
 import { identifyEntries } from '../reconciliation/identify';
 import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
-import { parseSource, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
+import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -173,6 +173,10 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         try { history = parseSource(bytesOf(historyDoc)).rows; }
         catch (error) { historyProblem = error instanceof SourceError ? `${error.code}${error.details.length ? `: ${error.details[0]}` : ''}` : 'UNREADABLE'; }
     }
+    // The anomaly-source reader's view of the bank statement; verification below compares it with the normalized records.
+    let bankRows: SourceRow[] = [];
+    try { bankRows = parseSource(bytesOf(bankDoc!)).rows; } catch { /* reported by verification below */ }
+    const unnamed = { bank: bankRows.filter(r => !namesCounterparty(r)).length, history: history.filter(r => !namesCounterparty(r)).length };
     const monthsOf = (s: CashSource) => [...new Set(s.rows.map(r => r.date.slice(0, 7)))].sort();
     for (const [d, s] of [[bankDoc!, bank], [ledgerDoc!, ledger]] as const) Object.assign(d, { rows: s.rows.length, businessId: s.businessId, currency: s.currency, periods: monthsOf(s) });
     if (historyDoc && !historyProblem) Object.assign(historyDoc, { rows: history.length, businessId: [...new Set(history.map(r => r.businessId))].join(', '), currency: [...new Set(history.map(r => r.currency))].join(', '), periods: [...new Set(history.map(r => r.period))].sort() });
@@ -180,11 +184,10 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         check('bank-rows', 'Bank records normalized', true, `${bank.rows.length} rows, unique record IDs, ISO dates, ${bank.currency}`),
         check('ledger-rows', 'Ledger cash entries normalized', true, `${ledger.rows.length} rows, cash account 1000-BANK`),
         ...(historyDoc ? [check('history-rows', 'Bank history readable', !historyProblem, historyProblem ?? `${history.length} rows`)] : []),
+        ...(unnamed.bank || unnamed.history ? [check('counterparty-not-stated', 'Rows without a counterparty are kept and marked', true, `${unnamed.bank} bank rows${historyDoc ? ` and ${unnamed.history} history rows` : ''} have no counterparty; recorded as "${COUNTERPARTY_NOT_STATED}".`)] : []),
     ]);
 
     // 3. Interpret: one business and one currency across documents, and at least one month both cover, under the configured conventions.
-    let bankRows: SourceRow[] = [];
-    try { bankRows = parseSource(bytesOf(bankDoc!)).rows; } catch { /* reported by verification below */ }
     const businessName = bankRows[0]?.businessName ?? bank.businessId;
     const bankMonths = monthsOf(bank), ledgerMonths = monthsOf(ledger), common = bankMonths.filter(m => ledgerMonths.includes(m));
     const scope: NonNullable<ProcessingContext["scope"]> = { organizationId: DEMO_ORGANIZATION, businessId: bank.businessId, businessName, period: periodRange(bankMonths), months: bankMonths, currency: bank.currency };
