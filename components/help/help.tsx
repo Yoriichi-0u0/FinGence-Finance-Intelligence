@@ -24,7 +24,7 @@ export function HelpPage() {
         <div className="space-y-5">
             <Panel id="start" className="scroll-mt-20" title="Process your documents">
                 <ol className={`${body} list-decimal pl-9 sm:pl-10`}>
-                    <li>Open <Link href="/data" className={link}>Documents</Link> and choose <strong>Sample documents</strong>, or your own bank statement and cash ledger. CSV, Excel, PDF, scans and photos all work, up to six files.</li>
+                    <li>Open <Link href="/data" className={link}>Documents</Link> and choose <strong>Sample documents</strong>, or your own: one bank statement and one cash ledger, and your bank history if you have it. CSV, Excel, PDF, scans and photos all work.</li>
                     <li>Choose <strong>Process Financial Documents</strong>. FinGence works out which file is which and checks every record.</li>
                     <li>Read the confidence figure, then open <Link href="/" className={link}>Today</Link> to see what needs you.</li>
                     <li>Open <Link href="/reports" className={link}>Reports</Link> to download the report as a PDF.{signedIn ? <> Your run is saved in <Link href="/history" className={link}>History</Link>.</> : null}</li>

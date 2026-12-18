@@ -14,7 +14,7 @@ import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/c
  * theme script.
  */
 const OPEN_PAGES = new Set(['/sign-in', '/join', '/welcome']);
-/** The two fictional documents the public page checks in the visitor's browser. Every other sample still needs a session. */
+/** The three fictional documents the public page checks in the visitor's browser. Every other sample still needs a session. */
 const OPEN_FILES = new Set(SAMPLE_FILES.map(name => `/demo/${name}`));
 const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out']);
 

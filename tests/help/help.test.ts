@@ -55,6 +55,9 @@ describe('the help page (#107)', () => {
         for (const r of ['Finance user', 'Admin', 'Superadmin']) expect(said).toContain(r);
         for (const [limit] of KNOWN_LIMITATIONS) expect(said).toContain(limit);
     });
+    it('asks for the documents a run can use: one of each kind', () => {
+        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one bank statement and one cash ledger/);
+    });
     it('promises no password reset, because there is none', () => {
         expect(said).not.toMatch(/forgot your password\? Ask an Admin/i); expect(said).toMatch(/cannot be reset in FinGence yet/);
     });

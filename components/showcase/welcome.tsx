@@ -1,24 +1,34 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import { Journey } from '@/components/showcase/journey';
 import { colour, LOOK } from '@/components/woven/cloth';
+import type { ProcessingContext } from '@/lib/demo/pipeline';
 import type { Showcase } from '@/lib/showcase';
 import { SAMPLE_FILES } from '@/lib/showcase/files';
 import { layOut, type Strand } from '@/lib/woven/layout';
 import { sheetsOf } from '@/lib/woven/sheets';
 import { clothSummary } from '@/lib/woven/words';
 
-/** Read and check the two fictional files here, in the visitor's browser. The engine loads only after the page has. */
-async function checkSample(): Promise<Showcase> {
+/** Read and check the fictional files here, in the visitor's browser. The engine loads only after the page has. */
+async function checkSample(): Promise<Run> {
     const [{ processDocuments }, { readShowcase }, ...documents] = await Promise.all([import('@/lib/demo/pipeline'), import('@/lib/showcase'), ...SAMPLE_FILES.map(async name => {
         const response = await fetch(`/demo/${name}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return { name, bytes: new Uint8Array(await response.arrayBuffer()), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const };
     })]);
-    const shown = readShowcase(await processDocuments(documents));
+    const context = await processDocuments(documents), shown = readShowcase(context);
     if (!shown) throw new Error('The sample did not finish.');
-    return shown;
+    return { context, shown };
 }
+
+type Run = { context: ProcessingContext; shown: Showcase };
+const WITH_ACCOUNT = [
+    ['History', 'Runs are saved with their documents and open again with the same figures. When storage is full, a run is kept without its documents and can’t be opened again.'],
+    ['AI report', 'A longer report in plain words. AI writes the sentences, and code fills in and checks every figure.'],
+    ['Roles', 'Finance users process documents. Admins invite people, pause processing and see how each run went.'],
+    ['Your data', 'A plain notice says what is kept, where, for how long, who can see it and what AI is sent.'],
+] as const;
 
 const wrap = 'mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-12', heading = 'text-balance text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] sm:text-[40px] lg:text-[46px]';
 const soft = 'text-[var(--muted)]', moving = 'duration-[1100ms] ease-[cubic-bezier(0.45,0,0.2,1)] motion-reduce:transition-none';
@@ -27,9 +37,9 @@ const ROOM = 378;
 
 /** `signIn`: whether people sign in here. Without sign-in the app itself is the demo, so the link opens that. */
 export function Welcome({ signIn }: { signIn: boolean }) {
-    const [sample, setSample] = useState<Showcase | null>(null), [failed, setFailed] = useState(false), [met, setMet] = useState(false), [at, setAt] = useState<string | null>(null);
+    const [run, setRun] = useState<Run | null>(null), sample = run?.shown ?? null, [failed, setFailed] = useState(false), [met, setMet] = useState(false), [at, setAt] = useState<string | null>(null);
     const reason = useRef<HTMLDivElement>(null);
-    useEffect(() => { let live = true; checkSample().then(s => { if (live) setSample(s); }, () => { if (live) setFailed(true); }); return () => { live = false; }; }, []);
+    useEffect(() => { let live = true; checkSample().then(r => { if (live) setRun(r); }, () => { if (live) setFailed(true); }); return () => { live = false; }; }, []);
     const now = sample?.differences.find(d => d.id === at) ?? sample?.differences[1] ?? sample?.differences[0], found = met && sample;
     const pick = (id: string) => {
         setAt(id);
@@ -39,7 +49,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
     const status = failed ? 'The sample could not be loaded. Reload the page to try again.' : !sample ? 'Reading the sample…'
         : met ? `${sample.both} are on both sides. ${sample.differences.length} are not, and each one has a reason.` : `${sample.bankRecords} bank records, ${sample.bookEntries} entries in the books.`;
     // A plain link on purpose: the app behind it starts with a full load, so nothing of this page stays in its way.
-    const way = signIn ? { href: '/sign-in', label: 'Sign in' } : { href: '/', label: 'Open the demo' }, report = sample?.report;
+    const way = signIn ? { href: '/sign-in', label: 'Sign in' } : { href: '/', label: 'Open the demo' };
 
     return <div className="min-h-dvh bg-[var(--canvas)] text-[17px] leading-relaxed text-[var(--ink)]">
         <header className={`${wrap} flex items-center justify-between py-5`}>
@@ -51,7 +61,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
                 <div className="grid gap-x-16 gap-y-6 min-[820px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] min-[820px]:items-end">
                     <h1 className="text-balance text-[38px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[48px] xl:text-[64px]">Your bank and your books should agree. <span className="block">See where they don’t.</span></h1>
                     <div>
-                        <p className={`max-w-[48ch] text-lg ${soft}`}>FinGence compares a bank statement with a cash ledger, record by record, and gives the reason for every difference it can explain. Try it on one month of a made-up restaurant.</p>
+                        <p className={`max-w-[48ch] text-lg ${soft}`}>FinGence reads a bank statement and a cash ledger, gives the reason for every difference it can explain, and ends with a report you can check. Try it on one month of a made-up restaurant.</p>
                         <button type="button" onClick={() => setMet(m => !m)} disabled={!sample} className="mt-6 min-h-14 rounded-[14px] bg-[var(--brand-solid)] px-7 text-lg font-semibold text-white hover:bg-[var(--brand-solid-hover)] disabled:opacity-60">{met ? 'Pull them apart' : 'Check March'}</button>
                         <p role="status" className="mt-3 min-h-[3em] font-semibold leading-normal">{status}</p>
                     </div>
@@ -71,19 +81,16 @@ export function Welcome({ signIn }: { signIn: boolean }) {
                 </div> : null}
             </section>
 
-            <section className={`${wrap} grid items-center gap-x-16 gap-y-10 pt-20 min-[820px]:grid-cols-2 lg:gap-x-[88px] lg:pt-32`}>
-                <div>
-                    <h2 className={heading}>The month ends as a report you can check</h2>
-                    <p className={`mt-5 max-w-[46ch] ${soft}`}>Every figure leads back to the record it came from. The entries FinGence prepares are for you to enter. It never posts to your accounting system.</p>
-                </div>
-                {/* Paper is white in both themes. */}
-                <div className="border border-[#c7c5d0] bg-white p-6 text-[#1b1b21] sm:p-10">
-                    <h3 className="text-xl font-bold">Cash report{report ? `, ${report.month}` : ''}</h3>
-                    <p className="mb-3 text-[15px] text-[#46464f]">A made-up business{report ? `. Amounts in ${report.currency}` : ''}.</p>
-                    <dl className="tabular-nums">{([['Money in', report?.moneyIn], ['Money out', report?.moneyOut], ['Net movement at the bank', report?.bank], ['Net movement in the books', report?.books], ['Difference', report?.difference]] as const).map(([label, value], i) =>
-                        <div key={label} className={`flex justify-between gap-6 py-3 ${i ? 'border-t border-[#d8d6df]' : ''} ${i === 2 ? 'font-bold' : ''}`}><dt>{label}</dt><dd>{value?.replace('-', '−') ?? ' '}</dd></div>)}</dl>
-                </div>
+            <section aria-labelledby="journey" className={`${wrap} pt-20 lg:pt-32`}>
+                <h2 id="journey" className={`${heading} max-w-[18ch]`}>From your documents to the report</h2>
+                <p className={`mt-5 max-w-[60ch] ${soft}`}>The same month, all the way through. Every result below comes from the run that just happened in your browser.</p>
+                <Journey sample={sample} context={run?.context ?? null} meet={() => { setMet(true); document.getElementById('cloth')?.scrollIntoView({ block: 'center' }); }} />
             </section>
+
+            {signIn ? <section className={`${wrap} pt-20 lg:pt-32`}>
+                <h2 className={heading}>What comes with an account</h2>
+                <dl className="mt-9 grid gap-x-16 gap-y-8 min-[820px]:grid-cols-2 lg:gap-x-[88px]">{WITH_ACCOUNT.map(([name, says]) => <div key={name}><dt className="mb-2 text-xl font-bold">{name}</dt><dd className={soft}>{says}</dd></div>)}</dl>
+            </section> : null}
 
             <section className={`${wrap} pt-20 lg:pt-32`}>
                 <h2 className={`${heading} max-w-[20ch]`}>AI can suggest. Only code can decide a figure.</h2>
@@ -129,7 +136,7 @@ function TwoSheets({ sample, met, at, pick }: { sample: Showcase | null; met: bo
         </div>
         <div className="min-w-0 flex-1">
             <p aria-hidden="true" className={`h-8 text-[15px] min-[820px]:hidden ${label}`}>What the bank recorded</p>
-            <div ref={frame} className="relative" style={{ height }}>
+            <div ref={frame} id="cloth" className="relative" style={{ height }}>
                 {sample ? <p className="sr-only">{clothSummary(sample.woven)}</p> : null}
                 {drawn ? <>
                     <svg {...svg} className={`absolute inset-0 origin-top transition-transform ${moving} ${met ? '' : 'scale-y-[.43]'}`}>{warp}{threads(drawn.sheets.bank)}</svg>
