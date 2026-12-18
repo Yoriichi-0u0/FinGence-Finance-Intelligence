@@ -103,6 +103,15 @@ function bankOnlyCategories(periods: Pick<PeriodReconciliation, 'items'>[]): Map
     return map;
 }
 
+/**
+ * Whether a category's amount in these months is not known rather than zero: it shows nothing, while money in the same
+ * direction could not be classified and may belong to it (#191: earlier payments that name no payee).
+ */
+export function amountNotKnown(s: PeriodSummary, category: string, side: 'in' | 'out'): boolean {
+    const of = (name: string) => { const c = s.categories.find(x => x.category === name); return BigInt((side === 'in' ? c?.inCents : c?.outCents) ?? '0'); };
+    return category !== NOT_CLASSIFIED && of(category) === 0n && of(NOT_CLASSIFIED) !== 0n;
+}
+
 const STRENGTH: Record<Basis, number> = { BOOKS: 2, BANK_RULE: 1, NOT_CLASSIFIED: 0 };
 function summarize(rows: { period: string; signedCents: bigint; category: string; activity: Activity; basis: Basis }[], months: string[]): PeriodSummary {
     const cats = new Map<string, { activity: Activity; basis: Basis; in: bigint; out: bigint; n: number; byMonth: Map<string, bigint> }>();

@@ -15,7 +15,7 @@ import { count, money, text, type Fact, type SourceRef, type Value } from '../gr
 import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
 import { RULES } from '../poc-anomalies/detector';
-import { biggestChanges, cashFlowStatement } from '../cash-classification/insights';
+import { biggestChanges, cashFlowStatement, notCompared } from '../cash-classification/insights';
 import { summarizeMonths } from '../cash-classification/classify';
 import { addMonths } from '../cash-forecast/plan';
 import { processingConfidence } from '../confidence';
@@ -303,7 +303,7 @@ function categories(whole: GroundingIndex, args: Range & { limit: number; catego
 }
 function cashFlow(index: GroundingIndex): Ran {
     const k = classification(index), currency = index.currency, sections = cashFlowStatement(k), drafts: Draft[] = [];
-    const prior = (v: bigint | null): Value => v === null ? text('no prior period') : money(v, currency);
+    const prior = (v: bigint | null): Value => v === null ? text(k.prior ? 'not known: some earlier records could not be classified' : 'no prior period') : money(v, currency);
     // The total and the net of each activity come first, so a long list of categories can never push them out.
     drafts.push({ label: 'Net cash movement, all activities', primary: 'current', fields: { period: { kind: 'PERIOD', ym: index.scope.period }, current: money(BigInt(k.current.netCents), currency), prior: prior(k.prior ? BigInt(k.prior.netCents) : null) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] });
     for (const s of sections) {
@@ -317,9 +317,11 @@ function cashFlow(index: GroundingIndex): Ran {
 }
 function changes(index: GroundingIndex, args: { limit: number }): Ran {
     // Every changed category first, so the total says how many changed; then the largest `limit` of them.
-    const k = classification(index), currency = index.currency, all = biggestChanges(k, Number.MAX_SAFE_INTEGER), list = all.slice(0, args.limit);
-    if (!list.length) return { drafts: [{ label: 'Biggest changes', primary: 'status', fields: { status: text(k.prior ? 'No category changed against the earlier period.' : 'No earlier period of the same length to compare with.') }, sources: k.prior ? [{ kind: 'HISTORY', id: index.scope.period }] : [] }], total: 1 };
-    return { drafts: list.map((c, n): Draft => ({ label: `Change #${n + 1} against the earlier period`, primary: 'change', fields: { category: text(c.category), current: money(c.current, currency), prior: money(c.prior, currency), change: money(c.change, currency), percent: percentValue(c.percent) }, sources: [{ kind: 'TOTALS', id: index.scope.period }, { kind: 'HISTORY', id: index.scope.period }] })), total: all.length };
+    const k = classification(index), currency = index.currency, all = biggestChanges(k, Number.MAX_SAFE_INTEGER), list = all.slice(0, args.limit), unknown = notCompared(k);
+    // Categories whose earlier amount is not known are named, so their absence never reads as "did not change".
+    const left: Draft[] = unknown.length ? [{ label: 'Not compared with the earlier period', primary: 'category', fields: { category: text(unknown.join(', ')), status: text('Their earlier amounts are not known: some earlier records could not be classified.') }, sources: [{ kind: 'HISTORY', id: index.scope.period }] }] : [];
+    if (!list.length) return { drafts: left.length ? left : [{ label: 'Biggest changes', primary: 'status', fields: { status: text(k.prior ? 'No category changed against the earlier period.' : 'No earlier period of the same length to compare with.') }, sources: k.prior ? [{ kind: 'HISTORY', id: index.scope.period }] : [] }], total: 1 };
+    return { drafts: [...list.map((c, n): Draft => ({ label: `Change #${n + 1} against the earlier period`, primary: 'change', fields: { category: text(c.category), current: money(c.current, currency), prior: money(c.prior, currency), change: money(c.change, currency), percent: percentValue(c.percent) }, sources: [{ kind: 'TOTALS', id: index.scope.period }, { kind: 'HISTORY', id: index.scope.period }] })), ...left], total: all.length + left.length };
 }
 
 // ---- Read: the cash plan and the run's confidence ------------------------------------------------------------------

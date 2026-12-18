@@ -5,7 +5,7 @@ import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { fromCents } from '@/lib/poc-anomalies/source';
 import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/cash-classification/classify';
-import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
+import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, notCompared, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { Amount, SourceStrip, Stat, Unavailable, money, periodLabel, resultsEyebrow } from './shared';
 
@@ -52,7 +52,7 @@ function concentrationNote(c: Concentration): string {
 
 export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: NonNullable<ProcessingContext['scope']> }; k: CashClassification }) {
     const currency = c.scope.currency, prior = k.prior, priorName = prior ? short(prior.months) : null, nowName = short(k.current.months);
-    const statement = useMemo(() => cashFlowStatement(k), [k]), changes = useMemo(() => biggestChanges(k), [k]);
+    const statement = useMemo(() => cashFlowStatement(k), [k]), changes = useMemo(() => biggestChanges(k), [k]), missing = useMemo(() => notCompared(k), [k]);
     const ratios = useMemo(() => cashRatios(k), [k]), customers = useMemo(() => customerConcentration(k), [k]), months = useMemo(() => operatingByMonth(k), [k]);
     const act = k.current.activities, net = BigInt(k.current.netCents), op = statement.find(s => s.activity === 'OPERATING');
     const payments = (op?.payments ?? []).filter(l => l.current !== 0n).slice(0, 8), receipts = (op?.receipts ?? []).filter(l => l.current !== 0n).slice(0, 6);
@@ -94,7 +94,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
 
         <div className="mt-5"><Panel title="Statement of cash flows" eyebrow={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`}>
             {statementView}
-            <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">Categories are your books’ own. Payments are shown in brackets. {prior ? 'Earlier months are classified by payee from the same books. ' : ''}This is a cash statement, not a profit and loss statement.</p>
+            <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">Categories are your books’ own. Payments are shown in brackets. {prior ? 'Earlier months are classified by payee from the same books. ' : ''}{missing.length ? `Not known for ${priorName}, because some earlier records could not be classified: ${missing.join(', ')}. ` : ''}This is a cash statement, not a profit and loss statement.</p>
         </Panel></div>
 
         <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-2">
@@ -114,7 +114,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
             <Panel title="Key cash ratios" eyebrow={prior ? `${nowName} against ${priorName}` : nowName}>
                 <ul className="divide-y divide-[var(--border)]">{ratios.map(r => <li key={r.id} className="flex items-start justify-between gap-4 px-4 py-3.5 sm:px-5">
                     <div className="min-w-0"><p className="text-sm font-semibold">{r.label}</p><p className="text-xs text-[var(--muted)]">{r.detail}{r.monthly ? ` About ${money(currency, fromCents(r.monthly))} a month.` : ''}</p></div>
-                    <div className="shrink-0 text-right"><p className="text-xl font-semibold tabular-nums">{ratioText(r, r.current)}</p>{prior ? <p className="text-xs text-[var(--muted)] tabular-nums">{priorName}: {ratioText(r, r.prior)}</p> : null}</div>
+                    <div className="shrink-0 text-right"><p className="text-xl font-semibold tabular-nums">{ratioText(r, r.current)}</p>{prior ? <p className="text-xs text-[var(--muted)] tabular-nums">{priorName}: {r.prior === null ? 'not available' : ratioText(r, r.prior)}</p> : null}</div>
                 </li>)}</ul>
             </Panel>
             {changes.length ? <Panel title={`What changed against ${priorName}`} eyebrow="Largest movements by category">

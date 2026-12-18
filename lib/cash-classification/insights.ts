@@ -2,7 +2,7 @@
  * Analytics over a cash classification: a direct-method statement of cash flows, period-on-period changes by category,
  * cash-basis ratios and monthly activity series. Pure, integer cents; every figure traces to classified bank records.
  */
-import { ACTIVITIES, BANK_CHARGES, DUPLICATE_BANK, INTEREST_RECEIVED, NOT_CLASSIFIED, NOT_IN_BOOKS, type Activity, type CashClassification, type CategoryTotal } from './classify';
+import { ACTIVITIES, amountNotKnown, BANK_CHARGES, DUPLICATE_BANK, INTEREST_RECEIVED, NOT_CLASSIFIED, NOT_IN_BOOKS, type Activity, type CashClassification, type CategoryTotal } from './classify';
 import { namesCounterparty } from '../poc-anomalies/source';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
@@ -37,12 +37,15 @@ export type ActivitySection = { activity: Activity; receipts: StatementLine[]; p
 /** Categories that FinGence named itself, listed after the books' own. */
 const OWN = new Set([BANK_CHARGES, INTEREST_RECEIVED, DUPLICATE_BANK, NOT_IN_BOOKS, NOT_CLASSIFIED]);
 
-/** The direct-method statement: per activity, money received and paid by category, this period against the prior one. */
+/**
+ * The direct-method statement: per activity, money received and paid by category, this period against the prior one. An
+ * earlier amount that is not known is null, never zero; its money is in "Not classified", so the column still adds up.
+ */
 export function cashFlowStatement(k: CashClassification): ActivitySection[] {
     const prior = new Map((k.prior?.categories ?? []).map(c => [c.category, c]));
     const line = (c: CategoryTotal, side: 'in' | 'out'): StatementLine => {
         const p = prior.get(c.category);
-        return { category: c.category, current: big(side === 'in' ? c.inCents : c.outCents), prior: k.prior ? big(side === 'in' ? p?.inCents : p?.outCents) : null };
+        return { category: c.category, current: big(side === 'in' ? c.inCents : c.outCents), prior: k.prior && !amountNotKnown(k.prior, c.category, side) ? big(side === 'in' ? p?.inCents : p?.outCents) : null };
     };
     const order = (a: StatementLine, b: StatementLine) => (OWN.has(a.category) ? 1 : 0) - (OWN.has(b.category) ? 1 : 0) || (abs(b.current) > abs(a.current) ? 1 : abs(b.current) < abs(a.current) ? -1 : a.category.localeCompare(b.category));
     return ACTIVITIES.map(activity => {
@@ -61,10 +64,14 @@ export function cashFlowStatement(k: CashClassification): ActivitySection[] {
 }
 
 export type CategoryChange = { category: string; current: bigint; prior: bigint; change: bigint; percent: number | null };
+/** Whether the books' category has money this period in a direction whose earlier amount is not known. */
+const uncomparable = (k: CashClassification, c: CategoryTotal) => !!k.prior && ((big(c.inCents) !== 0n && amountNotKnown(k.prior, c.category, 'in')) || (big(c.outCents) !== 0n && amountNotKnown(k.prior, c.category, 'out')));
+/** The books' categories that cannot be compared with the prior period, by name. */
+export const notCompared = (k: CashClassification): string[] => k.current.categories.filter(c => !OWN.has(c.category) && uncomparable(k, c)).map(c => c.category).sort();
 /** Categories ranked by how much their net cash moved against the prior period (the books' categories only). */
 export function biggestChanges(k: CashClassification, limit = 6): CategoryChange[] {
     if (!k.prior) return [];
-    const names = new Set([...k.current.categories, ...k.prior.categories].map(c => c.category).filter(c => !OWN.has(c)));
+    const unknown = new Set(notCompared(k)), names = new Set([...k.current.categories, ...k.prior.categories].map(c => c.category).filter(c => !OWN.has(c) && !unknown.has(c)));
     const net = (list: CategoryTotal[], name: string) => list.filter(c => c.category === name).reduce((t, c) => t + big(c.netCents), 0n);
     return [...names].map(category => { const current = net(k.current.categories, category), prior = net(k.prior!.categories, category); return { category, current, prior, change: current - prior, percent: changePercent(current, prior) }; })
         .filter(c => c.change !== 0n).sort((a, b) => abs(b.change) > abs(a.change) ? 1 : abs(b.change) < abs(a.change) ? -1 : a.category.localeCompare(b.category)).slice(0, limit);
@@ -81,16 +88,23 @@ const opIn = (s: Summary) => big(s.activities.OPERATING.inCents);
 const sumOut = (s: Summary, re: RegExp) => s.categories.filter(c => re.test(c.category)).reduce((t, c) => t + big(c.outCents), 0n);
 const sumIn = (s: Summary) => s.categories.filter(c => c.activity === 'OPERATING' && !OWN.has(c.category)).reduce((t, c) => t + big(c.inCents), 0n);
 
-/** Cash-basis ratios over the books' categories, this period and the prior one. Never profit margins: cash only. */
+/**
+ * Cash-basis ratios over the books' categories, this period and the prior one. Never profit margins: cash only. An earlier
+ * ratio is given only when the earlier amount of every category it rests on is known, and never from an earlier total of
+ * zero while money that could belong to it was not classified.
+ */
 export function cashRatios(k: CashClassification): Ratio[] {
     const s = k.current, p = k.prior, out: Ratio[] = [];
+    const unplaced = (side: 'inCents' | 'outCents') => big(p?.categories.find(c => c.category === NOT_CLASSIFIED)?.[side]) !== 0n;
+    const receiptsKnown = !!p && !(sumIn(p) === 0n && unplaced('inCents')) && s.categories.every(c => c.activity !== 'OPERATING' || OWN.has(c.category) || big(c.inCents) === 0n || !amountNotKnown(p, c.category, 'in'));
+    const known = (re: RegExp) => receiptsKnown && !(sumOut(p!, re) === 0n && unplaced('outCents')) && s.categories.every(c => !re.test(c.category) || big(c.outCents) === 0n || !amountNotKnown(p!, c.category, 'out'));
     const margin = (x: Summary) => opIn(x) === 0n ? null : Number(roundDiv(big(x.activities.OPERATING.netCents) * 10000n, opIn(x))) / 100;
     out.push({ id: 'operating-margin', label: 'Operating cash margin', current: margin(s), prior: p ? margin(p) : null, unit: '%', detail: 'Net cash from operating activities as a share of operating receipts.' });
-    if (s.categories.some(c => PAYROLL.test(c.category))) out.push({ id: 'payroll', label: 'Payroll to receipts', current: ratioPercent(sumOut(s, PAYROLL), sumIn(s)), prior: p ? ratioPercent(sumOut(p, PAYROLL), sumIn(p)) : null, unit: '%', detail: 'Cash paid to staff for every ringgit received from customers.' });
-    if (s.categories.some(c => DIRECT.test(c.category))) out.push({ id: 'direct', label: 'Materials to receipts', current: ratioPercent(sumOut(s, DIRECT), sumIn(s)), prior: p ? ratioPercent(sumOut(p, DIRECT), sumIn(p)) : null, unit: '%', detail: 'Cash paid for materials and supplies against cash received from customers.' });
+    if (s.categories.some(c => PAYROLL.test(c.category))) out.push({ id: 'payroll', label: 'Payroll to receipts', current: ratioPercent(sumOut(s, PAYROLL), sumIn(s)), prior: p && known(PAYROLL) ? ratioPercent(sumOut(p, PAYROLL), sumIn(p)) : null, unit: '%', detail: 'Cash paid to staff for every ringgit received from customers.' });
+    if (s.categories.some(c => DIRECT.test(c.category))) out.push({ id: 'direct', label: 'Materials to receipts', current: ratioPercent(sumOut(s, DIRECT), sumIn(s)), prior: p && known(DIRECT) ? ratioPercent(sumOut(p, DIRECT), sumIn(p)) : null, unit: '%', detail: 'Cash paid for materials and supplies against cash received from customers.' });
     const fixed = (x: Summary) => sumOut(x, FIXED), months = (x: Summary) => BigInt(Math.max(1, x.months.length));
     const cover = (x: Summary) => fixed(x) === 0n ? null : Number(roundDiv(sumIn(x) * 100n, abs(fixed(x)))) / 100;
-    if (fixed(s) !== 0n) out.push({ id: 'fixed-cover', label: 'Receipts cover regular costs', current: cover(s), prior: p ? cover(p) : null, unit: 'x', detail: 'Customer receipts against regular costs: payroll, rent, loan, insurance and utilities.', monthly: abs(fixed(s)) / months(s) });
+    if (fixed(s) !== 0n) out.push({ id: 'fixed-cover', label: 'Receipts cover regular costs', current: cover(s), prior: p && known(FIXED) ? cover(p) : null, unit: 'x', detail: 'Customer receipts against regular costs: payroll, rent, loan, insurance and utilities.', monthly: abs(fixed(s)) / months(s) });
     return out;
 }
 

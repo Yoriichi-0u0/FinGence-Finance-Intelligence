@@ -3,7 +3,7 @@
  * company's quarterly or annual report (MFRS 134 interim statements with explanatory notes), on a cash basis.
  * Everything here is computed by code from the verified run; the AI only words the Part B commentary.
  */
-import { ACTIVITIES, NOT_IN_BOOKS, summarizeMonths, type Activity, type CashClassification, type PeriodSummary } from '../cash-classification/classify';
+import { ACTIVITIES, amountNotKnown, NOT_IN_BOOKS, summarizeMonths, type Activity, type CashClassification, type PeriodSummary } from '../cash-classification/classify';
 import type { ProcessingContext } from '../demo/pipeline';
 import { RULES } from '../poc-anomalies/detector';
 import { toCents } from '../poc-anomalies/source';
@@ -11,7 +11,8 @@ import { toCents } from '../poc-anomalies/source';
 export type ReportKind = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'PERIOD';
 export type Column = { label: string; months: string[]; summary: PeriodSummary };
 export type ColumnGroup = { label: string; columns: Column[] };
-export type StatementLine = { category: string; values: bigint[] };
+/** One value per column; null where a comparative amount is not known, which is never printed as zero. */
+export type StatementLine = { category: string; values: (bigint | null)[] };
 export type StatementSection = { activity: Activity; receipts: StatementLine[]; payments: StatementLine[]; net: bigint[] };
 export type ReportDocument = {
     kind: ReportKind; groups: ColumnGroup[]; columns: Column[];
@@ -47,10 +48,10 @@ function comparatives(k: CashClassification, history: ProcessingContext['outputs
     return [{ label: heading(months), months, summary: now }, ...(ly ? [{ label: heading(lastYear), months: lastYear, summary: ly }] : pre ? [{ label: heading(preceding), months: preceding, summary: pre }] : [])];
 }
 
-const sumLines = (cols: Column[], pick: (s: PeriodSummary) => { category: string; value: bigint }[]): StatementLine[] => {
+const sumLines = (cols: Column[], side: 'in' | 'out', pick: (s: PeriodSummary) => { category: string; value: bigint }[]): StatementLine[] => {
     const names = [...new Set(cols.flatMap(c => pick(c.summary).map(x => x.category)))];
-    const lines = names.map(category => ({ category, values: cols.map(c => pick(c.summary).filter(x => x.category === category).reduce((t, x) => t + x.value, 0n)) }));
-    const size = (l: StatementLine) => { const v = l.values[0]; return v < 0n ? -v : v; };
+    const lines = names.map(category => ({ category, values: cols.map((c, i) => i > 0 && amountNotKnown(c.summary, category, side) ? null : pick(c.summary).filter(x => x.category === category).reduce((t, x) => t + x.value, 0n)) }));
+    const size = (l: StatementLine) => { const v = l.values[0] ?? 0n; return v < 0n ? -v : v; };
     return lines.sort((a, b) => size(b) > size(a) ? 1 : size(b) < size(a) ? -1 : a.category.localeCompare(b.category));
 };
 
@@ -69,8 +70,8 @@ export function reportDocument(c: ProcessingContext): ReportDocument | null {
 
     const statement: StatementSection[] = ACTIVITIES.map(activity => ({
         activity,
-        receipts: sumLines(columns, s => s.categories.filter(x => x.activity === activity && BigInt(x.inCents) > 0n).map(x => ({ category: x.category, value: BigInt(x.inCents) }))),
-        payments: sumLines(columns, s => s.categories.filter(x => x.activity === activity && BigInt(x.outCents) < 0n).map(x => ({ category: x.category, value: BigInt(x.outCents) }))),
+        receipts: sumLines(columns, 'in', s => s.categories.filter(x => x.activity === activity && BigInt(x.inCents) > 0n).map(x => ({ category: x.category, value: BigInt(x.inCents) }))),
+        payments: sumLines(columns, 'out', s => s.categories.filter(x => x.activity === activity && BigInt(x.outCents) < 0n).map(x => ({ category: x.category, value: BigInt(x.outCents) }))),
         net: columns.map(col => BigInt(col.summary.activities[activity].netCents)),
     })).filter(s => s.receipts.length || s.payments.length);
     const netIncrease = columns.map(col => BigInt(col.summary.netCents));

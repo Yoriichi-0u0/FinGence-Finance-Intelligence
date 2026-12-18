@@ -110,6 +110,18 @@ describe('review fixes (#160 follow-up)', () => {
         expect(lines.reduce((t, l) => t + l.prior!, 0n)).toBe(BigInt(k.prior!.netCents));
     });
 
+    it('gives no earlier ratio of zero when the category only took money in this period (#200 review)', async () => {
+        const { classifyCash } = await import('../../lib/cash-classification/classify');
+        const period = (id: string, ledger: string) => ({ status: 'MATCH_EXACT', bankRecordId: id, ledgerRecordIds: [ledger] });
+        // This period's only payroll record is a refund, so no payroll was paid; the earlier payment names no payee.
+        const ratios = (...history: ReturnType<typeof row>[]) => Object.fromEntries(cashRatios(classifyCash({
+            bankRows: [row('B1', '2025-02', '10.00', 'Staff'), row('B2', '2025-02', '100.00', 'Shop')], months: ['2025-02'], ledger: new Map([['L1', 'Payroll'], ['L2', 'Sales receipts']]),
+            periods: [{ period: '2025-02', snapshot: { results: [period('B1', 'L1'), period('B2', 'L2')] }, items: [] }] as never, historyRows: [row('H1', '2025-01', '90.00', 'Shop'), ...history],
+        })).map(r => [r.id, r.prior]));
+        expect(ratios(row('H2', '2025-01', '-50.00', 'Not stated in source')).payroll).toBeNull();
+        // Nothing was paid that could be payroll, so zero is the truth.
+        expect(ratios().payroll).toBe(0);
+    });
     it('shows a sign reversal as a signed change, and a change in size otherwise', async () => {
         const { describeChange } = await import('../../lib/cash-classification/insights');
         expect(describeChange(10000n, -10000n)).toEqual({ kind: 'percent', percent: 200, favourable: true });

@@ -23,7 +23,7 @@ describe('report document (Bursa-style cash report)', () => {
         const d = reportDocument(year)!;
         expect(d.groups.map(g => [g.label, g.columns.map(c => c.label)])).toEqual([['Twelve months ended', ['31 December 2025', '31 December 2024']]]);
         d.columns.forEach((_, i) => {
-            const lines = d.statement.flatMap(s => [...s.receipts, ...s.payments]).reduce((t, l) => t + l.values[i], 0n);
+            const lines = d.statement.flatMap(s => [...s.receipts, ...s.payments]).reduce((t, l) => t + l.values[i]!, 0n);
             expect(lines).toBe(d.netIncrease[i]);
             expect(d.statement.reduce((t, s) => t + s.net[i], 0n)).toBe(d.netIncrease[i]);
             expect(d.opening[i]! + d.netIncrease[i]).toBe(d.closing[i]);
