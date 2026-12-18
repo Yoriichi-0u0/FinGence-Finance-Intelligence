@@ -109,7 +109,7 @@ Then open `/join` with the code.
 ## Tests
 
 `tests/workspace/workspace.test.ts` runs both migrations in PGlite through a PostgREST-shaped transport: joining and
-sign-in, no public demo, one organization, service-role-only grants, every role processing, each boundary of the role
+sign-in, nothing public but `/welcome`, one organization, service-role-only grants, every role processing, each boundary of the role
 ladder (server and database), session ending, access changes, pause and resume, and the AI switch.
 `tests/workspace/proxy.test.ts` covers the sign-in proxy. `tests/workspace/preferences.test.ts` covers the v4 layouts:
 per-member save, load and reset, unknown cards refused by the route, the function and the table, and no member reading another's layout.

@@ -52,7 +52,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
                     <h1 className="text-balance text-[38px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[48px] xl:text-[64px]">Your bank and your books should agree. <span className="block">See where they don’t.</span></h1>
                     <div>
                         <p className={`max-w-[48ch] text-lg ${soft}`}>FinGence compares a bank statement with a cash ledger, record by record, and gives the reason for every difference it can explain. Try it on one month of a made-up restaurant.</p>
-                        <button type="button" onClick={() => setMet(m => !m)} disabled={failed} className="mt-6 min-h-14 rounded-[14px] bg-[var(--brand-solid)] px-7 text-lg font-semibold text-white hover:bg-[var(--brand-solid-hover)] disabled:opacity-60">{met ? 'Pull them apart' : 'Check March'}</button>
+                        <button type="button" onClick={() => setMet(m => !m)} disabled={!sample} className="mt-6 min-h-14 rounded-[14px] bg-[var(--brand-solid)] px-7 text-lg font-semibold text-white hover:bg-[var(--brand-solid-hover)] disabled:opacity-60">{met ? 'Pull them apart' : 'Check March'}</button>
                         <p role="status" className="mt-3 min-h-[3em] font-semibold leading-normal">{status}</p>
                     </div>
                 </div>

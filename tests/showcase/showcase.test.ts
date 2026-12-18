@@ -82,6 +82,9 @@ describe('the page itself', () => {
         expect(page(true)).toContain('href="/sign-in"'); expect(page(true)).toContain('Check March');
         expect(page(false)).not.toContain('href="/sign-in"'); expect(page(false)).toContain('href="/"');
     });
+    it('waits for the sample before it can be checked, so nobody misses the two sides meeting', () => {
+        expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>Check March/); expect(text(page(true))).toContain('Reading the sample…');
+    });
     it('says the sample is made up, and claims nobody\'s endorsement', () => {
         const said = text(page(true));
         expect(said).toMatch(/made-up restaurant/); expect(said).toMatch(/runs in your browser and saves nothing/);
