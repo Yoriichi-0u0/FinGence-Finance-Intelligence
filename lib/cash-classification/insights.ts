@@ -90,12 +90,14 @@ const sumIn = (s: Summary) => s.categories.filter(c => c.activity === 'OPERATING
 
 /**
  * Cash-basis ratios over the books' categories, this period and the prior one. Never profit margins: cash only. An earlier
- * ratio is given only when the earlier amount of every category it rests on is known.
+ * ratio is given only when the earlier amount of every category it rests on is known, and never from an earlier total of
+ * zero while money that could belong to it was not classified.
  */
 export function cashRatios(k: CashClassification): Ratio[] {
     const s = k.current, p = k.prior, out: Ratio[] = [];
-    const receiptsKnown = !!p && s.categories.every(c => c.activity !== 'OPERATING' || OWN.has(c.category) || big(c.inCents) === 0n || !amountNotKnown(p, c.category, 'in'));
-    const known = (re: RegExp) => receiptsKnown && s.categories.every(c => !re.test(c.category) || big(c.outCents) === 0n || !amountNotKnown(p!, c.category, 'out'));
+    const unplaced = (side: 'inCents' | 'outCents') => big(p?.categories.find(c => c.category === NOT_CLASSIFIED)?.[side]) !== 0n;
+    const receiptsKnown = !!p && !(sumIn(p) === 0n && unplaced('inCents')) && s.categories.every(c => c.activity !== 'OPERATING' || OWN.has(c.category) || big(c.inCents) === 0n || !amountNotKnown(p, c.category, 'in'));
+    const known = (re: RegExp) => receiptsKnown && !(sumOut(p!, re) === 0n && unplaced('outCents')) && s.categories.every(c => !re.test(c.category) || big(c.outCents) === 0n || !amountNotKnown(p!, c.category, 'out'));
     const margin = (x: Summary) => opIn(x) === 0n ? null : Number(roundDiv(big(x.activities.OPERATING.netCents) * 10000n, opIn(x))) / 100;
     out.push({ id: 'operating-margin', label: 'Operating cash margin', current: margin(s), prior: p ? margin(p) : null, unit: '%', detail: 'Net cash from operating activities as a share of operating receipts.' });
     if (s.categories.some(c => PAYROLL.test(c.category))) out.push({ id: 'payroll', label: 'Payroll to receipts', current: ratioPercent(sumOut(s, PAYROLL), sumIn(s)), prior: p && known(PAYROLL) ? ratioPercent(sumOut(p, PAYROLL), sumIn(p)) : null, unit: '%', detail: 'Cash paid to staff for every ringgit received from customers.' });
