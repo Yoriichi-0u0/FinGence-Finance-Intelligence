@@ -33,11 +33,16 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 - Name each month with a period field, never "the earlier period".
 - Report only what you looked up. If nothing else matters, one finding is the right answer.`;
 
+/** Record IDs are for Admins (the technical pages show them), and everyone reads what Fin writes by itself. */
+export function namesARecord(part: CheckedPart): string | null {
+    const named = part.sentences.flat().find(s => 'value' in s && s.sources.some(x => s.value.includes(x.id)));
+    return named ? `"${(named as { value: string }).value.slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
+}
+
 /** What a finding must hold beyond the checks every answer passes. */
 const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
-    // Record IDs are for Admins (the technical pages show them); everyone reads this.
-    const named = part.sentences.flat().find(s => 'value' in s && s.sources.some(x => s.value.includes(x.id)));
-    if (named) return `"${(named as { value: string }).value.slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead`;
+    const named = namesARecord(part);
+    if (named) return named;
     if (part.about === FINDINGS[0]) return part.cited.some(id => { const f = byId.get(id); return !!f && saysWhatNeedsYou(f) && !f.fields.savedPeriod; }) ? null : 'it must rest on the needs_you list, so call that tool and cite its facts';
     const same = earlier.find(e => part.cited.every(id => e.cited.includes(id)));
     return same ? `it says nothing that ${same.about} does not already say, so leave it out` : null;

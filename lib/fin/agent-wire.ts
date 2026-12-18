@@ -43,6 +43,16 @@ export type ReviewEvent = { type: 'step'; tools: string[] } | { type: 'done'; re
 /** Labels and sources name records by ID, which only the technical pages show, so a finding leaves the server without them. */
 export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: part.sentences.map(s => s.map(x => 'text' in x ? x : { ...x, label: '', sources: [], sourceCount: 0 })) });
 
+// ---- The commentary of the AI report, written in one task ----
+export const REPORT_VERSION = 'fingence-agent-report-v1';
+export const reportRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(REPORT_VERSION) });
+export type ReportRequestBody = z.infer<typeof reportRequestSchema>;
+export type WrittenSection = { id: string; sentences: ShownSegment[][] };
+export type ReportReply =
+    /** The sections that passed, in the report's order. One that is missing is left to FinGence's own summary. */
+    | { status: 'WRITTEN'; sections: WrittenSection[]; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
+    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+
 const shown = (s: Segment): ShownSegment => 'text' in s ? s : { ...s, sources: s.sources.slice(0, 4), sourceCount: s.sources.length };
 export function shownAnswer(a: CheckedAnswer): ShownAnswer {
     const { links, nextStep } = a;

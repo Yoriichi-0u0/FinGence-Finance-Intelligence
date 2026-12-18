@@ -1,22 +1,23 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
 import type { z } from 'zod';
-import { agentRequestSchema, modelName, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type ReviewReply } from '../../fin/agent-wire';
+import { agentRequestSchema, modelName, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, processingGate } from '../workspace/session';
 import { askAgent } from './question';
+import { writeReport } from './report';
 import { reviewPeriod } from './review';
 import { savedPeriod, type SavedPeriod } from './saved-period';
 import { agentEnv } from './tools';
 
 /**
- * Claude's work over a saved run: the assistant's questions, and Fin's own review. Each exists only where the workspace is on
- * and FINGENCE_CLAUDE_TASKS names it (`assistant`, `review`); anywhere else it is a 404 and FinGence works as before. The caller
+ * Claude's work over a saved run: the assistant's questions, Fin's own review and the report's commentary. Each exists only where the workspace
+ * is on and FINGENCE_CLAUDE_TASKS names it (`assistant`, `review`, `report`); anywhere else it is a 404 and FinGence works as before. The caller
  * must be a signed-in member allowed to use AI, and the run must be one they may open. These calls do not go through the shared
- * Groq budget, whose limits would stop a task halfway; one person has one question and one review at a time instead.
+ * Groq budget, whose limits would stop a task halfway; one person has one question, one review and one report at a time instead.
  */
 export type AgentHttpDeps = HistoryDeps & ClaudeDeps;
 const MAX_BODY_BYTES = 16_000;
@@ -26,13 +27,15 @@ const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => claudeDoes(task) && !!
 /** Asked on every page, so "no" is an answer and not an error in the browser's console. */
 export const agentStatus = (deps: AgentHttpDeps) => json({ available: on('assistant', deps) });
 export const reviewStatus = (deps: AgentHttpDeps) => json({ available: on('review', deps) });
+export const reportStatus = (deps: AgentHttpDeps) => json({ available: on('report', deps) });
 
+type Turn = 'turn' | 'review' | 'report';
 const WINDOW_MS = 300_000;
 /**
- * One question, and one review, at a time for each person, across tabs and servers, so a double click cannot pay twice. A server that
+ * One question, one review and one report at a time for each person, across tabs and servers, so a double click cannot pay twice. A server that
  * stops halfway never gives its turn back, so turns are counted in five-minute windows: this one and the one before.
  */
-async function takeTurn(kind: 'turn' | 'review', member: string): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
+async function takeTurn(kind: Turn, member: string): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
     const budget = budgetStore();
     if (!budget) return 'UNAVAILABLE';
     const window = Math.floor(Date.now() / WINDOW_MS), key = (w: number) => `fg:agent:${kind}:${member}:${w}`, ttl = 2 * WINDOW_MS / 1000;
@@ -46,7 +49,7 @@ async function takeTurn(kind: 'turn' | 'review', member: string): Promise<(() =>
 type Ready = Extract<SavedPeriod, { ok: true }>;
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
-async function overRun<B extends { run: string; processingId: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: 'turn' | 'review'; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void) => Promise<R> }): Promise<Response> {
+async function overRun<B extends { run: string; processingId: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void) => Promise<R> }): Promise<Response> {
     if (!on(task.name, deps)) return notFound();
     const read = await boundedJson(request, MAX_BODY_BYTES);
     if ('refusal' in read) return read.refusal;
@@ -76,6 +79,11 @@ export const reviewRun = (request: Request, deps: AgentHttpDeps): Promise<Respon
     name: 'review', turn: 'review', body: reviewRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
     work: (period, _, send) => review(period, request.headers, deps, send),
 });
+/** The report's commentary. The report's statements, notes and tables are FinGence's own and are not touched. */
+export const reportRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reportRequestSchema>, ReportReply>(request, deps, {
+    name: 'report', turn: 'report', body: reportRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    work: (period, _, send) => report(period, request.headers, deps, send),
+});
 const since = (started: number) => Math.round((Date.now() - started) / 100) / 10;
 
 async function review(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
@@ -83,6 +91,13 @@ async function review(period: Ready, headers: Headers, deps: AgentHttpDeps, send
     const r = await reviewPeriod(agentEnv(period, headers, deps), { client: deps.client, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     return { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
+}
+
+async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReportReply> {
+    const started = Date.now(), tools = new Set<string>();
+    const r = await writeReport(agentEnv(period, headers, deps), { client: deps.client, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
+    return { status: 'WRITTEN', sections: r.sections.map(p => ({ id: p.about, ...shownFinding(p) })), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
 }
 
 async function reply(period: Parameters<typeof agentEnv>[0], body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
