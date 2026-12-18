@@ -2,9 +2,8 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { pocLocalEnabled, pocRequestAllowed } from '@/lib/server/poc-reconciliation/runtime';
 import ForecastWorkspace from '@/components/poc-forecast/workspace';
-import IllustrativePage from './illustrative';
 import { DemoGate } from '@/components/demo/gate';
-/** Combined local PoC stack: source-derived, backtested cash baseline. Everywhere else the illustrative page is unchanged. */
+/** Combined local PoC stack: source-derived, backtested cash baseline. */
 export default async function Page() {
     if (pocLocalEnabled()) {
         const h = await headers();
@@ -13,5 +12,5 @@ export default async function Page() {
         if (!pocRequestAllowed(request)) notFound();
         return <ForecastWorkspace />;
     }
-    return <DemoGate view="forecasting" illustrative={<IllustrativePage />} />;
+    return <DemoGate view="forecasting" />;
 }

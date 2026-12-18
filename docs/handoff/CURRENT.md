@@ -1,5 +1,9 @@
 # FinGence — current technical entrypoint
 
+## No example pages — 19 December 2026
+
+The first design's pages and `lib/mock-data.ts` are gone, with the parts only they used. `DemoGate` now shows the run, "nothing processed yet", or, in a local mode without such a page, where to go instead. `tests/demo/no-example-figures.test.ts` keeps made-up figures out. The matching suggestions (#121) stay on the real Reconciliation page.
+
 ## The public page — 18 December 2026
 
 `/welcome` is for people with no account. With sign-in on, `proxy.ts` sends a visitor from `/` there; any other page still goes to `/sign-in`.

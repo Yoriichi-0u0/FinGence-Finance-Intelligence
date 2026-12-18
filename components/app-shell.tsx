@@ -38,15 +38,6 @@ function ShellPage({ pathname, children }: { pathname: string; children: React.R
   return <>{children}</>;
 }
 
-/** Whether a page only shows example figures. Where a local workspace takes a page over, it does not. */
-function isIllustrative(pathname: string, { localReconciliation, localFinancialConsumers, localAdministration }: Flags) {
-  return !(localReconciliation && ["/reconciliation", "/forecasting", "/chatbot"].includes(pathname))
-    && !(localFinancialConsumers && ["/transactions", "/analytics", "/reports"].includes(pathname))
-    && !(localAdministration && ["/admin", "/enroll", "/anomalies"].includes(pathname))
-    && !pathname.startsWith("/data")
-    && !["/ai-ingestion", "/management", "/ai-ingestion/live", "/ai-ingestion/v2-i1", "/ai-ingestion/synthetic-financial"].includes(pathname);
-}
-
 /** React's ViewTransition, which Next's own React has; where React lacks it (as in the tests) the page simply swaps. */
 const Turn: typeof React.ViewTransition = React.ViewTransition ?? (({ children }: { children?: React.ReactNode }) => <>{children}</>);
 const SLIDE = { 'nav-forward': 'nav-forward', 'nav-back': 'nav-back', default: 'none' };
@@ -76,11 +67,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
       <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
         <main className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 pt-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 lg:pt-5 xl:px-10">
           <PlaceTabs {...places} />
-          {["/sign-in", "/join", "/team", "/operations", "/log"].includes(pathname) ? null : flags.syntheticDemo ? <DemoBanner /> : isIllustrative(pathname, flags) ? (
-            <aside className="mb-5 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-sm text-[var(--warn-ink)]" aria-label="Illustrative page notice">
-              <strong>Illustrative prototype page.</strong> Values and interactions here use example data, not your uploaded financial records. <Link href="/data" className="font-semibold underline">Open Documents for the live ingestion → C1 → analytics workflow.</Link>
-            </aside>
-          ) : null}
+          {flags.syntheticDemo && !["/sign-in", "/join", "/team", "/operations", "/log"].includes(pathname) ? <DemoBanner /> : null}
           <ViewingAs />
           {/* Moving between places slides the page forward or back (the links say which); anything else just swaps. */}
           <Turn key={pathname} enter={SLIDE} exit={SLIDE} default="none">
