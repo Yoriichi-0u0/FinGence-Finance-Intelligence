@@ -17,11 +17,17 @@ const subscribe = (f: () => void) => { listeners.add(f); window.addEventListener
 const isHidden = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 const hide = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* storage unavailable: it comes back on the next visit */ } listeners.forEach(f => f()); };
 
+/** Whether this person still sees the card, for a page that shows its own steps once the card is hidden. */
+export function useGettingStarted() {
+    const { enabled, loading, session } = useWorkspace(), key = storageKey(session?.email ?? null);
+    const hidden = useSyncExternalStore(subscribe, () => isHidden(key), () => true);
+    return { key, shown: !hidden && !loading && (!enabled || !!session) };
+}
+
 /** The first steps, on Documents and on an empty Today, until the person hides them. Nothing shows before that choice is known. */
 export function GettingStarted() {
-    const { enabled, loading, session } = useWorkspace(), { context } = useDemoProcessing();
-    const key = storageKey(session?.email ?? null), hidden = useSyncExternalStore(subscribe, () => isHidden(key), () => true);
-    if (hidden || loading || (enabled && !session)) return null;
+    const { session } = useWorkspace(), { context } = useDemoProcessing(), { key, shown } = useGettingStarted();
+    if (!shown) return null;
     const own = !!context && usesOwnDocuments(context);
     return <GettingStartedCard signedIn={!!session} sampleDone={!!context && !own} ownDone={own} onHide={() => hide(key)} />;
 }

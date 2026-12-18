@@ -7,7 +7,8 @@
 - **One source.** `lib/help/content.ts` holds the meanings, what is kept (`STORED`) and what AI is sent (`AI_SHARING`). The pages, confidence bands and definition, and known limits come from where the app already keeps them.
 - **Keep it true.** `tests/help/help.test.ts` checks the notice against the SQL and the code that builds AI requests. A change to what is stored, who sees it, how long it stays or what a model is sent changes `lib/help/content.ts` in the same pull request.
 - **What deleting a run leaves.** History deletes the saved run and its unused documents. The verified records (`fingence_ingestion`) and a server job's results (`fingence_processing`) stay, with no automatic deletion. The notice says so. A retention rule is still to be agreed with SAIC (#110).
-- **Getting started.** `components/help/getting-started.tsx` shows on Documents and on an empty Today. Hiding it is remembered for each person in that browser (`localStorage`, keyed by a short fingerprint of the email), so it needs no migration and comes back on another device.
+- **Getting started.** `components/help/getting-started.tsx` shows on Documents and on an empty Today. Hiding it is remembered for each person in that browser (`localStorage`, keyed by a short fingerprint of the email), so it needs no migration and comes back on another device. Today shows its own three steps only once the card is hidden.
+- **Not in the notice because they never run on the hosted app:** the ingestion experiments and finance chat PoC (`localAccessAllowed`), the Obsidian demo, and the local forecast model. Opening one there means adding it to `AI_SHARING`.
 
 ## Rows held back — 18 December 2026
 

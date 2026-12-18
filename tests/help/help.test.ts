@@ -8,6 +8,7 @@ import { buildEvidence } from '../../lib/interpretation/evidence';
 import { HISTORY, menuPages, PLACES } from '../../lib/places';
 import { KNOWN_LIMITATIONS } from '../../lib/uat/tasks';
 
+vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/help', useRouter: () => ({ push: () => undefined }) }));
 const { WorkspaceContext } = await import('../../components/workspace/context');
 const { HelpPage } = await import('../../components/help/help');
@@ -48,6 +49,9 @@ describe('the help page (#107)', () => {
         for (const r of ['Finance user', 'Admin', 'Superadmin']) expect(said).toContain(r);
         for (const [limit] of KNOWN_LIMITATIONS) expect(said).toContain(limit);
     });
+    it('promises no password reset, because there is none', () => {
+        expect(said).not.toMatch(/forgot your password\? Ask an Admin/i); expect(said).toMatch(/cannot be reset in FinGence yet/);
+    });
     it('every link inside the page leads to a heading that is there', () => {
         for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`);
     });
@@ -71,13 +75,36 @@ describe('the privacy notice says what the code does (#110)', () => {
     });
     it('AI-call records are kept 90 days and hold no content', () => {
         expect(sql('workspace-v3-log.sql')).toMatch(/delete from fingence_workspace\.ai_calls where occurred_at < now\(\) - interval '90 days'/);
-        expect(row(/AI call/i).kept).toContain('90 days'); expect(row(/AI call/i).what).toMatch(/never the question, the answer or an amount/);
+        // Nothing runs on a timer: old rows go when the next call is recorded.
+        expect(row(/AI call/i).kept).toMatch(/90 days.*next AI call/); expect(row(/AI call/i).what).toMatch(/never the question, the answer or an amount/);
     });
     it('tells how much of an unfamiliar document the AI sees, and never less than it does', () => {
         const longest = Math.max(...[0, 5, 14, 40].map(header => { const rows = [...Array.from({ length: header }, (_, i) => [`Letterhead ${i}`, '']), ['Date', 'Amount'], ...Array.from({ length: 200 }, (_, i) => [`2026-03-${String(i % 28 + 1).padStart(2, '0')}`, `${i}.00`])], e = buildEvidence({ rows, delimiter: ',' }, 'a'.repeat(64), 'x.csv'); return e.head.length + e.tail.length; }));
         expect(longest).toBe(25);
         expect(AI_SHARING.find(a => /layout/i.test(a.feature))!.sent).toMatch(/up to 25 lines/);
         expect(AI_SHARING.find(a => /layout/i.test(a.feature))!.sent).toMatch(/five examples from each column/);
+        // A short document fits in that window, so the notice may not promise that a file is never sent whole.
+        const short = buildEvidence({ rows: [['Date', 'Amount'], ...Array.from({ length: 11 }, (_, i) => [`2026-03-${10 + i}`, `${i}.00`])], delimiter: ',' }, 'a'.repeat(64), 'x.csv');
+        expect(short.head.length + short.tail.length).toBe(12);
+        expect(AI_SHARING.find(a => /layout/i.test(a.feature))!.sent).toMatch(/short document can be sent whole/);
+        expect(text(html('FINANCE', createElement(HelpPage)))).not.toMatch(/never the whole file/i);
+        expect(readFileSync('components/demo/data-workspace.tsx', 'utf8')).not.toMatch(/never the whole file/i);
+    });
+    it('names every stored matching suggestion, which nothing deletes', () => {
+        expect(sql('ai06-website-gpt-storage-review.sql')).toMatch(/BEFORE UPDATE OR DELETE OR TRUNCATE ON fingence_gpt_website\.evidence/);
+        expect(row(/Matching suggestions/).kept).toMatch(/stay after you delete the run.*no automatic deletion/i);
+    });
+    it('no page shows stored results to other people, and the experiments that also call AI never run on the hosted app', async () => {
+        vi.stubEnv('FINGENCE_WORKSPACE', '1'); vi.stubEnv('FINGENCE_MANAGEMENT_CONSOLE', '1'); vi.stubEnv('FINGENCE_AI_LOCAL', '1');
+        const { managementEnabled } = await import('../../lib/server/processing/store');
+        const { localAccessAllowed } = await import('../../lib/server/ai-ingestion/service');
+        expect(managementEnabled()).toBe(false);
+        vi.stubEnv('VERCEL', '1');
+        expect(localAccessAllowed(new Request('http://localhost:3000/', { headers: { host: 'localhost:3000', origin: 'http://localhost:3000' } }))).toBe(false);
+        vi.unstubAllEnvs();
+    });
+    it('names who holds the data and in which country', () => {
+        for (const r of STORED.filter(x => !/browser tab/.test(x.where))) expect(r.where).toMatch(/Supabase, Singapore/);
     });
     it('says what matching sends: date, amount and reference, not the payee or the description', () => {
         const row = /const row=\(r:[^)]*\)=>\(\{([^}]*)\}\)/.exec(readFileSync('lib/server/reconciliation/website-job-gpt.ts', 'utf8'))![1];
@@ -91,6 +118,7 @@ describe('the privacy notice says what the code does (#110)', () => {
         for (const a of AI_SHARING) expect(said).toContain(a.sent);
         const documents = html('FINANCE', createElement(DemoDataWorkspace));
         expect(documents).toContain('href="/help#privacy"');
+        expect(text(documents)).toMatch(/until you delete it on History/);
         expect(text(documents)).toMatch(/verified records .{0,80}stay after you delete the run/i);
         expect(text(documents)).not.toMatch(/a few sample lines/);
         // Signed in, the run goes to History with its files, so "not uploaded" is only true without sign-in.
