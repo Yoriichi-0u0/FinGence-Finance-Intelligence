@@ -58,6 +58,10 @@ describe('a statement with no payee on some rows (#191)', () => {
         expect(findings.filter(f => partyRules.includes(f.ruleId))).toEqual([]);
         expect(findings.filter(f => f.rationale.includes(COUNTERPARTY_NOT_STATED))).toEqual([]);
     });
+    it('gives earlier history rows without a payee no category borrowed from other unnamed rows', () => {
+        const k = c.outputs.classification!;
+        expect(Object.keys(k.payees).filter(key => key.startsWith(COUNTERPARTY_NOT_STATED))).toEqual([]);
+    });
 });
 
 describe('the anomaly rules with no payee', () => {
