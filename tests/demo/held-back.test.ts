@@ -109,6 +109,10 @@ describe('history rows the statement does not show are tied to the held line (#1
         expect(await accepted(known, text(HISTORY))).toBe(true);
         expect(await accepted(known, swap({ AmountMYR: '99.00', SignedCashMovementMYR: '-99.00' }))).toBe(false);
     });
+    it('spaces around an accepted reference do not set the history aside', async () => {
+        const bank = edit(BANK, r => { line(r, 'BANK-DEMO-0057').BankAmountMYR = 'abc'; const x = line(r, 'BANK-DEMO-0010'); x.BankReference = ` ${x.BankReference} `; });
+        expect(await accepted(bank, text(HISTORY))).toBe(true);
+    });
     it('a held line with nothing readable identifies no history row, so the history is set aside', async () => {
         const lines = text(BANK).split('\n');
         lines[57] = lines[57].split(',').slice(0, -1).join(',');
@@ -164,6 +168,28 @@ describe('when a file is not processed at all (#191)', () => {
         const mixed = await processDocuments([doc(BANK, edit(BANK, r => { line(r, 'BANK-DEMO-0010').BusinessID = 'DEMO-002'; })), doc(LEDGER)]);
         expect(mixed.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
         expect(mixed.quarantine[0]).toMatchObject({ status: 'MIXED_SOURCE_SCOPE' });
+    });
+});
+
+describe('a held-back row can be found in the original file (#191)', () => {
+    const bad = (name: string, id: string, column: string) => edit(name, r => { line(r, id)[column] = 'abc'; });
+    it('its line counts blank lines, as the file and the evidence view do', async () => {
+        const lines = bad(BANK, 'BANK-DEMO-0057', 'BankAmountMYR').split('\n');
+        lines.splice(10, 0, ''); lines.splice(20, 0, ',,,,,,,,,,,,,');
+        const c = await processDocuments([doc(BANK, lines.join('\n')), doc(LEDGER), doc(HISTORY)]);
+        expect(c.outputs.heldBack.map(h => h.line)).toEqual([60]);
+        expect(lines[59]).toContain('BANK-DEMO-0057');
+        const reading = c.documents.find(d => d.role === 'BANK_STATEMENT')!.reading!;
+        expect(reading.rows[59]).toContain('BANK-DEMO-0057');
+        expect(c.stages.flatMap(s => s.checks).find(k => k.id === 'held-lines')!.detail).toContain('line 60');
+        expect(c.outputs.resolution!.attention.find(i => i.ledgerRecordIds[0] === 'GL-DEMO-0057')!.summary).toContain(`line 60 of ${BANK}`);
+        expect(flaggedItems(c).find(i => i.status === 'ROW_HELD_BACK')!.reference).toBe(`${BANK} line 60`);
+    });
+    it('a bank statement and a ledger with the same file name are told apart', async () => {
+        const c = await processDocuments([doc('march.csv', bad(BANK, 'BANK-DEMO-0055', 'BankAmountMYR')), doc('march.csv', edit(LEDGER, r => { line(r, 'GL-DEMO-0055').LedgerEntryID = ''; }))]);
+        expect(c.outputs.heldBack.map(h => [h.side, h.line])).toEqual([['BANK', 56], ['LEDGER', 56]]);
+        const items = flaggedItems(c).filter(i => i.status === 'ROW_HELD_BACK');
+        expect(items.map(i => [i.reference, i.signedAmount])).toEqual([['march.csv (bank statement) line 56', null], ['march.csv (general ledger) line 56', '2107.92']]);
     });
 });
 

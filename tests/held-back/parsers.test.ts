@@ -39,6 +39,8 @@ const bankCases: Case[] = [
     { name: 'currency', change: r => { r[at(LINE)].Currency = 'myr'; }, strict: { engine: true, parser: true } },
     { name: 'blank description', change: r => { r[at(LINE)].BankDescription = ''; }, strict: { engine: false, parser: true } },
     { name: 'blank reference', change: r => { r[at(LINE)].BankReference = ''; }, strict: { engine: false, parser: true } },
+    { name: 'description of spaces only', change: r => { r[at(LINE)].BankDescription = '   '; }, strict: { engine: false, parser: true } },
+    { name: 'reference of spaces only', change: r => { r[at(LINE)].BankReference = '   '; }, strict: { engine: false, parser: true } },
     { name: 'counterparty over 120 characters', change: r => { r[at(LINE)].Counterparty = 'x'.repeat(121); }, strict: { engine: false, parser: true } },
     { name: 'business name over 120 characters', change: r => { r[at(LINE)].BusinessName = 'x'.repeat(121); }, strict: { engine: false, parser: true } },
     { name: 'a cell over 2000 characters', change: r => { r[at(LINE)].AccountNumber = 'x'.repeat(2001); }, strict: { engine: true, parser: false } },
@@ -80,6 +82,13 @@ describe('both bank readers hold back the same lines (#191)', () => {
     it('spaces around a description or reference are kept by both readers, as before', () => {
         for (const column of ['BankDescription', 'BankReference']) {
             const csv = edit(BANK, r => { r[at(LINE)][column] = ` ${r[at(LINE)][column]} `; });
+            expect(normalizeCashSourceLenient(bytes(csv), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE).heldBack).toEqual([]);
+            expect(parseSourceLenient(bytes(csv)).heldBack).toEqual([]);
+        }
+    });
+    it('spaces around a text value do not count towards its length limit in either reader', () => {
+        for (const [column, limit] of [['BankDescription', 300], ['BankReference', 64], ['Counterparty', 120], ['BusinessName', 120]] as const) {
+            const csv = edit(BANK, r => { r[at(LINE)][column] = ` ${'x'.repeat(limit)} `; });
             expect(normalizeCashSourceLenient(bytes(csv), 'bank', 'bank.csv', SHA, RECONCILIATION_SCOPE).heldBack).toEqual([]);
             expect(parseSourceLenient(bytes(csv)).heldBack).toEqual([]);
         }

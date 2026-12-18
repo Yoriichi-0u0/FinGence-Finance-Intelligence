@@ -100,6 +100,8 @@ export function normalizeCashSourceLenient(bytes: Uint8Array, kind: CashSourceKi
         const raw: Record<string, string> = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
         const recordId = raw[bank ? 'BankTransactionID' : 'LedgerEntryID'], date = raw[bank ? 'ValueDate' : 'PostingDate'], reference = raw[bank ? 'BankReference' : 'LedgerReference'];
         const currencyOk = scope.currencies === 'MYR' ? raw.Currency === 'MYR' : /^[A-Z]{3}$/.test(raw.Currency);
+        // Text values are judged without the spaces around them, as the anomaly-source reader judges them; the row keeps them as supplied.
+        const trimmed = (field: string) => (raw[field] ?? '').trim();
         // The signed amount is known only when every amount check of the row passes.
         let signed: bigint | null = null, problem: string | null;
         if (bank) {
@@ -108,8 +110,8 @@ export function normalizeCashSourceLenient(bytes: Uint8Array, kind: CashSourceKi
             if (consistent) signed = cashCents(raw.SignedCashMovementMYR);
             problem = !RECORD_ID.test(recordId) ? 'invalid record identifier' : !RECORD_ID.test(raw.BusinessID) ? 'invalid business identifier' : !currencyOk ? 'invalid currency'
                 : !isoDate(date) ? 'invalid date' : raw.StatementMonth !== date.slice(0, 7) ? 'invalid statement month' : !directionOk ? 'invalid direction'
-                : !amountOk ? 'invalid amount' : !consistent ? 'invalid signed amount' : !raw.BankDescription || raw.BankDescription.length > 300 ? 'invalid description'
-                : !reference || reference.length > 64 ? 'invalid reference' : (raw.Counterparty ?? '').length > 120 ? 'invalid counterparty' : (raw.BusinessName ?? '').length > 120 ? 'invalid business name' : null;
+                : !amountOk ? 'invalid amount' : !consistent ? 'invalid signed amount' : !trimmed('BankDescription') || trimmed('BankDescription').length > 300 ? 'invalid description'
+                : !reference.trim() || reference.trim().length > 64 ? 'invalid reference' : trimmed('Counterparty').length > 120 ? 'invalid counterparty' : trimmed('BusinessName').length > 120 ? 'invalid business name' : null;
         } else {
             const debitOk = MONEY.test(raw.CashAccountDebitMYR), creditOk = MONEY.test(raw.CashAccountCreditMYR), signedOk = SIGNED.test(raw.SignedCashMovementMYR);
             const oneSide = debitOk && creditOk && (cashCents(raw.CashAccountDebitMYR) === 0n || cashCents(raw.CashAccountCreditMYR) === 0n);

@@ -4,11 +4,11 @@
 
 A bank statement or ledger with a few unreadable rows is processed. Each such row is held back, listed, and left out of every total. Issue #191, part 2.
 
-- **Rules.** The lenient readers hold back a row that breaks a rule, keyed by its CSV line (the header is line 1):
+- **Rules.** The lenient readers hold back a row that breaks a rule, and give its line with the header as 1 and blank lines left out; the pipeline shows the line of the file, blank lines counted (`fileLines`):
   - `normalizeCashSourceLenient` in `lib/poc-reconciliation/engine.ts`;
   - `parseSourceLenient` in `lib/poc-anomalies/source.ts`;
   - `readLedgerIndependently` in `lib/held-back/ledger.ts`, the second ledger reader.
-  The throwing readers and their server callers are unchanged. Spaces around an ID, date, currency, month, direction or amount hold the row back.
+  The throwing readers and their server callers are unchanged. Spaces around an ID, date, currency, month, direction or amount hold the row back; around a description, reference or name they are ignored.
 - **When the whole file still stops.**
   - It cannot be read as one document (encoding, header, mixed business or currency).
   - More than 10% of its rows are held back (`tooManyHeld`).

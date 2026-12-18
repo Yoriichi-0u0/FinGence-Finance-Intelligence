@@ -80,8 +80,8 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
     useEffect(() => { if (active !== null && doc) reveal(document.getElementById(`rec-${doc.sha256.slice(0, 8)}-${active}`)); }, [active, doc]);
     if (!doc?.reading) return null;
     // Held-back lines (#191) were read but not accepted: they stay dim like lines nothing was read from, and are counted apart.
-    // A reading counts lines from 0 at the header; a held-back row's line counts from 1, as in the CSV.
-    const heldLines = context.outputs.heldBack.filter(h => h.document === doc.name).map(h => h.line), held = new Set(heldLines.map(l => l - 1));
+    // A reading counts the file's lines from 0; a held-back row's line counts them from 1.
+    const heldLines = context.outputs.heldBack.filter(h => doc.role === (h.side === 'BANK' ? 'BANK_STATEMENT' : 'GENERAL_LEDGER')).map(h => h.line), held = new Set(heldLines.map(l => l - 1));
     const r = doc.reading, read = new Set(r.records.map(x => x.line).filter(l => !held.has(l))), ai = new Set(r.aiLines);
     const cellField = new Map(r.columns.map(c => [c.column, fieldKey(c.field)]));
     const disputes = new Set((doc.source?.kind === 'OCR' ? doc.source.disputes : []).map(x => `${x.line}:${x.column}`));

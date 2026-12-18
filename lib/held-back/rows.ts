@@ -1,9 +1,12 @@
+import Papa from 'papaparse';
+
 /**
  * Rows held back (#191): a row a reader cannot accept is left out of every total and listed with its line and reason,
  * and the rest of the document is processed. Each reader decides on its own rules; the pipeline checks that the
  * readers of one document held back the same lines.
  *
- * `line` is the CSV line, the header being line 1, the same numbering the accepted rows and their evidence use.
+ * `line` counts the document's rows with the header as 1 and blank lines left out, the numbering the accepted rows and
+ * their evidence use. The pipeline turns it into the line of the file (`fileLines`) before anyone is shown it.
  * Every other field is null unless it passed that reader's own check, so nothing unverified narrows a later rule.
  */
 export type HeldRow = { line: number; reason: string; recordId: string | null; date: string | null; reference: string | null; signedCents: string | null };
@@ -17,6 +20,14 @@ export type HeldLine = HeldRow & { side: 'BANK' | 'LEDGER'; document: string };
 export function heldLinesAgree(first: { heldBack: { line: number }[]; rows: number }, second: { heldBack: { line: number }[]; rows: number } | null): boolean {
     const lines = (h: { line: number }[]) => h.map(x => x.line).join(',');
     return !!second && lines(first.heldBack) === lines(second.heldBack) && first.rows === second.rows;
+}
+
+/**
+ * The line of the file for each row a reader numbers: `fileLines(text)[line - 1]`. The readers leave blank lines out;
+ * the file, a spreadsheet and the evidence view count them.
+ */
+export function fileLines(text: string): number[] {
+    return Papa.parse<string[]>(text.replace(/^\uFEFF/, ''), { skipEmptyLines: false }).data.flatMap((cells, i) => cells.join('').trim() ? [i + 1] : []);
 }
 
 type Recorded = { date: string; reference: string; signedCents: string };

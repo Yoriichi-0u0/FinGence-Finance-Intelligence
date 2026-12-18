@@ -8,7 +8,7 @@ import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { readLedgerIndependently } from '../held-back/ledger';
-import { accountedByHeldRows, heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
+import { accountedByHeldRows, fileLines, heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
 import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -194,7 +194,10 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         await emit('EXTRACT', 'QUARANTINED', 'Shared normalizer', `${d.name}: ${stop.reason}`, [check('held-back-share', 'No more than 10% of rows held back', false, `${d.name}: ${read.heldBack.length} of ${read.rows} rows`)]);
         return finish('QUARANTINED', null);
     }
-    const heldOf = (d: ProcessedDocument, side: HeldBackRow['side'], rows: HeldRow[]) => rows.map((h): HeldBackRow => ({ document: d.name, side, line: h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedAmount: h.signedCents === null ? null : fromCents(BigInt(h.signedCents)) }));
+    // A held row is shown by its line in the file, and by which document it is in when both have the same file name.
+    const sameName = bankDoc!.name === ledgerDoc!.name, linesOf = (d: ProcessedDocument) => fileLines(new TextDecoder().decode(bytesOf(d)));
+    const bankLines = bankRead.heldBack.length ? linesOf(bankDoc!) : [], ledgerLines = ledgerRead.heldBack.length ? linesOf(ledgerDoc!) : [];
+    const heldOf = (d: ProcessedDocument, side: HeldBackRow['side'], rows: HeldRow[]) => rows.map((h): HeldBackRow => ({ document: sameName ? `${d.name} (${side === 'BANK' ? 'bank statement' : 'general ledger'})` : d.name, side, line: (side === 'BANK' ? bankLines : ledgerLines)[h.line - 1] ?? h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedAmount: h.signedCents === null ? null : fromCents(BigInt(h.signedCents)) }));
     outputs.heldBack = [...heldOf(bankDoc!, 'BANK', bankRead.heldBack), ...heldOf(ledgerDoc!, 'LEDGER', ledgerRead.heldBack)];
     for (const h of outputs.heldBack) quarantine.push({ kind: 'ROW', reference: `${h.document} line ${h.line}`, status: 'ROW_HELD_BACK', reason: h.reason });
     const heldLines: HeldLine[] = outputs.heldBack.map(h => ({ side: h.side, document: h.document, line: h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedCents: h.signedAmount === null ? null : toCents(h.signedAmount).toString() }));
@@ -256,7 +259,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         const hNet = h.length ? sumCents(h.map(r => r.signedAmount)) : null, bNet = b.reduce((n, r) => n + BigInt(r.signedCents), 0n);
         const possible = heldBank.filter(x => x.date === null || x.date.startsWith(m)).length;
         if (!possible || hNet === null) return { m, ok: hNet === bNet && h.length === b.length, detail: hNet === null ? `${m} absent from history` : `${m}: history ${fromCents(hNet)} over ${h.length} rows; statement ${fromCents(bNet)} over ${b.length} rows` };
-        const pool = new Map<string, SourceRow[]>(), key = (date: string, reference: string, cents: bigint) => `${date}|${reference}|${cents}`;
+        const pool = new Map<string, SourceRow[]>(), key = (date: string, reference: string, cents: bigint) => `${date}|${reference.trim()}|${cents}`;
         for (const r of h) { const k = key(r.date, r.reference, toCents(r.signedAmount)); pool.set(k, [...(pool.get(k) ?? []), r]); }
         const found = b.filter(r => !!pool.get(key(r.date, r.reference, BigInt(r.signedCents)))?.pop()).length, extra = h.length - b.length;
         unmatched.push(...[...pool.values()].flat());
@@ -272,8 +275,8 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const anyHeld = bankRead.heldBack.length + ledgerRead.heldBack.length + (bankSecond?.heldBack.length ?? 0) + ledgerSecond.heldBack.length > 0;
     const coreChecks = [
         ...(anyHeld ? [check('held-lines', 'Both readers of each document held back the same lines', bankAgree && ledgerAgree, bankAgree && ledgerAgree
-            ? `Both bank readers held back ${words(bankRead.heldBack)}; the ledger readers held back ${words(ledgerRead.heldBack)}.`
-            : `Bank: normalizer ${words(bankRead.heldBack)}, second reader ${bankSecond ? words(bankSecond.heldBack) : 'unreadable'}. Ledger: normalizer ${words(ledgerRead.heldBack)}, second reader ${words(ledgerSecond.heldBack)}.`)] : []),
+            ? `Both bank readers held back ${words(heldBank)}; the ledger readers held back ${words(outputs.heldBack.filter(h => h.side === 'LEDGER'))}.`
+            : `Counting no blank lines. Bank: normalizer ${words(bankRead.heldBack)}, second reader ${bankSecond ? words(bankSecond.heldBack) : 'unreadable'}. Ledger: normalizer ${words(ledgerRead.heldBack)}, second reader ${words(ledgerSecond.heldBack)}.`)] : []),
         check('bank-parser', 'Second bank parser reads the same records', sameIds, `${bankRows.length} rows from the anomaly-source reader vs ${bank.rows.length} normalized`),
         check('bank-total', 'Bank signed total agrees across parsers', bankIndependent === bankNormalized, `${bankIndependent === null ? 'unavailable' : fromCents(bankIndependent)} vs ${fromCents(bankNormalized)}`),
         check('ledger-sides', 'Ledger Debit − Credit equals the signed column', ledgerSides !== null && ledgerSides === ledgerColumn, `${ledgerSides === null ? 'unavailable' : fromCents(ledgerSides)} vs ${ledgerColumn === null ? 'unavailable' : fromCents(ledgerColumn)}`),
