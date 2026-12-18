@@ -66,6 +66,14 @@ describe('what a section must hold', () => {
         expect((await replyOf(await report(script))).status).toBe('WRITTEN');
         expect(correction(script, 2)).toMatch(/outlook: it must rest on facts from cash_plan/);
     });
+    it('the cash section may rest on a category or a payee, as its job asks', async () => {
+        const study: Step = { usage, content: [...(look as { content: Record<string, unknown>[] }).content, ...[['categories', { limit: 3 }], ['counterparties', { direction: 'OUT', limit: 3 }]].map(([name, input]) => ({ type: 'tool_use', id: `call_${name}`, name, input }))] };
+        for (const [label, text] of [[/^Category #2 by size/, 'Money out under {F.category} was {F.moneyOut}.'], [/^Counterparty #1 by/, 'The largest payee was {F.name}.']] as const) {
+            const step = (sent: Sent): Step => { const id = factOf(sent, label); return say(() => ({ cash: [text.replaceAll('F.', `${id}.`), id] }))(sent); };
+            const reply = await replyOf(await report(scriptedClaude([study, step])));
+            expect(words(reply).cash, String(label)).toMatch(/Payroll/);
+        }
+    });
     it('cannot say that nothing is open when a payment is', async () => {
         const wrong = say(f => ({ reconciliation: [`Nothing needs you for {${f.open}.period}.`, f.open] })), reply = await replyOf(await report(scriptedClaude([look, wrong, wrong, wrong]), w.open));
         expect(Object.keys(words(reply))).toEqual(['summary', 'cash', 'review', 'outlook']);

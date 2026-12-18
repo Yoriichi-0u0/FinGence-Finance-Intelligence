@@ -218,7 +218,11 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             if (!mounted.current) return;
             setStudying(null);
             if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
-            if (!status.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+            // The other writer's own check may still be on its way: ask again before doing without it.
+            const other = status.available ? status : gateway ? await qaGatewayStatus('ai-report') : status;
+            if (!mounted.current) return;
+            setStatus(other);
+            if (!other.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         }
         let done = 0;
         // One section at a time: each is one bounded call, admitted against the shared budget.

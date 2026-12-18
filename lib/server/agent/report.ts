@@ -40,7 +40,7 @@ HOW TO WRITE IT
 const about = (kind: Fact['sources'][number]['kind'], label: RegExp) => (f: Fact) => label.test(f.label) || f.sources.some(s => s.kind === kind);
 const SUBJECT: Record<AiReportSectionId, { is: (f: Fact) => boolean; from: string }> = {
     summary: { is: about('TOTALS', /^Cash summary/), from: 'cash_summary' },
-    cash: { is: about('TOTALS', /^Cash summary/), from: 'cash_summary, cash_flow_statement or categories' },
+    cash: { is: f => about('TOTALS', /^Cash summary/)(f) || ['category', 'activity', 'counterparty', 'name'].some(k => !!f.fields[k]), from: 'cash_summary, cash_flow_statement, categories or counterparties' },
     reconciliation: { is: f => about('RECONCILIATION', /^Reconciliation/)(f) || saysWhatIsOpen(f), from: 'reconciliation' },
     review: { is: f => about('ANOMALY', /^(Anomaly|Flagged anomaly|Review candidate)/)(f) || saysWhatNeedsYou(f), from: 'anomalies' },
     outlook: { is: about('FORECAST', /^(Cash plan|Planned month|Next-month cash baseline)/), from: 'cash_plan' },
