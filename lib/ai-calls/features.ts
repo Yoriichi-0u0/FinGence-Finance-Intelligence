@@ -12,6 +12,7 @@ export const AI_FEATURES = {
     'finance-chat': { label: 'Finance chatbot', owner: 'Jason' },
     'fin-assistant': { label: 'AI assistant (Fin)', owner: 'Yuen Kai' },
     'fin-review': { label: 'Fin\'s own review of a run', owner: 'Yuen Kai' },
+    'fin-month-end': { label: 'Fin\'s month-end check', owner: 'Yuen Kai' },
     'recon-suggest': { label: 'Reconciliation suggestions', owner: 'Celester' },
     'report-explain': { label: 'AI report', owner: 'Yuen Kai' },
     'forecast-note': { label: 'Forecast notes', owner: 'Frederick' },

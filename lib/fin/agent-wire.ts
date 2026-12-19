@@ -43,6 +43,19 @@ export type ReviewEvent = { type: 'step'; tools: string[] } | { type: 'done'; re
 /** Labels and sources name records by ID, which only the technical pages show, so a finding leaves the server without them. */
 export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: part.sentences.map(s => s.map(x => 'text' in x ? x : { ...x, label: '', sources: [], sourceCount: 0 })) });
 
+// ---- The month-end check: every open item, one by one ----
+export const MONTH_END_VERSION = 'fingence-month-end-v1';
+export const monthEndRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(MONTH_END_VERSION) });
+export type MonthEndRequestBody = z.infer<typeof monthEndRequestSchema>;
+/** `item` is the name the team takes it by (lib/workspace/work.ts). `end` is code's, never Claude's. */
+export type MonthEndItem = { item: string; title: string; sentences: ShownSegment[][]; end: { kind: 'COMPARE' | 'ASK'; text: string } };
+export type MonthEndReply =
+    | { status: 'NOTHING_OPEN' }
+    | { status: 'CHECKED'; items: MonthEndItem[]; left: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
+    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+/** A finding the team already has, checked again before it was sent. */
+export type KeptFinding<R> = { reply: R; at: string; by: string | null };
+
 // ---- The commentary of the AI report, written in one task ----
 export const REPORT_VERSION = 'fingence-agent-report-v1';
 export const reportRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(REPORT_VERSION) });

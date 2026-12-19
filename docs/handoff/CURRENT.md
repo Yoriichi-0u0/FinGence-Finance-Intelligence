@@ -1,5 +1,15 @@
 # FinGence — current technical entrypoint
 
+## The month-end check, and what Fin remembers — 20 December 2026
+
+Claude goes through every open item of a run, and what it finds is kept for the team. **Off unless `FINGENCE_CLAUDE_TASKS` names `month-end`, which no deployment does yet, and not yet tried with the real Claude.** Keeping Fin's own review works as soon as `workspace-v14-team-memory.sql` is applied.
+
+- **Task:** `checkMonthEnd` in `lib/server/agent/month-end.ts`, at `/api/ai/agent/month-end`, by a click only. One part for each item of `needsYou`, at most 12; the rest are counted as left. With nothing open, Claude is not asked.
+- **Claude writes, code concludes.** A part must cite its own record and at least one other lookup. How the item ends (`endOf`) comes from the records: a pair that passed `check_match`, entries under the same reference that disagree, an open record of the same amount on the other side, or the one paper to find (`askFor`). Claude's words never decide it.
+- **Kept findings** (`lib/server/agent/kept.ts`, table `fin_findings`): the reply, its lookups and a fingerprint of the facts each gave. `GET ?run=` rebuilds the period, runs the lookups again and shows the finding only when every fact is the same. Lookups into the team's other runs count only when the text cites them. No model is asked.
+- **Browser:** `lib/fin/run-task.ts` runs both tasks outside the pages. It first asks what the team already has, so the same documents are not paid for twice.
+- **Tests:** `tests/agent/month-end.test.ts` plants five problems in the March sample, in memory.
+
 ## Who is handling what — 20 December 2026
 
 One person at a time takes an open item, finishes it with a short note, and the whole team sees it.

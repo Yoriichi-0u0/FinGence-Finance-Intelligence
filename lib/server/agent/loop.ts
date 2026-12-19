@@ -12,10 +12,14 @@ import { AGENT_TOOLS, runAgentTool, type AgentEnv } from './tools';
  * conversation only ever grows, and the tools, rules and answer format are the same in every request of every task, so each
  * turn pays in full only for what is new. Nothing Claude wrote leaves here unchecked.
  */
+/** One lookup and the facts it gave. */
+export type Call = { name: string; arguments: unknown; facts: Fact[] };
 export type AgentOutcome = {
     /** The model that wrote the last reply, when there was one, and whether Anthropic switched models for it. */
     model: string | null; switched: boolean;
     facts: Fact[]; task: ClaudeTask;
+    /** Every lookup that gave facts, in order, with what it gave. */
+    calls: Call[];
 } & (
     | { status: 'ANSWERED'; answer: CheckedAnswer }
     /** No full answer. `kept` holds the parts that passed their check, for a task made of separate items. */
@@ -37,7 +41,7 @@ export type AgentRequest = {
 const finTools = (env: AgentEnv): Toolset => ({ system: AGENT_SYSTEM, tools: AGENT_TOOLS, run: (call, facts) => runAgentTool(env, call, facts) });
 
 export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promise<AgentOutcome> {
-    const task = new ClaudeTask(req.limits), facts: Fact[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
+    const task = new ClaudeTask(req.limits), facts: Fact[] = [], calls: Call[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
     const messages: ClaudeMessage[] = [{ role: 'user', content: JSON.stringify(req.first) }];
     let model: string | null = null, switched = false, corrected = 0;
     try {
@@ -51,27 +55,27 @@ export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promis
             messages.push(turn.echo);
             if (turn.toolCalls.length) {
                 req.onStep?.(turn.toolCalls.map(c => c.name));
-                messages.push({ role: 'user', content: await results(kit, turn.toolCalls, facts) });
+                messages.push({ role: 'user', content: await results(kit, turn.toolCalls, facts, calls) });
                 continue;
             }
             const verdict = (check as AnswerCheck | null) ?? checkAnswer(turn.texts, facts, req.answer);
-            if (verdict.ok) return { status: 'ANSWERED', answer: verdict.answer, model, switched, facts, task };
+            if (verdict.ok) return { status: 'ANSWERED', answer: verdict.answer, model, switched, facts, calls, task };
             for (const part of verdict.passed) kept.set(part.about, part);
             if (corrected++ >= (req.corrections ?? 1)) throw new ClaudeStopped('CHECK_FAILED', verdict.code);
             messages.push({ role: 'user', content: `FinGence's check did not pass this answer. ${verdict.problem}. Write the whole answer again with this corrected, in the same format.` });
         }
     } catch (error) {
         if (!(error instanceof ClaudeStopped)) throw error;
-        return { status: 'STOPPED', reason: error.reason, code: error.code, kept: [...kept.values()], model, switched, facts, task };
+        return { status: 'STOPPED', reason: error.reason, code: error.code, kept: [...kept.values()], model, switched, facts, calls, task };
     }
 }
 
 /** Runs the calls in order, so facts are numbered the same way every time, and answers all of them in one message. */
-async function results(kit: Toolset, calls: ClaudeToolCall[], facts: Fact[]) {
+async function results(kit: Toolset, calls: ClaudeToolCall[], facts: Fact[], done: Call[]) {
     const out: { type: 'tool_result'; tool_use_id: string; content: string; is_error?: true }[] = [];
     for (const call of calls) {
         const result: ToolResult = await kit.run({ name: call.name, arguments: call.input }, facts);
-        if (result.ok) facts.push(...result.facts);
+        if (result.ok) { facts.push(...result.facts); done.push({ name: call.name, arguments: call.input, facts: result.facts }); }
         out.push({ type: 'tool_result', tool_use_id: call.id, ...(result.ok ? { content: JSON.stringify({ total: result.total, truncated: result.truncated, facts: modelView(result.facts) }) } : { content: result.error, is_error: true as const }) });
     }
     return out;

@@ -1,0 +1,179 @@
+import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
+import { setAiCallSink, type AiCall } from '../../lib/ai-calls/index';
+import { needsYou } from '../../lib/demo/attention';
+import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
+import { interpretationsOf } from '../../lib/document-ingestion/ingest';
+import { MONTH_END_VERSION, REVIEW_VERSION, type MonthEndReply, type ReviewReply } from '../../lib/fin/agent-wire';
+import { groundingIndex } from '../../lib/grounded-qa/tools';
+import { savedRunPayload } from '../../lib/history/saved-run';
+import { monthEndGet, monthEndRun, reviewGet, reviewRun } from '../../lib/server/agent/http';
+import { endOf } from '../../lib/server/agent/month-end';
+import { memoryFiles } from '../../lib/server/files/store';
+import { saveRun } from '../../lib/server/history/save';
+import * as h from '../../lib/server/workspace/handlers';
+import { newSecret, secretHash, type Store } from '../../lib/server/workspace/store';
+import { rpcTransport, workspaceDatabase } from '../workspace/db';
+import { scriptedClaude, type Sent, type Step } from './claude-script';
+
+/**
+ * The month-end check over months with a planted problem: every open item is gone through, code decides how each one ends, the
+ * totals are never touched, and what was found is kept for the team and checked again before it is shown. Only Claude is scripted.
+ */
+const ORIGIN = 'http://localhost:3000', store: Store = { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' }, files = memoryFiles();
+const read = (name: string) => readFileSync(`public/demo/${name}`, 'utf8');
+const BANK = read('demo-bank-statement-2026-03.csv'), BOOKS = read('demo-general-ledger-2026-03.csv'), HISTORY = read('demo-bank-history-2025-04-to-2026-03.csv');
+const RENT = BOOKS.split('\n').find(l => /JALAN DEMO PROPERTIES/i.test(l))!, REF = RENT.split(',')[5];
+const doc = (name: string, text: string): DocumentInput => ({ name, bytes: new TextEncoder().encode(text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+/** The March rent, MYR 4,200.00 on 14 March, gone wrong in five ways, and how FinGence must end each of its open items. */
+const PLANTED: Record<string, { books: string; ends: RegExp[] }> = {
+    'missing from the books': { books: BOOKS.split('\n').filter(l => l !== RENT).join('\n'), ends: [/^The invoice or receipt for MYR 4,200\.00, paid to Jalan Demo Properties on 14 March 2026\.$/] },
+    'typed with two digits swapped': { books: BOOKS.replace(RENT, RENT.replaceAll('4200.00', '4020.00')), ends: [/^Your books show MYR 4,020\.00 under the same reference, on 14 March 2026\. Check which is right/] },
+    'booked twice': { books: BOOKS.replace(RENT, `${RENT}\n${RENT.replace(/^[^,]+/, 'GL-TWICE-1')}`), ends: [/^Your books show it 2 times under the same reference, on 14 March 2026\. Keep one/] },
+    'booked as money in': { books: BOOKS.replace(RENT, RENT.replace('0.00,4200.00,-4200.00', '4200.00,0.00,4200.00')), ends: [/^Your books show MYR 4,200\.00 as money in under the same reference/] },
+    'booked five days late under another reference': { books: BOOKS.replace(RENT, RENT.replace('2026-03-14', '2026-03-19').replace(REF, 'ZZ9988776655')), ends: [/^Your books show the same amount on 19 March 2026, under another reference/, /^The bank shows the same amount on 14 March 2026, under another reference/] },
+};
+type Saved = { run: string; processingId: string; c: ProcessingContext };
+let db: PGlite, transport: typeof fetch, finance: string, teammate: string, clean: Saved, planted: Record<string, Saved>, log: AiCall[] = [];
+const post = (path: string, cookie: string | undefined, body: unknown) => new Request(`${ORIGIN}${path}`, { method: 'POST', headers: { host: 'localhost:3000', origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+const deps = () => ({ store, transport, files });
+
+beforeAll(async () => {
+    db = await workspaceDatabase(); transport = rpcTransport(db);
+    const hdeps = { store, transport, attempts: async () => true }, code = newSecret();
+    const redeem = async (c: string) => (await h.join(post('/api/workspace/join', undefined, { code: c, password: 'correct horse battery' }), hdeps)).headers.get('set-cookie')!.split(';')[0];
+    const invite = async (by: string, email: string, role: string) => redeem((await (await h.teamChange(post('/api/workspace/team', by, { action: 'invite', email, role }), hdeps)).json()).code as string);
+    await db.query('select public.fingence_workspace_bootstrap($1, $2, $3)', ['SAIC', 'super@example.invalid', secretHash(code)]);
+    const admin = await invite(await redeem(code), 'admin@example.invalid', 'ADMIN');
+    finance = await invite(admin, 'finance@example.invalid', 'FINANCE'); teammate = await invite(admin, 'teammate@example.invalid', 'FINANCE');
+    const id = async (sql: string) => (await db.query<{ id: string }>(sql)).rows[0].id, organization = await id('select id::text from fingence_workspace.organizations'), member = await id(`select id::text from fingence_workspace.members where email = 'finance@example.invalid'`);
+    const save = async (books: string): Promise<Saved> => {
+        const documents = [doc('bank.csv', BANK), doc('books.csv', books), doc('history.csv', HISTORY)], c = await processDocuments(documents), saved = await saveRun(organization, member, await savedRunPayload(c, documents, { interpretations: interpretationsOf(c.documents) }, '2026-12-20T03:00:00.000Z'), documents, { store, transport, files });
+        if ('error' in saved) throw Error(saved.error);
+        return { run: saved.id, processingId: c.processingId, c };
+    };
+    clean = await save(BOOKS); planted = {};
+    for (const [name, p] of Object.entries(PLANTED)) planted[name] = await save(p.books);
+}, 60_000);
+beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review,month-end'); vi.stubEnv('VERCEL', ''); for (const k of ['FINGENCE_AI_BUDGET_REST_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) vi.stubEnv(k, ''); log = []; setAiCallSink(async call => { log.push(call); }); });
+afterEach(() => { setAiCallSink(null); vi.unstubAllEnvs(); });
+
+const usage = { input_tokens: 100, output_tokens: 20 };
+const look = (...calls: [name: string, input?: object][]): Step => ({ usage, content: calls.map(([name, input], i) => ({ type: 'tool_use', id: `call_${name}_${i}`, name, input: input ?? {} })) });
+type Said = [about: string, text: string, cites: string[]];
+const say = (...parts: Said[]): Step => ({ usage, content: [{ type: 'text', text: JSON.stringify({ kind: 'ANSWER', parts: parts.map(([about, text, cites]) => ({ about, sentences: [{ text, cites }] })), links: [], nextStep: null }) }] });
+/** needs_you gives F1 (the list) and one fact an item; the cash totals come after them. */
+const honest = (n: number) => Array.from({ length: n }, (_, i): Said => [`item ${i + 1}`, `{F${i + 2}.amount} on {F${i + 2}.date} is open, and the net cash movement in {F${n + 2}.period} was {F${n + 2}.net}.`, [`F${i + 2}`, `F${n + 2}`]]);
+const check = (script: ReturnType<typeof scriptedClaude>, s: { run: string; processingId: string }, cookie: string | undefined = finance) => monthEndRun(post('/api/ai/agent/month-end', cookie, { version: MONTH_END_VERSION, run: s.run, processingId: s.processingId }), { ...deps(), client: script.client, sleep: async () => undefined });
+const last = async <R>(r: Response) => (JSON.parse((await r.text()).trim().split('\n').at(-1)!) as { reply: R }).reply;
+const checked = async (r: Response) => { const reply = await last<MonthEndReply>(r); if (reply.status !== 'CHECKED') throw Error(JSON.stringify(reply)); return reply; };
+const again = async (get: typeof monthEndGet, run: string, cookie = teammate, d = deps()) => (await (await get(new Request(`${ORIGIN}/x?run=${run}`, { headers: { host: 'localhost:3000', cookie } }), d)).json()).kept as { reply: object; at: string; by: string } | null;
+const LIST: [string] = ['needs_you'], CASH: [string] = ['cash_summary'];
+
+describe('every open item is gone through', () => {
+    for (const [name, { ends }] of Object.entries(PLANTED)) it(`the rent ${name}`, async () => {
+        const s = planted[name], open = needsYou(s.c), before = JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v);
+        expect(open).toHaveLength(ends.length);
+        const reply = await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(open.length))]), s));
+        expect(reply).toMatchObject({ left: 0, by: 'Claude Opus 5.5', lookups: 2 });
+        reply.items.forEach((item, i) => { expect(item.end.text).toMatch(ends[i]); expect(item.title).toMatch(/^MYR 4,200\.00 to /); });
+        // Nothing the check does reaches a figure, or what FinGence calls open.
+        expect(JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v)).toBe(before);
+        expect(JSON.stringify(reply.items.map(i => [i.title, i.sentences, i.end]))).not.toMatch(/BANK-|GL-/);
+    });
+    it('asks Claude nothing when nothing is open', async () => {
+        const script = scriptedClaude([]);
+        expect(await last(await check(script, clean))).toEqual({ status: 'NOTHING_OPEN' });
+        expect(script.sent).toEqual([]); expect(log).toEqual([]);
+    });
+    it('tells Claude each item, and is on the Technical log under its own name', async () => {
+        const script = scriptedClaude([look(LIST, CASH), say(...honest(2))]);
+        await checked(await check(script, planted['booked five days late under another reference']));
+        expect(JSON.parse((script.sent[0] as Sent).body.messages[0].content as string)).toMatchObject({ topics: ['item 1', 'item 2'] });
+        expect(log.map(l => l.feature)).toEqual(['fin-month-end', 'fin-month-end']);
+    });
+});
+
+describe('what it may say about an item', () => {
+    const s = () => planted['missing from the books'], problem = (script: ReturnType<typeof scriptedClaude>) => JSON.stringify(script.sent[2].body.messages.at(-1));
+    it('must be about that item, rest on a lookup besides the list, and hold no record ID', async () => {
+        const good = honest(1)[0], cases: [Said, RegExp][] = [
+            [['item 1', 'Net cash movement in {F3.period} was {F3.net}.', ['F3']], /must cite the fact labelled/],
+            [['item 1', '{F2.amount} on {F2.date} is open.', ['F2']], /cites only the list/],
+            [['item 1', '{F2.recordId} is open, and the net cash movement was {F3.net}.', ['F2', 'F3']], /record's ID/],
+        ];
+        for (const [bad, why] of cases) { const script = scriptedClaude([look(LIST, CASH), say(bad), say(good)]); expect((await checked(await check(script, s()))).items).toHaveLength(1); expect(problem(script)).toMatch(why); }
+    });
+    it('an item Claude leaves out is asked for again, and counted as left when it never comes', async () => {
+        const two = planted['booked five days late under another reference'], one = honest(2).slice(0, 1), script = scriptedClaude([look(LIST, CASH), say(...one), say(...one), say(...one)]);
+        expect(await checked(await check(script, two))).toMatchObject({ left: 1, items: [{ end: { kind: 'COMPARE' } }] });
+        expect(problem(script)).toMatch(/no part about .{1,3}item 2/);
+    });
+    it('how an item ends comes from the records, whatever Claude writes', async () => {
+        // Claude tested a pair that does not pass, so there is still only the paper to ask for.
+        const bank = needsYou(s().c)[0].bankRecordId!, entry = s().c.outputs.reconciliation!.rows.ledger[0].recordId;
+        const script = scriptedClaude([look(LIST, CASH, ['check_match', { bankRecordId: bank, ledgerRecordId: entry }]), say(honest(1)[0])]);
+        expect((await checked(await check(script, s()))).items[0].end.kind).toBe('ASK');
+    });
+    it('a pair is offered only when it is the only one that passed every test', () => {
+        const { c } = s(), index = groundingIndex(c)!, r = needsYou(c)[0], [x, y] = c.outputs.reconciliation!.rows.ledger;
+        const test = (id: string, failed: number) => ({ id: 'F9', query: 1, label: `Test of ${r.bankRecordId} with ${id}`, primary: 'verdict', fields: { failedChecks: { kind: 'COUNT' as const, n: failed } }, sources: [{ kind: 'BANK_ROW' as const, id: r.bankRecordId! }, { kind: 'LEDGER_ROW' as const, id }] });
+        expect(endOf(index, r, [test(x.recordId, 0)])).toMatchObject({ kind: 'COMPARE', text: expect.stringMatching(/passes every test/) });
+        expect(endOf(index, r, [test(x.recordId, 1)]).kind).toBe('ASK');
+        expect(endOf(index, r, [test(x.recordId, 0), test(y.recordId, 0)]).kind).toBe('ASK');
+    });
+});
+
+describe('what was found is kept for the team', () => {
+    const s = () => planted['missing from the books'];
+    it('a teammate reads the same words without Claude being asked again', async () => {
+        const reply = await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s())); log = [];
+        const kept = await again(monthEndGet, s().run);
+        expect(kept).toMatchObject({ by: 'finance@example.invalid', reply: JSON.parse(JSON.stringify(reply)) }); expect(log).toEqual([]);
+        // Reading it needs no AI and no setting: a Superadmin may have turned Claude off since.
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', ''); expect(await again(monthEndGet, s().run)).not.toBeNull();
+    });
+    it('Fin\'s own review is kept the same way, apart from it', async () => {
+        const script = scriptedClaude([look(LIST), say(['finding 1', '{F1.needYou} record needs you, for {F1.total}.', ['F1']])]);
+        const reply = await last<ReviewReply>(await reviewRun(post('/api/ai/agent/review', finance, { version: REVIEW_VERSION, run: s().run, processingId: s().processingId }), { ...deps(), client: script.client, sleep: async () => undefined }));
+        expect(reply.status).toBe('REVIEWED'); expect((await again(reviewGet, s().run))?.reply).toEqual(JSON.parse(JSON.stringify(reply)));
+        expect(await again(reviewGet, clean.run)).toBeNull();
+    });
+    it('is not shown once a fact behind it is different, or was changed in the store', async () => {
+        await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s()));
+        const change = (path: string, to: string) => db.query(`update fingence_workspace.fin_findings set content = jsonb_set(content, $1::text[], $2::jsonb) where kind = 'MONTH_END' and processing_id = $3`, [path, to, s().processingId]);
+        const { rows: [was] } = await db.query<{ content: { calls: { sum: string }[] } }>(`select content from fingence_workspace.fin_findings where kind = 'MONTH_END' and processing_id = $1`, [s().processingId]);
+        for (const [path, to] of [['{calls,1,sum}', JSON.stringify('0'.repeat(64))], ['{calls,0,facts}', '1'], ['{version}', '"older"'], ['{cited}', '["F99"]']]) {
+            await change(path, to); expect(await again(monthEndGet, s().run), path).toBeNull();
+            await db.query(`update fingence_workspace.fin_findings set content = $1::jsonb where kind = 'MONTH_END' and processing_id = $2`, [JSON.stringify(was.content), s().processingId]);
+        }
+        expect(await again(monthEndGet, s().run)).not.toBeNull();
+    });
+    it('a new run by a teammate does not hide it, unless it spoke about the team\'s other runs', async () => {
+        const word = (more: string) => [['item 1', `{F2.amount} on {F2.date} is open${more}.`, ['F2', ...(more ? [more.match(/F\d+/)![0]] : [])]]] as Said[];
+        // The list of other runs comes first, so the facts after it would change their numbers if its places were not kept.
+        const other = planted['booked twice'], n = Object.keys(PLANTED).length;
+        const reply = await checked(await check(scriptedClaude([look(LIST, ['saved_runs'], CASH), say(...word(`, and the net cash movement was {F${3 + n}.net}`))]), s()));
+        expect(reply.items).toHaveLength(1);
+        await db.query('delete from fingence_workspace.saved_runs where id = $1', [other.run]);
+        expect(await again(monthEndGet, s().run)).not.toBeNull();
+    });
+    it('only for someone signed in to the organization', async () => {
+        expect((await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`), deps())).status).toBe(401);
+        expect(await again(monthEndGet, 'not-an-id')).toBeNull();
+        expect(await again(monthEndGet, '00000000-0000-4000-8000-000000000001')).toBeNull();
+    });
+});
+
+describe('who may start it, and when', () => {
+    it('is off unless the setting names it, and refuses a stranger and another period', async () => {
+        const s = planted['missing from the books'], script = scriptedClaude([]), available = async () => (await (await monthEndGet(new Request(`${ORIGIN}/x`), deps())).json()).available;
+        expect(await available()).toBe(true);
+        expect((await check(script, s, '')).status).toBe(401);
+        expect((await check(script, { ...s, processingId: 'a'.repeat(64) })).status).toBe(409);
+        for (const tasks of ['', 'assistant,review,report']) { vi.stubEnv('FINGENCE_CLAUDE_TASKS', tasks); expect([await available(), (await check(script, s)).status]).toEqual([false, 404]); }
+        expect(script.sent).toEqual([]);
+    });
+});

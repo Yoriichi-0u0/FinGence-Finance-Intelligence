@@ -73,17 +73,19 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
     return { go: reply.next === 'GROQ' ? 'OTHER_AI' : 'RULES', note: ENDED[reply.reason], code: reply.code };
 }
 
+/** The tasks Claude does over a saved run, by the address each one has. */
+export type RunTaskName = 'review' | 'report' | 'month-end';
 /** Whether Claude does this kind of work here. */
-export async function taskAvailable(task: 'review' | 'report'): Promise<boolean> {
+export async function taskAvailable(task: RunTaskName): Promise<boolean> {
     try { const r = await fetch(`/api/ai/agent/${task}`, { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
     catch { return false; }
 }
-/** One task over a saved run: its reply, or a code for why there is none. `onTools` is given every lookup so far. */
-export async function runTask<R>(task: 'review' | 'report', body: object, onTools: (tools: string[]) => void): Promise<{ reply: R } | { code: string }> {
+/** One task over a saved run: its reply, or a code for why there is none. `onTools` is given every lookup so far, and the latest ones apart. */
+export async function runTask<R>(task: RunTaskName, body: object, onTools: (tools: string[], latest: string[]) => void): Promise<{ reply: R } | { code: string }> {
     try {
         const response = await fetch(`/api/ai/agent/${task}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         if (!response.ok || !response.body) return { code: (await response.json().catch(() => ({})) as { code?: string }).code ?? `HTTP_${response.status}` };
-        const tools: string[] = [], reply = await readReply<R>(response.body, more => { tools.push(...more); onTools([...tools]); });
+        const tools: string[] = [], reply = await readReply<R>(response.body, more => { tools.push(...more); onTools([...tools], more); });
         return reply ? { reply } : { code: 'STREAM_BROKEN' };
     } catch { return { code: 'UNAVAILABLE' }; }
 }

@@ -1,0 +1,63 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { Fact } from '../../grounded-qa/facts';
+import type { Call } from './loop';
+import { noStoreJson as json } from '../ai/request';
+import type { HistoryDeps } from '../workspace/history';
+import { requireRole } from '../workspace/session';
+import { rpc } from '../workspace/store';
+import { savedPeriod } from './saved-period';
+import { agentEnv, runAgentTool, type AgentEnv } from './tools';
+
+/**
+ * What Fin found in a run, remembered for the team (fin_findings, workspace v14). It is kept with the lookups behind it and
+ * a fingerprint of the facts each one gave. Before it is shown again, the period is rebuilt from its documents and the same
+ * lookups run once more: if any fact differs, the finding is not shown. No model is asked, so this costs nothing.
+ */
+export type KeptKind = 'REVIEW' | 'MONTH_END';
+const VERSION = 'fingence-kept-v1';
+/** These look at the team's other runs, which change whenever someone processes something. They count only when cited. */
+const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary']);
+const contentSchema = z.object({
+    version: z.literal(VERSION), reply: z.record(z.string(), z.unknown()), cited: z.array(z.string()),
+    calls: z.array(z.object({ name: z.string(), arguments: z.unknown(), facts: z.number().int().min(0).max(500), sum: z.string() })).max(200),
+});
+/** Everything a reader or a check can see of the facts, in a fixed order: labels, values and the records they come from. */
+const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(facts.map(f => [f.id, f.label, f.primary, Object.entries(f.fields).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)]), f.sources.map(s => [s.kind, s.id])]))).digest('hex');
+
+export const contentOf = (reply: object, calls: Call[], cited: string[]) => ({ version: VERSION, reply, cited: [...new Set(cited)], calls: calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) })) });
+
+/** The kept reply, or null when one fact behind it is no longer exactly what it was. */
+export async function recheck(env: AgentEnv, content: unknown): Promise<Record<string, unknown> | null> {
+    const kept = contentSchema.safeParse(content);
+    if (!kept.success) return null;
+    const ledger: Fact[] = [], cited = new Set(kept.data.cited);
+    for (const call of kept.data.calls) {
+        const r = await runAgentTool(env, { name: call.name, arguments: call.arguments }, ledger), facts = r.ok ? r.facts : [], first = ledger.length;
+        if (facts.length === call.facts && sumOf(facts) === call.sum) { ledger.push(...facts); continue; }
+        const ids = Array.from({ length: call.facts }, (_, n) => `F${first + n + 1}`);
+        if (!OTHER_RUNS.has(call.name) || ids.some(id => cited.has(id))) return null;
+        // Nobody relied on these, so empty places keep the numbers of the facts after them.
+        ledger.push(...ids.map((id): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 })));
+    }
+    return [...cited].every(id => ledger.some(f => f.id === id)) ? kept.data.reply : null;
+}
+
+/** Keeps a finding for the team. One that cannot be kept is still shown to the person who asked for it. */
+export async function keep(deps: HistoryDeps, of: { organizationId: string; memberId: string; processingId: string }, kind: KeptKind, content: object): Promise<void> {
+    await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: of.processingId, p_kind: kind, p_content: content }, deps.store, deps.transport).catch(() => undefined);
+}
+
+/** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
+export async function keptReply(request: Request, run: string, kind: KeptKind, deps: HistoryDeps): Promise<Response> {
+    const nothing = () => json({ kept: null }), who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    if (!z.uuid().safeParse(run).success) return nothing();
+    const found = await rpc<{ content: unknown; at: string; by: string | null }>('fingence_workspace_finding', { p_token_hash: who.tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
+    if (!found.ok) return nothing();
+    const period = await savedPeriod(request.headers, run, deps);
+    if (!period.ok) return nothing();
+    const reply = await recheck(agentEnv(period, request.headers, deps), found.value.content);
+    return reply ? json({ kept: { reply, at: found.value.at, by: found.value.by } }) : nothing();
+}
