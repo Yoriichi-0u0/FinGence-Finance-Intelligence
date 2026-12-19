@@ -61,9 +61,23 @@ describe('a backup', () => {
     it('is for a Superadmin on this site, and its download is in the audit trail', async () => {
         expect([(await backup()).status, (await backup(finance)).status, (await backup(admin)).status]).toEqual([401, 403, 403]);
         expect((await backup(superadmin, 'https://elsewhere.example')).status).toBe(403);
-        const logged = async () => (await db.query<{ n: number }>(`select count(*)::int n from fingence_workspace.audit where action = 'backup.downloaded'`)).rows[0].n, before = await logged();
+        const logged = async () => (await db.query<{ started: number; downloaded: number }>(`select count(*) filter (where action = 'backup.started')::int started, count(*) filter (where action = 'backup.downloaded')::int downloaded from fingence_workspace.audit`)).rows[0];
+        const before = await logged();
         await (await backup(superadmin)).text();
-        expect(await logged()).toBe(before + 1);
+        expect(await logged()).toEqual({ started: before.started + 1, downloaded: before.downloaded + 1 });
+        // One that broke off is there as well, but never as a backup that exists.
+        await (await backup(superadmin, undefined, memoryFiles())).text().catch(() => '');
+        expect(await logged()).toEqual({ started: before.started + 2, downloaded: before.downloaded + 1 });
+    });
+    it('is not disturbed by rows written while it is read, such as sign-ins and AI calls', async () => {
+        let written = 0;
+        const busy: typeof fetch = async (url, init) => {
+            if (String(url).endsWith('fingence_workspace_backup') && JSON.parse(String(init!.body)).p_table === 'audit') { written++; await db.query(`insert into fingence_workspace.audit (organization_id, action) select id, 'session.opened' from fingence_workspace.organizations`); }
+            return transport(url, init);
+        };
+        const text = await (await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: busy, files })).text();
+        expect(written).toBeGreaterThan(0);
+        expect(await whole(text)).toBe(true);
     });
     it('that was cut short, or whose rows or documents changed, is refused', async () => {
         const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), cut = all.slice(0, -1).join('\n');

@@ -4,7 +4,7 @@
 
 Issue #116. How to use them is in [the release guide](../product/RELEASE.md).
 
-- **`workspace-v12-operations.sql`** (functions only): `fingence_workspace_backup` (Superadmin, one page of one listed table, never a password hash, session or invitation) and `fingence_workspace_health`. Apply it before the code.
+- **`workspace-v12-operations.sql`** (functions only): `fingence_workspace_backup` (Superadmin, one page of one listed table, never a password hash, session or invitation), `fingence_workspace_backup_done` and `fingence_workspace_health`. Apply it before the code.
 - **Backup:** `downloadBackup` (`lib/server/workspace/backup.ts`) streams one JSON value a line. `BACKUP_TABLES` (`lib/workspace/backup-format.ts`) and the list in the SQL must stay the same; a new workspace table needs a line in both. `tests/workspace/backup.test.ts` restores a real one.
 - **Live check:** `GET /api/health` is open to anyone and says only yes or no. `instrumentation.ts` counts failed requests by the hour.
 

@@ -19,7 +19,7 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
     const who = await requireRole(request.headers, 'SUPERADMIN', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
-    const page = (table: string, offset: number) => rpc<Page>('fingence_workspace_backup', { p_token_hash: who.tokenHash, p_table: table, p_offset: offset }, deps.store, deps.transport);
+    const tokenHash = who.tokenHash, page = (table: string, offset: number) => rpc<Page>('fingence_workspace_backup', { p_token_hash: tokenHash, p_table: table, p_offset: offset }, deps.store, deps.transport);
     // The first page is read before anything is sent, so a refusal is still an answer and not half a file.
     const first = await page(BACKUP_TABLES[0], 0);
     if (!first.ok) return json({ code: first.error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : first.error }, first.error === 'FORBIDDEN' ? 403 : 503);
@@ -34,7 +34,7 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
                 if (!got.ok) throw new Error(got.error);
                 for (const row of got.value.rows) { counts[table]++; yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
                 offset = got.value.next;
-                // Something was added or deleted while the pages were read, so a row may be missing: no ending, and the person tries again.
+                // Rows written meanwhile come last and are read too. Any other difference means one was deleted, so another may be missing: no ending, and the person tries again.
                 if (offset === null && counts[table] !== got.value.total) throw new Error('CHANGED_WHILE_READ');
             }
         }
@@ -44,6 +44,8 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
             if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
             documents++; yield { document: f.sha256, base64: Buffer.from(bytes).toString('base64') };
         }
+        const done = await rpc('fingence_workspace_backup_done', { p_token_hash: tokenHash }, deps.store, deps.transport);
+        if (!done.ok) throw new Error(done.error);
         yield { end: { ...counts, documents } };
     }
     const encoder = new TextEncoder(), from = lines();

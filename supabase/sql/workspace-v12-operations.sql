@@ -2,7 +2,7 @@
 -- Functions only: no table changes and nothing is deleted.
 --   - fingence_workspace_backup: one page of one table of the caller's own organization, for a Superadmin. Never a password
 --     hash, a session or an invitation: after a restore people get a new invitation, and nobody's sign-in can leak with the file.
---     The first page of the first table is written to the audit trail.
+--     The first page of the first table is written to the audit trail as started; fingence_workspace_backup_done says it was finished.
 --   - fingence_workspace_health: how full the storage is. Percentages only, for the server's own health check.
 -- RLS stays forced with no policies; both functions are SECURITY DEFINER and executable by the service role only.
 -- Written to be re-runnable, so an existing local store (scripts/dev-store.mjs) picks it up.
@@ -27,14 +27,27 @@ begin
         ('saved_runs', 10, 'organization_id = $1', 'created_at, id')
     ) as t(name, page, mine, ordered) where t.name = p_table;
     if page is null then return jsonb_build_object('error', 'UNKNOWN_TABLE'); end if;
-    execute format('select coalesce(jsonb_agg(to_jsonb(t) - ''password_hash''), ''[]'') from (select * from fingence_workspace.%I where %s order by %s limit %s offset $2) t', p_table, mine, ordered, page)
-        into found_rows using a.organization_id, p_offset;
-    execute format('select count(*) from fingence_workspace.%I where %s', p_table, mine) into total using a.organization_id;
-    if p_table = 'organizations' and p_offset = 0 then perform fingence_workspace.log(a.organization_id, a.member_id, 'backup.downloaded', null); end if;
+    -- The page and the count are one statement, so they describe the same moment.
+    execute format('select coalesce(jsonb_agg(to_jsonb(t) - ''password_hash''), ''[]''), (select count(*) from fingence_workspace.%1$I where %2$s) from (select * from fingence_workspace.%1$I where %2$s order by %3$s limit %4$s offset $2) t', p_table, mine, ordered, page)
+        into found_rows, total using a.organization_id, p_offset;
+    if p_table = 'organizations' and p_offset = 0 then perform fingence_workspace.log(a.organization_id, a.member_id, 'backup.started', null); end if;
     return jsonb_build_object('rows', found_rows, 'next', case when jsonb_array_length(found_rows) = page then p_offset + page end, 'total', total);
 end $$;
 revoke execute on function public.fingence_workspace_backup(text, text, int) from public, anon, authenticated;
 grant execute on function public.fingence_workspace_backup(text, text, int) to service_role;
+
+-- Every row and document was read and the file has its ending: only now does the audit trail say that a backup was downloaded.
+create or replace function public.fingence_workspace_backup_done(p_token_hash text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a record;
+begin
+    select * into a from fingence_workspace.actor(p_token_hash);
+    if not found or a.role <> 'SUPERADMIN' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+    perform fingence_workspace.log(a.organization_id, a.member_id, 'backup.downloaded', null);
+    return jsonb_build_object('ok', true);
+end $$;
+revoke execute on function public.fingence_workspace_backup_done(text) from public, anon, authenticated;
+grant execute on function public.fingence_workspace_backup_done(text) to service_role;
 
 create or replace function public.fingence_workspace_health() returns jsonb
 language sql stable security definer set search_path = '' as $$
