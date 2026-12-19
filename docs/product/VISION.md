@@ -30,4 +30,4 @@ One bank statement and one cash ledger go in. Out come the cash position, a reco
 
 ## Where it is going
 
-The [roadmap](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/78) lists what comes next. What each part must do is in the [requirements](PRD.md), and how a change reaches users is in the [release guide](RELEASE.md).
+FinGence is a proof of concept of agentic AI: an assistant that looks into the figures by itself, on top of a finance system that checks everything it says. What is still missing is under "Known gaps" in the [requirements](PRD.md), which also say what each part must do. How a change reaches users is in the [release guide](RELEASE.md).
