@@ -53,6 +53,7 @@ describe.skipIf(!url)('AI06 disposable native PostgreSQL',()=>{
   await admin.query(readFileSync('supabase/sql/ai06-website-gpt-storage-review.sql','utf8'));
   await admin.query(readFileSync('supabase/sql/ai06-website-gpt-login-review.sql','utf8'));
   await admin.query(readFileSync('supabase/sql/ai06-unexplained-review-approval.sql','utf8'));
+  await admin.query(readFileSync('supabase/sql/ai06-approve-reference-difference.sql','utf8'));
   await admin.query("INSERT INTO fingence_workspace.organizations(id,name) VALUES($1,'Synthetic native test')",[organizationId]);
   await admin.query("INSERT INTO fingence_workspace.members(id,organization_id,email,role,password_hash) VALUES($1,$2,'native@example.invalid','FINANCE',$3)",[memberId,organizationId,'x'.repeat(64)]);
   await admin.query("INSERT INTO fingence_workspace.sessions(member_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[memberId,tokenHash]);

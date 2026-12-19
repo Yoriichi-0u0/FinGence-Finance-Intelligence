@@ -37,7 +37,8 @@ export function websiteGPTConnectReason(error:unknown):GPTDiagnosticReason{
 export function websiteGPTSqlError(error:unknown):WebsiteGPTError{
  const e=error as {code?:unknown;message?:unknown}|null;
  if(e?.code==='42501'){
-  if(e.message==='AI06 job denied'||e.message==='AI06 ingestion scope denied')return new WebsiteGPTError('GPT_JOB_DENIED');
+  // 'review denied': the stored records do not allow this approval, an ordinary answer and not a fault of the database.
+  if(['AI06 job denied','AI06 ingestion scope denied','AI06 review denied'].includes(String(e.message)))return new WebsiteGPTError('GPT_JOB_DENIED');
   if(['AI06 session denied','AI06 session ended','AI06 membership denied'].includes(String(e.message)))return new WebsiteGPTError('GPT_SESSION_DENIED');
   return new WebsiteGPTError('GPT_SQL_ACCESS_DENIED');
  }

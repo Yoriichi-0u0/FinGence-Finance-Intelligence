@@ -1,5 +1,7 @@
 # AI06 proposal-only review overlay — Issue #112
 
+> **Changed on 19 December 2026:** a suggestion whose only difference is the reference can now be approved. See [CURRENT.md](../handoff/CURRENT.md) and `supabase/sql/ai06-approve-reference-difference.sql`. What follows is the record of November.
+
 PR: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/pull/149
 
 ## Behavior and eligibility

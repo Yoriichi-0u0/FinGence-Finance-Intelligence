@@ -30,6 +30,17 @@ export function pairVerificationResult(item:GPTEvidenceView['runs'][number]['ite
  return checks.every(value=>value===true)?'PASS':'UNAVAILABLE';
 }
 
+/** What the rules' own answer for the two records decides. The database looks that answer up itself before it allows an approval. */
+const settledByRules=new Set(['finalUnexplained','bankEligibility','ledgerEligibility']);
+/**
+ * Whether the reference is the only thing about the two records that differs: every other check passed, none is missing.
+ * The server's first gate for approving such a pair (#112); the database function decides.
+ */
+export function onlyReferenceDiffers(item:GPTEvidenceView['runs'][number]['items'][number]){
+ return item.type==='SUGGESTION'&&['website-pair-verifier/1','website-pair-verifier/2'].includes(String(item.verification.policy))&&item.verification.referenceAgreement===false
+  &&websiteUnexplainedChecks.every(key=>key==='referenceAgreement'||item.verification[key]===true||settledByRules.has(key)&&item.verification[key]===false);
+}
+
 /** Explicit allowlist, never spread persisted/model objects into a Finance response. */
 export function financeGPTView(data:GPTEvidenceView):GPTFinanceView{
  return {version:'gpt-finance-view/1',batchId:data.batchId,runs:data.runs.map(run=>({

@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Added
+- **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
+
 ### Fixed
 - **A document that was set aside says why in plain words beside the document too,** not only in the list above it (#216).
 

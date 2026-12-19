@@ -1,5 +1,14 @@
 # FinGence — current technical entrypoint
 
+## Approving a match whose reference differs — 19 December 2026
+
+Issue #112, the owner's decision. This replaces the approval rule in [the AI06 notes](../integration/ai06-review-only-policy.md).
+
+- **`ai06-approve-reference-difference.sql`** (functions only): `fingence_gpt_website.approvable` holds the whole rule, and `review` asks it for both the button and the decision. Apply it before the code.
+- **The rule:** every check on the money, the dates, the sources and the pair must pass. If the reference differs, FinGence's own rules must have matched these two to each other by amount (`REFERENCE_ONLY`), or left both unexplained. A record with a correcting entry or a link to another month stays refused.
+- **The app's own gate** is `onlyReferenceDiffers` (`lib/gpt-evidence-view.ts`). A decision still changes no figure.
+- **CI runs it:** `tests/reconciliation-persistence/approve-reference-difference.test.ts` uses a real server job, the restricted login and the API in an in-memory Postgres.
+
 ## Statements made by others — 19 December 2026
 
 Issue #106. Results: [the evaluation](../evaluation/automated-ingestion-evaluation.md#after-the-fixes-19-dec-2026-the-same-35-documents).

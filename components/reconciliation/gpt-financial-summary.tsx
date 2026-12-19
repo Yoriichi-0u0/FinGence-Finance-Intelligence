@@ -32,6 +32,8 @@ function description(item:Item,side:'bank'|'ledger'){
  const ref=savedReference(side==='bank'?item.bankReference:item.ledgerReference),id=side==='bank'?item.bankId:item.ledgerId;
  return ref?`${side} reference “${ref}”`:id?`${side} record “${id}”`:`the ${side} transaction`;
 }
+/** For a suggestion the server lets this person approve although its reference differs. */
+export const explainReferenceDifference=(item:Item)=>`Only the reference differs between ${description(item,'bank')} and ${description(item,'ledger')}. The amount, currency and direction are the same, the dates are at most two days apart, and no other record fits either one. Approve if you know they are the same payment. Your decision is saved and changes no total.`;
 export function explainGPTOutcome(item:Item){
  if(item.type==='ABSTENTION'){
   const bank=savedReference(item.bankReference),ledger=savedReference(item.ledgerReference);
@@ -72,7 +74,7 @@ export function GPTFinancialSummaryView({data,technical,reviewControls,view,onVi
  {rows.length?<Table stack={false} caption="AI06 matching results" columns={['Outcome','Bank Reference','Ledger Reference','AI Suggestion','Explanation']} rows={rows.map(item=>[
   outcomeCell(item,reviewControls?.review?.items.find(i=>i.ordinal===item.ordinal)?.decision),referenceCell(item,'bank'),referenceCell(item,'ledger'),
   <div key="suggestion" className="[overflow-wrap:anywhere]">{item.type==='ABSTENTION'?'No match suggested':verificationOf(item)==='PASS'?'Bank → Ledger match':'Needs review'}{reviewControls&&item.type==='SUGGESTION'&&<GPTReviewActions ordinal={item.ordinal} controls={reviewControls} verified={verificationOf(item)==='PASS'}/>}</div>,
-  <span key="explanation" className="[overflow-wrap:anywhere]">{explainGPTOutcome(item)}</span>,
+  <span key="explanation" className="[overflow-wrap:anywhere]">{verificationOf(item)==='FAIL'&&reviewControls?.review?.items.find(i=>i.ordinal===item.ordinal)?.canApprove?explainReferenceDifference(item):explainGPTOutcome(item)}</span>,
  ])}/>:<p role="status" className="p-4 text-sm text-[var(--muted)]">{!itemsOf(data).length?'No saved outcomes.':view==='SUGGESTED'?'No suggestions.':'No results in this category.'}</p>}
  </div>
  <nav aria-label="Matching results pagination" className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">
