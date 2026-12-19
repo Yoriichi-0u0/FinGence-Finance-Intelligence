@@ -65,10 +65,10 @@ describe('the account menu', () => {
     };
     it('holds the pages that left the menu, by the role being viewed', () => {
         const pages = (html: string) => links(html).map(l => l[0]);
-        expect(pages(panel('FINANCE'))).toEqual(['/help', '/uat', '/account']);
-        expect(pages(panel('ADMIN'))).toEqual(['/help', '/team', '/operations', '/log', '/uat', '/account']);
-        expect(pages(panel('SUPERADMIN'))).toEqual(['/help', '/team', '/operations', '/log', '/uat', '/account']);
-        expect(pages(panel('ADMIN', 'FINANCE'))).toEqual(['/help', '/uat', '/account']);
+        expect(pages(panel('FINANCE'))).toEqual(['/help', '/account']);
+        expect(pages(panel('ADMIN'))).toEqual(['/help', '/team', '/operations', '/log', '/account']);
+        expect(pages(panel('SUPERADMIN'))).toEqual(['/help', '/team', '/operations', '/log', '/account']);
+        expect(pages(panel('ADMIN', 'FINANCE'))).toEqual(['/help', '/account']);
     });
     it('without sign-in still holds the theme, the local pages and what this copy of FinGence is', () => {
         const html = panel(null, null, { administration: true, management: true, about: ['Synthetic demo', 'No sign-in · browser only', 'Use fictional data only'] });

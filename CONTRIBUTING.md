@@ -41,4 +41,4 @@ The steps, the SQL rule and how to undo a release are in [docs/product/RELEASE.m
 
 ## Issues
 
-Use the **Bug** or **UAT finding** template, add an `area: …` label, and set the current sprint milestone.
+Use the **Bug** template for a fault, add an `area: …` label, and set the current sprint milestone.

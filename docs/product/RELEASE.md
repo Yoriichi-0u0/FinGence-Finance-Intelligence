@@ -34,7 +34,7 @@ Order for a new database:
 | 7 | `workspace-v5-dashboard-cards.sql` | Two more Overview cards (no longer used by the app) |
 | 8 | `workspace-v6-saved-runs.sql` | History. Create its private storage bucket first |
 | 9 | `workspace-v7-password.sql` | Changing your own password, and the sign-in check it needs |
-| 10 | `workspace-v8-uat.sql` | Testing checklist answers |
+| 10 | `workspace-v8-uat.sql` | Testing checklist answers (the checklist is gone from the app; the answers are kept) |
 | 11 | `workspace-v9-assistant.sql` | Assistant name |
 | 12 | `workspace-v10-assistant-controls.sql` | Assistant tone, quiet mode and motion |
 | 13 | `workspace-v11-hardening.sql` | Tighter invitations, job reading and password hashes |

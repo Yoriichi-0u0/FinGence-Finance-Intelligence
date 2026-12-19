@@ -8,6 +8,10 @@ Issue #111. The written review is [docs/security/review-2026-12-19.md](../securi
 - **Passwords:** scrypt N=2^16, p=2, with the cost in the stored text. `needsRehash` marks the older ones, and `signIn` replaces them. `verifyPassword` always works out both costs, so timing says nothing about an account.
 - **Browser OCR files** are copied to `public/ocr` by `scripts/ocr-assets.mjs` whenever Next starts or builds (`next.config.ts`), and are not in Git. `connect-src` names no outside host any more, except saved documents on the hosted app.
 
+## No Testing checklist — 19 December 2026
+
+Acceptance testing has ended (issue #105). `/uat`, `/api/workspace/uat`, `lib/uat` and their tests are gone. Help's known limits (`KNOWN_LIMITATIONS`) moved to `lib/help/content.ts`. The migration `workspace-v8-uat.sql`, its functions and the saved answers stay; deleting them needs the owner's decision.
+
 ## Claude writes the report's commentary — 19 December 2026
 
 Step 8 of the agent plan, first part. **Off unless `FINGENCE_CLAUDE_TASKS` names `report`, which no deployment does yet.** Until then the AI report is written by Groq, section by section, as before.
