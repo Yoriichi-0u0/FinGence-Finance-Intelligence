@@ -89,8 +89,9 @@ GitHub turns a schedule off after 60 days without a change to the repository. Tu
 The free Supabase plan makes no backups that we can restore.
 
 1. **Every week and before each release,** a Superadmin opens **Operations** and chooses **Download a backup**.
-2. Move the file to `.local/backups/`, or another private place. It holds saved documents and email addresses. Never commit it, and never put it in a shared folder.
-3. Check that it restores: `node scripts/backup-verify.mjs .local/backups/<file>`. It rebuilds the database on your own computer, puts everything back and compares every document.
+2. In Chrome and Edge, choose where to save it. The page says **Saved** only after it has read the file back. In other browsers, choose **Save the file** when it is ready.
+3. Move the file to `.local/backups/`, or another private place. It holds saved documents and email addresses. Never commit it, and never put it in a shared folder.
+4. Check that it restores: `node scripts/backup-verify.mjs .local/backups/<file>`. It rebuilds the database on your own computer, puts everything back and compares every document.
 
 It holds the organization, members, saved runs, documents, logs and settings. It leaves out passwords, sessions and invitations, so after a restore each person needs a new invitation. It also leaves out the verified records of past ingestion runs and the results of server jobs: opening a saved run works both out again.
 

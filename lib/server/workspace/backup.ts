@@ -15,6 +15,8 @@ import { rpc } from './store';
  */
 /** `fingerprint`: of every `key` the table holds when the page is read, in order. */
 type Page = { rows: Record<string, unknown>[]; next: number | null; key: string; fingerprint: string };
+/** Documents read at the same time: one after another, 38 of them took a minute. */
+const AT_ONCE = 6;
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
@@ -40,10 +42,12 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
             }
         }
         let documents = 0;
-        for (const f of stored) {
-            const bytes = await files?.read(objectPath(f.organization_id, f.sha256, f.object_key));
-            if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
-            documents++; yield { document: f.sha256, base64: Buffer.from(bytes).toString('base64') };
+        for (let i = 0; i < stored.length; i += AT_ONCE) {
+            const group = stored.slice(i, i + AT_ONCE), read = await Promise.all(group.map(f => files?.read(objectPath(f.organization_id, f.sha256, f.object_key)) ?? null));
+            for (const [n, bytes] of read.entries()) {
+                if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
+                documents++; yield { document: group[n].sha256, base64: Buffer.from(bytes).toString('base64') };
+            }
         }
         const done = await rpc('fingence_workspace_backup_done', { p_token_hash: tokenHash }, deps.store, deps.transport);
         if (!done.ok) throw new Error(done.error);
