@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
@@ -53,6 +54,19 @@ describe('a backup', () => {
         expect(counts).toMatchObject({ organizations: 1, members: 3, saved_runs: 12, saved_files: 2, documents: 2 });
         expect(Object.keys(counts)).toEqual([...BACKUP_TABLES, 'documents']);
     }, 60_000);
+    it('reads several documents at once, but never many, and keeps them in order', async () => {
+        // Two documents are stored; a longer list is made by listing them again and again.
+        let now = 0, most = 0; const slow = { ...files, read: async (path: string) => { now++; most = Math.max(most, now); await new Promise(r => setTimeout(r, 5)); now--; return files.read(path); } };
+        const many: typeof fetch = async (url, init) => {
+            const r = await transport(url, init);
+            if (!String(url).endsWith('fingence_workspace_backup') || JSON.parse(String(init!.body)).p_table !== 'saved_files') return r;
+            const page = await r.json() as { rows: { sha256: string }[]; fingerprint: string }, rows = Array.from({ length: 20 }, (_, i) => page.rows[i % 2]);
+            return Response.json({ ...page, rows, fingerprint: createHash('md5').update(rows.map(x => x.sha256).join(',')).digest('hex') });
+        };
+        const text = await (await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: many, files: slow })).text(), all = lines(text);
+        expect(all.filter(l => l.document).map(l => l.document)).toEqual(all.filter(l => l.table === 'saved_files').map(l => (l.row as { sha256: string }).sha256));
+        expect(most).toBe(6);
+    });
     it('holds no password, session or invitation', async () => {
         const text = await (await backup(superadmin)).text();
         expect(text).not.toMatch(/scrypt|password_hash|token_hash|code_hash/);

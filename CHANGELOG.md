@@ -14,6 +14,7 @@ the new version and its date.
 - **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
 
 ### Fixed
+- **A backup is really saved when Operations says so:** in Chrome and Edge, FinGence now asks where to save first, writes the file there and reads it back before it says Saved. Before, the browser could refuse the file without a word while the page said it was in your downloads. Other browsers get a link to save it. Making one is also faster (#218).
 - **A document that was set aside says why in plain words beside the document too,** not only in the list above it (#216).
 
 ## [2.1.0] - 2026-12-19
