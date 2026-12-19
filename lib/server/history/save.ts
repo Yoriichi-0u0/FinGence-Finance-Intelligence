@@ -1,7 +1,6 @@
 import 'server-only';
 import type { DocumentInput } from '../../demo/pipeline';
-import type { SavedRunPayload } from '../../history/saved-run';
-import { sha256Hex } from '../../history/saved-run';
+import { contentTypeOf, sha256Hex, type SavedRunPayload } from '../../history/saved-run';
 import { fileStore, objectPath, type FileStore } from '../files/store';
 import { rpc, workspaceStore, type Store } from '../workspace/store';
 
@@ -11,14 +10,16 @@ import { rpc, workspaceStore, type Store } from '../workspace/store';
  * reported, and processing is unaffected.
  */
 export type SaveDeps = { store?: Store | null; transport?: typeof fetch; files?: FileStore | null };
-export async function saveRun(organization: string, member: string, payload: SavedRunPayload, documents: DocumentInput[], deps: SaveDeps = {}): Promise<{ id: string; filesKept: boolean } | { error: string }> {
+export async function saveRun(organization: string, member: string, described: SavedRunPayload, documents: DocumentInput[], deps: SaveDeps = {}): Promise<{ id: string; filesKept: boolean } | { error: string }> {
     const store = deps.store === undefined ? workspaceStore() : deps.store, transport = deps.transport ?? fetch;
     if (!store) return { error: 'NOT_CONFIGURED' };
     const files = deps.files === undefined ? fileStore(store, transport) : deps.files;
     try {
         // The documents sent must be the documents described: same count, same fingerprints.
         const shas = await Promise.all(documents.map(d => sha256Hex(d.bytes)));
-        if (shas.length !== payload.documents.length || shas.some((s, i) => s !== payload.documents[i].sha256)) return { error: 'DOCUMENTS_MISMATCH' };
+        if (shas.length !== described.documents.length || shas.some((s, i) => s !== described.documents[i].sha256)) return { error: 'DOCUMENTS_MISMATCH' };
+        // Sizes count towards the storage cap and types are served back, so both come from the files, not the description.
+        const payload: SavedRunPayload = { ...described, documents: described.documents.map((d, i) => ({ ...d, bytes: documents[i].bytes.byteLength, contentType: contentTypeOf(d.name, documents[i].bytes) })) };
         // Two tries: if a document this save relied on was deleted meanwhile (FILES_CHANGED), plan again and upload it.
         for (let attempt = 0; attempt < 2; attempt++) {
             const plan = await rpc<{ upload: { sha256: string; key: string }[]; filesFit: boolean; rowsFit: boolean }>('fingence_workspace_plan_save', { p_org: organization, p_member: member, p_files: payload.documents.map(d => ({ sha256: d.sha256, bytes: d.bytes })) }, store, transport);

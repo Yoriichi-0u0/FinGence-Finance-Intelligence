@@ -9,6 +9,14 @@
 - **Keep it so.** `tests/cash-forecast/one-figure.test.ts` checks eight places on three samples, with a plan and without. A new place that states next month belongs there.
 - **Saved runs.** A run opened again is recomputed, so its report now shows the plan's figure. `PIPELINE_VERSION` did not change: the processing ID comes from the documents.
 
+## Limits and checks on the server — 19 December 2026
+
+- **Sign-in attempts** (`attemptAllowed`, `lib/server/workspace/session.ts`): 10 a minute per client, 30 an hour per client for one email, 300 an hour for that email from everywhere.
+- **Recording runs** (`recordAllowed`): 60 an hour for each person, answered with `TOO_MANY_RUNS`.
+- **Saving a run from a browser** (`savedRunSchema`, `saveRun`): the bundle holds layout proposals only. A server job saves its own run, so a browser may not send a job or its readings. Sizes and file types are taken from the files.
+- **Not set up is closed:** on a hosted deployment with `FINGENCE_WORKSPACE=1` and no working store, `proxy.ts` answers 503 everywhere.
+- `tests/workspace/hardening.test.ts` covers all of these.
+
 ## Saved documents and the security policy — 19 December 2026
 
 Opening a saved run fetches its documents from `/api/workspace/history/:id/document/:i`, which on the hosted app redirects to a 60-second signed link at Supabase Storage. `connect-src` must allow that address, or Open and Download report fail in the browser only.
