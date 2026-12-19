@@ -104,7 +104,7 @@ export function useTechnicalDetail() {
 export function plainMessage(code: string | undefined | null): string {
     switch (code) {
         case 'INVALID_CREDENTIALS': return 'The email or password is not right, or your access has been turned off. Check them, or ask your administrator.';
-        case 'TOO_MANY_RUNS': return 'Many runs were recorded in the last hour. Please try again later.';
+        case 'TOO_MANY_RUNS': return 'You have sent many runs in the last hour. Please try again later.';
         case 'TOO_MANY_ATTEMPTS': return 'Too many attempts. Please wait a few minutes and try again.';
         case 'INVITATION_UNAVAILABLE': case 'INVALID_CODE': return 'This invitation code is not valid any more. Ask your administrator for a new one.';
         case 'ALREADY_MEMBER': return 'This email already has an account. Sign in instead.';

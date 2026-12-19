@@ -4,7 +4,7 @@ import { boundedForm, noStoreJson as json } from '@/lib/server/ai/request';
 import { clientHash } from '@/lib/server/ingestion-store';
 import { createJob, decodeJobForm, maxJobBodyBytes, processingState, runJob } from '@/lib/server/processing/jobs';
 import { processingStore, StoreError } from '@/lib/server/processing/store';
-import { aiCaller, processingGate, signedInMember } from '@/lib/server/workspace/session';
+import { aiCaller, processingGate, runRefusal, signedInMember } from '@/lib/server/workspace/session';
 import { runAsCaller } from '@/lib/ai-calls';
 import {saveWebsiteJobSuggestions} from '@/lib/server/reconciliation/website-job-gpt';
 import {websiteGPTGenerationAllowed} from '@/lib/server/reconciliation/website-gpt-storage';
@@ -45,6 +45,8 @@ export async function POST(request: Request) {
     const gate = await processingGate(request.headers);
     if ('refusal' in gate) return json({ code: gate.refusal.code, ...(gate.refusal.reason ? { reason: gate.refusal.reason } : {}) }, gate.refusal.status);
     const scope = gate.principal ? { organization: gate.principal.organization.id, member: gate.principal.memberId, ...(gate.principal.ai.enabled ? {} : { interpreter: null }) } : {};
+    const tooMany = gate.principal ? await runRefusal('job', gate.principal.memberId) : null;
+    if (tooMany) return json({ code: tooMany.code }, tooMany.status);
     const documents = await decodeJobForm(read.form);
     if ('code' in documents) return json({ code: documents.code, ...(documents.issue !== undefined ? { issue: documents.issue } : {}) }, documents.status);
     const client = clientAddress(request.headers);

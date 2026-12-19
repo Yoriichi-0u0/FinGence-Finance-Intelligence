@@ -31,6 +31,7 @@ const REFUSAL: Record<string, string> = {
     RATE_LIMITED: 'FinGence is busy processing other documents. Please wait a minute and try again.',
     CLIENT_DAILY_LIMIT: 'This browser has reached today\'s processing limit. Please try again tomorrow.',
     DAILY_LIMIT: 'FinGence has reached today\'s processing limit. Please try again tomorrow.',
+    TOO_MANY_RUNS: 'You have sent many runs in the last hour. Please try again later.',
 };
 
 /**
