@@ -137,7 +137,7 @@ describe('Fin knowledge', () => {
             expect(verifyFinReply(guide(knowledge.slice(at, at + 600)), { run: null }).decision, knowledge.slice(at, at + 600)).toBe('SHOWN');
     });
     it('knows the places of the menu, and calls the documents page Documents, as the menu does', () => {
-        expect(FIN_SYSTEM).toContain('The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). The Testing checklist and Your account are in the account menu.');
+        expect(FIN_SYSTEM).toContain('The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). Your account is in the account menu.');
         expect(FIN_PAGES['/data'].label).toBe('Documents');
         expect(FIN_SYSTEM).not.toMatch(/\bData\b/);
         expect(FIN_FALLBACK.noRun).toContain('on Documents');

@@ -28,8 +28,8 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
         kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
     { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password is stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
         kept: 'There is no automatic deletion yet.' },
-    { what: 'Your assistant settings and your Testing checklist answers', where: 'FinGence database (Supabase, Singapore)', who: 'Only you see your settings. Admins and Superadmins also see your checklist answers.',
-        kept: 'Until you change them. There is no automatic deletion yet.' },
+    { what: 'Your assistant settings', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.', kept: 'Until you change them. There is no automatic deletion yet.' },
+    { what: 'Answers given on the Testing checklist in November 2026', where: 'FinGence database (Supabase, Singapore)', who: 'Only the FinGence team. The checklist itself is gone.', kept: 'Until the FinGence team deletes them. There is no automatic deletion yet.' },
     { what: 'A code made from your network address, used to limit how often FinGence can be used. The address itself is not kept.', where: 'FinGence database (Supabase, Singapore) and a usage counter (Upstash)', who: 'No page shows it.',
         kept: 'In the counter for about a day. With a run processed on the server there is no automatic deletion yet.' },
     { what: 'A record of each AI call: feature, model, time and outcome, never the question, the answer or an amount', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins, on the Technical log.',
@@ -43,4 +43,16 @@ export const AI_SHARING: { feature: string; sent: string; to: string }[] = [
     { feature: 'Your assistant\'s own review of a run, where it is on', to: 'Anthropic', sent: 'The same as for a question, without you asking one. It starts by itself after a run you process: the business, the names and months of the period, and the checked figures and records it looks up.' },
     { feature: 'The AI report', to: 'Groq, or Anthropic where Claude writes it', sent: 'The business, the period, and the checked figures and names each section is about. Claude looks up for itself which checked figures and records it needs.' },
     { feature: 'Matching suggestions, where they are on', to: 'Groq', sent: 'The date, amount and reference of the bank and ledger records that may belong together.' },
+];
+
+/** What FinGence does not do, or does only partly, in words for the person using it. */
+export const KNOWN_LIMITATIONS: [string, string][] = [
+    ['Cash records only.', 'FinGence works from bank statements and the cash ledger. It does not produce profit, revenue, tax or balance-sheet figures, and says so when asked.'],
+    ['One business and one currency per run.', 'Amounts stay in the documents’ own currency; nothing is converted.'],
+    ['Correcting entries are prepared, not posted.', 'FinGence never writes to an accounting system.'],
+    ['The cash plan is not a promise.', 'It is built from past months, category by category. With less than a year of history, next month is a plain average.'],
+    ['AI may hold back a paragraph.', 'When AI-written text fails a check, FinGence shows its own summary instead. The figures are the same either way.'],
+    ['AI speed and daily limits.', 'The AI runs on a free service tier. A busy minute can make the AI report pause and retry, and each network address has a daily allowance of AI requests, shared by everyone in the same office.'],
+    ['Unfamiliar layouts.', 'A document in a layout FinGence has not seen is read with AI help and then checked; if the checks fail, it is set aside with a reason rather than guessed.'],
+    ['Invitations are passed on by hand.', 'FinGence does not send emails; an Admin gives each new user their code.'],
 ];

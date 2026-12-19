@@ -17,17 +17,17 @@ describe('the five places', () => {
         });
     });
     it('leave no page of the old menu without a way in', () => {
-        const everything = [...pages, ...menuPages({ workspace: true, admin: true }).map(p => p.href)];
-        for (const href of ['/', '/data', '/history', '/uat', '/transactions', '/reconciliation', '/analytics', '/forecasting', '/anomalies', '/reports', '/team', '/log', '/operations']) expect(everything.filter(h => h === href), href).toHaveLength(1);
+        const everything = [...pages, ...menuPages({ admin: true }).map(p => p.href)];
+        for (const href of ['/', '/data', '/history', '/transactions', '/reconciliation', '/analytics', '/forecasting', '/anomalies', '/reports', '/team', '/log', '/operations']) expect(everything.filter(h => h === href), href).toHaveLength(1);
     });
     it('hold every page Fin links to, apart from its own page and the account page', () => {
-        const everything = [...pages, ...menuPages({ workspace: true, admin: true }).map(p => p.href)];
+        const everything = [...pages, ...menuPages({ admin: true }).map(p => p.href)];
         expect(FIN_LINKS.filter(h => !everything.includes(h))).toEqual(['/chatbot', '/account']);
     });
     it('know where a person is, pages below a page included', () => {
         const at = (path: string) => placeOf(path)?.label ?? null;
         expect([at('/'), at('/data'), at('/data/c1'), at('/transactions'), at('/anomalies'), at('/history')]).toEqual(['Today', 'Documents', 'Documents', 'Books', 'Outlook', 'Reports']);
-        expect([at('/chatbot'), at('/team'), at('/uat'), at('/database'), at('/reports-old')]).toEqual([null, null, null, null, null]);
+        expect([at('/chatbot'), at('/team'), at('/database'), at('/reports-old')]).toEqual([null, null, null, null]);
     });
     it('offer History only where runs are saved, so Reports is one page without sign-in', () => {
         const reports = (workspace: boolean) => placesFor(workspace).find(p => p.label === 'Reports')!.pages.map(p => p.label);
@@ -37,9 +37,9 @@ describe('the five places', () => {
 
 describe('the account menu', () => {
     const labels = (flags: Parameters<typeof menuPages>[0]) => menuPages(flags).map(p => p.label);
-    it('gives everyone signed in the checklist, and Admins the three pages they run FinGence from', () => {
-        expect(labels({ workspace: true })).toEqual(['Help', 'Testing checklist']);
-        expect(labels({ workspace: true, admin: true })).toEqual(['Help', 'Team', 'Operations', 'Technical log', 'Testing checklist']);
+    it('gives everyone Help, and Admins the three pages they run FinGence from', () => {
+        expect(labels({})).toEqual(['Help']);
+        expect(labels({ admin: true })).toEqual(['Help', 'Team', 'Operations', 'Technical log']);
     });
     it('has the two local pages only where the server enables them', () => {
         expect(labels({})).toEqual(['Help']);
@@ -63,7 +63,7 @@ describe('the counts beside the places', () => {
 
 describe('the name of a place', () => {
     it('is the same on every page as in the menu: Documents, no longer Data', () => {
-        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today', 'lib/uat'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts', 'lib/fin/contracts.ts', 'lib/server/ai/fin.ts', 'components/fin/fin.tsx', 'components/management/console.tsx'];
+        const files = [...['components', 'components/demo', 'components/workspace', 'lib/today'].flatMap(d => readdirSync(d).filter(f => /\.tsx?$/.test(f)).map(f => `${d}/${f}`)), 'lib/fin/mood.ts', 'lib/fin/contracts.ts', 'lib/server/ai/fin.ts', 'components/fin/fin.tsx', 'components/management/console.tsx'];
         expect(files.length).toBeGreaterThan(30);
         const old = files.flatMap(f => readFileSync(f, 'utf8').split('\n').flatMap((line, i) => /\b(?:[Oo]pen|[Oo]n|the|The|to|eyebrow=") ?\**Data\b(?! API)/.test(line) ? [`${f}:${i + 1}`] : []));
         expect(old).toEqual([]);
