@@ -122,7 +122,8 @@ export type ModelReceipt = {
     /** LIVE: returned by this call. REPLAYED: an earlier live proposal re-checked after reload (no new call). */
     mode: 'LIVE' | 'REPLAYED';
 };
-export type InterpretationResult = { proposal: unknown; receipt: ModelReceipt };
+/** `statedCurrency`: what a person answered for a document that prints no currency, kept with the proposal so that a replay judges it the same way. */
+export type InterpretationResult = { proposal: unknown; receipt: ModelReceipt; statedCurrency?: string };
 /** Key under which a second attempt's result is kept for replay, beside the first attempt's (the document SHA-256). */
 export const retryKey = (sha256: string) => `${sha256}#retry`;
 export interface LayoutInterpreter { propose(evidence: LayoutEvidence): Promise<InterpretationResult> }

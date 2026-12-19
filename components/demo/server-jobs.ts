@@ -18,7 +18,7 @@ const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 /** The documents as raw bytes in one multipart form, so a job may carry nearly the whole request limit. */
 export function jobForm(inputs: DocumentInput[]) {
     const form = new FormData();
-    form.append('manifest', JSON.stringify(inputs.map(d => ({ name: d.name, provenance: d.provenance }))));
+    form.append('manifest', JSON.stringify(inputs.map(d => ({ name: d.name, provenance: d.provenance, ...(d.currency ? { currency: d.currency } : {}) }))));
     for (const d of inputs) form.append('document', new Blob([d.bytes as Uint8Array<ArrayBuffer>]), d.name);
     return form;
 }

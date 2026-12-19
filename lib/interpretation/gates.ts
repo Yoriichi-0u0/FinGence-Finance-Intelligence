@@ -12,6 +12,9 @@ import type { Table } from './evidence';
 import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
 export { COUNTERPARTY_NOT_STATED };
 
+/** Every check, in the order they run. Each has a plain explanation in lib/document-ingestion/set-aside.ts. */
+export const GATES = ['schema', 'role', 'structure', 'mapping', 'header', 'excluded', 'lines', 'dates', 'period', 'date-order', 'amounts', 'balance', 'number-format', 'date-sequence', 'anchor', 'direction', 'ids', 'text', 'role-evidence', 'scope', 'account'] as const;
+export type GateId = typeof GATES[number];
 export type GateCheck = { id: string; label: string; passed: boolean; detail: string };
 export type FieldMapping = { field: string; column: number; heading: string; agreement: Agreement | null };
 export type VerifiedInterpretation = {
@@ -25,6 +28,8 @@ export type VerifiedInterpretation = {
     canonical: { bytes: Uint8Array; rows: number; lineage: number[]; net: string; period: string; businessId: string } | null;
     /** Stable description of the accepted semantics (rationale excluded), hashed into the processing ID. */
     mappingKey: string | null;
+    /** The one thing only a person can add: every check passed up to the scope, and the document prints no currency. */
+    needs: 'CURRENCY' | null;
 };
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -60,6 +65,26 @@ function totalSide(label: string, ledger: boolean): 'IN' | 'OUT' | null {
 }
 function lineText(table: Table, line: number) { return (table.rows[line] ?? []).join(' '); }
 const ISO_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+export const isCurrency = (code: string) => ISO_CURRENCIES.has(code);
+/** Markers that name a currency wherever they are printed. Codes that are also English words ("ALL", "TRY", "TOP") are left out. */
+const CURRENCY_MARKS: [string, RegExp][] = [
+    ...['MYR', 'SGD', 'IDR', 'USD', 'EUR', 'GBP', 'INR', 'AUD', 'NZD', 'CAD', 'HKD', 'CNY', 'JPY', 'THB', 'BND', 'PHP', 'VND', 'KRW', 'TWD', 'CHF'].map((c): [string, RegExp] => [c, new RegExp(`(?<![\\p{L}\\p{N}])${c}(?![\\p{L}\\p{N}])`, 'u')]),
+    ['MYR', /(?<![\p{L}\p{N}])RM(?!\p{L})/u], ['MYR', /\bringgit\b/i], ['IDR', /(?<![\p{L}\p{N}])Rp(?!\p{L})/u], ['SGD', /(?<!\p{L})S\$/u], ['USD', /(?<!\p{L})US\$/u], ['HKD', /(?<!\p{L})HK\$/u], ['EUR', /€/], ['GBP', /£/], ['INR', /₹/],
+];
+/** A currency printed by its full name. A fixed list, so every computer reads it alike; "dollar" on its own names none. */
+const CURRENCY_NAMES: [string, RegExp][] = [
+    ['MYR', /\b(?:malaysian ringgit|ringgit malaysia)\b/i], ['SGD', /\bsingapore dollars?\b/i], ['IDR', /\b(?:indonesian rupiah|rupiah)\b/i], ['BND', /\bbrunei dollars?\b/i], ['USD', /\b(?:us|u\.s\.|united states) dollars?\b/i],
+    ['EUR', /\beuros?\b/i], ['GBP', /\b(?:british pounds?|pounds? sterling)\b/i], ['AUD', /\baustralian dollars?\b/i], ['NZD', /\bnew zealand dollars?\b/i], ['CAD', /\bcanadian dollars?\b/i], ['HKD', /\bhong kong dollars?\b/i],
+    ['INR', /\bindian rupees?\b/i], ['JPY', /\bjapanese yen\b/i], ['THB', /\bthai baht\b/i], ['PHP', /\bphilippine pesos?\b/i], ['CHF', /\bswiss francs?\b/i],
+];
+function currencyNamed(literal: string) { const found = CURRENCY_NAMES.filter(([, name]) => name.test(literal)); return found.length === 1 ? found[0][0] : undefined; }
+const currenciesIn = (text: string) => [...new Set([...CURRENCY_MARKS, ...CURRENCY_NAMES].filter(([, mark]) => mark.test(text)).map(([code]) => code))];
+/** The account number the lines above the table print under an "Account number" label, or null unless there is exactly one. */
+const ACCOUNT_NUMBER = /\b(?:account|acct|a\/c|akaun|rekening)\s*(?:number|no\.?|#|nombor|nomor)\s*:?\s*([0-9][0-9-]{4,30}[0-9])(?![\p{L}\p{N}])/giu;
+function printedAccountNumber(table: Table, headerLine: number) {
+    const found = table.rows.slice(0, headerLine).flatMap((row, line) => [...row.filter(Boolean).join(' ').matchAll(ACCOUNT_NUMBER)].map(m => ({ value: m[1], line })));
+    return new Set(found.map(f => f.value)).size === 1 ? found[0] : null;
+}
 /**
  * An OCR'd currency code with one letter in the wrong case ("UsD"). Tokens are whole words of the complete cited
  * line, never of the model's literal: the line must hold exactly one such code, and the literal must name it.
@@ -89,14 +114,17 @@ function periodMentioned(literal: string, period: string) {
 /**
  * `extracted`: the table was assembled from positioned words (PDF text layer or OCR) and needs its own arithmetic.
  * `scope`: what one document may cover. The Phase 1 pipeline reconciles one month in MYR (the default); the
- * ingestion layer accepts consecutive or gapped months and any currency the document states verbatim.
+ * ingestion layer accepts consecutive or gapped months and any currency the document states verbatim (or, when it
+ * prints none, the one a person gives: `statedCurrency`).
  */
-export type GateOptions = { extracted?: 'PDF_TEXT' | 'OCR'; scope?: { months: 'ONE' | 'MANY'; currencies: readonly string[] | 'ANY' } };
+export type GateOptions = { extracted?: 'PDF_TEXT' | 'OCR'; scope?: { months: 'ONE' | 'MANY'; currencies: readonly string[] | 'ANY' };
+    /** The currency a person gave for a document that prints none. Never used when the document states or mentions another. */
+    statedCurrency?: string };
 const PHASE1_SCOPE: NonNullable<GateOptions['scope']> = { months: 'ONE', currencies: ['MYR'] };
 export function verifyProposal(table: Table, raw: unknown, options: GateOptions = {}): VerifiedInterpretation {
     const scopeRule = options.scope ?? PHASE1_SCOPE;
     const checks: GateCheck[] = [], disclosures: string[] = [], mapping: FieldMapping[] = [];
-    const result = (summary: string): VerifiedInterpretation => ({ decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null });
+    const result = (summary: string): VerifiedInterpretation => ({ decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null });
     const gate = (id: string, label: string, passed: boolean, detail: string) => { checks.push({ id, label, passed, detail }); return passed; };
 
     const parsed = parseProposal(raw);
@@ -306,22 +334,30 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const fromColumn = (f: keyof typeof c) => { if (c[f] === null) return null; const values = [...new Set(body.map(r => cell(r.row, f)))]; return values.length === 1 && values[0] ? values[0] : undefined; };
     const fromEvidence = (e: LayoutProposal['scope']['businessId']) => e && lineText(table, e.line).includes(e.literal) ? e.literal.trim() : e ? undefined : null;
     const scopeValue = (f: 'businessId' | 'businessName' | 'currency') => { const col = fromColumn(f); return col !== null ? col : fromEvidence(p.scope[f]); };
-    const businessId = scopeValue('businessId'), currencyLiteral = scopeValue('currency'), businessName = scopeValue('businessName');
-    const strictCurrency = currencyLiteral ? /\b(MYR|RM)\b/i.test(currencyLiteral) ? 'MYR' : /\b([A-Z]{3})\b/.exec(currencyLiteral)?.[1] ?? (/^(Rs\.?|₹)$/i.test(currencyLiteral) ? 'INR' : undefined) : currencyLiteral;
+    const statedId = scopeValue('businessId'), currencyLiteral = scopeValue('currency'), businessName = scopeValue('businessName');
+    // An ID the model left out does not depend on it noticing: the one account number printed above the table stands in.
+    const accountNumber = statedId === null ? printedAccountNumber(table, p.headerLine) : null, businessId = statedId === null ? accountNumber?.value ?? null : statedId;
+    if (accountNumber) disclosures.push(`No business ID is stated; the account number printed on line ${accountNumber.line + 1} is used as the ID.`);
+    const strictCurrency = currencyLiteral ? /\b(MYR|RM)\b/i.test(currencyLiteral) ? 'MYR' : /\b([A-Z]{3})\b/.exec(currencyLiteral)?.[1] ?? (/^(Rs\.?|₹)$/i.test(currencyLiteral) ? 'INR' : currencyNamed(currencyLiteral)) : currencyLiteral;
     // OCR misreads a letter's case ("UsD"). For an OCR table only, a cited currency the strict reading rejects is
     // read from the document's own text on the cited line: exactly one three-letter ISO 4217 code with at most one
     // letter in the wrong case. Disclosed; any other doubt stays quarantined.
     const ocrCurrency = strictCurrency === undefined && options.extracted === 'OCR' && c.currency === null ? ocrCurrencyCode(table, p.scope.currency) : null;
     if (ocrCurrency) disclosures.push(`Currency "${ocrCurrency.read}" on line ${ocrCurrency.line + 1} was read by OCR with a letter in the wrong case; taken as ${ocrCurrency.code}.`);
-    const currency = ocrCurrency?.code ?? strictCurrency;
+    // A currency the document does not print can only come from a person, and only when nothing printed contradicts it.
+    const given = strictCurrency === null ? options.statedCurrency : undefined, inBody = new Set(body.map(r => r.line));
+    const mentioned = given ? currenciesIn([...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...moneyLiterals].join(' \n ')).filter(code => code !== given) : [];
+    const answered = given && isCurrency(given) && !mentioned.length ? given : null;
+    if (answered) disclosures.push(`The document does not print its currency; ${answered} was given by the person who processed it.`);
+    const currency = ocrCurrency?.code ?? answered ?? strictCurrency;
     const periodEvidence = p.scope.statementPeriod, periodLiteral = fromEvidence(periodEvidence);
     const scopeProblems = [
         businessId === null ? 'business ID not stated' : businessId === undefined || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(businessId) ? 'business ID evidence not found verbatim or not an identifier' : '',
-        currency === null ? 'currency not stated' : currency === undefined ? 'currency evidence not found verbatim' : scopeRule.currencies !== 'ANY' && !scopeRule.currencies.includes(currency) ? `currency ${currency} is not supported (${scopeRule.currencies.join(', ')} only)` : '',
+        currency === null ? (mentioned.length ? `${given} was given, but the document mentions ${mentioned.join(' and ')}` : 'currency not stated') : currency === undefined ? 'currency evidence not found verbatim' : scopeRule.currencies !== 'ANY' && !scopeRule.currencies.includes(currency) ? `currency ${currency} is not supported (${scopeRule.currencies.join(', ')} only)` : '',
         businessName === undefined ? 'business name evidence not found verbatim' : '',
         periodLiteral === undefined ? 'statement period evidence not found verbatim' : periodLiteral && !(periodMentioned(periodLiteral, months[0]) && periodMentioned(periodLiteral, months.at(-1)!)) ? `stated period "${periodLiteral}" does not match ${period}` : '',
     ].filter(Boolean);
-    if (!gate('scope', 'Business, currency and period come from the document', !scopeProblems.length, scopeProblems.length ? scopeProblems.join('; ') : `${businessId} · ${period} · ${currency}${periodLiteral ? ` · stated "${periodLiteral}"` : ''}`)) return result('Business, currency or period could not be established from the document.');
+    if (!gate('scope', 'Business, currency and period come from the document', !scopeProblems.length, scopeProblems.length ? scopeProblems.join('; ') : `${businessId} · ${period} · ${currency}${periodLiteral ? ` · stated "${periodLiteral}"` : ''}`)) return { ...result(scopeProblems.length === 1 && currency === null ? 'The document does not say which currency it is in.' : 'Business, currency or period could not be established from the document.'), needs: scopeProblems.length === 1 && currency === null ? 'CURRENCY' : null };
     // 11. Ledger account identity: one account, and the document names it as cash or bank. An account column the
     // model left unmapped still counts, and without one an "Account" line or the headings must name a cash account.
     if (ledger) {
@@ -348,7 +384,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const bytes = new TextEncoder().encode(csv(ledger ? CANONICAL_LEDGER_HEADER : CANONICAL_BANK_HEADER, rows));
     const mappingKey = JSON.stringify({ role: p.role, headerLine: p.headerLine, columns: { ...c, recordId }, representation: rep, tokens: { inflow: [...tokens.inflow].sort(), outflow: [...tokens.outflow].sort() }, dateFormat, numberFormat, businessId, currency, period });
     return {
-        decision: 'AUTO_ACCEPTED', role: p.role as 'BANK_STATEMENT' | 'GENERAL_LEDGER', checks, mapping, disclosures, mappingKey,
+        decision: 'AUTO_ACCEPTED', role: p.role as 'BANK_STATEMENT' | 'GENERAL_LEDGER', checks, mapping, disclosures, mappingKey, needs: null,
         summary: `${ledger ? 'Cash-account ledger' : 'Bank statement'}: ${body.length} transactions, ${businessId} · ${period} · ${currency}, net ${cents(net)}; ${checks.length} independent checks passed.`,
         canonical: { bytes, rows: body.length, lineage: body.map(r => r.line), net: cents(net), period, businessId: businessId! },
     };

@@ -13,6 +13,7 @@ import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
 import { ConfidenceCard } from './confidence';
 import { InterpretationPanel } from './interpretation-panel';
+import { SetAsideDocuments } from './set-aside';
 import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, periodLabel, primaryButton } from './shared';
@@ -201,7 +202,8 @@ export default function DemoDataWorkspace() {
                     {([['/', 'Today', House], ['/transactions', 'Transactions', ReceiptText], ['/reconciliation', 'Reconciliation', RefreshCw], ['/analytics', 'Analytics', ChartNoAxesCombined], ['/anomalies', 'Anomalies', AlertTriangle], ['/forecasting', 'Forecasting', TrendingUp], ['/reports', 'Reports', FileBarChart], ['/ask', 'Finance Q&A', MessageSquareText]] as const).map(([href, label, Icon]) => <Link key={href} href={href} className="group flex min-h-12 items-center gap-2.5 rounded-xl border border-[var(--border)] px-3 text-sm font-semibold transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)]"><Icon aria-hidden="true" size={17} className="shrink-0 text-[var(--brand)]" /><span className="min-w-0 flex-1 truncate">{label}</span><ArrowRight aria-hidden="true" size={15} className="hidden shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 sm:block" /></Link>)}
                 </nav>
                 {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
-            </Panel> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No financial outputs were produced because the documents were quarantined. See the stage checks above for the exact reason.</p></Panel>}
+            </Panel> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under Process and check above.</p></Panel>}
+            <SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
             {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
                 <p className="px-4 pt-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">FinGence could not read {out.heldBack.length === 1 ? 'this row' : 'these rows'}, so {out.heldBack.length === 1 ? 'it is' : 'they are'} in no total and no match. Correct {out.heldBack.length === 1 ? 'it' : 'them'} in the original document, then process again. Records {out.heldBack.length === 1 ? 'it' : 'they'} could be the other side of are flagged, not explained away.</p>

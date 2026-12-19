@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { MAX_DOCUMENT_BYTES, processDocuments, sha256Hex, type DocumentInput, type Stage } from '../../demo/pipeline';
 import { runPayload, runPayloadSchema } from '../../document-ingestion/run-payload';
 import { InterpreterUnavailable, type InterpretationResult, type LayoutInterpreter } from '../../interpretation/contracts';
+import { isCurrency } from '../../interpretation/gates';
 import type { Extractor } from '../../interpretation/extract';
 import { recordingExtractor, type StoredExtraction } from '../../processing/extractions';
 import { jobResult, MAX_FLAGGED, stageSummary, type FlaggedItem, type StageSummary } from '../../processing/job-result';
@@ -30,6 +31,8 @@ export const maxJobBodyBytes = (env: Readonly<Record<string, string | undefined>
 /** The form's `manifest` field: each document's name and provenance, in the order of its `document` file parts. */
 export const jobManifestSchema = z.array(z.strictObject({
     name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']),
+    // Given by the person for a document that prints no currency.
+    currency: z.string().refine(isCurrency).optional(),
 })).min(1).max(MAX_JOB_DOCUMENTS);
 type Refusal = { status: 400 | 413; code: string; issue?: string | null };
 
@@ -46,7 +49,7 @@ export async function decodeJobForm(form: FormData): Promise<DocumentInput[] | R
     for (const [i, file] of files.entries()) {
         if (typeof file === 'string') return { status: 400, code: 'INVALID_JOB', issue: `document.${i}` };
         if (!file.size || file.size > MAX_DOCUMENT_BYTES) return { status: 413, code: 'DOCUMENT_TOO_LARGE' };
-        out.push({ name: parsed.data[i].name, provenance: parsed.data[i].provenance, bytes: new Uint8Array(await file.arrayBuffer()) });
+        out.push({ name: parsed.data[i].name, provenance: parsed.data[i].provenance, bytes: new Uint8Array(await file.arrayBuffer()), ...(parsed.data[i].currency ? { currency: parsed.data[i].currency } : {}) });
     }
     return out;
 }
