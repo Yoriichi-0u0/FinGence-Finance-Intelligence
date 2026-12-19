@@ -28,7 +28,7 @@ export function describeQuery(q: ToolCall): string {
         case 'reconciliation': return `Reconciliation: ${q.status === 'ALL_EXCEPTIONS' ? 'all exceptions' : q.status.toLowerCase().replace(/_/g, ' ')}`;
         case 'anomalies': return `Anomaly review candidates (${q.severity.toLowerCase()})`;
         case 'monthly_history': return 'Monthly history';
-        case 'forecast': return 'Next-month cash baseline';
+        case 'forecast': return 'Next month\'s expected cash';
     }
 }
 

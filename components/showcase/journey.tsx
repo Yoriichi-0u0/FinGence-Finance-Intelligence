@@ -90,7 +90,6 @@ function Report({ report, context }: { report: Showcase['report'] | null; contex
                 <div key={label} className={`flex justify-between gap-6 py-3 ${i ? 'border-t border-[#d8d6df]' : ''} ${i === 2 ? 'font-bold' : ''}`}><dt>{label}</dt><dd>{value?.replace('-', '−') ?? '\u00a0'}</dd></div>)}</dl>
         </div>
         <button type="button" onClick={() => void download()} disabled={!context || state === 'making'} className={`mt-5 ${press}`}>{state === 'making' ? 'Making the PDF…' : 'Download the sample report (PDF)'}</button>
-        <p className={`mt-3 text-[15px] ${soft}`}>The PDF’s outlook is a simpler six-month average, so its figure for next month differs a little from the plan above.</p>
         {state === 'failed' ? <p role="alert" className="mt-3 text-[15px] text-[var(--bad-ink)]">The PDF could not be made in this browser. Reload the page to try again.</p> : null}
     </>;
 }

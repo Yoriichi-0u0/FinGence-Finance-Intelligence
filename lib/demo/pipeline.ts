@@ -14,6 +14,7 @@ import { readReconciliation, type ReconciliationView } from '../poc-anomalies/re
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { forecastBusiness, FORECAST_VERSION, type BusinessForecast } from '../poc-forecast/forecast';
 import { classifyCash, booksEntries, ledgerCategories, type CashClassification } from '../cash-classification/classify';
+import { nextMonth, type NextMonth } from '../cash-forecast/next';
 import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cash-forecast/plan';
 import type { LayoutInterpreter } from '../interpretation/contracts';
 import type { Extractor } from '../interpretation/extract';
@@ -84,7 +85,7 @@ export type ManagementSummary = {
     version: 'fingence-management-summary-v1'; processingId: string; scope: NonNullable<ProcessingContext['scope']>;
     sources: { role: DocumentRole; name: string; sha256: string }[];
     cash: BankTotals; reconciliation: Pick<FinancePoCReconciliationV1, 'cashMovement' | 'counts'>;
-    anomalyCandidates: number; anomaliesFlagged: number; forecast: { status: 'AVAILABLE'; period: string; credits: string; debits: string; net: string } | { status: 'UNAVAILABLE'; detail: string };
+    anomalyCandidates: number; anomaliesFlagged: number; forecast: { status: 'AVAILABLE'; from: NextMonth['from']; period: string; credits: string; debits: string; net: string; range: string | null } | { status: 'UNAVAILABLE'; detail: string };
     limitations: string[];
 };
 export const STAGE_TITLES: Record<StageId, string> = {
@@ -368,11 +369,12 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     ]);
 
     // 8. Management summary from the same outputs.
+    const next = nextMonth(outputs);
     outputs.report = {
         version: 'fingence-management-summary-v1', processingId: '', scope,
         sources: documents.filter(d => d.decision === 'AUTO_ACCEPTED' && d.role).map(d => ({ role: d.role!, name: d.name, sha256: d.sha256 })),
         cash: outputs.totals, reconciliation: { cashMovement: snapshot.cashMovement, counts: snapshot.counts }, anomalyCandidates: outputs.anomalies.length, anomaliesFlagged: ar.flagged,
-        forecast: f.status === 'AVAILABLE' ? { status: 'AVAILABLE', period: f.period, credits: f.credits, debits: f.debits, net: f.net } : { status: 'UNAVAILABLE', detail: f.detail },
+        forecast: next ? { status: 'AVAILABLE', from: next.from, period: next.period, credits: next.receipts, debits: next.payments, net: next.net, range: next.range } : { status: 'UNAVAILABLE', detail: f.status === 'UNAVAILABLE' ? f.detail : 'No forecast.' },
         limitations: limitations(aiModels(), !!options.job),
     };
     await emit('REPORT', 'AUTO_ACCEPTED', 'Generated from the processing context', 'Summary, JSON evidence and printable report use the same figures.', [check('same-source', 'Every figure comes from this processing context', true, `${outputs.report.sources.length} source fingerprints`)]);

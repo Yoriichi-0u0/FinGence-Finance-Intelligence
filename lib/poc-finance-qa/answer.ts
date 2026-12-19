@@ -2,6 +2,7 @@ import { groupDigits } from '../poc-anomalies/format';
 import { toCents } from '../poc-anomalies/source';
 import { RULES, type RuleId, type Severity } from '../poc-anomalies/detector';
 import { RECONCILIATION_STATUSES, type ReconciliationStatus, type ReconciliationView } from '../poc-anomalies/reconciliation';
+import type { NextMonth } from '../cash-forecast/next';
 import { MIN_MONTHS, nextPeriod, type BusinessForecast, type Metric, type MetricBacktest } from '../poc-forecast/forecast';
 import type { BankTotals } from '../poc-insights/model';
 import type { ReconciliationReviewAggregateV1 } from '../poc-reconciliation/reviews';
@@ -44,6 +45,8 @@ export type QaFacts = {
     /** Record IDs that still need a person after FinGence's own rules, each once. Without it, the matcher's exceptions are listed. */
     needsYou?: { flagged: string[]; unexplained: string[]; unidentified: string[] };
     forecast: BusinessForecast;
+    /** Next month as every page gives it. From a cash plan it is answered with that, not with the average above. */
+    next?: NextMonth | null;
     pooled: { businesses: number; backtest: Record<Metric, Omit<MetricBacktest, 'points'>> } | null;
 };
 export type Fact = { id: string; label: string; value: string; unit: 'COUNT' | 'MONEY' | 'PERCENT' | 'PERIOD' | 'TEXT'; currency?: string };
@@ -228,7 +231,13 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
             [link.forecasting, link.transactions]);
     }
     if (intent === 'CASH_FORECAST') {
-        const f = facts.forecast.forecast;
+        const f = facts.forecast.forecast, plan = facts.next?.from === 'CASH_PLAN' ? facts.next : null;
+        if (plan) return answered(intent,
+            `Cash plan for ${s.businessId} in ${plan.period}: receipts ${money(c, plan.receipts)}, payments ${money(c, plan.payments)}, net ${money(c, plan.net)}.`,
+            `The plan is built category by category from the verified bank history, not by AI.${plan.range ? ` On months already known, its net was typically off by ${money(c, plan.range)}.` : ''} It is not a promise.`,
+            [{ id: 'period', label: 'Planned month', value: plan.period, unit: 'PERIOD' }, { id: 'receipts', label: 'Receipts', value: plan.receipts, unit: 'MONEY', currency: c }, { id: 'payments', label: 'Payments', value: plan.payments, unit: 'MONEY', currency: c }, { id: 'net', label: 'Net', value: plan.net, unit: 'MONEY', currency: c },
+                ...(plan.range ? [{ id: 'range', label: 'Typically off by', value: plan.range, unit: 'MONEY' as const, currency: c }] : [])],
+            [link.forecasting]);
         if (f.status !== 'AVAILABLE') return unavailable(intent, 'FORECAST_UNAVAILABLE', `No forecast for ${s.businessId}: ${f.detail}`,
             'Nothing is extrapolated from a shorter history and no forecast figure is shown. Upload a source with more consecutive months to use the baseline.', [link.forecasting]);
         const fc = facts.forecast.currency ?? c, bt = f.backtest, wape = (m: Metric) => bt[m].methods.find(x => x.method === 'MEAN_6')!.wape;

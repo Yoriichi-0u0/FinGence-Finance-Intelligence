@@ -71,7 +71,9 @@ describe('what the sample check shows', async () => {
         expect(s.files).toEqual([{ name: 'demo-bank-statement-2026-03.csv', as: 'Bank statement' }, { name: 'demo-general-ledger-2026-03.csv', as: 'Cash ledger' }, { name: 'demo-bank-history-2025-04-to-2026-03.csv', as: 'Bank history' }]);
         // The same checks and confidence the report states, so the page and the PDF never disagree.
         expect(s.read).toEqual({ bank: 57, books: 57, history: 618, months: 12, checks: { passed: 26, total: 26 }, confidence: '100%, High' });
-        expect(JSON.stringify(createManagementReport(context as ReadyReportContext))).toContain('26 of 26 figure-producing checks');
+        const pdf = JSON.stringify(createManagementReport(context as ReadyReportContext)); expect(pdf).toContain('26 of 26 figure-producing checks');
+        // The page's plan and the PDF a visitor takes away give one figure for April.
+        expect(pdf).toContain('35,230.80'); expect(pdf).not.toContain('35,446.45');
         expect([s.unusual.total, s.unusual.explained, s.unusual.items[0]]).toEqual([6, 6, { id: 'BANK-DEMO-0013', day: '7 Mar', who: 'Staff Payroll', amount: '9,405.37', explained: true }]);
         expect(s.spending.map(x => [x.name, x.amount, x.share])).toEqual([['Payroll', '18,548.18', 100], ['Ingredients', '15,379.61', 82], ['Rent', '4,200.00', 22], ['Packaging', '1,547.37', 8], ['Utilities', '700.30', 3]]);
         expect(s.plan).toMatchObject({ month: 'April 2026', net: '+35,230.80', range: '3,788.68' }); expect(s.plan!.line.observed).toHaveLength(12); expect(s.plan!.line.planned).toHaveLength(6);
@@ -123,8 +125,7 @@ describe('the page itself', () => {
         const said = text(page(true)), steps = ['Choose your documents', 'Every record is read and checked', 'The two sides are compared', 'Unusual payments are looked into', 'See where the money went', 'Plan the months ahead', 'Ask about the figures', 'Take away the report'];
         expect(steps.map(x => said.indexOf(x)).every((x, i, l) => x > 0 && (!i || x > l[i - 1]))).toBe(true);
         for (const feature of ['History', 'Roles', 'AI report', 'Your data']) expect(said).toContain(feature);
-        // The report's outlook is the simpler six-month average, so its April figure is not the plan's.
-        expect(said).toMatch(/The PDF’s outlook is a simpler six-month average, so its figure for next month differs a little from the plan above/);
+        expect(said).not.toMatch(/six-month average/);
         expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*Download the sample report/);
     });
     it('promises only the files a run can use, and a History that has its limit', async () => {

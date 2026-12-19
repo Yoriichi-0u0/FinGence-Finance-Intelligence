@@ -283,6 +283,20 @@ function managementActions(context: ReadyReportContext): ReportSection {
 }
 
 function forecastSection(context: ReadyReportContext): ReportSection {
+    const plan = context.outputs.cashPlan, cur = context.scope.currency;
+    if (plan?.status === 'AVAILABLE') {
+        const next = plan.projection[0], tested = plan.accuracy, percent = (v: string | null) => (v === null ? 'n/a' : `${v}%`);
+        return {
+            title: 'Cash Outlook and How It Was Tested',
+            paragraphs: [`The cash plan for ${monthLabel(next.period)} is cash in ${money(cur, next.receipts)}, cash out ${outflowMoney(cur, next.payments)}, and net movement ${money(cur, next.net)}${next.range ? `. On months already known, its net was typically off by ${money(cur, next.range)}` : ''}. It is built category by category from the verified bank history. It is not a promise or an AI prediction.`],
+            tables: [
+                { title: `Planned cash, ${plan.projection.length} months`, columns: ['Month', 'Cash in', 'Cash out', 'Net movement', 'Typically off by', 'Planned balance'], rows: plan.projection.map(p => [monthLabel(p.period), money(cur, p.receipts), outflowMoney(cur, p.payments), money(cur, p.net), p.range ? money(cur, p.range) : 'Not tested', p.balance ? money(cur, p.balance) : 'n/a']) },
+                ...(tested ? [{ title: `How the plan did on ${tested.tests} months already known`, columns: ['Measure', 'This plan', 'Plain six-month average'], rows: [
+                    ['Cash in, average error', percent(tested.receiptsWape), percent(tested.baseline.receiptsWape)], ['Cash out, average error', percent(tested.paymentsWape), percent(tested.baseline.paymentsWape)],
+                    ['Net movement, average miss', money(cur, tested.netMiss), money(cur, tested.baseline.netMiss)]] }] : []),
+            ],
+        };
+    }
     const forecast = context.outputs.forecast.forecast;
     if (forecast.status === 'UNAVAILABLE') return { title: 'Historical Baseline Cash Outlook', paragraphs: [`Unavailable: ${forecast.detail}`] };
     const methods = ['LAST_MONTH', 'MEAN_3', 'MEAN_6'] as const;
@@ -347,7 +361,7 @@ export function createManagementReport(context: ReadyReportContext, generatedAt 
     ].filter((section): section is ReportSection => section !== null);
     return {
         title: 'Unaudited Management Cash Activity and Reconciliation Report',
-        subtitle: 'Verified bank cash activity, ledger reconciliation, unusual-record review, and historical baseline outlook',
+        subtitle: 'Verified bank cash activity, ledger reconciliation, unusual-record review, and cash outlook',
         classification: 'DRAFT - INTERNAL REVIEW - NOT FOR FINANCIAL PUBLICATION',
         generatedAt,
         processingId: context.processingId,

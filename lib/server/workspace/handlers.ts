@@ -6,7 +6,7 @@ import { answersSchema } from '../../uat/tasks';
 import { assistantSettingsSchema } from '../../fin/contracts';
 import { boundedJson, noStoreJson as json, sameOrigin } from '../ai/request';
 import { hashPassword, passwordAcceptable, verifyPassword } from './password';
-import { attemptAllowed, caller, clearedCookie, requireRole, SESSION_HOURS, sessionCookie } from './session';
+import { attemptAllowed, caller, clearedCookie, recordAllowed, requireRole, SESSION_HOURS, sessionCookie } from './session';
 import { newSecret, ROLES, rpc, secretHash, workspaceStore, type Principal, type Store } from './store';
 
 /** Route logic for /api/workspace/* and the ingestion route, with the store and transport injectable for tests. */
@@ -198,6 +198,7 @@ export async function recordRun(request: Request, deps: Deps) {
     if (!parsed.success) return json({ code: 'INVALID_RUN', issue: parsed.error.issues[0]?.path.join('.') ?? null }, 400);
     const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return refuse(who.refusal);
+    if (!await recordAllowed(who.principal.memberId)) return json({ code: 'TOO_MANY_RUNS' }, 429);
     const result = await rpc<{ runId: string }>('fingence_workspace_record_run', { p_token_hash: who.tokenHash, p_payload: { ...parsed.data, clientHash: null } }, deps.store, deps.transport);
     if (result.ok) return json(result.value, 201);
     return result.error === 'PROCESSING_PAUSED' ? json({ code: 'PROCESSING_PAUSED' }, 423) : fail(result.error);
