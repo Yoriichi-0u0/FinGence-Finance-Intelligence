@@ -98,14 +98,20 @@ describe('a backup', () => {
         const r = await backup(superadmin, undefined, memoryFiles());
         expect(await whole(await r.text().catch(() => ''))).toBe(false);
     });
-    it('has no ending when rows were added or deleted while it was read, so none can be missing unnoticed', async () => {
-        const count = (total: number): typeof fetch => async (url, init) => {
+    it('has no ending when a run was deleted while it was read, even if a new one makes up the number', async () => {
+        const meanwhile = (change: string): typeof fetch => async (url, init) => {
             const r = await transport(url, init);
-            if (!String(url).endsWith('fingence_workspace_backup') || JSON.parse(String(init!.body)).p_table !== 'saved_runs') return r;
-            return Response.json({ ...await r.json(), total });
+            // Right after the first page of runs: the next page then starts one run too late.
+            if (String(url).endsWith('fingence_workspace_backup')) { const asked = JSON.parse(String(init!.body)); if (asked.p_table === 'saved_runs' && asked.p_offset === 0) await db.exec(change); }
+            return r;
         };
-        const made = async (total: number) => { const r = await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: count(total), files }); return whole(await r.text().catch(() => '')); };
-        expect([await made(12), await made(13)]).toEqual([true, false]);
+        const made = async (change: string) => { const r = await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: meanwhile(change), files }); return whole(await r.text().catch(() => '')); };
+        const columns = (await db.query<{ c: string }>(`select string_agg(quote_ident(column_name), ', ') c from information_schema.columns where table_schema = 'fingence_workspace' and table_name = 'saved_runs' and column_name not in ('id', 'created_at')`)).rows[0].c;
+        const add = `insert into fingence_workspace.saved_runs (created_at, ${columns}) select clock_timestamp(), ${columns} from fingence_workspace.saved_runs order by created_at desc limit 1;`;
+        const remove = 'delete from fingence_workspace.saved_runs where id = (select id from fingence_workspace.saved_runs order by created_at, id limit 1);';
+        expect(await made(add)).toBe(true);
+        expect(await made(remove + add)).toBe(false);
+        expect(await made('select 1;')).toBe(true);
     });
 });
 
@@ -134,6 +140,8 @@ describe('the live check', () => {
         expect(asked).toBe(1);
         await recent(NOW + 60_000);
         expect(asked).toBe(2);
+        // A check that breaks says no, and never repeats an error for a minute.
+        expect(await recentHealth(async () => { throw Error('down'); })(NOW)).toEqual({ ok: false, database: false, counters: false, errors: false, storage: false });
     });
     it('can be asked without an account, unlike everything else', () => {
         for (const [k, v] of Object.entries({ FINGENCE_WORKSPACE: '1', FINGENCE_INGESTION_STORE: '1', SUPABASE_URL: store.url, SUPABASE_SECRET_KEY: store.key })) vi.stubEnv(k, v);

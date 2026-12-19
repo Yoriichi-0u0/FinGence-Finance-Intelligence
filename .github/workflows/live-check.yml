@@ -27,8 +27,6 @@ jobs:
       - name: Database, counters, server errors and storage
         run: |
           curl --silent --show-error --retry 2 --retry-connrefused --max-time 30 --output health.json --write-out '%{http_code}\n' "$SITE/api/health"
-          cat health.json
-          echo
-          echo "database: the workspace database answers. counters: the limit store answers."
-          echo "errors: no request failed on the server in the last three hours (see Vercel, Logs). storage: saved runs use less than 85% of their limit."
+          jq -r 'to_entries[] | "\(.key): \(if .value then "fine" else "NEEDS A LOOK" end)"' health.json
+          echo "What each part means and what to do: docs/product/RELEASE.md, Alerts."
           [ "$(jq -r .ok health.json)" = true ]

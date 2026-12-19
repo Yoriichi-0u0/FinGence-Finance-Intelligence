@@ -18,7 +18,7 @@ export async function countServerError(counters: CounterStore | undefined = budg
 /** One answer for a minute: the address is open to anyone, and asking it often must not use up the database's or the counters' allowance. */
 export function recentHealth(work: () => Promise<Health> = health) {
     let last: { at: number; answer: Promise<Health> } | null = null;
-    return (now = Date.now()) => { if (!last || now - last.at >= 60_000) last = { at: now, answer: work() }; return last.answer; };
+    return (now = Date.now()) => { if (!last || now - last.at >= 60_000) last = { at: now, answer: work().catch(() => ({ ok: false, database: false, counters: false, errors: false, storage: false })) }; return last.answer; };
 }
 export type Health = { ok: boolean; database: boolean; counters: boolean; errors: boolean; storage: boolean };
 export async function health(deps: { store?: Store | null; transport?: typeof fetch; counters?: CounterStore } = {}, now = Date.now()): Promise<Health> {

@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { noStoreJson as json, sameOrigin } from '../ai/request';
 import { objectPath } from '../files/store';
 import { BACKUP_FORMAT, BACKUP_TABLES, type BackupLine } from '../../workspace/backup-format';
@@ -12,8 +13,8 @@ import { rpc } from './store';
  * an ending that counts them, so a file that was cut short can be told from a whole one. No password hash, session or
  * invitation is in it. `scripts/backup-verify.mjs` restores it into an empty database on the same computer.
  */
-/** `total`: how many rows the table has when the page is read. */
-type Page = { rows: Record<string, unknown>[]; next: number | null; total: number };
+/** `fingerprint`: of every `key` the table holds when the page is read, in order. */
+type Page = { rows: Record<string, unknown>[]; next: number | null; key: string; fingerprint: string };
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
@@ -28,14 +29,14 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
         const files = filesOf(deps), counts: Record<string, number> = {}, stored: { organization_id: string; sha256: string; object_key: string }[] = [];
         yield { backup: BACKUP_FORMAT, at: now.toISOString() };
         for (const table of BACKUP_TABLES) {
-            counts[table] = 0;
+            const keys: unknown[] = []; counts[table] = 0;
             for (let offset: number | null = 0; offset !== null;) {
                 const got: typeof first = table === BACKUP_TABLES[0] && offset === 0 ? first : await page(table, offset);
                 if (!got.ok) throw new Error(got.error);
-                for (const row of got.value.rows) { counts[table]++; yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
+                for (const row of got.value.rows) { counts[table]++; keys.push(row[got.value.key]); yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
                 offset = got.value.next;
-                // Rows written meanwhile come last and are read too. Any other difference means one was deleted, so another may be missing: no ending, and the person tries again.
-                if (offset === null && counts[table] !== got.value.total) throw new Error('CHANGED_WHILE_READ');
+                // Rows written meanwhile come last and are read too. Any other change can hide a row between two pages: no ending, and the person tries again.
+                if (offset === null && createHash('md5').update(keys.join(',')).digest('hex') !== got.value.fingerprint) throw new Error('CHANGED_WHILE_READ');
             }
         }
         let documents = 0;
