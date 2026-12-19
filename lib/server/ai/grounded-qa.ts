@@ -5,7 +5,7 @@ import { DEFAULT_GROQ_MODEL, GROQ_MODELS, portableJsonSchema, structuredCompleti
 import { reasoningEffort } from './groq-interpreter';
 import { groundedFeature } from '../../ai-report/sections';
 
-export const QA_PROMPT_REVISION = 'grounded-qa-2';
+export const QA_PROMPT_REVISION = 'grounded-qa-3';
 export function qaModel() {
     const configured = process.env.FINGENCE_AI_QA_MODEL;
     return configured && GROQ_MODELS.includes(configured) ? configured : DEFAULT_GROQ_MODEL;
