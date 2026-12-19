@@ -15,12 +15,17 @@ export async function countServerError(counters: CounterStore | undefined = budg
     try { await counters?.add(errorsKey(Math.floor(now / HOUR)), 1, KEEP_SECONDS); } catch { /* the counter being down must not add another error */ }
 }
 
+/** One answer for a minute: the address is open to anyone, and asking it often must not use up the database's or the counters' allowance. */
+export function recentHealth(work: () => Promise<Health> = health) {
+    let last: { at: number; answer: Promise<Health> } | null = null;
+    return (now = Date.now()) => { if (!last || now - last.at >= 60_000) last = { at: now, answer: work() }; return last.answer; };
+}
 export type Health = { ok: boolean; database: boolean; counters: boolean; errors: boolean; storage: boolean };
 export async function health(deps: { store?: Store | null; transport?: typeof fetch; counters?: CounterStore } = {}, now = Date.now()): Promise<Health> {
     const store = deps.store === undefined ? workspaceStore() : deps.store, counters = deps.counters ?? budgetStore()?.store, hour = Math.floor(now / HOUR);
-    const database = store ? await rpc<{ storagePercent: number }>('fingence_workspace_health', {}, store, deps.transport ?? fetch) : null;
-    // This hour and the two before: longer than the time between two checks, so no error falls between them.
-    const errors = await Promise.all([0, 1, 2].map(async ago => counters ? counters.add(errorsKey(hour - ago), 0, KEEP_SECONDS) : NaN)).then(n => n.reduce((a, b) => a + b, 0), () => NaN);
+    const database = store ? await rpc<{ storagePercent: number }>('fingence_workspace_health', {}, store, deps.transport ?? fetch).catch(() => null) : null;
+    // This hour and the three before, so at least three full hours: longer than the time between two checks, even when one starts late.
+    const errors = await Promise.all([0, 1, 2, 3].map(async ago => counters ? counters.add(errorsKey(hour - ago), 0, KEEP_SECONDS) : NaN)).then(n => n.reduce((a, b) => a + b, 0), () => NaN);
     const state = { database: !!database?.ok, counters: !Number.isNaN(errors), errors: !(errors > 0), storage: !database?.ok || database.value.storagePercent < STORAGE_WARNING_PERCENT };
     return { ok: Object.values(state).every(Boolean), ...state };
 }

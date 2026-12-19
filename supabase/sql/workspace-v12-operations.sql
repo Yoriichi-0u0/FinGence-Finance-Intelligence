@@ -9,7 +9,7 @@
 
 create or replace function public.fingence_workspace_backup(p_token_hash text, p_table text, p_offset int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare a record; page int; mine text; ordered text; found_rows jsonb;
+declare a record; page int; mine text; ordered text; found_rows jsonb; total bigint;
 begin
     select * into a from fingence_workspace.actor(p_token_hash);
     if not found or a.role <> 'SUPERADMIN' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
@@ -29,8 +29,9 @@ begin
     if page is null then return jsonb_build_object('error', 'UNKNOWN_TABLE'); end if;
     execute format('select coalesce(jsonb_agg(to_jsonb(t) - ''password_hash''), ''[]'') from (select * from fingence_workspace.%I where %s order by %s limit %s offset $2) t', p_table, mine, ordered, page)
         into found_rows using a.organization_id, p_offset;
+    execute format('select count(*) from fingence_workspace.%I where %s', p_table, mine) into total using a.organization_id;
     if p_table = 'organizations' and p_offset = 0 then perform fingence_workspace.log(a.organization_id, a.member_id, 'backup.downloaded', null); end if;
-    return jsonb_build_object('rows', found_rows, 'next', case when jsonb_array_length(found_rows) = page then p_offset + page end);
+    return jsonb_build_object('rows', found_rows, 'next', case when jsonb_array_length(found_rows) = page then p_offset + page end, 'total', total);
 end $$;
 revoke execute on function public.fingence_workspace_backup(text, text, int) from public, anon, authenticated;
 grant execute on function public.fingence_workspace_backup(text, text, int) to service_role;

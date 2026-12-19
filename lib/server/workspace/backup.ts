@@ -12,7 +12,8 @@ import { rpc } from './store';
  * an ending that counts them, so a file that was cut short can be told from a whole one. No password hash, session or
  * invitation is in it. `scripts/backup-verify.mjs` restores it into an empty database on the same computer.
  */
-type Page = { rows: Record<string, unknown>[]; next: number | null };
+/** `total`: how many rows the table has when the page is read. */
+type Page = { rows: Record<string, unknown>[]; next: number | null; total: number };
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
@@ -33,6 +34,8 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
                 if (!got.ok) throw new Error(got.error);
                 for (const row of got.value.rows) { counts[table]++; yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
                 offset = got.value.next;
+                // Something was added or deleted while the pages were read, so a row may be missing: no ending, and the person tries again.
+                if (offset === null && counts[table] !== got.value.total) throw new Error('CHANGED_WHILE_READ');
             }
         }
         let documents = 0;

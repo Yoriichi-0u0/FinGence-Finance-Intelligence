@@ -31,9 +31,10 @@ async function saveBackup(): Promise<string> {
     try {
         const res = await fetch('/api/workspace/backup', { method: 'POST' });
         if (!res.ok) return `No backup was made: ${(await res.json().catch(() => null) as { code?: string } | null)?.code ?? res.status}.`;
-        const text = await res.text();
-        if (!wholeBackup(text)) return 'No backup was saved: it did not arrive whole. Please try again.';
-        const link = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }));
+        // Kept as a file, not as text: the browser can hold a large one on disk.
+        const file = await res.blob();
+        if (!await wholeBackup(file)) return 'No backup was saved: it did not arrive whole. Please try again.';
+        const link = document.createElement('a'), url = URL.createObjectURL(file);
         link.href = url; link.download = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'fingence-backup.ndjson'; link.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
         return 'The backup is in your downloads. It holds the saved documents and everyone\'s email, so keep it somewhere private.';

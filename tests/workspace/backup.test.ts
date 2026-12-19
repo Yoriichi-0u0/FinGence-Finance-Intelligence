@@ -8,7 +8,7 @@ import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { MemoryCounterStore } from '../../lib/server/ai/budget';
 import { memoryFiles } from '../../lib/server/files/store';
-import { countServerError, health } from '../../lib/server/health';
+import { countServerError, health, recentHealth } from '../../lib/server/health';
 import { saveRun } from '../../lib/server/history/save';
 import { downloadBackup } from '../../lib/server/workspace/backup';
 import * as h from '../../lib/server/workspace/handlers';
@@ -26,6 +26,7 @@ const hdeps = () => ({ store, transport, attempts: async () => true });
 const redeem = async (code: string) => (await h.join(post('/api/workspace/join', { code, password: 'correct horse battery' }), hdeps())).headers.get('set-cookie')!.split(';')[0];
 const invite = async (by: string, email: string, role: string) => (await (await h.teamChange(post('/api/workspace/team', { action: 'invite', email, role }, by), hdeps())).json()).code as string;
 const backup = (cookie?: string, origin?: string, kept = files) => downloadBackup(post('/api/workspace/backup', {}, cookie, origin), { store, transport, files: kept }, new Date('2026-12-19T06:00:00Z'));
+const whole = (text: string) => wholeBackup(new Blob([text])), verify = (text: string) => verifyBackup(text.trimEnd().split('\n'));
 const lines = (text: string) => text.trimEnd().split('\n').map(l => JSON.parse(l) as Record<string, unknown>);
 
 beforeAll(async () => {
@@ -46,9 +47,9 @@ describe('a backup', () => {
     it('restores completely into an empty database, with every document as it was', async () => {
         const r = await backup(superadmin), text = await r.text();
         expect([r.status, r.headers.get('content-disposition'), r.headers.get('cache-control')]).toEqual([200, 'attachment; filename="fingence-backup-2026-12-19.ndjson"', 'no-store']);
-        expect(wholeBackup(text)).toBe(true);
+        expect(await whole(text)).toBe(true);
         expect(lines(text)[0]).toEqual({ backup: BACKUP_FORMAT, at: '2026-12-19T06:00:00.000Z' });
-        const { counts } = await verifyBackup(text);
+        const { counts } = await verify(text);
         expect(counts).toMatchObject({ organizations: 1, members: 3, saved_runs: 12, saved_files: 2, documents: 2 });
         expect(Object.keys(counts)).toEqual([...BACKUP_TABLES, 'documents']);
     }, 60_000);
@@ -66,18 +67,31 @@ describe('a backup', () => {
     });
     it('that was cut short, or whose rows or documents changed, is refused', async () => {
         const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), cut = all.slice(0, -1).join('\n');
-        expect(wholeBackup(cut)).toBe(false);
-        await expect(verifyBackup(cut)).rejects.toThrow(/cut short/);
+        expect(await whole(cut)).toBe(false);
+        await expect(verify(cut)).rejects.toThrow(/cut short/);
         const i = all.findIndex(l => l.startsWith('{"document"')), changed = [...all];
         changed[i] = JSON.stringify({ ...JSON.parse(all[i]), base64: Buffer.from('something else').toString('base64') });
-        await expect(verifyBackup(changed.join('\n'))).rejects.toThrow(/not the one it was saved as/);
+        await expect(verify(changed.join('\n'))).rejects.toThrow(/not the one it was saved as/);
         const run = all.findIndex(l => l.startsWith('{"table":"saved_runs"'));
-        await expect(verifyBackup(all.filter((_, n) => n !== run).join('\n'))).rejects.toThrow(/saved_runs: 11 restored, 12 expected/);
-        await expect(verifyBackup('{"hello":1}')).rejects.toThrow(/not a FinGence backup/);
+        await expect(verify(all.filter((_, n) => n !== run).join('\n'))).rejects.toThrow(/saved_runs: 11 restored, 12 expected/);
+        await expect(verify('{"hello":1}')).rejects.toThrow(/not a FinGence backup/);
+        // An ending that leaves a table out, or names something that is no table, proves nothing.
+        const ending = (change: (end: Record<string, number>) => void) => { const end = JSON.parse(all.at(-1)!).end as Record<string, number>; change(end); return [...all.slice(0, -1), JSON.stringify({ end })].join('\n'); };
+        await expect(verify(ending(e => { delete e.saved_runs; }))).rejects.toThrow(/ending does not name the tables/);
+        await expect(verify(ending(e => { e['members; drop table x'] = 1; }))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
     it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
         const r = await backup(superadmin, undefined, memoryFiles());
-        expect(wholeBackup(await r.text().catch(() => ''))).toBe(false);
+        expect(await whole(await r.text().catch(() => ''))).toBe(false);
+    });
+    it('has no ending when rows were added or deleted while it was read, so none can be missing unnoticed', async () => {
+        const count = (total: number): typeof fetch => async (url, init) => {
+            const r = await transport(url, init);
+            if (!String(url).endsWith('fingence_workspace_backup') || JSON.parse(String(init!.body)).p_table !== 'saved_runs') return r;
+            return Response.json({ ...await r.json(), total });
+        };
+        const made = async (total: number) => { const r = await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: count(total), files }); return whole(await r.text().catch(() => '')); };
+        expect([await made(12), await made(13)]).toEqual([true, false]);
     });
 });
 
@@ -87,7 +101,7 @@ describe('the live check', () => {
         expect(await ask()).toEqual({ ok: true, database: true, counters: true, errors: true, storage: true });
     });
     it('says no for three hours after a request failed on the server', async () => {
-        for (const [hoursAgo, fine] of [[0, false], [2, false], [3, true]] as const) {
+        for (const [hoursAgo, fine] of [[0, false], [2.9, false], [4, true]] as const) {
             const counters = new MemoryCounterStore(() => NOW);
             await countServerError(counters, NOW - hoursAgo * 3_600_000);
             expect(await ask(counters), `${hoursAgo} h ago`).toMatchObject({ ok: fine, errors: fine });
@@ -99,6 +113,13 @@ describe('the live check', () => {
         expect(await ask(down)).toMatchObject({ ok: false, counters: false, errors: true });
         expect(await ask(undefined, (async () => Response.json({ storagePercent: 85 })) as unknown as typeof fetch)).toMatchObject({ ok: false, storage: false });
         await expect(countServerError(down)).resolves.toBeUndefined();
+    });
+    it('is worked out at most once a minute, however often anyone asks', async () => {
+        let asked = 0; const work = async () => { asked++; return { ok: true, database: true, counters: true, errors: true, storage: true }; }, recent = recentHealth(work);
+        await Promise.all([recent(NOW), recent(NOW), recent(NOW + 59_000)]);
+        expect(asked).toBe(1);
+        await recent(NOW + 60_000);
+        expect(asked).toBe(2);
     });
     it('can be asked without an account, unlike everything else', () => {
         for (const [k, v] of Object.entries({ FINGENCE_WORKSPACE: '1', FINGENCE_INGESTION_STORE: '1', SUPABASE_URL: store.url, SUPABASE_SECRET_KEY: store.key })) vi.stubEnv(k, v);

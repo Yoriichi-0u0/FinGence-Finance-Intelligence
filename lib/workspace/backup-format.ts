@@ -12,9 +12,9 @@ export type BackupLine =
     /** How many rows of each table, and documents, are above. Its absence means that the file was cut short. */
     | { end: Record<string, number> };
 
-/** Whether a downloaded file is whole: it starts as a backup and its last line is the ending. */
-export function wholeBackup(text: string): boolean {
-    const end = text.trimEnd(), last = end.slice(end.lastIndexOf('\n') + 1), first = end.slice(0, end.indexOf('\n'));
+/** Whether a downloaded file is whole: it starts as a backup and its last line is the ending. Reads only its two ends, as it can be large. */
+export async function wholeBackup(file: Blob): Promise<boolean> {
+    const start = await file.slice(0, 1_000).text(), end = (await file.slice(-10_000).text()).trimEnd(), last = end.slice(end.lastIndexOf('\n') + 1), first = start.slice(0, start.indexOf('\n'));
     try { return (JSON.parse(first) as { backup?: string }).backup === BACKUP_FORMAT && typeof (JSON.parse(last) as { end?: object }).end === 'object'; }
     catch { return false; }
 }
