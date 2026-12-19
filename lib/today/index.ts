@@ -8,6 +8,7 @@
  *
  * Amounts are exact cents, written here once; they become plain numbers only to draw the cash line. Pure.
  */
+import { nextMonth } from '../cash-forecast/next';
 import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
@@ -126,8 +127,8 @@ function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['out
 
 /** Next month's expected net, the same on every page: the cash plan's, or the six-month average when there is no plan. */
 export function nextNet(o: ProcessingContext['outputs']): { net: string; detail: string } | null {
-    const plan = o.cashPlan?.status === 'AVAILABLE' ? o.cashPlan.projection[0] : null, mean = o.forecast?.forecast;
-    return plan ? { net: plan.net, detail: `${monthName(plan.period)}, from the cash plan` } : mean?.status === 'AVAILABLE' ? { net: mean.net, detail: `${monthName(mean.period)}, six-month average` } : null;
+    const next = nextMonth(o);
+    return next && { net: next.net, detail: `${monthName(next.period)}, ${next.from === 'CASH_PLAN' ? 'from the cash plan' : 'six-month average'}` };
 }
 
 /** How many months that are not settled are named before the rest are counted. */

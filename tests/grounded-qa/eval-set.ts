@@ -53,7 +53,7 @@ export const QUESTIONS: EvalQuestion[] = [
     { id: 'S08', category: 'SUPPORTED', expect: 'ANSWER', question: 'What share of money out went to Borneo Fresh Supplies?', keys: i => [pct(runQueries(i, [BORNEO])[0].fields.total, runQueries(i, [MARCH])[0].fields.moneyOut)],
         oracle: { plan: plan(BORNEO, MARCH), answer: say([['Payments to {F1.counterparty} were {D1} of all money out.', ['F1', 'F3', 'D1']]], [{ id: 'D1', op: 'SHARE_PERCENT', a: 'F1', aField: 'total', b: 'F3', bField: 'moneyOut' }]) } },
     { id: 'S09', category: 'SUPPORTED', expect: 'ANSWER', question: 'What is the cash baseline for next month?', keys: i => [field(i, { tool: 'forecast' }, 0, 'net')],
-        oracle: { plan: plan({ tool: 'forecast' }), answer: say([['The baseline for {F1.period} is a net cash movement of {F1.net}, the average of {F1.basisMonths} months; it is not a prediction of specific transactions.', ['F1']]]) } },
+        oracle: { plan: plan({ tool: 'forecast' }), answer: say([['The cash plan for {F1.period} is a net cash movement of {F1.net}, typically off by {F1.typicalMiss}; it is not a promise.', ['F1']]]) } },
     { id: 'S10', category: 'SUPPORTED', expect: 'ANSWER', question: 'Which month in the history had the highest net cash movement?',
         keys: i => { const best = bestMonth(i); return [formatValue(best.fields.period), formatValue(best.fields.net)]; },
         oracle: i => ({ plan: plan({ tool: 'monthly_history' }), answer: say([[`{${bestMonth(i).id}.period} had the highest net cash movement, {${bestMonth(i).id}.net}.`, [bestMonth(i).id]]]) }) },

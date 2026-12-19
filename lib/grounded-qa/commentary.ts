@@ -12,7 +12,7 @@ import { catalogue, runQueries, type GroundingIndex } from './tools';
 import { MAX_FACTS, type ToolCall } from './contracts';
 
 /** Sent as the answer-stage question, so it must fit the gateway's question bound (MAX_QUESTION). */
-export const COMMENTARY_QUESTION = 'Write a short management commentary on this period: net cash movement with money in and out, the bank-versus-ledger difference with matched and exception counts, the number of anomaly review candidates, and the next-month cash baseline.';
+export const COMMENTARY_QUESTION = 'Write a short management commentary on this period: net cash movement with money in and out, the bank-versus-ledger difference with matched and exception counts, the number of anomaly review candidates, and next month\'s expected cash.';
 
 export function commentaryQueries(index: GroundingIndex): ToolCall[] {
     return [

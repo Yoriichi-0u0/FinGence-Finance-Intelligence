@@ -2,6 +2,7 @@
  * Deterministic tools for grounded Finance Q&A. They read ONLY one completed processing context (the same
  * verified records every page shows) and return facts with the record IDs behind them. No model, no I/O.
  */
+import { nextMonth } from '../cash-forecast/next';
 import type { ProcessingContext } from '../demo/pipeline';
 import { RULES } from '../poc-anomalies/detector';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
@@ -146,7 +147,8 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
         case 'monthly_history':
             return index.months.filter(m => !m.includes('/')).map(m => ({ label: `Month ${m}`, primary: 'net', fields: { period: { kind: 'PERIOD', ym: m } as Value, ...totalsFields(rowsFor(index, m), currency) }, sources: [{ kind: 'HISTORY', id: m }] }));
         case 'forecast': {
-            const f = o.forecast?.forecast;
+            const planned = plannedMonth(index), f = o.forecast?.forecast;
+            if (planned) return [planned];
             if (!f || f.status !== 'AVAILABLE') return [{ label: 'Next-month cash baseline', primary: 'status', fields: { status: text(f ? f.detail : 'Forecast unavailable for this processing.') }, sources: [{ kind: 'FORECAST', id: 'unavailable' }] }];
             return [{
                 label: `Next-month cash baseline for ${f.period} (average of the last ${f.basis.months} months; not a prediction of specific transactions)`, primary: 'net',
@@ -155,6 +157,17 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
             }];
         }
     }
+}
+
+/** The cash plan's next month as a fact, or null without a plan. The AI report's outlook opens with the same one. */
+export function plannedMonth(index: GroundingIndex): Omit<Fact, 'id' | 'query'> | null {
+    const next = nextMonth(index.context.outputs), cur = index.currency;
+    if (next?.from !== 'CASH_PLAN') return null;
+    return {
+        label: `Cash plan for ${next.period}, planned category by category from the verified history (not a promise)`, primary: 'net',
+        fields: { period: { kind: 'PERIOD', ym: next.period }, moneyIn: money(toCents(next.receipts), cur), moneyOut: money(toCents(next.payments), cur), net: money(toCents(next.net), cur), ...(next.range ? { typicalMiss: money(toCents(next.range), cur) } : {}) } as Record<string, Value>,
+        sources: [{ kind: 'FORECAST', id: next.period }],
+    };
 }
 
 /** Runs the plan's queries in order; facts are numbered F1… across queries and capped at MAX_FACTS. */
