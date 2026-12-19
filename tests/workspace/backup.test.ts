@@ -1,0 +1,109 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
+import { NextRequest } from 'next/server';
+import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { savedRunPayload } from '../../lib/history/saved-run';
+import { MemoryCounterStore } from '../../lib/server/ai/budget';
+import { memoryFiles } from '../../lib/server/files/store';
+import { countServerError, health } from '../../lib/server/health';
+import { saveRun } from '../../lib/server/history/save';
+import { downloadBackup } from '../../lib/server/workspace/backup';
+import * as h from '../../lib/server/workspace/handlers';
+import { newSecret, secretHash, type Store } from '../../lib/server/workspace/store';
+import { BACKUP_FORMAT, BACKUP_TABLES, wholeBackup } from '../../lib/workspace/backup-format';
+import { proxy } from '../../proxy';
+import { verifyBackup } from '../../scripts/backup-verify.mjs';
+import { rpcTransport, workspaceDatabase } from './db';
+
+/** A backup is only worth something if it restores, so these tests restore it. And the live check's yes or no. */
+const ORIGIN = 'http://localhost:3000', store: Store = { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' }, files = memoryFiles();
+let db: PGlite, transport: typeof fetch, superadmin: string, admin: string, finance: string;
+const post = (path: string, body: unknown, cookie?: string, origin = ORIGIN) => new Request(`${ORIGIN}${path}`, { method: 'POST', headers: { host: 'localhost:3000', origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+const hdeps = () => ({ store, transport, attempts: async () => true });
+const redeem = async (code: string) => (await h.join(post('/api/workspace/join', { code, password: 'correct horse battery' }), hdeps())).headers.get('set-cookie')!.split(';')[0];
+const invite = async (by: string, email: string, role: string) => (await (await h.teamChange(post('/api/workspace/team', { action: 'invite', email, role }, by), hdeps())).json()).code as string;
+const backup = (cookie?: string, origin?: string, kept = files) => downloadBackup(post('/api/workspace/backup', {}, cookie, origin), { store, transport, files: kept }, new Date('2026-12-19T06:00:00Z'));
+const lines = (text: string) => text.trimEnd().split('\n').map(l => JSON.parse(l) as Record<string, unknown>);
+
+beforeAll(async () => {
+    db = await workspaceDatabase(); transport = rpcTransport(db);
+    const code = newSecret();
+    await db.query('select public.fingence_workspace_bootstrap($1, $2, $3)', ['SAIC', 'super@example.invalid', secretHash(code)]);
+    superadmin = await redeem(code); admin = await redeem(await invite(superadmin, 'admin@example.invalid', 'ADMIN')); finance = await redeem(await invite(admin, 'finance@example.invalid', 'FINANCE'));
+    const row = async (sql: string) => (await db.query<{ id: string }>(sql)).rows[0].id, organization = await row('select id::text from fingence_workspace.organizations'), member = await row(`select id::text from fingence_workspace.members where email = 'finance@example.invalid'`);
+    const documents: DocumentInput[] = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv'].map(name => ({ name, bytes: new Uint8Array(readFileSync(join('public/demo', name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' }));
+    const c = await processDocuments(documents), payload = await savedRunPayload(c, documents, { interpretations: {} }, '2026-12-19T03:00:00.000Z');
+    // Twelve runs of the same two documents: more than one page of runs, and each document once.
+    for (let n = 0; n < 12; n++) { const saved = await saveRun(organization, member, payload, documents, { store, transport, files }); if ('error' in saved) throw Error(saved.error); }
+    // The pause points back at a member, which a restore has to put in after the members.
+    await h.operationsChange(post('/api/workspace/operations', { action: 'pause', reason: 'Testing' }, admin), hdeps());
+}, 60_000);
+
+describe('a backup', () => {
+    it('restores completely into an empty database, with every document as it was', async () => {
+        const r = await backup(superadmin), text = await r.text();
+        expect([r.status, r.headers.get('content-disposition'), r.headers.get('cache-control')]).toEqual([200, 'attachment; filename="fingence-backup-2026-12-19.ndjson"', 'no-store']);
+        expect(wholeBackup(text)).toBe(true);
+        expect(lines(text)[0]).toEqual({ backup: BACKUP_FORMAT, at: '2026-12-19T06:00:00.000Z' });
+        const { counts } = await verifyBackup(text);
+        expect(counts).toMatchObject({ organizations: 1, members: 3, saved_runs: 12, saved_files: 2, documents: 2 });
+        expect(Object.keys(counts)).toEqual([...BACKUP_TABLES, 'documents']);
+    }, 60_000);
+    it('holds no password, session or invitation', async () => {
+        const text = await (await backup(superadmin)).text();
+        expect(text).not.toMatch(/scrypt|password_hash|token_hash|code_hash/);
+        expect(lines(text).map(l => l.table)).not.toContain('sessions');
+    });
+    it('is for a Superadmin on this site, and its download is in the audit trail', async () => {
+        expect([(await backup()).status, (await backup(finance)).status, (await backup(admin)).status]).toEqual([401, 403, 403]);
+        expect((await backup(superadmin, 'https://elsewhere.example')).status).toBe(403);
+        const logged = async () => (await db.query<{ n: number }>(`select count(*)::int n from fingence_workspace.audit where action = 'backup.downloaded'`)).rows[0].n, before = await logged();
+        await (await backup(superadmin)).text();
+        expect(await logged()).toBe(before + 1);
+    });
+    it('that was cut short, or whose rows or documents changed, is refused', async () => {
+        const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), cut = all.slice(0, -1).join('\n');
+        expect(wholeBackup(cut)).toBe(false);
+        await expect(verifyBackup(cut)).rejects.toThrow(/cut short/);
+        const i = all.findIndex(l => l.startsWith('{"document"')), changed = [...all];
+        changed[i] = JSON.stringify({ ...JSON.parse(all[i]), base64: Buffer.from('something else').toString('base64') });
+        await expect(verifyBackup(changed.join('\n'))).rejects.toThrow(/not the one it was saved as/);
+        const run = all.findIndex(l => l.startsWith('{"table":"saved_runs"'));
+        await expect(verifyBackup(all.filter((_, n) => n !== run).join('\n'))).rejects.toThrow(/saved_runs: 11 restored, 12 expected/);
+        await expect(verifyBackup('{"hello":1}')).rejects.toThrow(/not a FinGence backup/);
+    }, 60_000);
+    it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
+        const r = await backup(superadmin, undefined, memoryFiles());
+        expect(wholeBackup(await r.text().catch(() => ''))).toBe(false);
+    });
+});
+
+describe('the live check', () => {
+    const NOW = Date.parse('2026-12-19T06:30:00Z'), ask = (counters = new MemoryCounterStore(), t = transport) => health({ store, transport: t, counters }, NOW);
+    it('says yes when all is well, in yes and no only', async () => {
+        expect(await ask()).toEqual({ ok: true, database: true, counters: true, errors: true, storage: true });
+    });
+    it('says no for three hours after a request failed on the server', async () => {
+        for (const [hoursAgo, fine] of [[0, false], [2, false], [3, true]] as const) {
+            const counters = new MemoryCounterStore(() => NOW);
+            await countServerError(counters, NOW - hoursAgo * 3_600_000);
+            expect(await ask(counters), `${hoursAgo} h ago`).toMatchObject({ ok: fine, errors: fine });
+        }
+    });
+    it('says no when the database or the counters cannot be reached, or storage is nearly full', async () => {
+        const down = { durable: true, add: async () => { throw Error('down'); } } as unknown as MemoryCounterStore;
+        expect(await ask(undefined, (async () => { throw Error('down'); }) as unknown as typeof fetch)).toMatchObject({ ok: false, database: false });
+        expect(await ask(down)).toMatchObject({ ok: false, counters: false, errors: true });
+        expect(await ask(undefined, (async () => Response.json({ storagePercent: 85 })) as unknown as typeof fetch)).toMatchObject({ ok: false, storage: false });
+        await expect(countServerError(down)).resolves.toBeUndefined();
+    });
+    it('can be asked without an account, unlike everything else', () => {
+        for (const [k, v] of Object.entries({ FINGENCE_WORKSPACE: '1', FINGENCE_INGESTION_STORE: '1', SUPABASE_URL: store.url, SUPABASE_SECRET_KEY: store.key })) vi.stubEnv(k, v);
+        expect(proxy(new NextRequest(`${ORIGIN}/api/health`)).headers.get('x-middleware-next')).toBe('1');
+        expect(proxy(new NextRequest(`${ORIGIN}/api/workspace/backup`)).status).toBe(401);
+        vi.unstubAllEnvs();
+    });
+});

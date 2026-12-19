@@ -1,0 +1,53 @@
+import 'server-only';
+import { noStoreJson as json, sameOrigin } from '../ai/request';
+import { objectPath } from '../files/store';
+import { BACKUP_FORMAT, BACKUP_TABLES, type BackupLine } from '../../workspace/backup-format';
+import { filesOf, type HistoryDeps } from './history';
+import { requireRole } from './session';
+import { rpc } from './store';
+
+/**
+ * Everything the workspace holds, as one file for a Superadmin to keep somewhere else: the free Supabase plan makes no
+ * backups. One JSON value a line (lib/workspace/backup-format.ts): the rows of each table, then the saved documents, then
+ * an ending that counts them, so a file that was cut short can be told from a whole one. No password hash, session or
+ * invitation is in it. `scripts/backup-verify.mjs` restores it into an empty database on the same computer.
+ */
+type Page = { rows: Record<string, unknown>[]; next: number | null };
+export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
+    if (!deps.store) return new Response('Not found', { status: 404 });
+    if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
+    const who = await requireRole(request.headers, 'SUPERADMIN', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    const page = (table: string, offset: number) => rpc<Page>('fingence_workspace_backup', { p_token_hash: who.tokenHash, p_table: table, p_offset: offset }, deps.store, deps.transport);
+    // The first page is read before anything is sent, so a refusal is still an answer and not half a file.
+    const first = await page(BACKUP_TABLES[0], 0);
+    if (!first.ok) return json({ code: first.error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : first.error }, first.error === 'FORBIDDEN' ? 403 : 503);
+
+    async function* lines(): AsyncGenerator<BackupLine> {
+        const files = filesOf(deps), counts: Record<string, number> = {}, stored: { organization_id: string; sha256: string; object_key: string }[] = [];
+        yield { backup: BACKUP_FORMAT, at: now.toISOString() };
+        for (const table of BACKUP_TABLES) {
+            counts[table] = 0;
+            for (let offset: number | null = 0; offset !== null;) {
+                const got: typeof first = table === BACKUP_TABLES[0] && offset === 0 ? first : await page(table, offset);
+                if (!got.ok) throw new Error(got.error);
+                for (const row of got.value.rows) { counts[table]++; yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
+                offset = got.value.next;
+            }
+        }
+        let documents = 0;
+        for (const f of stored) {
+            const bytes = await files?.read(objectPath(f.organization_id, f.sha256, f.object_key));
+            if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
+            documents++; yield { document: f.sha256, base64: Buffer.from(bytes).toString('base64') };
+        }
+        yield { end: { ...counts, documents } };
+    }
+    const encoder = new TextEncoder(), from = lines();
+    const body = new ReadableStream<Uint8Array>({
+        // An error ends the stream with no ending line, which the browser reports and the check refuses.
+        async pull(controller) { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); },
+        async cancel() { await from.return(undefined); },
+    });
+    return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="fingence-backup-${now.toISOString().slice(0, 10)}.ndjson"` } });
+}

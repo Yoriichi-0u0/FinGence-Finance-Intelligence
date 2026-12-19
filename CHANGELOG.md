@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Added
+- **Backups and alerts:** a Superadmin can download everything the workspace holds from Operations, and a script proves that the file restores. The live site is checked every two hours, and the team gets an email when it is down, a request failed on the server or storage is nearly full. The release guide says what happens when AI runs out (#213).
 - **Claude can write the AI report (off until switched on):** it first studies the period's checked records, then writes all five sections together, so they explain what moved and do not repeat each other. FinGence still fills in every figure, and a section that fails a check shows FinGence's own summary. Groq takes over when Claude cannot be reached (#208).
 - **Fin looks into each run by itself (off until switched on):** after a run is processed, Claude decides what to check, follows up on what stands out, such as a payee's earlier payments or a possible match in the books, and Today shows the one to three things that matter. It can only read. FinGence fills in every figure, and what still needs a person always comes first (#207).
 - **The public page follows the whole path, from documents to the report:** under the cloth, eight steps show what FinGence does with the same fictional month: choosing files, reading and checking, comparing, unusual payments, where the money went, the cash plan, questions, and the report, which can be downloaded as a PDF. It also says what comes with an account (#205).

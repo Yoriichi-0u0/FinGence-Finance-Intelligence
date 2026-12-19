@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { CirclePause, CirclePlay, Power, PowerOff, RefreshCw } from 'lucide-react';
+import { CirclePause, CirclePlay, HardDriveDownload, LoaderCircle, Power, PowerOff, RefreshCw } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, primaryButton, Table } from '@/components/demo/shared';
 import { canManage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './context';
 import { Waiting } from '@/components/waiting';
+import { wholeBackup } from '@/lib/workspace/backup-format';
 
 type Session = { memberId: string; email: string; role: WorkspaceRole; openedAt: string; lastSeenAt: string; expiresAt: string; current: boolean };
 type AuditEntry = { at: string; action: string; actor: string | null; targetId: string | null; detail: Record<string, unknown> };
@@ -15,7 +16,7 @@ type Overview = { organization: string; role: WorkspaceRole; self: string; proce
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'medium' }) : '—';
 const ACTION: Record<string, string> = {
     'session.opened': 'signed in', 'session.signed_out': 'signed out', 'session.ended': 'ended sessions of a member', 'processing.paused': 'paused processing',
-    'processing.resumed': 'resumed processing', 'ai.enabled': 'turned the AI on', 'ai.disabled': 'turned the AI off', 'invitation.issued': 'issued an invitation', 'invitation.revoked': 'withdrew an invitation', 'member.joined': 'joined', 'member.updated': 'changed a member',
+    'processing.resumed': 'resumed processing', 'ai.enabled': 'turned the AI on', 'ai.disabled': 'turned the AI off', 'backup.downloaded': 'downloaded a backup', 'invitation.issued': 'issued an invitation', 'invitation.revoked': 'withdrew an invitation', 'member.joined': 'joined', 'member.updated': 'changed a member',
 };
 
 async function post(path: string, body: unknown) {
@@ -25,11 +26,25 @@ async function post(path: string, body: unknown) {
     } catch { return { ok: false, code: 'WORKSPACE_UNAVAILABLE' }; }
 }
 
+/** The backup as a file, checked to be whole before the browser saves it. Resolves to what to tell the person. */
+async function saveBackup(): Promise<string> {
+    try {
+        const res = await fetch('/api/workspace/backup', { method: 'POST' });
+        if (!res.ok) return `No backup was made: ${(await res.json().catch(() => null) as { code?: string } | null)?.code ?? res.status}.`;
+        const text = await res.text();
+        if (!wholeBackup(text)) return 'No backup was saved: it did not arrive whole. Please try again.';
+        const link = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }));
+        link.href = url; link.download = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'fingence-backup.ndjson'; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        return 'The backup is in your downloads. It holds the saved documents and everyone\'s email, so keep it somewhere private.';
+    } catch { return 'No backup was saved: the connection broke. Please try again.'; }
+}
+
 /** Admin and Superadmin: the controls (pause, the AI switch), who is signed in and, for a Superadmin, the audit trail. Runs are on the Technical log. */
 export function OperationsConsole() {
     const workspace = useWorkspace();
     const [data, setData] = useState<Overview | null>(null), [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null);
-    const [reason, setReason] = useState(''), [busy, setBusy] = useState(false);
+    const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [saving, setSaving] = useState(false);
     const load = useCallback(async () => {
         const res = await fetch('/api/workspace/operations', { cache: 'no-store' }).catch(() => null);
         const body = await res?.json().catch(() => null) as Overview & { code?: string } | null;
@@ -93,6 +108,14 @@ export function OperationsConsole() {
                     !canManage(viewRole, s.role) ? '' : <button key="x" type="button" className={`${button} min-h-9 px-3 py-1 text-xs`} disabled={busy}
                         onClick={() => void act({ action: 'end-sessions', memberId: s.memberId }, `${s.email} has been signed out; their processing stops at once.`)}>End session</button>])} />
             </Panel>
+
+            {superadmin && data.audit ? <Panel title="Backup" eyebrow="Superadmin only">
+                <div className="space-y-3 p-4 text-sm sm:p-5">
+                    <p>FinGence&apos;s database makes no backups of its own. Download one every week and before each release. It holds the members, the saved runs with their documents, the logs and the settings, and no passwords.</p>
+                    <p className="text-[var(--muted)]">{(last => last ? `Last downloaded ${when(last.at)}${last.actor ? ` by ${last.actor}` : ''}.` : 'None in the last 200 events of the audit trail.')(data.audit.find(a => a.action === 'backup.downloaded'))}</p>
+                    <button type="button" className={button} disabled={saving} onClick={() => { setSaving(true); void saveBackup().then(async said => { setNotice(said); setSaving(false); await load(); }); }}>{saving ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <HardDriveDownload aria-hidden="true" size={16} />}{saving ? 'Preparing the backup…' : 'Download a backup'}</button>
+                </div>
+            </Panel> : null}
 
             {superadmin && data.audit ? <Panel title="Audit trail" eyebrow="Last 200 events · Superadmin only">
                 <Table caption="Audit trail" columns={['When', 'Who', 'What', 'Detail']} rows={data.audit.map(a => [when(a.at), a.actor ?? 'owner', ACTION[a.action] ?? a.action,
