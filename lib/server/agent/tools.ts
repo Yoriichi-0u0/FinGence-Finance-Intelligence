@@ -5,7 +5,7 @@ import { count, formatValue, text, type Fact } from '../../grounded-qa/facts';
 import type { GroundingIndex } from '../../grounded-qa/tools';
 import type { ClaudeTool } from '../ai/claude';
 import { verifyUnexplainedPair, websiteReviewCandidateScope } from '../reconciliation/website-gpt-policy';
-import { ownSavedRuns, type HistoryDeps, type OwnSavedRun } from '../workspace/history';
+import { teamSavedRuns, type HistoryDeps, type TeamSavedRun } from '../workspace/history';
 import { savedPeriod, type SavedPeriod } from './saved-period';
 
 /**
@@ -18,7 +18,7 @@ export type StandingInstructions = { goal: string | null; instructions: string[]
 /** One task's view of the world: the open period, and what else the signed-in person may read. */
 export type AgentEnv = {
     index: GroundingIndex;
-    otherRuns: () => Promise<OwnSavedRun[] | null>;
+    otherRuns: () => Promise<TeamSavedRun[] | null>;
     openRun: (id: string) => Promise<SavedPeriod>;
     instructions: StandingInstructions | null;
     /** Saved periods opened in this task. */
@@ -28,7 +28,7 @@ export const MAX_OPENED = 2;
 export function agentEnv(period: Extract<SavedPeriod, { ok: true }>, headers: Headers, deps: HistoryDeps, instructions: StandingInstructions | null = null): AgentEnv {
     return {
         index: period.index, instructions, opened: new Set(),
-        otherRuns: async () => (await ownSavedRuns(headers, deps))?.filter(r => r.id !== period.id && r.status !== 'QUARANTINED') ?? null,
+        otherRuns: async () => (await teamSavedRuns(headers, deps))?.filter(r => r.id !== period.id && r.processingId !== period.index.processingId && r.status !== 'QUARANTINED') ?? null,
         openRun: id => savedPeriod(headers, id, deps),
     };
 }
@@ -105,7 +105,7 @@ type ServerTool = { description: string; args: z.ZodType; run: (env: AgentEnv, a
 const id = z.string().min(1).max(200);
 const SERVER_TOOLS: Record<string, ServerTool> = {
     check_match: { description: 'Test whether one bank record and one ledger record may be the same transaction. Returns pass or fail with the reason, and changes nothing. Use it before you say that two records belong together.', args: z.strictObject({ bankRecordId: id, ledgerRecordId: id }), run: checkMatch },
-    saved_runs: { description: 'The person\'s other saved periods: business, period, currency and ID.', args: z.strictObject({}), run: savedRuns },
+    saved_runs: { description: 'The team\'s other saved periods, whoever processed them: business, period, currency and ID.', args: z.strictObject({}), run: savedRuns },
     saved_run_summary: { description: 'The main figures of one other saved period, by its ID from saved_runs. At most two periods in one task.', args: z.strictObject({ id }), run: savedRunSummary },
     standing_instructions: { description: 'The goal and standing instructions the person gave, and their earlier answers to your questions.', args: z.strictObject({}), run: standingInstructions },
 };

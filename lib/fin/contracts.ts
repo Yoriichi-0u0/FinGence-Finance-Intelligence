@@ -28,7 +28,7 @@ export const MAX_REPLY = 700;
 export const FIN_PAGES = {
     '/': { label: 'Today', about: 'what needs you first, the whole period woven as cloth so a missing record shows as a gap, then what was settled without you, the cash, the months and how everything was checked' },
     '/data': { label: 'Documents', about: 'choose a sample or your own documents, process them, and see what FinGence read beside each document' },
-    '/history': { label: 'History', about: 'every run you processed, saved with its documents, to reopen exactly as it was' },
+    '/history': { label: 'History', about: 'everything the team has processed, by whom and which months are missing, to reopen exactly as it was' },
     '/transactions': { label: 'Transactions', about: 'every bank and ledger record FinGence read and checked' },
     '/reconciliation': { label: 'Reconciliation', about: 'bank against books: what matched, what was resolved by a stated rule, and what is still unexplained' },
     '/analytics': { label: 'Analytics', about: 'what drove your cash: a cash flow statement and the biggest changes, sorted by the categories your own books use, with counterparties and months' },

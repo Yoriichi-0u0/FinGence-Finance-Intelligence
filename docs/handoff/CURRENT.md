@@ -1,5 +1,14 @@
 # FinGence — current technical entrypoint
 
+## Saved runs belong to the team — 20 December 2026
+
+The owner's decision: the finance team works together, so everyone sees what was already done. This replaces "saved runs per person" (12 November) for reading.
+
+- **`workspace-v13-team.sql`** (functions only): every active member lists (`scope` `all`) and opens any run of their own organization, and each listed document carries its fingerprint. Deleting is unchanged: a run's owner, or an Admin. Apply it before the code.
+- **What opens with it:** a teammate's documents (`savedDocument`), and Claude's work over a teammate's run (`savedPeriod`). Fin's `saved_runs` tool lists the team's periods, each set of documents once (`teamSavedRuns`). Matching suggestions are still only for the person whose run made them.
+- **The work, not the runs:** `lib/history/team.ts` groups runs by business and currency, joins repeated runs of the same documents (`processingId`), and names the months missing between two that were processed. A run that was set aside never counts as done.
+- **Screens:** History is the team's work. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
+
 ## Approving a match whose reference differs — 19 December 2026
 
 Issue #112, the owner's decision. This replaces the approval rule in [the AI06 notes](../integration/ai06-review-only-policy.md).

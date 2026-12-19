@@ -98,10 +98,10 @@ describe('who may have a report written, and when', () => {
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'report');
         expect((await reviewRun(post('/api/ai/agent/review', w.finance, {}), w.deps)).status).toBe(404);
     });
-    it('turns away someone signed out, another person, and another period', async () => {
+    it('turns away someone signed out, a run that is not there, and another period', async () => {
         const script = scriptedClaude([]);
         expect((await report(script, w.march, '')).status).toBe(401);
-        expect((await report(script, w.march, w.other)).status).toBe(404);
+        expect((await report(script, { ...w.march, run: '00000000-0000-4000-8000-000000000001' }, w.other)).status).toBe(404);
         expect((await report(script, { ...w.march, processingId: 'a'.repeat(64) })).status).toBe(409);
         expect((await report(script, w.march, w.finance, { section: 'cash' })).status).toBe(400);
         expect(script.sent).toEqual([]);

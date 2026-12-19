@@ -43,7 +43,7 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide }: { 
     const steps = [
         { title: 'Process a sample', detail: 'Fictional documents, ready to try.', href: '/data#choose', done: sampleDone },
         { title: 'Try your own documents', detail: 'Fictional or anonymised ones only.', href: '/data#choose', done: ownDone },
-        ...(signedIn ? [{ title: 'Find it again in History', detail: 'Every run is saved there for you.', href: '/history', done: false }] : []),
+        ...(signedIn ? [{ title: 'Find it again in History', detail: 'Every run is saved there, for the whole team.', href: '/history', done: false }] : []),
     ];
     return <section aria-labelledby="getting-started" className="mb-6 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">

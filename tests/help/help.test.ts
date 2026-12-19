@@ -66,11 +66,14 @@ describe('the help page (#107)', () => {
 });
 
 describe('the privacy notice says what the code does (#110)', () => {
-    it('saved documents and runs stay until deleted, by the person or an Admin', () => {
+    it('saved documents and runs are open to the whole team, and stay until the person or an Admin deletes them', () => {
         const v6 = sql('workspace-v6-saved-runs.sql');
         expect(v6).toMatch(/r\.member_id is distinct from a\.member_id and fingence_workspace\.rank\(a\.role\) < 2/);
         expect(v6).not.toMatch(/interval '/);
-        for (const r of [row(/documents/i), row(/saved run/i)]) { expect(r.kept).toMatch(/until you or an Admin delete/i); expect(r.who).toMatch(/You, and Admins and Superadmins/); }
+        for (const r of [row(/documents/i), row(/saved run/i)]) { expect(r.kept).toMatch(/until you or an Admin delete/i); expect(r.who).toMatch(/Everyone signed in to your organization\. Only you, or an Admin, can delete it/); }
+        // Who may read was opened in v13 (the owner, 20 December 2026); who may delete was not.
+        const v13 = sql('workspace-v13-team.sql');
+        expect(v13).toMatch(/function public\.fingence_workspace_saved_run/); expect(v13).not.toMatch(/fingence_workspace\.rank|function public\.fingence_workspace_delete_run/);
     });
     it('deleting a run leaves the verified records and results, and the notice says so', () => {
         const everything = ['workspace-v6-saved-runs.sql', 'ingestion-layer-v1.sql', 'processing-jobs-v1.sql', 'workspace-v3-log.sql'].map(sql).join('\n');

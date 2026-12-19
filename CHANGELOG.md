@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Added
+- **The team shares its work:** History now shows everything the team has processed, for each business: which months are done, who did them, and which months in between are missing. Anyone signed in can open a teammate's run and carry on from it, and Fin can look at the team's other periods. Today starts with the team's latest work when nothing is open, and Documents tells you when someone already processed the same files. Only the person who ran it, or an Admin, can delete a run.
 - **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
 
 ### Fixed

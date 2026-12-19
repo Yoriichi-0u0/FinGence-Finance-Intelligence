@@ -7,6 +7,8 @@ run is recorded automatically; people act only around the processing.
 | | Finance user | Admin | Superadmin |
 | --- | --- | --- | --- |
 | Process documents, use every finance page, export | ✅ | ✅ | ✅ |
+| See and open every run the team has saved (v13) | ✅ | ✅ | ✅ |
+| Delete a saved run | Own only | ✅ | ✅ |
 | Invite, turn off or sign out Finance users | ❌ | ✅ | ✅ |
 | Pause or resume processing (with a reason everyone sees) | ❌ | ✅ | ✅ |
 | Operations: runs, each document's checks, failures and model receipts; who is signed in | ❌ | ✅ | ✅ |

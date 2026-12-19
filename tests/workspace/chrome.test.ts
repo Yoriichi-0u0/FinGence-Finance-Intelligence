@@ -36,7 +36,9 @@ describe('before anything is processed', async () => {
     const gate = (view: 'today' | 'reports') => createElement(DemoGate, { view });
     it('does not say where figures are computed: the live site processes on the server', () => {
         for (const role of ['FINANCE', 'SUPERADMIN', null] as const) {
-            expect(idle(role, gate('today'))).toContain('This page then shows the checked results.');
+            // Signed in, Today first looks for what the team already did, and shows these words only when there is nothing.
+            expect(idle(role, gate('today'))).toContain(role ? 'Looking at the team’s work' : 'This page then shows the checked results.');
+            expect(idle(role, gate('reports'))).toContain('This page then shows the checked results.');
             expect(idle(role, gate('today'))).not.toContain('computed in your browser');
         }
     });

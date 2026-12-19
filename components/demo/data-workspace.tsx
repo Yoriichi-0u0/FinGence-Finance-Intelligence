@@ -9,6 +9,7 @@ import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipel
 import { settledDifferences } from '@/lib/reconciliation/identify';
 import { nextNet } from '@/lib/today';
 import { useDemoProcessing } from './context';
+import { AlreadyDone } from '@/components/workspace/already-done';
 import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
 import { ConfidenceCard } from './confidence';
@@ -109,7 +110,7 @@ export default function DemoDataWorkspace() {
                     <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><HardDrive aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-[13px] leading-snug"><strong className="block text-sm">{workspace.session ? 'Saved to your History' : 'Kept in this tab only'}</strong><span className="text-[var(--muted)]">{workspace.session ? 'With its documents. Some data stays after you delete it.' : 'Until you press Clear results or close the tab.'}</span></span></li>
                 </ul>
                 <div className="space-y-2 px-4 py-3 text-[13px] leading-relaxed text-[var(--muted-strong)]">
-                    {workspace.session ? <p><strong>Every run is saved to your History.</strong> Its documents are kept in private storage (once each), with the AI&apos;s accepted readings, so opening the run later recomputes exactly the same results. Only you, and your Admins, can see it. It stays there until you delete it on History. The verified records and results stay after you delete the run, with no automatic deletion yet.</p> : null}
+                    {workspace.session ? <p><strong>Every run is saved to your team&apos;s History.</strong> Its documents are kept in private storage (once each), with the AI&apos;s accepted readings, so opening the run later recomputes exactly the same results. Everyone in your organization can open it, so nobody repeats the work. It stays there until you delete it on History. The verified records and results stay after you delete the run, with no automatic deletion yet.</p> : null}
                     {serverJobs
                         ? <p><strong>Processing runs on the FinGence server.</strong> Your files are sent to the server for one processing job and are not stored there; the server stores their fingerprints, decisions, verified records, reconciliation and anomaly results. This browser then re-checks the result from the same files. Their contents are kept temporarily in this tab&apos;s sessionStorage so results survive a reload, until you press Clear results or close the tab.</p>
                         : <p>If you choose your own files, they are read and processed locally in this browser{workspace.session ? ', then saved to your History as above' : ' and are not uploaded to a server'}; scans and images are read by OCR here too, with an engine that FinGence itself serves. Their contents are kept temporarily in this tab&apos;s sessionStorage so results survive a reload, until you press Clear results or close the tab.</p>}
@@ -148,6 +149,7 @@ export default function DemoDataWorkspace() {
                         {selected.length ? <ul aria-label="Selected documents" className="space-y-1.5">{selected.map(d => <li key={d.name} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-sm"><FileText aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)]" /><span className="min-w-0 flex-1 break-all">{d.name}</span><span className="shrink-0 text-xs text-[var(--muted)]">{kb(d.bytes.byteLength)} · {d.provenance === 'PUBLIC_SYNTHETIC_SAMPLE' ? 'sample' : 'yours'}</span></li>)}</ul>
                             : <p className="rounded-xl border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--muted)]">No documents selected.</p>}
                     </div>
+                    {workspace.session && selected.length && !sameDocuments(selected, inputs) ? <AlreadyDone documents={selected} /> : null}
                     <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4 sm:flex-row">
                         <button type="button" className={`${primaryButton} sm:flex-1`} disabled={busy || !selected.length || !!paused} onClick={() => void process(selected)}>{status === 'processing' ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Play aria-hidden="true" size={16} />}Process Financial Documents</button>
                         <button type="button" className={button} disabled={busy || (status !== 'ready' && status !== 'failed')} onClick={() => { clear(); setSelected([]); }}><RotateCcw aria-hidden="true" size={16} />Clear results</button>

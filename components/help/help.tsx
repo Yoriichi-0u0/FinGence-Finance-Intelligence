@@ -54,8 +54,8 @@ export function HelpPage() {
                 <div className={body}>
                     {session && viewRole ? <p>You are signed in as <strong>{ROLE_LABEL[session.role]}</strong> at {session.organization.name}.{viewRole !== session.role ? ` You are viewing FinGence as a ${ROLE_LABEL[viewRole]}.` : ''}</p> : null}
                     <ul className="list-disc space-y-1 pl-5">
-                        <li><strong>Finance user:</strong> processes documents and uses every finance page.</li>
-                        <li><strong>Admin:</strong> also invites Finance users, pauses processing, and sees everyone&apos;s saved runs and the Technical log.</li>
+                        <li><strong>Finance user:</strong> processes documents, uses every finance page, and opens every run the team has saved.</li>
+                        <li><strong>Admin:</strong> also invites Finance users, pauses processing, deletes anyone&apos;s saved run, and sees the Technical log.</li>
                         <li><strong>Superadmin:</strong> also looks after Admins, turns the AI on or off, and sees the history of changes.</li>
                     </ul>
                     <p>Need access? Ask an Admin of your organization. Change your password on {signedIn ? <Link href="/account" className={link}>Your account</Link> : 'Your account'}. A forgotten password cannot be reset in FinGence yet, so ask the FinGence team.</p>
@@ -80,7 +80,7 @@ export function HelpPage() {
                 </div>
                 <Table caption="What is sent to an AI provider" columns={['Feature', 'What is sent', 'To']} rows={AI_SHARING.map(a => [a.feature, a.sent, a.to])} />
                 <div className={`${body} border-t border-[var(--border)]`}>
-                    {signedIn ? <p><strong>To delete a run:</strong> open <Link href="/history" className={link}>History</Link>, choose Delete on the run, then confirm. The run and the documents no other run uses are removed at once.</p> : null}
+                    {signedIn ? <p><strong>To delete a run:</strong> open <Link href="/history" className={link}>History</Link>, choose Details on the run, then Delete, and confirm. The run and the documents no other run uses are removed at once.</p> : null}
                     <p>FinGence runs on Vercel. The FinGence team can reach the database and file storage to run the service.</p>
                 </div>
             </Panel>
