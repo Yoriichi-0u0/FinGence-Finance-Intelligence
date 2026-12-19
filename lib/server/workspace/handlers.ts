@@ -41,12 +41,18 @@ export async function signIn(request: Request, deps: Deps) {
     const body = signInBody.safeParse(read.body);
     if (!body.success) return json({ code: 'INVALID_INPUT' }, 400);
     if (!await deps.attempts(request.headers, body.data.email)) return json({ code: 'TOO_MANY_ATTEMPTS' }, 429);
-    const found = await rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const stored = () => rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const found = await stored();
     if (!found.ok) return json({ code: 'WORKSPACE_UNAVAILABLE' }, 503);
     const valid = await verifyPassword(body.data.password, found.value?.passwordHash ?? null);
     // One answer for an unknown email, a wrong password and turned-off access.
     if (!valid || !found.value?.active) return json({ code: 'INVALID_CREDENTIALS' }, 401);
-    const token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    let token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    if (!token && needsRehash(found.value.passwordHash)) {
+        // Another sign-in may have replaced the old hash since it was read: the password is checked once more, against the new one.
+        const now = await stored();
+        if (now.ok && now.value?.active && now.value.passwordHash !== found.value.passwordHash && await verifyPassword(body.data.password, now.value.passwordHash)) token = await openSession(now.value.memberId, now.value.passwordHash, deps);
+    }
     if (!token) return json({ code: 'INVALID_CREDENTIALS' }, 401);
     // The password is known to be right only here, so this is where an old hash becomes a stronger one. Signing in never depends on it.
     if (needsRehash(found.value.passwordHash)) try {
