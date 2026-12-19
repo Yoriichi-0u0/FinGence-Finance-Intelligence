@@ -46,6 +46,7 @@ describe('a document that never prints its currency', () => {
     });
     it.each([
         ['a code beside the table', (l: string[]) => [...l.slice(0, 5), 'All amounts in USD', ...l.slice(6)], 'USD'],
+        ['a code few statements here use', (l: string[]) => [...l.slice(0, 5), 'Account currency AED', ...l.slice(6)], 'AED'],
         ['a symbol on an amount', (l: string[]) => l.map(x => x.replace('"100.00"', '"RM 100.00"')), 'MYR'],
     ])('refuses a choice that contradicts %s', (_, change, printed) => {
         const wrong = judge(statement(change), 'IDR');
@@ -60,6 +61,12 @@ describe('a document that never prints its currency', () => {
         expect(judge(statement(column), 'USD').decision).toBe('AUTO_ACCEPTED');
         // What a payment was for may name another currency without saying anything about the account.
         expect(judge(statement(l => l.map(x => x.replace('CARD PURCHASE', 'USD CARD PURCHASE'))), 'IDR').decision).toBe('AUTO_ACCEPTED');
+    });
+    it('takes a dollar sign as some dollar, and words that only look like a code as words', () => {
+        const dollars = statement(l => l.map(x => x.replace('"100.00"', '"$100.00"')));
+        expect(failed(judge(dollars, 'IDR'))).toEqual(['scope: IDR was given, but the document mentions a dollar sign']);
+        expect(judge(dollars, 'SGD').decision).toBe('AUTO_ACCEPTED');
+        expect(judge(statement(l => [...l.slice(0, 5), 'ALL ENTRIES ARE FINAL. TRY OUR APP. TOP RATES', ...l.slice(6)]), 'IDR').decision).toBe('AUTO_ACCEPTED');
     });
     it('that prints one after all keeps it: what a person says never replaces what is printed', () => {
         const p = structuredClone(proposal); p.scope.currency = { line: 5, literal: 'USD' };
@@ -130,6 +137,10 @@ describe('several lines of text under each transaction', () => {
     it('belong to the transaction above them', () => {
         expect(csv([...head, ...at(['01/01/2025', 'Paynow', '10.00', '90.00'], 1), ...at(['', 'PAYNOW TO A'], 2), ...at(['', 'TO: Shop'], 3), ...at(['', 'OTHER'], 4), ...at(['02/01/2025', 'Fee', '5.00', '85.00'], 5), ...at(['', 'Monthly'], 6)]))
             .toEqual(['Date,Description,Out,Balance', '01/01/2025,Paynow PAYNOW TO A TO: Shop OTHER,10.00,90.00', '02/01/2025,Fee Monthly,5.00,85.00']);
+    });
+    it('do not draw in the notes under the last transaction', () => {
+        const last = csv([...head, ...at(['01/01/2025', 'Paynow', '10.00', '90.00'], 1), ...at(['', 'PAYNOW TO A'], 2), ...at(['', 'TO: Shop'], 3), ...at(['', 'OTHER'], 4), ...at(['02/01/2025', 'Fee', '5.00', '85.00'], 5), ...at(['', 'Monthly'], 6), ...at(['', 'This statement'], 7), ...at(['', 'needs no signature'], 8)]);
+        expect(last.slice(2)).toEqual(['02/01/2025,Fee Monthly,5.00,85.00', ',This statement,,', ',needs no signature,,']);
     });
     it('are not assumed because of a footnote under the last transaction', () => {
         expect(csv([...head, ...at(['01/01/2025', 'Transfer', '10.00', '90.00'], 1), ...at(['', 'to'], 2), ...at(['', 'Kedai'], 3), ...at(['02/01/2025', 'A', '5.00', '85.00'], 4), ...at(['', 'This is'], 5), ...at(['', 'a computer-generated'], 6), ...at(['', 'statement'], 7)]).slice(0, 3))

@@ -140,7 +140,7 @@ export function wordsToTable(input: Word[]): PositionedTable {
         const below = exact && lines.some((a, i) => i > firstDated && i < lastDated && !anchored(a) && a.row.some(Boolean) && Math.abs(lines[nearest(a.y)].y - a.y) > pitch * 1.6);
         for (const [i, a] of lines.entries()) {
             if (anchored(a) || !a.row.some(Boolean)) continue;
-            const own = below && i > firstDated, near = own ? anchors.findLast(j => j < i)! : nearest(a.y);
+            const own = below && i > firstDated && i < lastDated, near = own ? anchors.findLast(j => j < i)! : nearest(a.y);
             if (near < 0 || (!own && Math.abs(lines[near].y - a.y) > pitch * 1.6)) { parts.set(i, [a]); continue; }
             // Wrapped text keeps the left edge of the text it continues, which can lie under a neighbouring heading.
             const anchor = lines[near], moved: Aligned = { ...a, row: a.row.map(() => ''), alts: a.alts.map(() => []), boxes: a.boxes.map(() => null) };

@@ -66,9 +66,14 @@ function totalSide(label: string, ledger: boolean): 'IN' | 'OUT' | null {
 function lineText(table: Table, line: number) { return (table.rows[line] ?? []).join(' '); }
 const ISO_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 export const isCurrency = (code: string) => ISO_CURRENCIES.has(code);
-/** Markers that name a currency wherever they are printed. Codes that are also English words ("ALL", "TRY", "TOP") are left out. */
+/** Codes that are also words, names or short forms a statement may print in capitals, so they prove nothing. */
+const ALSO_WORDS = new Set(['ALL', 'AMD', 'BAM', 'BOB', 'COP', 'CUP', 'GEL', 'MAD', 'MOP', 'PEN', 'RON', 'SOS', 'TOP', 'TRY', 'XXX']);
+const CODES = [...ISO_CURRENCIES].filter(c => !ALSO_WORDS.has(c));
+/** A bare dollar sign names some dollar, not which one. */
+const BARE_DOLLAR = /(?<![\p{L}$])\$/u, DOLLARS = new Set(['USD', 'SGD', 'AUD', 'NZD', 'CAD', 'HKD', 'BND', 'TWD', 'MXN', 'FJD', 'JMD', 'BSD', 'BBD', 'BZD', 'BMD', 'KYD', 'XCD', 'GYD', 'LRD', 'NAD', 'SBD', 'SRD', 'TTD', 'ARS', 'CLP', 'COP', 'UYU', 'DOP', 'CUP']);
+/** Markers that name a currency wherever they are printed. */
 const CURRENCY_MARKS: [string, RegExp][] = [
-    ...['MYR', 'SGD', 'IDR', 'USD', 'EUR', 'GBP', 'INR', 'AUD', 'NZD', 'CAD', 'HKD', 'CNY', 'JPY', 'THB', 'BND', 'PHP', 'VND', 'KRW', 'TWD', 'CHF'].map((c): [string, RegExp] => [c, new RegExp(`(?<![\\p{L}\\p{N}])${c}(?![\\p{L}\\p{N}])`, 'u')]),
+    ...CODES.map((c): [string, RegExp] => [c, new RegExp(`(?<![\\p{L}\\p{N}])${c}(?![\\p{L}\\p{N}])`, 'u')]),
     ['MYR', /(?<![\p{L}\p{N}])RM(?!\p{L})/u], ['MYR', /\bringgit\b/i], ['IDR', /(?<![\p{L}\p{N}])Rp(?!\p{L})/u], ['SGD', /(?<!\p{L})S\$/u], ['USD', /(?<!\p{L})US\$/u], ['HKD', /(?<!\p{L})HK\$/u], ['EUR', /€/], ['GBP', /£/], ['INR', /₹/],
 ];
 /** A currency printed by its full name. A fixed list, so every computer reads it alike; "dollar" on its own names none. */
@@ -348,7 +353,8 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const given = strictCurrency === null ? options.statedCurrency : undefined, inBody = new Set(body.map(r => r.line));
     // Every cell of the document counts, a column nobody mapped included, except the words of a transaction: those may name another account's currency.
     const words = new Set([c.description, c.counterparty, c.reference]), figures = body.flatMap(({ row }) => row.filter((_, i) => !words.has(i)));
-    const mentioned = given ? currenciesIn([...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...figures].join(' \n ')).filter(code => code !== given) : [];
+    const printed = given ? [...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...figures].join(' \n ') : '';
+    const mentioned = given ? [...currenciesIn(printed).filter(code => code !== given), ...(BARE_DOLLAR.test(printed) && !DOLLARS.has(given) ? ['a dollar sign'] : [])] : [];
     const answered = given && isCurrency(given) && !mentioned.length ? given : null;
     if (answered) disclosures.push(`The document does not print its currency; ${answered} was given by the person who processed it.`);
     const currency = ocrCurrency?.code ?? answered ?? strictCurrency;
