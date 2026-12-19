@@ -20,6 +20,8 @@ const OPEN_FILES = new Set(SAMPLE_FILES.map(name => `/demo/${name}`));
 const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out']);
 
 function signInGate(request: NextRequest): NextResponse | null {
+    // Switched on but not set up (a missing or mistyped address or key): outside development that closes the app, never opens it.
+    if (!workspaceEnabled() && process.env.FINGENCE_WORKSPACE === '1' && (process.env.VERCEL || process.env.NODE_ENV === 'production')) return new NextResponse('FinGence is not set up correctly. Please tell its administrator.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
     if (!workspaceEnabled()) return null;
     const { pathname } = request.nextUrl;
     if (OPEN_PAGES.has(pathname) || OPEN_FILES.has(pathname) || OPEN_APIS.has(pathname) || request.cookies.has('fingence_session')) return null;

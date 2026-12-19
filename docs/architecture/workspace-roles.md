@@ -51,7 +51,7 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
   motion}`); a v1 row stays valid.
 - **Sessions:** HttpOnly, SameSite=Lax cookie, Secure in production, 12 hours. A role change, turning access off or
   ending a session takes effect on the next request.
-- **Attempts:** sign-in and join are limited to 10 a minute per client and 30 an hour per email.
+- **Attempts:** sign-in and join are limited to 10 a minute per client, 30 an hour per client for one email, and 300 an hour for that email from everywhere.
 - **Audit:** joining, sign-in and sign-out, invitations, role and access changes, ended sessions, pause/resume and the
   AI switch are recorded with who did them.
 
