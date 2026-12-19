@@ -43,6 +43,9 @@ describe.each([['one month', SAMPLES.march], ['a quarter', SAMPLES.quarter], ['a
     it('is the cash plan\'s figure in every place, and the average in none', () => {
         for (const [place, says] of Object.entries(places(c))) { expect(says, place).toContain(plan); expect(says, place).not.toContain(average); }
     });
+    it('is called what it is in the report\'s own summary: a plan, never the baseline', () => {
+        expect(places(c)['the AI report']).toMatch(/cash plan for next month is a net/); expect(places(c)['the AI report']).not.toMatch(/next-month baseline/);
+    });
     it('is the average, by name, in every place when there is no plan', () => {
         const without = withOutputs(c, { cashPlan: { version: 'fingence-cash-forecast-v2', status: 'UNAVAILABLE', reason: 'The books name no categories.' } });
         expect(nextMonth(without.outputs)).toMatchObject({ from: 'AVERAGE', range: null });
