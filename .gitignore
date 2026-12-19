@@ -49,6 +49,9 @@ output/playwright/
 next-env.d.ts
 .codegraph/
 
+# copied from the installed packages at start and build (scripts/ocr-assets.mjs)
+/public/ocr/
+
 # Private machine-local workspace, evidence, datasets and tooling
 /.local/
 .venv-ml

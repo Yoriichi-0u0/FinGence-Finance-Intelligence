@@ -1,5 +1,13 @@
 # FinGence — current technical entrypoint
 
+## Security follow-ups — 19 December 2026
+
+Issue #111. The written review is [docs/security/review-2026-12-19.md](../security/review-2026-12-19.md).
+
+- **`workspace-v11-hardening.sql`** (functions only): an Admin's invitations end with their access, a higher invitation cannot be replaced from below, a server job is read by its sender or an Admin (`viewer` in `getJob`), and `fingence_workspace_rehash_password`. Apply it before the code: the job route and sign-in call the new functions.
+- **Passwords:** scrypt N=2^16, p=2, with the cost in the stored text. `needsRehash` marks the older ones, and `signIn` replaces them. `verifyPassword` always works out both costs, so timing says nothing about an account.
+- **Browser OCR files** are copied to `public/ocr` by `scripts/ocr-assets.mjs` whenever Next starts or builds (`next.config.ts`), and are not in Git. `connect-src` names no outside host any more, except saved documents on the hosted app.
+
 ## Claude writes the report's commentary — 19 December 2026
 
 Step 8 of the agent plan, first part. **Off unless `FINGENCE_CLAUDE_TASKS` names `report`, which no deployment does yet.** Until then the AI report is written by Groq, section by section, as before.

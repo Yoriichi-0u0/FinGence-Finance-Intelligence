@@ -1,6 +1,6 @@
 /**
  * OCR of scanned pages and images into positioned words (tesseract.js, English model). In the browser the image
- * never leaves the page: the engine and its language data are downloaded, the recognition runs locally.
+ * never leaves the page: the engine and its language data come from FinGence itself (/ocr), and the recognition runs locally.
  */
 import type { Word } from './positioned';
 
@@ -17,7 +17,7 @@ async function engine() {
         const { createWorker } = await import('tesseract.js');
         // Statement text is mostly codes and figures: the word dictionaries would pull "29TPR9…" towards letters.
         const config = { load_system_dawg: '0', load_freq_dawg: '0' };
-        if (typeof window !== 'undefined') return createWorker('eng', 1, {}, config);
+        if (typeof window !== 'undefined') return createWorker('eng', 1, { workerPath: '/ocr/worker.min.js', corePath: '/ocr', langPath: '/ocr' }, config);
         // Node (tests, server processing jobs): the language model comes from the installed @tesseract.js-data/eng package,
         // not the network. Resolved at run time from the project, so a bundler cannot rewrite the path.
         const { dirname, join } = await import('node:path'), { createRequire } = await import('node:module');

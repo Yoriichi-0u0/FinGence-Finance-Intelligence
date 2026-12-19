@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { config, proxy } from '../../proxy';
 import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '../../lib/security/csp';
 
-/** A strict Content Security Policy: only scripts stamped with this request's nonce run, plus what browser OCR needs. */
+/** A strict Content Security Policy: only scripts stamped with this request's nonce run, and what they load. */
 const directives = (policy: string) => Object.fromEntries(policy.split(';').map(d => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
 const at = (path: string, cookie?: string) => proxy(new NextRequest(`http://localhost:3000${path}`, cookie ? { headers: { cookie } } : {}));
 const nonceOf = (policy: string | null) => policy?.match(/'nonce-([^']+)'/)?.[1];
@@ -25,14 +25,14 @@ describe('the policy', () => {
     it('allows eval only in development, where React uses it for server error stacks', () => {
         expect(directives(contentSecurityPolicy('abc123', true))['script-src']).toContain("'unsafe-eval'");
     });
-    it('allows only our own origin, plus blob workers, images and the OCR files from jsDelivr', () => {
+    it('allows only our own origin, plus blob workers and images: no other host', () => {
         expect(directives(contentSecurityPolicy('abc123', false))).toEqual({
             'default-src': ["'self'"],
             'script-src': ["'self'", "'nonce-abc123'", "'strict-dynamic'", "'wasm-unsafe-eval'"],
             'style-src': ["'self'", "'unsafe-inline'"],
             'img-src': ["'self'", 'blob:', 'data:'],
             'font-src': ["'self'"],
-            'connect-src': ["'self'", 'https://cdn.jsdelivr.net'],
+            'connect-src': ["'self'"],
             'worker-src': ["'self'", 'blob:'],
             'object-src': ["'none'"],
             'base-uri': ["'self'"],
@@ -44,6 +44,17 @@ describe('the policy', () => {
         const seen = new Set(Array.from({ length: 200 }, makeNonce));
         expect(seen.size).toBe(200);
         for (const nonce of seen) expect(atob(nonce)).toHaveLength(16);
+    });
+});
+
+describe('browser OCR', () => {
+    it('finds every file it loads on our own origin, copied from the installed packages', async () => {
+        const { ocrAssets } = await import('../../scripts/ocr-assets.mjs'), { mkdtempSync, statSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+        const files = ocrAssets(mkdtempSync(join(tmpdir(), 'fingence-ocr-')));
+        expect(files.map(f => f.to.split('/').at(-1))).toEqual(['worker.min.js', 'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-relaxedsimd-lstm.wasm.js', 'eng.traineddata.gz']);
+        for (const f of files) expect(statSync(f.to).size).toBe(statSync(f.from).size);
+        // Without these three paths the reader would fall back to a public host.
+        expect(readFileSync('lib/interpretation/ocr.ts', 'utf8')).toMatch(/workerPath: '\/ocr\/worker\.min\.js', corePath: '\/ocr', langPath: '\/ocr'/);
     });
 });
 

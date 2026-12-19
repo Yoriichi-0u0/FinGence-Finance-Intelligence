@@ -125,7 +125,8 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
     }
 }
 
-export const getJob = (jobId: string, detail: boolean, deps: Deps = {}) => call<JobView | null>('fingence_processing_get_job', { org: deps.organization ?? PROCESSING_ORGANIZATION, job: jobId, detail }, deps);
+/** `viewer`: the member asking. They see a job they sent, or any in their organization as an Admin and above. Without one, the server itself is reading. */
+export const getJob = (jobId: string, detail: boolean, deps: Deps & { viewer?: string } = {}) => call<JobView | null>('fingence_processing_get_job', { org: deps.organization ?? PROCESSING_ORGANIZATION, job: jobId, detail, ...(deps.viewer ? { viewer: deps.viewer } : {}) }, deps);
 export type Overview = {
     processing: ProcessingState; counts: { jobs: number; running: number; failed: number };
     jobs: (Pick<JobView, 'id' | 'createdAt' | 'startedAt' | 'finishedAt' | 'status' | 'processingId' | 'outcome' | 'scope' | 'summary' | 'flaggedCount' | 'ingestionRunId' | 'error'> & { documents: number; stage: string | null })[];

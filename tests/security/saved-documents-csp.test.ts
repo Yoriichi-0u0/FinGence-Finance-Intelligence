@@ -46,8 +46,8 @@ describe('the policy and the documents of a saved run', () => {
     });
     it('adds nothing when documents do not come from there', () => {
         vi.stubEnv('FINGENCE_WORKSPACE', '');
-        expect(connect('/history')).toEqual(["'self'", 'https://cdn.jsdelivr.net']);
+        expect(connect('/history')).toEqual(["'self'"]);
         vi.stubEnv('FINGENCE_WORKSPACE', '1'); vi.stubEnv('NODE_ENV', 'development'); vi.stubEnv('VERCEL', ''); vi.stubEnv('FINGENCE_WORKSPACE_LOCAL_URL', 'http://127.0.0.1:54331');
-        expect(connect('/history')).toEqual(["'self'", 'https://cdn.jsdelivr.net']);
+        expect(connect('/history')).toEqual(["'self'"]);
     });
 });

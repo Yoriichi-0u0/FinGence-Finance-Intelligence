@@ -37,6 +37,7 @@ Order for a new database:
 | 10 | `workspace-v8-uat.sql` | Testing checklist answers |
 | 11 | `workspace-v9-assistant.sql` | Assistant name |
 | 12 | `workspace-v10-assistant-controls.sql` | Assistant tone, quiet mode and motion |
+| 13 | `workspace-v11-hardening.sql` | Tighter invitations, job reading and password hashes |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 

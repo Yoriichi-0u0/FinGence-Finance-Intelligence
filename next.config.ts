@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { ocrAssets } from "./scripts/ocr-assets.mjs";
+
+// The files browser OCR loads are served from /ocr, not from another host (scripts/ocr-assets.mjs).
+ocrAssets();
 
 // Plain browser protections on every response. Vercel already sends HSTS; the Content Security Policy needs a fresh
 // nonce per request, so the proxy sets it. The clipboard stays allowed: Admins copy join links.

@@ -5,7 +5,7 @@ import { layoutSchema } from '../../dashboard/layout';
 import { answersSchema } from '../../uat/tasks';
 import { assistantSettingsSchema } from '../../fin/contracts';
 import { boundedJson, noStoreJson as json, sameOrigin } from '../ai/request';
-import { hashPassword, passwordAcceptable, verifyPassword } from './password';
+import { hashPassword, needsRehash, passwordAcceptable, verifyPassword } from './password';
 import { attemptAllowed, caller, clearedCookie, requireRole, runRefusal, SESSION_HOURS, sessionCookie } from './session';
 import { newSecret, ROLES, rpc, secretHash, workspaceStore, type Principal, type Store } from './store';
 
@@ -49,6 +49,8 @@ export async function signIn(request: Request, deps: Deps) {
     if (!valid || !found.value?.active) return json({ code: 'INVALID_CREDENTIALS' }, 401);
     const token = await openSession(found.value.memberId, found.value.passwordHash, deps);
     if (!token) return json({ code: 'INVALID_CREDENTIALS' }, 401);
+    // The password is known to be right only here, so this is where an old hash becomes a stronger one. Signing in never depends on it.
+    if (needsRehash(found.value.passwordHash)) await rpc('fingence_workspace_rehash_password', { p_member: found.value.memberId, p_current_hash: found.value.passwordHash, p_new_hash: await hashPassword(body.data.password) }, deps.store, deps.transport);
     const who = await caller(new Headers({ cookie: `fingence_session=${token}` }), deps.store, deps.transport);
     return signedIn(token, who.kind === 'SIGNED_IN' ? view(who.principal) : { signedIn: true });
 }
