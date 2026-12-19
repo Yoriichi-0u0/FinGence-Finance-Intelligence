@@ -10,12 +10,15 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Fixed
+- **A document that was set aside says why in plain words beside the document too,** not only in the list above it (#216).
+
 ## [2.1.0] - 2026-12-19
 
 Everything from 14 November to 19 December 2026.
 
 ### Added
-- **More statements from other banks are read:** when a statement never says which currency it is in, Documents now asks you, then checks it again. FinGence also finds a table whose headings stand apart from it, and joins descriptions that run over several lines. Every document set aside now says why in plain words and what to do next. In our test with statements made by others, 10 of 11 valid ones are accepted (0 before), still with none accepted wrongly (#214).
+- **More statements from other banks are read:** when a statement never says which currency it is in, Documents now asks you, then checks it again. FinGence also finds a table whose headings stand apart from it, and joins descriptions that run over several lines. Every document set aside now says why in plain words and what to do next. In our test with statements made by others, 10 of 11 valid ones are accepted (0 before), 9 of them after a person names the currency, and none is accepted wrongly. FinGence was improved on these same statements, so new ones are the real test (#214).
 - **Backups and alerts:** a Superadmin can download everything the workspace holds from Operations, and a script proves that the file restores. The live site is checked every two hours, and the team gets an email when it is down, a request failed on the server or storage is nearly full. The release guide says what happens when AI runs out (#213).
 - **Claude can write the AI report (on since 19 December):** it first studies the period's checked records, then writes all five sections together, so they explain what moved and do not repeat each other. FinGence still fills in every figure, and a section that fails a check shows FinGence's own summary. Groq takes over when Claude cannot be reached (#208).
 - **Fin looks into each run by itself (on since 19 December):** after a run is processed, Claude decides what to check, follows up on what stands out, such as a payee's earlier payments or a possible match in the books, and Today shows the one to three things that matter. It can only read. FinGence fills in every figure, and what still needs a person always comes first (#207).

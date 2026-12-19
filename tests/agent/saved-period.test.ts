@@ -74,12 +74,12 @@ async function saveInBrowser(documents: DocumentInput[], email = 'finance@exampl
     return saved.id;
 }
 /** The same documents as a server job, which saves the run itself. */
-async function saveInJob(documents: DocumentInput[], email: string) {
+async function saveInJob(documents: DocumentInput[], email: string, interpreter: LayoutInterpreter = recorded) {
     const jobs = { store: { url: store.url, key: store.key, local: false }, transport, organization, member: await memberId(email) };
     const created = await createJob(documents, null, jobs);
     if (!('jobId' in created)) throw Error(created.error);
     const saves: Promise<unknown>[] = [];
-    const status = await runJob(created.jobId, documents, '127.0.0.1', { ...jobs, interpreter: recorded, saveRun: (o, m, p, d) => { const s = saveRun(o, m, p, d, deps()); saves.push(s); return s; } });
+    const status = await runJob(created.jobId, documents, '127.0.0.1', { ...jobs, interpreter, saveRun: (o, m, p, d) => { const s = saveRun(o, m, p, d, deps()); saves.push(s); return s; } });
     expect(status).toBe('COMPLETED');
     return (await saves[0] as { id: string }).id;
 }
@@ -99,6 +99,16 @@ async function expectSame(id: string, cookie: string, atLeast: number) {
     expect(mine).toEqual(theirs);
     return server;
 }
+/** A bank statement that prints no currency, and the books of the same account. */
+const UNSTATED = (): DocumentInput[] => [
+    ['statement.csv', 'BANK Z\nACCOUNT STATEMENT\nAccount number 8633688652\nPeriod 01/2026\n\nDATE,DESCRIPTION,REFERENCE,AMOUNT,DC,BALANCE\n01/01/2026,CARD PURCHASE,R1,100.00,DB,900.00\n14/01/2026,SALARY CREDIT,R2,1500.00,CR,2400.00\n15/01/2026,ATM WITHDRAWAL,R3,400.00,DB,2000.00\n'],
+    ['ledger.csv', 'LedgerEntryID,BusinessID,PostingDate,CashAccount,Currency,LedgerReference,LedgerMemo,Counterparty,CashAccountDebitMYR,CashAccountCreditMYR,SignedCashMovementMYR,CategoryLabel\n'
+        + [['01', 'R1', '0.00', '100.00', '-100.00'], ['14', 'R2', '1500.00', '0.00', '1500.00'], ['15', 'R3', '0.00', '400.00', '-400.00']].map(([d, ref, dr, cr, s], n) => `G${n + 1},8633688652,2026-01-${d},1000-BANK,IDR,${ref},Entry ${n + 1},Party,${dr},${cr},${s},`).join('\n') + '\n'],
+].map(([name, text]) => ({ name, bytes: new TextEncoder().encode(text), provenance: 'USER_SUPPLIED' }));
+const unstatedLayout: LayoutInterpreter = { async propose() { return { receipt: { provider: 'GROQ', model: 'recorded-test', requestId: null, latencyMs: 0, inputTokens: null, outputTokens: null, estimatedUsd: null, mode: 'LIVE' }, proposal: {
+    layout: { role: 'BANK_STATEMENT', headerLine: 5, dateFormat: 'DD/MM/YYYY', numberFormat: 'PLAIN', scope: { businessId: null, businessName: null, currency: null, statementPeriod: { line: 3, literal: '01/2026' } },
+        columns: { recordId: null, date: 0, reference: 2, description: 1, counterparty: null, balance: 5, currency: null, businessId: null, businessName: null }, money: { representation: 'AMOUNT_AND_DIRECTION', amount: 3, direction: 4, inflowTokens: ['CR'], outflowTokens: ['DB'] } }, rationale: '', unresolved: [] } }; } };
+
 const refusal = async (id: string, cookie = finance) => { const r = await savedPeriod(as(cookie), id, deps()); return r.ok ? 'OK' : `${r.status} ${r.code}`; };
 
 describe('a saved period rebuilt on the server', () => {
@@ -214,5 +224,19 @@ describe('who may have a period rebuilt', () => {
         const other = (await db.query<{ id: string }>(`insert into fingence_workspace.organizations (name) values ('Other') returning id::text`)).rows[0].id;
         await db.query('update fingence_workspace.saved_runs set organization_id = $1 where id = $2', [other, id]);
         for (const who of [finance, admin]) expect(await refusal(id, who)).toBe('404 NOT_FOUND');
+    });
+
+    it('keeps the currency a person gave through a server job, the saved run, the browser and the assistant (#106)', async () => {
+        const given = UNSTATED().map((d, i) => i ? d : { ...d, currency: 'IDR' }), id = await saveInJob(given, 'finance@example.invalid', unstatedLayout);
+        // The browser's own re-check of the job: the same files without the answer, and what the job handed back.
+        const run = await (await history.openSaved(new Request(`${ORIGIN}/x`, { headers: { cookie: finance } }), id, deps())).json() as { processingId: string; bundle: RestoreBundle };
+        const checked = await replayRun(UNSTATED(), run.bundle);
+        expect([checked.status, checked.scope?.currency, checked.processingId]).toEqual(['COMPLETED', 'IDR', run.processingId]);
+        expect(run.bundle.job!.processingId).toBe(checked.processingId);
+        // Three rows are too few for every tool in the battery, so the rebuilt periods themselves are compared.
+        const server = await savedPeriod(as(finance), id, deps());
+        if (!server.ok) throw Error(server.code);
+        expect(server.index.context).toEqual(checked);
+        expect(server.index.context.scope).toMatchObject({ currency: 'IDR', businessId: '8633688652' });
     });
 });

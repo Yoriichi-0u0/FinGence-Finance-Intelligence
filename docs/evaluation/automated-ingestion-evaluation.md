@@ -290,7 +290,7 @@ What changed, and why no check on a figure is weaker:
 - **The one account number printed above the table stands in for a business ID** when the document states none.
 - **Column headings above a gap still head the table,** and several lines of text under a transaction are joined to it.
 - **A currency printed by name** ("SINGAPORE DOLLAR") is read from a fixed list.
-- **The four flattened versions are now read by OCR and refused for the right reason:** the running balance breaks at the edited line. In November they were refused only because they could not be read.
+- **The four flattened versions are now read by OCR and refused for the right reason:** the running balance does not add up. In November they were refused only because they could not be read. Whether the break is at the edited line was not checked.
 
 **Still refused:** the French-Canadian statement. It writes dates inside the description ("02 janv. 25") and puts spaces inside its amounts, and FinGence supports neither. The Dutch and Hong Kong statements, which may be refused, print dates without a year.
 
