@@ -346,7 +346,9 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     if (ocrCurrency) disclosures.push(`Currency "${ocrCurrency.read}" on line ${ocrCurrency.line + 1} was read by OCR with a letter in the wrong case; taken as ${ocrCurrency.code}.`);
     // A currency the document does not print can only come from a person, and only when nothing printed contradicts it.
     const given = strictCurrency === null ? options.statedCurrency : undefined, inBody = new Set(body.map(r => r.line));
-    const mentioned = given ? currenciesIn([...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...moneyLiterals].join(' \n ')).filter(code => code !== given) : [];
+    // Every cell of the document counts, a column nobody mapped included, except the words of a transaction: those may name another account's currency.
+    const words = new Set([c.description, c.counterparty, c.reference]), figures = body.flatMap(({ row }) => row.filter((_, i) => !words.has(i)));
+    const mentioned = given ? currenciesIn([...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...figures].join(' \n ')).filter(code => code !== given) : [];
     const answered = given && isCurrency(given) && !mentioned.length ? given : null;
     if (answered) disclosures.push(`The document does not print its currency; ${answered} was given by the person who processed it.`);
     const currency = ocrCurrency?.code ?? answered ?? strictCurrency;

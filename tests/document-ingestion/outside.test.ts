@@ -53,6 +53,14 @@ describe('a document that never prints its currency', () => {
         expect(failed(wrong)).toEqual([`scope: IDR was given, but the document mentions ${printed}`]);
         expect(judge(statement(change), printed).decision).toBe('AUTO_ACCEPTED');
     });
+    it('refuses a choice that contradicts a currency column the model did not mention', () => {
+        const column = (l: string[]) => l.map((x, i) => i === 6 ? `${x},CCY` : i > 6 ? `${x},USD` : x);
+        const wrong = judge(statement(column), 'IDR');
+        expect(failed(wrong)).toEqual(['scope: IDR was given, but the document mentions USD']);
+        expect(judge(statement(column), 'USD').decision).toBe('AUTO_ACCEPTED');
+        // What a payment was for may name another currency without saying anything about the account.
+        expect(judge(statement(l => l.map(x => x.replace('CARD PURCHASE', 'USD CARD PURCHASE'))), 'IDR').decision).toBe('AUTO_ACCEPTED');
+    });
     it('that prints one after all keeps it: what a person says never replaces what is printed', () => {
         const p = structuredClone(proposal); p.scope.currency = { line: 5, literal: 'USD' };
         const v = judge(statement(l => [...l.slice(0, 5), 'Currency USD', ...l.slice(6)]), 'IDR', p);
