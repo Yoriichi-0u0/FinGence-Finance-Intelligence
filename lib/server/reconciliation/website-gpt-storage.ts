@@ -4,7 +4,7 @@ import {Pool} from 'pg';
 import {transactionDatabase,serverPoolConfig,type TransactionDatabase} from '../db/postgres';
 import {WebsiteGPTError,gptDiagnosticReason,reportWebsiteGPT,websiteGPTConnectReason,websiteGPTSqlError} from './website-gpt-diagnostics';
 import type {Owner,WebsiteGPTStore} from './website-job-gpt';
-import {gptSuggestionOutcome,type GPTEvidenceView} from '../../gpt-evidence-view';
+import {gptSuggestionOutcome,onlyReferenceDiffers,type GPTEvidenceView} from '../../gpt-evidence-view';
 
 export const WEBSITE_GPT_STORAGE_CONTRACT='website-gpt/1';
 const project='zmtdozblpvtjniehwjrw',login='fingence_ai06_website_login';
@@ -96,7 +96,7 @@ export class PostgresWebsiteGPTStore implements WebsiteGPTStore{
  }
  async reviewOperation(owner:Owner,action:'READ'|'APPROVE'|'REJECT',payload:unknown=null){
   const evidence=await this.read(owner);
-  const eligible=(ordinal:unknown)=>evidence?.runs[0].items.filter(i=>i.ordinal===ordinal&&i.verification.proposalPolicy==='website-unexplained/1'&&gptSuggestionOutcome(i)==='VERIFIED').length===1;
+  const eligible=(ordinal:unknown)=>evidence?.runs[0].items.filter(i=>i.ordinal===ordinal&&(i.verification.proposalPolicy==='website-unexplained/1'&&gptSuggestionOutcome(i)==='VERIFIED'||onlyReferenceDiffers(i))).length===1;
   const rejectable=(ordinal:unknown)=>evidence?.runs[0].items.filter(i=>i.ordinal===ordinal&&i.type==='SUGGESTION').length===1;
   if(action!=='READ'&&!(action==='APPROVE'?eligible:rejectable)((payload as {ordinal?:unknown}|null)?.ordinal))throw new WebsiteGPTError('GPT_JOB_DENIED');
   const result=await this.call(owner,action,payload,'review');

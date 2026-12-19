@@ -106,7 +106,7 @@ it('shows only compact Reject for an authorized NEEDS_REVIEW row and renders the
 const approvedNotices=[
  'AI matching may take around 90 seconds. Please wait while your transactions are checked.',
  'VERIFIED: The suggestion passed all required verification checks. You can click Approve to accept the suggested match.',
- 'NEEDS REVIEW: The suggestion did not pass all verification checks. Approve is unavailable because there is not enough evidence to confirm the match. You can only click Reject if you do not accept the suggestion.',
+ 'NEEDS REVIEW: The suggestion did not pass all verification checks. If only the reference differs, you can click Approve or Reject. Otherwise there is not enough evidence to confirm the match, and you can only click Reject.',
  'NO SUGGESTION: The AI could not identify a suitable match. No action is required.',
  'IMPORTANT: Approving or rejecting a suggestion permanently saves your decision. It does not delete transactions or automatically change financial totals.',
 ];

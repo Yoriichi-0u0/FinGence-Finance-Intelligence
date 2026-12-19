@@ -46,19 +46,21 @@ export function useGPTReview(jobId?:string,readinessKey=''){
    if(controller!==active.current||controller?.signal.aborted)return;
    if(!parsed?.success){setNotice({key:scope,text:'Review not confirmed. Reload saved results before retrying.'});return;}
    setSaved({jobId,key:scope,value:{...review,items:review.items.map(i=>i.ordinal===ordinal?{...i,decision:parsed.data.decision,canApprove:false,canReject:false}:i)}});
-   setNotice({key:scope,text:'Proposal review saved. Financial totals are unchanged; the match remains unresolved.'});
+   setNotice({key:scope,text:'Your decision is saved. Financial totals are unchanged.'});
   }catch{if(controller===active.current&&!controller?.signal.aborted)setNotice({key:scope,text:'Review not confirmed. Reload saved results before retrying.'});}
   finally{if(controller===active.current&&!controller?.signal.aborted){pending.current=false;setBusy(false);}}
  };
  return {review,busy,message,decide,loading};
 }
 export type GPTReviewControls=Omit<ReturnType<typeof useGPTReview>,'loading'>&{loading?:boolean};
+const LABEL={APPROVE:'Approve',REJECT:'Reject'} as const;
 export function GPTReviewActions({ordinal,controls,verified}:{ordinal:number;controls:GPTReviewControls;verified:boolean}){
  const loading=controls.loading===true,item=controls.review?.items.find(i=>i.ordinal===ordinal);if(!item&&!loading)return null;
  if(item&&item.decision!=='PENDING')return <span className="block text-xs">Proposal {item.decision==='APPROVE'?'approved':'rejected'} · No financial posting</span>;
- const decision=verified?'APPROVE':'REJECT';
- if(!loading&&(!item||(verified?!item.canApprove:!item.canReject)))return null;
+ // One that needs review can be approved only when the server says so: the reference is all that differs (#112).
+ const choices=(verified?['APPROVE'] as const:loading||!item?.canApprove?['REJECT'] as const:['APPROVE','REJECT'] as const).filter(choice=>loading||(choice==='APPROVE'?item?.canApprove:item?.canReject));
+ if(!choices.length)return null;
  return <div className="mt-2 flex flex-wrap gap-2">
-  <button type="button" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-50" aria-busy={loading||undefined} aria-label={loading?`${verified?'Approve':'Reject'} (checking review permissions)`:undefined} title={loading?'Checking review permissions...':undefined} disabled={controls.busy||loading} onClick={()=>void controls.decide(ordinal,decision)}>{verified?'Approve':'Reject'}</button>
+  {choices.map(choice=><button key={choice} type="button" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-50" aria-busy={loading||undefined} aria-label={loading?`${LABEL[choice]} (checking review permissions)`:undefined} title={loading?'Checking review permissions...':undefined} disabled={controls.busy||loading} onClick={()=>void controls.decide(ordinal,choice)}>{LABEL[choice]}</button>)}
  </div>;
 }

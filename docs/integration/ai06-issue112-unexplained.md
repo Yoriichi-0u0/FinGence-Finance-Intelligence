@@ -1,5 +1,7 @@
 # AI06 issue 112 — final unexplained items and human proposal review
 
+> **Changed on 19 December 2026:** a suggestion whose only difference is the reference can now be approved. See [CURRENT.md](../handoff/CURRENT.md) and `supabase/sql/ai06-approve-reference-difference.sql`. What follows is the record of November.
+
 ## Scope and status
 
 Based on main `bc12453f54f597b525a5c0dc2c01a80fbbce229a`. Only AI06 integration, tests and documentation change. No shared matcher, ingestion, authentication, accounting, gateway, DB04 migration, environment or pinned fixture changes. Historical evidence stays immutable. Refs #112; this is not a claim that the Production approval walkthrough is complete.
