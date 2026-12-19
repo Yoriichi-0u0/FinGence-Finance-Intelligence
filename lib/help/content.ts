@@ -41,6 +41,6 @@ export const AI_SHARING: { feature: string; sent: string; to: string }[] = [
     { feature: 'Reading an unfamiliar layout', to: 'Groq', sent: 'The file name, up to 25 lines of the document, and each heading with up to five examples from each column. A second try also says which check failed. A short document can be sent whole. A document in a layout FinGence knows sends nothing.' },
     { feature: 'Questions to your assistant', to: 'Groq, or Anthropic where Claude is on', sent: 'Your question and recent messages, the business, the names and months of the period, and the checked figures or records needed to answer. Claude can also look at your other saved periods.' },
     { feature: 'Your assistant\'s own review of a run, where it is on', to: 'Anthropic', sent: 'The same as for a question, without you asking one. It starts by itself after a run you process: the business, the names and months of the period, and the checked figures and records it looks up.' },
-    { feature: 'The AI report', to: 'Groq', sent: 'The business, the period, and the checked figures and names each section is about.' },
+    { feature: 'The AI report', to: 'Groq, or Anthropic where Claude writes it', sent: 'The business, the period, and the checked figures and names each section is about. Claude looks up for itself which checked figures and records it needs.' },
     { feature: 'Matching suggestions, where they are on', to: 'Groq', sent: 'The date, amount and reference of the bank and ledger records that may belong together.' },
 ];

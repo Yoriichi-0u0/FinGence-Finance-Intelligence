@@ -1,5 +1,15 @@
 # FinGence — current technical entrypoint
 
+## Claude writes the report's commentary — 19 December 2026
+
+Step 8 of the agent plan, first part. **Off unless `FINGENCE_CLAUDE_TASKS` names `report`, which no deployment does yet.** Until then the AI report is written by Groq, section by section, as before.
+
+- **Task:** `writeReport` in `lib/server/agent/report.ts`. One task for all five sections (`AI_REPORT_SECTIONS`), over the same tools, rules and checks as a question, at `/api/ai/agent/report`.
+- **Each section has its subject** (`SUBJECT`): the outlook must rest on the cash plan, the reconciliation on the reconciliation, and so on. No record IDs (`namesARecord`, shared with the review).
+- **What passed is kept.** A missing or failed section shows FinGence's own summary. The report's statements, notes and tables are code's, as before.
+- **Browser:** `lib/ai-report/agent-writer.ts` turns the reply into the shape the report already draws. Groq takes over only when Claude could not be asked: not saved, not reachable, or the run could not be rebuilt. A refusal, a limit or a failed check is not asked of another model.
+- **Not built yet from the plan:** the short commentary on the verified report (`report-commentary`) and the forecast note still do not use Claude.
+
 ## Fin reviews a run by itself — 19 December 2026
 
 Step 7 of the agent plan, first part. After a run is processed, Claude decides what to look into, follows up with the read-only tools, and Today shows one to three findings. **Off unless `FINGENCE_CLAUDE_TASKS` names `review`, which no deployment does yet.**

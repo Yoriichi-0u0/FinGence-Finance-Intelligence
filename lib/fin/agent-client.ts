@@ -73,6 +73,21 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
     return { go: reply.next === 'GROQ' ? 'OTHER_AI' : 'RULES', note: ENDED[reply.reason], code: reply.code };
 }
 
+/** Whether Claude does this kind of work here. */
+export async function taskAvailable(task: 'review' | 'report'): Promise<boolean> {
+    try { const r = await fetch(`/api/ai/agent/${task}`, { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
+    catch { return false; }
+}
+/** One task over a saved run: its reply, or a code for why there is none. `onTools` is given every lookup so far. */
+export async function runTask<R>(task: 'review' | 'report', body: object, onTools: (tools: string[]) => void): Promise<{ reply: R } | { code: string }> {
+    try {
+        const response = await fetch(`/api/ai/agent/${task}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!response.ok || !response.body) return { code: (await response.json().catch(() => ({})) as { code?: string }).code ?? `HTTP_${response.status}` };
+        const tools: string[] = [], reply = await readReply<R>(response.body, more => { tools.push(...more); onTools([...tools]); });
+        return reply ? { reply } : { code: 'STREAM_BROKEN' };
+    } catch { return { code: 'UNAVAILABLE' }; }
+}
+
 /** The reply at the end of a stream of steps, or null when it broke before one came. */
 export async function readReply<R = AgentReply>(body: ReadableStream<Uint8Array>, onStep: (tools: string[]) => void): Promise<R | null> {
     const reader = body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>).getReader();

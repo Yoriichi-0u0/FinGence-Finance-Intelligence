@@ -6,8 +6,11 @@ import { LineChart } from '@/components/charts';
 import { PageHeader } from '@/components/ui';
 import { useDemoProcessing } from '@/components/demo/context';
 import { Table, button, money, outflow, periodLabel, primaryButton, resultsEyebrow, usesOwnDocuments } from '@/components/demo/shared';
-import { useTechnicalDetail } from '@/components/workspace/context';
+import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, AI_REPORT_VERSION, precedingMonths, waitableLimit, writeReportSection, type AiReportSectionId } from '@/lib/ai-report/sections';
+import { writeWithClaude } from '@/lib/ai-report/agent-writer';
+import { taskAvailable } from '@/lib/fin/agent-client';
+import { stepWords } from '@/lib/fin/agent-wire';
 import { processingConfidence } from '@/lib/confidence';
 import { CONFIDENCE_DEFINITION } from '@/components/demo/confidence';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
@@ -23,19 +26,21 @@ import { cashTotals, type BankTotals } from '@/lib/poc-insights/model';
 
 type Ready = ProcessingContext & { scope: NonNullable<ProcessingContext['scope']>; outputs: ProcessingContext['outputs'] & { reconciliation: NonNullable<ProcessingContext['outputs']['reconciliation']>; totals: NonNullable<ProcessingContext['outputs']['totals']>; forecast: NonNullable<ProcessingContext['outputs']['forecast']>; report: NonNullable<ProcessingContext['outputs']['report']> } };
 type Runs = Partial<Record<AiReportSectionId, GroundedRun>>;
+const UNREACHED: GroundedRun = { question: '', status: 'UNAVAILABLE', refusal: null, queries: [], planChecks: [], facts: [], verdict: null, receipts: [], error: 'UNAVAILABLE' };
 type Writing = { section: AiReportSectionId | null; done: number; waiting: boolean };
 /** A section stopped by a per-minute limit (Groq's, or FinGence's six calls a minute per person) waits and is tried again, for up to about a minute and a half. */
 const RATE_WAIT_MS = 25_000, RATE_TRIES = 4;
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-function loadRuns(processingId: string): Runs {
+/** The written sections this tab keeps, and the model that wrote them when one model wrote them all. */
+function loadRuns(processingId: string): { runs: Runs; by: string | null } {
     try {
-        const stored = JSON.parse(sessionStorage.getItem(AI_REPORT_STORE) ?? 'null') as { version?: string; processingId?: string; runs?: Runs } | null;
-        return stored?.version === AI_REPORT_VERSION && stored.processingId === processingId && stored.runs ? stored.runs : {};
-    } catch { return {}; }
+        const stored = JSON.parse(sessionStorage.getItem(AI_REPORT_STORE) ?? 'null') as { version?: string; processingId?: string; runs?: Runs; by?: string | null } | null;
+        return stored?.version === AI_REPORT_VERSION && stored.processingId === processingId && stored.runs ? { runs: stored.runs, by: stored.by ?? null } : { runs: {}, by: null };
+    } catch { return { runs: {}, by: null }; }
 }
-function saveRuns(processingId: string, runs: Runs) {
-    try { sessionStorage.setItem(AI_REPORT_STORE, JSON.stringify({ version: AI_REPORT_VERSION, processingId, runs })); } catch { /* storage unavailable: the paragraphs last for this page only */ }
+function saveRuns(processingId: string, runs: Runs, by: string | null) {
+    try { sessionStorage.setItem(AI_REPORT_STORE, JSON.stringify({ version: AI_REPORT_VERSION, processingId, runs, by })); } catch { /* storage unavailable: the paragraphs last for this page only */ }
 }
 
 const abs = (v: bigint) => v < 0n ? -v : v;
@@ -93,7 +98,7 @@ const share = (part: bigint, whole: string) => { const w = abs(toCents(whole)); 
 /** The accepted AI paragraph: words by the model, every figure rendered by FinGence from a verified fact. */
 function Paragraph({ sentences }: { sentences: Segment[][] }) {
     return <p className="text-[15px] leading-7 text-[var(--ink)]">{sentences.map((segments, i) => <span key={i}>{segments.map((s, j) => 'text' in s ? <span key={j}>{s.text}</span>
-        : <mark key={j} title={`${s.label} · from ${s.sources.length} verified record${s.sources.length === 1 ? '' : 's'}`} className="rounded bg-[var(--teal-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)] print:bg-transparent print:px-0">{s.value}</mark>)} </span>)}</p>;
+        : <mark key={j} title={s.label ? `${s.label} · from ${s.sources.length} verified record${s.sources.length === 1 ? '' : 's'}` : undefined} className="rounded bg-[var(--teal-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)] print:bg-transparent print:px-0">{s.value}</mark>)} </span>)}</p>;
 }
 
 function SectionStatus({ run, writing }: { run?: GroundedRun; writing: boolean }) {
@@ -160,17 +165,21 @@ function CashFlowStatement({ doc, currency }: { doc: ReportDocument; currency: s
 
 /** `active`: whether this report is the one on screen. Its tab stays mounted while hidden, so writing carries on. */
 export function AiReport({ c, navigation, active = true }: { c: Ready; navigation?: ReactNode; active?: boolean }) {
-    const technical = useTechnicalDetail(), { ai: processingAi, processedAt } = useDemoProcessing();
+    const technical = useTechnicalDetail(), workspace = useWorkspace(), { ai: processingAi, processedAt, savedRun } = useDemoProcessing();
     const gateway = processingAi?.available ?? false;
     const [status, setStatus] = useState<QaGatewayStatus>({ available: false });
     const [runs, setRuns] = useState<Runs>({});
     const [writing, setWriting] = useState<Writing | null>(null);
+    // Claude writes all five sections in one task, where it is switched on; the other writer does them one by one.
+    const [claude, setClaude] = useState(false), [studying, setStudying] = useState<string[] | null>(null), [by, setBy] = useState<string | null>(null);
+    const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused, busy = !!writing || !!studying;
+    useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed]);
     // Clearing or replacing the results unmounts this page: a report still being written must not save itself back.
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     const index = useMemo(() => groundingIndex(c), [c]), confidence = useMemo(() => processingConfidence(c), [c]);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only state after hydration
-    useEffect(() => { setRuns(loadRuns(c.processingId)); }, [c.processingId]);
+    useEffect(() => { const kept = loadRuns(c.processingId); setRuns(kept.runs); setBy(kept.by); }, [c.processingId]);
     useEffect(() => { let live = true; if (gateway) void qaGatewayStatus('ai-report').then(s => { if (live) setStatus(s); }); return () => { live = false; }; }, [gateway]);
 
     const s = c.scope, o = c.outputs, rep = o.report, r = o.reconciliation, cur = s.currency;
@@ -200,9 +209,21 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
     };
 
     async function write() {
-        if (!index || writing) return;
+        if (!index || busy) return;
         const next: Runs = {};
-        setRuns({}); saveRuns(c.processingId, {});
+        setRuns({}); setBy(null); saveRuns(c.processingId, {}, null);
+        if (claude && allowed) {
+            setStudying([]);
+            const report = await writeWithClaude(c.processingId, savedRun, tools => { if (mounted.current) setStudying(tools); }).catch(() => null);
+            if (!mounted.current) return;
+            setStudying(null);
+            if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
+            // The other writer's own check may still be on its way: ask again before doing without it.
+            const other = status.available ? status : gateway ? await qaGatewayStatus('ai-report') : status;
+            if (!mounted.current) return;
+            setStatus(other);
+            if (!other.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+        }
         let done = 0;
         // One section at a time: each is one bounded call, admitted against the shared budget.
         for (const section of AI_REPORT_SECTIONS) {
@@ -219,15 +240,15 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             }
             next[section.id] = run;
             done++;
-            setRuns({ ...next }); saveRuns(c.processingId, next);
+            setRuns({ ...next }); saveRuns(c.processingId, next, null);
         }
         setWriting(null);
     }
 
     const written = AI_REPORT_SECTIONS.filter(x => runs[x.id]?.status === 'ANSWERED').length, attempted = Object.keys(runs).length;
-    const canWrite = status.available && !!index;
+    const canWrite = (status.available || (claude && allowed)) && !!index;
 
-    const sectionProps = (id: AiReportSectionId, code: string) => ({ id, code, title: AI_REPORT_SECTIONS.find(x => x.id === id)!.title, run: runs[id], writing: writing?.section === id, fallback: fallback[id] });
+    const sectionProps = (id: AiReportSectionId, code: string) => ({ id, code, title: AI_REPORT_SECTIONS.find(x => x.id === id)!.title, run: runs[id], writing: !!studying || writing?.section === id, fallback: fallback[id] });
     const running = `${s.businessName} · ${title} ${periodEnded(s.months)}`.replace(/["\\]/g, '');
     const preparedOn = processedAt ? new Date(processedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
     const compareLabel = doc?.columns[1]?.label;
@@ -237,14 +258,15 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             on screen: page styles apply to the whole document, so a hidden AI report must not set the verified report's header. */}
         {active ? <style>{`@media print { @page { size: A4; margin: 16mm 14mm 18mm; @top-left { content: "${running}"; font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } } @page :first { @top-left { content: none; } @bottom-right { content: none; } } .report-doc { font-size: 10.5pt; } .report-break { break-before: page; } .report-note, .report-doc tr, .report-keep { break-inside: avoid; } .report-cover { min-height: 245mm; } }`}</style> : null}
         <div className="print:hidden"><PageHeader eyebrow={resultsEyebrow(s)} title="AI report" description="A report laid out like a Bursa-listed company’s quarterly or annual report: statements and notes computed by FinGence from your verified records, with commentary written by AI and every figure checked." actions={<div className="flex flex-wrap gap-2 print:hidden">
-            {canWrite ? <button type="button" className={primaryButton} disabled={!!writing} onClick={() => void write()}>{writing ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
+            {canWrite ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void write()}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{studying ? 'Claude is writing…' : writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
             <button type="button" className={canWrite ? button : primaryButton} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print or save PDF</button>
         </div>} /></div>
         {navigation}
 
         {!canWrite ? <p role="note" className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm text-[var(--muted-strong)] print:hidden">AI writing is not switched on here, so each section shows FinGence&apos;s own summary. The figures are the same either way.</p>
-            : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {status.available ? status.model : 'the model'} write the commentary in Part B. It sees only the verified facts for each note, never your full records, and any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>
-            : attempted && !writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{written} of {AI_REPORT_SECTIONS.length} sections written by AI{written < attempted ? '; the rest show FinGence’s own summary' : ''}.</p> : null}
+            : studying ? <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><LoaderCircle aria-hidden="true" className="mt-0.5 shrink-0 animate-spin" size={16} />{studying.length ? `${stepWords(studying.slice(-4))}…` : 'Claude is reading the verified records…'} It writes all {AI_REPORT_SECTIONS.length} sections together, which takes about a minute.</p>
+            : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {claude && allowed ? 'Claude' : status.available ? status.model : 'the model'} write the commentary in Part B. {claude && allowed ? 'It first looks up what it needs in this period’s checked records, and' : 'It sees only the verified facts for each note, never your full records, and'} any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>
+            : attempted && !writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{written} of {AI_REPORT_SECTIONS.length} sections written by {by ?? 'AI'}{written < attempted ? '; the rest show FinGence’s own summary' : ''}.</p> : null}
 
         <article aria-label={`${title} for ${s.businessName}, ${periodLabel(s.period)}`} className="report-doc panel-shadow rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none [&_.report-h2]:text-[14px] [&_.report-h2]:font-bold [&_.report-h2]:uppercase [&_.report-h2]:tracking-[0.06em] [&_.report-h3]:text-[13px] [&_.report-h3]:font-semibold [&_.report-h3]:uppercase [&_.report-h3]:tracking-[0.05em] [&_.report-h3]:text-[var(--brand-ink)]">
             {/* Cover */}
