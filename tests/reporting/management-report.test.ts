@@ -51,7 +51,7 @@ describe('deterministic management report download', () => {
             'Proposed Bank Reconciliation Statement - March 2026',
             'Schedule of All Screened Unusual Bank Records (9)',
             'Management Action and Review Schedule',
-            'Historical Baseline Cash Outlook and Backtest',
+            'Cash Outlook and How It Was Tested',
             'Source Documents, Processing Evidence and Assurance Limitations',
         ]));
         const anomalies = report.sections.find(section => section.title.startsWith('Schedule of All Screened'))!;
