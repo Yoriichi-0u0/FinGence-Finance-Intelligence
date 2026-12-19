@@ -28,9 +28,11 @@ export async function takeBackup({ request, pick }: { request: () => Promise<Res
     let target: Awaited<ReturnType<SavePicker>> | null = null;
     if (pick) try { target = await pick({ suggestedName, types: [{ description: 'FinGence backup', accept: { 'application/x-ndjson': ['.ndjson'] } }] }); }
     catch (error) { if (error instanceof DOMException && error.name === 'AbortError') return { state: 'CANCELLED' }; }
+    // The browser makes an empty file as soon as a place is chosen.
+    const leftover = target ? ` If ${target.name} is there, delete it.` : '';
     try {
         const res = await request();
-        if (!res.ok || !res.body) { const code = (await res.json().catch(() => null) as { code?: string } | null)?.code; return failed(REFUSED[code ?? ''] ?? `FinGence could not make a backup (${code ?? res.status}). Please try again.`); }
+        if (!res.ok || !res.body) { const code = (await res.json().catch(() => null) as { code?: string } | null)?.code; return failed(`${REFUSED[code ?? ''] ?? `FinGence could not make a backup (${code ?? res.status}). Please try again.`}${leftover}`); }
         if (!target) {
             const file = await res.blob();
             if (!await wholeBackup(file)) return failed('The backup did not arrive complete, so there is nothing to save. Please try again.');
@@ -40,5 +42,5 @@ export async function takeBackup({ request, pick }: { request: () => Promise<Res
         await res.body.pipeTo(await target.createWritable());
         const onDisk = await target.getFile();
         return await wholeBackup(onDisk) ? { state: 'SAVED', name: target.name, bytes: onDisk.size } : failed(`The file ${target.name} is not complete. Please delete it and try again.`);
-    } catch { return failed(`No backup was saved: the connection broke or the file could not be written.${target ? ` If ${target.name} is there, delete it.` : ''} Please try again.`); }
+    } catch { return failed(`No backup was saved: the connection broke or the file could not be written.${leftover} Please try again.`); }
 }

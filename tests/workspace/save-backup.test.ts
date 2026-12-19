@@ -69,6 +69,11 @@ it('says a refusal in plain words', async () => {
         expect(await takeBackup({ request: async () => Response.json({ code }, { status: 403 }), pick: undefined }), code).toMatchObject({ state: 'FAILED', why: expect.stringMatching(says) });
 });
 
+it('names the empty file that the browser made when the server then refuses', async () => {
+    const d = disk(), made = await takeBackup({ request: async () => Response.json({ code: 'SIGN_IN_REQUIRED' }, { status: 401 }), pick: d.pick });
+    expect(made).toMatchObject({ state: 'FAILED', why: expect.stringMatching(/sign in again.*my-backup\.ndjson.*delete it/i) });
+});
+
 describe('what the page says', () => {
     const html = (result: Parameters<typeof BackupResult>[0]['result']) => renderToStaticMarkup(createElement(BackupResult, { result }));
     it('names the file once it is saved', () => {
