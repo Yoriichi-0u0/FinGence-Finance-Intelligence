@@ -52,8 +52,9 @@ describe('Data as three steps', () => {
         expect(page).toContain('1 Choose (current) 2 Process 3 See results');
         expect(page).toContain('How your documents are handled');
         expect(page).toContain('Step 1 Choose documents');
-        expect(page).toContain('Step 2 · in this browser Process and check');
-        expect(page).toContain('Not started');
+        // Since 20 December 2026 the second step appears once there is something to process, so an empty page asks one thing only.
+        expect(page).not.toMatch(/Process and check|Not started|Process Financial Documents/);
+        expect(page).toMatch(/Choose files .*Or try a fictional sample: One month : March 2026, MYR A quarter .*A full year/);
         expect(page).not.toContain('Identify documents and roles');
     });
 });

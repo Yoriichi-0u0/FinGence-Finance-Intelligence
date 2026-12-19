@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Changed
+- **A calmer Documents page:** it now starts with one question, which files to use. Your own files come first, the samples are small buttons below, and the checking panel appears once there is something to check. After a run, one button leads to what needs you. The safety line and the privacy details say the same as before.
+
 ### Added
 - **Close the month with Claude (off until it is switched on):** one button on Today makes Claude look into every open item, and the page shows each step. Each item ends with one exact thing: what to compare, such as the same payment booked twice, or which paper to find. FinGence works that line out from the records itself. Nothing is settled or changed.
 - **Fin remembers for the team:** what Fin found in a run is kept, so a teammate who opens it reads the same findings at once. FinGence checks every figure in them again first, and does not ask Claude a second time.
