@@ -168,6 +168,15 @@ describe('why a document was set aside', () => {
         const used = [...source.matchAll(/\bgate\('([a-z-]+)'/g)].map(m => m[1]);
         expect([...new Set(used)].sort()).toEqual([...GATES].sort());
     });
+    it('is said the same way beside the document itself', async () => {
+        const { createElement } = await import('react'), { renderToStaticMarkup } = await import('react-dom/server'), { DocumentEvidence } = await import('../../components/demo/document-evidence');
+        const input: DocumentInput = { name: 'bank.csv', bytes: new TextEncoder().encode(statement()), provenance: 'USER_SUPPLIED' };
+        const receipt = { provider: 'GROQ' as const, model: 'recorded-test', requestId: null, latencyMs: 0, inputTokens: null, outputTokens: null, estimatedUsd: null, mode: 'LIVE' as const };
+        const { processDocuments } = await import('../../lib/demo/pipeline'), context = await processDocuments([input], undefined, undefined, { interpreter: { async propose() { return { proposal, receipt }; } } });
+        const html = renderToStaticMarkup(createElement(DocumentEvidence, { context, inputs: [input] }));
+        expect(html).toContain('it never says which currency it is in');
+        expect(html).not.toMatch(/quarantined|AI layout proposal/);
+    });
     it('asks for the currency, and says nothing about an accepted document', () => {
         expect(setAside(doc({ interpretation: { needs: 'CURRENCY', error: null, checks: [{ id: 'scope', passed: false, detail: 'currency not stated' }] } }))).toMatchObject({ asks: 'CURRENCY' });
         expect(setAside(doc({ decision: 'AUTO_ACCEPTED' }))).toBeNull();

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, FileSearch, FileText, ZoomIn, ZoomOut } from 'lucide-react';
 import { Panel } from '@/components/ui';
 import type { DocumentInput, ProcessedDocument, ProcessingContext } from '@/lib/demo/pipeline';
+import { setAside } from '@/lib/document-ingestion/set-aside';
 import type { PageCoords } from '@/lib/interpretation/extract';
 import type { CellBox, RowGeometry } from '@/lib/interpretation/positioned';
 import { chip, money } from './shared';
@@ -100,7 +101,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
             </div>
             <p className="text-sm leading-relaxed text-[var(--muted-strong)]">
                 {r.records.length ? <>FinGence read <strong>{read.size} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : <>, by its exact column names (no AI)</>}.{heldLines.length ? <> <a href="#held-back" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">{heldLines.length === 1 ? `Line ${heldLines[0]} was` : `${heldLines.length} lines were`} held back</a> and {heldLines.length === 1 ? 'is' : 'are'} in no total.</> : null} Lines nothing was read from (headings, totals, page text) stay dim.</>
-                    : <>No records were taken from this document: {doc.reason}</>}
+                    : <>No records were taken from this document. {setAside(doc)?.why ?? doc.reason}</>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Legend">
                 {shown.map(f => <span key={f} className={`rounded-md px-1.5 py-0.5 font-medium ${FIELD[f].color}`}>{FIELD[f].label}</span>)}
