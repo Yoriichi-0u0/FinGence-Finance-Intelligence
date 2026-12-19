@@ -2,7 +2,6 @@ import 'server-only';
 import { z } from 'zod';
 import { runPayloadSchema } from '../../document-ingestion/run-payload';
 import { layoutSchema } from '../../dashboard/layout';
-import { answersSchema } from '../../uat/tasks';
 import { assistantSettingsSchema } from '../../fin/contracts';
 import { boundedJson, noStoreJson as json, sameOrigin } from '../ai/request';
 import { hashPassword, needsRehash, passwordAcceptable, verifyPassword } from './password';
@@ -42,15 +41,23 @@ export async function signIn(request: Request, deps: Deps) {
     const body = signInBody.safeParse(read.body);
     if (!body.success) return json({ code: 'INVALID_INPUT' }, 400);
     if (!await deps.attempts(request.headers, body.data.email)) return json({ code: 'TOO_MANY_ATTEMPTS' }, 429);
-    const found = await rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const stored = () => rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const found = await stored();
     if (!found.ok) return json({ code: 'WORKSPACE_UNAVAILABLE' }, 503);
     const valid = await verifyPassword(body.data.password, found.value?.passwordHash ?? null);
     // One answer for an unknown email, a wrong password and turned-off access.
     if (!valid || !found.value?.active) return json({ code: 'INVALID_CREDENTIALS' }, 401);
-    const token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    let token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    if (!token && needsRehash(found.value.passwordHash)) {
+        // Another sign-in may have replaced the old hash since it was read: the password is checked once more, against the new one.
+        const now = await stored();
+        if (now.ok && now.value?.active && now.value.passwordHash !== found.value.passwordHash && await verifyPassword(body.data.password, now.value.passwordHash)) token = await openSession(now.value.memberId, now.value.passwordHash, deps);
+    }
     if (!token) return json({ code: 'INVALID_CREDENTIALS' }, 401);
     // The password is known to be right only here, so this is where an old hash becomes a stronger one. Signing in never depends on it.
-    if (needsRehash(found.value.passwordHash)) await rpc('fingence_workspace_rehash_password', { p_member: found.value.memberId, p_current_hash: found.value.passwordHash, p_new_hash: await hashPassword(body.data.password) }, deps.store, deps.transport);
+    if (needsRehash(found.value.passwordHash)) try {
+        await rpc('fingence_workspace_rehash_password', { p_member: found.value.memberId, p_current_hash: found.value.passwordHash, p_new_hash: await hashPassword(body.data.password) }, deps.store, deps.transport);
+    } catch { /* the old hash still works, and the next sign-in tries again */ }
     const who = await caller(new Headers({ cookie: `fingence_session=${token}` }), deps.store, deps.transport);
     return signedIn(token, who.kind === 'SIGNED_IN' ? view(who.principal) : { signedIn: true });
 }
@@ -251,42 +258,4 @@ export async function assistantSettingsChange(request: Request, deps: Deps) {
     const result = await rpc('fingence_workspace_save_assistant', { p_token_hash: who.tokenHash, p_settings: body.data.settings }, deps.store, deps.transport);
     if (result.ok) return json(result.value);
     return result.error === 'INVALID_SETTINGS' ? json({ code: 'INVALID_SETTINGS' }, 400) : fail(result.error);
-}
-
-/** The deployment the answers were saved against: Vercel's commit, or "local" off Vercel. */
-export const appVersion = (env: Record<string, string | undefined> = process.env) => {
-    const sha = env.VERCEL_GIT_COMMIT_SHA?.toLowerCase();
-    return sha && /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 7) : 'local';
-};
-
-/** Any signed-in member: their own Testing checklist answers (UAT), or nulls before they start. */
-export async function uat(request: Request, deps: Deps) {
-    if (!deps.store) return notFound();
-    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
-    if ('refusal' in who) return refuse(who.refusal);
-    const result = await rpc('fingence_workspace_uat', { p_token_hash: who.tokenHash }, deps.store, deps.transport);
-    return result.ok ? json(result.value) : fail(result.error);
-}
-// order: the open page's random ID and its save counter, so an older save from the same page cannot replace a newer one.
-const uatBody = z.object({ answers: answersSchema, submit: z.boolean().optional(), order: z.object({ page: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/), seq: z.number().int().min(0).max(2_000_000_000) }).strict() }).strict();
-/** Any signed-in member: save their own answers as they go; { submit: true } also marks them submitted. */
-export async function uatChange(request: Request, deps: Deps, version = appVersion()) {
-    if (!deps.store) return notFound();
-    const read = await boundedJson(request, 200_000);
-    if ('refusal' in read) return read.refusal;
-    const body = uatBody.safeParse(read.body);
-    if (!body.success) return json({ code: 'INVALID_ANSWERS' }, 400);
-    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
-    if ('refusal' in who) return refuse(who.refusal);
-    const result = await rpc('fingence_workspace_save_uat', { p_token_hash: who.tokenHash, p_answers: body.data.answers, p_submit: body.data.submit === true, p_version: version, p_page: body.data.order.page, p_seq: body.data.order.seq }, deps.store, deps.transport);
-    if (result.ok) return json(result.value);
-    return result.error === 'INVALID_ANSWERS' ? json({ code: 'INVALID_ANSWERS' }, 400) : fail(result.error);
-}
-/** Admin and above: every tester's answers in their organization, to follow progress and triage issues. */
-export async function uatResults(request: Request, deps: Deps) {
-    if (!deps.store) return notFound();
-    const who = await requireRole(request.headers, 'ADMIN', deps.store, deps.transport);
-    if ('refusal' in who) return refuse(who.refusal);
-    const result = await rpc('fingence_workspace_uat_results', { p_token_hash: who.tokenHash }, deps.store, deps.transport);
-    return result.ok ? json(result.value) : fail(result.error);
 }

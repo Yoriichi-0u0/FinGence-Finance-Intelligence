@@ -36,7 +36,6 @@ export const FIN_PAGES = {
     '/anomalies': { label: 'Anomalies', about: 'unusual bank records, each checked against your books; a candidate is a reason to review, never a fraud finding' },
     '/reports': { label: 'Reports', about: 'the verified management report and an AI report laid out like a Bursa-listed company\'s quarterly or annual report, with every figure checked' },
     '/chatbot': { label: 'Assistant', about: 'a full-page conversation with your assistant' },
-    '/uat': { label: 'Testing checklist', about: 'the acceptance-testing tasks, where you record how each one went and submit your results' },
     '/account': { label: 'Your account', about: 'who you are signed in as, and changing your own password' },
 } as const;
 export type FinPage = keyof typeof FIN_PAGES;

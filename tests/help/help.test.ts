@@ -3,10 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BANDS } from '../../lib/confidence';
-import { AI_SHARING, MEANINGS, STORED } from '../../lib/help/content';
+import { AI_SHARING, KNOWN_LIMITATIONS, MEANINGS, STORED } from '../../lib/help/content';
 import { buildEvidence } from '../../lib/interpretation/evidence';
 import { HISTORY, menuPages, PLACES } from '../../lib/places';
-import { KNOWN_LIMITATIONS } from '../../lib/uat/tasks';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 
 vi.mock('server-only', () => ({}));
@@ -31,7 +30,7 @@ describe('the help page (#107)', () => {
     const page = html('FINANCE', createElement(HelpPage)), said = text(page);
     it('is in the account menu for everyone, on a computer and on a phone', () => {
         expect(existsSync('app/help/page.tsx')).toBe(true);
-        for (const flags of [{}, { workspace: true }, { workspace: true, admin: true }]) expect(menuPages(flags)[0]).toEqual({ href: '/help', label: 'Help' });
+        for (const flags of [{}, { admin: true }]) expect(menuPages(flags)[0]).toEqual({ href: '/help', label: 'Help' });
     });
     it('says what every page is for, with a link to it', () => {
         for (const p of [...PLACES.flatMap(x => x.pages)]) { expect(page, p.href).toContain(`href="${p.href}"`); expect(said).toContain(p.label); }

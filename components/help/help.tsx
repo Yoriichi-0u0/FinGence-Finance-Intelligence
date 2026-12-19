@@ -6,9 +6,8 @@ import { PageHeader, Panel } from '@/components/ui';
 import { ROLE_LABEL, useWorkspace } from '@/components/workspace/context';
 import { BANDS } from '@/lib/confidence';
 import { FIN_PAGES, type FinPage } from '@/lib/fin/contracts';
-import { AI_SHARING, MEANINGS, STORED } from '@/lib/help/content';
+import { AI_SHARING, KNOWN_LIMITATIONS, MEANINGS, STORED } from '@/lib/help/content';
 import { placesFor } from '@/lib/places';
-import { KNOWN_LIMITATIONS } from '@/lib/uat/tasks';
 
 const link = 'font-semibold text-[var(--brand-ink)] underline underline-offset-2';
 const body = 'space-y-3 p-4 text-sm leading-relaxed sm:p-5';

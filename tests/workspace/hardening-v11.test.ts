@@ -85,4 +85,18 @@ describe('passwords', () => {
         const session = await h.session(new Request(`${ORIGIN}/api/workspace/session`, { headers: { cookie: first } }), deps);
         expect((await session.json() as { signedIn: boolean }).signedIn).toBe(true);
     });
+    it('do not refuse a second sign-in that overlaps the one replacing the old hash, nor one that overlaps a new password', async () => {
+        const email = 'twice@example.invalid', signIn = (transport: typeof fetch) => h.signIn(post('/api/workspace/sign-in', { email, password: PASSWORD }), { ...deps, transport });
+        await joined(superadmin, email, 'FINANCE');
+        // The stored hash changes after it was read and before the session opens, as when another sign-in got there first.
+        const overtaken = (stored: string): typeof fetch => { let done = false; return async (url, init) => {
+            if (!done && String(url).endsWith('open_session_checked')) { done = true; await db.query('update fingence_workspace.members set password_hash = $1 where email = $2', [stored, email]); }
+            return deps.transport!(url, init);
+        }; };
+        for (const [stored, status] of [[await hashPassword(PASSWORD), 200], [await hashPassword('a different password'), 401]] as const) {
+            await db.query('update fingence_workspace.members set password_hash = $1 where email = $2', [old(), email]);
+            expect((await signIn(overtaken(stored))).status).toBe(status);
+            expect((await member(email)).password_hash).toBe(stored);
+        }
+    });
 });

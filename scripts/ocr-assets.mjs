@@ -16,6 +16,9 @@ export function ocrAssets(to = join(root, 'public', 'ocr')) {
         join(engine, 'dist', 'worker.min.js'), ...['', '-simd', '-relaxedsimd'].map(kind => join(core, `tesseract-core${kind}-lstm.wasm.js`)),
         join(english, '4.0.0_best_int', 'eng.traineddata.gz'),
     ].map(from => ({ from, to: join(to, from.split(/[\\/]/).at(-1)) }));
+    // Skipping one would leave the reader without its engine on some computers, so a package that changed stops the build here.
+    const missing = files.filter(f => !existsSync(f.from));
+    if (missing.length) throw new Error(`The installed OCR packages lack ${missing.map(f => f.from.split(/[\\/]/).at(-1)).join(', ')}. Run pnpm install, or update scripts/ocr-assets.mjs to the new package.`);
     mkdirSync(to, { recursive: true });
     for (const f of files) if (!existsSync(f.to) || statSync(f.to).size !== statSync(f.from).size) copyFileSync(f.from, f.to);
     return files;

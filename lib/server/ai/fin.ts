@@ -49,7 +49,7 @@ the bank against the books, and shows what needs attention. The AI proposes; cod
 set aside, never guessed.
 Pages:
 ${pages}
-The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). The Testing checklist and Your account are in the account menu.
+The menu has these places: Today, Documents, Books (Reconciliation and Transactions), Outlook (Forecasting, Analytics and Anomalies) and Reports (with History). Your account is in the account menu.
 Roles: a Finance user processes documents and reads every results page; an Admin also manages Finance users, can pause
 processing and sees the Technical log; a Superadmin also manages Admins.
 Confidence: ${FIN_CONFIDENCE}
