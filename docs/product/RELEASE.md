@@ -38,6 +38,7 @@ Order for a new database:
 | 11 | `workspace-v9-assistant.sql` | Assistant name |
 | 12 | `workspace-v10-assistant-controls.sql` | Assistant tone, quiet mode and motion |
 | 13 | `workspace-v11-hardening.sql` | Tighter invitations, job reading and password hashes |
+| 14 | `workspace-v12-operations.sql` | Backups and the live check |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 
@@ -70,7 +71,47 @@ A Superadmin can also turn the AI off, and an Admin can pause processing, inside
 | Operations (`/operations`) | The pause and AI switches, and who is signed in |
 | History | Storage used. Saved files are capped at 900 MB and saved rows at 300 MB for each organization |
 
-**Not in place yet:** alerts for server errors, scheduled backups and a written AI-quota plan. See [issue 116](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/116).
+## Alerts
+
+`.github/workflows/live-check.yml` asks the live site every two hours. When something is wrong the run fails, and GitHub emails the person who last changed its schedule. `GET /api/health` answers yes or no for each part:
+
+| Part | No means | Do this |
+| --- | --- | --- |
+| `database` | The workspace database does not answer, so nobody can sign in | Check the Supabase project. A free project pauses after a week without use |
+| `counters` | The limit store does not answer, so sign-in and AI refuse | Check Upstash in the Vercel project |
+| `errors` | A request failed on the server in the last three hours | Read the runtime logs in Vercel soon: the free plan keeps them for an hour |
+| `storage` | Saved runs use 85% or more of their limit | Delete old runs in History |
+
+GitHub turns a schedule off after 60 days without a change to the repository. Turn it on again under Actions.
+
+## Backups
+
+The free Supabase plan makes no backups that we can restore.
+
+1. **Every week and before each release,** a Superadmin opens **Operations** and chooses **Download a backup**.
+2. Move the file to `.local/backups/`, or another private place. It holds saved documents and email addresses. Never commit it, and never put it in a shared folder.
+3. Check that it restores: `node scripts/backup-verify.mjs .local/backups/<file>`. It rebuilds the database on your own computer, puts everything back and compares every document.
+
+It holds the organization, members, saved runs, documents, logs and settings. It leaves out passwords, sessions and invitations, so after a restore each person needs a new invitation. It also leaves out the verified records of past ingestion runs and the results of server jobs: opening a saved run works both out again.
+
+To restore for real, create a new Supabase project, apply the SQL files in the order above, and put the rows and documents back the way `scripts/backup-verify.mjs` does. Nobody has had to do this yet.
+
+## When AI runs out
+
+Processing never needs AI for a layout FinGence knows, and every figure comes from code either way.
+
+| Part | Runs on | When it runs out | What people see |
+| --- | --- | --- | --- |
+| Fin's answers | Claude | Claude's monthly credit ends, or Claude is down | Groq answers, then the fixed rules, and Fin says which |
+| Fin's own review of a run | Claude | The same | "Claude cannot be reached right now". The rest of Today is complete |
+| The AI report | Claude | The same | Groq writes it. If that fails too, each section shows FinGence's own summary |
+| Reading an unfamiliar layout | Groq | Groq's daily limit | The document is set aside with the reason. Known layouts still work |
+| Matching suggestions | Groq | The same | No suggestion. The reconciliation is complete without it |
+
+- **Claude:** US$100 of credit a month from the owner's plan, on one key for Production only. It does not roll over, and nothing is billed beyond it while the account has no card. A question costs about US$0.04, a review US$0.11 and a report US$0.20. The Technical log adds up the estimates.
+- **Groq:** free, with a limit for each key each day. Five keys are used: two for reading and answers, the second taking over from the first, and one each for matching, the local chat and the report. Each network address may make 6 AI requests a minute and 30 a day, and everyone together 300 a day.
+- **Before a demonstration:** check the Claude balance in its Console, and process the samples you will show once.
+- **To stop all AI at once:** a Superadmin turns it off in Operations.
 
 ## Tagging a version
 
