@@ -18,17 +18,17 @@ export type QuestionOutcome =
     | { status: 'FALL_BACK'; next: 'GROQ' | 'RULES'; reason: ClaudeStopReason; code: string; run: AgentOutcome };
 
 const MAX_NAMES = 200;
-/** The first message. The order is fixed, and everything that differs between people and periods is here, not in the rules. */
-export function questionMessage(env: AgentEnv, q: Question) {
+/** The open period as every task is told about it: its names and months, never an amount. */
+export function periodMessage(env: AgentEnv) {
     const { index } = env, c = catalogue(index);
     return {
-        task: 'Answer the question.', topics: ['question'], assistantName: q.name, tone: q.tone, page: q.page,
         period: { business: c.scope.businessName, period: c.scope.period, currency: c.scope.currency, statementMonths: index.statementMonths, verifiedMonths: c.months.filter(m => !m.includes('/')) },
         counterparties: c.counterparties.slice(0, MAX_NAMES), moreCounterparties: Math.max(0, c.counterparties.length - MAX_NAMES), categories: periodCategories(index).slice(0, MAX_NAMES),
         ...(env.instructions ? { goal: env.instructions.goal, standingInstructions: env.instructions.instructions } : {}),
-        conversation: q.earlier, question: q.question,
     };
 }
+/** The first message. The order is fixed, and everything that differs between people and periods is here, not in the rules. */
+export const questionMessage = (env: AgentEnv, q: Question) => ({ task: 'Answer the question.', topics: ['question'], assistantName: q.name, tone: q.tone, page: q.page, ...periodMessage(env), conversation: q.earlier, question: q.question });
 
 export async function askAgent(env: AgentEnv, q: Question, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number } } = {}): Promise<QuestionOutcome> {
     const c = catalogue(env.index), categories = periodCategories(env.index), refused = openCheck(q.question, c.counterparties, categories);

@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
+import { FinReview } from '@/components/fin/review';
 import { CashLine } from '@/components/woven/cash-line';
 import { Cloth } from '@/components/woven/cloth';
 import { PageThread } from '@/components/woven/page-thread';
@@ -56,6 +57,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             </div>
         </header>
         {t.notes.length ? <div className="mt-8"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
+        <FinReview c={c} />
         <Cloth className="mt-9" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <Tag open={tags.get(id)!} />, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
 
         {entries ? <Part id="entries" kind="drafted" title={entries.title} figure={<ul>{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-4 first:pt-0 last:border-0 @[60rem]:first:pt-1">

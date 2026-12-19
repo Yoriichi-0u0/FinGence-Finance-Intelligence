@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewReply } from '../../lib/fin/agent-wire';
+
+/** The browser's side of Fin's own review: started once, kept with the run, and quiet about nothing. */
+const REVIEWED: ReviewReply = { status: 'REVIEWED', findings: [{ sentences: [[{ text: 'Nothing needs you.' }]] }], nextStep: null, partial: false, by: 'Claude Opus 5.5', switched: false, tools: ['needs_you'], lookups: 1, seconds: 20 };
+const RUN = '11111111-1111-4111-8111-111111111111';
+let client: typeof import('../../lib/fin/review-client'), store: Map<string, string>, asked: { url: string; body: unknown }[], runs: object[], answer: () => Response;
+const stream = (...events: object[]) => new Response(events.map(e => `${JSON.stringify(e)}\n`).join(''), { status: 200 });
+const load = async () => { vi.resetModules(); client = await import('../../lib/fin/review-client'); };
+beforeEach(async () => {
+    store = new Map(); asked = []; runs = [{ id: RUN, processingId: 'abc', filesKept: true }];
+    answer = () => stream({ type: 'step', tools: ['needs_you'] }, { type: 'done', reply: REVIEWED });
+    vi.stubGlobal('window', {}); vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => { if (init?.method === 'POST') { asked.push({ url, body: JSON.parse(String(init.body)) }); return answer(); } return Response.json(url.includes('/history') ? { runs } : { available: true }); });
+    await load();
+});
+afterEach(() => vi.unstubAllGlobals());
+const now = async () => undefined;
+
+describe('Fin\'s own review in the browser', () => {
+    it('sends only which run it is, shows each step, then what was found', async () => {
+        const seen: string[] = []; client.onReview(() => { const s = client.reviewOf('abc'); seen.push(s.status === 'RUNNING' ? `RUNNING ${s.tools}` : s.status); });
+        await client.startReview('abc', null, now);
+        expect(asked).toEqual([{ url: '/api/ai/agent/review', body: { version: 'fingence-review-v1', run: RUN, processingId: 'abc' } }]);
+        expect(seen).toEqual(['RUNNING ', 'RUNNING needs_you', 'DONE']);
+        expect(client.reviewOf('abc')).toEqual({ status: 'DONE', reply: REVIEWED });
+    });
+    it('a second start while it runs asks for nothing, so it is paid for once', async () => {
+        await Promise.all([client.startReview('abc', null, now), client.startReview('abc', null, now)]);
+        expect(asked).toHaveLength(1);
+    });
+    it('is kept with the run after a reload, and one that never finished does not start again by itself', async () => {
+        expect(client.wasStarted('abc')).toBe(false);
+        await client.startReview('abc', null, now); await load();
+        expect(client.reviewOf('abc')).toEqual({ status: 'DONE', reply: REVIEWED });
+        answer = () => stream({ type: 'step', tools: ['needs_you'] });
+        runs = [{ id: RUN, processingId: 'def', filesKept: true }];
+        await client.startReview('def', null, now); await load();
+        expect([client.reviewOf('def').status, client.wasStarted('def')]).toEqual(['IDLE', true]);
+    });
+    it('a run reviewed long ago in this tab is not started, and paid for, again', async () => {
+        for (let n = 0; n < 8; n++) { runs = [{ id: RUN, processingId: `run${n}`, filesKept: true }]; await client.startReview(`run${n}`, null, now); }
+        await load();
+        expect(client.reviewOf('run0').status).toBe('IDLE');
+        expect(client.wasStarted('run0')).toBe(true);
+    });
+    it('waits for a run that is still being saved, then says so when it never is', async () => {
+        vi.useFakeTimers({ now: 0 }); runs = [];
+        await client.startReview('abc', null, async ms => { vi.setSystemTime(Date.now() + ms); runs = [{ id: RUN, processingId: 'abc', filesKept: true }]; });
+        expect(client.reviewOf('abc').status).toBe('DONE');
+        await client.startReview('never', null, async ms => { vi.setSystemTime(Date.now() + ms); });
+        expect(client.reviewOf('never')).toMatchObject({ status: 'ENDED', note: expect.stringMatching(/not in History/) });
+        expect(asked).toHaveLength(1); vi.useRealTimers();
+    });
+    it('says why there is nothing to show, in words', async () => {
+        const note = async (response: () => Response) => { answer = response; await load(); await client.startReview('abc', { id: RUN }, now); const s = client.reviewOf('abc'); return s.status === 'ENDED' ? s.note : s.status; };
+        expect(await note(() => Response.json({ code: 'BUSY' }, { status: 409 }))).toMatch(/another tab/);
+        expect(await note(() => Response.json({ code: 'AI_OFF' }, { status: 403 }))).toMatch(/turned off/);
+        expect(await note(() => stream({ type: 'done', reply: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'CHECK_OPEN_ITEMS' } }))).toMatch(/did not pass/);
+        expect(await note(() => stream({ type: 'done', reply: { status: 'STOPPED', reason: 'UNAVAILABLE', code: 'HTTP_402' } }))).toMatch(/cannot be reached/);
+        expect(await note(() => stream({ type: 'step', tools: [] }))).toMatch(/could not be finished/);
+    });
+});

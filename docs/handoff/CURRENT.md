@@ -1,5 +1,17 @@
 # FinGence — current technical entrypoint
 
+## Fin reviews a run by itself — 19 December 2026
+
+Step 7 of the agent plan, first part. After a run is processed, Claude decides what to look into, follows up with the read-only tools, and Today shows one to three findings. **Off unless `FINGENCE_CLAUDE_TASKS` names `review`, which no deployment does yet.**
+
+- **Task:** `reviewPeriod` in `lib/server/agent/review.ts`. Same tools, rules and answer format as a question, so both share one cache. The job is in the first message.
+- **What code insists on:** finding 1 rests on `needs_you`, the list Today shows, so an open payment cannot go unsaid; nothing may be called settled when it is not; each finding adds something; no record IDs, because Finance users are not shown them. These are in `findingCheck`, on top of every check an answer passes.
+- **Two corrections, not one.** A review is longer than an answer, and each check names one fault at a time. If a finding still fails, it is left out and the card says so. Without finding 1 there is no review.
+- **Route:** `/api/ai/agent/review` (`reviewRun` in `lib/server/agent/http.ts`) shares the gate, the saved-run rebuild and the stream with `/api/ai/agent`. A review has its own turn for each person, so a question can be asked meanwhile. No other AI steps in.
+- **Browser:** `lib/fin/review-client.ts` starts it once for a run processed in this tab, and keeps the result in the tab. A run opened from History waits for a click. It carries on while the person reads another page. `components/fin/review.tsx` draws it.
+- **Nothing is stored** on the server, and nothing is approved, posted or changed.
+- **Not built yet from the plan:** stored notes, the morning check, standing instructions, and moving the match suggestions (`recon-suggest`) to Claude.
+
 ## One figure for next month — 19 December 2026
 
 `nextMonth` in `lib/cash-forecast/next.ts` is the only source for next month's expected cash: the cash plan's first month, or the six-month average when there is no plan.
@@ -159,7 +171,7 @@ Each signed-in person can show, hide and reorder the Overview cards. The layout 
 
 ## Claude groundwork for the assistant — 17 December 2026
 
-**Off unless `FINGENCE_CLAUDE_TASKS` names `assistant`, which no deployment does yet.** Live Claude calls so far were made from the owner's computer, on the public samples only.
+**Off unless `FINGENCE_CLAUDE_TASKS` names `assistant`.** Production has named it since 19 December 2026, with the owner's own key; Preview has neither.
 
 - **Saved periods on the server:** `lib/server/agent/saved-period.ts` rebuilds a saved run from its stored documents, with the reader's own permissions. Tests compare every tool's result with what the browser gives.
 - **Client:** `askClaude` in `lib/server/ai/claude.ts`. See [ai-calls.md](../ai-integration/ai-calls.md).
