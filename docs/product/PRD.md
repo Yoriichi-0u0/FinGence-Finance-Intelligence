@@ -41,7 +41,7 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 
 ## Known gaps
 
-- **Documents made by others:** in the November external test, 0 of 11 valid documents were accepted, and none was accepted wrongly. See [issue 106](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/106).
+- **Documents made by others:** 10 of the 11 valid documents in the external test are now accepted, 9 of them after a person says which currency they are in, and none was accepted wrongly. FinGence was improved on those same documents, so new ones are the real test. Dates without a year, spaces inside amounts and statements in French are not supported.
 - **Excel, PDF and scanned files:** one bad row still stops these, because the line number would not match the original.
 - **Privacy:** the in-app notice is done. The retention rule, the deletion of verified records and SAIC's written approval are not. Until they are, use fictional or anonymised documents only. See [issue 110](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/110).
 - **Security:** there has been no independent review yet. See [issue 111](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/111).

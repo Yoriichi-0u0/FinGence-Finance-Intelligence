@@ -73,6 +73,8 @@ function lines(words: Word[]): Line[] {
 
 const isHeading = (l: Line) => l.cells.length >= 3 && l.cells.every(c => !NUMERIC.test(c.text) && !DATE_LIKE.test(c.text));
 const isDated = (l: Line) => l.cells.length >= 3 && l.cells.some(c => DATE_LIKE.test(c.text));
+/** Column headings that name a date column, so a line of them is the head of a transaction table and not of a summary. */
+const DATE_HEADING = /\b(date|tarikh|tanggal|tgl|datum)\b/i;
 /** A dated line within the next three (a wrapped description may sit between the headings and the first transaction). */
 const datedSoon = (block: Line[], from: number) => block.slice(from, from + 3).some(isDated);
 /** `next` only continues headings of `top`: every one of its cells sits under one heading cell, and it has no figures. */
@@ -84,7 +86,7 @@ const prefixes = (top: Line, heading: Line, next: Line | undefined) => top.cells
 const NOISE = /^[~_\-—–=|.,:;'`"^*•·°]+$/;
 
 export function wordsToTable(input: Word[]): PositionedTable {
-    const noise = input.filter(w => w.confidence !== undefined && w.confidence < 60 && NOISE.test(w.text.trim()));
+    const exact = input.every(w => w.confidence === undefined), noise = input.filter(w => w.confidence !== undefined && w.confidence < 60 && NOISE.test(w.text.trim()));
     const words = input.filter(w => !noise.includes(w)), all = lines(words), notes: string[] = [];
     if (noise.length) notes.push(`${noise.length} low-confidence mark${noise.length === 1 ? '' : 's'} ("${noise[0].text.trim()}") not read as text.`);
     const marks = all.filter(l => l.cells.length === 1 && PAGE_MARK.test(l.cells[0].text));
@@ -97,6 +99,14 @@ export function wordsToTable(input: Word[]): PositionedTable {
     for (const [i, l] of kept.entries()) {
         const prev = kept[i - 1];
         if (!prev || prev.page !== l.page || l.y - prev.y > pitch * 1.6) blocks.push([l]); else blocks.at(-1)!.push(l);
+    }
+    // Headings printed above a gap (a rule, a currency note, a balance brought forward) still head the dated lines below
+    // it: joined when at most two lines lie between, on the same page, and none of them is another line of headings.
+    // This and the rule for text below the date need the exact positions of a text layer; a scan is placed as before.
+    for (let i = 0; exact && i < blocks.length; i++) {
+        const head = blocks[i].at(-1)!, j = blocks.findIndex((b, k) => k > i && isDated(b[0])), between = blocks.slice(i + 1, Math.max(j, i + 1)).flat();
+        if (j < 0 || !isHeading(head) || !head.cells.some(c => DATE_HEADING.test(c.text)) || blocks[j][0].page !== head.page || between.length > 2 || between.some(isHeading)) continue;
+        blocks.splice(i, j - i + 1, blocks.slice(i, j + 1).flat());
     }
     const rows: string[][] = [], disputes: Dispute[] = [], geometry: RowGeometry[] = [];
     const boxOf = (c: Cell, y: number): CellBox => [c.x0, y - c.h / 2, c.x1, y + c.h / 2];
@@ -122,10 +132,16 @@ export function wordsToTable(input: Word[]): PositionedTable {
     const emit = (lines: Aligned[]) => {
         const anchors = lines.map((a, i) => anchored(a) ? i : -1).filter(i => i >= 0);
         const parts = new Map<number, Aligned[]>(anchors.map(i => [i, [lines[i]]]));
+        const nearest = (y: number) => anchors.reduce((best, j) => best < 0 || Math.abs(lines[j].y - y) < Math.abs(lines[best].y - y) ? j : best, -1);
+        // Text between two transactions that neither is close enough to take means each has several lines of it, printed
+        // below the date: there, every line of text belongs to the transaction above it and not to the closest one. Text
+        // after the last transaction proves nothing: it can be a footnote.
+        const dated = anchors.filter(i => lines[i].row.some(c => DATE_LIKE.test(c))), firstDated = dated[0] ?? Infinity, lastDated = dated.at(-1) ?? -1;
+        const below = exact && lines.some((a, i) => i > firstDated && i < lastDated && !anchored(a) && a.row.some(Boolean) && Math.abs(lines[nearest(a.y)].y - a.y) > pitch * 1.6);
         for (const [i, a] of lines.entries()) {
             if (anchored(a) || !a.row.some(Boolean)) continue;
-            const near = anchors.reduce((best, j) => best < 0 || Math.abs(lines[j].y - a.y) < Math.abs(lines[best].y - a.y) ? j : best, -1);
-            if (near < 0 || Math.abs(lines[near].y - a.y) > pitch * 1.6) { parts.set(i, [a]); continue; }
+            const own = below && i > firstDated && i < lastDated, near = own ? anchors.findLast(j => j < i)! : nearest(a.y);
+            if (near < 0 || (!own && Math.abs(lines[near].y - a.y) > pitch * 1.6)) { parts.set(i, [a]); continue; }
             // Wrapped text keeps the left edge of the text it continues, which can lie under a neighbouring heading.
             const anchor = lines[near], moved: Aligned = { ...a, row: a.row.map(() => ''), alts: a.alts.map(() => []), boxes: a.boxes.map(() => null) };
             a.row.forEach((text, k) => {

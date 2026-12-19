@@ -34,7 +34,7 @@ const rowSchema = z.object({
     processingId: z.string(), filesKept: z.boolean(),
     documents: z.array(z.object({ name: z.string(), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']), sha256: z.string(), stored: z.boolean(), objectKey: z.string().nullable() })).min(1),
     bundle: z.object({
-        interpretations: z.record(z.string(), z.object({ proposal: z.unknown(), receipt: z.looseObject({}) })),
+        interpretations: z.record(z.string(), z.object({ proposal: z.unknown(), receipt: z.looseObject({}), statedCurrency: z.string().optional() })),
         extractions: z.record(z.string(), z.object({ base64: z.string(), source: z.looseObject({ kind: z.enum(['PDF_TEXT', 'OCR']), fileSha256: z.string() }) })).optional(),
         job: z.object({ id: z.string(), processingId: z.string() }).optional(),
     }),

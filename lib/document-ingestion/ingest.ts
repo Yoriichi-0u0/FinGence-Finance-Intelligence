@@ -18,7 +18,8 @@ import { extractDocument, isExtractable, type ExtractedSource, type Extractor } 
 
 export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY';
 export type Provenance = 'PUBLIC_SYNTHETIC_SAMPLE' | 'USER_SUPPLIED';
-export type DocumentInput = { name: string; bytes: Uint8Array; provenance: Provenance };
+/** `currency`: given by the person for a document that prints none; ignored when the document states its own. */
+export type DocumentInput = { name: string; bytes: Uint8Array; provenance: Provenance; currency?: string };
 export type Decision = 'AUTO_ACCEPTED' | 'QUARANTINED' | 'UNAVAILABLE';
 export type Check = { id: string; label: string; passed: boolean; detail: string };
 export type ProcessedDocument = {
@@ -45,6 +46,8 @@ export type InterpretationRecord = {
     method: 'AI_LAYOUT_PROPOSAL'; receipt: ModelReceipt | null; proposal: unknown; error: string | null;
     decision: Decision; summary: string; checks: Check[]; mapping: FieldMapping[]; disclosures: string[];
     canonicalSha256: string | null; canonicalNet: string | null; mappingHash: string | null;
+    /** What only a person can add before the document can be used, and the currency they gave. */
+    needs?: 'CURRENCY' | null; statedCurrency?: string;
     /** The first proposal, when it failed a check the model can fix and the model was asked once more (`proposal` is then the second). */
     firstAttempt?: { proposal: unknown; receipt: ModelReceipt; check: string; detail: string } | null;
 };
@@ -60,9 +63,10 @@ export function interpretationsOf(documents: ProcessedDocument[]): Record<string
     return Object.fromEntries(documents.flatMap(d => {
         const i = d.interpretation;
         if (!i?.receipt) return [];
+        const said = i.statedCurrency ? { statedCurrency: i.statedCurrency } : {};
         return i.firstAttempt
-            ? [[d.sha256, { proposal: i.firstAttempt.proposal, receipt: i.firstAttempt.receipt }], [retryKey(d.sha256), { proposal: i.proposal, receipt: i.receipt }]]
-            : [[d.sha256, { proposal: i.proposal, receipt: i.receipt }]];
+            ? [[d.sha256, { proposal: i.firstAttempt.proposal, receipt: i.firstAttempt.receipt, ...said }], [retryKey(d.sha256), { proposal: i.proposal, receipt: i.receipt, ...said }]]
+            : [[d.sha256, { proposal: i.proposal, receipt: i.receipt, ...said }]];
     }));
 }
 export type Digest = (bytes: Uint8Array) => Promise<string>;
@@ -147,13 +151,13 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         if (isExtractable(input.bytes)) {
             const sha256 = await digest(input.bytes), read = await (options.extract ?? extractDocument)(name, input.bytes, sha256);
             if ('error' in read) unread(input, name, sha256, `Not read: ${read.error}`);
-            else entries.push({ name, bytes: read.bytes, provenance: input.provenance, source: read.source });
+            else entries.push({ name, bytes: read.bytes, provenance: input.provenance, currency: input.currency, source: read.source });
             continue;
         }
         if (!isWorkbook(name, input.bytes)) { entries.push({ ...input, name, source: null }); continue; }
         const sha256 = await digest(input.bytes), expanded = await expandWorkbook(name, input.bytes, sha256);
         if ('error' in expanded) unread(input, name, sha256, `Workbook not read: ${expanded.error}`);
-        else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, source: w.source });
+        else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, currency: input.currency, source: w.source });
     }
     for (const input of entries) {
         const sha256 = await digest(input.bytes), oversized = input.bytes.byteLength > MAX_DOCUMENT_BYTES;
@@ -173,8 +177,10 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
                 options.onTable?.(input.bytes.slice());
                 const evidence = buildEvidence(table, sha256, name);
                 aiLines = [...evidence.head, ...evidence.tail].map(l => l.line);
-                const verify = (proposal: unknown) => input.source?.kind === 'OCR' ? verifyWithDisputes(table, proposal, input.source.disputes, { extracted, scope }) : verifyProposal(table, proposal, { extracted, scope });
-                let { proposal, receipt } = await options.interpreter!.propose(evidence);
+                let { proposal, receipt, statedCurrency } = await options.interpreter!.propose(evidence);
+                statedCurrency = input.currency ?? statedCurrency;
+                const gates: GateOptions = { extracted, scope, statedCurrency };
+                const verify = (proposal: unknown) => input.source?.kind === 'OCR' ? verifyWithDisputes(table, proposal, input.source.disputes, gates) : verifyProposal(table, proposal, gates);
                 let verdict = verify(proposal);
                 const failed = verdict.decision === 'AUTO_ACCEPTED' ? undefined : verdict.checks.find(k => !k.passed);
                 if (failed && RETRYABLE_CHECKS.has(failed.id)) {
@@ -188,7 +194,7 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
                         ({ proposal, receipt } = first);
                     }
                 }
-                Object.assign(record, { proposal, receipt, decision: verdict.decision, summary: verdict.summary, checks: verdict.checks, mapping: verdict.mapping, disclosures: verdict.disclosures });
+                Object.assign(record, { proposal, receipt, decision: verdict.decision, summary: verdict.summary, checks: verdict.checks, mapping: verdict.mapping, disclosures: verdict.disclosures, needs: verdict.needs, ...(statedCurrency ? { statedCurrency } : {}) });
                 if (record.firstAttempt) record.disclosures = [`The first AI proposal failed the "${record.firstAttempt.check}" check (${record.firstAttempt.detail}); the model was asked once more, and its second proposal went through every check again.`, ...record.disclosures];
                 if (verdict.canonical && verdict.mappingKey) {
                     bytes = verdict.canonical.bytes; lineage = { canonical: bytes, lines: verdict.canonical.lineage };

@@ -1,5 +1,13 @@
 # FinGence — current technical entrypoint
 
+## Statements made by others — 19 December 2026
+
+Issue #106. Results: [the evaluation](../evaluation/automated-ingestion-evaluation.md#after-the-fixes-19-dec-2026-the-same-35-documents).
+
+- **Currency a person gives:** `DocumentInput.currency` → `GateOptions.statedCurrency`. `verifyProposal` sets `needs: 'CURRENCY'` only when that is the one thing missing, and never uses the answer against something printed. It is stored beside the proposal (`InterpretationResult.statedCurrency`), so replays, server jobs, saved runs and the assistant rebuild the same result.
+- **Why a document was set aside:** `setAside` (`lib/document-ingestion/set-aside.ts`) has plain words for every check in `GATES`. A new check needs both; a test fails otherwise.
+- **Tables:** `wordsToTable` joins headings above a gap and several lines of text under a transaction, only where the old reading left them apart.
+
 ## Alerts and backups — 19 December 2026
 
 Issue #116. How to use them is in [the release guide](../product/RELEASE.md).
