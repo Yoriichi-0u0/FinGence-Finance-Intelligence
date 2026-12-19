@@ -76,12 +76,30 @@ describe('recording runs', () => {
         expect(statuses.slice(0, 60).every(s => s === 201)).toBe(true);
         expect(statuses.slice(60)).toEqual([429, 429]);
     }, 60_000);
+    it('the same for jobs on the server, which record their own runs', async () => {
+        for (const [k, v] of Object.entries({ FINGENCE_WORKSPACE: '1', FINGENCE_INGESTION_STORE: '1', FINGENCE_PROCESSING_JOBS: '1', SUPABASE_URL: store.url, SUPABASE_SECRET_KEY: store.key })) vi.stubEnv(k, v);
+        vi.stubGlobal('fetch', deps.transport);
+        try {
+            const { POST } = await import('../../app/api/processing/jobs/route'), statuses: number[] = [];
+            // An empty form is refused as one, until the limit answers first.
+            for (let i = 0; i < 62; i++) statuses.push((await POST(new Request(`${ORIGIN}/api/processing/jobs`, { method: 'POST', headers: head(finance), body: new FormData() }))).status);
+            expect(new Set(statuses.slice(0, 60))).toEqual(new Set([400])); expect(statuses.slice(60)).toEqual([429, 429]);
+        } finally { vi.unstubAllGlobals(); }
+    });
+    it('says that recording is unavailable, not that there were too many runs, when nothing can count them', async () => {
+        vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('VERCEL', '1'); for (const k of ['FINGENCE_AI_BUDGET_REST_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) vi.stubEnv(k, '');
+        const r = await h.recordRun(post('/api/ingestion/runs', finance, runPayload(await processDocuments(documents))), deps);
+        expect([r.status, await r.json()]).toEqual([503, { code: 'WORKSPACE_UNAVAILABLE' }]);
+    });
 });
 
 describe('a hosted app whose sign-in is switched on but not set up', () => {
     it('closes instead of opening to everyone', async () => {
         vi.stubEnv('VERCEL', '1'); vi.stubEnv('FINGENCE_WORKSPACE', '1'); vi.stubEnv('FINGENCE_INGESTION_STORE', '1'); vi.stubEnv('SUPABASE_URL', 'not an address'); vi.stubEnv('SUPABASE_SECRET_KEY', '');
         for (const path of ['/', '/data', '/api/ai/ask', '/sign-in']) { const r = proxy(new NextRequest(`${ORIGIN}${path}`)); expect([path, r.status]).toEqual([path, 503]); }
+        // Any production build, not only on Vercel; while developing it stays open, as without sign-in.
+        vi.stubEnv('VERCEL', ''); expect(proxy(new NextRequest(`${ORIGIN}/data`)).headers.get('x-middleware-next')).toBe('1');
+        vi.stubEnv('NODE_ENV', 'production'); expect(proxy(new NextRequest(`${ORIGIN}/data`)).status).toBe(503);
         vi.stubEnv('FINGENCE_WORKSPACE', '');
         expect(proxy(new NextRequest(`${ORIGIN}/data`)).headers.get('x-middleware-next')).toBe('1');
     });
