@@ -46,7 +46,7 @@ export function useGPTReview(jobId?:string,readinessKey=''){
    if(controller!==active.current||controller?.signal.aborted)return;
    if(!parsed?.success){setNotice({key:scope,text:'Review not confirmed. Reload saved results before retrying.'});return;}
    setSaved({jobId,key:scope,value:{...review,items:review.items.map(i=>i.ordinal===ordinal?{...i,decision:parsed.data.decision,canApprove:false,canReject:false}:i)}});
-   setNotice({key:scope,text:'Proposal review saved. Financial totals are unchanged; the match remains unresolved.'});
+   setNotice({key:scope,text:'Your decision is saved. Financial totals are unchanged.'});
   }catch{if(controller===active.current&&!controller?.signal.aborted)setNotice({key:scope,text:'Review not confirmed. Reload saved results before retrying.'});}
   finally{if(controller===active.current&&!controller?.signal.aborted){pending.current=false;setBusy(false);}}
  };

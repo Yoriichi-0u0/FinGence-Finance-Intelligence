@@ -34,6 +34,8 @@ function description(item:Item,side:'bank'|'ledger'){
 }
 /** For a suggestion the server lets this person approve although its reference differs. */
 export const explainReferenceDifference=(item:Item)=>`Only the reference differs between ${description(item,'bank')} and ${description(item,'ledger')}. The amount, currency and direction are the same, the dates are at most two days apart, and no other record fits either one. Approve if you know they are the same payment. Your decision is saved and changes no total.`;
+/** Once decided, what the person chose; the checks that failed no longer say what they can do. */
+const explainDecision=(item:Item,decision:'APPROVE'|'REJECT')=>`You ${decision==='APPROVE'?'approved':'rejected'} this match between ${description(item,'bank')} and ${description(item,'ledger')}. Your decision is saved and changes no total.`;
 export function explainGPTOutcome(item:Item){
  if(item.type==='ABSTENTION'){
   const bank=savedReference(item.bankReference),ledger=savedReference(item.ledgerReference);
@@ -44,6 +46,10 @@ export function explainGPTOutcome(item:Item){
  if(result==='PASS')return `All matching checks passed for ${pair}.`;
  if(result==='FAIL')return `One or more saved matching checks failed for ${pair}. Needs review; approval is unavailable.${item.reasons.includes('REVIEW_REFERENCE_NOT_VERIFIED')?' Reference identity is not verified.':''}${item.reasons.includes('REVIEW_ORIGINAL_ACCOUNTING_RETAINED')?' Existing accounting entries are retained; these records are not both final unexplained items.':''} Original entries and totals are unchanged.`;
  return `Saved matching checks are unavailable for ${pair}. This suggestion has not been verified.`;
+}
+function explainRow(item:Item,review?:{decision:'PENDING'|'APPROVE'|'REJECT';canApprove:boolean}){
+ if(item.type==='SUGGESTION'&&review&&review.decision!=='PENDING')return explainDecision(item,review.decision);
+ return verificationOf(item)==='FAIL'&&review?.canApprove?explainReferenceDifference(item):explainGPTOutcome(item);
 }
 function referenceCell(item:Item,side:'bank'|'ledger'){
  const reference=savedReference(side==='bank'?item.bankReference:item.ledgerReference),id=side==='bank'?item.bankId:item.ledgerId;
@@ -74,7 +80,7 @@ export function GPTFinancialSummaryView({data,technical,reviewControls,view,onVi
  {rows.length?<Table stack={false} caption="AI06 matching results" columns={['Outcome','Bank Reference','Ledger Reference','AI Suggestion','Explanation']} rows={rows.map(item=>[
   outcomeCell(item,reviewControls?.review?.items.find(i=>i.ordinal===item.ordinal)?.decision),referenceCell(item,'bank'),referenceCell(item,'ledger'),
   <div key="suggestion" className="[overflow-wrap:anywhere]">{item.type==='ABSTENTION'?'No match suggested':verificationOf(item)==='PASS'?'Bank → Ledger match':'Needs review'}{reviewControls&&item.type==='SUGGESTION'&&<GPTReviewActions ordinal={item.ordinal} controls={reviewControls} verified={verificationOf(item)==='PASS'}/>}</div>,
-  <span key="explanation" className="[overflow-wrap:anywhere]">{verificationOf(item)==='FAIL'&&reviewControls?.review?.items.find(i=>i.ordinal===item.ordinal)?.canApprove?explainReferenceDifference(item):explainGPTOutcome(item)}</span>,
+  <span key="explanation" className="[overflow-wrap:anywhere]">{explainRow(item,reviewControls?.review?.items.find(i=>i.ordinal===item.ordinal))}</span>,
  ])}/>:<p role="status" className="p-4 text-sm text-[var(--muted)]">{!itemsOf(data).length?'No saved outcomes.':view==='SUGGESTED'?'No suggestions.':'No results in this category.'}</p>}
  </div>
  <nav aria-label="Matching results pagination" className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">

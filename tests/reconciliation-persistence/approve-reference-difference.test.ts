@@ -178,12 +178,12 @@ describe('stays refused, by the app and by the database itself', () => {
 });
 
 describe('the page', () => {
-    const row = async (canApprove: boolean) => {
+    const row = async (canApprove: boolean, decision: 'PENDING' | 'APPROVE' | 'REJECT' = 'PENDING') => {
         const c = await processDocuments(sample()), b = c.outputs.resolution!.periods[0].items.find(i => i.category === 'REFERENCE_ONLY')!;
         const names = 'authoritativeRecordIds pairTopology uniqueSourceIdentities distinctRoles equalSignedCents'.split(' ');
         const data: GPTEvidenceView = { version: 'gpt-evidence-view/1', batchId: randomUUID(), processingId: c.processingId, runs: [{ evidenceId: 'a'.repeat(64), model: 'x', prompt: 'website-job-gpt/1', createdAt: new Date().toISOString(), bankSha256: 'b'.repeat(64), ledgerSha256: 'c'.repeat(64), outcome: 'UNRESOLVED', items: [
             { type: 'SUGGESTION', ordinal: 0, bankId: b.bankRecordId, ledgerId: b.ledgerRecordIds[0], recordId: null, bankReference: 'PAY-1', ledgerReference: 'PAY-2', explanation: '', reasons: ['VERIFICATION_FAILED', 'REVIEW_REFERENCE_NOT_VERIFIED'], verification: { ...Object.fromEntries(names.map(n => [n, true])), policy: 'website-pair-verifier/2', referenceAgreement: false }, score: null, outcome: 'UNRESOLVED' }] }] };
-        const reviewControls: GPTReviewControls = { review: { version: 'website-gpt-review/1', evidenceId: 'a'.repeat(64), accountingEffect: 'NONE', items: [{ ordinal: 0, decision: 'PENDING', canApprove, canReject: true }] }, busy: false, message: '', decide: async () => undefined };
+        const reviewControls: GPTReviewControls = { review: { version: 'website-gpt-review/1', evidenceId: 'a'.repeat(64), accountingEffect: 'NONE', items: [{ ordinal: 0, decision, canApprove, canReject: decision === 'PENDING' }] }, busy: false, message: '', decide: async () => undefined };
         return renderToStaticMarkup(createElement(GPTFinancialSummaryView, { data: financeGPTView(data), technical: false, reviewControls, view: 'SUGGESTED', onViewChange: () => undefined }));
     };
     it('offers both answers and says what differs and what approving does', async () => {
@@ -192,6 +192,13 @@ describe('the page', () => {
         expect(html).toContain('Only the reference differs');
         expect(html).toContain('changes no total');
         expect(html).not.toContain('approval is unavailable');
+    });
+    it.each([['APPROVE', 'You approved this match'], ['REJECT', 'You rejected this match']] as const)('says what was decided, and never that it was unavailable: %s', async (decision, says) => {
+        const html = await row(false, decision);
+        expect(html).toContain(says);
+        expect(html).toContain('changes no total');
+        expect(html).not.toContain('approval is unavailable');
+        expect(html).not.toMatch(/>(Approve|Reject)<\/button>/);
     });
     it('offers only Reject when the server does not allow approval', async () => {
         const html = await row(false);
