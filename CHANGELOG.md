@@ -21,6 +21,7 @@ the new version and its date.
 - **The Testing checklist is gone:** acceptance testing has ended, so its page, its results page for Admins and their addresses are removed. The answers already given are kept, and Help says so (#211).
 
 ### Changed
+- **Sign-in and roles are tighter:** an Admin's unused invitations end when their access does, a server job can be opened only by the person who sent it or an Admin, and passwords are stored with stronger hashing from your next sign-in. Reading a scan in the browser no longer loads anything from another site (#212).
 - **One figure for next month, everywhere:** the PDF and Reports, Finance Q&A and the assistant now give the cash plan's figure, as Today, Documents, Forecasting and the AI report already did. Before, they gave a six-month average, so the March sample had two answers for April (35,230.80 and 35,446.45). The report now lists the planned months and how the plan did on months already known. Without a plan, every place gives the average and calls it that (#210).
 - **Tighter limits on the server:** sign-in attempts are now counted for each person and place together, recording runs has an hourly limit for each person, a run saved from a browser is stored under the size and type its files really have, and a hosted app whose sign-in is not set up correctly closes instead of opening. Nothing changes in normal use (#209).
 - **The first design's example pages are gone:** no page can show its made-up figures any more. A local mode without a page of its own now says so and points to Documents (#204).
