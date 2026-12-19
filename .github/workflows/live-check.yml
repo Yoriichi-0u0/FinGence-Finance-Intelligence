@@ -1,0 +1,32 @@
+name: Live site check
+# Asks the live site every two hours whether it works. A run that fails is an email from GitHub to the person who last
+# changed the schedule below, which is the alert: no other service is needed. GitHub may start a run late, and it turns a
+# schedule off after 60 days without a change to the repository.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://fingence-financeintelligence.vercel.app
+    steps:
+      - name: Pages answer, and a page inside asks for sign-in
+        run: |
+          check() {
+            got=$(curl --silent --show-error --retry 3 --retry-all-errors --max-time 30 --output /dev/null --write-out '%{http_code}' "$SITE$1")
+            echo "$1 answered $got, expected $2"
+            [ "$got" = "$2" ]
+          }
+          check /welcome 200
+          check /sign-in 200
+          check /data 307
+      - name: Database, counters, server errors and storage
+        run: |
+          curl --silent --show-error --retry 2 --retry-connrefused --max-time 30 --output health.json --write-out '%{http_code}\n' "$SITE/api/health"
+          jq -r 'to_entries[] | "\(.key): \(if .value then "fine" else "NEEDS A LOOK" end)"' health.json
+          echo "What each part means and what to do: docs/product/RELEASE.md, Alerts."
+          [ "$(jq -r .ok health.json)" = true ]

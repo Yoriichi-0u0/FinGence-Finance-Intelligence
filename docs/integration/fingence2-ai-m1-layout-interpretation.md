@@ -52,7 +52,7 @@ exact signatures, the AI evidence window, every gate, the canonical materializat
 
 - **Text PDFs.** pdf.js (legacy build, which works in older browsers and Node) reads the text layer with each run's position (`pdf.ts`).
 - **Scanned PDF pages and images.** These are read by **OCR in the browser** with tesseract.js, using the English model and no dictionary, since statement text is codes and figures (`ocr.ts`).
-  - The image never leaves the browser. The OCR engine and its language data are downloaded from jsDelivr.
+  - The image never leaves the browser. FinGence itself serves the OCR engine and its language data, from `/ocr`.
   - Scanned pages are rendered with pdf.js's `print` intent, because the normal intent waits on `requestAnimationFrame` and stalls in a background tab.
 - **Words → table by geometry alone** (`positioned.ts`):
   - Lines are words that share a baseline, corrected for page skew.
