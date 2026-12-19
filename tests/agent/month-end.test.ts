@@ -126,6 +126,32 @@ describe('what it may say about an item', () => {
     });
 });
 
+describe('it never says more than the records do', () => {
+    const s = () => planted['missing from the books'];
+    it('an item is called matched, settled or explained only when a pair for it passed every test', async () => {
+        const bank = needsYou(s().c)[0].bankRecordId!, entry = s().c.outputs.reconciliation!.rows.ledger[0].recordId, good = honest(1)[0];
+        const steps = () => look(LIST, CASH, ['check_match', { bankRecordId: bank, ledgerRecordId: entry }]);
+        for (const claim of ['This is already matched in the books', 'The books settle this payment', 'This payment is explained by the books', 'It is the same payment as one in the books', 'A record in the books passes every test for it', 'It has been reconciled', 'It was cleared in the books']) {
+            const script = scriptedClaude([steps(), say(['item 1', `${claim}: {F2.amount}, {F4}.`, ['F2', 'F4']]), say(good)]);
+            expect((await checked(await check(script, s()))).items[0].sentences.flat().map(x => 'text' in x ? x.text : '').join(''), claim).not.toContain(claim);
+        }
+    });
+    it('but it may say that nothing matched', async () => {
+        for (const said of ['No record in the books matches {F2.amount}, and net cash movement was {F3.net}.', 'Nothing in the books explains {F2.amount}, and net cash movement was {F3.net}.']) {
+            const script = scriptedClaude([look(LIST, CASH), say(['item 1', said, ['F2', 'F3']])]);
+            expect((await checked(await check(script, s()))).items, said).toHaveLength(1);
+        }
+    });
+    it('entries under one reference are called repeated only when each is the same amount', async () => {
+        const two = (a: string, b: string) => BOOKS.replace(RENT, [a, b].map((v, i) => RENT.replace(/^[^,]+/, `GL-PART-${i}`).replaceAll('4200.00', v)).join('\n'));
+        const ends = async (a: string, b: string) => { const c = await processDocuments([doc('bank.csv', BANK), doc('books.csv', two(a, b)), doc('history.csv', HISTORY)]), index = groundingIndex(c)!; return needsYou(c).map(r => endOf(index, r, []).text); };
+        expect((await ends('4200.00', '4200.00')).join()).toMatch(/it 2 times/);
+        const split = await ends('4000.00', '200.00'), wrong = await ends('4000.00', '150.00');
+        expect(split.join()).not.toMatch(/2 times|Keep one/); expect(wrong.join()).not.toMatch(/2 times|Keep one/);
+        expect(split.join()).toMatch(/2 entries under the same reference that add up to the same amount/); expect(wrong.join()).toMatch(/2 entries under the same reference that add up to MYR 4,150\.00/);
+    });
+});
+
 describe('what was found is kept for the team', () => {
     const s = () => planted['missing from the books'];
     it('a teammate reads the same words without Claude being asked again', async () => {
@@ -159,6 +185,15 @@ describe('what was found is kept for the team', () => {
         expect(reply.items).toHaveLength(1);
         await db.query('delete from fingence_workspace.saved_runs where id = $1', [other.run]);
         expect(await again(monthEndGet, s().run)).not.toBeNull();
+    });
+    it('how each item ends is worked out again from the records, so an old line is never shown', async () => {
+        await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s()));
+        await db.query(`update fingence_workspace.fin_findings set content = jsonb_set(jsonb_set(content, '{reply,items,0,end,text}', '"An older line."'), '{reply,items,0,title}', '"An older title"') where kind = 'MONTH_END' and processing_id = $1`, [s().processingId]);
+        const item = ((await again(monthEndGet, s().run))!.reply as { items: { title: string; end: { text: string } }[] }).items[0];
+        expect(item.end.text).toMatch(/^The invoice or receipt for MYR 4,200\.00/); expect(item.title).toMatch(/^MYR 4,200\.00 to Jalan/);
+        await db.query(`update fingence_workspace.fin_findings set content = jsonb_set(content, '{reply,items,0,item}', '"bank:GONE"') where kind = 'MONTH_END' and processing_id = $1`, [s().processingId]);
+        expect(await again(monthEndGet, s().run)).toBeNull();
+        await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s()));
     });
     it('only for someone signed in to the organization', async () => {
         expect((await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`), deps())).status).toBe(401);

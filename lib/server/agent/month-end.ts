@@ -65,8 +65,22 @@ export function askFor(a: About, r: NeedsYouRecord): string {
     return a.out ? `The invoice or receipt for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`
         : `The sales invoice or remittance advice for ${a.amount}, received from ${a.payee ?? 'a payer the statement does not name'} on ${a.date}.`;
 }
-const idsOf = (r: NeedsYouRecord) => [...(r.bankRecordId ? [r.bankRecordId] : []), ...r.ledgerRecordIds];
+/**
+ * What the words of a part may not claim. Every item here is open, so none is settled; and two records are the same, or one
+ * explains the other, only when a pair for this item passed every test and the part cites it. A clause that denies it is fine:
+ * "No record in the books matches it".
+ */
+const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clear(?:s|ed)?)\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry))\b/i;
+const DENIED = /\b(no|not|never|nothing|none|nobody|neither|nor|without|cannot|\w+n't)\b/i;
+export function overclaim(part: CheckedPart, proven: boolean): string | null {
+    for (const s of part.sentences) for (const clause of s.map(x => 'text' in x ? x.text : ' # ').join('').replace(/\bpossible match(?:es)?\b/gi, '').split(/[.,;:]|\b(?:but|and|while)\b/i)) {
+        const found = SETTLED.exec(clause) ?? (proven ? null : SAME.exec(clause));
+        if (found && !DENIED.test(clause.slice(0, found.index))) return `it says "${found[0]}", but this item is open and ${proven ? 'nothing has settled it' : 'no pair for it that you cite passed check_match'}. Say only what the lookups show`;
+    }
+    return null;
+}
 const passed = (f: Fact) => f.fields.failedChecks?.kind === 'COUNT' && f.fields.failedChecks.n === 0 && f.label.startsWith('Test of ');
+const idsOf = (r: NeedsYouRecord) => [...(r.bankRecordId ? [r.bankRecordId] : []), ...r.ledgerRecordIds];
 /**
  * How an item ends, decided from the verified records and what the lookups really returned. In this order: the one record on
  * the other side that passed every test for a match; entries under the same reference that do not agree with it; the one other
@@ -81,7 +95,11 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
     const match = tested.size === 1 ? other.find(x => tested.has(x.recordId)) : undefined;
     if (match) return { kind: 'COMPARE', text: `${where} ${amount(match)} on ${on(match)}, which passes every test for a match. If they are the same, correct your books.` };
     const reference = own.reference.trim(), same = reference && (inBank ? bank : ledger).filter(x => x.reference.trim() === reference).length === 1 ? other.filter(x => x.reference.trim() === reference) : [];
-    if (same.length > 1) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${[...new Set(same.map(on))].join(' and ')}. Keep one and correct your books.` };
+    if (same.length > 1) {
+        const days = [...new Set(same.map(on))].join(' and '), sum = same.reduce((t, x) => t + BigInt(x.signedCents), 0n), several = `${where} ${same.length} entries under the same reference that add up to`;
+        if (same.every(x => x.signedCents === own.signedCents)) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${days}. Keep one and correct your books.` };
+        return { kind: 'COMPARE', text: sum === BigInt(own.signedCents) ? `${several} the same amount, on ${days}. Check whether together they are this record.` : `${several} ${amount({ signedCents: String(sum) })}, on ${days}. Check which are right and correct your books.` };
+    }
     if (same.length === 1 && same[0].signedCents !== own.signedCents) {
         const sides = BigInt(same[0].signedCents) < 0n !== BigInt(own.signedCents) < 0n;
         return { kind: 'COMPARE', text: `${where} ${amount(same[0])}${sides ? ` as money ${BigInt(same[0].signedCents) < 0n ? 'out' : 'in'}` : ''} under the same reference, on ${on(same[0])}. Check which is right and correct your books.` };
@@ -90,6 +108,14 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
     if (alike.length === 1 && (inBank ? bank : ledger).filter(x => x.signedCents === own.signedCents && open.some(i => idsOf(i).includes(x.recordId))).length === 1)
         return { kind: 'COMPARE', text: `${where} the same amount on ${on(alike[0])}, under another reference, and it is open too. Check whether they are the same.` };
     return ask;
+}
+
+/** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */
+export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[]): Record<string, unknown> | null {
+    const open = needsYou(index.context), items = reply.items;
+    if (!Array.isArray(items)) return null;
+    const now = (items as { item?: unknown }[]).map(i => { const r = open.find(x => itemOf(x) === i.item); return r ? { ...i, title: titleOf(aboutOf(index, r), r), end: endOf(index, r, facts, open) } : null; });
+    return now.every(i => i) ? { ...reply, items: now, left: open.length - now.length } : null;
 }
 
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number } } = {}): Promise<MonthEndOutcome> {
@@ -101,7 +127,8 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
         const named = namesARecord(part, byId);
         if (named) return named;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
-        return cited.some(f => f.label !== label) ? null : 'it cites only the list. Look into the record with another tool, and cite what that shows';
+        if (!cited.some(f => f.label !== label)) return 'it cites only the list. Look into the record with another tool, and cite what that shows';
+        return overclaim(part, cited.some(f => passed(f) && f.sources.some(s => idsOf(r).includes(s.id))));
     };
     let lookups = 0;
     const run = await runAgent({

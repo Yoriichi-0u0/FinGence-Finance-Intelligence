@@ -7,6 +7,7 @@ import { noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { requireRole } from '../workspace/session';
 import { rpc } from '../workspace/store';
+import { endsAgain } from './month-end';
 import { savedPeriod } from './saved-period';
 import { agentEnv, runAgentTool, type AgentEnv } from './tools';
 
@@ -16,6 +17,7 @@ import { agentEnv, runAgentTool, type AgentEnv } from './tools';
  * lookups run once more: if any fact differs, the finding is not shown. No model is asked, so this costs nothing.
  */
 export type KeptKind = 'REVIEW' | 'MONTH_END';
+/** Raise it when the checks on an answer's words become stricter: what passed the older ones is then not shown again. */
 const VERSION = 'fingence-kept-v1';
 /** These look at the team's other runs, which change whenever someone processes something. They count only when cited. */
 const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary']);
@@ -28,8 +30,8 @@ const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(fact
 
 export const contentOf = (reply: object, calls: Call[], cited: string[]) => ({ version: VERSION, reply, cited: [...new Set(cited)], calls: calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) })) });
 
-/** The kept reply, or null when one fact behind it is no longer exactly what it was. */
-export async function recheck(env: AgentEnv, content: unknown): Promise<Record<string, unknown> | null> {
+/** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
+export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
     const kept = contentSchema.safeParse(content);
     if (!kept.success) return null;
     const ledger: Fact[] = [], cited = new Set(kept.data.cited);
@@ -41,7 +43,7 @@ export async function recheck(env: AgentEnv, content: unknown): Promise<Record<s
         // Nobody relied on these, so empty places keep the numbers of the facts after them.
         ledger.push(...ids.map((id): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 })));
     }
-    return [...cited].every(id => ledger.some(f => f.id === id)) ? kept.data.reply : null;
+    return [...cited].every(id => ledger.some(f => f.id === id)) ? { reply: kept.data.reply, facts: ledger } : null;
 }
 
 /** Keeps a finding for the team. One that cannot be kept is still shown to the person who asked for it. */
@@ -58,6 +60,6 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     if (!found.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const reply = await recheck(agentEnv(period, request.headers, deps), found.value.content);
+    const same = await recheck(agentEnv(period, request.headers, deps), found.value.content), reply = same && (kind === 'MONTH_END' ? endsAgain(period.index, same.reply, same.facts) : same.reply);
     return reply ? json({ kept: { reply, at: found.value.at, by: found.value.by } }) : nothing();
 }

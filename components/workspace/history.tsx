@@ -1,8 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { FileDown, FileText, Trash2 } from 'lucide-react';
-import { Stitch } from '@/components/woven/stitch';
+import { Check, FileDown, FileText, Trash2 } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, chip, primaryButton } from '@/components/demo/shared';
 import { useDemoProcessing } from '@/components/demo/context';
@@ -77,8 +76,8 @@ function Year({ business: b }: { business: BusinessWork }) {
             <ol aria-label={`Months of ${y.year}`} className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">{y.months.map((state, i) => {
                 const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[13px]';
                 return <li key={ym}>{state === 'done'
-                    ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] hover:outline-2 hover:outline-[var(--brand)]`}><Stitch kind="agrees" size={20} />{name}<span className="sr-only">, processed</span></a>
-                        : <span className={`${box} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><Stitch kind="agrees" size={20} />{name}<span className="sr-only">, processed by a teammate</span></span>
+                    ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] hover:outline-2 hover:outline-[var(--brand)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed</span></a>
+                        : <span className={`${box} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed by a teammate</span></span>
                     : state === 'missing' ? <span className={`${box} border-2 border-dashed border-[var(--warn)] font-semibold text-[var(--warn-ink)]`}>{name}<span className="sr-only">, missing</span></span>
                     : <span className={`${box} bg-[var(--surface-subtle)] text-[var(--muted)]`}>{name}<span className="sr-only">, not processed</span></span>}</li>;
             })}</ol>
