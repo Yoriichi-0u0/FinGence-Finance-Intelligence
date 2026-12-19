@@ -2,14 +2,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, CircleHelp, ClipboardCheck, Gauge, KeyRound, LogOut, ScrollText, SlidersHorizontal, ShieldCheck, Users } from 'lucide-react';
+import { Activity, CircleHelp, Gauge, KeyRound, LogOut, ScrollText, SlidersHorizontal, ShieldCheck, Users } from 'lucide-react';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { menuPages } from '@/lib/places';
 import { atLeast, ROLE_LABEL, useWorkspace } from './context';
 import { ViewSwitch } from './view-switch';
 
 const initials = (email: string) => email.split('@')[0].split(/[._-]+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '?';
-const ICON: Record<string, typeof Users> = { '/help': CircleHelp, '/team': Users, '/operations': Activity, '/log': ScrollText, '/uat': ClipboardCheck, '/admin': ShieldCheck, '/management': Gauge };
+const ICON: Record<string, typeof Users> = { '/help': CircleHelp, '/team': Users, '/operations': Activity, '/log': ScrollText, '/admin': ShieldCheck, '/management': Gauge };
 const row = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-[var(--surface-subtle)]';
 
 /** `about` says what this copy of FinGence is, where nobody signs in. The other two are pages only some servers have. */
@@ -21,7 +21,7 @@ type Props = { about?: string[]; administration?: boolean; management?: boolean 
  */
 export function AccountPanel({ about, administration, management }: Props) {
     const { session, viewRole, signOut } = useWorkspace(), pathname = usePathname();
-    const pages = menuPages({ workspace: !!session, admin: atLeast(viewRole ?? undefined, 'ADMIN'), administration, management });
+    const pages = menuPages({ admin: atLeast(viewRole ?? undefined, 'ADMIN'), administration, management });
     return <div className="space-y-3">
         {session ? <div className="px-3 pt-1">
             <p className="truncate text-sm font-semibold">{session.email}</p>

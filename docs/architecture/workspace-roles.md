@@ -41,9 +41,8 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
   random values, stored only as SHA-256.
 - **Changing a password:** any member can change their own on `/account` (`workspace-v7-password.sql`). The current
   password is verified on the server and rate-limited; every other session of theirs ends, and the change is audited.
-- **Testing checklist (UAT):** each member records their own answers to the acceptance-testing tasks on `/uat`
-  (`workspace-v8-uat.sql`, one strict JSON shape checked in the browser, server and database); Admins and Superadmins read
-  everyone's in their organization. Not audited, like dashboard preferences.
+- **Testing checklist (removed 19 December 2026):** the page and its routes are gone. The answers members gave stay in
+  `fingence_workspace.uat_results`, with the functions of `workspace-v8-uat.sql`, until the owner decides to delete them.
 - **Assistant name:** each member may rename their assistant, Fin by default (`workspace-v9-assistant.sql`, one strict
   shape `{v, name}` checked in the browser, server and database; the database also refuses digits and symbols). Only the
   member reads or changes theirs. Not audited, like dashboard preferences.

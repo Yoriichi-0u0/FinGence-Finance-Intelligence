@@ -1,5 +1,9 @@
 # FinGence — current technical entrypoint
 
+## No Testing checklist — 19 December 2026
+
+Acceptance testing has ended (issue #105). `/uat`, `/api/workspace/uat`, `lib/uat` and their tests are gone. Help's known limits (`KNOWN_LIMITATIONS`) moved to `lib/help/content.ts`. The migration `workspace-v8-uat.sql`, its functions and the saved answers stay; deleting them needs the owner's decision.
+
 ## Claude writes the report's commentary — 19 December 2026
 
 Step 8 of the agent plan, first part. **Off unless `FINGENCE_CLAUDE_TASKS` names `report`, which no deployment does yet.** Until then the AI report is written by Groq, section by section, as before.
