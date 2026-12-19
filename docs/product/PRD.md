@@ -4,7 +4,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 
 The last column names what proves each requirement. `tests/docs/product.test.ts` fails if a named file does not exist.
 
-**Status:** written from the product as it stands on 18 December 2026. Each teammate still has to review the rows for their own area.
+**Status:** written from the product as it stands on 19 December 2026. Each teammate still has to review the rows for their own area.
 
 ## What a user can do
 
@@ -43,5 +43,8 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 
 - **Documents made by others:** 10 of the 11 valid documents in the external test are now accepted, 9 of them after a person says which currency they are in, and none was accepted wrongly. FinGence was improved on those same documents, so new ones are the real test. Dates without a year, spaces inside amounts and statements in French are not supported.
 - **Excel, PDF and scanned files:** one bad row still stops these, because the line number would not match the original.
-- **Privacy:** the in-app notice is done. The retention rule, the deletion of verified records and SAIC's written approval are not. Until they are, use fictional or anonymised documents only. See [issue 110](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/110).
-- **Security:** there has been no independent review yet. See [issue 111](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/111).
+- **An outside statement needs a ledger that names it:** the two are matched only when both give the same business ID. A statement that prints none uses its account number, so the ledger has to use that too.
+- **AI matching suggestions can be rejected but never approved:** approving asks for the same reference, the same amount and dates within two days. FinGence's own rules already match such pairs, so no suggestion can meet it.
+- **Privacy:** fictional or anonymised documents only, recorded on 19 December 2026. This changes when SAIC approves real documents in writing, with a period for keeping them. Until then a saved run and its documents stay until the person deletes it on History. Its verified records, job results and log entries stay, with no automatic deletion. The notice on Help says the same.
+- **Security:** reviewed by Claude Code on 19 December 2026, with its findings fixed, except one the owner accepted: no daily limit on Claude tasks ([the review](../security/review-2026-12-19.md)). There has been no audit by an outside firm.
+- **Manual checks of the evaluation:** a person comparing a sample of accepted records with their documents, and timing manual entry, are both still to be done.

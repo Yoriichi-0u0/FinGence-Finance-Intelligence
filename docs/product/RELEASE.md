@@ -115,4 +115,8 @@ Processing never needs AI for a layout FinGence knows, and every figure comes fr
 
 ## Tagging a version
 
-Move the **Unreleased** lines in `CHANGELOG.md` under the new version and its date, merge that, then tag `main` and publish a GitHub release with short notes for SAIC. See [issue 108](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/108).
+Do this at the end of each sprint, or before a demonstration.
+
+1. In `CHANGELOG.md`, move the **Unreleased** lines under the new version and its date, and update the links at the bottom. Merge that.
+2. Tag that commit on `main` as `vX.Y.Z`.
+3. Publish a GitHub release for the tag, with short notes for SAIC in plain words: what is new, what changed, and what to do.

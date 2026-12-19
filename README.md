@@ -1,7 +1,7 @@
 # FinGence — current technical guidance
 
 **New here?** [What FinGence is for](docs/product/VISION.md), [what it must do](docs/product/PRD.md) and [how a change goes live](docs/product/RELEASE.md).
-What comes next is on the [roadmap](https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/issues/78).
+What is still missing is under "Known gaps" in the requirements, and what changed is in the [changelog](CHANGELOG.md).
 
 For the combined university PoC (reconciliation, anomaly candidates and management PDF),
 run `pnpm poc:dev` and follow the [one-server runbook](docs/integration/poc-combined-financial-intelligence.md).
