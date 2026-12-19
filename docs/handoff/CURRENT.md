@@ -1,5 +1,15 @@
 # FinGence — current technical entrypoint
 
+## Who is handling what — 20 December 2026
+
+One person at a time takes an open item, finishes it with a short note, and the whole team sees it.
+
+- **`workspace-v14-team-memory.sql`** adds `item_work` and `fin_findings`, their functions, and both tables to the backup. Apply it after v13 and before the code. A backup from before it still restores (`scripts/backup-verify.mjs`).
+- **The database decides** (`fingence_workspace_change_work`): a lock on the item first, then who may do what. An Admin can take over, free or reopen a teammate's item. One whose holder has lost access is free for anyone. `choices` in `lib/workspace/work.ts` only says which buttons to show.
+- **An item's name** is its bank record or first entry (`itemOf`), under the run's `processingId`, so every copy of a run shares it. It goes with the last saved run of those documents.
+- **It changes no figure.** A payment marked as done is still open in the books, and Today's headline still says so. Never count `item_work` into `needsYou`.
+- **Screens:** `Handling` (`components/workspace/handling.tsx`) stands under each tag on Today and beside each open item on Anomalies and Reconciliation. One list for the tab, read again on focus and every 30 seconds. The audit trail never holds the note.
+
 ## Saved runs belong to the team — 20 December 2026
 
 The owner's decision: the finance team works together, so everyone sees what was already done. This replaces "saved runs per person" (12 November) for reading.

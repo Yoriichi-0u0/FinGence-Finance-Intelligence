@@ -26,6 +26,8 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
         kept: 'They stay after you delete the run. There is no automatic deletion yet.' },
     { what: 'A copy of your documents and results, and your chat with the assistant', where: 'This browser tab only', who: 'Anyone using this tab.',
         kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
+    { what: 'Who is looking into an open item, or finished it, with the note they wrote, and what the assistant found in a run', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
+        kept: 'Until the last saved run of the same documents is deleted.' },
     { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password is stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
         kept: 'There is no automatic deletion yet.' },
     { what: 'Your assistant settings', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.', kept: 'Until you change them. There is no automatic deletion yet.' },

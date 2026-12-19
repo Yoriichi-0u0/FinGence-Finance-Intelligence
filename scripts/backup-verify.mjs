@@ -18,7 +18,9 @@ const SQL = join(import.meta.dirname, '..', 'supabase', 'sql');
 export const migrations = () => ['ingestion-layer-v1.sql', 'processing-jobs-v1.sql', ...readdirSync(SQL).filter(f => /^workspace-v\d+/.test(f)).sort((a, b) => parseInt(a.slice(11)) - parseInt(b.slice(11)))];
 const FORMAT = 'fingence-backup-v1', NO_PASSWORD = 'restored-without-a-password-needs-an-invitation';
 /** As in lib/workspace/backup-format.ts. */
-const TABLES = ['organizations', 'members', 'audit', 'preferences', 'assistant_settings', 'uat_results', 'ai_calls', 'saved_files', 'saved_runs'];
+const TABLES = ['organizations', 'members', 'audit', 'preferences', 'assistant_settings', 'uat_results', 'ai_calls', 'saved_files', 'saved_runs', 'item_work', 'fin_findings'];
+/** Tables added since the first backups (workspace v14): a file from before them names neither, and still restores. */
+const LATER = ['item_work', 'fin_findings'];
 
 /** `lines`: the file's lines, as an array or a stream, so a large file is never held at once. Resolves to the counts, or throws with the reason the file cannot be trusted. */
 export async function verifyBackup(lines) {
@@ -42,6 +44,7 @@ export async function verifyBackup(lines) {
             } else await insert(db, line, links);
         }
         if (!end) throw new Error('The file was cut short: it has no ending.');
+        if (LATER.every(t => !(t in end))) for (const t of LATER) end[t] = 0;
         if (Object.keys(end).sort().join() !== [...TABLES, 'documents'].sort().join()) throw new Error('Its ending does not name the tables of a backup.');
         for (const [id, by, ai] of links) await db.query('update fingence_workspace.organizations set paused_by = $2, ai_changed_by = $3 where id = $1', [id, by, ai]);
         const counts = {};

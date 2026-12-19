@@ -108,6 +108,11 @@ describe('a backup', () => {
         await expect(verify(ending(e => { delete e.saved_runs; }))).rejects.toThrow(/ending does not name the tables/);
         await expect(verify(ending(e => { e['members; drop table x'] = 1; }))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
+    it('from before the team-memory tables still restores, and one that names only half of them does not', async () => {
+        const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), ending = (drop: string[]) => { const end = JSON.parse(all.at(-1)!).end as Record<string, number>; for (const t of drop) delete end[t]; return [...all.slice(0, -1), JSON.stringify({ end })].join('\n'); };
+        expect((await verify(ending(['item_work', 'fin_findings']))).counts).toMatchObject({ saved_runs: 12, item_work: 0, fin_findings: 0 });
+        await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
+    }, 60_000);
     it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
         const r = await backup(superadmin, undefined, memoryFiles());
         expect(await whole(await r.text().catch(() => ''))).toBe(false);

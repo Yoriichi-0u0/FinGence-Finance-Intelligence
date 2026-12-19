@@ -4,6 +4,8 @@ import { Panel } from '@/components/ui';
 import { settledDifferences, unidentifiedItems } from '@/lib/reconciliation/identify';
 import { entriesCsv, RESOLUTION_LABEL, RESOLUTIONS, type ReconciliationOutcome, type ResolvedItem, type Resolution } from '@/lib/reconciliation/reconcile';
 import { Callout, Table, button, money } from './shared';
+import { Handling } from '@/components/workspace/handling';
+import { itemOf } from '@/lib/workspace/work';
 
 /** A correction whose account is still "to be identified" is listed apart from the ones that need nobody. */
 type Group = Resolution | 'UNIDENTIFIED';
@@ -18,7 +20,7 @@ const HEADING: Record<Resolution, string> = {
  * What the reconciliation layer did, for a Finance user who need not know accounting terms. Every difference is
  * already resolved, except one no rule explains (flagged to the technical team) and money nothing says the purpose of.
  */
-export function ReconciliationOutcomePanel({ outcome: o }: { outcome: ReconciliationOutcome }) {
+export function ReconciliationOutcomePanel({ outcome: o, processingId }: { outcome: ReconciliationOutcome; processingId?: string }) {
     const currency = o.scope.currency, items = o.periods.flatMap(p => p.items);
     // A late match is one transaction listed on both sides; show it once.
     const shown = items.filter(i => i.resolution !== 'MATCHED_LATE' || i.bankRecordId);
@@ -40,6 +42,7 @@ export function ReconciliationOutcomePanel({ outcome: o }: { outcome: Reconcilia
             <div className="space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} open={needs(g)} className="group rounded-xl border border-[var(--border)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold ${needs(g) ? 'text-[var(--warn-ink)]' : ''}`}><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${needs(g) ? 'bg-[var(--warn)]' : g === 'ENTRY_PREPARED' || g === 'TIMING_OPEN' ? 'bg-[var(--brand)]' : 'bg-[var(--good)]'}`} />{heading(g)}</h3><span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
                 <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{shown.filter(i => groupOf(i) === g).map(i => <li key={i.id} className="px-3 py-2.5 text-sm leading-relaxed">{i.summary}
+                    {needs(g) && processingId ? <Handling processingId={processingId} item={itemOf(i)} about={i.summary} className="mt-1" /> : null}
                     <details className="mt-0.5 text-xs text-[var(--muted)]"><summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Details</summary><p>{i.date} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {i.description}</p><p>{RESOLUTION_LABEL[i.resolution]}: {i.rule}{i.note ? ` ${i.note}` : ''}</p></details>
                 </li>)}</ul>
             </details>)}</div>

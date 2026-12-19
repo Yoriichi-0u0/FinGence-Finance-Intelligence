@@ -8,6 +8,7 @@ import { button, chip, primaryButton } from '@/components/demo/shared';
 import { useDemoProcessing } from '@/components/demo/context';
 import { monthsOf, onlyMine, teamWork, whoDid, type BusinessWork, type Piece, type TeamRun } from '@/lib/history/team';
 import { atLeast, useTechnicalDetail, useWorkspace } from './context';
+import { useWork, workWords } from './handling';
 import { monthName, periodLabel, PieceRow, useOpenRun, useTeamRuns, when, type Usage } from './team-runs';
 import { Waiting } from '@/components/waiting';
 
@@ -26,7 +27,7 @@ function listMonths(months: string[]) {
  */
 export function HistoryPage() {
     const workspace = useWorkspace(), demo = useDemoProcessing(), admin = atLeast(workspace.viewRole ?? undefined, 'ADMIN');
-    const { data, error, reload } = useTeamRuns(), { open, busy, problem } = useOpenRun();
+    const { data, error, reload } = useTeamRuns(), { open, busy, problem } = useOpenRun(), work = useWork();
     const [mine, setMine] = useState(false), [removing, setRemoving] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null);
     const all = useMemo(() => teamWork(data?.runs ?? []), [data]), own = (list: Piece[]) => mine ? onlyMine(list) : list;
     const businesses = all.businesses.map(b => ({ ...b, pieces: own(b.pieces) })).filter(b => b.pieces.length), setAside = own(all.setAside);
@@ -41,7 +42,7 @@ export function HistoryPage() {
         await reload();
     }
     const details = (piece: Piece) => <Details piece={piece} admin={admin} busy={busy ?? removing} confirm={confirm} setConfirm={setConfirm} onRemove={run => void remove(run)} onReport={run => void open(run, '/reports?print=1')} />;
-    const rows = (pieces: Piece[]) => pieces.map(p => <PieceRow key={p.run.processingId} piece={p} busy={busy} onOpen={run => void open(run)} details={details(p)} />);
+    const rows = (pieces: Piece[]) => pieces.map(p => <PieceRow key={p.run.processingId} piece={p} handled={workWords(work, p.run.processingId)} busy={busy} onOpen={run => void open(run)} details={details(p)} />);
 
     const said = problem ?? notice;
     return <>

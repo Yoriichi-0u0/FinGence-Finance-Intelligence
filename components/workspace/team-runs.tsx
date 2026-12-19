@@ -82,7 +82,7 @@ function Trust({ run }: { run: TeamRun }) {
 }
 
 /** One piece of work on one line: the period, who did it and when, and Open. Everything else waits under Details. */
-export function PieceRow({ piece, business = false, busy, onOpen, details }: { piece: Piece; business?: boolean; busy: string | null; onOpen: (run: TeamRun) => void; details?: React.ReactNode }) {
+export function PieceRow({ piece, business = false, handled = null, busy, onOpen, details }: { piece: Piece; business?: boolean; handled?: string | null; busy: string | null; onOpen: (run: TeamRun) => void; details?: React.ReactNode }) {
     const [shown, setShown] = useState(false), { run, copies } = piece, title = run.businessName ? periodLabel(run.period) : run.documents.map(d => d.name).join(', ');
     return <li id={`work-${run.processingId}`} className="scroll-mt-24 border-t border-[var(--border)] first:border-t-0 target:bg-[var(--brand-soft)]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
@@ -90,7 +90,7 @@ export function PieceRow({ piece, business = false, busy, onOpen, details }: { p
                 <p className="truncate text-[17px] font-semibold" title={title}>{title}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-[var(--muted)]">
                     {business && run.businessName ? <span className="font-medium text-[var(--muted-strong)]">{run.businessName}, {run.currency}</span> : null}
-                    <Person run={run} /><time dateTime={run.at}>{when(run.at)}</time>{run.businessName ? <Trust run={run} /> : null}{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}
+                    <Person run={run} /><time dateTime={run.at}>{when(run.at)}</time>{run.businessName ? <Trust run={run} /> : null}{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}{handled ? <span className="font-medium text-[var(--brand-ink)]">{handled}</span> : null}
                 </p>
                 {run.filesKept ? null : <p className="mt-1 text-[14px] font-medium text-[var(--warn-ink)]">Its documents were not kept, so it cannot be opened.</p>}
             </div>

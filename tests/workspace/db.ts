@@ -20,6 +20,7 @@ export async function workspaceDatabase() {
     await db.exec(readFileSync('supabase/sql/workspace-v11-hardening.sql', 'utf8'));
     await db.exec(readFileSync('supabase/sql/workspace-v12-operations.sql', 'utf8'));
     await db.exec(readFileSync('supabase/sql/workspace-v13-team.sql', 'utf8'));
+    await db.exec(readFileSync('supabase/sql/workspace-v14-team-memory.sql', 'utf8'));
     return db;
 }
 
