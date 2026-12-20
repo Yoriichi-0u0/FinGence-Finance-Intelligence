@@ -104,15 +104,17 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
     const ids = new Set(idsOf(r)), tested = new Set(facts.filter(f => passed(f) && f.sources.some(s => ids.has(s.id))).flatMap(f => f.sources.filter(s => !ids.has(s.id)).map(s => s.id)));
     const match = tested.size === 1 ? other.find(x => tested.has(x.recordId)) : undefined;
     if (match) return { kind: 'COMPARE', text: `${where} ${amount(match)} on ${on(match)}, which passes every test for a match. If they are the same, correct your books.` };
+    // The bank statement is never what a person corrects, so when it holds the copies, they look there first.
+    const which = (words: string) => inBank ? `${words} and correct your books.` : 'Check the bank statement, then correct your books.';
     const same = underSameReference(index, own.recordId);
     if (same.length > 1) {
         const days = [...new Set(same.map(on))].join(' and '), sum = same.reduce((t, x) => t + BigInt(x.signedCents), 0n), several = `${where} ${same.length} entries under the same reference that add up to`;
-        if (same.every(x => x.signedCents === own.signedCents)) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${days}. Keep one and correct your books.` };
-        return { kind: 'COMPARE', text: sum === BigInt(own.signedCents) ? `${several} the same amount, on ${days}. Check whether together they are this record.` : `${several} ${amount({ signedCents: String(sum) })}, on ${days}. Check which are right and correct your books.` };
+        if (same.every(x => x.signedCents === own.signedCents)) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${days}. ${inBank ? 'Keep one and correct your books.' : 'Check the bank statement, and whether one is missing from your books.'}` };
+        return { kind: 'COMPARE', text: sum === BigInt(own.signedCents) ? `${several} the same amount, on ${days}. Check whether together they are this record.` : `${several} ${amount({ signedCents: String(sum) })}, on ${days}. ${which('Check which are right')}` };
     }
     if (same.length === 1 && same[0].signedCents !== own.signedCents) {
         const sides = BigInt(same[0].signedCents) < 0n !== BigInt(own.signedCents) < 0n;
-        return { kind: 'COMPARE', text: `${where} ${amount(same[0])}${sides ? ` as money ${BigInt(same[0].signedCents) < 0n ? 'out' : 'in'}` : ''} under the same reference, on ${on(same[0])}. Check which is right and correct your books.` };
+        return { kind: 'COMPARE', text: `${where} ${amount(same[0])}${sides ? ` as money ${BigInt(same[0].signedCents) < 0n ? 'out' : 'in'}` : ''} under the same reference, on ${on(same[0])}. ${which('Check which is right')}` };
     }
     // The same amount on the other side that no rule tied to anything: open like this one, or with an entry prepared for it. Adding
     // that entry as well would book one payment twice, so the person is told.

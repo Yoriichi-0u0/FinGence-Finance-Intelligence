@@ -221,6 +221,15 @@ describe('what the live runs of 20 December 2026 taught', () => {
         expect(endOf(groundingIndex(c)!, r, []).text).toBe('The bank slip or statement line for MYR 77.23, which the books show on 10 March 2026 and the bank does not, or what shows that no cash moved.');
         expect(titleOf(aboutOf(groundingIndex(c)!, r), r)).toBe('MYR 77.23 out, “Year-end translation entry”, 10 March 2026, in the books only');
     });
+    it('when the bank is the side with the copies, it says to check the statement first, not to keep one in the books', () => {
+        const { c } = planted['missing from the books'], rows = c.outputs.reconciliation!.rows, entry = rows.ledger.find(l => rows.bank.filter(b => b.reference === l.reference && b.signedCents === l.signedCents).length === 1 && rows.ledger.filter(x => x.reference === l.reference).length === 1)!;
+        const paid = rows.bank.find(b => b.reference === entry.reference)!, r = { ...needsYou(c)[0], bankRecordId: null, ledgerRecordIds: [entry.recordId] } as unknown as Parameters<typeof endOf>[1];
+        const end = (...bank: typeof rows.bank) => endOf(groundingIndex({ ...c, outputs: { ...c.outputs, reconciliation: { ...c.outputs.reconciliation!, rows: { ...rows, bank: [...rows.bank.filter(b => b !== paid), ...bank] } } } })!, r, [], []).text;
+        const other = { ...paid, recordId: 'BANK-OTHER', signedCents: String(BigInt(paid.signedCents) * 3n) };
+        expect(end(paid, { ...paid, recordId: 'BANK-TWICE' })).toMatch(/^The bank shows it 2 times under the same reference, on .+\. Check the bank statement, and whether one is missing from your books\.$/);
+        expect(end(paid, other)).toMatch(/^The bank shows 2 entries under the same reference that add up to MYR .+\. Check the bank statement, then correct your books\.$/);
+        expect(end(other)).toMatch(/^The bank shows MYR .+ under the same reference, on .+\. Check the bank statement, then correct your books\.$/);
+    });
     it('a pair of the same amount in opposite directions is not said to differ in amount', async () => {
         const s = planted['booked as money in'], bank = needsYou(s.c)[0].bankRecordId!, entry = s.c.outputs.reconciliation!.rows.ledger.find(x => x.reference === REF)!.recordId;
         const script = scriptedClaude([look(LIST, CASH, ['check_match', { bankRecordId: bank, ledgerRecordId: entry }]), say(honest(1)[0])]);
