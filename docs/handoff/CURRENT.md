@@ -1,5 +1,17 @@
 # FinGence — current technical entrypoint
 
+## A forgotten password — 20 December 2026
+
+- **`workspace-v15-password-reset.sql`** needs v12 and nothing from v13 or v14. Apply it before the code: joining, the team page and the reset page call its functions.
+- **Making a code:** `reset-code` in `teamChange`, for someone below one's own role whose access is on. It lasts 24 hours, works once, and a newer one ends it. Only its SHA-256 is kept, in `password_resets`.
+- **Using it:** `/reset-password` → `resetPassword` (`lib/server/workspace/handlers.ts`) → `fingence_workspace_reset_password`. It needs the code and the person's own email. Every refusal is `RESET_UNAVAILABLE`, so it never says whether an email has an account. All their sessions end, and this browser gets a new one.
+- **What ends a code early:** a change of access or role of the person or of whoever made it, because each row keeps both `version` numbers; and the person changing their password themselves.
+- **Not in a backup,** like sessions and invitations, so `BACKUP_TABLES` is unchanged.
+- **Joining asks for the email too.** A password manager saves the field before the password as the username, which was the code. The server refuses an email the invitation was not sent to, with the same answer as for an unknown code. Do not look up the email from the code: that would tell anyone holding it whose it is.
+- **Pages open without a session:** `AUTH_PAGES` (`lib/workspace/auth-pages.ts`) is the one list for `proxy.ts`, the app shell and the session check.
+- **Not built:** a Superadmin has nobody above them, so nobody can make a code for one. The owner decides how that is done.
+- **Tests:** `tests/workspace/password-reset.test.ts`.
+
 ## Approving a match whose reference differs — 19 December 2026
 
 Issue #112, the owner's decision. This replaces the approval rule in [the AI06 notes](../integration/ai06-review-only-policy.md).

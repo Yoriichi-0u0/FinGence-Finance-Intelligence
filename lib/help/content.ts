@@ -54,5 +54,5 @@ export const KNOWN_LIMITATIONS: [string, string][] = [
     ['AI may hold back a paragraph.', 'When AI-written text fails a check, FinGence shows its own summary instead. The figures are the same either way.'],
     ['AI speed and daily limits.', 'The AI runs on a free service tier. A busy minute can make the AI report pause and retry, and each network address has a daily allowance of AI requests, shared by everyone in the same office.'],
     ['Unfamiliar layouts.', 'A document in a layout FinGence has not seen is read with AI help and then checked; if the checks fail, it is set aside with a reason rather than guessed.'],
-    ['Invitations are passed on by hand.', 'FinGence does not send emails; an Admin gives each new user their code.'],
+    ['Codes are passed on by hand.', 'FinGence does not send emails. An Admin gives each new user their invitation code, and anyone who forgot their password a reset code.'],
 ];

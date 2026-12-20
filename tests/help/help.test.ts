@@ -57,8 +57,9 @@ describe('the help page (#107)', () => {
     it('asks for the documents a run can use: one of each kind', () => {
         expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one bank statement and one cash ledger/);
     });
-    it('promises no password reset, because there is none', () => {
-        expect(said).not.toMatch(/forgot your password\? Ask an Admin/i); expect(said).toMatch(/cannot be reset in FinGence yet/);
+    it('says what to do about a forgotten password: ask someone above for a code (workspace v15)', () => {
+        expect(said).not.toMatch(/cannot be reset in FinGence yet/);
+        expect(said).toMatch(/forgotten password.{0,80}ask an Admin for a reset code/i); expect(said).toMatch(/An Admin asks a Superadmin/);
     });
     it('every link inside the page leads to a heading that is there', () => {
         for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`);

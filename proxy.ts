@@ -2,11 +2,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { signedLinksAt } from '@/lib/server/files/store';
 import { workspaceEnabled } from '@/lib/server/workspace/store';
 import { SAMPLE_FILES } from '@/lib/showcase/files';
+import { AUTH_PAGES } from '@/lib/workspace/auth-pages';
 import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/csp';
 
 /**
- * SAIC users only: with the workspace on, every page and API needs a session, except signing in, joining and the public
- * page (/welcome), which shows a fictional sample and reads no one's data.
+ * SAIC users only: with the workspace on, every page and API needs a session, except signing in, joining, resetting a
+ * forgotten password, and the public page (/welcome), which shows a fictional sample and reads no one's data.
  * This is the optimistic check (is there a session cookie at all); every data route also verifies the session, the role
  * and the organization in the database, so an ended or forged cookie gets nothing. With the workspace off, nothing changes.
  *
@@ -14,10 +15,10 @@ import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/c
  * nonce and policy to the page render, where Next.js stamps its own scripts with it and the root layout stamps the
  * theme script.
  */
-const OPEN_PAGES = new Set(['/sign-in', '/join', '/welcome']);
+const OPEN_PAGES = new Set([...AUTH_PAGES, '/welcome']);
 /** The three fictional documents the public page checks in the visitor's browser. Every other sample still needs a session. */
 const OPEN_FILES = new Set(SAMPLE_FILES.map(name => `/demo/${name}`));
-const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out', '/api/health']);
+const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/reset-password', '/api/workspace/session', '/api/workspace/sign-out', '/api/health']);
 
 function signInGate(request: NextRequest): NextResponse | null {
     // Switched on but not set up (a missing or mistyped address or key): outside development that closes the app, never opens it.

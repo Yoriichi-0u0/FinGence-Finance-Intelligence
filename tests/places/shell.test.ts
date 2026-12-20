@@ -98,9 +98,11 @@ describe('the shell', () => {
         for (const path of ['/forecasting', '/transactions', '/anomalies', '/reports']) expect(shell(path), path).not.toContain('Illustrative prototype page.');
     });
     it('leaves signing in on its own page, without the menu', () => {
-        const html = shell('/sign-in', { workspace: true });
-        expect(html).toContain('The page');
-        expect(html).not.toContain('aria-label="Places"');
+        for (const path of ['/sign-in', '/join', '/reset-password']) {
+            const html = shell(path, { workspace: true });
+            expect(html, path).toContain('The page');
+            expect(html, path).not.toContain('aria-label="Places"');
+        }
     });
 });
 
