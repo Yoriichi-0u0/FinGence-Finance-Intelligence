@@ -87,6 +87,8 @@ begin
     then return jsonb_build_object('error', 'NOT_FOUND'); end if;
     -- Far more than one run leaves open; a stop for a loop that sends made-up items.
     if w.id is null and p_action <> 'GIVE_BACK' and (select count(*) from fingence_workspace.item_work x where x.organization_id = a.organization_id and x.processing_id = p_processing) >= 500 then return jsonb_build_object('error', 'TOO_MANY_ITEMS'); end if;
+    -- Nobody has it, so there is nothing to give back and nothing to write down.
+    if w.id is null and p_action = 'GIVE_BACK' then return jsonb_build_object('work', fingence_workspace.work_of(a.organization_id, a.member_id)); end if;
     if p_action = 'GIVE_BACK' then
         delete from fingence_workspace.item_work x where x.id = w.id;
     else

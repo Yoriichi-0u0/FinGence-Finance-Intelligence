@@ -224,8 +224,11 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
 
     // 5d. How an anomaly was resolved is a fact, not wording: a sentence that calls a record flagged (or unconfirmed) may
     // cite only records FinGence flagged, and one that calls a record confirmed or known may cite only confirmed ones.
-    // "The books do not confirm it" is FinGence's own way to say flagged, so it is a claim of that and not of the opposite.
-    const FLAGGED_WORDS = /\b(flag\w*|unconfirmed|not confirmed|(?:do|does|did|could|can)(?: not|n't|not) confirm|unresolved|unexplained|needs? (attention|review|investigation)|for (your|the) technical team)\b/i;
+    // "The books do not confirm it" is FinGence's own way to say flagged. Only the books, and only about the record itself: that
+    // something else is not confirmed ("the statement does not confirm the invoice date") claims neither.
+    const NOT_CONFIRM = String.raw`\b(?:(?:do|does|did|could)(?: not|n['’]t)|can(?:not| not|['’]t)) (?:yet )?confirm\b`;
+    const BOOKS_DO_NOT = new RegExp(String.raw`\b(?:books|ledger)\b[^.,;:]{0,30}?${NOT_CONFIRM}(?=\s*(?:$|[.,;:)]|(?:it|them|either|and|but|or|so)\b|(?:this|that|the|these|those)\s+(?:payments?|receipts?|records?|transactions?|items?|entry|entries|one|ones)\b(?!['’]|\s+(?:date|amount|reference|description|method|terms?|details?|name)\b)))`, 'i');
+    const FLAGGED_WORDS = /\b(flag\w*|unconfirmed|not confirmed|unresolved|unexplained|needs? (attention|review|investigation)|for (your|the) technical team)\b/i;
     const NEGATED_FLAG = /(\bnot|\bnever|n't|\bno longer)\s+(been\s+|be\s+)?flag\w*/i;
     const CONFIRMED_WORDS = /\b(confirm(ed|s)?|corroborat\w*|known transactions?|recorded in (your|the) books|no action needed)\b/i;
     const outcomeOf = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' ? (v.text.startsWith('Flagged') ? 'FLAGGED' : 'CONFIRMED') : null; };
@@ -233,7 +236,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);
         // "was not flagged" says the record was NOT flagged: a negated flag is a confirmed claim, never a flagged one.
         const t = free[i], unnegated = t.replace(new RegExp(NEGATED_FLAG.source, 'gi'), ' ');
-        const says = FLAGGED_WORDS.test(unnegated) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t) ? 'CONFIRMED' : null;
+        const says = FLAGGED_WORDS.test(unnegated) || BOOKS_DO_NOT.test(t) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t.replace(new RegExp(NOT_CONFIRM, 'gi'), ' ')) ? 'CONFIRMED' : null;
         return says ? cited.filter(([, o]) => o !== says).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');

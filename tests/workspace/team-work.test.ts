@@ -88,6 +88,11 @@ describe('who is handling an open item', () => {
         await change(admin, 'GIVE_BACK'); await change(ben, 'TAKE');
         expect(await change(admin, 'GIVE_BACK')).toMatchObject({ status: 200, rows: [] });
     });
+    it('giving back what nobody has changes nothing and leaves no trace in the audit trail', async () => {
+        await db.query("delete from fingence_workspace.audit where action like 'item.%'");
+        expect(await change(ana, 'GIVE_BACK')).toMatchObject({ status: 200, rows: [] });
+        expect((await db.query("select 1 from fingence_workspace.audit where action like 'item.%'")).rows).toEqual([]);
+    });
     it('what someone without access still holds can be taken by anyone', async () => {
         const gone = await redeem(await invite(admin, 'gone@example.invalid', 'FINANCE'));
         await change(gone, 'TAKE');
