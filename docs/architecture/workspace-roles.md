@@ -102,7 +102,7 @@ node scripts/workspace-owner-code.mjs "SAIC" superadmin@example.com
 
 The command writes a one-time Superadmin code to `.local/workspace/` and prints only its hash and the SQL to run as the
 owner (`select public.fingence_workspace_bootstrap(...)`). The first run creates the SAIC organization; later runs reuse it.
-Then open `/join` with the code.
+Then open `/join` with the code and that email.
 
 ## Locally
 

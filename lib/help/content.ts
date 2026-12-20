@@ -26,7 +26,7 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
         kept: 'They stay after you delete the run. There is no automatic deletion yet.' },
     { what: 'A copy of your documents and results, and your chat with the assistant', where: 'This browser tab only', who: 'Anyone using this tab.',
         kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
-    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password is stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
+    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password, and a reset code made for you, are stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
         kept: 'There is no automatic deletion yet.' },
     { what: 'Your assistant settings', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.', kept: 'Until you change them. There is no automatic deletion yet.' },
     { what: 'Answers given on the Testing checklist in November 2026', where: 'FinGence database (Supabase, Singapore)', who: 'Only the FinGence team. The checklist itself is gone.', kept: 'Until the FinGence team deletes them. There is no automatic deletion yet.' },

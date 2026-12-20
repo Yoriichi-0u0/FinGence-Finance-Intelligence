@@ -19,7 +19,7 @@ const hash = createHash('sha256').update(code).digest('hex');
 const dir = join('.local', 'workspace');
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const file = join(dir, `owner-code-${new Date().toISOString().slice(0, 10)}-${hash.slice(0, 8)}.txt`);
-writeFileSync(file, `FinGence one-time Superadmin invitation\nOrganization: ${name}\nSuperadmin email: ${email}\nCode: ${code}\n\nOpen <site>/join, enter the code and choose a password. It works once, within 72 hours.\nDelete this file after use.\n`, { mode: 0o600, flag: 'wx' });
+writeFileSync(file, `FinGence one-time Superadmin invitation\nOrganization: ${name}\nSuperadmin email: ${email}\nCode: ${code}\n\nOpen <site>/join, enter the code and the email above, and choose a password. It works once, within 72 hours.\nDelete this file after use.\n`, { mode: 0o600, flag: 'wx' });
 const quote = (s) => `'${s.replaceAll("'", "''")}'`;
 console.log(`Code written to ${file} (not printed).`);
 console.log(`Run as the project owner:\nselect public.fingence_workspace_bootstrap(${quote(name)}, ${quote(email.toLowerCase())}, '${hash}');`);
