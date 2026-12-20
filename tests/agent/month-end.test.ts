@@ -10,7 +10,7 @@ import { MONTH_END_VERSION, REVIEW_VERSION, type MonthEndReply, type ReviewReply
 import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { monthEndGet, monthEndRun, reviewGet, reviewRun } from '../../lib/server/agent/http';
-import { endOf } from '../../lib/server/agent/month-end';
+import { aboutOf, endOf, titleOf } from '../../lib/server/agent/month-end';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
 import * as h from '../../lib/server/workspace/handlers';
@@ -78,7 +78,7 @@ describe('every open item is gone through', () => {
         expect(open).toHaveLength(ends.length);
         const reply = await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(open.length))]), s));
         expect(reply).toMatchObject({ left: 0, by: 'Claude Opus 5.5', lookups: 2 });
-        reply.items.forEach((item, i) => { expect(item.end.text).toMatch(ends[i]); expect(item.title).toMatch(/^MYR 4,200\.00 to /); });
+        reply.items.forEach((item, i) => { expect(item.end.text).toMatch(ends[i]); expect(item.title).toMatch(/^MYR 4,200\.00 (to |out, “Shoplot rent”, )/); });
         // Nothing the check does reaches a figure, or what FinGence calls open.
         expect(JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v)).toBe(before);
         expect(JSON.stringify(reply.items.map(i => [i.title, i.sentences, i.end]))).not.toMatch(/BANK-|GL-/);
@@ -196,6 +196,24 @@ describe('what the live runs of 20 December 2026 taught', () => {
         const pay = BOOKS.split('\n').find(l => /Payroll/.test(l))!, c = await processDocuments([doc('bank.csv', BANK), doc('books.csv', BOOKS.split('\n').filter(l => l !== pay).join('\n')), doc('history.csv', HISTORY)]);
         const r = needsYou(c).find(x => x.cents === 940537n)!;
         expect(endOf(groundingIndex(c)!, r, []).text).toBe('The payroll summary or payslips for MYR 9,405.37, paid to Staff Payroll on 7 March 2026.');
+    });
+    it('points from an entry in the books to the same payment in the bank, also when the rules prepared an entry for it, and warns not to enter both', async () => {
+        // A regular supplier: the rules know its account, so the bank payment needs nobody and only the entry in the books is open.
+        const cells = BOOKS.split('\n').map(l => l.split(',')), ends: string[] = [];
+        for (const c of cells.filter(x => /Selangor Hardware|Kuching Packaging/i.test(x[7] ?? '') && x[2] > '2026-03-05' && x[2] < '2026-03-20')) {
+            const moved = [...c]; moved[5] = 'ZZ1234509876'; moved[2] = `2026-03-${Number(c[2].slice(8)) + 6}`;
+            const run = await processDocuments([doc('bank.csv', BANK), doc('books.csv', BOOKS.replace(c.join(','), moved.join(','))), doc('history.csv', HISTORY)]), open = needsYou(run), r = open.find(x => x.ledgerRecordIds.includes(c[0]) && !x.bankRecordId);
+            // Only where the bank holds exactly this amount: one of the sample's payments differs by a few cents, and that is another story.
+            if (r && open.length === 1 && run.outputs.reconciliation!.rows.bank.some(x => x.signedCents === String(Math.round(Number(c[10]) * 100)))) ends.push(endOf(groundingIndex(run)!, r, []).text);
+        }
+        expect(ends.length).toBeGreaterThan(1);
+        for (const e of ends) expect(e).toMatch(/^The bank shows the same amount on \d+ March 2026, under another reference\. FinGence prepared an entry for the bank record, so do not add it if they are the same\.$/);
+    });
+    it('names an entry that is only in the books by its own words, and allows that no cash moved', async () => {
+        const c = await processDocuments([doc('bank.csv', BANK), doc('books.csv', `${BOOKS.trimEnd()}\nGL-EXTRA-1,DEMO-001,2026-03-10,1000-BANK,MYR,ZZ5555555555,Year-end translation entry,,0.00,77.23,-77.23,Other`), doc('history.csv', HISTORY)]);
+        const r = needsYou(c).find(x => x.ledgerRecordIds.includes('GL-EXTRA-1'))!;
+        expect(endOf(groundingIndex(c)!, r, []).text).toBe('The bank slip or statement line for MYR 77.23, which the books show on 10 March 2026 and the bank does not, or what shows that no cash moved.');
+        expect(titleOf(aboutOf(groundingIndex(c)!, r), r)).toBe('MYR 77.23 out, “Year-end translation entry”, 10 March 2026, in the books only');
     });
     it('a pair of the same amount in opposite directions is not said to differ in amount', async () => {
         const s = planted['booked as money in'], bank = needsYou(s.c)[0].bankRecordId!, entry = s.c.outputs.reconciliation!.rows.ledger.find(x => x.reference === REF)!.recordId;

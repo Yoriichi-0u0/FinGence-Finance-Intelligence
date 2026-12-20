@@ -56,18 +56,21 @@ export type MonthEndOutcome =
     | { status: 'CHECKED'; items: CheckedItem[]; /** Open items this check did not reach, or whose text did not pass. */ left: number; lookups: number; run: AgentOutcome }
     | { status: 'STOPPED'; reason: ClaudeStopReason; code: string; run: AgentOutcome };
 
-type About = { payee: string | null; amount: string; date: string; out: boolean; /** The bank's own words call it pay. */ payroll: boolean };
+type About = { payee: string | null; /** The books' own words, for an entry only they have. */ memo: string | null; amount: string; date: string; out: boolean; /** The bank's own words call it pay. */ payroll: boolean };
 /** The open record in words, from the verified records alone. */
-function aboutOf(index: GroundingIndex, r: NeedsYouRecord): About {
+export function aboutOf(index: GroundingIndex, r: NeedsYouRecord): About {
     const o = index.context.outputs, row = r.bankRecordId ? index.rows.find(x => x.rowId === r.bankRecordId) : undefined;
     const rec = o.reconciliation?.rows.ledger.find(x => x.recordId === r.ledgerRecordIds[0]), bank = o.reconciliation?.rows.bank.find(x => x.recordId === r.bankRecordId);
     const signed = row ? toCents(row.signedAmount) : BigInt((bank ?? rec)?.signedCents ?? 0), iso = row?.date ?? (bank ?? rec)?.date ?? '';
-    return { payee: row && namesCounterparty(row) ? row.counterparty : null, amount: formatValue(money(r.cents, index.currency)), date: iso ? formatValue({ kind: 'DATE', iso }) : 'an unknown date', out: signed < 0n, payroll: /\b(payroll|salar(?:y|ies)|wages|gaji)\b/i.test(row ? `${row.counterparty} ${row.description}` : '') };
+    return { payee: row && namesCounterparty(row) ? row.counterparty : null, memo: r.bankRecordId ? null : rec?.description.trim() || null, amount: formatValue(money(r.cents, index.currency)), date: iso ? formatValue({ kind: 'DATE', iso }) : 'an unknown date', out: signed < 0n, payroll: /\b(payroll|salar(?:y|ies)|wages|gaji)\b/i.test(row ? `${row.counterparty} ${row.description}` : '') };
 }
-export function titleOf(a: About, r: NeedsYouRecord) { return `${a.amount} ${a.out ? 'to' : 'from'} ${a.payee ?? 'someone the records do not name'}, ${a.date}${r.bankRecordId ? '' : ', in the books only'}`; }
+export function titleOf(a: About, r: NeedsYouRecord) {
+    if (!r.bankRecordId) return `${a.amount} ${a.out ? 'out' : 'in'}, ${a.memo ? `“${a.memo.slice(0, 80)}”, ` : ''}${a.date}, in the books only`;
+    return `${a.amount} ${a.out ? 'to' : 'from'} ${a.payee ?? 'someone the records do not name'}, ${a.date}`;
+}
 /** The paper to ask for follows from the record: which side has it, and which way the money went. */
 export function askFor(a: About, r: NeedsYouRecord): string {
-    if (!r.bankRecordId) return `The bank slip or statement line for ${a.amount}, which the books show on ${a.date} and the bank does not.`;
+    if (!r.bankRecordId) return `The bank slip or statement line for ${a.amount}, which the books show on ${a.date} and the bank does not, or what shows that no cash moved.`;
     if (a.out && a.payroll) return `The payroll summary or payslips for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`;
     return a.out ? `The invoice or receipt for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`
         : `The sales invoice or remittance advice for ${a.amount}, received from ${a.payee ?? 'a payer the statement does not name'} on ${a.date}.`;
@@ -111,9 +114,15 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
         const sides = BigInt(same[0].signedCents) < 0n !== BigInt(own.signedCents) < 0n;
         return { kind: 'COMPARE', text: `${where} ${amount(same[0])}${sides ? ` as money ${BigInt(same[0].signedCents) < 0n ? 'out' : 'in'}` : ''} under the same reference, on ${on(same[0])}. Check which is right and correct your books.` };
     }
-    const openThere = new Set(open.filter(x => !!x.bankRecordId !== inBank).flatMap(idsOf)), alike = other.filter(x => openThere.has(x.recordId) && x.signedCents === own.signedCents);
-    if (alike.length === 1 && (inBank ? bank : ledger).filter(x => x.signedCents === own.signedCents && open.some(i => idsOf(i).includes(x.recordId))).length === 1)
-        return { kind: 'COMPARE', text: `${where} the same amount on ${on(alike[0])}, under another reference, and it is open too. Check whether they are the same.` };
+    // The same amount on the other side that no rule tied to anything: open like this one, or with an entry prepared for it. Adding
+    // that entry as well would book one payment twice, so the person is told.
+    const loose = (index.context.outputs.resolution?.periods ?? []).flatMap(p => p.items).filter(i => i.resolution === 'UNEXPLAINED' || i.resolution === 'ENTRY_PREPARED' || i.resolution === 'TIMING_OPEN');
+    const prepared = new Set(loose.flatMap(i => i.resolution === 'ENTRY_PREPARED' && i.bankRecordId ? [i.bankRecordId] : [])), untied = new Set([...loose.flatMap(i => [...(i.bankRecordId ? [i.bankRecordId] : []), ...i.ledgerRecordIds]), ...open.flatMap(idsOf)]);
+    const alike = (side: typeof other) => side.filter(x => untied.has(x.recordId) && x.signedCents === own.signedCents), there = alike(other);
+    if (there.length === 1 && alike(inBank ? bank : ledger).length === 1) {
+        const both = prepared.has(inBank ? own.recordId : there[0].recordId) ? 'FinGence prepared an entry for the bank record, so do not add it if they are the same.' : 'Check whether they are the same.';
+        return { kind: 'COMPARE', text: `${where} the same amount on ${on(there[0])}, under another reference. ${both}` };
+    }
     return ask;
 }
 
