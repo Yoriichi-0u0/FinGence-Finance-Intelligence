@@ -23,10 +23,10 @@ export async function listWork(request: Request, deps: WorkDeps) {
 }
 export async function changeWork(request: Request, deps: WorkDeps) {
     if (!deps.store) return new Response('Not found', { status: 404 });
-    const read = await boundedJson(request, 4_000);
-    if ('refusal' in read) return read.refusal;
     const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    const read = await boundedJson(request, 4_000);
+    if ('refusal' in read) return read.refusal;
     const b = body.safeParse(read.body);
     if (!b.success) return json({ code: 'INVALID_INPUT' }, 400);
     const { processingId, item, action, note } = b.data;

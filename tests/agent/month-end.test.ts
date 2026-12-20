@@ -291,6 +291,13 @@ describe('what was found is kept for the team', () => {
         expect(await review(look(LIST, CASH), say(first, bad), say(first, bad), say(first, bad))).toMatchObject({ partial: true });
         expect((await again(reviewGet, clean.run))?.reply).toMatchObject({ partial: false, findings: [{}, {}] });
     });
+    it('one that could not be kept is still shown, and the server log says so without its content', async () => {
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined), broken: typeof fetch = async (url, init) => String(url).endsWith('fingence_workspace_save_finding') ? new Response('{}', { status: 500 }) : transport(url, init);
+        const script = scriptedClaude([look(LIST, CASH), say(...honest(1))]);
+        await checked(await monthEndRun(post('/api/ai/agent/month-end', finance, { version: MONTH_END_VERSION, run: s().run, processingId: s().processingId }), { ...deps(), transport: broken, client: script.client, sleep: async () => undefined }));
+        expect(said.mock.calls).toEqual([[JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind: 'MONTH_END', reason: 'STORE_HTTP_500' })]]);
+        said.mockRestore();
+    });
     it('only for someone signed in to the organization', async () => {
         expect((await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`), deps())).status).toBe(401);
         expect(await again(monthEndGet, 'not-an-id')).toBeNull();

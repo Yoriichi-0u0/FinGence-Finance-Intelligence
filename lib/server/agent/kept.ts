@@ -61,14 +61,17 @@ const leftOut = (reply: object) => { const r = reply as { left?: unknown; partia
  * still shown to the person who asked for it.
  */
 export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
+    // Only a code, never what was found: without it, nobody would know that the team pays for the same run twice.
+    const notKept = (reason: string) => console.error(JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind, reason }));
     try {
         if (leftOut(reply) > 0) {
             const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
             const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
             if (fuller && leftOut(fuller) < leftOut(reply)) return;
         }
-        await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited) }, deps.store, deps.transport);
-    } catch { /* The person who asked still sees it. */ }
+        const saved = await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited) }, deps.store, deps.transport);
+        if (!saved.ok) notKept(saved.error);
+    } catch { notKept('FAILED'); }
 }
 
 /** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */

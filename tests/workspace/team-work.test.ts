@@ -118,6 +118,8 @@ describe('what it refuses', () => {
     it('someone signed out, another site, an unknown run and a body it does not know', async () => {
         expect((await changeWork(post('/x', { processingId, item: ITEM, action: 'TAKE' }), deps())).status).toBe(401);
         expect((await listWork(new Request(`${ORIGIN}/x`), deps())).status).toBe(401);
+        // Who is asking comes before what they sent.
+        for (const sent of [{}, { processingId, item: ITEM, action: 'DONE', note: 'x'.repeat(5_000) }]) expect((await changeWork(post('/x', sent), deps())).status).toBe(401);
         expect((await changeWork(post('/x', { processingId, item: ITEM, action: 'TAKE' }, ana, 'https://elsewhere.example'), deps())).status).toBe(403);
         expect(await change(ana, 'TAKE', { processingId: 'a'.repeat(24) })).toMatchObject({ status: 404, code: 'NOT_FOUND' });
         for (const more of [{ item: 'cash:1' }, { item: `bank:${'x'.repeat(81)}` }, { amount: '1.00' }]) expect((await change(ana, 'TAKE', more)).status).toBe(400);
