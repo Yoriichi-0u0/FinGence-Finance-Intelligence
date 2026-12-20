@@ -436,25 +436,26 @@ details[open] > summary .disclosure-chevron {
   transform: rotate(90deg);
 }
 
-/* Popovers (the account menu) come and go in the top layer: a short fade and a small drop, entirely in CSS. */
-[popover] {
+/* The account menu comes and goes in the top layer: a short fade and a small drop, entirely in CSS. Only this one popover:
+   a password manager's list is a popover too, and Apple's closes itself when the page makes it see-through, even in a fade. */
+.account-pop[popover] {
   opacity: 0;
   translate: 0 -4px;
   transition: opacity 0.12s ease-out, translate 0.12s ease-out, overlay 0.12s ease-out allow-discrete, display 0.12s ease-out allow-discrete;
 }
-[popover]:popover-open {
+.account-pop[popover]:popover-open {
   opacity: 1;
   translate: none;
 }
 @starting-style {
-  [popover]:popover-open {
+  .account-pop[popover]:popover-open {
     opacity: 0;
     translate: 0 -4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [popover],
-  [popover]:popover-open {
+  .account-pop[popover],
+  .account-pop[popover]:popover-open {
     translate: none;
   }
 }
