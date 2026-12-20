@@ -16,6 +16,7 @@ the new version and its date.
 
 ### Fixed
 - **Joining asks for your email too,** so that a password manager saves your email with the new password, not the invitation code.
+- **Password managers work on the sign-in page again:** the list from Apple Passwords closed itself as soon as it opened, because FinGence's fade for its own account menu also reached it (#220).
 - **A backup is really saved when Operations says so:** in Chrome and Edge, FinGence now asks where to save first, writes the file there and reads it back before it says Saved. Before, the browser could refuse the file without a word while the page said it was in your downloads. Other browsers get a link to save it. Making one is also faster (#218).
 - **A document that was set aside says why in plain words beside the document too,** not only in the list above it (#216).
 

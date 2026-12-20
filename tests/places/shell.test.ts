@@ -150,6 +150,13 @@ describe('the account menu and Fin as the browser\'s own overlays', () => {
         expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*overlay[^;]*allow-discrete/);
         expect(css).toMatch(/\[popover\][^{]*\{[^}]*transition:[^;]*display/);
     });
+    it('styles only its own popover: a password manager adds one too, and closes it when the page makes it see-through', () => {
+        // Apple's iCloud Passwords extension checks its list's opacity all the time and takes it away below 1, even during a fade.
+        const css = readFileSync('app/globals.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const selectors = [...css.matchAll(/([^{};]+)\{/g)].flatMap(m => m[1].split(',')).map(x => x.trim()).filter(x => /\[popover|:popover-open/.test(x));
+        expect(selectors.length).toBeGreaterThan(0);
+        expect(selectors.filter(x => !x.startsWith('.account-pop'))).toEqual([]);
+    });
     it('keeps Fin off a printed page even while it is open', () => {
         // `open:flex` is more specific than `print:hidden`, so the hiding rule lives outside the layers, where it wins.
         const css = readFileSync('app/globals.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
