@@ -2,7 +2,7 @@ import 'server-only';
 import type { AnswerContext, CheckedPart } from '../../fin/answer';
 import { needsYou, type NeedsYouRecord } from '../../demo/attention';
 import { periodCategories } from '../../fin/question-filter';
-import { MAX_ROWS } from '../../fin/tools';
+import { MAX_ROWS, underSameReference } from '../../fin/tools';
 import { formatValue, money, type Fact } from '../../grounded-qa/facts';
 import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
 import { namesCounterparty, toCents } from '../../poc-anomalies/source';
@@ -30,9 +30,15 @@ INVESTIGATE FIRST. Call needs_you. Then look into every item, several calls in o
 - the same payee in the earlier months: transactions with from and to. A payment like the ones before it is a gap in the books, and
   a payee never seen before is a different question;
 - where it was read from (record_source), when the amount or the name looks misread.
-THEN WRITE one part for each item, in order, with two or three short sentences:
+THEN WRITE one part for each item, in order, with two or three short sentences, never more:
 - say which record it is by its payee, date and amount, from its "Needs a person" fact, and cite that fact;
 - say what you looked at and what it shows, and cite at least one other fact, also when the lookup found nothing.
+- If anomaly_detail lists entries "In the books under the same reference", say what they hold: that is what the person must compare.
+  Then never say that the books do not show the payment.
+- For a payment like the ones before it, give the latest earlier one with its amount and date. That helps more than a total.
+- Write as you would speak to a colleague. Leave out the fields outcome, rules, severity, bookedAs and needsYouBecause, and the words
+  flagged and outlier: say "the books do not confirm it" yourself. Give the document and line only when you think something was misread.
+  No number words either, not even one, two, first or second. Before a count, use words that fit one and many, as in "Earlier payments to this payee: {F9.matching}".
 - Do not ask for a paper and do not say what to do: FinGence adds that under each item.
 - Never say that an item is settled, matched, explained or resolved. A pair that passed check_match is "a record in the books that passes every test".
 - Never give a record's ID, and leave out fields that hold one. Never write "because". Name each month with a period field.
@@ -50,18 +56,19 @@ export type MonthEndOutcome =
     | { status: 'CHECKED'; items: CheckedItem[]; /** Open items this check did not reach, or whose text did not pass. */ left: number; lookups: number; run: AgentOutcome }
     | { status: 'STOPPED'; reason: ClaudeStopReason; code: string; run: AgentOutcome };
 
-type About = { payee: string | null; amount: string; date: string; out: boolean };
+type About = { payee: string | null; amount: string; date: string; out: boolean; /** The bank's own words call it pay. */ payroll: boolean };
 /** The open record in words, from the verified records alone. */
 function aboutOf(index: GroundingIndex, r: NeedsYouRecord): About {
     const o = index.context.outputs, row = r.bankRecordId ? index.rows.find(x => x.rowId === r.bankRecordId) : undefined;
     const rec = o.reconciliation?.rows.ledger.find(x => x.recordId === r.ledgerRecordIds[0]), bank = o.reconciliation?.rows.bank.find(x => x.recordId === r.bankRecordId);
     const signed = row ? toCents(row.signedAmount) : BigInt((bank ?? rec)?.signedCents ?? 0), iso = row?.date ?? (bank ?? rec)?.date ?? '';
-    return { payee: row && namesCounterparty(row) ? row.counterparty : null, amount: formatValue(money(r.cents, index.currency)), date: iso ? formatValue({ kind: 'DATE', iso }) : 'an unknown date', out: signed < 0n };
+    return { payee: row && namesCounterparty(row) ? row.counterparty : null, amount: formatValue(money(r.cents, index.currency)), date: iso ? formatValue({ kind: 'DATE', iso }) : 'an unknown date', out: signed < 0n, payroll: /\b(payroll|salar(?:y|ies)|wages|gaji)\b/i.test(row ? `${row.counterparty} ${row.description}` : '') };
 }
 export function titleOf(a: About, r: NeedsYouRecord) { return `${a.amount} ${a.out ? 'to' : 'from'} ${a.payee ?? 'someone the records do not name'}, ${a.date}${r.bankRecordId ? '' : ', in the books only'}`; }
 /** The paper to ask for follows from the record: which side has it, and which way the money went. */
 export function askFor(a: About, r: NeedsYouRecord): string {
     if (!r.bankRecordId) return `The bank slip or statement line for ${a.amount}, which the books show on ${a.date} and the bank does not.`;
+    if (a.out && a.payroll) return `The payroll summary or payslips for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`;
     return a.out ? `The invoice or receipt for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`
         : `The sales invoice or remittance advice for ${a.amount}, received from ${a.payee ?? 'a payer the statement does not name'} on ${a.date}.`;
 }
@@ -70,7 +77,7 @@ export function askFor(a: About, r: NeedsYouRecord): string {
  * explains the other, only when a pair for this item passed every test and the part cites it. A clause that denies it is fine:
  * "No record in the books matches it".
  */
-const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clear(?:s|ed)?)\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry))\b/i;
+const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clear(?:s|ed)?)\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry)(?=.*\b(?:books|entry|entries|ledger)\b))\b/i;
 const DENIED = /\b(no|not|never|nothing|none|nobody|neither|nor|without|cannot|\w+n't)\b/i;
 export function overclaim(part: CheckedPart, proven: boolean): string | null {
     for (const s of part.sentences) for (const clause of s.map(x => 'text' in x ? x.text : ' # ').join('').replace(/\bpossible match(?:es)?\b/gi, '').split(/[.,;:]|\b(?:but|and|while)\b/i)) {
@@ -94,7 +101,7 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
     const ids = new Set(idsOf(r)), tested = new Set(facts.filter(f => passed(f) && f.sources.some(s => ids.has(s.id))).flatMap(f => f.sources.filter(s => !ids.has(s.id)).map(s => s.id)));
     const match = tested.size === 1 ? other.find(x => tested.has(x.recordId)) : undefined;
     if (match) return { kind: 'COMPARE', text: `${where} ${amount(match)} on ${on(match)}, which passes every test for a match. If they are the same, correct your books.` };
-    const reference = own.reference.trim(), same = reference && (inBank ? bank : ledger).filter(x => x.reference.trim() === reference).length === 1 ? other.filter(x => x.reference.trim() === reference) : [];
+    const same = underSameReference(index, own.recordId);
     if (same.length > 1) {
         const days = [...new Set(same.map(on))].join(' and '), sum = same.reduce((t, x) => t + BigInt(x.signedCents), 0n), several = `${where} ${same.length} entries under the same reference that add up to`;
         if (same.every(x => x.signedCents === own.signedCents)) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${days}. Keep one and correct your books.` };
@@ -109,6 +116,11 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
         return { kind: 'COMPARE', text: `${where} the same amount on ${on(alike[0])}, under another reference, and it is open too. Check whether they are the same.` };
     return ask;
 }
+
+/** "Nothing in the books records it", when the books do hold entries under its reference: those are what the person must compare. */
+const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never|missing|absent|without)\b[^.,;:]{0,60}\bbooks\b|\bbooks\b[^.,;:]{0,60}\b(?:not|n't|no|nothing|none|never|without)\b/i;
+const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did) not (?:confirm|agree|match)\b/gi, '')));
+const MAX_SENTENCES = 3;
 
 /** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */
 export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[]): Record<string, unknown> | null {
@@ -128,6 +140,9 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
         if (named) return named;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
         if (!cited.some(f => f.label !== label)) return 'it cites only the list. Look into the record with another tool, and cite what that shows';
+        const held = r.bankRecordId ? underSameReference(index, r.bankRecordId).length : 0;
+        if (held && deniesBooks(part)) return 'it says that the books do not hold this record, but they hold an entry or entries under the same reference. Look at them with anomaly_detail and say what they show';
+        if (part.sentences.length > MAX_SENTENCES) return 'it is too long. Keep to at most three sentences, with what helps the person most';
         return overclaim(part, cited.some(f => passed(f) && f.sources.some(s => idsOf(r).includes(s.id))));
     };
     let lookups = 0;

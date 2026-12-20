@@ -12,7 +12,7 @@ import { rpc, type Store } from './store';
 export type WorkDeps = { store: Store | null; transport: typeof fetch };
 const body = z.strictObject({ processingId: z.string().regex(/^[0-9a-f]{8,64}$/), item: workItemSchema, action: workActionSchema, note: z.string().trim().min(1).max(300).optional() })
     .refine(b => b.action !== 'DONE' || !!b.note);
-const STATUS: Record<string, number> = { FORBIDDEN: 403, NOT_FOUND: 404, INVALID_INPUT: 400, HELD_BY_ANOTHER: 409, ALREADY_DONE: 409, NOT_DONE: 409 };
+const STATUS: Record<string, number> = { FORBIDDEN: 403, NOT_FOUND: 404, INVALID_INPUT: 400, HELD_BY_ANOTHER: 409, ALREADY_DONE: 409, NOT_DONE: 409, TOO_MANY_ITEMS: 429 };
 const answer = (result: { ok: true; value: { work: Work[] } } | { ok: false; error: string }) => result.ok ? json(result.value) : json({ code: STATUS[result.error] ? result.error : 'WORKSPACE_UNAVAILABLE' }, STATUS[result.error] ?? 503);
 
 export async function listWork(request: Request, deps: WorkDeps) {

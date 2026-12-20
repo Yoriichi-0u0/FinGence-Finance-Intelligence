@@ -152,6 +152,60 @@ describe('it never says more than the records do', () => {
     });
 });
 
+describe('what the live runs of 20 December 2026 taught', () => {
+    const said = (r: { items: { sentences: ({ text: string } | { value: string })[][] }[] }) => r.items.map(i => i.sentences.map(x => x.map(y => 'text' in y ? y.text : y.value).join('')).join(' ')).join(' | ');
+    it('never says that the books hold nothing when they hold entries under the same reference, and shows Claude those entries', async () => {
+        for (const name of ['typed with two digits swapped', 'booked twice', 'booked as money in']) {
+            const s = planted[name], rowId = needsYou(s.c)[0].bankRecordId!;
+            for (const claim of ['nothing in the books records it', 'the books do not show it', 'it is missing from the books', 'there is no entry for it in the books']) {
+                const script = scriptedClaude([look(LIST, CASH, ['anomaly_detail', { rowId }]), say(['item 1', `{F2.amount} is open and ${claim}, while net cash movement was {F3.net}.`, ['F2', 'F3']]), say(honest(1)[0])]);
+                expect(said(await checked(await check(script, s))), `${name}: ${claim}`).not.toContain(claim);
+                expect(JSON.stringify(script.sent[2].body.messages.at(-1))).toMatch(/under the same reference/);
+                expect(JSON.stringify(script.sent[1].body.messages)).toMatch(/In the books under the same reference #1/);
+            }
+        }
+        // Where the books really hold nothing, it may say so.
+        const s = planted['missing from the books'], script = scriptedClaude([look(LIST, CASH), say(['item 1', '{F2.amount} is open and the books do not show it, while net cash movement was {F3.net}.', ['F2', 'F3']])]);
+        expect(said(await checked(await check(script, s)))).toContain('the books do not show it');
+    });
+    it('accepts what Claude rightly wrote and the first checks refused', async () => {
+        const s = planted['typed with two digits swapped'], rowId = needsYou(s.c)[0].bankRecordId!, entry = s.c.outputs.reconciliation!.rows.ledger.find(x => x.reference === REF)!.recordId;
+        // F2 the open record, F3 the cash, F4 the unusual record, F5 the entry under the same reference, F6 the tested pair.
+        const steps = () => look(LIST, CASH, ['anomaly_detail', { rowId }], ['check_match', { bankRecordId: rowId, ledgerRecordId: entry }]);
+        for (const [text, cites] of [
+            ['This is a payment of {F2.amount} on {F2.date}, and the books do not confirm it: net cash movement was {F3.net}.', ['F2', 'F3']],
+            ['{F2.amount} is open, and the books hold an entry under the same reference for {F5.amount}; when tested as a pair they do not pass, as {F6.failedBecause}.', ['F2', 'F5', 'F6']],
+            ['{F2.amount} on {F2.date} is open, and the latest payment is this same payment, while net cash movement was {F3.net}.', ['F2', 'F3']],
+        ] as [string, string[]][]) {
+            const script = scriptedClaude([steps(), say(['item 1', text, cites])]);
+            expect((await checked(await check(script, s))).items, text).toHaveLength(1);
+        }
+    });
+    it('"the books do not confirm it" stays refused for a record the books do confirm', async () => {
+        const s = planted['missing from the books'], settled = s.c.outputs.anomalyResolution!.items.find(a => a.resolution !== 'FLAGGED')!, claim = 'The books do not confirm';
+        const script = scriptedClaude([look(LIST, CASH, ['anomaly_detail', { rowId: settled.row.rowId }]), say(['item 1', `{F2.amount} is open. ${claim} {F4.amount} either.`, ['F2', 'F4']]), say(honest(1)[0])]);
+        expect(said(await checked(await check(script, s)))).not.toContain(claim);
+    });
+    it('keeps each item to three sentences', async () => {
+        const four = (n: number): Step => ({ usage, content: [{ type: 'text', text: JSON.stringify({ kind: 'ANSWER', parts: [{ about: 'item 1', sentences: Array.from({ length: n }, () => ({ text: '{F2.amount} is open, and net cash movement was {F3.net}.', cites: ['F2', 'F3'] })) }], links: [], nextStep: null }) }] });
+        const script = scriptedClaude([look(LIST, CASH), four(4), four(3)]);
+        expect((await checked(await check(script, planted['missing from the books']))).items[0].sentences).toHaveLength(3);
+        expect(JSON.stringify(script.sent[2].body.messages.at(-1))).toMatch(/at most three sentences/);
+    });
+    it('asks for the payroll summary, not an invoice, when the bank calls it payroll', async () => {
+        const pay = BOOKS.split('\n').find(l => /Payroll/.test(l))!, c = await processDocuments([doc('bank.csv', BANK), doc('books.csv', BOOKS.split('\n').filter(l => l !== pay).join('\n')), doc('history.csv', HISTORY)]);
+        const r = needsYou(c).find(x => x.cents === 940537n)!;
+        expect(endOf(groundingIndex(c)!, r, []).text).toBe('The payroll summary or payslips for MYR 9,405.37, paid to Staff Payroll on 7 March 2026.');
+    });
+    it('a pair of the same amount in opposite directions is not said to differ in amount', async () => {
+        const s = planted['booked as money in'], bank = needsYou(s.c)[0].bankRecordId!, entry = s.c.outputs.reconciliation!.rows.ledger.find(x => x.reference === REF)!.recordId;
+        const script = scriptedClaude([look(LIST, CASH, ['check_match', { bankRecordId: bank, ledgerRecordId: entry }]), say(honest(1)[0])]);
+        await checked(await check(script, s));
+        const shown = JSON.stringify(script.sent[1].body.messages);
+        expect(shown).toMatch(/one is money in and the other is money out/); expect(shown).not.toMatch(/the amounts differ/);
+    });
+});
+
 describe('what was found is kept for the team', () => {
     const s = () => planted['missing from the books'];
     it('a teammate reads the same words without Claude being asked again', async () => {

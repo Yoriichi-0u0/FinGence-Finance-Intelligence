@@ -84,7 +84,8 @@ function checkMatch(env: AgentEnv, args: { bankRecordId: string; ledgerRecordId:
     const sources: Draft['sources'] = [{ kind: 'BANK_ROW', id: bank.recordId }, { kind: 'LEDGER_ROW', id: ledger.recordId }], label = `Test of ${bank.recordId} with ${ledger.recordId}`;
     if (alreadyTogether(context, bank.recordId, ledger.recordId)) return { drafts: [{ label, primary: 'verdict', fields: { verdict: text('The rules already matched these two records') }, sources }], total: 1 };
     const { checks, passed } = verifyUnexplainedPair(context, scope, bank, ledger), bad = new Set(Object.entries(checks).filter(([, v]) => v === false).map(([k]) => k));
-    const why = FAILED.filter(([ids]) => ids.some(id => bad.has(id))).map(([, words]) => words), known = new Set(FAILED.flatMap(([ids]) => ids));
+    const opposite = BigInt(bank.signedCents) === -BigInt(ledger.signedCents);
+    const why = FAILED.filter(([ids]) => ids.some(id => bad.has(id))).map(([ids, words]) => opposite && ids.includes('equalSignedCents') ? 'the amount is the same, but one is money in and the other is money out' : words), known = new Set(FAILED.flatMap(([ids]) => ids));
     if ([...bad].some(id => !known.has(id))) why.push('a record could not be confirmed against its document');
     return {
         drafts: [{

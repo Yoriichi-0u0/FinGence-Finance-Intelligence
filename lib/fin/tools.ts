@@ -249,11 +249,21 @@ function needsAPerson(index: GroundingIndex): Ran {
     };
 }
 
+/**
+ * The records on the other side under the same reference as this one, when only this record on its own side has that
+ * reference. A flagged payment can still stand in the books like this: mistyped, booked twice or on the wrong side.
+ */
+export function underSameReference(index: GroundingIndex, recordId: string): Rec[] {
+    const { bank, ledger } = records(index), inBank = bank.has(recordId), own = bank.get(recordId) ?? ledger.get(recordId), reference = own?.reference.trim();
+    const here = [...(inBank ? bank : ledger).values()], there = [...(inBank ? ledger : bank).values()], same = (r: Rec) => r.reference.trim() === reference;
+    return reference && here.filter(same).length === 1 ? there.filter(same) : [];
+}
+
 // ---- Read: one anomaly ----------------------------------------------------------------------------------------------
 function anomalyDetail(index: GroundingIndex, args: { rowId: string }): Ran {
     const o = index.context.outputs, a = o.anomalies.find(x => x.row.rowId === args.rowId), currency = index.currency;
     if (!a) throw new ToolError(`No anomaly candidate on bank row ${args.rowId} in this run.`);
-    const r = o.anomalyResolution?.items.find(x => x.row.rowId === args.rowId);
+    const r = o.anomalyResolution?.items.find(x => x.row.rowId === args.rowId), held = r?.resolution === 'FLAGGED' ? underSameReference(index, args.rowId) : [];
     const cents = toCents(a.row.signedAmount);
     return {
         drafts: [{
@@ -266,8 +276,8 @@ function anomalyDetail(index: GroundingIndex, args: { rowId: string }): Ran {
                 bookedAs: plain(r?.booked?.ledgerRecordIds.join(', ')),
             },
             sources: [{ kind: 'ANOMALY', id: a.row.rowId }, { kind: 'BANK_ROW', id: a.row.rowId }, ...(r?.booked?.ledgerRecordIds ?? []).map(id => ({ kind: 'LEDGER_ROW' as const, id }))],
-        }],
-        total: 1,
+        }, ...held.map((x, n) => recordDraft(`In the books under the same reference #${n + 1}`, 'LEDGER', x, currency))],
+        total: 1 + held.length,
     };
 }
 
@@ -432,7 +442,7 @@ export const FIN_TOOLS = {
     exceptions: { tier: 'READ', description: 'Only the reconciliation items no stated rule explained, with their IDs. An empty list does not mean that nothing needs a person: use needs_you for that.', args: z.strictObject({}), run: exceptions },
     exception_detail: { tier: 'READ', description: 'One reconciliation item with its bank and ledger records and any correcting entry.', args: z.strictObject({ id }), run: exceptionDetail },
     candidate_matches: { tier: 'COMPUTE', description: 'Records on the other side that might settle an item, ranked by code on amount, shared reference and days apart. Leads only, never confirmed matches.', args: z.strictObject({ id, limit: z.number().int().min(1).max(5) }), run: candidateMatches },
-    anomaly_detail: { tier: 'READ', description: 'One anomaly candidate: its record, the rules it met, and what the books say.', args: z.strictObject({ rowId: id }), run: anomalyDetail },
+    anomaly_detail: { tier: 'READ', description: 'One anomaly candidate: its record, the rules it met, what the books say, and any entries the books hold under the same reference.', args: z.strictObject({ rowId: id }), run: anomalyDetail },
     categories: { tier: 'READ', description: 'Cash by category, from the books\' own labels, largest first, with how much was classified.', args: z.strictObject({ limit: z.number().int().min(1).max(MAX_ROWS - 1), category: z.string().min(1).max(60).optional().describe('One category by its exact name'), ...range }), run: categories },
     cash_flow_statement: { tier: 'READ', description: 'The cash flow statement by activity and category, against the earlier period of the same length.', args: z.strictObject({}), run: cashFlow },
     biggest_changes: { tier: 'READ', description: 'The categories that changed most against the earlier period.', args: z.strictObject({ limit: z.number().int().min(1).max(6) }), run: changes },

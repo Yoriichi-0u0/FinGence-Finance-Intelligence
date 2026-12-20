@@ -59,7 +59,8 @@ end $$;
 
 -- One step on one item. Its row is locked first, so two people cannot both get it.
 --   TAKE: a free one, or one whose holder has no access any more. TAKE_OVER: a teammate's, for an Admin and above.
---   GIVE_BACK: your own, or anyone's for an Admin. DONE: a free one or your own, with a note. REOPEN: your own, or anyone's for an Admin.
+--   GIVE_BACK: your own, or anyone's for an Admin. DONE: a free one or your own, with a note. REOPEN: your own, or anyone's for an Admin; it goes
+--   back to the person who finished it, with their note.
 create or replace function public.fingence_workspace_change_work(p_token_hash text, p_processing text, p_item text, p_action text, p_note text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare a record; w fingence_workspace.item_work; admin boolean; free boolean; held boolean; said text := nullif(btrim(p_note), '');
@@ -77,12 +78,14 @@ begin
     if w.state = 'DONE' and p_action <> 'REOPEN' then return jsonb_build_object('error', 'ALREADY_DONE'); end if;
     if p_action = 'REOPEN' and w.state is distinct from 'DONE' then return jsonb_build_object('error', 'NOT_DONE'); end if;
     if held and not (admin and p_action in ('TAKE_OVER', 'GIVE_BACK', 'REOPEN')) then return jsonb_build_object('error', 'HELD_BY_ANOTHER'); end if;
+    -- Far more than one run leaves open; a stop for a loop that sends made-up items.
+    if w.id is null and p_action <> 'GIVE_BACK' and (select count(*) from fingence_workspace.item_work x where x.organization_id = a.organization_id and x.processing_id = p_processing) >= 500 then return jsonb_build_object('error', 'TOO_MANY_ITEMS'); end if;
     if p_action = 'GIVE_BACK' then
         delete from fingence_workspace.item_work x where x.id = w.id;
     else
         insert into fingence_workspace.item_work (organization_id, member_id, processing_id, item, state, note)
         values (a.organization_id, a.member_id, p_processing, p_item, case when p_action = 'DONE' then 'DONE' else 'TAKEN' end, case when p_action = 'DONE' then said end)
-        on conflict (organization_id, processing_id, item) do update set member_id = excluded.member_id, state = excluded.state, updated_at = now(),
+        on conflict (organization_id, processing_id, item) do update set member_id = case when p_action = 'REOPEN' then item_work.member_id else excluded.member_id end, state = excluded.state, updated_at = now(),
             note = coalesce(excluded.note, item_work.note);
     end if;
     -- Never the note: it can say anything.
@@ -149,7 +152,7 @@ begin
         ('saved_files', 500, 'organization_id = $1', 'sha256', 'sha256'),
         ('saved_runs', 10, 'organization_id = $1', 'created_at, id', 'id'),
         ('item_work', 500, 'organization_id = $1', 'created_at, id', 'id'),
-        ('fin_findings', 50, 'organization_id = $1', 'created_at, id', 'id')
+        ('fin_findings', 5, 'organization_id = $1', 'created_at, id', 'id')
     ) as t(name, page, mine, ordered, key) where t.name = p_table;
     if page is null then return jsonb_build_object('error', 'UNKNOWN_TABLE'); end if;
     -- The fingerprint is of every key the table has, in order, so the caller can tell that it read exactly those rows. One

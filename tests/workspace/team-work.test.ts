@@ -72,10 +72,10 @@ describe('who is handling an open item', () => {
         expect(await seen(ben)).toMatchObject([{ state: 'DONE', by: 'ana@example.invalid', note: 'It was the March rent.' }]);
         expect(await change(ben, 'TAKE')).toMatchObject({ status: 409, code: 'ALREADY_DONE' });
     });
-    it('only who finished it, or an Admin, opens it again, with its note kept', async () => {
+    it('only who finished it, or an Admin, opens it again, and it goes back to that person with its note', async () => {
         await change(ana, 'DONE', { note: 'It was the March rent.' });
         expect(await change(ben, 'REOPEN')).toMatchObject({ status: 409, code: 'HELD_BY_ANOTHER' });
-        expect(await change(admin, 'REOPEN')).toMatchObject({ status: 200, rows: [{ state: 'TAKEN', by: 'admin@example.invalid', note: 'It was the March rent.' }] });
+        expect(await change(admin, 'REOPEN')).toMatchObject({ status: 200, rows: [{ state: 'TAKEN', by: 'ana@example.invalid', mine: false, note: 'It was the March rent.' }] });
         expect(await change(admin, 'REOPEN')).toMatchObject({ status: 409, code: 'NOT_DONE' });
     });
     it('giving it back frees it, and an Admin can take over or free a teammate\'s', async () => {
@@ -112,6 +112,12 @@ describe('what it refuses', () => {
         for (const more of [{ item: 'cash:1' }, { item: `bank:${'x'.repeat(81)}` }, { amount: '1.00' }]) expect((await change(ana, 'TAKE', more)).status).toBe(400);
         expect((await change(ana, 'APPROVE')).status).toBe(400);
         expect(await seen(ana)).toEqual([]);
+    });
+    it('more items than a run could ever leave open', async () => {
+        await db.query(`insert into fingence_workspace.item_work (organization_id, processing_id, item, state) select $1::uuid, $2, 'bank:made-up-' || n, 'TAKEN' from generate_series(1, 500) n`, [organization, processingId]);
+        expect(await change(ana, 'TAKE')).toMatchObject({ status: 429, code: 'TOO_MANY_ITEMS' });
+        await db.query("delete from fingence_workspace.item_work where item = 'bank:made-up-1'");
+        expect((await change(ana, 'TAKE')).status).toBe(200); expect((await change(ana, 'GIVE_BACK')).status).toBe(200);
     });
     it('callers other than the server, and reading the tables directly', async () => {
         for (const fn of ['fingence_workspace_work(text)', 'fingence_workspace_change_work(text, text, text, text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb)', 'fingence_workspace_finding(text, uuid, text)', 'fingence_workspace_backup(text, text, int)'])
