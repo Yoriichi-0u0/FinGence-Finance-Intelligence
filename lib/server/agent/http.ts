@@ -7,7 +7,7 @@ import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from 
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, processingGate } from '../workspace/session';
-import { contentOf, keep, keptReply } from './kept';
+import { keep, keptReply } from './kept';
 import { checkMonthEnd } from './month-end';
 import { askAgent } from './question';
 import { writeReport } from './report';
@@ -83,12 +83,12 @@ export const agentAnswer = (request: Request, deps: AgentHttpDeps): Promise<Resp
 /** Fin looks into a run by itself. Nothing is asked; what it found is kept for the team. */
 export const reviewRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reviewRequestSchema>, ReviewReply>(request, deps, {
     name: 'review', turn: 'review', body: reviewRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
-    work: (period, _, send) => review(period, request.headers, deps, send),
+    work: (period, body, send) => review(period, body.run, request.headers, deps, send),
 });
 /** Every open item of a run, one by one. With nothing open, Claude is not asked. */
 export const monthEndRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof monthEndRequestSchema>, MonthEndReply>(request, deps, {
     name: 'month-end', turn: 'month-end', body: monthEndRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
-    work: (period, _, send) => monthEnd(period, request.headers, deps, send),
+    work: (period, body, send) => monthEnd(period, body.run, request.headers, deps, send),
 });
 /** The report's commentary. The report's statements, notes and tables are FinGence's own and are not touched. */
 export const reportRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reportRequestSchema>, ReportReply>(request, deps, {
@@ -97,22 +97,22 @@ export const reportRun = (request: Request, deps: AgentHttpDeps): Promise<Respon
 });
 const since = (started: number) => Math.round((Date.now() - started) / 100) / 10;
 
-async function review(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
+async function review(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
     const started = Date.now(), tools = new Set<string>();
     const r = await reviewPeriod(agentEnv(period, headers, deps), { client: deps.client, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: ReviewReply = { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
-    await keep(deps, { ...period, processingId: period.index.processingId }, 'REVIEW', contentOf(reply, r.run.calls, r.findings.flatMap(f => f.cited)));
+    await keep(agentEnv(period, headers, deps), headers, deps, { ...period, run }, 'REVIEW', reply, r.run.calls, r.findings.flatMap(f => f.cited));
     return reply;
 }
 
-async function monthEnd(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<MonthEndReply> {
+async function monthEnd(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<MonthEndReply> {
     const started = Date.now(), tools = new Set<string>();
     const r = await checkMonthEnd(agentEnv(period, headers, deps), { client: deps.client, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'NOTHING_OPEN') return r;
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: MonthEndReply = { status: 'CHECKED', items: r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), left: r.left, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
-    await keep(deps, { ...period, processingId: period.index.processingId }, 'MONTH_END', contentOf(reply, r.run.calls, r.items.flatMap(i => i.part.cited)));
+    await keep(agentEnv(period, headers, deps), headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited));
     return reply;
 }
 

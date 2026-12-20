@@ -46,9 +46,29 @@ export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply:
     return [...cited].every(id => ledger.some(f => f.id === id)) ? { reply: kept.data.reply, facts: ledger } : null;
 }
 
-/** Keeps a finding for the team. One that cannot be kept is still shown to the person who asked for it. */
-export async function keep(deps: HistoryDeps, of: { organizationId: string; memberId: string; processingId: string }, kind: KeptKind, content: object): Promise<void> {
-    await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: of.processingId, p_kind: kind, p_content: content }, deps.store, deps.transport).catch(() => undefined);
+type Found = { content: unknown; at: string; by: string | null };
+const found = (tokenHash: string, run: string, kind: KeptKind, deps: HistoryDeps) => rpc<Found>('fingence_workspace_finding', { p_token_hash: tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
+/** The kept reply as it may be shown now, or null when it no longer holds. */
+async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<Record<string, unknown> | null> {
+    const same = await recheck(env, content);
+    return same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);
+}
+/** How much a reply leaves out: items not gone through, or a finding that did not pass. */
+const leftOut = (reply: object) => { const r = reply as { left?: unknown; partial?: unknown }; return typeof r.left === 'number' ? r.left : r.partial === true ? 1 : 0; };
+
+/**
+ * Keeps a finding for the team. An incomplete one never replaces a fuller one that still holds. One that cannot be kept is
+ * still shown to the person who asked for it.
+ */
+export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
+    try {
+        if (leftOut(reply) > 0) {
+            const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
+            const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
+            if (fuller && leftOut(fuller) < leftOut(reply)) return;
+        }
+        await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited) }, deps.store, deps.transport);
+    } catch { /* The person who asked still sees it. */ }
 }
 
 /** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
@@ -57,10 +77,10 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     const nothing = (stale = false) => json({ kept: null, ...(stale ? { stale } : {}) }), who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     if (!z.uuid().safeParse(run).success) return nothing();
-    const found = await rpc<{ content: unknown; at: string; by: string | null }>('fingence_workspace_finding', { p_token_hash: who.tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
-    if (!found.ok) return nothing();
+    const had = await found(who.tokenHash, run, kind, deps);
+    if (!had.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const same = await recheck(agentEnv(period, request.headers, deps), found.value.content), reply = same && (kind === 'MONTH_END' ? endsAgain(period.index, same.reply, same.facts) : same.reply);
-    return reply ? json({ kept: { reply, at: found.value.at, by: found.value.by } }) : nothing(true);
+    const reply = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
+    return reply ? json({ kept: { reply, at: had.value.at, by: had.value.by } }) : nothing(true);
 }

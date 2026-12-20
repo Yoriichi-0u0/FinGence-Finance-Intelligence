@@ -101,6 +101,11 @@ describe('who is handling an open item', () => {
         expect((await change(gone, 'GIVE_BACK')).status).toBe(401);
         expect(await change(ben, 'TAKE')).toMatchObject({ status: 200, rows: [{ by: 'ben@example.invalid', gone: false }] });
     });
+    it('taking over what nobody has is a plain take, for anyone, and is written down as one', async () => {
+        await db.query("delete from fingence_workspace.audit where action like 'item.%'");
+        expect(await change(ana, 'TAKE_OVER')).toMatchObject({ status: 200, rows: [{ by: 'ana@example.invalid' }] });
+        expect((await db.query("select action from fingence_workspace.audit where action like 'item.%'")).rows).toEqual([{ action: 'item.take' }]);
+    });
     it('writes to the audit trail who did what to which item, never the note', async () => {
         await db.query("delete from fingence_workspace.audit where action like 'item.%'");
         await change(ana, 'TAKE'); await change(ana, 'DONE', { note: 'A private remark' }); await change(ben, 'TAKE');

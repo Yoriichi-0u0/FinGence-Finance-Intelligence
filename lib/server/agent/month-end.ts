@@ -80,7 +80,7 @@ export function askFor(a: About, r: NeedsYouRecord): string {
  * explains the other, only when a pair for this item passed every test and the part cites it. A clause that denies it is fine:
  * "No record in the books matches it".
  */
-const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clear(?:s|ed)?)\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry)(?=.*\b(?:books|entry|entries|ledger)\b))\b/i;
+const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clears|cleared|clear (?:it|this|the (?:payment|record|item)))\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?(?! through)|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry)(?=.*\b(?:books|entry|entries|ledger)\b))\b/i;
 const DENIED = /\b(no|not|never|nothing|none|nobody|neither|nor|without|cannot|\w+n't)\b/i;
 export function overclaim(part: CheckedPart, proven: boolean): string | null {
     for (const s of part.sentences) for (const clause of s.map(x => 'text' in x ? x.text : ' # ').join('').replace(/\bpossible match(?:es)?\b/gi, '').split(/[.,;:]|\b(?:but|and|while)\b/i)) {

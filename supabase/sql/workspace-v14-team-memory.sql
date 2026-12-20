@@ -75,6 +75,8 @@ begin
     admin := fingence_workspace.rank(a.role) >= 2;
     free := w.id is null or (w.state = 'TAKEN' and not exists (select 1 from fingence_workspace.members m where m.id = w.member_id and m.active));
     held := not free and w.member_id is distinct from a.member_id;
+    -- Taking over what nobody has is a plain take, and is written down as one.
+    if p_action = 'TAKE_OVER' and free then p_action := 'TAKE'; end if;
     if w.state = 'DONE' and p_action <> 'REOPEN' then return jsonb_build_object('error', 'ALREADY_DONE'); end if;
     if p_action = 'REOPEN' and w.state is distinct from 'DONE' then return jsonb_build_object('error', 'NOT_DONE'); end if;
     if held and not (admin and p_action in ('TAKE_OVER', 'GIVE_BACK', 'REOPEN')) then return jsonb_build_object('error', 'HELD_BY_ANOTHER'); end if;

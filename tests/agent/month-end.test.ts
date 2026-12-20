@@ -131,13 +131,19 @@ describe('it never says more than the records do', () => {
     it('an item is called matched, settled or explained only when a pair for it passed every test', async () => {
         const bank = needsYou(s().c)[0].bankRecordId!, entry = s().c.outputs.reconciliation!.rows.ledger[0].recordId, good = honest(1)[0];
         const steps = () => look(LIST, CASH, ['check_match', { bankRecordId: bank, ledgerRecordId: entry }]);
-        for (const claim of ['This is already matched in the books', 'The books settle this payment', 'This payment is explained by the books', 'It is the same payment as one in the books', 'A record in the books passes every test for it', 'It has been reconciled', 'It was cleared in the books']) {
+        for (const claim of ['This is already matched in the books', 'The books settle this payment', 'This payment is explained by the books', 'It is the same payment as one in the books', 'A record in the books passes every test for it', 'It has been reconciled', 'It was cleared in the books', 'This payment has cleared', 'The books clear it']) {
             const script = scriptedClaude([steps(), say(['item 1', `${claim}: {F2.amount}, {F4}.`, ['F2', 'F4']]), say(good)]);
             expect((await checked(await check(script, s()))).items[0].sentences.flat().map(x => 'text' in x ? x.text : '').join(''), claim).not.toContain(claim);
         }
     });
     it('but it may say that nothing matched', async () => {
         for (const said of ['No record in the books matches {F2.amount}, and net cash movement was {F3.net}.', 'Nothing in the books explains {F2.amount}, and net cash movement was {F3.net}.']) {
+            const script = scriptedClaude([look(LIST, CASH), say(['item 1', said, ['F2', 'F3']])]);
+            expect((await checked(await check(script, s()))).items, said).toHaveLength(1);
+        }
+    });
+    it('and "clear" or "passed through" in their everyday sense claim nothing', async () => {
+        for (const said of ['It is clear from the statement that {F2.amount} is open, and net cash movement was {F3.net}.', '{F2.amount} passed through the bank and is open, and net cash movement was {F3.net}.']) {
             const script = scriptedClaude([look(LIST, CASH), say(['item 1', said, ['F2', 'F3']])]);
             expect((await checked(await check(script, s()))).items, said).toHaveLength(1);
         }
@@ -267,6 +273,23 @@ describe('what was found is kept for the team', () => {
         await db.query(`update fingence_workspace.fin_findings set content = jsonb_set(content, '{reply,items,0,item}', '"bank:GONE"') where kind = 'MONTH_END' and processing_id = $1`, [s().processingId]);
         expect(await again(monthEndGet, s().run)).toBeNull();
         await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s()));
+    });
+    it('an incomplete check never replaces a fuller one that still holds, but does replace one that does not', async () => {
+        const two = planted['booked five days late under another reference'], one = honest(2).slice(0, 1), items = async () => ((await again(monthEndGet, two.run))?.reply as { items: unknown[] } | undefined)?.items.length;
+        const full = () => scriptedClaude([look(LIST, CASH), say(...honest(2))]), half = () => scriptedClaude([look(LIST, CASH), say(...one), say(...one), say(...one)]);
+        await checked(await check(full(), two));
+        // The person who ran it still sees what they got.
+        expect(await checked(await check(half(), two, teammate))).toMatchObject({ left: 1 }); expect(await items()).toBe(2);
+        await db.query(`update fingence_workspace.fin_findings set content = jsonb_set(content, '{calls,1,sum}', '"changed"') where kind = 'MONTH_END' and processing_id = $1`, [two.processingId]);
+        await checked(await check(half(), two, teammate)); expect(await items()).toBe(1);
+        await checked(await check(full(), two)); expect(await items()).toBe(2);
+    });
+    it('the same for Fin\'s own review: one with a finding left out does not replace a complete one', async () => {
+        const review = async (...steps: Step[]) => last<ReviewReply>(await reviewRun(post('/api/ai/agent/review', finance, { version: REVIEW_VERSION, run: clean.run, processingId: clean.processingId }), { ...deps(), client: scriptedClaude(steps).client, sleep: async () => undefined }));
+        const first: Said = ['finding 1', 'For {F1.period}, {F1.needYou} records need you.', ['F1']], bad: Said = ['finding 2', 'Net cash movement was MYR 100.00.', ['F2']];
+        expect(await review(look(LIST, CASH), say(first, ['finding 2', 'Net cash movement was {F2.net}.', ['F2']]))).toMatchObject({ partial: false });
+        expect(await review(look(LIST, CASH), say(first, bad), say(first, bad), say(first, bad))).toMatchObject({ partial: true });
+        expect((await again(reviewGet, clean.run))?.reply).toMatchObject({ partial: false, findings: [{}, {}] });
     });
     it('only for someone signed in to the organization', async () => {
         expect((await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`), deps())).status).toBe(401);

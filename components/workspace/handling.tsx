@@ -10,13 +10,15 @@ import { atLeast, useWorkspace } from './context';
  * minute while they look at it, so a teammate's step appears without a reload. It tells people who is on what; it never
  * changes a figure or what FinGence calls open.
  */
-let list: Work[] | null = null, watching = 0, timer: ReturnType<typeof setInterval> | undefined;
+let list: Work[] | null = null, watching = 0, sitting = 0, timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
 const put = (work: Work[]) => { list = work; for (const tell of listeners) tell(); };
 const EVERY_MS = 30_000;
 async function read() {
+    const mine = sitting;
     const res = await fetch('/api/workspace/work', { cache: 'no-store' }).catch(() => null), body = res?.ok ? await res.json().catch(() => null) as { work?: Work[] } | null : null;
-    if (body?.work) put(body.work);
+    // An answer that comes after the last watcher left belongs to whoever was signed in then.
+    if (body?.work && mine === sitting) put(body.work);
 }
 const whenSeen = () => { if (document.visibilityState === 'visible') void read(); };
 function subscribe(tell: () => void) {
@@ -29,7 +31,7 @@ export function useWork(): Work[] | null {
         if (!on) return;
         if (watching++ === 0) { void read(); timer = setInterval(whenSeen, EVERY_MS); window.addEventListener('focus', whenSeen); }
         // The next person to sign in on this tab starts with nothing of the last one's.
-        return () => { if (--watching === 0) { clearInterval(timer); window.removeEventListener('focus', whenSeen); list = null; } };
+        return () => { if (--watching === 0) { clearInterval(timer); window.removeEventListener('focus', whenSeen); list = null; sitting++; } };
     }, [on]);
     return on ? work : null;
 }
@@ -49,11 +51,12 @@ export function Handling({ processingId, item, about, className = '' }: { proces
     if (!session || !work) return null;
     const now = work.find(w => w.processingId === processingId && w.item === item), may = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')).filter(a => now || a === 'TAKE');
     async function act(action: WorkAction) {
+        const mine = sitting;
         setBusy(true); setProblem(null);
         const res = await fetch('/api/workspace/work', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ processingId, item, action, ...(action === 'DONE' ? { note: note.trim() } : {}) }) }).catch(() => null);
         const body = await res?.json().catch(() => null) as { work?: Work[]; code?: string } | null;
         setBusy(false);
-        if (res?.ok && body?.work) { put(body.work); setWriting(false); setNote(''); return; }
+        if (res?.ok && body?.work) { if (mine === sitting) put(body.work); setWriting(false); setNote(''); return; }
         setProblem(REFUSED[body?.code ?? ''] ?? 'That could not be saved. Please try again.'); void read();
     }
     const name = now ? whoDid(now) : '';
