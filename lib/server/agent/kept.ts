@@ -63,13 +63,16 @@ const leftOut = (reply: object) => { const r = reply as { left?: unknown; partia
 export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
     // Only a code, never what was found: without it, nobody would know that the team pays for the same run twice.
     const notKept = (reason: string) => console.error(JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind, reason }));
+    /** For an incomplete one: the finding it may replace, by its time, so that one a teammate keeps in the meantime stays. */
+    let over: string | null = null;
     try {
         if (leftOut(reply) > 0) {
             const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
             const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
             if (fuller && leftOut(fuller) < leftOut(reply)) return;
+            over = had?.ok ? had.value.at : '-infinity';
         }
-        const saved = await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited) }, deps.store, deps.transport);
+        const saved = await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited), p_over: over }, deps.store, deps.transport);
         if (!saved.ok) notKept(saved.error);
     } catch { notKept('FAILED'); }
 }

@@ -140,7 +140,7 @@ describe('what it refuses', () => {
         expect((await change(ana, 'TAKE')).status).toBe(200); expect((await change(ana, 'GIVE_BACK')).status).toBe(200);
     });
     it('callers other than the server, and reading the tables directly', async () => {
-        for (const fn of ['fingence_workspace_work(text)', 'fingence_workspace_change_work(text, text, text, text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb)', 'fingence_workspace_finding(text, uuid, text)', 'fingence_workspace_backup(text, text, int)'])
+        for (const fn of ['fingence_workspace_work(text)', 'fingence_workspace_change_work(text, text, text, text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb, timestamptz)', 'fingence_workspace_finding(text, uuid, text)', 'fingence_workspace_backup(text, text, int)'])
             expect((await db.query(`select has_function_privilege('anon', 'public.${fn}', 'execute') a, has_function_privilege('authenticated', 'public.${fn}', 'execute') b, has_function_privilege('service_role', 'public.${fn}', 'execute') c`)).rows[0], fn).toEqual({ a: false, b: false, c: true });
         for (const t of ['item_work', 'fin_findings']) {
             expect((await db.query(`select has_table_privilege('authenticated', 'fingence_workspace.${t}', 'select') s, relrowsecurity r, relforcerowsecurity f from pg_class where oid = 'fingence_workspace.${t}'::regclass`)).rows[0]).toEqual({ s: false, r: true, f: true });

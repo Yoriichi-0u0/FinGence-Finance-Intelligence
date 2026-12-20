@@ -105,13 +105,16 @@ begin
 end $$;
 
 -- What Fin found, kept by the server after the session was checked and every sentence passed. The newest replaces the last.
-create or replace function public.fingence_workspace_save_finding(p_org uuid, p_member uuid, p_processing text, p_kind text, p_content jsonb) returns jsonb
+-- An incomplete one sends p_over, the time of the finding it was compared with: one that a teammate kept since then stays.
+drop function if exists public.fingence_workspace_save_finding(uuid, uuid, text, text, jsonb);
+create or replace function public.fingence_workspace_save_finding(p_org uuid, p_member uuid, p_processing text, p_kind text, p_content jsonb, p_over timestamptz default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
     if not exists (select 1 from fingence_workspace.members m where m.id = p_member and m.organization_id = p_org and m.active) then return jsonb_build_object('error', 'MEMBER_MISMATCH'); end if;
     if not exists (select 1 from fingence_workspace.saved_runs r where r.organization_id = p_org and r.processing_id = p_processing) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
     insert into fingence_workspace.fin_findings (organization_id, member_id, processing_id, kind, content) values (p_org, p_member, p_processing, p_kind, p_content)
-    on conflict (organization_id, processing_id, kind) do update set member_id = excluded.member_id, content = excluded.content, created_at = now();
+    on conflict (organization_id, processing_id, kind) do update set member_id = excluded.member_id, content = excluded.content, created_at = now()
+        where p_over is null or fin_findings.created_at = p_over;
     return jsonb_build_object('ok', true);
 end $$;
 
@@ -175,7 +178,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-    foreach f in array array['fingence_workspace_work(text)', 'fingence_workspace_change_work(text, text, text, text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb)',
+    foreach f in array array['fingence_workspace_work(text)', 'fingence_workspace_change_work(text, text, text, text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb, timestamptz)',
         'fingence_workspace_finding(text, uuid, text)', 'fingence_workspace_backup(text, text, int)'] loop
         execute format('revoke execute on function public.%s from public, anon, authenticated', f);
         execute format('grant execute on function public.%s to service_role', f);

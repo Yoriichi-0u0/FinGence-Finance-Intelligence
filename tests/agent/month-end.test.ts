@@ -293,6 +293,19 @@ describe('what was found is kept for the team', () => {
         await checked(await check(half(), two, teammate)); expect(await items()).toBe(1);
         await checked(await check(full(), two)); expect(await items()).toBe(2);
     });
+    it('nor one that a teammate kept while the incomplete one was being checked', async () => {
+        const two = planted['booked five days late under another reference'], one = honest(2).slice(0, 1), row = `kind = 'MONTH_END' and processing_id = $1`;
+        await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(2))]), two));
+        const { rows: [was] } = await db.query<{ content: object }>(`select content from fingence_workspace.fin_findings where ${row}`, [two.processingId]);
+        await db.query(`update fingence_workspace.fin_findings set content = jsonb_set(content, '{calls,1,sum}', '"changed"') where ${row}`, [two.processingId]);
+        const between: typeof fetch = async (url, init) => {
+            if (String(url).endsWith('fingence_workspace_save_finding')) await db.query(`update fingence_workspace.fin_findings set content = $2::jsonb, created_at = now() + interval '1 second' where ${row}`, [two.processingId, JSON.stringify(was.content)]);
+            return transport(url, init);
+        };
+        const script = scriptedClaude([look(LIST, CASH), say(...one), say(...one), say(...one)]);
+        expect(await checked(await monthEndRun(post('/api/ai/agent/month-end', teammate, { version: MONTH_END_VERSION, run: two.run, processingId: two.processingId }), { ...deps(), transport: between, client: script.client, sleep: async () => undefined }))).toMatchObject({ left: 1 });
+        expect((await again(monthEndGet, two.run))?.reply).toMatchObject({ left: 0, items: [{}, {}] });
+    });
     it('the same for Fin\'s own review: one with a finding left out does not replace a complete one', async () => {
         const review = async (...steps: Step[]) => last<ReviewReply>(await reviewRun(post('/api/ai/agent/review', finance, { version: REVIEW_VERSION, run: clean.run, processingId: clean.processingId }), { ...deps(), client: scriptedClaude(steps).client, sleep: async () => undefined }));
         const first: Said = ['finding 1', 'For {F1.period}, {F1.needYou} records need you.', ['F1']], bad: Said = ['finding 2', 'Net cash movement was MYR 100.00.', ['F2']];
