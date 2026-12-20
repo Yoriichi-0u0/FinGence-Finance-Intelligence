@@ -87,7 +87,7 @@ export function SignIn() {
             </details>
         </form>
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[var(--muted-strong)]">New here? Use the one-time code your administrator gave you.</span>
+            <span className="text-[var(--muted-strong)]">New here? Use the invitation code your administrator gave you.</span>
             <Link href="/join" className={`${button} shrink-0`}><KeyRound aria-hidden="true" size={16} />I have a code</Link>
         </div>
         <Link href="/welcome" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-ink)]">See what FinGence does</Link>
@@ -96,8 +96,8 @@ export function SignIn() {
 
 /** Joining and resetting a password are one form: a one-time code, the email it was made for, and a new password. */
 const WITH_CODE = {
-    join: { title: 'Join FinGence', intro: 'Enter the one-time invitation code from your administrator, then choose your password.', label: 'Invitation code', id: 'invitation-code', path: '/api/workspace/join', send: 'Join and sign in' },
-    reset: { title: 'Reset your password', intro: 'Enter the reset code from your Admin, then choose a new password. Your current password works until you do, and you are then signed out everywhere else.', label: 'Reset code', id: 'reset-code', path: '/api/workspace/reset-password', send: 'Set password and sign in' },
+    join: { title: 'Join FinGence', intro: 'Enter the one-time invitation code from your administrator, then choose your password.', label: 'Invitation code', whose: 'The one your invitation is for', id: 'invitation-code', path: '/api/workspace/join', send: 'Join and sign in' },
+    reset: { title: 'Reset your password', intro: 'Enter the reset code from your Admin, then choose a new password. Your current password works until you do, and you are then signed out everywhere else.', label: 'Reset code', whose: 'The one you sign in with', id: 'reset-code', path: '/api/workspace/reset-password', send: 'Set password and sign in' },
 } as const;
 
 function WithCode({ kind }: { kind: keyof typeof WITH_CODE }) {
@@ -126,7 +126,7 @@ function WithCode({ kind }: { kind: keyof typeof WITH_CODE }) {
             <ErrorSummary errors={checks.errors} />
             <Field label={say.label} inputClassName={`${field} font-mono`} autoComplete="off" spellCheck={false} required {...checks.bind(codeField)} />
             {/* Right before the password: a password manager saves the field there as the username, which was the code until now. */}
-            <Field label="Email" hint="The one your account is for" inputClassName={field} type="email" autoComplete="username" required {...checks.bind('email')} />
+            <Field label="Email" hint={say.whose} inputClassName={field} type="email" autoComplete="username" required {...checks.bind('email')} />
             <Field label="New password" hint="12 to 128 characters" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('new')} />
             <Field label="Repeat the password" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('repeat')} />
             {error ? <p role="alert" className={errorText}>{error}</p> : null}

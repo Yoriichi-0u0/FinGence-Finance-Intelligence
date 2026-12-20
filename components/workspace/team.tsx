@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, KeyRound, UserPlus } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, primaryButton, Table } from '@/components/demo/shared';
@@ -29,7 +29,10 @@ async function call(body: unknown) {
 type Issued = { email: string; code: string; expiresAt: string };
 /** A one-time code, shown only now, and what to tell the person it is for. */
 function OneTimeCode({ issued, path, children }: { issued: Issued; path: string; children?: React.ReactNode }) {
-    return <div role="status" className="mx-4 mb-4 rounded-lg border border-teal-200 bg-[var(--teal-soft)] p-4 text-sm sm:mx-5">
+    // It stands below the list, which can be longer than the screen, and it is shown only once.
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => { box.current?.scrollIntoView({ block: 'center' }); }, [issued.code]);
+    return <div ref={box} role="status" className="mx-4 mb-4 rounded-lg border border-teal-200 bg-[var(--teal-soft)] p-4 text-sm sm:mx-5">
         <p>Send this one-time code to <strong>{issued.email}</strong> privately. They open <strong className="break-all">{window.location.origin}{path}</strong> and enter it with their email and a new password. It works once, until {when(issued.expiresAt)}. It is shown only now. {children}</p>
         <p className="mt-2 flex flex-wrap items-center gap-2"><code className="break-all rounded bg-[var(--surface)] text-[var(--ink)] px-2 py-1 font-mono text-xs">{issued.code}</code><button type="button" className={`${button} min-h-9 px-3 py-1 text-xs`} onClick={() => void navigator.clipboard?.writeText(issued.code)}><Copy aria-hidden="true" size={14} />Copy</button></p>
     </div>;
@@ -102,7 +105,7 @@ export function TeamConsole() {
                     ];
                 })} />
                 <p className="px-4 pb-4 text-xs text-[var(--muted)] sm:px-5">Changing a role or turning access off signs that person out at once. A reset code lets someone who forgot their password choose a new one; making another ends the one before.</p>
-                {reset ? <OneTimeCode issued={reset} path="/reset-password">Make sure that it was really they who asked. Their current password works until they use it.</OneTimeCode> : null}
+                {reset ? <OneTimeCode issued={reset} path="/reset-password">Check with them first that they asked for it. Their current password works until they use it.</OneTimeCode> : null}
             </Panel>
             <Panel title="Invite someone">
                 <form className="flex flex-wrap items-end gap-3 p-4 sm:p-5" onSubmit={e => void sendInvite(e)}>
