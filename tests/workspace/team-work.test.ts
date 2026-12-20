@@ -4,6 +4,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { runPayload } from '../../lib/document-ingestion/run-payload';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
@@ -112,6 +113,13 @@ describe('what it refuses', () => {
         for (const more of [{ item: 'cash:1' }, { item: `bank:${'x'.repeat(81)}` }, { amount: '1.00' }]) expect((await change(ana, 'TAKE', more)).status).toBe(400);
         expect((await change(ana, 'APPROVE')).status).toBe(400);
         expect(await seen(ana)).toEqual([]);
+    });
+    it('a record that the run does not have, where its records are stored', async () => {
+        const documents: DocumentInput[] = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv'].map(name => ({ name, bytes: new Uint8Array(readFileSync(join('public/demo', name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' }));
+        expect((await h.recordRun(post('/api/ingestion/runs', runPayload(await processDocuments(documents)), ana), deps())).status).toBe(201);
+        for (const item of ['bank:FAKE', 'books:FAKE', 'books:BANK-DEMO-0025', 'bank:GL-DEMO-0026']) expect(await change(ana, 'TAKE', { item }), item).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+        for (const item of ['bank:BANK-DEMO-0025', 'books:GL-DEMO-0026']) expect((await change(ana, 'TAKE', { item })).status, item).toBe(200);
+        await db.query('delete from fingence_ingestion.runs');
     });
     it('more items than a run could ever leave open', async () => {
         await db.query(`insert into fingence_workspace.item_work (organization_id, processing_id, item, state) select $1::uuid, $2, 'bank:made-up-' || n, 'TAKEN' from generate_series(1, 500) n`, [organization, processingId]);

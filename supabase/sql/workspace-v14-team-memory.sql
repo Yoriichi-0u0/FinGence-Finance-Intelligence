@@ -78,6 +78,13 @@ begin
     if w.state = 'DONE' and p_action <> 'REOPEN' then return jsonb_build_object('error', 'ALREADY_DONE'); end if;
     if p_action = 'REOPEN' and w.state is distinct from 'DONE' then return jsonb_build_object('error', 'NOT_DONE'); end if;
     if held and not (admin and p_action in ('TAKE_OVER', 'GIVE_BACK', 'REOPEN')) then return jsonb_build_object('error', 'HELD_BY_ANOTHER'); end if;
+    -- Where the run's verified records are stored, the item has to be one of them.
+    if w.id is null and p_action <> 'GIVE_BACK'
+        and exists (select 1 from fingence_ingestion.runs g where g.organization_id = a.organization_id and g.processing_id = p_processing)
+        and not exists (select 1 from fingence_ingestion.runs g join fingence_ingestion.documents d on d.run_id = g.id join fingence_ingestion.records x on x.document_id = d.id
+            where g.organization_id = a.organization_id and g.processing_id = p_processing and x.record_id = substr(p_item, position(':' in p_item) + 1)
+                and d.role = case when p_item like 'bank:%' then 'BANK_STATEMENT' else 'GENERAL_LEDGER' end)
+    then return jsonb_build_object('error', 'NOT_FOUND'); end if;
     -- Far more than one run leaves open; a stop for a loop that sends made-up items.
     if w.id is null and p_action <> 'GIVE_BACK' and (select count(*) from fingence_workspace.item_work x where x.organization_id = a.organization_id and x.processing_id = p_processing) >= 500 then return jsonb_build_object('error', 'TOO_MANY_ITEMS'); end if;
     if p_action = 'GIVE_BACK' then

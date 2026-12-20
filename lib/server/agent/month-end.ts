@@ -127,8 +127,8 @@ export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], o
 }
 
 /** "Nothing in the books records it", when the books do hold entries under its reference: those are what the person must compare. */
-const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never|missing|absent|without)\b[^.,;:]{0,60}\bbooks\b|\bbooks\b[^.,;:]{0,60}\b(?:not|n't|no|nothing|none|never|without)\b/i;
-const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did) not (?:confirm|agree|match)\b/gi, '')));
+const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never|missing|absent|without)\b[^.,;:]{0,60}\bbooks\b|\bbooks\b[^.,;:]{0,60}\b(?:not|\w+n't|no|nothing|none|never|without)\b/i;
+const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did)(?: not|n't) (?:confirm|agree|match)\b/gi, '')));
 const MAX_SENTENCES = 3;
 
 /** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */

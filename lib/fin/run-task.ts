@@ -33,35 +33,51 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
     const begun = (id: string) => { try { sessionStorage.setItem(STARTED, JSON.stringify([...new Set([...list<string>(STARTED), id])])); } catch { /* known until a reload */ } };
     const keep = (id: string, reply: G, kept?: Found) => { try { sessionStorage.setItem(KEY, JSON.stringify([...tab().filter(([k]) => k !== id), [id, reply, ...(kept ? [kept] : [])]].slice(-KEPT))); } catch { /* shown now, not after a reload */ } };
     const states = new Map<string, State>(), listeners = new Set<() => void>(), asked = new Set<string>();
+    /** Results that came back with a reload of this tab: shown at once, and checked with the server by `look`. */
+    const restored = new Set<string>();
     const put = (id: string, state: State) => { states.set(id, state); for (const tell of listeners) tell(); };
     const done = (id: string, reply: G, kept?: Found) => { keep(id, reply, kept); put(id, { status: 'DONE', reply, ...(kept ? { kept } : {}) }); };
     function of(id: string): State {
         const now = states.get(id);
         if (now) return now;
         const found = typeof window === 'undefined' ? undefined : tab().find(([k]) => k === id), state: State = found ? { status: 'DONE', reply: found[1], ...(found[2] ? { kept: found[2] } : {}) } : IDLE;
-        if (typeof window !== 'undefined') states.set(id, state);
+        if (typeof window !== 'undefined') { states.set(id, state); if (found) restored.add(id); }
         return state;
     }
-    async function team(run: string): Promise<KeptFinding<R> | null> {
-        try { const r = await fetch(`/api/ai/agent/${task}?run=${run}`, { cache: 'no-store' }); return r.ok ? (await r.json() as { kept?: KeptFinding<R> | null }).kept ?? null : null; } catch { return null; }
+    const forget = (id: string) => { try { sessionStorage.setItem(KEY, JSON.stringify(tab().filter(([k]) => k !== id))); } catch { /* gone with the tab */ } put(id, IDLE); };
+    /** What the team has for a saved run, or null when the server could not say. */
+    async function team(run: string): Promise<{ kept: KeptFinding<R> | null; stale: boolean } | null> {
+        try { const r = await fetch(`/api/ai/agent/${task}?run=${run}`, { cache: 'no-store' }); if (!r.ok) return null; const b = await r.json() as { kept?: KeptFinding<R> | null; stale?: boolean }; return { kept: b.kept ?? null, stale: b.stale === true }; } catch { return null; }
     }
     /** What the team already has for this run, once for each run in this tab. Nothing is started and nothing is paid for. */
-    async function look(id: string, reopened: { id: string } | null): Promise<void> {
-        if (of(id).status !== 'IDLE' || asked.has(id)) return;
+    async function look(id: string, reopened: { id: string } | null, wait = pause): Promise<void> {
+        const before = of(id);
+        if (asked.has(id) || !(before.status === 'IDLE' || (before.status === 'DONE' && restored.has(id)))) return;
         asked.add(id);
-        const run = await savedRunId({ processingId: id }, reopened), had = run ? await team(run) : null;
-        if (had && good(had.reply) && of(id).status === 'IDLE') done(id, had.reply, { at: had.at, by: had.by });
+        const run = await saved(id, reopened, wait), had = run ? await team(run) : null;
+        // Not saved yet, or the server could not say: it may be asked again later, and what is shown stays.
+        if (!had) { asked.delete(id); return; }
+        // Something was started here meanwhile, and its result is newer.
+        if (of(id) !== before) return;
+        restored.delete(id);
+        if (had.kept && good(had.kept.reply)) done(id, had.kept.reply, { at: had.kept.at, by: had.kept.by });
+        // One paid for in this tab stays when the server never kept it. A teammate's that is gone, or one with a changed fact, does not.
+        else if (before.status === 'DONE' && (had.stale || before.kept)) forget(id);
+    }
+    /** The saved run behind a processing. One that has just finished may still be saving, and History is asked again only after its own pause. */
+    async function saved(id: string, reopened: { id: string } | null, wait: (ms: number) => Promise<void>) {
+        let run = await savedRunId({ processingId: id }, reopened);
+        for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId: id }, reopened); }
+        return run;
     }
     /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. */
     async function start(id: string, reopened: { id: string } | null, wait = pause): Promise<void> {
         if (of(id).status === 'RUNNING') return;
         put(id, { status: 'RUNNING', tools: [], steps: [] }); begun(id);
         const end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'] });
-        let run = await savedRunId({ processingId: id }, reopened);
-        // History is asked again only after its own pause for a run it did not have (savedRunId).
-        for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId: id }, reopened); }
+        const run = await saved(id, reopened, wait);
         if (!run) { put(id, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
-        const had = await team(run);
+        const had = (await team(run))?.kept;
         if (had && good(had.reply)) { done(id, had.reply, { at: had.at, by: had.by }); return; }
         const steps: string[][] = [];
         const r = await runTask<R>(task, { version, run, processingId: id }, (tools, latest) => { steps.push(latest); put(id, { status: 'RUNNING', tools, steps: [...steps] }); });

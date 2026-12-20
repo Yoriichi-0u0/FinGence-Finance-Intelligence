@@ -25,7 +25,7 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const state = useSyncExternalStore(onReview, () => reviewOf(id), () => null);
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed]);
-    useEffect(() => { if (workspace.session && status === 'ready' && savedRun) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
+    useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
     useEffect(() => { if (here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) void startReview(id, null); }, [here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;

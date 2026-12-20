@@ -53,7 +53,8 @@ export async function keep(deps: HistoryDeps, of: { organizationId: string; memb
 
 /** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
 export async function keptReply(request: Request, run: string, kind: KeptKind, deps: HistoryDeps): Promise<Response> {
-    const nothing = () => json({ kept: null }), who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    /** `stale`: something was kept, but a fact behind it is no longer the same, so a copy in a browser must go too. */
+    const nothing = (stale = false) => json({ kept: null, ...(stale ? { stale } : {}) }), who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     if (!z.uuid().safeParse(run).success) return nothing();
     const found = await rpc<{ content: unknown; at: string; by: string | null }>('fingence_workspace_finding', { p_token_hash: who.tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
@@ -61,5 +62,5 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
     const same = await recheck(agentEnv(period, request.headers, deps), found.value.content), reply = same && (kind === 'MONTH_END' ? endsAgain(period.index, same.reply, same.facts) : same.reply);
-    return reply ? json({ kept: { reply, at: found.value.at, by: found.value.by } }) : nothing();
+    return reply ? json({ kept: { reply, at: found.value.at, by: found.value.by } }) : nothing(true);
 }

@@ -157,7 +157,7 @@ describe('what the live runs of 20 December 2026 taught', () => {
     it('never says that the books hold nothing when they hold entries under the same reference, and shows Claude those entries', async () => {
         for (const name of ['typed with two digits swapped', 'booked twice', 'booked as money in']) {
             const s = planted[name], rowId = needsYou(s.c)[0].bankRecordId!;
-            for (const claim of ['nothing in the books records it', 'the books do not show it', 'it is missing from the books', 'there is no entry for it in the books']) {
+            for (const claim of ['nothing in the books records it', 'the books do not show it', 'the books don\'t show it', 'it is missing from the books', 'there is no entry for it in the books']) {
                 const script = scriptedClaude([look(LIST, CASH, ['anomaly_detail', { rowId }]), say(['item 1', `{F2.amount} is open and ${claim}, while net cash movement was {F3.net}.`, ['F2', 'F3']]), say(honest(1)[0])]);
                 expect(said(await checked(await check(script, s))), `${name}: ${claim}`).not.toContain(claim);
                 expect(JSON.stringify(script.sent[2].body.messages.at(-1))).toMatch(/under the same reference/);
@@ -237,7 +237,7 @@ describe('what was found is kept for the team', () => {
         const script = scriptedClaude([look(LIST), say(['finding 1', '{F1.needYou} record needs you, for {F1.total}.', ['F1']])]);
         const reply = await last<ReviewReply>(await reviewRun(post('/api/ai/agent/review', finance, { version: REVIEW_VERSION, run: s().run, processingId: s().processingId }), { ...deps(), client: script.client, sleep: async () => undefined }));
         expect(reply.status).toBe('REVIEWED'); expect((await again(reviewGet, s().run))?.reply).toEqual(JSON.parse(JSON.stringify(reply)));
-        expect(await again(reviewGet, clean.run)).toBeNull();
+        expect(await (await reviewGet(new Request(`${ORIGIN}/x?run=${clean.run}`, { headers: { host: 'localhost:3000', cookie: teammate } }), deps())).json()).toEqual({ kept: null });
     });
     it('is not shown once a fact behind it is different, or was changed in the store', async () => {
         await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s()));
@@ -245,6 +245,7 @@ describe('what was found is kept for the team', () => {
         const { rows: [was] } = await db.query<{ content: { calls: { sum: string }[] } }>(`select content from fingence_workspace.fin_findings where kind = 'MONTH_END' and processing_id = $1`, [s().processingId]);
         for (const [path, to] of [['{calls,1,sum}', JSON.stringify('0'.repeat(64))], ['{calls,0,facts}', '1'], ['{version}', '"older"'], ['{cited}', '["F99"]']]) {
             await change(path, to); expect(await again(monthEndGet, s().run), path).toBeNull();
+            expect(await (await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`, { headers: { host: 'localhost:3000', cookie: teammate } }), deps())).json(), path).toEqual({ kept: null, stale: true });
             await db.query(`update fingence_workspace.fin_findings set content = $1::jsonb where kind = 'MONTH_END' and processing_id = $2`, [JSON.stringify(was.content), s().processingId]);
         }
         expect(await again(monthEndGet, s().run)).not.toBeNull();
