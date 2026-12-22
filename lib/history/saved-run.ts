@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { processingConfidence } from '../confidence';
 import type { DocumentInput, ProcessingContext } from '../demo/pipeline';
+import { MAX_RUN_DOCUMENTS } from '../document-ingestion/limits';
 import type { InterpretationResult } from '../interpretation/contracts';
 import type { StoredExtraction } from '../processing/extractions';
 
@@ -49,7 +50,7 @@ export const savedRunSchema = z.object({
     processedAt: z.iso.datetime({ offset: true }), processingId: z.string().regex(/^[0-9a-f]{8,64}$/), pipelineVersion: z.string().min(1).max(64),
     status: z.enum(['COMPLETED', 'COMPLETED_WITH_EXCEPTIONS', 'QUARANTINED']),
     businessId: z.string().max(64).nullable(), businessName: z.string().max(200).nullable(), period: z.string().regex(/^\d{4}-\d{2}(\/\d{4}-\d{2})?$/).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
-    documents: z.array(z.object({ name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']), sha256: z.string().regex(/^[0-9a-f]{64}$/), bytes: z.number().int().min(1).max(50_000_000), contentType: z.string().regex(/^[a-z]+\/[a-z0-9.+-]{1,80}$/) }).strict()).min(1).max(20),
+    documents: z.array(z.object({ name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']), sha256: z.string().regex(/^[0-9a-f]{64}$/), bytes: z.number().int().min(1).max(50_000_000), contentType: z.string().regex(/^[a-z]+\/[a-z0-9.+-]{1,80}$/) }).strict()).min(1).max(MAX_RUN_DOCUMENTS),
     confidence: z.object({ status: z.enum(['MEASURED', 'INCOMPLETE']), percent: z.number().min(0).max(100).optional(), band: z.enum(['HIGH', 'CHECK', 'LOW']).optional(), reason: z.string().max(400).optional() }).strict(),
     report: z.record(z.string(), z.unknown()).nullable(),
     // No server job and none of its readings: a job saves its own run, and a reading is trusted only because it comes from one.

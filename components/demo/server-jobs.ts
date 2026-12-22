@@ -1,5 +1,6 @@
 'use client';
 import type { DocumentInput, Stage } from '@/lib/demo/pipeline';
+import { refusalText } from '@/lib/document-ingestion/limits';
 import type { InterpretationResult } from '@/lib/interpretation/contracts';
 import type { StageSummary } from '@/lib/processing/job-result';
 import type { StoredExtraction } from '@/lib/processing/extractions';
@@ -55,7 +56,7 @@ export async function submitServerJob(inputs: DocumentInput[], onStages: (stages
         if (job) {
             onStages(job.stages.map(asStage));
             if (job.status === 'COMPLETED' && job.processingId) return { job: { id: job.id, processingId: job.processingId, interpretations: job.interpretations ?? {}, extractions: job.extractions ?? {} } };
-            if (job.status === 'FAILED') return { refusal: `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Your technical team can see it in Management.` };
+            if (job.status === 'FAILED') return { refusal: refusalText(job.error) ?? `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Your technical team can see it in Management.` };
         }
         if (Date.now() - started > GIVE_UP_MS) return { refusal: `Processing job ${jobId} did not finish in time. No result was kept.` };
     }

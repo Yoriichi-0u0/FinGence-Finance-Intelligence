@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { ProcessingContext } from '../demo/pipeline';
 import { fromCents, toCents } from '../poc-anomalies/source';
+import { MAX_RUN_DOCUMENTS } from './limits';
 
 const sha = z.string().regex(/^[0-9a-f]{64}$/);
 const text = (max: number) => z.string().max(max);
@@ -26,7 +27,7 @@ export const runPayloadSchema = z.strictObject({
         mapping: z.array(z.strictObject({ field: text(32), column: z.number().int(), heading: text(160), agreement: text(16).nullable() })).max(32),
         checks: z.array(check).max(64), disclosures: z.array(text(600)).max(32), notes: z.array(text(400)).max(32),
         canonicalSha256: sha.nullable(), records: z.array(record).max(5000),
-    })).min(1).max(20),
+    })).min(1).max(MAX_RUN_DOCUMENTS),
 });
 export type RunPayload = z.infer<typeof runPayloadSchema>;
 
@@ -43,7 +44,7 @@ export function runPayload(c: ProcessingContext): RunPayload {
     return {
         pipelineVersion: c.version, processingId: c.processingId,
         scope: c.scope ? { businessId: c.scope.businessId, period: c.scope.period, currency: c.scope.currency } : null,
-        documents: c.documents.slice(0, 20).map(d => {
+        documents: c.documents.map(d => {
             const i = d.interpretation, r = i?.receipt ?? null, s = d.source;
             const format = s?.kind === 'WORKSHEET' ? 'XLSX' as const : s?.kind ?? 'CSV' as const;
             return {
