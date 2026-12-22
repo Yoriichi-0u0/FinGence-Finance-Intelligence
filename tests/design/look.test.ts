@@ -200,6 +200,13 @@ it('dyes screens only: paper and forced colours take the grounds away, and pale 
     expect(scopes.length).toBeGreaterThanOrEqual(2);
     for (const r of scopes) { expect(r.media, r.selector).toContain('screen'); expect(r.media, r.selector).toContain('(forced-colors: none)'); }
 });
+it('keeps the lines nothing was read from dimmer than the rest, and still readable', () => {
+    const dim = Number(/'text-\[var\(--muted\)\] opacity-(\d+)'/.exec(readFileSync('components/demo/document-evidence.tsx', 'utf8'))?.[1]) / 100;
+    expect(dim).toBeLessThan(1);
+    // The row fades as a whole, so a line number's own ground fades with it over the card.
+    for (const [name, theme] of Object.entries(THEMES)) for (const ground of ['--surface', '--surface-subtle'])
+        expect(contrast(over(value(theme, '--muted'), dim, value(theme, '--surface')), over(value(theme, ground), dim, value(theme, '--surface'))), `${name}, ${ground}`).toBeGreaterThanOrEqual(4.5);
+});
 it('keeps every colour of the shared parts in the tokens, where these checks can see it', () => {
     for (const file of ['app-shell', 'places', 'ui', 'demo/shared', 'demo/signal', 'demo/today', 'demo/modules', 'demo/analytics', 'demo/gate', 'woven/cloth', 'woven/cash-line', 'workspace/team-latest', 'workspace/team-runs', 'workspace/view-switch']) {
         const source = readFileSync(`components/${file}.tsx`, 'utf8');
