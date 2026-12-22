@@ -8,3 +8,18 @@ export const MAX_RUN_DOCUMENTS = 30;
 export function tooManyFiles(count: number): string | null {
     return count <= MAX_RUN_DOCUMENTS ? null : `You chose ${count} files, and one run takes at most ${MAX_RUN_DOCUMENTS}. None of them were added. Choose fewer files and try again.`;
 }
+/**
+ * The most documents one run may read with AI: PDFs, scans, photos and layouts FinGence does not know. They are read one
+ * after another, the AI service takes only a few each minute, and a hosted job ends after 300 seconds. Files in the
+ * standard layout need no AI and do not count.
+ */
+export const MAX_READ_DOCUMENTS = 8;
+export type RunRefusal = 'TOO_MANY_DOCUMENTS' | 'TOO_MANY_TO_READ';
+/** A set of documents that is not processed at all. Thrown before any of them is read with AI or by OCR. */
+export class RunRefused extends Error { constructor(readonly code: RunRefusal) { super(code); } }
+/** What a person reads for such a refusal; null for any other code. */
+export function refusalText(code: string | null | undefined): string | null {
+    if (code === 'TOO_MANY_DOCUMENTS') return `One run takes at most ${MAX_RUN_DOCUMENTS} documents, and every sheet of an Excel file counts as one. These files hold more, so nothing was processed. Choose fewer files, or remove the sheets that are not needed.`;
+    if (code === 'TOO_MANY_TO_READ') return `One run can read at most ${MAX_READ_DOCUMENTS} PDFs, scans, photos or files in a layout FinGence does not know, because AI reads each one. These files hold more, so nothing was processed. Choose fewer of them and try again.`;
+    return null;
+}

@@ -15,6 +15,7 @@ import { buildEvidence, readTable } from '../interpretation/evidence';
 import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
 import { extractDocument, isExtractable, type ExtractedSource, type Extractor } from '../interpretation/extract';
+import { MAX_READ_DOCUMENTS, MAX_RUN_DOCUMENTS, RunRefused } from './limits';
 
 export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY';
 export type Provenance = 'PUBLIC_SYNTHETIC_SAMPLE' | 'USER_SUPPLIED';
@@ -137,6 +138,10 @@ export type Ingested = {
     effective: Uint8Array[];
 };
 
+const baseName = (name: string) => name.split(/[/\\]/).pop()!.slice(0, 120);
+/** Whether this document would be read with AI: a PDF, a scan or photo, or a table in a layout FinGence does not know. */
+const needsReading = (bytes: Uint8Array) => isExtractable(bytes) || (bytes.byteLength <= MAX_DOCUMENT_BYTES && !!identify(header(bytes)).unfamiliar && !!readTable(bytes));
+
 export async function ingestDocuments(inputs: DocumentInput[], options: IngestionOptions = {}): Promise<Ingested> {
     const digest = options.digest ?? sha256Hex, scope = options.scope;
     const documents: ProcessedDocument[] = [], effective: Uint8Array[] = [];
@@ -146,16 +151,29 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         documents.push({ name, sha256, bytes: input.bytes.byteLength, provenance: input.provenance, role: null, decision: 'QUARANTINED', reason, rows: null, businessId: null, currency: null, periods: [], interpretation: null, source: null, reading: null });
         effective.push(input.bytes);
     };
+    // Counted before any PDF or scan is read and before any model call: too many are refused as a whole, never read in part.
+    const books = new Map<DocumentInput, { sha256: string; expanded: Awaited<ReturnType<typeof expandWorkbook>> }>();
+    let total = 0, toRead = 0;
+    const count = (bytes: Uint8Array) => { total++; if (options.interpreter && needsReading(bytes)) toRead++; };
     for (const input of inputs) {
-        const name = input.name.split(/[/\\]/).pop()!.slice(0, 120);
+        const name = baseName(input.name);
+        if (isExtractable(input.bytes) || !isWorkbook(name, input.bytes)) { count(input.bytes); continue; }
+        const sha256 = await digest(input.bytes), expanded = await expandWorkbook(name, input.bytes, sha256);
+        books.set(input, { sha256, expanded });
+        if ('error' in expanded) total++; else for (const w of expanded.worksheets) count(w.bytes);
+    }
+    if (total > MAX_RUN_DOCUMENTS) throw new RunRefused('TOO_MANY_DOCUMENTS');
+    if (toRead > MAX_READ_DOCUMENTS) throw new RunRefused('TOO_MANY_TO_READ');
+    for (const input of inputs) {
+        const name = baseName(input.name), book = books.get(input);
         if (isExtractable(input.bytes)) {
             const sha256 = await digest(input.bytes), read = await (options.extract ?? extractDocument)(name, input.bytes, sha256);
             if ('error' in read) unread(input, name, sha256, `Not read: ${read.error}`);
             else entries.push({ name, bytes: read.bytes, provenance: input.provenance, currency: input.currency, source: read.source });
             continue;
         }
-        if (!isWorkbook(name, input.bytes)) { entries.push({ ...input, name, source: null }); continue; }
-        const sha256 = await digest(input.bytes), expanded = await expandWorkbook(name, input.bytes, sha256);
+        if (!book) { entries.push({ ...input, name, source: null }); continue; }
+        const { sha256, expanded } = book;
         if ('error' in expanded) unread(input, name, sha256, `Workbook not read: ${expanded.error}`);
         else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, currency: input.currency, source: w.source });
     }

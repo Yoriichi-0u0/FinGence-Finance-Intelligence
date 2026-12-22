@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 vi.mock('server-only', () => ({}));
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
-import { MAX_RUN_DOCUMENTS, tooManyFiles } from '../../lib/document-ingestion/limits';
+import { MAX_READ_DOCUMENTS, MAX_RUN_DOCUMENTS, refusalText, tooManyFiles } from '../../lib/document-ingestion/limits';
 import { runPayload, runPayloadSchema } from '../../lib/document-ingestion/run-payload';
+import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { savedRunPayload, savedRunSchema } from '../../lib/history/saved-run';
 import { jobResult } from '../../lib/processing/job-result';
 import { createJob, getJob, jobManifestSchema, runJob } from '../../lib/server/processing/jobs';
@@ -20,6 +21,12 @@ const sample = (name: string): DocumentInput => ({ name, bytes: new Uint8Array(r
 const other = (i: number): DocumentInput => ({ name: `note-${i}.csv`, bytes: new TextEncoder().encode(`Remark,Number\nNothing to read here,${i}\n`), provenance: 'USER_SUPPLIED' });
 /** A statement and a ledger that process, among other files that are only listed as set aside. */
 const files = (n: number) => [sample('demo-bank-statement-2026-03.csv'), ...Array.from({ length: n - 2 }, (_, i) => other(i)), sample('demo-general-ledger-2026-03.csv')];
+/** A finished run listing `n` documents. The pipeline itself refuses more than the limit, so what stores a run is checked apart from it. */
+async function holding(n: number) {
+    const c = await processDocuments(files(LIMIT)), more = files(n).map(d => c.documents.find(x => x.name === d.name) ?? { ...c.documents[1], name: d.name });
+    expect(c.status).toBe('COMPLETED_WITH_EXCEPTIONS');
+    return { ...c, documents: more };
+}
 const store: Store = { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' };
 
 describe('how many files one run takes', () => {
@@ -32,14 +39,13 @@ describe('how many files one run takes', () => {
         const manifest = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `${i}.csv`, provenance: 'USER_SUPPLIED' }));
         expect([LIMIT, LIMIT + 1].map(n => jobManifestSchema.safeParse(manifest(n)).success)).toEqual([true, false]);
         for (const [n, ok] of [[LIMIT, true], [LIMIT + 1, false]] as const) {
-            const c = await processDocuments(files(n));
-            expect(c.status).toBe('COMPLETED_WITH_EXCEPTIONS');
+            const c = await holding(n);
             expect(runPayloadSchema.safeParse(runPayload(c)).success).toBe(ok);
             expect(savedRunSchema.safeParse(await savedRunPayload(c, files(n), { interpretations: {} }, new Date().toISOString())).success).toBe(ok);
         }
     });
     it('never leaves a document out of what is stored: the ledger is the last of these', async () => {
-        const c = await processDocuments(files(LIMIT + 1)), names = files(LIMIT + 1).map(d => d.name);
+        const c = await holding(LIMIT + 1), names = files(LIMIT + 1).map(d => d.name);
         expect(runPayload(c).documents.map(d => d.name)).toEqual(names);
         expect(jobResult(c).documents.map(d => d.name)).toEqual(names);
     });
@@ -70,21 +76,46 @@ describe('the database limit (workspace v16)', () => {
     }, 60_000);
     it('refuses more in every place that stores them', async () => {
         await expect(createJob(files(LIMIT + 1), null, deps)).rejects.toThrow();
-        const run = runPayload(await processDocuments(files(LIMIT + 1)));
+        const run = runPayload(await holding(LIMIT + 1));
         await expect(db.query('select public.fingence_ingestion_record_run($1)', [JSON.stringify(run)])).rejects.toThrow(/array of 1 to 30/);
         await expect(db.query(`insert into fingence_ingestion.runs (pipeline_version, processing_id, scope, document_count) values ('x', 'abcdef01', '{}', 31)`)).rejects.toThrow(/check constraint/);
         await expect(db.query(`update fingence_workspace.saved_runs set documents = (select jsonb_agg(i) from generate_series(1, 31) i)`)).rejects.toThrow(/check constraint/);
     });
-    it('a workbook that opens into too many tables stops the job with its reason, and stores nothing', async () => {
-        const book: DocumentInput = { name: 'book.xlsx', bytes: textWorkbook(Array.from({ length: LIMIT }, (_, i) => [`Sheet ${i}`, `Remark,Number\nNothing,${i}\n`])), provenance: 'USER_SUPPLIED' };
-        const documents = [sample('demo-bank-statement-2026-03.csv'), sample('demo-general-ledger-2026-03.csv'), book], made = await createJob(documents, null, deps) as { jobId: string };
-        expect(await runJob(made.jobId, documents, 'synthetic', { ...deps, saveRun: save })).toBe('FAILED');
-        expect(await getJob(made.jobId, false, deps)).toMatchObject({ status: 'FAILED', error: 'TOO_MANY_DOCUMENTS', ingestionRunId: null });
+    /** An interpreter that only counts how often it is asked: each call would be one paid model call. */
+    const counting = () => { const asked: string[] = []; return { asked, interpreter: { async propose(e: { fileName: string }) { asked.push(e.fileName); return { proposal: { layout: { role: 'UNSUPPORTED' }, rationale: '', unresolved: [] }, receipt: { provider: 'GROQ', model: 'recorded-test', requestId: null, latencyMs: 0, inputTokens: null, outputTokens: null, estimatedUsd: null, mode: 'LIVE' } }; } } as unknown as LayoutInterpreter }; };
+    const book = (sheets: number): DocumentInput => ({ name: 'book.xlsx', bytes: textWorkbook(Array.from({ length: sheets }, (_, i) => [`Sheet ${i}`, `Remark,Number\nNothing,${i}\n`])), provenance: 'USER_SUPPLIED' });
+    const pair = () => [sample('demo-bank-statement-2026-03.csv'), sample('demo-general-ledger-2026-03.csv')];
+    it.each([
+        ['more than thirty tables in one workbook', 'TOO_MANY_DOCUMENTS', () => [...pair(), book(LIMIT)]],
+        ['more documents to read with AI than a job has time for', 'TOO_MANY_TO_READ', () => [...pair(), book(MAX_READ_DOCUMENTS + 1)]],
+    ] as const)('%s: stopped before the first model call, with its reason, and nothing is stored', async (_, code, documents) => {
+        const { asked, interpreter } = counting(), made = await createJob(documents(), null, deps) as { jobId: string };
+        expect(await runJob(made.jobId, documents(), 'synthetic', { ...deps, interpreter, saveRun: save })).toBe('FAILED');
+        expect(asked).toEqual([]);
+        expect(await getJob(made.jobId, false, deps)).toMatchObject({ status: 'FAILED', error: code, ingestionRunId: null });
+        // The same in the browser, which has no job to fail.
+        await expect(processDocuments(documents(), undefined, undefined, { interpreter })).rejects.toMatchObject({ code });
     });
-    it('and the page says in plain words what to do about it', async () => {
-        vi.stubGlobal('fetch', (async (url: string) => Response.json(url.endsWith('/jobs') ? { jobId: 'j' } : { id: 'j', status: 'FAILED', stages: [], error: 'TOO_MANY_DOCUMENTS' }, { status: url.endsWith('/jobs') ? 202 : 200 })) as typeof fetch);
-        try { expect(await submitServerJob(files(2), () => undefined, null, async () => undefined)).toEqual({ refusal: 'One run takes at most 30 documents, and every sheet of an Excel file counts as one. These files hold more, so nothing was processed. Choose fewer files, or remove the sheets that are not needed.' }); }
-        finally { vi.unstubAllGlobals(); }
+    it('counts scans and PDFs before any of them is read', async () => {
+        const { asked, interpreter } = counting(), scans = Array.from({ length: MAX_READ_DOCUMENTS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4 ${i}`), provenance: 'USER_SUPPLIED' }));
+        let read = 0;
+        await expect(processDocuments([...pair(), ...scans], undefined, undefined, { interpreter, extract: async () => { read++; return { error: 'unused' }; } })).rejects.toMatchObject({ code: 'TOO_MANY_TO_READ' });
+        expect([read, asked.length]).toEqual([0, 0]);
+    });
+    it('still reads as many as before, and does not count files in the standard layout or a run without AI', async () => {
+        const { asked, interpreter } = counting();
+        expect((await processDocuments([...pair(), book(MAX_READ_DOCUMENTS)], undefined, undefined, { interpreter })).status).toBe('COMPLETED_WITH_EXCEPTIONS');
+        expect(asked).toHaveLength(MAX_READ_DOCUMENTS);
+        expect((await processDocuments(files(LIMIT))).documents).toHaveLength(LIMIT);
+    });
+    it.each([['TOO_MANY_DOCUMENTS', /at most 30 documents, and every sheet of an Excel file counts as one/], ['TOO_MANY_TO_READ', /at most 8 PDFs, scans/]] as const)('the page says in plain words what to do about %s', async (error, words) => {
+        vi.stubGlobal('fetch', (async (url: string) => Response.json(url.endsWith('/jobs') ? { jobId: 'j' } : { id: 'j', status: 'FAILED', stages: [], error }, { status: url.endsWith('/jobs') ? 202 : 200 })) as typeof fetch);
+        try {
+            const out = await submitServerJob(files(2), () => undefined, null, async () => undefined) as { refusal: string };
+            expect(out.refusal).toMatch(words); expect(out.refusal).toMatch(/nothing was processed/);
+            expect(out.refusal).toBe(refusalText(error));
+        } finally { vi.unstubAllGlobals(); }
+        expect(readFileSync('components/demo/context.tsx', 'utf8')).toMatch(/error instanceof RunRefused \? refusalText\(error\.code\)/);
     });
     it('changes only the number: the function is otherwise the one from v1, still for the service role alone, and it can be applied again', async () => {
         const fn = (path: string) => readFileSync(path, 'utf8').match(/function public\.fingence_ingestion_record_run[\s\S]+?\nend \$\$;/)![0];

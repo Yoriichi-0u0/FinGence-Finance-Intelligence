@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { MAX_DOCUMENT_BYTES, processDocuments, sha256Hex, type DocumentInput, type Stage } from '../../demo/pipeline';
-import { MAX_RUN_DOCUMENTS } from '../../document-ingestion/limits';
+import { MAX_RUN_DOCUMENTS, RunRefused } from '../../document-ingestion/limits';
 import { runPayload, runPayloadSchema } from '../../document-ingestion/run-payload';
 import { InterpreterUnavailable, type InterpretationResult, type LayoutInterpreter } from '../../interpretation/contracts';
 import { isCurrency } from '../../interpretation/gates';
@@ -108,8 +108,6 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
             processDocuments(documents, sha256Hex, onStage, { interpreter, job: { id: jobId, runner: 'BACKEND_JOB_RUNNER' }, extract }),
             new Promise<never>((_, reject) => { timer = setTimeout(() => { stop.abort(); reject(new JobTimeout()); }, deps.timeoutMs ?? JOB_TIMEOUT_MS); }),
         ]).finally(() => clearTimeout(timer));
-        // Each worksheet of a workbook is a document of its own, so a job within the limit can still open into more.
-        if (context.documents.length > MAX_RUN_DOCUMENTS) { await call('fingence_processing_fail_job', { job: jobId, code: 'TOO_MANY_DOCUMENTS' }, deps); return 'FAILED'; }
         const run = runPayloadSchema.safeParse(runPayload(context));
         if (!run.success) { await call('fingence_processing_fail_job', { job: jobId, code: 'INVALID_RUN' }, deps); return 'FAILED'; }
         const result = jobResult(context);
@@ -124,7 +122,7 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
         }
         return 'COMPLETED';
     } catch (error) {
-        const code = error instanceof StoreError ? error.code : error instanceof JobTimeout ? 'TIMED_OUT' : 'PROCESSING_FAILED';
+        const code = error instanceof StoreError ? error.code : error instanceof JobTimeout ? 'TIMED_OUT' : error instanceof RunRefused ? error.code : 'PROCESSING_FAILED';
         await call('fingence_processing_fail_job', { job: jobId, code }, deps).catch(() => undefined);
         return 'FAILED';
     }

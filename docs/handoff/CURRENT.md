@@ -350,7 +350,9 @@ The owner's decision: the finance team works together, so everyone sees what was
 
 - **One number:** `MAX_RUN_DOCUMENTS` in `lib/document-ingestion/limits.ts`, for the page, a job, a stored run and a saved run. **`workspace-v16-monthly-files.sql`** holds the same number in the database. Apply it before the code: with the old limit, a job of more than 20 documents is refused.
 - **Refused, never cut.** The page kept the first 6 files and dropped the rest, and a stored run kept the first 20 documents, both without a word. `tests/document-ingestion/limits.test.ts` keeps that from coming back.
-- **An Excel file opens into one document for each sheet,** so a job can still pass 30. It then stops with `TOO_MANY_DOCUMENTS`, and nothing is stored.
+- **An Excel file opens into one document for each sheet,** so 30 files can still be more than 30 documents. `ingestDocuments` counts them first and refuses with `TOO_MANY_DOCUMENTS`.
+- **At most 8 documents read with AI** (`MAX_READ_DOCUMENTS`): PDFs, scans, photos and layouts FinGence does not know. More are refused with `TOO_MANY_TO_READ`, because they are read one after another and a hosted job ends after 300 seconds. Files in the standard layout do not count.
+- **Both refusals come before any model call or scan reading,** in a server job and in the browser (`RunRefused`, `refusalText`). Nothing is stored.
 - **Not changed:** about 4.3 MB of files in one upload on the live site, and 4 MB for each file.
 
 ### Who is handling what
