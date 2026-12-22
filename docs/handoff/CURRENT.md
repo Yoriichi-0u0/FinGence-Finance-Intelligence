@@ -106,8 +106,9 @@ On the Documents page, each processed document can be shown side by side with wh
 Separate monthly bank statements and ledgers, chosen together, become one longer period with the figures of the full-year file. The contract is [docs/architecture/joining-monthly-files-v1.md](../architecture/joining-monthly-files-v1.md).
 
 - **Code:** `lib/document-ingestion/join.ts`. Each file is read and checked on its own first; only rows are joined, so every record keeps its file and line.
-- **Refused by default:** another account, business or currency, a file or days twice, a missing month, or a file that could not be read. `outputs.notJoined` holds the reason a person reads, `outputs.joined` what was checked.
-- **CSV and Excel in the standard layout only.** Several files that AI has to read on one side are still refused. Steps to come: those layouts, then adding months already in History.
+- **Refused by default:** another account, business or currency, a file or days twice, a missing month, a balance that does not carry over, or a file that could not be read. `outputs.notJoined` holds the reason a person reads, `outputs.joined` what was checked.
+- **Files that AI reads join too** (PDFs, scans, photos, other layouts). `lib/interpretation/account-facts.ts` keeps the account number, the ledger's account name and the balances each file prints; `lib/interpretation/reuse.ts` tries a layout AI already read on the next file, so a year from one bank needs one call for each side. Not yet tried with a live AI call on monthly files; the tests use a stand-in for the model.
+- **Still to come:** adding months already in History.
 - **One file a side is untouched:** same result, same processing ID.
 
 ### Several months and any currency
@@ -360,8 +361,9 @@ The owner's decision: the finance team works together, so everyone sees what was
 - **One number:** `MAX_RUN_DOCUMENTS` in `lib/document-ingestion/limits.ts`, for the page, a job, a stored run and a saved run. **`workspace-v16-monthly-files.sql`** holds the same number in the database. Apply it before the code: with the old limit, a job of more than 20 documents is refused. **Applied to FinGence-Production on 22 December 2026,** after a backup that was restored and checked.
 - **Refused, never cut.** The page kept the first 6 files and dropped the rest, and a stored run kept the first 20 documents, both without a word. `tests/document-ingestion/limits.test.ts` keeps that from coming back.
 - **An Excel file opens into one document for each sheet,** so 30 files can still be more than 30 documents. `ingestDocuments` counts them first and refuses with `TOO_MANY_DOCUMENTS`.
-- **At most 8 documents read one by one** (`MAX_READ_DOCUMENTS`): PDFs, scans and photos, with AI on or off, and layouts FinGence does not know where AI is on. More are refused with `TOO_MANY_TO_READ`, because they are read one after another and a hosted job ends after 300 seconds. Files in the standard layout do not count.
-- **Both refusals come before any model call or scan reading,** in a server job and in the browser (`RunRefused`, `refusalText`). Nothing is stored.
+- **At most 8 scans or photos, with 20 scanned pages in all** (`MAX_SCANS`, `MAX_SCANNED_PAGES`, `TOO_MANY_SCANS`): a page takes about ten seconds to read on an M4 Pro Mac, and a hosted job ends after 300 seconds. How long a page takes on the live site was not measured. A PDF that holds its text is read in 4 to 12 milliseconds and does not count.
+- **At most 8 layouts that are new to FinGence** (`MAX_NEW_LAYOUTS`, `TOO_MANY_LAYOUTS`), because the AI service takes only a few calls a minute. Files with the same column headings share one layout. When a layout keeps failing its checks, a run still asks about at most 8 files, once each and once more after a failed check; the rest are set aside with the reason.
+- **Each refusal comes before what it protects:** too many files or scans before any scan is read, too many layouts before any model call, in a server job and in the browser (`RunRefused`, `refusalText`). Nothing is stored.
 - **Not changed:** about 4.3 MB of files in one upload on the live site, and 4 MB for each file.
 
 ### Who is handling what

@@ -5,7 +5,7 @@
  * additional arithmetic anchor (`verifyProposal` with `extracted`).
  */
 import { isImage, OCR_ENGINE, ocrWords } from './ocr';
-import { isPdf, readPdf } from './pdf';
+import { isPdf, readPdf, scannedPages } from './pdf';
 import { wordsToTable, type Dispute, type RowGeometry, type Word } from './positioned';
 
 /**
@@ -33,6 +33,8 @@ export type ExtractedSource = {
     geometry?: RowGeometry[]; coords?: PageCoords[];
 };
 export const isExtractable = (bytes: Uint8Array) => isPdf(bytes) || isImage(bytes);
+/** How many pages of a file need OCR: a photo is one, and so is each page of a PDF that holds no text. */
+export const pagesToOcr = async (bytes: Uint8Array) => isImage(bytes) ? 1 : isPdf(bytes) ? scannedPages(bytes) : 0;
 /** Rendering scale for scanned PDF pages: about 300 dpi, enough for statement-size print. */
 const SCAN_SCALE = 300 / 72;
 

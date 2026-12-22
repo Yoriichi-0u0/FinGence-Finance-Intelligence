@@ -10,6 +10,7 @@ import { runPayload } from '../../lib/document-ingestion/run-payload';
 import { jobResult, MAX_FLAGGED } from '../../lib/processing/job-result';
 import { createJob, getJob, overview, processingState, runJob, setPaused } from '../../lib/server/processing/jobs';
 import type { ProcessingStore } from '../../lib/server/processing/store';
+import { layoutPdf, reader } from '../document-ingestion/monthly-layouts';
 import { processingDatabase, rpcTransport } from './db';
 
 const doc = (dir: string, name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
@@ -95,6 +96,16 @@ describe('server processing jobs', () => {
         expect(job.flaggedCount).toBe(0);
     }, 60_000);
 
+    it('joins monthly PDFs in a job, and the browser\'s re-check still says which file each layout was read from', async () => {
+        const months = ['2025-01', '2025-02', '2025-03'], ai = reader(), files = () => Promise.all((['bank', 'ledger'] as const).flatMap(s => months.map(m => layoutPdf(s, m, m, { balances: true }))));
+        const { jobId } = await createJob(await files(), null, deps) as { jobId: string };
+        expect(await runJob(jobId, await files(), '127.0.0.1', { ...deps, interpreter: ai })).toBe('COMPLETED');
+        expect(ai.asked).toEqual(['bank-2025-01.pdf', 'ledger-2025-01.pdf']);
+        const job = (await getJob(jobId, true, deps))!;
+        const again = await processDocuments(await files(), undefined, undefined, { interpreter: replayInterpreter(job.interpretations, null), extract: replayExtractor(job.extractions) });
+        expect(again.processingId).toBe(job.processingId); expect(again.outputs.joined.map(j => j.files.length)).toEqual([3, 3]);
+        expect(again.documents.map(d => [d.interpretation!.reusedFrom ?? null, d.reading!.aiLines.length > 0])).toEqual([[null, true], ['bank-2025-01.pdf', false], ['bank-2025-01.pdf', false], [null, true], ['ledger-2025-01.pdf', false], ['ledger-2025-01.pdf', false]]);
+    }, 60_000);
     it('refuses new jobs while processing is paused, and accepts them again once resumed', async () => {
         expect(await processingState(deps)).toEqual({ paused: false, reason: null, changedAt: null });
         expect(await setPaused(true, '  ', deps)).toEqual({ error: 'REASON_REQUIRED' });

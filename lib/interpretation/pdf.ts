@@ -72,3 +72,8 @@ export async function readPdf(bytes: Uint8Array): Promise<{ pages: PdfPage[]; im
     };
     return { pages, image: n => pageJpeg(bytes, n).catch(() => null), render, close: () => task.destroy() };
 }
+
+/** How many pages of a PDF only OCR can read. One that cannot be opened counts as one: nothing shows that it is quick to read. */
+export async function scannedPages(bytes: Uint8Array): Promise<number> {
+    try { const pdf = await readPdf(bytes); await pdf.close(); return pdf.pages.filter(p => p.scanned).length; } catch { return 1; }
+}

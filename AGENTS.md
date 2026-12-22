@@ -32,11 +32,8 @@ Provider setup/dispatch, hosted infrastructure and publication require their own
 Preserve financial contracts, independent verification, local-only work and stashes.
 Do not cast V2 records into C1 or apply/drop protected recovery stashes.
 
-Deliver a concise summary and one verified temporary review ZIP under `.local/reviews/`,
-with relevant changes, manifests, commands/results and limitations. Exclude secrets,
-private recovery data, Git internals, dependencies, large datasets and older ZIPs.
-Do not rerun application tests solely to package unchanged source. Preserve dated
-verification evidence; current operational guidance supersedes old workspace paths.
+Deliver a concise summary with the relevant changes, commands/results and limitations.
+Preserve dated verification evidence; current operational guidance supersedes old workspace paths.
 
 ## AI model calls
 
