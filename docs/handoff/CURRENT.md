@@ -101,6 +101,15 @@ On the Documents page, each processed document can be shown side by side with wh
 - The lines the AI model was shown are marked, and so are the cells where the OCR passes disagreed.
 - Built from `ProcessedDocument.reading` and `ExtractedSource.geometry`. Processing results and IDs are unchanged.
 
+### Joining monthly files
+
+Separate monthly bank statements and ledgers, chosen together, become one longer period with the figures of the full-year file. The contract is [docs/architecture/joining-monthly-files-v1.md](../architecture/joining-monthly-files-v1.md).
+
+- **Code:** `lib/document-ingestion/join.ts`. Each file is read and checked on its own first; only rows are joined, so every record keeps its file and line.
+- **Refused by default:** another account, business or currency, a file or days twice, a missing month, or a file that could not be read. `outputs.notJoined` holds the reason a person reads, `outputs.joined` what was checked.
+- **CSV and Excel in the standard layout only.** Several files that AI has to read on one side are still refused. Steps to come: those layouts, then adding months already in History.
+- **One file a side is untouched:** same result, same processing ID.
+
 ### Several months and any currency
 
 `/data` now processes several months and any one stated currency through every stage (checkpoint 9, #78). The contract is [docs/architecture/multi-period-processing-v1.md](../architecture/multi-period-processing-v1.md).
@@ -346,7 +355,7 @@ The owner's decision: the finance team works together, so everyone sees what was
 
 ### How many files one run takes
 
-30 documents: room for twelve monthly statements, twelve ledgers and a history. This is step 1 of joining monthly files. A run still compares one bank statement with one ledger; a second one is set aside as before.
+30 documents: room for twelve monthly statements, twelve ledgers and a history.
 
 - **One number:** `MAX_RUN_DOCUMENTS` in `lib/document-ingestion/limits.ts`, for the page, a job, a stored run and a saved run. **`workspace-v16-monthly-files.sql`** holds the same number in the database. Apply it before the code: with the old limit, a job of more than 20 documents is refused. **Applied to FinGence-Production on 22 December 2026,** after a backup that was restored and checked.
 - **Refused, never cut.** The page kept the first 6 files and dropped the rest, and a stored run kept the first 20 documents, both without a word. `tests/document-ingestion/limits.test.ts` keeps that from coming back.

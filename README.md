@@ -4,7 +4,7 @@
 
 # FinGence
 
-**Finance + Intelligence.** A bank statement and a cash ledger go in. Out come the differences with their reasons, what still needs a person, a cash plan, and a report ready to print.
+**Finance + Intelligence.** Bank statements and cash ledgers go in, monthly files included. Out come the differences with their reasons, what still needs a person, a cash plan, and a report ready to print.
 
 [See it without an account](https://fingence-financeintelligence.vercel.app/welcome) · [Sign in](https://fingence-financeintelligence.vercel.app/) · [What changed](CHANGELOG.md) · [All documents](docs/README.md)
 

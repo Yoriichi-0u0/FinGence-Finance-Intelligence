@@ -1,4 +1,5 @@
 'use client';
+import { sourceWords } from '@/lib/document-ingestion/source-words';
 import Link from 'next/link';
 import { CheckCircle2, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { groupDigits } from '@/lib/poc-anomalies/format';
@@ -55,7 +56,7 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
     return <div className="mb-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs">
         <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]"><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></span>
         {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
-        <span className="flex min-w-0 flex-wrap gap-1.5">{context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </div>;
 }

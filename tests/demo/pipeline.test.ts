@@ -65,7 +65,9 @@ describe('one-action processing of the public synthetic documents', () => {
         expect(missing.outputs.reconciliation).toBeNull(); expect(missing.outputs.totals).toBeNull();
         const twoBanks = await processDocuments([doc(BANK), doc('copy.csv', text(BANK) + '\n'), doc(LEDGER)]);
         expect(twoBanks.status).toBe('QUARANTINED');
-        expect(twoBanks.documents.filter(d => d.role === 'BANK_STATEMENT').every(d => d.decision === 'QUARANTINED')).toBe(true);
+        // Two files of the same month are never joined (was: any second statement was ambiguous; monthly files are joined since step 2).
+        expect(twoBanks.outputs.notJoined).toMatchObject({ side: 'BANK', code: 'OVERLAP' });
+        expect(twoBanks.outputs.reconciliation).toBeNull(); expect(twoBanks.outputs.totals).toBeNull();
         const evaluator = await processDocuments([doc(BANK), doc(LEDGER), doc('labels.csv', 'TransactionID,IsAnomaly\nX,1\n')]);
         expect(evaluator.documents[2]).toMatchObject({ role: null, decision: 'QUARANTINED' });
         expect(evaluator.outputs.reconciliation).not.toBeNull();

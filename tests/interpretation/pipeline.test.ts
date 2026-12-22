@@ -77,7 +77,8 @@ describe('without a usable interpreter the Phase 1 behaviour is unchanged', () =
         const spy: LayoutInterpreter = { async propose(e) { seen.push(e.fileName); return recorded.propose(e); } };
         const c = await processDocuments([sample(BANK), sample(LEDGER), unfamiliar('general-ledger-cash-march-2026.csv')], undefined, undefined, { interpreter: spy });
         expect(seen).toEqual(['general-ledger-cash-march-2026.csv']);
-        expect(c.status).toBe('QUARANTINED'); // two ledgers: ambiguous, as in Phase 1
+        // Two ledgers, one read with AI: such files are not joined yet (step 3), so the run stops as before.
+        expect(c.status).toBe('QUARANTINED');
     });
     it('a second bank statement passed off as the ledger never yields a reconciliation', async () => {
         const name = 'bank-debit-credit-no-balance.csv';

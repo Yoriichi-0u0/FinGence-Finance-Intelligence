@@ -35,7 +35,12 @@ const clip = (v: string, n: number) => v.length > n ? v.slice(0, n) : v;
 /** The run as it will be stored. Records come from the verified, normalized rows every page reads. */
 export function runPayload(c: ProcessingContext): RunPayload {
     const o = c.outputs;
-    const recordsFor = (role: string | null): RunPayload['documents'][number]['records'] => {
+    // Each document's own records: of twelve monthly statements, each holds only its month.
+    const recordsFor = (d: ProcessingContext['documents'][number]): RunPayload['documents'][number]['records'] => {
+        const role = d.role, own = c.documents.filter(x => x.role === role && x.decision === 'AUTO_ACCEPTED').length > 1 ? new Set(d.reading?.records.map(x => x.id)) : null;
+        return allOf(role).filter(x => !own || own.has(x.recordId));
+    };
+    const allOf = (role: string | null): RunPayload['documents'][number]['records'] => {
         if (role === 'BANK_STATEMENT') return o.bankRows.map(r => ({ recordId: r.rowId, businessId: r.businessId, date: r.date, currency: r.currency, signedCents: toCents(r.signedAmount).toString(), reference: clip(r.reference, 200), description: clip(r.description, 500), counterparty: clip(r.counterparty, 200) }));
         if (role === 'GENERAL_LEDGER') return (o.ledger?.rows ?? []).map(r => ({ recordId: r.recordId, businessId: r.businessId, date: r.date, currency: r.currency, signedCents: r.signedCents, reference: clip(r.reference, 200), description: clip(r.description, 500), counterparty: '' }));
         if (role === 'BANK_HISTORY' && o.history.accepted) return o.history.rows.slice(0, 5000).map(r => ({ recordId: r.rowId, businessId: r.businessId, date: r.date, currency: r.currency, signedCents: toCents(r.signedAmount).toString(), reference: clip(r.reference, 200), description: clip(r.description, 500), counterparty: clip(r.counterparty, 200) }));
@@ -55,7 +60,7 @@ export function runPayload(c: ProcessingContext): RunPayload {
                 checks: (i?.checks ?? []).slice(0, 64).map(k => ({ id: clip(k.id, 64), label: clip(k.label, 200), passed: k.passed, detail: clip(k.detail, 600) })),
                 disclosures: (i?.disclosures ?? []).slice(0, 32).map(x => clip(x, 600)), notes: (s?.notes ?? []).slice(0, 32).map(x => clip(x, 400)),
                 canonicalSha256: i?.canonicalSha256 ?? null,
-                records: d.decision === 'AUTO_ACCEPTED' ? recordsFor(d.role) : [],
+                records: d.decision === 'AUTO_ACCEPTED' ? recordsFor(d) : [],
             };
         }),
     };

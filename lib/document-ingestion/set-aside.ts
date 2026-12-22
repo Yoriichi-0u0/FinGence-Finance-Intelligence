@@ -44,6 +44,7 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
     if (/^(?:Not read|Workbook not read)/.test(d.reason)) return says('FinGence could not read any text or table in this file.', 'Check that it opens and is not locked with a password. If it is a scan, try a clearer one.');
     if (/evaluation or ground-truth/.test(d.reason)) return says('It holds columns with the answers of a test set, which are never used as a source.', 'Upload the original document instead.');
+    if (/^More than one bank history/.test(d.reason)) return says('There is more than one bank history, and FinGence does not choose between them.', 'Keep the one that covers the most months, and process again.');
     if (/^Larger than/.test(d.reason)) return says('It is too large for FinGence to read.', 'Split it into shorter periods.');
     return says('Its columns are not in a layout FinGence knows, and the AI that reads new layouts is not on here.', 'Use one of the sample layouts, or ask an Admin to turn the AI on.');
 }
