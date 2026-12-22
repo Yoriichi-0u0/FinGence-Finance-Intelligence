@@ -1,9 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import type { Viewport } from 'next';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Callout, Stat } from '../../components/demo/shared';
 import { LOOK } from '../../components/woven/cloth';
 import { authViewport } from '../../components/workspace/auth-viewport';
-import { PLACES } from '../../lib/places';
+import { placeOf, PLACES } from '../../lib/places';
 import { PLACE_IDS, placeViewport, plainViewport } from '../../lib/places/viewport';
 
 /**
@@ -169,9 +172,16 @@ describe('choosing a theme', () => {
         const bars = plainViewport.themeColor as { media: string; color: string }[];
         for (const [scheme, theme] of Object.entries(THEMES)) expect(bars.find(c => c.media.includes(scheme))!.color, scheme).toBe(value(theme, '--canvas'));
     });
-    // The top bar is dyed in the colour of the place, so each page says which place it is in.
-    it.each(PLACES.flatMap(p => p.pages.map(x => [x.href, p.id])))('gives %s the status bar of its place', (href, place) => {
-        expect(readFileSync(`app${href === '/' ? '' : href}/page.tsx`, 'utf8')).toContain(`export const viewport = placeViewport('${place}');`);
+    // The top bar is dyed in the colour of the place, so each page says which place it is in: also a page below another one
+    // (/data/c1), which the menu does not list. A page outside the places must not claim one.
+    const pages = readdirSync('app', { recursive: true, encoding: 'utf8' }).map(file => file.replaceAll('\\', '/')).filter(file => /(^|\/)page\.tsx$/.test(file)).map((file): [href: string, file: string] => [`/${file.replace(/\/?page\.tsx$/, '')}`, `app/${file}`]);
+    it('finds every page of the places', () => { for (const { href } of PLACES.flatMap(p => p.pages)) expect(pages.map(p => p[0])).toContain(href); });
+    it.each(pages)('gives %s the status bar of its own top bar', (href, file) => {
+        const source = readFileSync(file, 'utf8'), place = placeOf(href)?.id;
+        // A client component cannot export a viewport, and would silently get the colour of the pages outside the places.
+        expect(source).not.toMatch(/^['"]use client/);
+        if (place) expect(source).toContain(`export const viewport = placeViewport('${place}');`);
+        else expect(source).not.toContain('placeViewport(');
     });
 });
 
@@ -213,6 +223,14 @@ it('keeps the lines nothing was read from dimmer than the rest, and still readab
     // The row fades as a whole, so a line number's own ground fades with it over the card.
     for (const [name, theme] of Object.entries(THEMES)) for (const ground of ['--surface', '--surface-subtle'])
         expect(contrast(over(value(theme, '--muted'), dim, value(theme, '--surface')), over(value(theme, ground), dim, value(theme, '--surface'))), `${name}, ${ground}`).toBeGreaterThanOrEqual(4.5);
+});
+it('tells a figure that needs a look from one that is a problem by shape and by word, not only by colour', () => {
+    const shape = (html: string) => /lucide-[a-z-]*alert/.exec(html)?.[0], stat = (tone: 'warn' | 'bad' | 'good') => renderToStaticMarkup(createElement(Stat, { label: 'Failed', value: '3', tone }));
+    expect(shape(stat('warn'))).toBeDefined(); expect(shape(stat('bad'))).toBeDefined(); expect(shape(stat('good'))).toBeUndefined();
+    expect(shape(stat('warn'))).not.toBe(shape(stat('bad')));
+    // The same two shapes as the notes on the page.
+    for (const tone of ['warn', 'bad'] as const) expect(shape(stat(tone)), tone).toBe(shape(renderToStaticMarkup(createElement(Callout, { tone }))));
+    expect(stat('warn')).toContain('<span class="sr-only">Needs a look</span>'); expect(stat('bad')).toContain('<span class="sr-only">Problem</span>');
 });
 it('gives the ink of a solid green or amber mark to solid marks only, never to a tint or a hover', () => {
     const sheet = readFileSync('app/globals.css', 'utf8');

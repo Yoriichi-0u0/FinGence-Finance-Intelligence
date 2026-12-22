@@ -39,10 +39,11 @@ export function PendingBadge() {
 type Tone = 'brand' | 'good' | 'warn' | 'bad' | 'plain';
 /** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
 export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--canvas)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
-/** A key figure. Cash in and cash out carry their arrow; a figure that asks for a look carries a warning sign. */
+/** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
 export function Stat({ label, value, detail, tone = 'plain', icon, flow }: { label: string; value: string; detail?: string; tone?: Tone; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
     return <div className="panel-shadow min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' || tone === 'bad' ? <TriangleAlert aria-hidden="true" size={15} className={`ml-auto shrink-0 ${tone === 'bad' ? 'text-[var(--bad)]' : 'text-[var(--warn)]'}`} /> : null}</p>
+        <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
+            : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>
         <p className="mt-2 break-words text-[22px] font-semibold leading-tight tracking-[-0.03em] tabular-nums sm:text-[26px]">{value}</p>
         {detail ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">{detail}</p> : null}
     </div>;
