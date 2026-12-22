@@ -12,6 +12,7 @@ import { sourceWords } from '../../lib/document-ingestion/source-words';
 import { createManagementReport } from '../../lib/reporting/management-report';
 import { createJob, getJob, runJob } from '../../lib/server/processing/jobs';
 import { savedRunSchema, type SavedRunPayload } from '../../lib/history/saved-run';
+import { replayRun } from '../../lib/history/replay';
 import { rpcTransport, workspaceDatabase } from '../workspace/db';
 import { doc, month, months, YEAR } from './monthly';
 const { JoinedFilesPanel, NotJoinedPanel } = await import('../../components/demo/joined-files');
@@ -61,6 +62,23 @@ describe('joined files on the pages and in the reports', () => {
 });
 
 describe('a server job of twenty-five files', () => {
+    it('that do not fit together ends with the reason stored, no figure, and the same refusal in the browser', async () => {
+        const db = await workspaceDatabase(), organization = randomUUID(), member = randomUUID(), saved: SavedRunPayload[] = [], files = () => year().filter(d => d.name !== 'ledger-2025-07.csv');
+        await db.query(`insert into fingence_workspace.organizations (id, name) values ($1, 'Synthetic')`, [organization]);
+        await db.query(`insert into fingence_workspace.members (id, organization_id, email, role, password_hash) values ($1, $2, 'pat@example.invalid', 'FINANCE', $3)`, [member, organization, 'x'.repeat(64)]);
+        const deps = { store: { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real', local: false }, transport: rpcTransport(db), interpreter: null, organization, member, saveRun: (async (_o: string, _m: string, p: SavedRunPayload) => { saved.push(p); return { id: 'x', filesKept: true }; }) as never };
+        const { jobId } = await createJob(files(), null, deps) as { jobId: string };
+        expect(await runJob(jobId, files(), 'synthetic', deps)).toBe('COMPLETED');
+        const job = (await getJob(jobId, true, deps))!;
+        expect(job).toMatchObject({ outcome: 'QUARANTINED', scope: null, flaggedCount: 1 }); expect(job.results?.reconciliation).toBeNull(); expect(job.results?.report).toBeNull();
+        expect(job.flagged).toEqual([expect.objectContaining({ kind: 'DOCUMENT', reference: '11 ledgers', status: 'NOT_JOINED_GAP', reason: 'July 2025 is missing from the ledgers.' })]);
+        // The browser re-checks a finished job from the same files, and a saved one from History, both with the job's bundle.
+        const again = await replayRun(files(), { interpretations: job.interpretations, extractions: job.extractions, job: { id: jobId, processingId: job.processingId! } });
+        expect(again.processingId).toBe(job.processingId); expect(again.outputs.notJoined).toMatchObject({ side: 'LEDGER', code: 'GAP' });
+        // No unverified record is stored for a refused run, and it is kept in History as set aside.
+        const { rows } = await db.query<{ n: number }>('select count(*)::int as n from fingence_ingestion.records'); expect(rows).toEqual([{ n: 0 }]);
+        expect(saved).toMatchObject([{ status: 'QUARANTINED', processingId: job.processingId, period: null }]);
+    }, 60_000);
     it('is stored with every record under its own file, saved to History, and re-checked to the same ID', async () => {
         const db = await workspaceDatabase(), organization = randomUUID(), member = randomUUID(), saved: SavedRunPayload[] = [];
         await db.query(`insert into fingence_workspace.organizations (id, name) values ($1, 'Synthetic')`, [organization]);
