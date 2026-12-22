@@ -19,17 +19,25 @@ export function onceEach<T extends { name: string; bytes: Uint8Array }>(files: T
     return { files: kept, notice: twice.length ? `${twice.join('. ')}. ${twice.length === 1 ? 'It counts' : 'Each counts'} once.` : null };
 }
 /**
- * The most documents one run may read one by one: PDFs, scans, photos and, where AI is on, layouts FinGence does not know.
- * The AI service takes only a few each minute, and a hosted job ends after 300 seconds. Files in the standard layout do
- * not count.
+ * The most scans and photos one run may read, and the most scanned pages they may hold together. The reader (OCR) takes about
+ * ten seconds for each page, measured on a Mac, and a hosted job ends after 300 seconds: 20 pages leave a third of that for a
+ * slower machine and the other steps. It is also the longest PDF FinGence reads (MAX_PDF_PAGES), so one file never exceeds it.
+ * A PDF that holds its text is read in a few milliseconds and does not count.
  */
-export const MAX_READ_DOCUMENTS = 8;
-export type RunRefusal = 'TOO_MANY_DOCUMENTS' | 'TOO_MANY_TO_READ';
+export const MAX_SCANS = 8;
+export const MAX_SCANNED_PAGES = 20;
+/**
+ * The most layouts one run may ask AI about. The AI service takes only a few calls each minute. Files whose column headings
+ * are the same share one layout, so a year of monthly statements from one bank is one. Files in the standard layout need none.
+ */
+export const MAX_NEW_LAYOUTS = 8;
+export type RunRefusal = 'TOO_MANY_DOCUMENTS' | 'TOO_MANY_SCANS' | 'TOO_MANY_LAYOUTS';
 /** A set of documents that is not processed at all. Thrown before any of them is read with AI or by OCR. */
 export class RunRefused extends Error { constructor(readonly code: RunRefusal) { super(code); } }
 /** What a person reads for such a refusal; null for any other code. */
 export function refusalText(code: string | null | undefined): string | null {
     if (code === 'TOO_MANY_DOCUMENTS') return `One run takes at most ${MAX_RUN_DOCUMENTS} documents, and every sheet of an Excel file counts as one. These files hold more, so nothing was processed. Choose fewer files, or remove the sheets that are not needed.`;
-    if (code === 'TOO_MANY_TO_READ') return `One run can read at most ${MAX_READ_DOCUMENTS} PDFs, scans, photos or files in a layout FinGence does not know, because they are read one by one. These files hold more, so nothing was processed. Choose fewer of them and try again.`;
+    if (code === 'TOO_MANY_SCANS') return `One run can read at most ${MAX_SCANS} scans or photos, with ${MAX_SCANNED_PAGES} scanned pages in all, because each page takes time to read. These files hold more, so nothing was processed. Choose fewer of them, or use the PDFs or CSV files your bank offers for download.`;
+    if (code === 'TOO_MANY_LAYOUTS') return `One run can read at most ${MAX_NEW_LAYOUTS} different layouts that are new to FinGence. These files hold more, so nothing was processed. Choose fewer files and try again.`;
     return null;
 }

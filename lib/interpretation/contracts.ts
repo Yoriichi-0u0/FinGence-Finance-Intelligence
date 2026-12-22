@@ -119,13 +119,18 @@ export type LayoutEvidence = z.infer<typeof evidenceSchema>;
 export type ModelReceipt = {
     provider: 'GROQ'; model: string; requestId: string | null; latencyMs: number;
     inputTokens: number | null; outputTokens: number | null; estimatedUsd: number | null;
-    /** LIVE: returned by this call. REPLAYED: an earlier live proposal re-checked after reload (no new call). */
+    /** LIVE: returned by this call. REPLAYED: an earlier live proposal re-checked, after a reload or on the next file of the same layout (no new call). */
     mode: 'LIVE' | 'REPLAYED';
 };
 /** `statedCurrency`: what a person answered for a document that prints no currency, kept with the proposal so that a replay judges it the same way. */
-export type InterpretationResult = { proposal: unknown; receipt: ModelReceipt; statedCurrency?: string };
+/** `reusedFrom`: the file whose layout was tried on this one instead of a new call (lib/interpretation/reuse.ts). */
+export type InterpretationResult = { proposal: unknown; receipt: ModelReceipt; statedCurrency?: string; reusedFrom?: string };
 /** Key under which a second attempt's result is kept for replay, beside the first attempt's (the document SHA-256). */
 export const retryKey = (sha256: string) => `${sha256}#retry`;
-export interface LayoutInterpreter { propose(evidence: LayoutEvidence): Promise<InterpretationResult> }
+export interface LayoutInterpreter {
+    propose(evidence: LayoutEvidence): Promise<InterpretationResult>;
+    /** True when `propose` answers for this document without a model: a stored reading, which is always used before anything else is tried. */
+    knows?(sha256: string): boolean;
+}
 /** `retryAfterSeconds` is set only for a provider refusal (HTTP 429), which is never billed and may be retried. */
 export class InterpreterUnavailable extends Error { constructor(readonly code: string, readonly retryAfterSeconds?: number) { super(code); } }

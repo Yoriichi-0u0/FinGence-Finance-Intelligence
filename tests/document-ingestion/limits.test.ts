@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 vi.mock('server-only', () => ({}));
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
-import { MAX_READ_DOCUMENTS, MAX_RUN_DOCUMENTS, refusalText, tooManyFiles } from '../../lib/document-ingestion/limits';
+import { MAX_NEW_LAYOUTS, MAX_RUN_DOCUMENTS, MAX_SCANS, refusalText, tooManyFiles } from '../../lib/document-ingestion/limits';
 import { runPayload, runPayloadSchema } from '../../lib/document-ingestion/run-payload';
 import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { savedRunPayload, savedRunSchema } from '../../lib/history/saved-run';
@@ -86,11 +86,11 @@ describe('the database limit (workspace v16)', () => {
     });
     /** An interpreter that only counts how often it is asked: each call would be one paid model call. */
     const counting = () => { const asked: string[] = []; return { asked, interpreter: { async propose(e: { fileName: string }) { asked.push(e.fileName); return { proposal: { layout: { role: 'UNSUPPORTED' }, rationale: '', unresolved: [] }, receipt: { provider: 'GROQ', model: 'recorded-test', requestId: null, latencyMs: 0, inputTokens: null, outputTokens: null, estimatedUsd: null, mode: 'LIVE' } }; } } as unknown as LayoutInterpreter }; };
-    const book = (sheets: number): DocumentInput => ({ name: 'book.xlsx', bytes: textWorkbook(Array.from({ length: sheets }, (_, i) => [`Sheet ${i}`, `Remark,Number\nNothing,${i}\n`])), provenance: 'USER_SUPPLIED' });
+    const book = (sheets: number): DocumentInput => ({ name: 'book.xlsx', bytes: textWorkbook(Array.from({ length: sheets }, (_, i) => [`Sheet ${i}`, `Remark,Number,Kind ${i}\nNothing,${i},x\n`])), provenance: 'USER_SUPPLIED' });
     const pair = () => [sample('demo-bank-statement-2026-03.csv'), sample('demo-general-ledger-2026-03.csv')];
     it.each([
         ['more than thirty tables in one workbook', 'TOO_MANY_DOCUMENTS', () => [...pair(), book(LIMIT)]],
-        ['more documents to read with AI than a job has time for', 'TOO_MANY_TO_READ', () => [...pair(), book(MAX_READ_DOCUMENTS + 1)]],
+        ['more new layouts than AI can be asked about', 'TOO_MANY_LAYOUTS', () => [...pair(), book(MAX_NEW_LAYOUTS + 1)]],
     ] as const)('%s: stopped before the first model call, with its reason, and nothing is stored', async (_, code, documents) => {
         const { asked, interpreter } = counting(), made = await createJob(documents(), null, deps) as { jobId: string };
         expect(await runJob(made.jobId, documents(), 'synthetic', { ...deps, interpreter, saveRun: save })).toBe('FAILED');
@@ -100,18 +100,18 @@ describe('the database limit (workspace v16)', () => {
         await expect(processDocuments(documents(), undefined, undefined, { interpreter })).rejects.toMatchObject({ code });
     });
     it.each([['with AI on', true], ['with AI off', false]] as const)('counts scans and PDFs before any of them is read, %s', async (_, on) => {
-        const { asked, interpreter: ai } = counting(), interpreter = on ? ai : null, scans = Array.from({ length: MAX_READ_DOCUMENTS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4 ${i}`), provenance: 'USER_SUPPLIED' }));
+        const { asked, interpreter: ai } = counting(), interpreter = on ? ai : null, scans = Array.from({ length: MAX_SCANS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4 ${i}`), provenance: 'USER_SUPPLIED' }));
         let read = 0;
-        await expect(processDocuments([...pair(), ...scans], undefined, undefined, { interpreter, extract: async () => { read++; return { error: 'unused' }; } })).rejects.toMatchObject({ code: 'TOO_MANY_TO_READ' });
+        await expect(processDocuments([...pair(), ...scans], undefined, undefined, { interpreter, extract: async () => { read++; return { error: 'unused' }; } })).rejects.toMatchObject({ code: 'TOO_MANY_SCANS' });
         expect([read, asked.length]).toEqual([0, 0]);
     });
     it('still reads as many as before, and does not count files in the standard layout, or unknown tables while AI is off', async () => {
         const { asked, interpreter } = counting();
-        expect((await processDocuments([...pair(), book(MAX_READ_DOCUMENTS)], undefined, undefined, { interpreter })).status).toBe('COMPLETED_WITH_EXCEPTIONS');
-        expect(asked).toHaveLength(MAX_READ_DOCUMENTS);
+        expect((await processDocuments([...pair(), book(MAX_NEW_LAYOUTS)], undefined, undefined, { interpreter })).status).toBe('COMPLETED_WITH_EXCEPTIONS');
+        expect(asked).toHaveLength(MAX_NEW_LAYOUTS);
         expect((await processDocuments(files(LIMIT))).documents).toHaveLength(LIMIT);
     });
-    it.each([['TOO_MANY_DOCUMENTS', /at most 30 documents, and every sheet of an Excel file counts as one/], ['TOO_MANY_TO_READ', /at most 8 PDFs, scans/]] as const)('the page says in plain words what to do about %s', async (error, words) => {
+    it.each([['TOO_MANY_DOCUMENTS', /at most 30 documents, and every sheet of an Excel file counts as one/], ['TOO_MANY_SCANS', /at most 8 scans or photos/], ['TOO_MANY_LAYOUTS', /at most 8 different layouts/]] as const)('the page says in plain words what to do about %s', async (error, words) => {
         vi.stubGlobal('fetch', (async (url: string) => Response.json(url.endsWith('/jobs') ? { jobId: 'j' } : { id: 'j', status: 'FAILED', stages: [], error }, { status: url.endsWith('/jobs') ? 202 : 200 })) as typeof fetch);
         try {
             const out = await submitServerJob(files(2), () => undefined, null, async () => undefined) as { refusal: string };

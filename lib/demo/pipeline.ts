@@ -17,8 +17,10 @@ import { classifyCash, booksEntries, ledgerCategories, type CashClassification }
 import { nextMonth, type NextMonth } from '../cash-forecast/next';
 import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cash-forecast/plan';
 import type { LayoutInterpreter } from '../interpretation/contracts';
+import type { AccountFacts } from '../interpretation/account-facts';
 import type { Extractor } from '../interpretation/extract';
 import { describeJoin, inDateOrder, joinedIds, joinSources, periodWords, whyNotJoined, type JoinedFiles, type JoinPart, type JoinSide, type NotJoined } from '../document-ingestion/join';
+import { setAside } from '../document-ingestion/set-aside';
 import { ingestDocuments, INGESTION_SCOPE, sha256Hex, type Check, type Decision, type Digest, type DocumentInput, type DocumentRole, type ProcessedDocument } from '../document-ingestion/ingest';
 
 export { MAX_DOCUMENT_BYTES, sha256Hex } from '../document-ingestion/ingest';
@@ -156,7 +158,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
 
     // 1. Identify each document's role from its exact column signature; an unfamiliar layout may be interpreted by the model and gates.
     // Ingestion scope: several months and any stated currency; one business and one currency per pair is enforced below.
-    const { documents, effective } = await ingestDocuments(inputs, { digest, interpreter: options.interpreter, scope: INGESTION_SCOPE, extract: options.extract });
+    const { documents, effective, facts } = await ingestDocuments(inputs, { digest, interpreter: options.interpreter, scope: INGESTION_SCOPE, extract: options.extract });
     const aiModels = () => [...new Set(documents.filter(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt).map(d => d.interpretation!.receipt!.model))];
     const byRole = (role: DocumentRole) => documents.filter(d => d.role === role);
     // Several statements or ledgers are joined further down; two histories say the same thing twice, so neither is chosen.
@@ -167,10 +169,17 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const several = bankDocs.length > 1 || ledgerDocs.length > 1;
     /** Stops a run whose files do not prove they belong together, with the reason a person reads. */
     const notJoined = async (stage: 'IDENTIFY' | 'EXTRACT', why: NotJoined) => {
-        outputs.notJoined = why;
+        // One side may have fitted together already; with the other refused, nothing was joined.
+        outputs.notJoined = why; outputs.joined = [];
         quarantine.push({ kind: 'DOCUMENT', reference: why.side ? `${(why.side === 'BANK' ? bankDocs : ledgerDocs).length} ${why.side === 'BANK' ? 'bank statements' : 'ledgers'}` : 'documents', status: `NOT_JOINED_${why.code}`, reason: why.why });
         await emit(stage, 'QUARANTINED', 'Files of one side joined only when they prove they belong together', `The months were not joined. ${why.why}`, [check('join', 'The files belong together', false, `${why.why} ${why.next}`)]);
         return finish('QUARANTINED', null);
+    };
+    /** Why a file among the months was not read: its own reason where FinGence tried to read it, so the person can act on that file. */
+    const notRead = (d: ProcessedDocument): Pick<NotJoined, 'why' | 'next'> => {
+        const own = d.interpretation || /^(?:Workbook )?not read/i.test(d.reason) ? setAside(d) : null;
+        if (own?.asks === 'CURRENCY') return { why: `${d.name} never says which currency it is in, so the months were not joined.`, next: own.next };
+        return { why: `${d.name} could not be read, so the months were not joined.${own ? ` ${own.why}` : ''}`, next: own?.next ?? 'Remove it if it does not belong here, or correct it, and process again.' };
     };
     const interpreted = documents.filter(d => d.interpretation);
     const identifyMethod = interpreted.length ? `Exact schema signature; AI layout proposal + deterministic gates for ${interpreted.length} document${interpreted.length === 1 ? '' : 's'}` : 'Exact schema signature';
@@ -178,9 +187,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     if (bankDocs.length && ledgerDocs.length && several) {
         // A file nobody could read may be one of the months, so the others are not joined around it.
         const unread = documents.find(d => d.decision !== 'AUTO_ACCEPTED' && d.role !== 'BANK_HISTORY');
-        if (unread) return notJoined('IDENTIFY', { side: null, code: 'NOT_READ', why: `${unread.name} could not be read, so the months were not joined.`, next: 'Remove it if it does not belong here, or correct it, and process again.' });
-        for (const [side, docs] of [['BANK', bankDocs], ['LEDGER', ledgerDocs]] as const) if (docs.length > 1 && docs.some(d => d.interpretation))
-            return notJoined('IDENTIFY', { side, code: 'NEEDS_AI', why: `${docs.find(d => d.interpretation)!.name} is in a layout that AI has to read, and such files cannot be joined yet.`, next: 'Use one file for the whole period, or CSV or Excel files in the standard layout.' });
+        if (unread) return notJoined('IDENTIFY', { side: null, code: 'NOT_READ', ...notRead(unread) });
     }
     const found = bankDocs.length > 0 && ledgerDocs.length > 0;
     const identified = await emit('IDENTIFY', found ? 'AUTO_ACCEPTED' : 'QUARANTINED', identifyMethod, found ? several ? `${filesOf(bankDocs, 'bank statement', 'bank statements')} and ${ledgerDocs.length > 1 ? `${ledgerDocs.length} general ledgers` : 'general ledger'} identified${historyDoc ? ', plus bank history' : ''}.` : `Bank statement and general ledger identified${historyDoc ? ', plus bank history' : ''}.` : several ? 'Bank statements and cash-account general ledgers are both required.' : 'A single bank statement and a single cash-account general ledger are both required.', [
@@ -191,13 +198,13 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     ]);
     if (identified.decision !== 'AUTO_ACCEPTED') return finish('QUARANTINED', null);
     // AI-interpreted documents continue as their verified canonical form; the original fingerprint stays the document identity.
-    const continuesAs = new Map(documents.map((d, i) => [d, effective[i]])), bytesOf = (d: ProcessedDocument) => continuesAs.get(d)!;
+    const continuesAs = new Map(documents.map((d, i): [ProcessedDocument, { bytes: Uint8Array; facts: AccountFacts | null }] => [d, { bytes: effective[i], facts: facts[i] }])), bytesOf = (d: ProcessedDocument) => continuesAs.get(d)!.bytes;
 
     // 2. Extract and normalize with the shared reconciliation normalizer and the history reader.
     // A row that breaks a rule is held back and listed (#191); the file stops only when it cannot be read as one document.
     // Every file is read on its own, by the same rules whether it is the only one of its side or one of twelve.
     let bank: CashSource, ledger: CashSource, bankParts: JoinPart[] = [], ledgerParts: JoinPart[] = [], history: SourceRow[] = [], historyProblem: string | null = null;
-    const readAs = (kind: 'bank' | 'ledger') => (d: ProcessedDocument): JoinPart => ({ doc: d, bytes: bytesOf(d), read: normalizeCashSourceLenient(bytesOf(d), kind, d.name.endsWith('.csv') ? d.name : `${d.name}.csv`, d.sha256, RECONCILIATION_SCOPE) });
+    const readAs = (kind: 'bank' | 'ledger') => (d: ProcessedDocument): JoinPart => ({ doc: d, bytes: bytesOf(d), facts: continuesAs.get(d)!.facts, read: normalizeCashSourceLenient(bytesOf(d), kind, d.name.endsWith('.csv') ? d.name : `${d.name}.csv`, d.sha256, RECONCILIATION_SCOPE) });
     let reading: ProcessedDocument | null = null;
     try {
         bankParts = bankDocs.map(d => { reading = d; return readAs('bank')(d); });
@@ -285,12 +292,13 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     for (const j of outputs.joined) conventions.push(`${j.files.length} ${j.side === 'BANK' ? 'bank statements' : 'ledgers'} joined in date order, ${periodWords(j.months)}.${j.notes.length ? ` ${j.notes.join(' ')}` : ''}`);
     const aiAccepted = [...bankDocs, ...ledgerDocs].filter(d => d.interpretation?.decision === 'AUTO_ACCEPTED');
     for (const d of aiAccepted) if (d.interpretation!.disclosures.some(x => x.startsWith('The document does not print its currency'))) conventions.push(`${d.name}: prints no currency; ${d.interpretation!.statedCurrency} was given by the person who processed it.`);
-    for (const d of aiAccepted) conventions.push(`${d.name}: layout proposed by ${d.interpretation!.receipt?.model ?? 'the AI interpreter'} — ${d.interpretation!.mapping.map(m => `${m.heading} → ${m.field}`).join(', ')}.`);
+    for (const d of aiAccepted) conventions.push(d.interpretation!.reusedFrom ? `${d.name}: the same layout as ${d.interpretation!.reusedFrom}, checked again on this file.` : `${d.name}: layout proposed by ${d.interpretation!.receipt?.model ?? 'the AI interpreter'} — ${d.interpretation!.mapping.map(m => `${m.heading} → ${m.field}`).join(', ')}.`);
     const scoped = await emit('INTERPRET', sameScope ? 'AUTO_ACCEPTED' : 'QUARANTINED', aiAccepted.length ? 'AI layout proposal verified by deterministic gates; configured cash conventions' : 'Configured cash conventions (deterministic)', sameScope ? `${scope.businessId} · ${scope.period} · ${scope.currency}; bank and ledger describe the same business${bankMonths.length > 1 || ledgerMonths.length > 1 ? ` and currency, with ${common.length} month${common.length === 1 ? '' : 's'} in common` : ', month and currency'}.` : 'Bank and ledger describe different businesses or currencies, or share no month; no pairing is assumed.', [
         check('scope', 'Bank and ledger share business and currency, and at least one month', sameScope, `bank ${bank.businessId}/${bank.period}/${bank.currency}; ledger ${ledger.businessId}/${ledger.period}/${ledger.currency}`),
         check('conventions', 'Cash sign conventions hold on every row', true, 'Enforced row by row during normalization'),
         ...(historyDoc && !historyProblem ? [check('history-scope', 'History covers the same business and currency', historyScoped.length > 0, `${historyScoped.length} of ${history.length} rows`)] : []),
-        ...aiAccepted.flatMap(d => d.interpretation!.checks.map(k => check(`${d.role === 'BANK_STATEMENT' ? 'bank' : 'ledger'}-ai-${k.id}`, `${d.role === 'BANK_STATEMENT' ? 'Bank' : 'Ledger'} (AI layout): ${k.label}`, k.passed, k.detail))),
+        // Several files of one side: one line for each, because the same checks ran on every one of them.
+        ...aiAccepted.flatMap(d => (d.role === 'BANK_STATEMENT' ? bankDocs : ledgerDocs).length > 1 ? [check(`ai-checks-${d.sha256.slice(0, 16)}`, `${d.name} (AI layout): every check on the original document`, d.interpretation!.checks.every(k => k.passed), `${d.interpretation!.checks.filter(k => k.passed).length} of ${d.interpretation!.checks.length} passed`)] : d.interpretation!.checks.map(k => check(`${d.role === 'BANK_STATEMENT' ? 'bank' : 'ledger'}-ai-${k.id}`, `${d.role === 'BANK_STATEMENT' ? 'Bank' : 'Ledger'} (AI layout): ${k.label}`, k.passed, k.detail))),
     ]);
     const bothNames = [bankDocs, ledgerDocs].map((l, i) => l.length > 1 ? `${l.length} ${i ? 'ledgers' : 'bank statements'}` : l[0].name).join(' + ');
     if (scoped.decision !== 'AUTO_ACCEPTED') {
@@ -344,9 +352,13 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         check('ledger-total', 'Ledger total agrees with normalized entries', ledgerSides === ledgerNormalized && ledgerRaw.length === ledger.rows.length, `${ledgerRaw.length} raw rows; ${ledgerSides === null ? 'unavailable' : fromCents(ledgerSides)} vs ${fromCents(ledgerNormalized)}`),
     ];
     // An AI-interpreted document's canonical form must carry exactly the total the gates computed from the original bytes.
-    // Only a side of one file can be AI-read, so its total is that side's total.
-    for (const [d, normalized] of [[bankDocs[0], bankNormalized], [ledgerDocs[0], ledgerNormalized]] as const) {
-        if (d.interpretation?.canonicalNet) coreChecks.push(check(`${d.role === 'BANK_STATEMENT' ? 'bank' : 'ledger'}-roundtrip`, `${d.role === 'BANK_STATEMENT' ? 'Bank' : 'Ledger'} canonical form equals the original document`, d.interpretation.canonicalNet === fromCents(normalized), `original ${d.interpretation.canonicalNet} vs normalized ${fromCents(normalized)}`));
+    // Each file is held against its own total, so an error in one month cannot be hidden by another.
+    for (const [side, parts] of [['bank', bankParts], ['ledger', ledgerParts]] as const) for (const { doc: d, read } of parts) {
+        const original = d.interpretation?.canonicalNet;
+        if (!original) continue;
+        const normalized = fromCents(read.source.rows.reduce((n, r) => n + BigInt(r.signedCents), 0n)), detail = `original ${original} vs normalized ${normalized}`;
+        coreChecks.push(parts.length > 1 ? check(`${side}-roundtrip-${d.sha256.slice(0, 16)}`, `${d.name}: verified records equal the original document`, original === normalized, detail)
+            : check(`${side}-roundtrip`, `${side === 'bank' ? 'Bank' : 'Ledger'} canonical form equals the original document`, original === normalized, detail));
     }
     const verified = coreChecks.every(c => c.passed);
     outputs.history.accepted = verified && historyChecks.length > 0 && historyChecks.every(c => c.passed) && historyScoped.length > 0;
@@ -362,9 +374,11 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE, heldBack: heldLines };
     const asRead = reconcile(bank, ledger, reconciliation);
     const pairs = asRead.periods.flatMap(p => p.snapshot.results).filter(r => r.bankRecordId && r.ledgerRecordIds.length);
+    /** The other readings of one side: every file's, each record under the name of the file it is in. */
+    const readTwice = (docs: ProcessedDocument[]) => ({ document: docs[0].name, documentOf: new Map(docs.length > 1 ? docs.flatMap(d => (d.reading?.records ?? []).map((r): [string, string] => [r.id, d.name])) : []), alternatives: new Map(docs.flatMap(d => [...ocrReferenceAlternatives(d)])) });
     const references = chooseOcrReferences(
-        { document: bankDocs[0].name, rows: bank.rows, alternatives: ocrReferenceAlternatives(bankDocs[0]), paired: new Set(pairs.map(r => r.bankRecordId!)) },
-        { document: ledgerDocs[0].name, rows: ledger.rows, alternatives: ocrReferenceAlternatives(ledgerDocs[0]), paired: new Set(pairs.flatMap(r => r.ledgerRecordIds)) });
+        { ...readTwice(bankDocs), rows: bank.rows, paired: new Set(pairs.map(r => r.bankRecordId!)) },
+        { ...readTwice(ledgerDocs), rows: ledger.rows, paired: new Set(pairs.flatMap(r => r.ledgerRecordIds)) });
     if (references.choices.length) {
         bank = { ...bank, rows: references.bank }; ledger = { ...ledger, rows: references.ledger };
         const chosen = new Map(references.choices.filter(c => c.side === 'BANK').map(c => [c.recordId, c.chosen]));

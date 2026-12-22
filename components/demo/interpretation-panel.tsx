@@ -27,7 +27,7 @@ export function InterpretationPanel({ context }: { context: ProcessingContext })
                     </div>
                     {r ? <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
                         <div><dt className="text-[var(--muted)]">Model</dt><dd className="break-all font-medium">{r.model} · Groq</dd></div>
-                        <div><dt className="text-[var(--muted)]">Call</dt><dd className="font-medium">{r.mode === 'REPLAYED' ? 'Replayed after reload (no new call)' : `Live · ${(r.latencyMs / 1000).toFixed(1)} s`}</dd></div>
+                        <div><dt className="text-[var(--muted)]">Call</dt><dd className="break-words font-medium">{i.reusedFrom ? `Same layout as ${i.reusedFrom} (no new call)` : r.mode === 'REPLAYED' ? 'Replayed after reload (no new call)' : `Live · ${(r.latencyMs / 1000).toFixed(1)} s`}</dd></div>
                         <div><dt className="text-[var(--muted)]">Tokens in / out</dt><dd className="font-medium">{r.inputTokens ?? '—'} / {r.outputTokens ?? '—'}</dd></div>
                         <div><dt className="text-[var(--muted)]">Estimated cost</dt><dd className="font-medium">{usd(r.estimatedUsd)}</dd></div>
                     </dl> : <p className="text-sm text-amber-800">{i.summary}{i.error ? ` (${i.error})` : ''}</p>}
