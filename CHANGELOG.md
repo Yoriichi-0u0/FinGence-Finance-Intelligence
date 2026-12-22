@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Fixed
+- **Known faults in outside packages are closed:** the packages FinGence is built with are updated, and the audit now finds none with a known fault (8 before). On the live site only one small package changes (`semver`, which compares version numbers). Nothing looks or works differently (#226).
+
 ## [2.2.0] - 2026-12-22
 
 Everything from 19 to 22 December 2026, after 2.1.0.
