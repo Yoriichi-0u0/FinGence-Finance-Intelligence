@@ -129,10 +129,10 @@ describe('the page itself', () => {
         expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*Download the sample report/);
     });
     it('promises only the files a run can use, and a History that has its limit', async () => {
-        // One of each kind finishes; a second statement is ambiguous, so the run is set aside.
+        // The same statement twice is never joined, so the run is set aside. Monthly files are (tests/document-ingestion/join.test.ts), and the page says so.
         expect((await processDocuments([...SAMPLE_FILES.map(read), { ...read(SAMPLE_FILES[0]), name: 'another-statement.csv' }])).status).toBe('QUARANTINED');
         const said = text(page(true));
-        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one of each/i);
+        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one file, or one for every month/i);
         expect(readFileSync('supabase/sql/workspace-v6-saved-runs.sql', 'utf8')).toMatch(/files_kept/);
         expect(said).toMatch(/When storage is full, a run is kept without its documents and can’t be opened again/);
     });

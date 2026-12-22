@@ -9,6 +9,15 @@ export function tooManyFiles(count: number, kept = 0): string | null {
     const still = kept === 1 ? ' The file you chose before is still here.' : kept ? ` The ${kept} files you chose before are still here.` : '';
     return count <= MAX_RUN_DOCUMENTS ? null : `You chose ${count} files, and one run takes at most ${MAX_RUN_DOCUMENTS}. None of them were added. Choose fewer files and try again.${still}`;
 }
+/** The very same file chosen twice counts once: which files to keep, and what to tell the person. */
+export function onceEach<T extends { name: string; bytes: Uint8Array }>(files: T[]): { files: T[]; notice: string | null } {
+    const kept: T[] = [], twice: string[] = [];
+    for (const f of files) {
+        const same = kept.find(k => k.bytes.byteLength === f.bytes.byteLength && k.bytes.every((b, i) => b === f.bytes[i]));
+        if (same) twice.push(`${f.name} is the same file as ${same.name}`); else kept.push(f);
+    }
+    return { files: kept, notice: twice.length ? `${twice.join('. ')}. ${twice.length === 1 ? 'It counts' : 'Each counts'} once.` : null };
+}
 /**
  * The most documents one run may read one by one: PDFs, scans, photos and, where AI is on, layouts FinGence does not know.
  * The AI service takes only a few each minute, and a hosted job ends after 300 seconds. Files in the standard layout do

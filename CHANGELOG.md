@@ -10,8 +10,11 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Added
+- **Separate monthly files become one period:** choose all your monthly bank statements and ledgers at once, in any order, and FinGence joins them. A payment in one month then finds its entry in the next, so fewer items are left open for no reason. FinGence first checks that the files are the same account, with no month missing and no days twice. If they do not fit, it says which file and why, and processes nothing. This works for CSV and Excel files in the standard layout (#227).
+
 ### Changed
-- **One run takes up to 30 files,** as a first step towards putting separate monthly files together. For now a run still compares one bank statement with one ledger. Up to 8 of the files may be PDFs, scans or layouts that AI has to read; with more, FinGence says so before it starts (#225).
+- **One run takes up to 30 files,** as a first step towards putting separate monthly files together. Up to 8 of the files may be PDFs, scans or layouts that AI has to read; with more, FinGence says so before it starts (#225).
 
 ### Fixed
 - **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).
