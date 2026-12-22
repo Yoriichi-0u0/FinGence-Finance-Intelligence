@@ -139,8 +139,8 @@ export type Ingested = {
 };
 
 const baseName = (name: string) => name.split(/[/\\]/).pop()!.slice(0, 120);
-/** Whether this document would be read with AI: a PDF, a scan or photo, or a table in a layout FinGence does not know. */
-const needsReading = (bytes: Uint8Array) => isExtractable(bytes) || (bytes.byteLength <= MAX_DOCUMENT_BYTES && !!identify(header(bytes)).unfamiliar && !!readTable(bytes));
+/** A table in a layout FinGence does not know: read with AI where it is on, set aside at once where it is off. PDFs and scans are read either way. */
+const isUnknownTable = (bytes: Uint8Array) => bytes.byteLength <= MAX_DOCUMENT_BYTES && !!identify(header(bytes)).unfamiliar && !!readTable(bytes);
 
 export async function ingestDocuments(inputs: DocumentInput[], options: IngestionOptions = {}): Promise<Ingested> {
     const digest = options.digest ?? sha256Hex, scope = options.scope;
@@ -154,7 +154,7 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
     // Counted before any PDF or scan is read and before any model call: too many are refused as a whole, never read in part.
     const books = new Map<DocumentInput, { sha256: string; expanded: Awaited<ReturnType<typeof expandWorkbook>> }>();
     let total = 0, toRead = 0;
-    const count = (bytes: Uint8Array) => { total++; if (options.interpreter && needsReading(bytes)) toRead++; };
+    const count = (bytes: Uint8Array) => { total++; if (isExtractable(bytes) || (options.interpreter && isUnknownTable(bytes))) toRead++; };
     for (const input of inputs) {
         const name = baseName(input.name);
         if (isExtractable(input.bytes) || !isWorkbook(name, input.bytes)) { count(input.bytes); continue; }

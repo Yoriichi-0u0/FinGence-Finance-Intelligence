@@ -96,13 +96,13 @@ describe('the database limit (workspace v16)', () => {
         // The same in the browser, which has no job to fail.
         await expect(processDocuments(documents(), undefined, undefined, { interpreter })).rejects.toMatchObject({ code });
     });
-    it('counts scans and PDFs before any of them is read', async () => {
-        const { asked, interpreter } = counting(), scans = Array.from({ length: MAX_READ_DOCUMENTS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4 ${i}`), provenance: 'USER_SUPPLIED' }));
+    it.each([['with AI on', true], ['with AI off', false]] as const)('counts scans and PDFs before any of them is read, %s', async (_, on) => {
+        const { asked, interpreter: ai } = counting(), interpreter = on ? ai : null, scans = Array.from({ length: MAX_READ_DOCUMENTS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4 ${i}`), provenance: 'USER_SUPPLIED' }));
         let read = 0;
         await expect(processDocuments([...pair(), ...scans], undefined, undefined, { interpreter, extract: async () => { read++; return { error: 'unused' }; } })).rejects.toMatchObject({ code: 'TOO_MANY_TO_READ' });
         expect([read, asked.length]).toEqual([0, 0]);
     });
-    it('still reads as many as before, and does not count files in the standard layout or a run without AI', async () => {
+    it('still reads as many as before, and does not count files in the standard layout, or unknown tables while AI is off', async () => {
         const { asked, interpreter } = counting();
         expect((await processDocuments([...pair(), book(MAX_READ_DOCUMENTS)], undefined, undefined, { interpreter })).status).toBe('COMPLETED_WITH_EXCEPTIONS');
         expect(asked).toHaveLength(MAX_READ_DOCUMENTS);
