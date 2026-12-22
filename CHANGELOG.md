@@ -10,6 +10,12 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Changed
+- **One run takes up to 30 files,** as a first step towards putting separate monthly files together. For now a run still compares one bank statement with one ledger (#NNN).
+
+### Fixed
+- **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#NNN).
+
 ## [2.2.0] - 2026-12-22
 
 Everything from 19 to 22 December 2026, after 2.1.0.

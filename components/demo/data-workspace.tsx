@@ -5,6 +5,7 @@ import { Check, ChevronRight, FileText, Fingerprint, HardDrive, LoaderCircle, Pl
 import { PageHeader, Panel } from '@/components/ui';
 import { GettingStarted } from '@/components/help/getting-started';
 import { needsYou } from '@/lib/demo/attention';
+import { tooManyFiles } from '@/lib/document-ingestion/limits';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
 import { settledDifferences } from '@/lib/reconciliation/identify';
 import { nextNet } from '@/lib/today';
@@ -70,7 +71,9 @@ export default function DemoDataWorkspace() {
     }
     async function choose(list: FileList | null) {
         if (!list?.length) return;
-        setSelected(await Promise.all([...list].slice(0, 6).map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), provenance: 'USER_SUPPLIED' as const }))));
+        const refusal = tooManyFiles(list.length);
+        if (refusal) { setNotice(refusal); return; }
+        setSelected(await Promise.all([...list].map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), provenance: 'USER_SUPPLIED' as const }))));
         setNotice(null);
     }
     const stages = (Object.keys(STAGE_TITLES) as StageId[]).map(id => ({ id, title: STAGE_TITLES[id], stage: liveStages.find(s => s.id === id) }));
@@ -129,7 +132,7 @@ export default function DemoDataWorkspace() {
                 <div className="space-y-4 p-4 sm:p-5">
                     <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-4 text-center text-sm transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
                         <span className="inline-flex items-center gap-2 text-[17px] font-semibold text-[var(--brand-ink)]"><Upload aria-hidden="true" size={19} />Choose files</span>
-                        <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · up to 6 files · no labels needed</span>
+                        <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · no labels needed</span>
                         <input className="sr-only" type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg" multiple disabled={busy} onChange={e => { void choose(e.target.files); e.target.value = ''; }} />
                     </label>
                     <div role="group" aria-label="Samples" className="flex flex-wrap items-center gap-2">

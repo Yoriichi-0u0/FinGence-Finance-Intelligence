@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { MAX_DOCUMENT_BYTES, processDocuments, sha256Hex, type DocumentInput, type Stage } from '../../demo/pipeline';
+import { MAX_RUN_DOCUMENTS } from '../../document-ingestion/limits';
 import { runPayload, runPayloadSchema } from '../../document-ingestion/run-payload';
 import { InterpreterUnavailable, type InterpretationResult, type LayoutInterpreter } from '../../interpretation/contracts';
 import { isCurrency } from '../../interpretation/gates';
@@ -21,10 +22,9 @@ import { interpretationsOf } from '../../document-ingestion/ingest';
  * (fingerprints, decisions, model receipts, gate checks and verified records), its reconciliation and anomaly results
  * and every flagged item. The uploaded documents exist only in the job's memory and are never stored.
  */
-export const MAX_JOB_DOCUMENTS = 8;
 /**
  * A hosted function accepts at most 4.5 MB per request, so there a job's documents, sent as raw bytes in one multipart
- * form, must total about 4.3 MB. A local server has no such limit: up to MAX_JOB_DOCUMENTS documents of at most 4 MB each.
+ * form, must total about 4.3 MB. A local server has no such limit: up to MAX_RUN_DOCUMENTS documents of at most 4 MB each, 40 MB in all.
  */
 export const HOSTED_JOB_BODY_BYTES = 4_400_000;
 export const maxJobBodyBytes = (env: Readonly<Record<string, string | undefined>> = process.env) => env.VERCEL ? HOSTED_JOB_BODY_BYTES : 40_000_000;
@@ -33,7 +33,7 @@ export const jobManifestSchema = z.array(z.strictObject({
     name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']),
     // Given by the person for a document that prints no currency.
     currency: z.string().refine(isCurrency).optional(),
-})).min(1).max(MAX_JOB_DOCUMENTS);
+})).min(1).max(MAX_RUN_DOCUMENTS);
 type Refusal = { status: 400 | 413; code: string; issue?: string | null };
 
 /** The job's documents from a submitted form: a manifest plus exactly one non-empty file part per manifest entry. */
@@ -108,6 +108,8 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
             processDocuments(documents, sha256Hex, onStage, { interpreter, job: { id: jobId, runner: 'BACKEND_JOB_RUNNER' }, extract }),
             new Promise<never>((_, reject) => { timer = setTimeout(() => { stop.abort(); reject(new JobTimeout()); }, deps.timeoutMs ?? JOB_TIMEOUT_MS); }),
         ]).finally(() => clearTimeout(timer));
+        // Each worksheet of a workbook is a document of its own, so a job within the limit can still open into more.
+        if (context.documents.length > MAX_RUN_DOCUMENTS) { await call('fingence_processing_fail_job', { job: jobId, code: 'TOO_MANY_DOCUMENTS' }, deps); return 'FAILED'; }
         const run = runPayloadSchema.safeParse(runPayload(context));
         if (!run.success) { await call('fingence_processing_fail_job', { job: jobId, code: 'INVALID_RUN' }, deps); return 'FAILED'; }
         const result = jobResult(context);

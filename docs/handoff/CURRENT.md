@@ -344,6 +344,15 @@ The owner's decision: the finance team works together, so everyone sees what was
   - `openSaved` in `components/demo/context.tsx`, and a "Saved run" chip in the banner.
 - **Production order:** create the private bucket, apply v6, then deploy.
 
+### How many files one run takes
+
+30 documents: room for twelve monthly statements, twelve ledgers and a history. This is step 1 of joining monthly files. A run still compares one bank statement with one ledger; a second one is set aside as before.
+
+- **One number:** `MAX_RUN_DOCUMENTS` in `lib/document-ingestion/limits.ts`, for the page, a job, a stored run and a saved run. **`workspace-v16-monthly-files.sql`** holds the same number in the database. Apply it before the code: with the old limit, a job of more than 20 documents is refused.
+- **Refused, never cut.** The page kept the first 6 files and dropped the rest, and a stored run kept the first 20 documents, both without a word. `tests/document-ingestion/limits.test.ts` keeps that from coming back.
+- **An Excel file opens into one document for each sheet,** so a job can still pass 30. It then stops with `TOO_MANY_DOCUMENTS`, and nothing is stored.
+- **Not changed:** about 4.3 MB of files in one upload on the live site, and 4 MB for each file.
+
 ### Who is handling what
 
 One person at a time takes an open item, finishes it with a short note, and the whole team sees it.
