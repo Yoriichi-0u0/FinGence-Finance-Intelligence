@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
+import type { Viewport } from 'next';
 import { describe, expect, it } from 'vitest';
+import { LOOK } from '../../components/woven/cloth';
+import { authViewport } from '../../components/workspace/auth-viewport';
+import { PLACES } from '../../lib/places';
+import { PLACE_IDS, placeViewport } from '../../lib/places/viewport';
 
 /**
  * The look lives in app/globals.css as tokens, so every page follows it without being edited. These checks read that file:
@@ -17,7 +22,7 @@ const rules: Rule[] = (() => {
         if (css[i] !== '}') continue;
         const tokens = Object.fromEntries([...css.slice(from, i).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
         const selector = open.pop()!;
-        if (Object.keys(tokens).length && selector.startsWith(':root')) out.push({ media: open.join(' '), selector, tokens });
+        if (Object.keys(tokens).length && /^(:root|\.|\[data-place)/.test(selector)) out.push({ media: open.join(' '), selector, tokens });
         from = i + 1;
     }
     return out;
@@ -56,19 +61,44 @@ const oklab = (hex: string, vision: keyof typeof SEEN) => {
 };
 const apart = (a: string, b: string, vision: keyof typeof SEEN) => { const [x, y] = [oklab(a, vision), oklab(b, vision)]; return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 
+/** `top` at an opacity over `ground`, as the screen mixes them. */
+const over = (top: string, opacity: number, ground: string) => '#' + [1, 3, 5].map(i => Math.round(parseInt(top.slice(i, i + 2), 16) * opacity + parseInt(ground.slice(i, i + 2), 16) * (1 - opacity)).toString(16).padStart(2, '0')).join('');
+
 const PAPER = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'];
-/** Text and what it is written on. WCAG AA: 4.5 to 1. */
+/** What most of a page is written in. WCAG AAA: 7 to 1. */
+const BODY = ['--ink', '--muted', '--muted-strong', '--routine'];
+/** All other text and what it is written on. WCAG AA: 4.5 to 1. */
 const TEXT: [string, string[]][] = [
-    ['--ink', PAPER], ['--muted', PAPER], ['--muted-strong', PAPER], ['--routine', PAPER],
     ['--brand', ['--canvas', '--surface', '--surface-subtle', '--brand-soft']], ['--brand-ink', [...PAPER, '--brand-soft']],
     ['--good-ink', [...PAPER, '--good-soft']], ['--warn-ink', [...PAPER, '--warn-soft']], ['--bad-ink', [...PAPER, '--bad-soft']],
     ['--good', ['--surface']], ['--warn', ['--surface', '--warn-soft']], ['--bad', ['--surface', '--bad-soft']], ['--tick', PAPER],
-    ['--on-solid', ['--attention', '--caution', '--brand-solid', '--brand-solid-hover']], ['--on-tag', ['--tag']], ['--tag-muted', ['--tag']],
+    ['--on-solid', ['--attention', '--brand-solid', '--brand-solid-hover']], ['--on-brand', ['--brand-solid', '--brand-solid-hover']], ['--on-need', ['--need']], ['--on-good', ['--good']], ['--on-warn', ['--warn']],
+    ['--ink', ['--press', '--press-hover']], ['--in-ink', ['--canvas', '--surface', '--surface-subtle']],
     ['--band-ink', ['--band']], ['--band-muted', ['--band']], ['--rail-ink', ['--rail']], ['--rail-muted', ['--rail']], ['--rail-good', ['--rail']],
 ];
 const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
 
+/** The edges and fills that say "this can be pressed" or "look here". WCAG 1.4.11: 3 to 1 against what they sit on. */
+const CONTROLS: [string, string[]][] = [
+    ['--border-strong', PAPER], ['--press-line', ['--canvas', '--surface', '--surface-subtle']], ['--brand', ['--canvas', '--surface', '--surface-subtle']],
+    ['--brand-solid', ['--canvas', '--surface']], ['--attention', ['--canvas', '--surface']], ['--chart-in', ['--canvas', '--surface']], ['--chart-out', ['--canvas', '--surface']], ['--chart-net', ['--canvas', '--surface']],
+];
+
 describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
+    it.each(BODY.flatMap(ink => PAPER.map(ground => [ink, ground])))('%s reads easily on %s', (ink, ground) => {
+        expect(contrast(value(theme, ink), value(theme, ground))).toBeGreaterThanOrEqual(7);
+    });
+    it.each(CONTROLS.flatMap(([mark, grounds]) => grounds.map(ground => [mark, ground])))('%s can be seen on %s', (mark, ground) => {
+        expect(contrast(value(theme, mark), value(theme, ground))).toBeGreaterThanOrEqual(3);
+    });
+    it('gives a card an edge that can be seen, without making it as loud as a button', () => {
+        for (const ground of ['--canvas', '--surface']) expect(contrast(value(theme, '--border'), value(theme, ground)), ground).toBeGreaterThanOrEqual(2);
+        expect(contrast(value(theme, '--border'), value(theme, '--canvas'))).toBeLessThan(contrast(value(theme, '--border-strong'), value(theme, '--canvas')));
+    });
+    // Yellow alone is lost on white, so what needs a person has a dark edge around the yellow: one of the two always shows.
+    it('shows what needs a person on every ground', () => {
+        for (const ground of [...PAPER, '--loom']) expect(Math.max(...['--need', '--on-need'].map(t => contrast(value(theme, t), value(theme, ground)))), ground).toBeGreaterThanOrEqual(3);
+    });
     it.each(TEXT.flatMap(([ink, grounds]) => grounds.map(ground => [ink, ground])))('%s is readable on %s', (ink, ground) => {
         expect(contrast(value(theme, ink), value(theme, ground))).toBeGreaterThanOrEqual(4.5);
     });
@@ -91,13 +121,14 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
 
 /**
  * Material Design 3 (m3.material.io, colour roles and dark theme): the page and every surface on it are neutral greys from
- * the neutral tonal palette, with only a trace of the brand hue, never a coloured ground like navy. In dark, a surface that
+ * the neutral tonal palette, with only a trace of the brand hue. Colour is kept for what means something: the band of the
+ * place one is in, the threads, a state, and the yellow of what needs a person. In dark, a surface that
  * sits higher is lighter instead of casting a shadow, and the accent is the light tone 80, not a saturated mid tone.
  * Chroma here is OKLCH chroma; Material's neutral palette stays under 0.02.
  */
 const chroma = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return Math.hypot(a, b); };
 const lightness = (hex: string) => oklab(hex, 'everyone')[0];
-const GROUNDS = [...PAPER, '--border', '--border-strong', '--rail', '--band', '--tag', '--chart-grid'];
+const GROUNDS = [...PAPER, '--border', '--border-strong', '--rail', '--band', '--loom', '--chart-grid'];
 const OLD_PAGE_GROUNDS = ['--color-slate-50', '--color-slate-100', '--color-slate-200', '--color-slate-300'];
 
 describe.each(Object.entries(THEMES))('Material colour in the %s theme', (name, theme) => {
@@ -126,9 +157,52 @@ describe('choosing a theme', () => {
     it('never prints the dark theme: paper gets every light colour, not a list of some of them', () => {
         for (const r of rules.filter(x => x.selector !== ':root' && Object.keys(x.tokens).length > 5)) expect(r.media, r.selector).toContain('screen');
     });
-    it.each([['app/layout.tsx', '--canvas'], ['components/workspace/auth-viewport.ts', '--rail']])('keeps the phone status bar of %s the colour of what is below it', (file, ground) => {
-        const source = readFileSync(file, 'utf8'), bar = (scheme: string) => new RegExp(`prefers-color-scheme: ${scheme}\\)['"], color: ['"](#[0-9a-f]{6})['"]`).exec(source)?.[1];
-        expect(bar('light')).toBe(value(THEMES.light, ground));
-        expect(bar('dark')).toBe(value(THEMES.dark, ground));
+    it.each([['light', THEMES.light], ['dark', THEMES.dark]] as const)('keeps the phone status bar the colour of what is below it in the %s theme', (scheme, theme) => {
+        const bar = (v: Viewport) => (v.themeColor as { media: string; color: string }[]).find(c => c.media.includes(scheme))!.color;
+        expect(bar(authViewport)).toBe(value(theme, '--rail'));
+        for (const place of PLACE_IDS) expect(bar(placeViewport(place)), place).toBe(value(theme, `--place-${place}`));
     });
+    // The top bar is dyed in the colour of the place, so each page says which place it is in.
+    it.each(PLACES.flatMap(p => p.pages.map(x => [x.href, p.id])))('gives %s the status bar of its place', (href, place) => {
+        expect(readFileSync(`app${href === '/' ? '' : href}/page.tsx`, 'utf8')).toContain(`export const viewport = placeViewport('${place}');`);
+    });
+});
+
+/**
+ * Dyed: each place has a colour of its own, on the top bar and the band under it. Everything on the band is written in the
+ * `.dyed` scope, so a button or a badge made for a white page reads there too. The cloth hangs on a dark loom in both themes.
+ */
+const scoped = (theme: Record<string, string>, selector: string, more: Record<string, string> = {}) => ({ ...theme, ...more, ...merged(r => r.selector === selector) });
+describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, theme) => {
+    describe.each(PLACE_IDS)('on the band of %s', place => {
+        const dyed = scoped(theme, '.dyed', { '--place': `var(--place-${place})` });
+        it('all text reads easily', () => {
+            for (const ink of ['--ink', '--muted', '--muted-strong', '--brand', '--bad-ink']) expect(contrast(value(dyed, ink), value(dyed, '--place')), ink).toBeGreaterThanOrEqual(7);
+        });
+        it('buttons, chips and the focus ring stand out, and their own words read', () => {
+            for (const edge of ['--press-line', '--border', '--border-strong', '--brand', '--brand-solid', '--brand-soft', '--need']) expect(contrast(value(dyed, edge), value(dyed, '--place')), edge).toBeGreaterThanOrEqual(3);
+            for (const [ink, fill] of [['--on-brand', '--brand-solid'], ['--on-brand', '--brand-solid-hover'], ['--brand-ink', '--brand-soft'], ['--warn-ink', '--warn-soft'], ['--on-need', '--need']]) expect(contrast(value(dyed, ink), value(dyed, fill)), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        });
+    });
+    it('no two places share a colour', () => { expect(new Set(PLACE_IDS.map(p => value(theme, `--place-${p}`))).size).toBe(PLACE_IDS.length); });
+
+    const loom = scoped(theme, '.on-loom');
+    it('threads stand out on the loom as they are drawn there, and can be told apart', () => {
+        for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(loom, thread), LOOK[look][1], value(loom, '--loom')), value(loom, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
+        for (const [vision, least] of [['everyone', 15], ['red-blind people', 8], ['green-blind people', 8]] as const) expect(THREADS.flatMap((a, i) => THREADS.slice(i + 1).filter(b => apart(value(loom, a), value(loom, b), vision) < least).map(b => `${a} and ${b}, ${vision}`))).toEqual([]);
+    });
+    it('words, the outline of a stitch and the focus ring read on the loom', () => {
+        for (const ink of ['--ink', '--muted', '--muted-strong', '--brand']) expect(contrast(value(loom, ink), value(loom, '--loom')), ink).toBeGreaterThanOrEqual(7);
+    });
+});
+it('dyes screens only: paper and forced colours take the grounds away, and pale words and threads need them', () => {
+    const scopes = rules.filter(r => ['.dyed', '.on-loom'].includes(r.selector));
+    expect(scopes.length).toBeGreaterThanOrEqual(2);
+    for (const r of scopes) { expect(r.media, r.selector).toContain('screen'); expect(r.media, r.selector).toContain('(forced-colors: none)'); }
+});
+it('keeps every colour of the shared parts in the tokens, where these checks can see it', () => {
+    for (const file of ['app-shell', 'places', 'ui', 'demo/shared', 'demo/signal', 'demo/today', 'demo/modules', 'demo/analytics', 'demo/gate', 'woven/cloth', 'woven/cash-line', 'workspace/team-latest', 'workspace/team-runs', 'workspace/view-switch']) {
+        const source = readFileSync(`components/${file}.tsx`, 'utf8');
+        expect([...source.matchAll(/#[0-9a-f]{6}\b|\b(?:text|bg|border|ring)-(?:white|black|slate|blue|green|red|amber|teal)\b[-\d]*/gi)].map(m => m[0]), file).toEqual([]);
+    }
 });

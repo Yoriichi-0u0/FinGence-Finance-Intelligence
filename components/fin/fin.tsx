@@ -382,7 +382,7 @@ export function FinButton() {
     if (!fin || pathname === '/chatbot') return null;
     return <button id="ask-fin" data-fin="" type="button" aria-expanded={fin.open} aria-controls="fin" onClick={() => fin.setOpen(!fin.open)} title={`Ask ${fin.name} (Ctrl K)`}
         aria-label={`Ask ${fin.name}, your FinGence AI assistant${fin.mood.count && fin.mood.line ? `. ${fin.mood.line}` : ''}`}
-        className={`flex size-12 shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-[var(--muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--ink)] xl:h-12 xl:w-auto xl:bg-[var(--surface-subtle)] xl:pl-1.5 xl:pr-5 ${fin.open ? 'bg-[var(--surface-subtle)]' : ''}`}>
+        className="dyed flex size-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--brand-solid)] text-[15px] font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-solid-hover)] xl:h-12 xl:w-auto xl:pl-1.5 xl:pr-5">
         {fin.open ? <span aria-hidden="true" className="grid size-[38px] place-items-center"><MessageSquareText size={20} /></span> : <AssistantFace size={38} mood={face} />}<span className="hidden max-w-36 truncate xl:block">Ask {fin.name}</span>
     </button>;
 }

@@ -169,7 +169,7 @@ export function LineChart({
           <g pointerEvents="none">
             <line x1={x(hoveredIndex)} x2={x(hoveredIndex)} y1={padding.top} y2={height - padding.bottom} stroke="var(--border-strong)" strokeDasharray="3 4" />
             <rect x={tooltipX} y={2} width={tooltipWidth} height={24 + tooltipSeries.length * 17} rx="8" fill="var(--rail)" opacity="0.96" />
-            <text x={tooltipX + 10} y={19} fontSize="11" fontWeight="600" fill="#ffffff">
+            <text x={tooltipX + 10} y={19} fontSize="11" fontWeight="600" fill="var(--rail-ink)">
               {labels[hoveredIndex]}
             </text>
             {tooltipSeries.map((item, index) => {

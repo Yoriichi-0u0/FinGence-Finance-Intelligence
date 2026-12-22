@@ -24,7 +24,7 @@ import { inWords, readToday, type Open, type Today } from '@/lib/today';
 import { HOLE } from '@/lib/woven/layout';
 import type { StitchKind } from '@/lib/woven/stitches';
 import { CONFIDENCE_DEFINITION, ConfidenceCard } from './confidence';
-import { button, primaryButton, SourceStrip, Unavailable } from './shared';
+import { button, Flow, primaryButton, SourceStrip, Unavailable } from './shared';
 import { NeedsYou } from './signal';
 import { Handling } from '@/components/workspace/handling';
 
@@ -43,7 +43,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
     const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     useEffect(() => { woven.add(c); }, [c]);
     return <PageThread className="@container">
-        <header>
+        <header className="wide-ground selvedge dyed pb-9 pt-2 [--ground:var(--place)]">
             {/* The top bar says this on a screen. */}
             <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="max-w-[22ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:max-w-none @[46rem]:text-[46px]">{t.headline}</h1>
@@ -58,10 +58,10 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                 </ul>
             </div>
         </header>
-        {t.notes.length ? <div className="mt-8"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
+        {t.notes.length ? <div className="mt-11"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
         <FinReview c={c} open={n} />
         <MonthEndCheck c={c} open={n} />
-        <Cloth className="mt-9" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border border-t-0 border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
+        <Cloth className="mt-9 [.selvedge+&]:mt-0" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border-2 border-t-0 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
 
         {entries ? <Part id="entries" kind="drafted" title={entries.title} figure={<ul>{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-4 first:pt-0 last:border-0 @[60rem]:first:pt-1">
             <Stitch kind="drafted" size={28} className="text-[var(--brand)]" />
@@ -76,17 +76,17 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <p className={soft}>{cash.closing ? `The bank had this on ${cash.closing.date}. ${t.high ? 'Everything here has passed through it, so recording the entries does not move this figure.' : ''}` : `This is how much more came in than went out, ${/ to /.test(t.period) ? 'from' : 'in'} ${t.period}.`}</p>
             <p className="mt-5 whitespace-nowrap text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums @[46rem]:text-[46px]"><span className="mr-2 text-[20px] font-semibold tracking-normal text-[var(--muted)]">{t.currency}</span>{cash.closing?.amount ?? cash.net}</p>
             <dl className="mt-6 grid grid-cols-[1fr_auto] text-[15px] [&>*]:border-t [&>*]:border-[var(--border)] [&>*]:py-2.5">
-                <dt>Cash in</dt><dd className="text-right font-semibold tabular-nums">{cash.cashIn}</dd>
-                <dt>Cash out</dt><dd className="text-right font-semibold tabular-nums">{cash.cashOut}</dd>
+                <dt className="flex items-center gap-2"><Flow to="in" />Cash in</dt><dd className="text-right font-semibold tabular-nums">{cash.cashIn}</dd>
+                <dt className="flex items-center gap-2"><Flow to="out" />Cash out</dt><dd className="text-right font-semibold tabular-nums">{cash.cashOut}</dd>
                 {cash.closing ? <><dt>Net movement</dt><dd className="text-right font-semibold tabular-nums">{cash.net}</dd></> : null}
             </dl>
             <p className={`${soft} mt-3`}>{cash.next ? <>Planned for the end of {cash.next.month}: <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <>, usually within <span className="whitespace-nowrap tabular-nums">{cash.next.range}</span> of it</> : null}.</> : cash.noPlan}</p>
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/analytics" className={button}>See where it went</Link><Link href="/forecasting" className={button}>{cash.next ? 'See the plan' : 'Open Forecasting'}</Link></div>
         </Part>
 
-        <Part id="months" kind={months?.list.some(m => m.state !== 'agrees') ? 'loose' : 'agrees'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <ul className={`grid gap-x-3 gap-y-7 ${months.list.length > 4 ? 'grid-cols-4 @[46rem]:grid-cols-6' : 'grid-cols-3'}`}>{months.list.map(m => <li key={m.period} className="text-center">
-            <Stitch kind={m.state} size={44} className={`mx-auto ${m.state === 'agrees' ? 'text-[var(--brand)]' : 'text-[var(--ink)]'}`} />
-            <p className="mt-1.5 text-[15px] font-semibold"><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p><p className="text-[13px] text-[var(--muted)]">{m.word}</p>
+        <Part id="months" kind={months?.list.some(m => m.state !== 'agrees') ? 'loose' : 'agrees'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <ul className={`grid gap-x-3 gap-y-7 ${months.list.length > 4 ? 'grid-cols-4 @[46rem]:grid-cols-6' : 'grid-cols-3'}`}>{months.list.map(m => <li key={m.period} className={`text-center ${m.state === 'loose' ? '-my-2 rounded-xl bg-[var(--need)] py-2 text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)]' : ''}`}>
+            <Stitch kind={m.state} size={44} className={`mx-auto ${m.state === 'agrees' ? 'text-[var(--good)]' : ''}`} />
+            <p className="mt-1.5 text-[15px] font-semibold"><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p><p className={`text-[13px] ${m.state === 'loose' ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
         </li>)}</ul> : null}>
             <p className={soft}>{months?.detail} The report sets out the cash, the reconciliation, every unusual record and how it was all checked.</p>
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/reports?print=1" className={primaryButton}><FileDown aria-hidden="true" size={17} />Download report</Link><Link href="/reports" className={button}>Open Reports</Link></div>
@@ -109,17 +109,19 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
 
-/** One open record as a tag on its string: solid, because it is the only thing here that asks for a person. */
+/** The shape of a tag: the two upper corners cut. */
+const CUT = '[clip-path:polygon(24px_0,calc(100%-24px)_0,100%_24px,100%_100%,0_100%,0_24px)]';
+/** One open record as a tag on its string: solid yellow, because it is the only thing here that asks for a person. */
 function Tag({ open: o }: { open: Open }) {
-    return <Link href={o.href} className="@container group block drop-shadow-[0_14px_18px_rgb(13_18_51/0.18)] transition-transform hover:translate-y-0.5">
-        <span className="relative block bg-[var(--tag)] px-3.5 pb-3.5 pt-9 text-[var(--on-tag)] [clip-path:polygon(24px_0,calc(100%-24px)_0,100%_24px,100%_100%,0_100%,0_24px)] @[14rem]:px-5 @[14rem]:pb-4">
-            <span aria-hidden="true" className="absolute left-1/2 size-3 -translate-x-1/2 rounded-full bg-[var(--canvas)]" style={{ top: HOLE - 6 }} />
-            <span className="block text-[13px] text-[var(--tag-muted)]">{o.date}</span>
+    return <Link href={o.href} className="@container group block transition-transform hover:translate-y-0.5">
+        <span className={`relative block bg-[var(--need-edge)] p-0.5 text-[var(--on-need)] ${CUT}`}><span className={`block bg-[var(--need)] px-3 pb-3 pt-[2.125rem] forced-colors:border-2 print:border-[1.5px] print:border-[var(--ink)] ${CUT} @[14rem]:px-4.5 @[14rem]:pb-3.5`}>
+            <span aria-hidden="true" className="absolute left-1/2 size-3 -translate-x-1/2 rounded-full bg-[var(--on-need)]" style={{ top: HOLE - 6 }} />
+            <span className="block text-[13px]">{o.date}</span>
             <span className="block text-[15px] font-semibold leading-snug @[14rem]:text-[17px]">{o.payee}</span>
             <span className="mt-1 block whitespace-nowrap text-[21px] font-bold tracking-[-0.02em] tabular-nums @[14rem]:text-[27px]">{o.amount}</span>
-            <span className="mt-1.5 block text-[13px] leading-snug text-[var(--tag-muted)] @[14rem]:text-[14px]">{o.needs}</span>
-            <span className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--tag-line)] pt-3 text-[14px] font-semibold">See the details<ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
-        </span>
+            <span className="mt-1.5 block text-[13px] leading-snug @[14rem]:text-[14px]">{o.needs}</span>
+            <span className="mt-3 flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--on-need)] pt-3 text-[14px] font-semibold">See the details<ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
+        </span></span>
     </Link>;
 }
 
@@ -130,7 +132,7 @@ function More({ open }: { open: Open[] }) {
 }
 
 function Settled({ t }: { t: Today }) {
-    const row = (icon: ReactNode, label: string, value: string, href: string) => <li key={label} className="border-t border-[var(--border)]"><Link href={href} className="grid min-h-[52px] grid-cols-[28px_1fr_auto] items-center gap-3 py-1.5 pr-1 text-[16px] transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="grid place-items-center text-[var(--brand)]">{icon}</span><span>{label}</span><b className="whitespace-nowrap font-semibold tabular-nums">{value}</b></Link></li>;
+    const row = (icon: ReactNode, label: string, value: string, href: string) => <li key={label} className="border-t border-[var(--border)]"><Link href={href} className="grid min-h-[52px] grid-cols-[28px_1fr_auto] items-center gap-3 py-1.5 pr-1 text-[16px] transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="grid place-items-center text-[var(--good)]">{icon}</span><span>{label}</span><b className="whitespace-nowrap font-semibold tabular-nums">{value}</b></Link></li>;
     return <div className="@container pt-11">
         <h2 className="mb-2.5 text-[20px] font-bold tracking-[-0.01em]">Settled without you</h2>
         <ul className="grid gap-x-10 @[40rem]:grid-cols-2 @[56rem]:grid-cols-3">

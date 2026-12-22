@@ -61,9 +61,9 @@ export function MlResult({ result, forecast, initialHorizon = 1 }: { result: MlF
             {ML_HORIZONS.map(x => <button key={x} type="button" aria-pressed={horizon === x} onClick={() => setHorizon(x)} className={`min-h-10 rounded-lg text-sm font-semibold transition-colors ${horizon === x ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'text-[var(--muted)]'}`}>{months(x)}</button>)}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-            <Stat tone="brand" label={h === 1 ? `${span} cash in` : `Cash in, ${span}`} value={money(currency, hz.total.ml.credits)} detail={`Baseline ${money(currency, hz.total.baseline.credits)}`} />
-            <Stat tone="plain" label={h === 1 ? `${span} cash out` : `Cash out, ${span}`} value={outflow(currency, hz.total.ml.debits)} detail={`Baseline ${outflow(currency, hz.total.baseline.debits)}`} />
-            <Stat tone="warn" label={h === 1 ? `${span} net (derived)` : `Net, ${span} (derived)`} value={money(currency, hz.total.ml.net)} detail={`Baseline ${money(currency, hz.total.baseline.net)} · least reliable figure`} />
+            <Stat flow="in" label={h === 1 ? `${span} cash in` : `Cash in, ${span}`} value={money(currency, hz.total.ml.credits)} detail={`Baseline ${money(currency, hz.total.baseline.credits)}`} />
+            <Stat flow="out" label={h === 1 ? `${span} cash out` : `Cash out, ${span}`} value={outflow(currency, hz.total.ml.debits)} detail={`Baseline ${outflow(currency, hz.total.baseline.debits)}`} />
+            <Stat label={h === 1 ? `${span} net (derived)` : `Net, ${span} (derived)`} value={money(currency, hz.total.ml.net)} detail={`Baseline ${money(currency, hz.total.baseline.net)} · least reliable figure`} />
         </div>
         {h > 1 ? <Table caption={`Month by month: XGBoost against the baseline, ${months(h)} ahead`} columns={['Month', 'Cash in', 'Cash out', 'Net (derived)', 'Baseline net']}
             rows={steps.map(s => [periodLabel(s.period), money(currency, s.ml.credits), outflow(currency, s.ml.debits), money(currency, s.ml.net), money(currency, s.baseline.net)])} /> : null}
@@ -75,9 +75,9 @@ export function MlResult({ result, forecast, initialHorizon = 1 }: { result: MlF
             <LineChart ariaLabel={`Observed net movement with the baseline and XGBoost forecast, ${months(h)} ahead`} height={260}
                 labels={[...history.map(m => m.period.slice(2)), ...steps.map(s => s.period.slice(2))]}
                 series={[
-                    { label: 'Observed net', color: 'var(--chart-in)', values: [...history.map(m => Number(m.net)), ...steps.map(() => null)], fill: true },
+                    { label: 'Observed net', color: 'var(--brand)', values: [...history.map(m => Number(m.net)), ...steps.map(() => null)], fill: true },
                     { label: 'Baseline (6-month mean)', color: 'var(--chart-net)', dashed: true, values: [...history.map((_, i) => i < n - 1 ? null : lastObserved), ...steps.map(s => Number(s.baseline.net))] },
-                    { label: 'XGBoost', color: 'var(--chart-out)', dashed: true, values: [...history.map((_, i) => i < n - 1 ? null : lastObserved), ...steps.map(s => Number(s.ml.net))] },
+                    { label: 'XGBoost', color: 'var(--thread-3)', dashed: true, values: [...history.map((_, i) => i < n - 1 ? null : lastObserved), ...steps.map(s => Number(s.ml.net))] },
                 ]} />
         </div>
         <p className="text-xs text-[var(--muted)]">{`${months(hz.tests)} of backtest at this horizon · recursive multi-step · mlforecast ${result.engine.mlforecast} · xgboost ${result.engine.xgboost} · fixed hyper-parameters, no tuning on test months. Lag importance (cash in): ${Object.entries(result.importance.credits).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(', ')}.`}</p>

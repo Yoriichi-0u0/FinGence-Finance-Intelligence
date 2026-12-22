@@ -46,6 +46,13 @@ describe('the slide', () => {
         }
         expect(css).toMatch(/@keyframes vt-slide\s*\{\s*from\s*\{\s*translate:/);
     });
+    it('never leaves the dyed band white between two places: the new page shows before the old one is gone', () => {
+        for (const kind of ['nav-forward', 'nav-back']) {
+            const rule = (side: string) => new RegExp(`::view-transition-${side}\\(\\.${kind}\\)\\s*\\{([^}]*)\\}`).exec(css)![1];
+            const gone = Number(/(\d+)ms ease-in both vt-fade/.exec(rule('old'))![1]), starts = Number(/ease-out (\d+)ms both vt-fade/.exec(rule('new'))![1]);
+            expect(starts).toBeLessThan(gone / 2);
+        }
+    });
     it('keeps the bar, the phone tabs and Fin still above the moving page', () => {
         for (const name of ['site-header', 'phone-tabs', 'fin-panel']) expect(css).toMatch(new RegExp(`::view-transition-group\\(${name}\\)[^{]*\\{[^}]*animation:\\s*none`));
     });

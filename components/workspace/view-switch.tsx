@@ -40,7 +40,7 @@ export function OutsideView({ page }: { page: string }) {
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
         <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand)] px-3 font-semibold text-white">Open Documents</Link>
+            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand-solid)] px-3 font-semibold text-[var(--on-brand)]">Open Documents</Link>
             {session ? <button type="button" onClick={() => setViewAs(null)} className="inline-flex min-h-10 items-center rounded-xl px-3 font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--brand-line)]">Back to {ROLE_LABEL[session.role]} view</button> : null}
         </div>
     </section>;

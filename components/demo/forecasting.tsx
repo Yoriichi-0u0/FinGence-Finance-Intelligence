@@ -37,8 +37,8 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
 
         <div className="mt-5"><Panel title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`Last 12 months observed · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
-                { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--chart-in)', values: [...observed, ...p.map(() => null)], fill: true },
-                { label: 'Planned', color: 'var(--chart-net)', dashed: true, values: lead(projected) },
+                { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
+                { label: 'Planned', color: 'var(--brand)', dashed: true, values: lead(projected) },
                 ...(p.some(x => x.range) ? [{ label: 'Likely high', color: 'var(--muted)', dashed: true, values: lead(band(1)) }, { label: 'Likely low', color: 'var(--muted)', dashed: true, values: lead(band(-1)) }] : []),
             ]} /></div>
         </Panel></div>

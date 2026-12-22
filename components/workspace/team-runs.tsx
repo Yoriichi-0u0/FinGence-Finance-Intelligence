@@ -68,7 +68,7 @@ export function useOpenRun() {
 export function Person({ run }: { run: TeamRun }) {
     const name = whoDid(run);
     return <span className="inline-flex min-w-0 items-center gap-1.5" title={run.by ?? undefined}>
-        <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold uppercase ${run.mine ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted-strong)]'}`}>{name[0]}</span>
+        <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold uppercase ${run.mine ? 'bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-strong)]'}`}>{name[0]}</span>
         <span className="truncate font-medium text-[var(--muted-strong)]">{name}</span>
     </span>;
 }
