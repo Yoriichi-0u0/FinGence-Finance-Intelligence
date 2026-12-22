@@ -26,7 +26,7 @@ const VALUE = /^([\dxX*•](?:[\dxX*•\s-]*[\dxX*•])?)(?:\s+[\p{L}(].*)?$/u;
 const HIDDEN = /[*•]|[xX]{2,}/;
 const dateLike = (v: string) => (['YYYYMMDD', 'DD-MM-YYYY', 'YYYY-MM-DD'] as const).some(f => parseDate(v, f));
 /** The digits a bank prints, without the spaces and hyphens it writes differently from file to file; hidden ones are `*`. */
-const plain = (v: string) => v.replace(/[\s-]/g, '').replace(/[xX*•]{2,}/g, m => '*'.repeat(m.length));
+export const plain = (v: string) => v.replace(/[\s-]/g, '').replace(/[xX*•]{2,}/g, m => '*'.repeat(m.length));
 
 /** An account number out of the text after a label, or null. Without a "number" word it must look like one: partly hidden, or long. */
 function numberIn(text: string, named: boolean): string | null {

@@ -16,7 +16,7 @@ the new version and its date.
 
 ### Changed
 - **One run takes up to 30 files,** as a first step towards putting separate monthly files together. With more, FinGence says so before it starts (#225).
-- **AI is asked once for each layout, not once for each file:** when the next month has the same column headings, FinGence uses the layout it already has and runs every check again on that file. A year of PDFs from one bank now needs one AI call. One run can hold up to 8 scans or photos and 8 layouts that are new to FinGence; PDFs with text no longer count towards a limit of 8 (#228).
+- **AI is asked once for each layout, not once for each file:** when the next month has the same column headings, FinGence uses the layout it already has and runs every check again on that file. A year of PDFs from one bank now needs one AI call. One run can hold up to 8 scans or photos, with 20 scanned pages in all, and 8 layouts that are new to FinGence; PDFs with text no longer count towards a limit of 8 (#228).
 
 ### Fixed
 - **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).

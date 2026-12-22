@@ -1,16 +1,18 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
 vi.mock('server-only', () => ({}));
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { interpretationsOf } from '../../lib/document-ingestion/ingest';
 import { runPayload, runPayloadSchema } from '../../lib/document-ingestion/run-payload';
 import { replayRun } from '../../lib/history/replay';
 import { setAside } from '../../lib/document-ingestion/set-aside';
-import { MAX_NEW_LAYOUTS, MAX_SCANS, refusalText } from '../../lib/document-ingestion/limits';
+import { MAX_NEW_LAYOUTS, MAX_SCANNED_PAGES, MAX_SCANS, refusalText } from '../../lib/document-ingestion/limits';
 import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import type { Extractor } from '../../lib/interpretation/extract';
+import { MAX_PDF_PAGES } from '../../lib/interpretation/pdf';
 import { wire } from '../interpretation/proposals';
-import { figures, month, MONTHS, shuffled, type Side } from './monthly';
+import { edit, figures, month, MONTHS, shuffled, type Side } from './monthly';
 import { layoutCsv, layoutPdf, OPENING, openingOf, reader, readerOf, type Print } from './monthly-layouts';
 
 /** Joining monthly files that AI has to read (step 3): the same result as the one-file version, or a refusal that says why. */
@@ -93,6 +95,21 @@ describe('what proves that it is one account', () => {
         expect(c.outputs.joined[0].checks.at(-1)!.detail).toBe('1 of 2 changes from one file to the next could be compared, and it agrees to the cent');
         expect(c.outputs.joined[0].notes).toContain('bank-2025-01.csv prints no balance, so FinGence could not check that it closes where the next opens.');
     });
+    it('a number hidden with x in one file and with * in another', async () => {
+        const c = await run([edit(month('bank', '2025-01'), 'AccountNumber', 'xxxx-0003'), layoutCsv('bank', '2025-02'), ...csvs('ledger', Q2)]);
+        expect(c.outputs.notJoined).toBeNull(); expect(c.outputs.joined[0].checks[1].detail).toBe('****0003 in all 2 files');
+        expect(await refused([edit(month('bank', '2025-01'), 'AccountNumber', 'xxxx-4321'), layoutCsv('bank', '2025-02'), ...csvs('ledger', Q2)])).toMatchObject({ code: 'OTHER_ACCOUNT', why: 'bank-2025-01.csv is from the account ****4321, and bank-2025-02.csv is from the account ****0003.' });
+    });
+    it('a ledger in the standard layout beside ones that print the same account by its full name', async () => {
+        const c = await run([...csvs('bank'), month('ledger', '2025-01'), await layoutPdf('ledger', '2025-02'), layoutCsv('ledger', '2025-03')]);
+        expect(c.outputs.notJoined).toBeNull();
+        const ledger = c.outputs.joined.find(j => j.side === 'LEDGER')!;
+        expect(ledger.checks[1]).toMatchObject({ label: 'Same cash account', detail: '1000 Bank - Current Account in 2 of 3 files. The other is in the standard layout, which calls it 1000-BANK.' });
+        expect(ledger.notes).toContain('The standard layout calls every cash account 1000-BANK, so only the start of the name, "1000 Bank", was compared.');
+        // The standard layout also names a counter-account, so its categories say more; the money and the matches are the same.
+        const printed = await run([...csvs('bank'), ...csvs('ledger')]);
+        expect(c.outputs.totals).toEqual(printed.outputs.totals); expect(c.outputs.reconciliation!.counts).toEqual(printed.outputs.reconciliation!.counts);
+    });
     it('printed opening and closing lines, where there is no running balance', async () => {
         const c = await run([...csvs('bank', Q1, { running: false, account: null }), ...csvs('ledger')]);
         expect(c.outputs.notJoined).toBeNull(); expect(c.outputs.joined[0].checks.at(-1)!.detail).toMatch(/^All 2 changes/);
@@ -120,6 +137,17 @@ describe('what is refused, in words a person can act on', () => {
     });
     it('two cash accounts of the books, although both are read as one', async () => {
         expect(await refused([...csvs('bank'), ...odd('ledger', 2, { account: '1010 Bank - Savings Account' })])).toMatchObject({ side: 'LEDGER', code: 'OTHER_ACCOUNT', why: 'ledger-2025-03.csv is for the account 1010 Bank - Savings Account, and the others are for 1000 Bank - Current Account.' });
+    });
+    it('a ledger in the standard layout beside another cash account, or beside two', async () => {
+        const [, second, third] = csvs('ledger'), first = month('ledger', '2025-01'), named = (m: string, account: string) => layoutCsv('ledger', m, m, { account });
+        for (const other of ['1010 Bank - Savings Account', '10001 Bank', '1000 Bankers Clearing Bank']) expect(await refused([...csvs('bank', Q2), first, named('2025-02', other)])).toMatchObject({ side: 'LEDGER', code: 'OTHER_ACCOUNT', why: `ledger-2025-01.csv is for the account 1000-BANK, and ledger-2025-02.csv is for the account ${other}.` });
+        // It fits either name, and never makes one account of the two.
+        expect(await refused([...csvs('bank'), first, second, named('2025-03', '1000 Bank - Savings Account')])).toMatchObject({ side: 'LEDGER', code: 'OTHER_ACCOUNT' });
+        // Two names that AI read are compared in full, as before.
+        expect(await refused([...csvs('bank').slice(1), named('2025-02', '1000 Bank'), third])).toMatchObject({ side: 'LEDGER', code: 'OTHER_ACCOUNT' });
+        // One that names no account needs a balance, and the standard layout prints none.
+        const nameless = swap(layoutCsv('ledger', '2025-02', '2025-02', { account: null }), 'General Ledger Detail', 'General Ledger Detail - Bank');
+        expect(await refused([...csvs('bank', Q2), first, nameless])).toMatchObject({ side: 'LEDGER', code: 'ACCOUNT_NOT_PRINTED' });
     });
     it('no number and no balance', async () => {
         expect(await refused([...odd('bank', 1, { account: null, balances: false }), ...csvs('ledger')])).toMatchObject({ code: 'ACCOUNT_NOT_PRINTED', why: 'bank-2025-02.csv does not print its account number, and no balance carried over from another file shows that it is the same account.' });
@@ -234,5 +262,15 @@ describe('how much one run reads', () => {
         const paper = new Uint8Array(readFileSync('public/demo/unfamiliar/bank-statement-march-2026-scan.pdf'));
         const list = Array.from({ length: MAX_SCANS + 1 }, (_, i): DocumentInput => ({ name: `${i}.pdf`, bytes: Uint8Array.from([...paper, 10 + i]), provenance: 'USER_SUPPLIED' }));
         read = 0; await expect(processDocuments(list, undefined, undefined, { extract })).rejects.toMatchObject({ code: 'TOO_MANY_SCANS' }); expect(read).toBe(0);
+    });
+    it('counts the pages of scanned PDFs, since each page takes as long as a photo', async () => {
+        const scan = async (i: number, pages: number): Promise<DocumentInput> => { const pdf = await PDFDocument.create(); for (let n = 0; n < pages; n++) pdf.addPage([200 + i, 300]); return { name: `${i}.pdf`, bytes: await pdf.save(), provenance: 'USER_SUPPLIED' }; };
+        let read = 0; const extract: Extractor = async () => { read++; return { error: 'unused' }; };
+        const over = await Promise.all([scan(1, 12), scan(2, MAX_SCANNED_PAGES - 11)]), most = await Promise.all([scan(1, 12), scan(2, MAX_SCANNED_PAGES - 12)]);
+        await expect(processDocuments(over, undefined, undefined, { extract })).rejects.toMatchObject({ code: 'TOO_MANY_SCANS' }); expect(read).toBe(0);
+        await processDocuments(most, undefined, undefined, { extract }); expect(read).toBe(2);
+        // The longest PDF that FinGence reads at all still fits.
+        await processDocuments([await scan(3, MAX_PDF_PAGES)], undefined, undefined, { extract }); expect(read).toBe(3);
+        expect(refusalText('TOO_MANY_SCANS')).toMatch(/20 scanned pages in all/);
     });
 });

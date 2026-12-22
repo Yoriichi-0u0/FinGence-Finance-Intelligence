@@ -16,8 +16,8 @@ import { buildEvidence, guessHeaderLine, readTable, type Table } from '../interp
 import { reuseProposal } from '../interpretation/reuse';
 import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
-import { extractDocument, isExtractable, isScan, type ExtractedSource, type Extractor } from '../interpretation/extract';
-import { MAX_NEW_LAYOUTS, MAX_RUN_DOCUMENTS, MAX_SCANS, RunRefused } from './limits';
+import { extractDocument, isExtractable, pagesToOcr, type ExtractedSource, type Extractor } from '../interpretation/extract';
+import { MAX_NEW_LAYOUTS, MAX_RUN_DOCUMENTS, MAX_SCANNED_PAGES, MAX_SCANS, RunRefused } from './limits';
 
 export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY';
 export type Provenance = 'PUBLIC_SYNTHETIC_SAMPLE' | 'USER_SUPPLIED';
@@ -176,8 +176,8 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         total += 'error' in expanded ? 1 : expanded.worksheets.length;
     }
     if (total > MAX_RUN_DOCUMENTS) throw new RunRefused('TOO_MANY_DOCUMENTS');
-    const pages = inputs.filter(x => isExtractable(x.bytes));
-    if (pages.length > MAX_SCANS && (await Promise.all(pages.map(x => isScan(x.bytes)))).filter(Boolean).length > MAX_SCANS) throw new RunRefused('TOO_MANY_SCANS');
+    const scans = (await Promise.all(inputs.filter(x => isExtractable(x.bytes)).map(x => pagesToOcr(x.bytes)))).filter(Boolean);
+    if (scans.length > MAX_SCANS || scans.reduce((a, b) => a + b, 0) > MAX_SCANNED_PAGES) throw new RunRefused('TOO_MANY_SCANS');
     for (const input of inputs) {
         const name = baseName(input.name), book = books.get(input);
         if (isExtractable(input.bytes)) {

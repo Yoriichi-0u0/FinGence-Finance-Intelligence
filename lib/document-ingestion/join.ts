@@ -9,7 +9,7 @@
 import Papa from 'papaparse';
 import type { CashSource } from '../poc-reconciliation/contracts';
 import { periodRange, type LenientCashSource } from '../poc-reconciliation/engine';
-import type { AccountFacts } from '../interpretation/account-facts';
+import { plain, type AccountFacts } from '../interpretation/account-facts';
 import type { Check, ProcessedDocument } from './ingest';
 
 export type JoinSide = 'BANK' | 'LEDGER';
@@ -36,7 +36,7 @@ const spanOf = (p: JoinPart) => { const d = datesOf(p); return { from: d[0], to:
 export const inDateOrder = (parts: JoinPart[]) => [...parts].sort((a, b) => { const x = spanOf(a), y = spanOf(b); return x.from.localeCompare(y.from) || x.to.localeCompare(y.to) || a.doc.sha256.localeCompare(b.doc.sha256); });
 const amountWords = (cents: bigint) => { const a = (cents < 0n ? -cents : cents).toString().padStart(3, '0'); return `${cents < 0n ? '-' : ''}${a.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ',')}.${a.slice(-2)}`; };
 /**
- * The account numbers of a bank statement, without the spaces and hyphens banks write differently: what an AI-read file
+ * The account numbers of a bank statement, in one spelling (no spaces or hyphens, hidden digits as `*`): what an AI-read file
  * prints, or those on the accepted rows of a file in the standard layout ('' where a row has none; a held-back row says
  * nothing about the account).
  */
@@ -45,12 +45,14 @@ function accountsOf(p: JoinPart): string[] {
     const { data } = Papa.parse<Record<string, string>>(new TextDecoder().decode(p.bytes).replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: 'greedy' });
     const accepted = new Set(p.read.source.rows.map(r => r.row));
     // The readers number rows with the header as 1 and blank lines left out, as here.
-    return [...new Set(data.filter((_, i) => accepted.has(i + 2)).map(r => (r.AccountNumber ?? '').replace(/[\s-]/g, '')))];
+    return [...new Set(data.filter((_, i) => accepted.has(i + 2)).map(r => plain(r.AccountNumber ?? '')))];
 }
 /** The cash account a ledger names. Files in the standard layout all call it 1000-BANK; null when an AI-read one names none. */
 const ledgerAccount = (p: JoinPart) => p.facts ? p.facts.cashAccount : '1000-BANK';
 /** One spelling for "1000 Bank", "1000-BANK" and "1000  bank". */
 const spelling = (name: string) => name.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+/** The standard layout calls every cash account 1000-BANK. That fits a printed name with the same code and first word, such as "1000 Bank - Current Account". */
+const fitsStandard = (name: string) => /^1000 bank(?: |$)/.test(spelling(name));
 /** What the printed account of each file is, or null where it prints none. */
 function printedAccount(side: JoinSide, p: JoinPart) { const a = side === 'BANK' ? accountsOf(p) : [ledgerAccount(p) ?? '']; return a.length === 1 && a[0] ? a[0] : null; }
 /** Whether one file closes where the next one opens. `EMPTY`: both at zero, which any two accounts can be. */
@@ -97,7 +99,7 @@ export function whyNotJoined(side: JoinSide, parts: JoinPart[]): NotJoined | nul
     const valueOf = (value: (p: JoinPart) => string) => parts.map(p => ({ name: p.doc.name, value: value(p) }));
     const business = disagreement(words, valueOf(p => p.read.source.businessId), { is: 'is for', are: 'are for', all: 'are for more than one business' });
     // A file that prints no business ID goes by its account number, so a difference there is a second account.
-    const goesByNumber = side === 'BANK' && parts.every(p => p.facts && printedAccount(side, p) === p.read.source.businessId.replace(/[\s-]/g, ''));
+    const goesByNumber = side === 'BANK' && parts.every(p => p.facts && printedAccount(side, p) === plain(p.read.source.businessId));
     if (business && !goesByNumber) return no('OTHER_BUSINESS', business, 'Choose the files of one business and process again.');
     const currency = disagreement(words, valueOf(p => p.read.source.currency), { is: 'is in', are: 'are in', all: 'are in more than one currency' });
     if (currency) return no('OTHER_CURRENCY', currency, 'Choose files in one currency and process again.');
@@ -110,7 +112,9 @@ export function whyNotJoined(side: JoinSide, parts: JoinPart[]): NotJoined | nul
         const known = printed.filter(p => p.accounts.length), account = disagreement(words, known.map(p => ({ name: p.name, value: p.accounts[0] })), { is: 'is from the account', are: 'are from', all: 'are from more than one account' }, known.length === parts.length);
         if (account) return no('OTHER_ACCOUNT', account, 'Choose the statements of one account and process again.');
     } else {
-        const named = parts.flatMap(p => { const name = ledgerAccount(p); return name ? [{ name: p.doc.name, value: name }] : []; }), as = new Map<string, string>();
+        // Beside names that all fit it, a file in the standard layout has nothing more to say. The printed names must still agree with each other.
+        const printed = parts.flatMap(p => p.facts?.cashAccount ?? []), fits = printed.length > 0 && printed.every(fitsStandard);
+        const named = parts.flatMap(p => { const name = ledgerAccount(p); return name && !(fits && !p.facts) ? [{ name: p.doc.name, value: name }] : []; }), as = new Map<string, string>();
         for (const n of named) if (!as.has(spelling(n.value))) as.set(spelling(n.value), n.value);
         const account = disagreement(words, named.map(n => ({ ...n, value: as.get(spelling(n.value))! })), { is: 'is for the account', are: 'are for', all: 'are for more than one account' }, named.length === parts.length);
         if (account) return no('OTHER_ACCOUNT', account, 'Choose the ledgers of one cash account and process again.');
@@ -142,12 +146,16 @@ export function whyNotJoined(side: JoinSide, parts: JoinPart[]): NotJoined | nul
 export function describeJoin(side: JoinSide, parts: JoinPart[]): JoinedFiles {
     const files = parts.map(p => ({ name: p.doc.name, ...spanOf(p), rows: p.read.source.rows.length })), { businessId, currency } = parts[0].read.source;
     const months = [...new Set(parts.flatMap(p => p.read.source.rows.map(r => r.date.slice(0, 7))))].sort(), id = side.toLowerCase();
-    const shown = parts.flatMap(p => printedAccount(side, p) ?? []), account = shown[0] ?? '', n = parts.length, others = n - shown.length;
+    // Ledgers in the standard layout beside ones that AI read: they fit the printed name (`whyNotJoined`) and are counted apart from it.
+    const n = parts.length, standard = side === 'LEDGER' && parts.some(p => p.facts) ? parts.filter(p => !p.facts).length : 0;
+    const shown = parts.flatMap(p => standard && !p.facts ? [] : printedAccount(side, p) ?? []), account = shown[0] ?? '', others = n - shown.length - standard;
+    const rest = (k: number) => standard && others ? k === 1 ? 'One' : `${k}` : k === 1 ? 'The other' : 'The others';
     const changes = changesOf(parts), compared = changes.filter(c => c !== 'NOT_PRINTED').length;
     const passed = (key: string, label: string, detail: string): Check => ({ id: `join-${id}-${key}`, label, passed: true, detail });
     const [number, print] = side === 'BANK' ? ['number', 'print'] : ['cash account', 'name'];
-    const accountDetail = side === 'LEDGER' && parts.every(p => !p.facts) ? `${account} on every row, checked as each file was read` : !others ? `${account} in all ${n} files`
-        : shown.length ? `${account} in ${shown.length} of ${n} files. The ${others === 1 ? `other ${print}s no ${number} and is` : `others ${print} no ${number} and are`} tied to ${shown.length === 1 ? 'it' : 'them'} by the balance carried over.`
+    const accountDetail = side === 'LEDGER' && parts.every(p => !p.facts) ? `${account} on every row, checked as each file was read` : !others && !standard ? `${account} in all ${n} files`
+        : shown.length ? [`${account} in ${shown.length} of ${n} files.`, standard ? `${rest(standard)} ${standard === 1 ? 'is' : 'are'} in the standard layout, which calls it 1000-BANK.` : '',
+            others ? `${rest(others)} ${others === 1 ? `${print}s no ${number} and is` : `${print} no ${number} and are`} tied to ${shown.length === 1 ? 'it' : 'them'} by the balance carried over.` : ''].filter(Boolean).join(' ')
             : `No file ${print}s its ${number}. Each one opens with the balance the one before it closed with.`;
     const silent = parts.filter((p, i) => (i < n - 1 && (p.facts?.closing ?? null) === null) || (i > 0 && (p.facts?.opening ?? null) === null)).map(p => p.doc.name);
     return {
@@ -162,6 +170,7 @@ export function describeJoin(side: JoinSide, parts: JoinPart[]): JoinedFiles {
         ],
         notes: [
             ...(/[*xX•]/.test(account) && side === 'BANK' ? [`The account number is partly hidden (${account}), so only the digits it shows were compared.`] : []),
+            ...(standard ? ['The standard layout calls every cash account 1000-BANK, so only the start of the name, "1000 Bank", was compared.'] : []),
             ...(!shown.length ? [`These files ${print} no ${side === 'BANK' ? 'account number' : 'cash account'}, so the balance carried over from file to file stands in for it.`] : []),
             ...(!compared ? side === 'BANK' ? ['These files print no balances, so FinGence could not check that one closes where the next opens.'] : []
                 : compared < n - 1 ? [silent.length === 1 ? `${silent[0]} prints no balance, so FinGence could not check that it closes where the next opens.` : `${listed(silent)} print no balances, so FinGence could not check that they close where the next open.`] : []),

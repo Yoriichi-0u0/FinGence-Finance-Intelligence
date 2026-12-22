@@ -37,7 +37,7 @@ A run of one statement and one ledger does not pass through any of this, and its
 - **One AI call for each layout, not for each file** (`lib/interpretation/reuse.ts`). The layout AI read in the first file is tried on the next one only when the column headings are exactly the same. The business and the currency must be printed there too, behind the same words, and the period is read from that file. Every check then runs on that file's own rows. If one fails, AI is asked as before. The record says which file the layout came from (`reusedFrom`), with no tokens and no cost.
 - **Each file is held against its own total,** so an error in one month cannot be hidden by another.
 - **References that a scan reads in two ways** are settled by the other side in every file, and the check names the file.
-- **Limits:** at most 8 scans or photos and 8 new layouts in a run (`lib/document-ingestion/limits.ts`).
+- **Limits:** at most 8 scans or photos, with 20 scanned pages in all, and 8 new layouts in a run (`lib/document-ingestion/limits.ts`).
 
 ## Good to know
 
@@ -52,5 +52,5 @@ A run of one statement and one ledger does not pass through any of this, and its
 - **Missing days inside a month.** The standard layout prints no balances, so a statement that stops on the 15th looks complete, and the page says that balances were not checked. Where both files print balances, a missing stretch breaks the carry-over and is refused.
 - **A month with no transactions** looks like a missing one and is refused.
 - **A ledger that says "Opening balance" or "Closing balance"** is still set aside by the earlier check that tells a ledger from a bank statement, because those are a bank's words. "Balance b/f" is read.
-- **Two names for one cash account.** A standard ledger calls it `1000-BANK`; a PDF ledger that prints "1000 Bank - Current Account" beside it is refused as another account.
-- **A partly hidden account number** proves only the digits it shows. The page says so.
+- **Which cash account a standard ledger is for.** That layout calls every one `1000-BANK`. Beside a PDF ledger, only the start of the printed name is compared: "1000 Bank - Current Account" fits, and "1010 Bank" or "1000 Cash at bank" is refused as another account. The page says so. Printed names are always compared in full with each other, so a standard ledger never joins two of them.
+- **A partly hidden account number** proves only the digits it shows. The page says so. `xxxx0003` and `****0003` are the same number, but a full number beside a hidden one is refused as another account.
