@@ -10,7 +10,7 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 
 | ID | Requirement | Done when | Proved by |
 | --- | --- | --- | --- |
-| FR-01 | Only invited SAIC members can use FinGence | Every page except sign-in and joining needs a session. A member can sign in, sign out and change their own password | `tests/workspace/workspace.test.ts` |
+| FR-01 | Only invited SAIC members can use FinGence | Every page except sign-in, joining, a password reset and the public page needs a session. A member can sign in, sign out, change their own password, and choose a new one with a reset code if they forgot it | `tests/workspace/workspace.test.ts`, `tests/workspace/password-reset.test.ts` |
 | FR-02 | Read a bank statement and a cash ledger without setup | CSV, Excel, PDF, scans and photos are accepted, up to 6 files of at most 4 MB each. On the live site, one run takes about 4.3 MB of files in all, and a larger set is refused with the reason. The documents are identified without labels | `docs/evaluation/automated-ingestion-evaluation.md` |
 | FR-03 | Never show a figure that was not checked | A document that fails a check is set aside with its reason, and gives no figures | `tests/demo/pipeline.test.ts` |
 | FR-04 | One bad row does not stop the run | In a CSV file, a row that cannot be read is held back and listed with its line and reason. It is in no total. The file stops when over 10% of its rows are bad | `tests/demo/held-back.test.ts` |
@@ -24,7 +24,7 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 | FR-12 | Answer questions about the run | Fin answers from verified records, points to the right page, and declines advice | `tests/fin/tools.test.ts` |
 | FR-13 | Keep earlier runs | A run saved with its documents reopens with the same figures. When storage is full, the run is kept without them, and History says that it cannot be reopened. The person who ran it, or an Admin, can delete it | `tests/workspace/history.test.ts` |
 | FR-14 | Plan the coming months | With enough verified history, a six-month cash plan is shown with its tested range. Without it, FinGence says the plan is not available | `tests/cash-forecast/plan.test.ts` |
-| FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users. An invitation code is shown once | `tests/workspace/workspace.test.ts` |
+| FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users, and make a reset code for one who forgot their password. Each code is shown once | `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | `tests/ai-calls/guard.test.ts` |
 | FR-17 | Explain itself | Help says what each page is for, what the words mean, what is kept and for how long, and what AI is sent. New users get first steps on Documents and Today | `tests/help/help.test.ts` |
 | FR-18 | Introduce itself to outsiders | Without an account, a person sees what FinGence does and follows a fictional month in their own browser, from the documents to a PDF report. Nothing else opens without signing in | `tests/showcase/showcase.test.ts` |
