@@ -3,6 +3,7 @@ import type { Viewport } from 'next';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { LineChart } from '../../components/charts';
 import { Callout, Stat } from '../../components/demo/shared';
 import { LOOK } from '../../components/woven/cloth';
 import { authViewport } from '../../components/workspace/auth-viewport';
@@ -225,12 +226,32 @@ it('keeps the lines nothing was read from dimmer than the rest, and still readab
         expect(contrast(over(value(theme, '--muted'), dim, value(theme, '--surface')), over(value(theme, ground), dim, value(theme, '--surface'))), `${name}, ${ground}`).toBeGreaterThanOrEqual(4.5);
 });
 it('tells a figure that needs a look from one that is a problem by shape and by word, not only by colour', () => {
-    const shape = (html: string) => /lucide-[a-z-]*alert/.exec(html)?.[0], stat = (tone: 'warn' | 'bad' | 'good') => renderToStaticMarkup(createElement(Stat, { label: 'Failed', value: '3', tone }));
-    expect(shape(stat('warn'))).toBeDefined(); expect(shape(stat('bad'))).toBeDefined(); expect(shape(stat('good'))).toBeUndefined();
+    const shape = (html: string) => /lucide-[a-z-]*alert/.exec(html)?.[0], stat = (tone?: 'warn' | 'bad') => renderToStaticMarkup(createElement(Stat, { label: 'Failed', value: '3', tone }));
+    expect(shape(stat('warn'))).toBeDefined(); expect(shape(stat('bad'))).toBeDefined(); expect(shape(stat())).toBeUndefined();
     expect(shape(stat('warn'))).not.toBe(shape(stat('bad')));
     // The same two shapes as the notes on the page.
     for (const tone of ['warn', 'bad'] as const) expect(shape(stat(tone)), tone).toBe(shape(renderToStaticMarkup(createElement(Callout, { tone }))));
     expect(stat('warn')).toContain('<span class="sr-only">Needs a look</span>'); expect(stat('bad')).toContain('<span class="sr-only">Problem</span>');
+});
+it('draws what is planned in another colour than what has happened, in the forecast', () => {
+    const source = readFileSync('components/demo/forecasting.tsx', 'utf8'), colour = (label: string) => new RegExp(`${label}[^}]*?color: '([^']+)'`).exec(source)?.[1];
+    expect(colour('Month-end balance')).toBe('var(--brand)'); expect(colour("label: 'Planned'")).toBe('var(--chart-net)');
+    for (const theme of Object.values(THEMES)) expect(apart(value(theme, '--brand'), value(theme, '--chart-net'), 'everyone')).toBeGreaterThanOrEqual(15);
+});
+it('draws the edges of a range finer than the line they surround, and its legend with the same strokes', () => {
+    expect(readFileSync('components/demo/forecasting.tsx', 'utf8').match(/label: 'Likely (?:high|low)'[^}]*fine: true/g)).toHaveLength(2);
+    const values = [1000, 2000], html = renderToStaticMarkup(createElement(LineChart, { ariaLabel: 'A chart', labels: ['a', 'b'], series: [{ label: 'Past', color: 'red', values }, { label: 'Planned', color: 'blue', values, dashed: true }, { label: 'Edge', color: 'gray', values, dashed: true, fine: true }] }));
+    const [chart, legend] = html.split('</svg><div'), strokes = (part: string, tag: string, colour: string) => { const line = new RegExp(`<${tag} [^>]*stroke="${colour}"[^>]*>`).exec(part)![0]; return [/stroke-width="([^"]+)"/.exec(line)?.[1], /stroke-dasharray="([^"]+)"/.exec(line)?.[1]]; };
+    for (const colour of ['red', 'blue', 'gray']) expect(strokes(legend, 'line', colour), colour).toEqual(strokes(chart, 'path', colour));
+    expect(Number(strokes(chart, 'path', 'gray')[0])).toBeLessThan(Number(strokes(chart, 'path', 'blue')[0]));
+    expect(chart).toMatch(/<circle[^>]*stroke="blue"/); expect(chart).not.toMatch(/<circle[^>]*stroke="gray"/);
+});
+it('rings the dots of a chart\'s note, whose ground can be as dark as a line', () => {
+    expect(readFileSync('components/charts.tsx', 'utf8')).toMatch(/<circle cx=\{tooltipX \+ 14\}[^>]*stroke="var\(--rail-ink\)"/);
+});
+it('shows on the Ask button itself that the assistant is open', () => {
+    const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);
+    expect(looks?.[1]).toContain('ring-2 ring-inset ring-[var(--press-line)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
 });
 it('gives the ink of a solid green or amber mark to solid marks only, never to a tint or a hover', () => {
     const sheet = readFileSync('app/globals.css', 'utf8');

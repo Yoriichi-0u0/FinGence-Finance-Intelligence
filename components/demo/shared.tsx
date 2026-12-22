@@ -36,11 +36,10 @@ export function PendingBadge() {
     return <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]"><CircleDashed aria-hidden="true" size={13} />Waiting</span>;
 }
 
-type Tone = 'brand' | 'good' | 'warn' | 'bad' | 'plain';
 /** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
 export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--canvas)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
 /** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
-export function Stat({ label, value, detail, tone = 'plain', icon, flow }: { label: string; value: string; detail?: string; tone?: Tone; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
+export function Stat({ label, value, detail, tone, icon, flow }: { label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
     return <div className="panel-shadow min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
         <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
             : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>

@@ -85,10 +85,10 @@ export function TechnicalLog() {
         {header}
         <div role="group" aria-label="Time range" className="mb-5 flex flex-wrap gap-2">{RANGES.map(([n, label]) => <button key={n} type="button" aria-pressed={days === n} className={chip(days === n)} onClick={() => setDays(n)}>Last {label}</button>)}</div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat tone="brand" icon={<Server aria-hidden="true" size={14} />} label="Runs" value={t.runs.toLocaleString()} detail={`${t.serverRuns.toLocaleString()} on the server${t.failedJobs ? ` · ${plural(t.failedJobs, 'job')} stopped` : ''}`} />
-            <Stat tone="brand" icon={<FileText aria-hidden="true" size={14} />} label="Documents read" value={t.documents.toLocaleString()} detail={`${(t.documents - t.documentsByAi).toLocaleString()} by fixed rules · ${t.documentsByAi.toLocaleString()} by AI`} />
-            <Stat tone={t.aiProblems ? 'warn' : 'good'} icon={<Bot aria-hidden="true" size={14} />} label="AI calls" value={t.aiCalls.toLocaleString()} detail={t.aiProblems ? `${t.aiProblems.toLocaleString()} refused, failed or withheld` : 'None refused, failed or withheld'} />
-            <Stat tone="plain" icon={<Cpu aria-hidden="true" size={14} />} label="Estimated AI cost" value={usd(t.estimatedUsd)} detail={`${Number(t.tokens).toLocaleString()} tokens`} />
+            <Stat icon={<Server aria-hidden="true" size={14} />} label="Runs" value={t.runs.toLocaleString()} detail={`${t.serverRuns.toLocaleString()} on the server${t.failedJobs ? ` · ${plural(t.failedJobs, 'job')} stopped` : ''}`} />
+            <Stat icon={<FileText aria-hidden="true" size={14} />} label="Documents read" value={t.documents.toLocaleString()} detail={`${(t.documents - t.documentsByAi).toLocaleString()} by fixed rules · ${t.documentsByAi.toLocaleString()} by AI`} />
+            <Stat tone={t.aiProblems ? 'warn' : undefined} icon={<Bot aria-hidden="true" size={14} />} label="AI calls" value={t.aiCalls.toLocaleString()} detail={t.aiProblems ? `${t.aiProblems.toLocaleString()} refused, failed or withheld` : 'None refused, failed or withheld'} />
+            <Stat icon={<Cpu aria-hidden="true" size={14} />} label="Estimated AI cost" value={usd(t.estimatedUsd)} detail={`${Number(t.tokens).toLocaleString()} tokens`} />
         </div>
         <Panel className="mt-5" title={days > 30 ? "AI calls per week" : "AI calls per day"} eyebrow={`Last ${RANGES.find(([n]) => n === days)?.[1]}`}><DailyCalls daily={data.daily} days={data.days} since={data.since} /></Panel>
         <div className="mb-3 mt-6 flex flex-wrap items-end gap-2">

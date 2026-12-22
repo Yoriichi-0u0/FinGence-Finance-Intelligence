@@ -72,10 +72,10 @@ export function ManagementConsole() {
                 {notice ? <p role="status" className="border-t border-[var(--border)] px-4 py-2 text-sm sm:px-5">{notice}</p> : null}
             </Panel>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Stat tone="brand" label="Jobs" value={String(data.counts.jobs)} detail="All server processing jobs" />
-                <Stat tone="brand" label="Running now" value={String(data.counts.running)} />
-                <Stat tone={data.counts.failed ? 'bad' : 'plain'} label="Failed" value={String(data.counts.failed)} detail="Stopped before storing a result" />
-                <Stat tone={data.flagged.length ? 'warn' : 'good'} label="Flagged items" value={String(data.flagged.length)} detail="Latest run of each processing" />
+                <Stat label="Jobs" value={String(data.counts.jobs)} detail="All server processing jobs" />
+                <Stat label="Running now" value={String(data.counts.running)} />
+                <Stat tone={data.counts.failed ? 'bad' : undefined} label="Failed" value={String(data.counts.failed)} detail="Stopped before storing a result" />
+                <Stat tone={data.flagged.length ? 'warn' : undefined} label="Flagged items" value={String(data.flagged.length)} detail="Latest run of each processing" />
             </div>
             <Panel title="Flagged items" eyebrow="Needs investigation">
                 {data.flagged.length ? <Table caption="Flagged items" columns={['What', 'Kind', 'Amount', 'Business and period', 'Why', 'Job']} rows={data.flagged.map(f => [

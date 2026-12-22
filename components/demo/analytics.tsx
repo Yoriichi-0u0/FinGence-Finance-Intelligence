@@ -86,10 +86,10 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="What drove your cash, sorted by the categories your own books use." />
         <SourceStrip context={c} />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat tone="brand" label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
-            <Stat tone="plain" label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
-            <Stat tone="plain" label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
-            <Stat tone="good" label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
+            <Stat label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
+            <Stat label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
+            <Stat label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
+            <Stat label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
         </div>
 
         <div className="mt-5"><Panel title="Statement of cash flows" eyebrow={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`}>

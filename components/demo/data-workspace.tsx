@@ -200,10 +200,10 @@ export default function DemoDataWorkspace() {
             {scope && out?.reconciliation && out.totals ? <Panel className="scroll-mt-20" id="results" title="Verified outputs" eyebrow={`Step 3 · Results · ${scope.businessName} · ${periodLabel(scope.period)} · ${scope.currency}`}>
                 <ConfidenceCard context={context} className="mx-4 mt-4 sm:mx-5 sm:mt-5" />
                 <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4">
-                    <Stat tone="brand" label="Net movement" value={money(scope.currency, out.totals.net)} detail={`${out.totals.rows} bank records`} />
-                    <Stat tone="brand" label="Bank − ledger difference" value={money(scope.currency, out.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(scope.currency, out.reconciliation.cashMovement.ledger)}`} />
-                    <Stat tone="good" label="Matched automatically" value={`${out.reconciliation.counts.MATCH_EXACT + out.reconciliation.counts.MATCH_DATE_SHIFT} of ${out.reconciliation.results.length}`} detail={out.resolution ? `${settledDifferences(out.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
-                    <Stat tone="plain" label="Next month, expected net" value={next ? money(scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
+                    <Stat label="Net movement" value={money(scope.currency, out.totals.net)} detail={`${out.totals.rows} bank records`} />
+                    <Stat label="Bank − ledger difference" value={money(scope.currency, out.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(scope.currency, out.reconciliation.cashMovement.ledger)}`} />
+                    <Stat label="Matched automatically" value={`${out.reconciliation.counts.MATCH_EXACT + out.reconciliation.counts.MATCH_DATE_SHIFT} of ${out.reconciliation.results.length}`} detail={out.resolution ? `${settledDifferences(out.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
+                    <Stat label="Next month, expected net" value={next ? money(scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
                 </div>
                 <nav aria-label="Connected results" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[var(--border)] p-4 sm:px-5">
                     <Link href="/" className={`${primaryButton} mr-1`}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link>
