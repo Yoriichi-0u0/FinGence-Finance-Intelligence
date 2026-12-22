@@ -138,10 +138,8 @@ export type Ingested = {
     effective: Uint8Array[];
 };
 
+const TOO_LARGE: ReturnType<typeof identify> = { role: null, reason: `Larger than ${MAX_DOCUMENT_BYTES / 1_000_000} MB.` };
 const baseName = (name: string) => name.split(/[/\\]/).pop()!.slice(0, 120);
-/** A table in a layout FinGence does not know: read with AI where it is on, set aside at once where it is off. PDFs and scans are read either way. */
-const isUnknownTable = (bytes: Uint8Array) => bytes.byteLength <= MAX_DOCUMENT_BYTES && !!identify(header(bytes)).unfamiliar && !!readTable(bytes);
-
 export async function ingestDocuments(inputs: DocumentInput[], options: IngestionOptions = {}): Promise<Ingested> {
     const digest = options.digest ?? sha256Hex, scope = options.scope;
     const documents: ProcessedDocument[] = [], effective: Uint8Array[] = [];
@@ -154,7 +152,17 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
     // Counted before any PDF or scan is read and before any model call: too many are refused as a whole, never read in part.
     const books = new Map<DocumentInput, { sha256: string; expanded: Awaited<ReturnType<typeof expandWorkbook>> }>();
     let total = 0, toRead = 0;
-    const count = (bytes: Uint8Array) => { total++; if (isExtractable(bytes) || (options.interpreter && isUnknownTable(bytes))) toRead++; };
+    // What a file or worksheet is, worked out once: the count here and the reading below go by the same answer. `table` is
+    // set for a layout FinGence does not know where AI is on, which is exactly when the model is asked.
+    const looked = new Map<Uint8Array, { found: ReturnType<typeof identify>; table: ReturnType<typeof readTable> }>();
+    const look = (bytes: Uint8Array) => {
+        const known = looked.get(bytes);
+        if (known) return known;
+        const found = bytes.byteLength > MAX_DOCUMENT_BYTES ? TOO_LARGE : identify(header(bytes)), out = { found, table: found.unfamiliar && options.interpreter ? readTable(bytes) : null };
+        looked.set(bytes, out);
+        return out;
+    };
+    const count = (bytes: Uint8Array) => { total++; if (isExtractable(bytes) || look(bytes).table) toRead++; };
     for (const input of inputs) {
         const name = baseName(input.name);
         if (isExtractable(input.bytes) || !isWorkbook(name, input.bytes)) { count(input.bytes); continue; }
@@ -178,17 +186,16 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, currency: input.currency, source: w.source });
     }
     for (const input of entries) {
-        const sha256 = await digest(input.bytes), oversized = input.bytes.byteLength > MAX_DOCUMENT_BYTES;
+        const sha256 = await digest(input.bytes);
         const extracted = input.source?.kind === 'PDF_TEXT' || input.source?.kind === 'OCR' ? input.source.kind : undefined;
         // A table assembled from positioned words is never accepted on its headings alone: it always goes through the gates and their arithmetic anchor.
-        const found = oversized ? { role: null, reason: `Larger than ${MAX_DOCUMENT_BYTES / 1_000_000} MB.` }
-            : extracted ? { role: null, reason: `Read from a ${extracted === 'OCR' ? 'scan or image by OCR' : 'PDF text layer'}; its layout and amounts must be verified by the AI layout proposal and arithmetic checks.`, unfamiliar: true }
-                : identify(header(input.bytes));
+        const found: ReturnType<typeof identify> = !extracted ? look(input.bytes).found : input.bytes.byteLength > MAX_DOCUMENT_BYTES ? TOO_LARGE
+            : { role: null, reason: `Read from a ${extracted === 'OCR' ? 'scan or image by OCR' : 'PDF text layer'}; its layout and amounts must be verified by the AI layout proposal and arithmetic checks.`, unfamiliar: true };
         const name = input.name;
         const doc: ProcessedDocument = { name, sha256, bytes: input.bytes.byteLength, provenance: input.provenance, role: found.role, decision: found.role ? 'AUTO_ACCEPTED' : 'QUARANTINED', reason: found.reason, rows: null, businessId: null, currency: null, periods: [], interpretation: null, source: input.source, reading: null };
         let lineage: { canonical: Uint8Array; lines: number[] } | null = null, aiLines: number[] = [];
         let bytes = input.bytes;
-        const table = !found.role && found.unfamiliar && options.interpreter ? readTable(input.bytes) : null;
+        const table = !extracted ? look(input.bytes).table : found.unfamiliar && options.interpreter ? readTable(input.bytes) : null;
         if (table) {
             const record: InterpretationRecord = { method: 'AI_LAYOUT_PROPOSAL', receipt: null, proposal: null, error: null, decision: 'QUARANTINED', summary: '', checks: [], mapping: [], disclosures: [], canonicalSha256: null, canonicalNet: null, mappingHash: null };
             try {

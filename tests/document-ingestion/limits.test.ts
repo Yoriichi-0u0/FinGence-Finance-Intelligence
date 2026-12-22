@@ -34,6 +34,9 @@ describe('how many files one run takes', () => {
         expect(MAX_RUN_DOCUMENTS).toBe(LIMIT);
         expect(tooManyFiles(LIMIT)).toBeNull();
         expect(tooManyFiles(LIMIT + 4)).toBe('You chose 34 files, and one run takes at most 30. None of them were added. Choose fewer files and try again.');
+        // An earlier choice stays on the page, so the message says so.
+        expect(tooManyFiles(LIMIT + 4, 1)).toMatch(/try again\. The file you chose before is still here\.$/);
+        expect(tooManyFiles(LIMIT + 4, 3)).toMatch(/try again\. The 3 files you chose before are still here\.$/);
     });
     it('is the same for a job, a stored run and a saved run', async () => {
         const manifest = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `${i}.csv`, provenance: 'USER_SUPPLIED' }));
@@ -51,7 +54,7 @@ describe('how many files one run takes', () => {
     });
     it('the page refuses a larger choice instead of keeping the first files', () => {
         const page = readFileSync('components/demo/data-workspace.tsx', 'utf8');
-        expect(page).toMatch(/tooManyFiles\(list\.length\)/);
+        expect(page).toMatch(/tooManyFiles\(list\.length, selected\.length\)/);
         expect(page).not.toMatch(/\[\.\.\.list\]\.slice/); expect(page).not.toMatch(/up to 6 files/);
     });
 });

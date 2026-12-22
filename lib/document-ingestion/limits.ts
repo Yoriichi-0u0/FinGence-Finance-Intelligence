@@ -4,9 +4,10 @@
  * A larger set is always refused with a reason, never cut to size.
  */
 export const MAX_RUN_DOCUMENTS = 30;
-/** Why a choice of files cannot be used, or null when it can. */
-export function tooManyFiles(count: number): string | null {
-    return count <= MAX_RUN_DOCUMENTS ? null : `You chose ${count} files, and one run takes at most ${MAX_RUN_DOCUMENTS}. None of them were added. Choose fewer files and try again.`;
+/** Why a choice of files cannot be used, or null when it can. `kept`: how many files chosen before stay on the page. */
+export function tooManyFiles(count: number, kept = 0): string | null {
+    const still = kept === 1 ? ' The file you chose before is still here.' : kept ? ` The ${kept} files you chose before are still here.` : '';
+    return count <= MAX_RUN_DOCUMENTS ? null : `You chose ${count} files, and one run takes at most ${MAX_RUN_DOCUMENTS}. None of them were added. Choose fewer files and try again.${still}`;
 }
 /**
  * The most documents one run may read one by one: PDFs, scans, photos and, where AI is on, layouts FinGence does not know.

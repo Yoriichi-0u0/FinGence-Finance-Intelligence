@@ -71,7 +71,7 @@ export default function DemoDataWorkspace() {
     }
     async function choose(list: FileList | null) {
         if (!list?.length) return;
-        const refusal = tooManyFiles(list.length);
+        const refusal = tooManyFiles(list.length, selected.length);
         if (refusal) { setNotice(refusal); return; }
         setSelected(await Promise.all([...list].map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), provenance: 'USER_SUPPLIED' as const }))));
         setNotice(null);
