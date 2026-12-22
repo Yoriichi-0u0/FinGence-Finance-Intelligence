@@ -169,7 +169,8 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const several = bankDocs.length > 1 || ledgerDocs.length > 1;
     /** Stops a run whose files do not prove they belong together, with the reason a person reads. */
     const notJoined = async (stage: 'IDENTIFY' | 'EXTRACT', why: NotJoined) => {
-        outputs.notJoined = why;
+        // One side may have fitted together already; with the other refused, nothing was joined.
+        outputs.notJoined = why; outputs.joined = [];
         quarantine.push({ kind: 'DOCUMENT', reference: why.side ? `${(why.side === 'BANK' ? bankDocs : ledgerDocs).length} ${why.side === 'BANK' ? 'bank statements' : 'ledgers'}` : 'documents', status: `NOT_JOINED_${why.code}`, reason: why.why });
         await emit(stage, 'QUARANTINED', 'Files of one side joined only when they prove they belong together', `The months were not joined. ${why.why}`, [check('join', 'The files belong together', false, `${why.why} ${why.next}`)]);
         return finish('QUARANTINED', null);

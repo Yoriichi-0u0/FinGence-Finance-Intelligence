@@ -17,7 +17,7 @@ import { layoutCsv, layoutPdf, OPENING, openingOf, reader, readerOf, type Print 
 const Q1 = MONTHS.slice(0, 3), Q2 = Q1.slice(0, 2);
 const csvs = (side: Side, list = Q1, p: Print = {}) => list.map(m => layoutCsv(side, m, m, p));
 const run = (list: DocumentInput[], interpreter: LayoutInterpreter | null = reader()) => processDocuments(list, undefined, undefined, { interpreter });
-const refused = async (list: DocumentInput[], interpreter?: LayoutInterpreter) => { const c = await run(list, interpreter); expect(c.status).toBe('QUARANTINED'); expect(c.outputs.totals).toBeNull(); expect(c.outputs.joined.map(j => j.side)).not.toContain(c.outputs.notJoined?.side); return c.outputs.notJoined; };
+const refused = async (list: DocumentInput[], interpreter?: LayoutInterpreter) => { const c = await run(list, interpreter); expect(c.status).toBe('QUARANTINED'); expect(c.outputs.totals).toBeNull(); expect(c.outputs.joined).toEqual([]); return c.outputs.notJoined; };
 /** One month of a side printed differently from the others. */
 const odd = (side: Side, k: number, p: Print, list = Q1) => list.map((m, i) => layoutCsv(side, m, m, i === k ? p : {}));
 const swap = (d: DocumentInput, from: string | RegExp, to: string): DocumentInput => { const text = new TextDecoder().decode(d.bytes), out = text.replace(from, to); expect(out).not.toBe(text); return { ...d, bytes: new TextEncoder().encode(out) }; };

@@ -20,6 +20,7 @@ the new version and its date.
 
 ### Fixed
 - **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).
+- **"Not joined" means nothing was joined:** when the ledgers did not fit together, the page still listed the bank statements as joined. It now shows only the reason (#228).
 
 ## [2.2.0] - 2026-12-22
 
