@@ -32,17 +32,27 @@ const datesOf = (p: JoinPart) => [...p.read.source.rows.map(r => r.date), ...p.r
 const spanOf = (p: JoinPart) => { const d = datesOf(p); return { from: d[0], to: d.at(-1)! }; };
 /** In date order; the fingerprint settles a tie, so the order the files were chosen in never matters. */
 export const inDateOrder = (parts: JoinPart[]) => [...parts].sort((a, b) => { const x = spanOf(a), y = spanOf(b); return x.from.localeCompare(y.from) || x.to.localeCompare(y.to) || a.doc.sha256.localeCompare(b.doc.sha256); });
-/** The account numbers a bank statement prints, without the spaces and hyphens banks write differently. */
+/** The account numbers on a bank statement's accepted rows, without the spaces and hyphens banks write differently. A held-back row says nothing about the account. */
 function accountsOf(p: JoinPart): string[] {
     const { data } = Papa.parse<Record<string, string>>(new TextDecoder().decode(p.bytes).replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: 'greedy' });
-    return [...new Set(data.map(r => (r.AccountNumber ?? '').replace(/[\s-]/g, '')))];
+    const accepted = new Set(p.read.source.rows.map(r => r.row));
+    // The readers number rows with the header as 1 and blank lines left out, as here.
+    return [...new Set(data.filter((_, i) => accepted.has(i + 2)).map(r => (r.AccountNumber ?? '').replace(/[\s-]/g, '')))];
 }
-/** The first file whose value is not the one most files have, with that common value. */
-function oddOne<T>(parts: T[], value: (p: T) => string): { part: T; is: string; others: string } | null {
-    const tally = new Map<string, number>();
-    for (const p of parts) tally.set(value(p), (tally.get(value(p)) ?? 0) + 1);
-    const others = [...tally].reduce((a, b) => b[1] > a[1] ? b : a)[0], part = parts.find(p => value(p) !== others);
-    return part ? { part, is: value(part), others } : null;
+/** How a difference between the files is worded: one file, several files, and all of them together. */
+type Wording = { is: string; are: string; all: string };
+/**
+ * Why the files do not agree on a value, or null when they do. "The others" is said only when all the others really share
+ * one value; otherwise two files are named one by one, and more are counted by value.
+ */
+function disagreement(words: string, files: { name: string; value: string }[], w: Wording): string | null {
+    const groups = new Map<string, string[]>();
+    for (const f of files) groups.set(f.value, [...(groups.get(f.value) ?? []), f.name]);
+    if (groups.size < 2) return null;
+    if (files.length === 2) return `${files[0].name} ${w.is} ${files[0].value}, and ${files[1].name} ${w.is} ${files[1].value}.`;
+    const sorted = [...groups].sort((a, b) => b[1].length - a[1].length), [[common], [odd, names]] = sorted;
+    if (sorted.length === 2 && names.length === 1) return `${names[0]} ${w.is} ${odd}, and the others ${w.are} ${common}.`;
+    return `The ${words} ${w.all}: ${listed(sorted.map(([value, n]) => `${value} (${n.length} ${n.length === 1 ? 'file' : 'files'})`))}.`;
 }
 function monthsBetween(first: string, last: string) {
     const out: string[] = [];
@@ -54,18 +64,19 @@ const REMOVE = 'Remove one of them and process again.';
 /** Why these files of one side (in date order) cannot be joined, or null when every check passes. */
 export function whyNotJoined(side: JoinSide, parts: JoinPart[]): NotJoined | null {
     const no = (code: NotJoinedCode, why: string, next: string): NotJoined => ({ side, code, why, next }), words = sideWords[side];
-    const business = oddOne(parts, p => p.read.source.businessId);
-    if (business) return no('OTHER_BUSINESS', `${business.part.doc.name} is for ${business.is}, and the others are for ${business.others}.`, 'Choose the files of one business and process again.');
-    const currency = oddOne(parts, p => p.read.source.currency);
-    if (currency) return no('OTHER_CURRENCY', `${currency.part.doc.name} is in ${currency.is}, and the others are in ${currency.others}.`, 'Choose files in one currency and process again.');
+    const valueOf = (value: (p: JoinPart) => string) => parts.map(p => ({ name: p.doc.name, value: value(p) }));
+    const business = disagreement(words, valueOf(p => p.read.source.businessId), { is: 'is for', are: 'are for', all: 'are for more than one business' });
+    if (business) return no('OTHER_BUSINESS', business, 'Choose the files of one business and process again.');
+    const currency = disagreement(words, valueOf(p => p.read.source.currency), { is: 'is in', are: 'are in', all: 'are in more than one currency' });
+    if (currency) return no('OTHER_CURRENCY', currency, 'Choose files in one currency and process again.');
     if (side === 'BANK') {
         const printed = parts.map(p => ({ name: p.doc.name, accounts: accountsOf(p) }));
         const mixed = printed.find(p => p.accounts.length > 1 && !p.accounts.includes(''));
         if (mixed) return no('OTHER_ACCOUNT', `${mixed.name} holds more than one account: ${listed(mixed.accounts)}.`, 'Choose the statements of one account and process again.');
         const blank = printed.find(p => p.accounts.includes(''));
         if (blank) return no('ACCOUNT_NOT_PRINTED', `${blank.name} does not print its account number, so nothing shows that it is the same account.`, 'Use an export that includes the account number, or one file for the whole period.');
-        const account = oddOne(printed, p => p.accounts[0]);
-        if (account) return no('OTHER_ACCOUNT', `${account.part.name} is from the account ${account.is}, and the others are from ${account.others}.`, 'Choose the statements of one account and process again.');
+        const account = disagreement(words, printed.map(p => ({ name: p.name, value: p.accounts[0] })), { is: 'is from the account', are: 'are from', all: 'are from more than one account' });
+        if (account) return no('OTHER_ACCOUNT', account, 'Choose the statements of one account and process again.');
     }
     for (const [i, a] of parts.entries()) { const b = parts.slice(i + 1).find(x => x.doc.sha256 === a.doc.sha256); if (b) return no('SAME_FILE', `${listed([a.doc.name, b.doc.name].sort())} are the same file.`, REMOVE); }
     // The one that reaches furthest so far, not only the neighbour: a long file can cover several short ones.
@@ -91,7 +102,7 @@ export function describeJoin(side: JoinSide, parts: JoinPart[]): JoinedFiles {
         side, files, months,
         checks: [
             passed('business', 'Same business and currency', `${businessId}, ${currency} in all ${parts.length} files`),
-            passed('account', side === 'BANK' ? 'Same account' : 'Same cash account', `${account} in all ${parts.length} files`),
+            passed('account', side === 'BANK' ? 'Same account' : 'Same cash account', side === 'BANK' ? `${account} in all ${parts.length} files` : `${account} on every row, checked as each file was read`),
             passed('overlap', 'No overlap', 'No two files share a day'),
             passed('gap', 'No missing month', periodWords(months)),
         ],

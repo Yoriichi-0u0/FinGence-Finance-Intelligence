@@ -5,6 +5,7 @@ import { processDocuments, type DocumentInput, type ProcessingContext } from '..
 import { needsYou } from '../../lib/demo/attention';
 import { runPayload, runPayloadSchema } from '../../lib/document-ingestion/run-payload';
 import { replayRun } from '../../lib/history/replay';
+import type { Extractor } from '../../lib/interpretation/extract';
 import { textWorkbook } from '../interpretation/xlsx';
 import { doc, edit, figures, month, months, MONTHS, part, shuffled, YEAR, type Side } from './monthly';
 
@@ -130,6 +131,29 @@ describe('what is refused, in words a person can act on', () => {
         expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', status: `NOT_JOINED_${code}`, reason: c.outputs.notJoined!.why }));
         expect(c.stages.at(-1)!.decision).toBe('QUARANTINED'); expect(c.stages.at(-1)!.checks.some(k => !k.passed)).toBe(true);
     }, 60_000);
+    it.each([
+        ['two files that differ: each is named', () => [month('bank', '2025-01'), edit(month('bank', '2025-02'), 'Currency', 'SGD')], 'bank-2025-01.csv is in MYR, and bank-2025-02.csv is in SGD.'],
+        ['three that all differ: no majority is claimed', () => [month('bank', '2025-01'), edit(month('bank', '2025-02'), 'Currency', 'SGD'), edit(month('bank', '2025-03'), 'Currency', 'USD')], 'The bank statements are in more than one currency: MYR (1 file), SGD (1 file) and USD (1 file).'],
+        ['two and two', () => MONTHS.slice(0, 4).map((m, i) => i % 2 ? edit(month('bank', m), 'AccountNumber', '****4321') : month('bank', m)), 'The bank statements are from more than one account: ****0003 (2 files) and ****4321 (2 files).'],
+        ['businesses, two against one of each', () => MONTHS.slice(0, 4).map((m, i) => i > 1 ? edit(month('bank', m), 'BusinessID', `OTHER-${i}`) : month('bank', m)), 'The bank statements are for more than one business: DEMO-003 (2 files), OTHER-2 (1 file) and OTHER-3 (1 file).'],
+    ] as const)('%s', async (_, bank, why) => {
+        expect((await run([...bank(), ...months('ledger', MONTHS.slice(0, 4))])).outputs.notJoined!.why).toBe(why);
+    });
+    it('one row with too few cells is held back, and never read as a missing account number', async () => {
+        const [head, first, ...rest] = part('bank', '2025-02').split('\n'), short = doc('feb.csv', [head, first, 'BANK-X,DEMO-003', ...rest].join('\n'));
+        const c = await run([month('bank', '2025-01'), short, ...months('ledger', MONTHS.slice(0, 2))]);
+        expect(c.outputs.notJoined).toBeNull(); expect(c.outputs.heldBack).toMatchObject([{ document: 'feb.csv', line: 3, reason: 'wrong number of cells' }]);
+    });
+    it('a file with headings only is named, and nothing crashes', async () => {
+        const c = await run([month('bank', '2025-01'), doc('empty.csv', YEAR.bank.split('\n')[0]), ...months('ledger', MONTHS.slice(0, 2))]);
+        expect(c.outputs.notJoined).toMatchObject({ code: 'NOT_READ', why: 'empty.csv could not be read, so the months were not joined.' });
+    });
+    it('a PDF or scan never counts as a standard file, even when its table has the standard headings', async () => {
+        const pdf: DocumentInput = { name: 'feb.pdf', bytes: new TextEncoder().encode('%PDF-1.4 synthetic'), provenance: 'USER_SUPPLIED' };
+        const extract = (async () => ({ bytes: month('bank', '2025-02').bytes, source: { kind: 'PDF_TEXT', fileSha256: 'a'.repeat(64), pages: 1, notes: [] } })) as unknown as Extractor;
+        const c = await processDocuments([month('bank', '2025-01'), pdf, ...months('ledger', MONTHS.slice(0, 2))], undefined, undefined, { extract });
+        expect(c.status).toBe('QUARANTINED'); expect(c.outputs.notJoined).toMatchObject({ code: 'NOT_READ', why: 'feb.pdf could not be read, so the months were not joined.' });
+    });
     it('more rows than one source may hold', async () => {
         const wide = (m: string) => { const [head, row] = part('bank', m).split('\n'); return doc(`${m}.csv`, [head, ...Array.from({ length: 1_800 }, (_, i) => row.replace(/^[^,]+/, `W-${m}-${i}`))].join('\n')); };
         const c = await run([...MONTHS.slice(0, 3).map(wide), ...months('ledger', MONTHS.slice(0, 3))]);

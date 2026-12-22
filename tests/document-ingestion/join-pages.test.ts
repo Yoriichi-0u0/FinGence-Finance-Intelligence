@@ -11,10 +11,11 @@ import { setAside } from '../../lib/document-ingestion/set-aside';
 import { sourceWords } from '../../lib/document-ingestion/source-words';
 import { createManagementReport } from '../../lib/reporting/management-report';
 import { createJob, getJob, runJob } from '../../lib/server/processing/jobs';
-import { savedRunSchema, type SavedRunPayload } from '../../lib/history/saved-run';
+import { savedRunPayload, savedRunSchema, type SavedRunPayload } from '../../lib/history/saved-run';
+import { saveRun } from '../../lib/server/history/save';
 import { replayRun } from '../../lib/history/replay';
 import { rpcTransport, workspaceDatabase } from '../workspace/db';
-import { doc, month, months, YEAR } from './monthly';
+import { doc, month, months, shuffled, YEAR } from './monthly';
 const { JoinedFilesPanel, NotJoinedPanel } = await import('../../components/demo/joined-files');
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { default: DemoDataWorkspace } = await import('../../components/demo/data-workspace');
@@ -62,6 +63,18 @@ describe('joined files on the pages and in the reports', () => {
 });
 
 describe('a server job of twenty-five files', () => {
+    it('are saved to History from the browser in the order they were chosen, though they are listed by date', async () => {
+        const chosen = shuffled(year()), c = await processDocuments(chosen), sent = await savedRunPayload(c, chosen, { interpretations: {} }, new Date().toISOString());
+        expect(c.documents.map(d => d.name)).not.toEqual(chosen.map(d => d.name));
+        expect(sent.documents.map(d => d.name)).toEqual(chosen.map(d => d.name));
+        const db = await workspaceDatabase(), organization = randomUUID(), member = randomUUID();
+        await db.query(`insert into fingence_workspace.organizations (id, name) values ($1, 'Synthetic')`, [organization]);
+        await db.query(`insert into fingence_workspace.members (id, organization_id, email, role, password_hash) values ($1, $2, 'pat@example.invalid', 'FINANCE', $3)`, [member, organization, 'x'.repeat(64)]);
+        const put = new Map<string, number>(), files = { put: async (path: string, bytes: Uint8Array) => { put.set(path, bytes.byteLength); return true; } } as never;
+        // The store compares each upload with its description, one by one (DOCUMENTS_MISMATCH).
+        expect(await saveRun(organization, member, sent, chosen, { store: { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' }, transport: rpcTransport(db), files })).toMatchObject({ filesKept: true });
+        expect(put.size).toBe(25);
+    }, 60_000);
     it('that do not fit together ends with the reason stored, no figure, and the same refusal in the browser', async () => {
         const db = await workspaceDatabase(), organization = randomUUID(), member = randomUUID(), saved: SavedRunPayload[] = [], files = () => year().filter(d => d.name !== 'ledger-2025-07.csv');
         await db.query(`insert into fingence_workspace.organizations (id, name) values ($1, 'Synthetic')`, [organization]);
