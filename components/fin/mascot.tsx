@@ -12,7 +12,7 @@ export type FinMood = 'idle' | 'thinking' | 'happy' | 'found' | 'unsure' | 'paus
 /** One block of the drawing: its column, its row and its colour. */
 type Block = [x: number, y: number, colour: keyof typeof COLOUR];
 /** The body follows the theme, so Fin can be seen on a dark page; the face is the same in both. */
-const COLOUR = { B: 'var(--fin)', D: 'var(--fin-edge)', L: '#86b8ff', W: '#eef5ff', P: '#f9a8d4', E: '#0f172a', S: '#ffffff', M: '#1e3a8a', A: '#f59e0b', Z: '#8792b8', Y: '#fbbf24' } as const;
+const COLOUR = { B: 'var(--fin)', D: 'var(--fin-edge)', L: '#86b8ff', W: '#eef5ff', P: '#f9a8d4', E: '#0f172a', S: '#ffffff', M: '#1e3a8a', A: 'var(--fin-alert, #f59e0b)', Z: 'var(--fin-sign, #8792b8)', Y: '#fbbf24' } as const;
 
 /** A drawing as rows of colour letters, with its top left corner at (left, top) and a dot for an empty block. */
 const rows = (lines: string[], left: number, top: number) => lines.flatMap((line, y) => [...line].flatMap((c, x): Block[] => (c === '.' ? [] : [[x + left, y + top, c as Block[2]]])));
@@ -54,7 +54,7 @@ const POSE: Record<FinMood, { eyes: Block[]; blinks: boolean; aside?: boolean; m
 /** Neighbouring blocks of one colour as one path, so no seam shows between them. */
 function Blocks({ of }: { of: Block[] }) {
     const paths = new Map<Block[2], string>(), colours = new Map(of.map(([x, y, c]) => [`${x},${y}`, c]));
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+    for (let y = -1; y < 21; y++) for (let x = -1; x < 21; x++) {
         const c = colours.get(`${x},${y}`);
         if (!c) continue;
         let wide = 1;
@@ -65,25 +65,40 @@ function Blocks({ of }: { of: Block[] }) {
     return <>{[...paths].map(([c, d]) => <path key={c} fill={COLOUR[c]} d={d} />)}</>;
 }
 
+/** The shape of a drawing and one block more on every side, corners too, in white. */
+const AROUND = [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [i, j]));
+const outlined = (of: Block[]) => of.flatMap(([x, y]) => AROUND.map(([i, j]): Block => [x + i, y + j, 'S']));
+
 /**
  * Fin, in blocks: a small blue friend with a dorsal fin on top (hence the name), drawn on a 20 by 20 grid. It breathes,
  * blinks and now and then waves, works its arms while thinking and hops once when pleased; all of it stops when the
  * person prefers reduced motion or turns motion off. Decorative: the caller labels the control it sits in.
+ * `onBand`: on the coloured band a blue Fin would sink into the blue, so there it has a white outline, like a sticker.
  */
-export function FinMascot({ size = 40, mood = 'idle', hop = false, className = '' }: { size?: number; mood?: FinMood; hop?: boolean; className?: string }) {
+export function FinMascot({ size = 40, mood = 'idle', hop = false, onBand = false, className = '' }: { size?: number; mood?: FinMood; hop?: boolean; onBand?: boolean; className?: string }) {
     const { eyes, blinks, aside, mouth, arms, turns, above } = POSE[mood];
     // Blocks are sharp only when each is a whole number of screen pixels, on ordinary and high-density screens alike, so one
     // is always a whole point. The phone's tab face is too small for that and takes one and a half (see .fin-small). When all
     // 20 blocks do not fit, Fin itself fills the space and the sign above its head sticks out.
     const small = size < 28, block = small ? 1.5 : Math.round(size / 18), shown = size / block, [left, top, side] = shown < 19 ? [2, 4, 16] : [0, 0, 20], margin = (shown - side) / 2;
-    return <svg aria-hidden="true" focusable="false" viewBox={`${left - margin} ${top - margin} ${shown} ${shown}`} width={size} height={size} shapeRendering="crispEdges" data-mood={mood} className={`fin-mascot fin-${mood} ${hop && mood === 'happy' ? 'fin-hop' : ''} ${small ? 'fin-small' : ''} shrink-0 overflow-visible ${className}`}>
+    return <svg aria-hidden="true" focusable="false" viewBox={`${left - margin} ${top - margin} ${shown} ${shown}`} width={size} height={size} shapeRendering="crispEdges" data-mood={mood} className={`fin-mascot fin-${mood} ${hop && mood === 'happy' ? 'fin-hop' : ''} ${small ? 'fin-small' : ''} ${onBand ? 'fin-on-band' : ''} shrink-0 overflow-visible ${className}`}>
         <g className="fin-jump">
-            <Blocks of={FEET} />
-            <g className="fin-body">
-                <Blocks of={[...BODY, ...mouth, ...(arms ?? [])]} />
-                {turns ? <><g className={`fin-${turns.name}-1`}><Blocks of={turns.first} /></g><g className={`fin-${turns.name}-2`}><Blocks of={turns.second} /></g></> : null}
-                <g transform={aside ? 'translate(1 0)' : undefined}>
-                    {blinks ? <><g className="fin-eyes-1"><Blocks of={eyes} /></g><g className="fin-eyes-2"><Blocks of={BLINK} /></g></> : <Blocks of={eyes} />}
+            {/* All of it lies behind all of Fin, and moves with the part it outlines. */}
+            {onBand ? <g className="fin-outline">
+                <Blocks of={outlined(FEET)} />
+                <g className="fin-body">
+                    <Blocks of={outlined([...BODY, ...(arms ?? [])])} />
+                    {turns ? <><g className={`fin-${turns.name}-1`}><Blocks of={outlined(turns.first)} /></g><g className={`fin-${turns.name}-2`}><Blocks of={outlined(turns.second)} /></g></> : null}
+                </g>
+            </g> : null}
+            <g className="fin-figure">
+                <Blocks of={FEET} />
+                <g className="fin-body">
+                    <Blocks of={[...BODY, ...mouth, ...(arms ?? [])]} />
+                    {turns ? <><g className={`fin-${turns.name}-1`}><Blocks of={turns.first} /></g><g className={`fin-${turns.name}-2`}><Blocks of={turns.second} /></g></> : null}
+                    <g transform={aside ? 'translate(1 0)' : undefined}>
+                        {blinks ? <><g className="fin-eyes-1"><Blocks of={eyes} /></g><g className="fin-eyes-2"><Blocks of={BLINK} /></g></> : <Blocks of={eyes} />}
+                    </g>
                 </g>
             </g>
         </g>
@@ -95,10 +110,10 @@ export function FinMascot({ size = 40, mood = 'idle', hop = false, className = '
 export const AssistantLook = createContext<{ character: boolean; hop: boolean }>({ character: true, hop: false });
 
 /** The assistant as the person chose to see it: the mascot in its mood, or a plain chat icon. Decorative. */
-export function AssistantFace({ size = 40, mood = 'idle', className = '' }: { size?: number; mood?: FinMood; className?: string }) {
+export function AssistantFace({ size = 40, mood = 'idle', onBand = false, className = '' }: { size?: number; mood?: FinMood; onBand?: boolean; className?: string }) {
     const { character, hop } = useContext(AssistantLook);
-    if (character) return <FinMascot size={size} mood={mood} hop={hop} className={className} />;
-    return <span aria-hidden="true" data-mood={mood} className={`grid shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)] ${className}`} style={{ width: size, height: size }}>
+    if (character) return <FinMascot size={size} mood={mood} hop={hop} onBand={onBand} className={className} />;
+    return <span aria-hidden="true" data-mood={mood} className={`grid shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] ${className}`} style={{ width: size, height: size }}>
         <MessageSquareText size={Math.round(size * 0.5)} strokeWidth={1.75} />
     </span>;
 }

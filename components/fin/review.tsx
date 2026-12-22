@@ -43,7 +43,7 @@ const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 /** The card by itself, drawn from its state alone. */
 export function ReviewCard({ state, name, onStart }: { state: ReviewState; name: string; onStart: (() => void) | null }) {
     const heading = useId();
-    return <section aria-labelledby={heading} data-fin-review={state.status} className="mt-9 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
+    return <section aria-labelledby={heading} data-fin-review={state.status} className="mt-9 [.selvedge+&]:mt-11 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><ScanSearch aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{state.status === 'DONE' ? `What ${name} found` : state.status === 'RUNNING' ? `${name} is looking into this run` : `${name} can look into this run`}</h2>
         {state.status === 'RUNNING' ? <div className="mt-3" role="status">
             <p className={quiet}>{state.tools.length ? `${stepWords(state.tools.slice(-4))}…` : 'Reading the verified records…'}</p>

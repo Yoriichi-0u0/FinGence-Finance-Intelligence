@@ -29,7 +29,7 @@ const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]', ite
 /** The card by itself, drawn from its state alone. */
 export function MonthEndCard({ state, name, open, onStart }: { state: MonthEndState; name: string; open: number; onStart: (() => void) | null }) {
     const heading = useId(), found = state.status === 'DONE' && state.reply.status === 'CHECKED' ? state.reply : null;
-    return <section aria-labelledby={heading} data-month-end={state.status} className="mt-5 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
+    return <section aria-labelledby={heading} data-month-end={state.status} className="mt-5 [.selvedge+&]:mt-11 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><ListChecks aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{found ? 'Every open item, looked into' : state.status === 'RUNNING' ? `${name} is going through ${items(open)}` : 'Ready to close the month?'}</h2>
         {state.status === 'IDLE' || state.status === 'ENDED' ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
             <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} The open items are the same as before.` : `${name} looks into ${open === 1 ? 'the open item' : `each of the ${open} open items`} and tells you what to compare or which paper to find. It uses Claude and changes nothing.`}</p>

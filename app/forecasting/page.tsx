@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { pocLocalEnabled, pocRequestAllowed } from '@/lib/server/poc-reconciliation/runtime';
 import ForecastWorkspace from '@/components/poc-forecast/workspace';
 import { DemoGate } from '@/components/demo/gate';
+import { placeViewport } from '@/lib/places/viewport';
+
+export const viewport = placeViewport('outlook');
 /** Combined local PoC stack: source-derived, backtested cash baseline. */
 export default async function Page() {
     if (pocLocalEnabled()) {

@@ -42,7 +42,7 @@ const REFUSED: Record<string, string> = {
 };
 const LABEL: Record<WorkAction, string> = { TAKE: 'I’ll look into it', TAKE_OVER: 'Take over', GIVE_BACK: 'Give back', DONE: 'Mark as done', REOPEN: 'Open again' };
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] font-semibold text-[var(--brand-ink)] hover:bg-[var(--press)] disabled:opacity-50';
+const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] font-semibold text-[var(--ink)] underline decoration-2 underline-offset-4 hover:bg-[var(--press-hover)] disabled:opacity-50';
 
 /** For one open item: who has it, and what this person can do about it. Nothing where nobody signs in. */
 export function Handling({ processingId, item, about, className = '' }: { processingId: string; item: string; about: string; className?: string }) {

@@ -15,6 +15,7 @@ the new version and its date.
 - **Monthly PDFs, scans and other layouts join too:** files that AI has to read can now be put together like the others. FinGence keeps the account number and the balances each file prints, and checks that every month closes where the next one opens. When a bank prints no account number, that balance shows it is the same account. A file that does not fit is named, with the reason (#228).
 
 ### Changed
+- **A new look with much more contrast and color:** each of the five places now has its own color across the top of the page, and the pattern on Today hangs on a dark ground, so its threads stand out. Yellow now marks what needs a person: tags, counts and open items. Cash in is blue with an arrow down, and cash out is orange with an arrow up. Words, buttons and lines are darker in light mode and brighter in dark mode, on a phone too. No figure, wording of a result or address changed (#229).
 - **One run takes up to 30 files,** as a first step towards putting separate monthly files together. With more, FinGence says so before it starts (#225).
 - **AI is asked once for each layout, not once for each file:** when the next month has the same column headings, FinGence uses the layout it already has and runs every check again on that file. A year of PDFs from one bank now needs one AI call. One run can hold up to 8 scans or photos, with 20 scanned pages in all, and 8 layouts that are new to FinGence; PDFs with text no longer count towards a limit of 8 (#228).
 

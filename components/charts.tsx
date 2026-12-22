@@ -8,7 +8,12 @@ export type ChartSeries = {
   values: Array<number | null>;
   dashed?: boolean;
   fill?: boolean;
+  /** The edge of a range: finer than the line it surrounds, and without dots. */
+  fine?: boolean;
 };
+
+/** How a series is drawn, the same in the chart and in its legend. */
+const stroke = (item: ChartSeries) => ({ stroke: item.color, strokeWidth: item.fine ? 1.5 : 2.5, strokeDasharray: item.dashed ? (item.fine ? "2 4" : "6 6") : undefined });
 
 /** A "nice" axis ceiling (1, 2, 2.5 or 5 times a power of ten) so ticks read as round figures. */
 function niceCeiling(value: number) {
@@ -123,14 +128,12 @@ export function LineChart({
               <path
                 d={path}
                 fill="none"
-                stroke={item.color}
-                strokeWidth="2.5"
-                strokeLinecap="round"
+                {...stroke(item)}
+                strokeLinecap={item.dashed ? "butt" : "round"}
                 strokeLinejoin="round"
-                strokeDasharray={item.dashed ? "6 6" : undefined}
               />
               {item.values.map((value, pointIndex) =>
-                value === null || (labels.length > 24 && hoveredIndex !== pointIndex) ? null : (
+                value === null || ((item.fine || labels.length > 24) && hoveredIndex !== pointIndex) ? null : (
                   <circle
                     key={`${item.label}-${pointIndex}`}
                     cx={x(pointIndex)}
@@ -169,7 +172,7 @@ export function LineChart({
           <g pointerEvents="none">
             <line x1={x(hoveredIndex)} x2={x(hoveredIndex)} y1={padding.top} y2={height - padding.bottom} stroke="var(--border-strong)" strokeDasharray="3 4" />
             <rect x={tooltipX} y={2} width={tooltipWidth} height={24 + tooltipSeries.length * 17} rx="8" fill="var(--rail)" opacity="0.96" />
-            <text x={tooltipX + 10} y={19} fontSize="11" fontWeight="600" fill="#ffffff">
+            <text x={tooltipX + 10} y={19} fontSize="11" fontWeight="600" fill="var(--rail-ink)">
               {labels[hoveredIndex]}
             </text>
             {tooltipSeries.map((item, index) => {
@@ -177,7 +180,7 @@ export function LineChart({
               if (value === null) return null;
               return (
                 <g key={item.label}>
-                  <circle cx={tooltipX + 14} cy={33 + index * 17} r="3.5" fill={item.color} />
+                  <circle cx={tooltipX + 14} cy={33 + index * 17} r="3.5" fill={item.color} stroke="var(--rail-ink)" strokeWidth="1" />
                   <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="var(--rail-ink)">
                     {item.label}: {formatValue(value)}
                   </text>
@@ -190,10 +193,9 @@ export function LineChart({
       <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2">
         {series.map((item) => (
           <span key={item.label} className="inline-flex items-center gap-2 text-xs text-[var(--muted-strong)]">
-            <span
-              className={`h-0.5 w-6 rounded-full ${item.dashed ? "border-t-2 border-dashed bg-transparent" : ""}`}
-              style={item.dashed ? { borderColor: item.color } : { backgroundColor: item.color, height: 3 }}
-            />
+            <svg aria-hidden="true" width="30" height="4" className="shrink-0">
+              <line x1="0" x2="30" y1="2" y2="2" {...stroke(item)} />
+            </svg>
             {item.label}
           </span>
         ))}

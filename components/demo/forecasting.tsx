@@ -28,18 +28,18 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
         <SourceStrip context={c} />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {hasBalance
-                ? <Stat tone="brand" label={`Cash at the end of ${periodLabel(end.period)}`} value={money(currency, end.balance!)} detail={end.low ? `Likely between ${money(currency, end.low)} and ${money(currency, end.high!)}` : `From ${money(currency, plan.history.at(-1)!.balance!)} at the end of ${periodLabel(plan.history.at(-1)!.period)}`} />
-                : <Stat tone="brand" label={`Change in cash to ${periodLabel(end.period)}`} value={signed(currency, end.cumulativeNet)} detail="Add a bank history with running balances to see the cash balance" />}
-            <Stat tone="good" label={`Expected net, ${periodLabel(next.period)}`} value={signed(currency, next.net)} detail={next.range ? `Typically within ± ${money(currency, next.range)}` : `Receipts ${money(currency, next.receipts)} · payments ${outflow(currency, next.payments)}`} />
-            <Stat tone="plain" label="Regular and scheduled payments" value={outflow(currency, plan.commitments.total)} detail={`Next three months, ${periodLabel(`${plan.commitments.months[0]}/${plan.commitments.months.at(-1)}`)}`} />
-            <Stat tone="plain" label="Tested accuracy" value={a?.receiptsWape ? `±${Number(a.receiptsWape).toFixed(1)}%` : 'Not yet tested'} detail={a ? `Receipts, over ${a.tests} months already known; a plain average missed by ${a.baseline.receiptsWape ? Number(a.baseline.receiptsWape).toFixed(1) : '—'}%` : 'Needs more months of history'} />
+                ? <Stat label={`Cash at the end of ${periodLabel(end.period)}`} value={money(currency, end.balance!)} detail={end.low ? `Likely between ${money(currency, end.low)} and ${money(currency, end.high!)}` : `From ${money(currency, plan.history.at(-1)!.balance!)} at the end of ${periodLabel(plan.history.at(-1)!.period)}`} />
+                : <Stat label={`Change in cash to ${periodLabel(end.period)}`} value={signed(currency, end.cumulativeNet)} detail="Add a bank history with running balances to see the cash balance" />}
+            <Stat label={`Expected net, ${periodLabel(next.period)}`} value={signed(currency, next.net)} detail={next.range ? `Typically within ± ${money(currency, next.range)}` : `Receipts ${money(currency, next.receipts)} · payments ${outflow(currency, next.payments)}`} />
+            <Stat label="Regular and scheduled payments" value={outflow(currency, plan.commitments.total)} detail={`Next three months, ${periodLabel(`${plan.commitments.months[0]}/${plan.commitments.months.at(-1)}`)}`} />
+            <Stat label="Tested accuracy" value={a?.receiptsWape ? `±${Number(a.receiptsWape).toFixed(1)}%` : 'Not yet tested'} detail={a ? `Receipts, over ${a.tests} months already known; a plain average missed by ${a.baseline.receiptsWape ? Number(a.baseline.receiptsWape).toFixed(1) : '—'}%` : 'Needs more months of history'} />
         </div>
 
         <div className="mt-5"><Panel title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`Last 12 months observed · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
-                { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--chart-in)', values: [...observed, ...p.map(() => null)], fill: true },
+                { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
                 { label: 'Planned', color: 'var(--chart-net)', dashed: true, values: lead(projected) },
-                ...(p.some(x => x.range) ? [{ label: 'Likely high', color: 'var(--muted)', dashed: true, values: lead(band(1)) }, { label: 'Likely low', color: 'var(--muted)', dashed: true, values: lead(band(-1)) }] : []),
+                ...(p.some(x => x.range) ? [{ label: 'Likely high', color: 'var(--muted)', dashed: true, fine: true, values: lead(band(1)) }, { label: 'Likely low', color: 'var(--muted)', dashed: true, fine: true, values: lead(band(-1)) }] : []),
             ]} /></div>
         </Panel></div>
 
