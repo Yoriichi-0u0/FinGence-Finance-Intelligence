@@ -158,10 +158,10 @@ describe('who may have a run reviewed, and when', () => {
             expect((await review(scriptedClaude([]))).status).toBe(404);
         }
     });
-    it('turns away someone signed out, another person, and a period that is not the one on screen', async () => {
+    it('turns away someone signed out, a run that is not there, and a period that is not the one on screen', async () => {
         const script = scriptedClaude([]);
         expect((await review(script, march, '')).status).toBe(401);
-        expect((await review(script, march, other)).status).toBe(404);
+        expect((await review(script, { ...march, run: '00000000-0000-4000-8000-000000000001' }, other)).status).toBe(404);
         expect((await review(script, { ...march, processingId: 'a'.repeat(64) })).status).toBe(409);
         expect((await review(script, march, finance, { question: 'Anything else?' })).status).toBe(400);
         expect(script.sent).toEqual([]);

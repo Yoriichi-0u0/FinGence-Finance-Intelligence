@@ -81,7 +81,7 @@ describe('it never says everything is explained when something was not checked',
 
 describe('what hangs from the cloth', () => {
     it('shows the payment, what it needs and where to look', () => {
-        expect(today(year).open).toEqual([{ id: 'bank:BANK-FY-0496', date: '21 October', payee: 'Kilat Demo Trading', amount: '−7,450.00', needs: 'Not in your books. Find out what it was for, record it, then process again.', href: '/anomalies' }]);
+        expect(today(year).open).toEqual([{ id: 'bank:BANK-FY-0496', item: 'bank:BANK-FY-0496', date: '21 October', payee: 'Kilat Demo Trading', amount: '−7,450.00', needs: 'Not in your books. Find out what it was for, record it, then process again.', href: '/anomalies' }]);
         expect(today(quarter).open).toMatchObject([{ payee: 'Lucky Star Trading', date: '19 March', amount: '−1,299.00' }]);
     });
     it('points at the page that holds the record, for each reason', () => {

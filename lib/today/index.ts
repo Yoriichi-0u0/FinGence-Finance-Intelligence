@@ -16,12 +16,13 @@ import { groupDigits } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/statement';
 import { CASH_ACCOUNT, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
+import { itemOf } from '../workspace/work';
 import { centsOf, dateOf, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
 
 /** Something to know that is not one payment, so it has no place on the cloth. */
 export type Note = { level: 'attention' | 'caution'; count?: string; title: string; detail: string; href: string; verb: string };
-/** One open record: `id` is its stitch, and `needs` says why it is open and what to do about it. */
-export type Open = { id: string; date: string; payee: string; amount: string; needs: string; href: string };
+/** One open record: `id` is its stitch, `item` the name the team takes it by (lib/workspace/work.ts), and `needs` says why it is open and what to do about it. */
+export type Open = { id: string; item: string; date: string; payee: string; amount: string; needs: string; href: string };
 export type Point = { label: string; value: number };
 export type Planned = Point & { low: number | null; high: number | null };
 export type Cash = {
@@ -161,7 +162,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
 
     const records = needsYou(c), hung = records.flatMap(r => { const stitch = stitchOf.get(r.bankRecordId ? `b${r.bankRecordId}` : `l${r.ledgerRecordIds[0]}`); return stitch ? [{ r, stitch }] : []; });
     const open = hung.map(({ r, stitch }): Open => ({
-        id: stitch.id, date: format(dateOf(stitch), { day: 'numeric', month: 'long', ...(oneYear(s.months) ? {} : { year: 'numeric' }) }), payee: stitch.payee, amount: signed(fromCents(centsOf(stitch))),
+        id: stitch.id, item: itemOf(r), date: format(dateOf(stitch), { day: 'numeric', month: 'long', ...(oneYear(s.months) ? {} : { year: 'numeric' }) }), payee: stitch.payee, amount: signed(fromCents(centsOf(stitch))),
         needs: needs(r), href: r.reason === 'FLAGGED' ? '/anomalies' : '/reconciliation',
     }));
 

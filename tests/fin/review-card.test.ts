@@ -18,7 +18,7 @@ describe('the review on Today', () => {
         expect(draw({ status: 'IDLE' }, false)).not.toContain('<button');
     });
     it('says what it is looking at while it works, to a screen reader too', () => {
-        const html = draw({ status: 'RUNNING', tools: ['needs_you', 'exception_detail'] });
+        const html = draw({ status: 'RUNNING', tools: ['needs_you', 'exception_detail'], steps: [] });
         expect(html).toContain('role="status"'); expect(words(html)).toMatch(/Looking at what needs a person and one difference/);
     });
     it('lists what it found in order, with every figure marked, the next step and how it worked', () => {

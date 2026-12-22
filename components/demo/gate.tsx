@@ -6,6 +6,7 @@ import { DemoModule, isReady, type DemoView } from './modules';
 import { primaryButton, Unavailable } from './shared';
 import { Waiting } from '@/components/waiting';
 import { GettingStarted, useGettingStarted } from '@/components/help/getting-started';
+import { TeamLatest } from '@/components/workspace/team-latest';
 
 const TITLES: Record<DemoView, string> = { today: 'Today', transactions: 'Transactions', reconciliation: 'Reconciliation', analytics: 'Analytics', anomalies: 'Anomalies', forecasting: 'Forecasting', reports: 'Reports', 'ai-report': 'AI report', ask: 'Finance Q&A' };
 
@@ -20,7 +21,7 @@ export function DemoGate({ view }: { view: DemoView }) {
     if (isReady(context)) return <DemoModule key={context.processingId} view={view} context={context} />;
     const quarantined = status === 'ready' && context;
     const idle = status !== 'loading' && status !== 'processing';
-    return <>
+    const start = <>
         <header className="mb-6"><p className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-[var(--brand)]">FinGence</p><h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[34px]">{TITLES[view]}</h1></header>
         {view === 'today' && idle && !quarantined ? <GettingStarted /> : null}
         <section className="panel-shadow relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-8">
@@ -36,4 +37,5 @@ export function DemoGate({ view }: { view: DemoView }) {
             </div>
         </section>
     </>;
+    return view === 'today' && idle && !quarantined ? <TeamLatest otherwise={start} /> : start;
 }

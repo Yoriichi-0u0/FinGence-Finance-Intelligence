@@ -8,25 +8,37 @@ import { useWorkspace } from '@/components/workspace/context';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { stepWords } from '@/lib/fin/agent-wire';
 import { NEXT_STEPS } from '@/lib/fin/answer';
-import { onReview, reviewAvailable, reviewOf, startReview, wasStarted, type ReviewState } from '@/lib/fin/review-client';
+import { monthEnd } from '@/lib/fin/month-end-client';
+import { lookForReview, onReview, reviewAvailable, reviewOf, startReview, wasStarted, type ReviewState } from '@/lib/fin/review-client';
+import type { Found as FoundBefore } from '@/lib/fin/run-task';
+import { whoDid } from '@/lib/history/team';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
 
 /**
  * Fin's own review of the run on screen: what Claude decided to look into and the few things it found. A run processed
- * here is reviewed by itself, once; one opened from History waits for a click. Nothing on the page depends on it.
+ * here is reviewed by itself, once; one opened from History shows what the team already has, or waits for a click. Nothing on
+ * the page depends on it.
  */
-export function FinReview({ c }: { c: ProcessingContext }) {
-    const { savedRun, status } = useDemoProcessing(), workspace = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), id = c.processingId;
+export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
+    const { savedRun, status } = useDemoProcessing(), workspace = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), [closing, setClosing] = useState(false), id = c.processingId;
     const state = useSyncExternalStore(onReview, () => reviewOf(id), () => null);
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
-    useEffect(() => { let live = true; if (allowed) void reviewAvailable().then(yes => { if (live) setHere(yes); }); return () => { live = false; }; }, [allowed]);
+    useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed]);
+    useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
     useEffect(() => { if (here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) void startReview(id, null); }, [here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
+    // The month-end check looks into every open item, so one offer is enough while both are still only offers.
+    if (state.status === 'IDLE' && closing && open) return null;
     return <ReviewCard state={state} name={name} onStart={here && allowed ? () => void startReview(id, savedRun) : null} />;
 }
 
+/** Where a finding the team already had comes from. */
+export function KeptWords({ kept }: { kept?: FoundBefore }) {
+    if (!kept) return null;
+    return <>Found on {new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, asked for by {kept.mine ? 'you' : whoDid({ by: kept.by, mine: false })}. FinGence checked every figure in it again just now, without asking Claude. </>;
+}
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 /** The card by itself, drawn from its state alone. */
 export function ReviewCard({ state, name, onStart }: { state: ReviewState; name: string; onStart: (() => void) | null }) {
@@ -41,11 +53,11 @@ export function ReviewCard({ state, name, onStart }: { state: ReviewState; name:
             <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${name} decides what to check, follows up on what stands out and tells you what matters. It uses Claude, changes nothing, and every figure is checked by FinGence.`}</p>
             {onStart ? <button type="button" onClick={onStart} className={state.status === 'ENDED' ? button : primaryButton}>{state.status === 'ENDED' ? 'Try again' : 'Look into this run'}</button> : null}
         </div> : null}
-        {state.status === 'DONE' ? <Found reply={state.reply} name={name} /> : null}
+        {state.status === 'DONE' ? <Found reply={state.reply} kept={state.kept} name={name} /> : null}
     </section>;
 }
 
-function Found({ reply, name }: { reply: Extract<ReviewState, { status: 'DONE' }>['reply']; name: string }) {
+function Found({ reply, kept, name }: { reply: Extract<ReviewState, { status: 'DONE' }>['reply']; kept?: FoundBefore; name: string }) {
     const next = reply.nextStep ? NEXT_STEPS[reply.nextStep] : null, several = reply.findings.length > 1;
     return <>
         <ol className={`mt-1 divide-y divide-[var(--border)] ${several ? '' : 'list-none'}`}>{reply.findings.map((f, i) => <li key={i} className="flex gap-4 py-4 text-[16px] leading-relaxed">
@@ -55,7 +67,7 @@ function Found({ reply, name }: { reply: Extract<ReviewState, { status: 'DONE' }
         {next ? <p className="pb-4"><Link href={next.href} className={button}>{next.label}<ArrowUpRight aria-hidden="true" size={16} /></Link></p> : null}
         <details className="border-t border-[var(--border)] pt-3 text-[14px] leading-relaxed text-[var(--muted)]">
             <summary className="min-h-11 cursor-pointer content-center font-medium">How {name} worked</summary>
-            <p className="max-w-[75ch] pb-1">{name} made {reply.lookups} lookup{reply.lookups === 1 ? '' : 's'} in {Math.round(reply.seconds)} seconds. {stepWords(reply.tools)}. Written by {reply.by}{reply.switched ? ', standing in for Claude Opus 5.5' : ''}. FinGence filled in every figure and checked each sentence{reply.partial ? '; one finding did not pass, so it was left out' : ''}. {name} can only read: it changed nothing.</p>
+            <p className="max-w-[75ch] pb-1"><KeptWords kept={kept} />{name} made {reply.lookups} lookup{reply.lookups === 1 ? '' : 's'} in {Math.round(reply.seconds)} seconds. {stepWords(reply.tools)}. Written by {reply.by}{reply.switched ? ', standing in for Claude Opus 5.5' : ''}. FinGence filled in every figure and checked each sentence{reply.partial ? '; one finding did not pass, so it was left out' : ''}. {name} can only read: it changed nothing.</p>
         </details>
     </>;
 }

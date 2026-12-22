@@ -8,9 +8,9 @@ import { requireRole } from './session';
 import { rpc, type Store } from './store';
 
 /**
- * History: each person's saved runs. Everyone lists and opens their own; Admins and Superadmins may list everyone's in the
- * organization ("all") and open or delete any of them. A document is only ever served after that check, and only to a
- * member of its organization: by a 60-second signed link to the private bucket, or (developing locally) streamed here.
+ * History: the team's saved runs. Every signed-in member lists and opens all of their organization's, so nobody repeats
+ * a teammate's work; only a run's owner, or an Admin and above, deletes it. A document is only ever served after that
+ * check, and only to a member of its organization: by a 60-second signed link to the private bucket, or (developing locally) streamed here.
  */
 export type HistoryDeps = { store: Store | null; transport: typeof fetch; files?: FileStore | null };
 const notFound = () => new Response('Not found', { status: 404 });
@@ -24,24 +24,26 @@ export const MAX_SAVE_BYTES = 4_000_000;
 export async function listHistory(request: Request, deps: HistoryDeps) {
     if (!deps.store) return notFound();
     const scope = new URL(request.url).searchParams.get('scope') === 'all' ? 'all' : 'mine';
-    const who = await requireRole(request.headers, scope === 'all' ? 'ADMIN' : 'FINANCE', deps.store, deps.transport);
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     const result = await rpc('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: scope }, deps.store, deps.transport);
     return result.ok ? json({ scope, role: who.principal.role, ...result.value as object }) : fail(result.error);
 }
 
-const ownRunSchema = z.object({ id: z.string(), at: z.string(), status: z.string(), businessName: z.string().nullable(), period: z.string().nullable(), currency: z.string().nullable(), filesKept: z.boolean() });
-export type OwnSavedRun = z.infer<typeof ownRunSchema>;
-/** The caller's own saved runs, newest first, for the assistant. Never anyone else's, whatever the caller's role. */
-export async function ownSavedRuns(headers: Headers, deps: HistoryDeps): Promise<OwnSavedRun[] | null> {
+const teamRunSchema = z.object({ id: z.string(), processingId: z.string(), at: z.string(), status: z.string(), businessName: z.string().nullable(), period: z.string().nullable(), currency: z.string().nullable(), filesKept: z.boolean() });
+export type TeamSavedRun = z.infer<typeof teamRunSchema>;
+/** The team's saved runs for the assistant, newest first, and the same documents only once however often they were processed. */
+export async function teamSavedRuns(headers: Headers, deps: HistoryDeps): Promise<TeamSavedRun[] | null> {
     const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return null;
-    const result = await rpc<{ runs: unknown }>('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: 'mine' }, deps.store, deps.transport);
-    return result.ok ? z.array(ownRunSchema).safeParse(result.value.runs).data ?? null : null;
+    const result = await rpc<{ runs: unknown }>('fingence_workspace_history', { p_token_hash: who.tokenHash, p_scope: 'all' }, deps.store, deps.transport);
+    const runs = result.ok ? z.array(teamRunSchema).safeParse(result.value.runs).data : undefined, seen = new Set<string>();
+    // Of two runs of the same documents, one that still has them is the useful one.
+    return runs?.sort((a, b) => Number(b.filesKept) - Number(a.filesKept) || b.at.localeCompare(a.at)).filter(r => !seen.has(r.processingId) && !!seen.add(r.processingId)).sort((a, b) => b.at.localeCompare(a.at)) ?? null;
 }
 
 type Saved = { organizationId: string; documents: { sha256: string; contentType: string; name: string; stored: boolean; objectKey: string | null }[]; filesKept: boolean };
-/** One saved run the caller may open: their own, or any in their organization for an Admin and above. The database decides. */
+/** One saved run the caller may open: any in their organization. The database decides. */
 export async function loadSavedRun(headers: Headers, id: string, deps: HistoryDeps) {
     const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return { ok: false as const, ...who.refusal };

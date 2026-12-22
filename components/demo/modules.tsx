@@ -32,6 +32,8 @@ import { CONFIDENCE_DEFINITION } from './confidence';
 import { HeadlineBand, NeedsYou, RoutineLine } from './signal';
 import { processingConfidence } from '@/lib/confidence';
 import { needsYou, openTotal } from '@/lib/demo/attention';
+import { itemOf } from '@/lib/workspace/work';
+import { Handling } from '@/components/workspace/handling';
 import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport, heldBackNote } from '@/lib/reporting/management-report';
 import { renderManagementReportPdf } from '@/lib/reporting/management-report-pdf';
@@ -117,7 +119,7 @@ function Reconciliation({ c }: { c: Ready }) {
                 { label: 'Bank − ledger difference', value: money(s.currency, r.cashMovement.signedDifference), detail: periods.every(p => p.statement.explained) ? 'Explained by the reconciling items below' : 'Cause is not inferred' },
             ]}
             reconciled={{ label: 'Reconciled automatically', percent: r.results.length ? Math.round(((r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT) / r.results.length) * 100) : 0, detail: `${r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT} of ${r.results.length} records matched` }} /></div>
-        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel outcome={c.outputs.resolution} /></div> : null}
+        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel outcome={c.outputs.resolution} processingId={c.processingId} /></div> : null}
         {c.outputs.notReconciled.length ? <p id="not-reconciled" className="mb-5 scroll-mt-20 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Not reconciled, because only one document covers {c.outputs.notReconciled.length === 1 ? 'this month' : 'these months'}: {c.outputs.notReconciled.map(n => `${periodLabel(n.period)} (${n.side === 'BANK' ? 'bank statement only' : 'books only'}, ${n.records} records)`).join('; ')}. These records are shown, never matched against nothing.</p> : null}
         {multi ? <div role="tablist" aria-label="Statement month" className="mb-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-xs font-semibold text-[var(--muted)]">Statement for</span>{periods.map((p, i) => <button key={p.period} type="button" role="tab" aria-selected={month === i} className={chip(month === i)} onClick={() => setMonth(i)}>{periodLabel(p.period)}</button>)}</div> : null}
         {statement ? <div className="mb-5"><ReconciliationStatementPanel statement={statement} /></div> : null}
@@ -189,6 +191,7 @@ function Anomalies({ c }: { c: Ready }) {
                             <p className="ml-auto text-[24px] font-extrabold tracking-[-0.03em] tabular-nums sm:text-[28px]">{money(x.row.currency, x.row.signedAmount)}</p>
                         </div>
                         <p className="mt-2 text-[15px] leading-relaxed text-[var(--muted-strong)]">{x.summary}</p>
+                        <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} className="mt-2" />
                         {findings(x)}
                     </li>)}</ol>
                 </section> : <RoutineLine label="Nothing flagged" items={[ar ? ar.summary : 'No rule produced a candidate for these records.']} />}

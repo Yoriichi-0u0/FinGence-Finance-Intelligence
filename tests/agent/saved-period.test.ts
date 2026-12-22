@@ -172,12 +172,15 @@ describe('the tools that read a person\'s other saved periods', () => {
     const envFor = async (id = open, cookie = admin, d = deps()) => { const p = await savedPeriod(as(cookie), id, deps()); if (!p.ok) throw Error(p.code); return agentEnv(p, as(cookie), d); };
     const run = async (env: Awaited<ReturnType<typeof envFor>>, name: string, args: object = {}) => { const r = await runAgentTool(env, { name, arguments: args }, []); return r.ok ? modelView(r.facts) : r.error; };
 
-    it('list only the caller\'s own runs, without the open one, even for an Admin who may open anybody\'s', async () => {
+    it('list the whole team\'s periods, each set of documents once and without the open one, for a Finance user as for an Admin', async () => {
         const runs = await run(await envFor(), 'saved_runs') as { fields: Record<string, string> }[];
-        expect(runs.map(r => r.fields.id)).toEqual([quarter]);
-        expect(runs[0].fields).toMatchObject({ currency: 'SGD', canBeOpened: 'yes' });
-        expect((await savedPeriod(as(admin), theirs, deps())).ok).toBe(true);
+        expect(runs.find(r => r.fields.id === quarter)!.fields).toMatchObject({ currency: 'SGD', canBeOpened: 'yes' });
+        // A teammate's run of the documents on screen is the same period again, so it is not offered as another one.
+        expect(runs.map(r => r.fields.id)).not.toContain(open); expect(runs.map(r => r.fields.id)).not.toContain(theirs);
         expect(await run(await envFor(), 'saved_run_summary', { id: theirs })).toBe(`No saved period ${theirs}. Use saved_runs for the list.`);
+        const teammate = await run(await envFor(theirs, finance2), 'saved_runs') as { fields: Record<string, string> }[];
+        expect(teammate.map(r => r.fields.id)).toEqual(runs.map(r => r.fields.id));
+        expect(Array.isArray(await run(await envFor(theirs, finance2), 'saved_run_summary', { id: quarter }))).toBe(true);
     });
     it('give another period\'s own figures, each labelled with that period', async () => {
         const facts = await run(await envFor(), 'saved_run_summary', { id: quarter }) as { label: string; fields: Record<string, string> }[];
@@ -198,9 +201,8 @@ describe('the tools that read a person\'s other saved periods', () => {
         expect(Array.isArray(await run(env, 'saved_run_summary', { id: quarter }))).toBe(true);
     });
     it('say so when there are none, or when the store cannot be reached, and never throw', async () => {
-        const alone = await savedPeriod(as(finance2), theirs, deps());
-        if (!alone.ok) throw Error(alone.code);
-        expect(JSON.stringify(await run(agentEnv(alone, as(finance2), deps()), 'saved_runs'))).toContain('There are no other saved periods.');
+        const alone = { ...await envFor(), otherRuns: async () => [] };
+        expect(JSON.stringify(await run(alone, 'saved_runs'))).toContain('There are no other saved periods.');
         const down = { ...deps(), transport: (async () => { throw new TypeError('network'); }) as typeof fetch };
         for (const [name, args] of [['saved_runs', {}], ['saved_run_summary', { id: quarter }]] as const) expect(await run(await envFor(open, admin, down), name, args), name).toBe('The saved runs cannot be read right now.');
     });
@@ -209,10 +211,14 @@ describe('the tools that read a person\'s other saved periods', () => {
 describe('who may have a period rebuilt', () => {
     let id: string;
     beforeAll(async () => { id = await saveInBrowser(SAMPLES.month()); });
-    it('its owner and an Admin; never another Finance user, a signed-out visitor or a made-up ID', async () => {
+    it('anyone in the team; never a signed-out visitor, someone turned off or a made-up ID', async () => {
         expect(await refusal(id, finance)).toBe('OK');
         expect(await refusal(id, admin)).toBe('OK');
-        expect(await refusal(id, finance2)).toBe('404 NOT_FOUND');
+        expect(await refusal(id, finance2)).toBe('OK');
+        expect(await refusal('00000000-0000-4000-8000-000000000001', finance2)).toBe('404 NOT_FOUND');
+        await db.query("update fingence_workspace.members set active = false where email = 'finance2@example.invalid'");
+        expect(await refusal(id, finance2)).toMatch(/^401 /);
+        await db.query("update fingence_workspace.members set active = true where email = 'finance2@example.invalid'");
         expect(await refusal(id, 'fingence_session=made-up')).toMatch(/^401 /);
         expect((await savedPeriod(as(), id, deps())).ok).toBe(false);
         expect(await refusal('not-an-id')).toBe('404 NOT_FOUND');

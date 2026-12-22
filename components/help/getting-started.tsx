@@ -43,17 +43,16 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide }: { 
     const steps = [
         { title: 'Process a sample', detail: 'Fictional documents, ready to try.', href: '/data#choose', done: sampleDone },
         { title: 'Try your own documents', detail: 'Fictional or anonymised ones only.', href: '/data#choose', done: ownDone },
-        ...(signedIn ? [{ title: 'Find it again in History', detail: 'Every run is saved there for you.', href: '/history', done: false }] : []),
+        ...(signedIn ? [{ title: 'Find it again in History', detail: 'Every run is saved there, for the whole team.', href: '/history', done: false }] : []),
     ];
-    return <section aria-labelledby="getting-started" className="mb-6 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-            <div><h2 id="getting-started" className="text-base font-semibold">Getting started</h2><p className="mt-0.5 text-sm text-[var(--muted-strong)]">New here? <Link href="/help" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">Read the guide</Link>, or begin with these.</p></div>
-            <button type="button" onClick={onHide} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium hover:bg-[var(--surface)]"><X aria-hidden="true" size={16} />Hide<span className="sr-only"> getting started</span></button>
-        </div>
-        <ol className={`mt-4 grid gap-2.5 ${steps.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{steps.map((s, i) => <li key={s.title}>
-            <Link href={s.href} className="flex h-full min-h-11 items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm hover:border-[var(--brand-line)]">
-                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
-                <span className="min-w-0"><span className="block font-semibold">{s.title}{s.done ? <span className="sr-only"> (done)</span> : null}</span><span className="block text-[13px] text-[var(--muted-strong)]">{s.detail}</span></span>
+    return <section aria-labelledby="getting-started" className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl bg-[var(--brand-soft)] px-4 py-2 text-[15px]">
+        <h2 id="getting-started" className="font-semibold">Getting started</h2>
+        <ol className="flex flex-wrap gap-x-5">{steps.map((s, i) => <li key={s.title}>
+            <Link href={s.href} title={s.detail} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
+                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
+                {s.title}{s.done ? <span className="sr-only"> (done)</span> : null}<span className="sr-only">. {s.detail}</span>
             </Link></li>)}</ol>
+        <Link href="/help" className="inline-flex min-h-11 items-center font-medium text-[var(--brand-ink)] underline underline-offset-4">Read the guide</Link>
+        <button type="button" onClick={onHide} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[14px] font-medium hover:bg-[var(--surface)]"><X aria-hidden="true" size={16} />Hide<span className="sr-only"> getting started</span></button>
     </section>;
 }

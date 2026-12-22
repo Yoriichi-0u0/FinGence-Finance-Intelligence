@@ -24,7 +24,7 @@ type Block = Anthropic.Beta.BetaContentBlock;
 // ---------------------------------------------------------------- which parts use Claude, and what comes after it
 
 /** The parts that can use Claude, each turned on by naming it in FINGENCE_CLAUDE_TASKS. Empty means none. */
-export const CLAUDE_TASKS = ['assistant', 'report', 'review', 'papers', 'proactive'] as const;
+export const CLAUDE_TASKS = ['assistant', 'report', 'review', 'month-end', 'papers', 'proactive'] as const;
 export type ClaudeTaskName = typeof CLAUDE_TASKS[number];
 export const claudeDoes = (task: ClaudeTaskName) => (process.env.FINGENCE_CLAUDE_TASKS ?? '').split(',').some(t => t.trim().toLowerCase() === task);
 

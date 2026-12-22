@@ -1,5 +1,34 @@
 # FinGence — current technical entrypoint
 
+## The month-end check, and what Fin remembers — 20 December 2026
+
+Claude goes through every open item of a run, and what it finds is kept for the team. **Off unless `FINGENCE_CLAUDE_TASKS` names `month-end`, which no deployment does yet.** Tried with the real Claude on 20 December 2026 on planted months. Keeping Fin's own review works as soon as `workspace-v14-team-memory.sql` is applied.
+
+- **Task:** `checkMonthEnd` in `lib/server/agent/month-end.ts`, at `/api/ai/agent/month-end`, by a click only. One part for each item of `needsYou`, at most 12; the rest are counted as left. With nothing open, Claude is not asked.
+- **Claude writes, code concludes.** A part must cite its own record and at least one other lookup. How the item ends (`endOf`) comes from the records: a pair that passed `check_match`, entries under the same reference that disagree, a record of the same amount on the other side that no rule tied to anything, or the one paper to find (`askFor`). When the rules prepared an entry for that bank record, the line warns not to enter both. Claude's words never decide it, and may not contradict it: a part that calls an open item settled (`overclaim`), or says that the books hold nothing where they hold entries under the same reference (`underSameReference`), is refused.
+- **Kept findings** (`lib/server/agent/kept.ts`, table `fin_findings`): the reply, its lookups and a fingerprint of the facts each gave. `GET ?run=` rebuilds the period, runs the lookups again and shows the finding only when every fact is the same. Lookups into the team's other runs count only when the text cites them, so a finding that cites other runs is no longer shown once the team's list of runs changes. An incomplete result never replaces a fuller one that still holds. The reply waits at most ten seconds for this step, and `FIN_FINDING_NOT_KEPT` in the server log says when nothing was kept, and why. No model is asked.
+- **Browser:** `lib/fin/run-task.ts` runs both tasks outside the pages. It first asks what the team already has, so the same documents are not paid for twice.
+- **Tests:** `tests/agent/month-end.test.ts` plants five problems in the March sample, in memory, and holds the sentences the live runs got wrong, or rightly wrote and had refused.
+
+## Who is handling what — 20 December 2026
+
+One person at a time takes an open item, finishes it with a short note, and the whole team sees it.
+
+- **`workspace-v14-team-memory.sql`** adds `item_work` and `fin_findings`, their functions, and both tables to the backup. Apply it after v13 and before the code. **v13 and v14 were applied to FinGence-Production on 22 December 2026,** after v15; the order of the three makes no difference. A backup from before v14 still restores (`scripts/backup-verify.mjs`).
+- **The database decides** (`fingence_workspace_change_work`): a lock on the item first, then who may do what. An Admin can take over, free or reopen a teammate's item; a reopened one goes back to the person who finished it. One run holds at most 500. One whose holder has lost access is free for anyone. `choices` in `lib/workspace/work.ts` only says which buttons to show.
+- **An item's name** is its bank record or first entry (`itemOf`), under the run's `processingId`, so every copy of a run shares it. It goes with the last saved run of those documents.
+- **It changes no figure.** A payment marked as done is still open in the books, and Today's headline still says so. Never count `item_work` into `needsYou`.
+- **Screens:** `Handling` (`components/workspace/handling.tsx`) stands under each tag on Today and beside each open item on Anomalies and Reconciliation. One list for the tab, read again on focus and every 30 seconds. The audit trail never holds the note. A note stays with the person who wrote it: whoever takes the item next starts without it.
+
+## Saved runs belong to the team — 20 December 2026
+
+The owner's decision: the finance team works together, so everyone sees what was already done. This replaces "saved runs per person" (12 November) for reading.
+
+- **`workspace-v13-team.sql`** (functions only): every active member lists (`scope` `all`) and opens any run of their own organization, and each listed document carries its fingerprint. Deleting is unchanged: a run's owner, or an Admin. Apply it before the code.
+- **What opens with it:** a teammate's documents (`savedDocument`), and Claude's work over a teammate's run (`savedPeriod`). Fin's `saved_runs` tool lists the team's periods, each set of documents once (`teamSavedRuns`). Matching suggestions are still only for the person whose run made them.
+- **The work, not the runs:** `lib/history/team.ts` groups runs by business and currency, joins repeated runs of the same documents (`processingId`), and names the months missing between two that were processed. A run that was set aside never counts as done.
+- **Screens:** History is the team's work. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
+
 ## A forgotten password — 20 December 2026
 
 - **`workspace-v15-password-reset.sql`** needs v12 and nothing from v13 or v14. Apply it before the code: joining, the team page and the reset page call its functions.
@@ -10,7 +39,7 @@
 - **Joining asks for the email too.** A password manager saves the field before the password as the username, which was the code. The server refuses an email the invitation was not sent to, with the same answer as for an unknown code. Do not look up the email from the code: that would tell anyone holding it whose it is.
 - **Pages open without a session:** `AUTH_PAGES` (`lib/workspace/auth-pages.ts`) is the one list for `proxy.ts`, the app shell and the session check.
 - **A Superadmin has nobody above them,** so only the owner of the database makes their code: `node scripts/workspace-owner-code.mjs --reset <email>` writes it to a private file and prints one line for the Supabase SQL editor, `fingence_workspace.recover_superadmin`. Keep that function out of the `public` schema and away from `service_role`: the app must never be able to call it. Such a row has no `issued_by` and no `issuer_version`.
-- **After v15 is on Production,** check that `has_function_privilege('service_role', 'fingence_workspace.recover_superadmin(text, text)', 'execute')` is false there.
+- **Applied to FinGence-Production on 22 December 2026,** before the deploy and before v13 and v14. `has_function_privilege('service_role', 'fingence_workspace.recover_superadmin(text, text)', 'execute')` was false there; check it again whenever v15 is applied.
 - **Tests:** `tests/workspace/password-reset.test.ts`.
 
 ## Approving a match whose reference differs — 19 December 2026

@@ -13,7 +13,7 @@ export const MEANINGS: { term: string; meaning: string; todo: string; href: stri
         todo: 'Check it, then enter it in your accounting system yourself.' },
 ];
 
-const ORGANIZATION = 'You, and Admins and Superadmins of your organization.';
+const ORGANIZATION = 'Everyone signed in to your organization. Only you, or an Admin, can delete it.';
 /** What is kept for a person who signs in: what, where, for how long, and who can see it in FinGence. */
 export const STORED: { what: string; where: string; kept: string; who: string }[] = [
     { what: 'The documents you process', where: 'Private file storage (Supabase, Singapore), one copy of each', who: ORGANIZATION,
@@ -26,7 +26,9 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
         kept: 'They stay after you delete the run. There is no automatic deletion yet.' },
     { what: 'A copy of your documents and results, and your chat with the assistant', where: 'This browser tab only', who: 'Anyone using this tab.',
         kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
-    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password, and a reset code made for you, are stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Admins and Superadmins see who has access and who is signed in. Superadmins also see the history of changes.',
+    { what: 'Who is looking into an open item, or finished it, with the note they wrote, and what the assistant found in a run', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
+        kept: 'Until the last saved run of the same documents is deleted.' },
+    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password, and a reset code made for you, are stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Your teammates see your email beside the runs you processed and the items you took. Admins and Superadmins also see who has access and who is signed in. Superadmins also see the history of changes.',
         kept: 'There is no automatic deletion yet.' },
     { what: 'Your assistant settings', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.', kept: 'Until you change them. There is no automatic deletion yet.' },
     { what: 'Answers given on the Testing checklist in November 2026', where: 'FinGence database (Supabase, Singapore)', who: 'Only the FinGence team. The checklist itself is gone.', kept: 'Until the FinGence team deletes them. There is no automatic deletion yet.' },
@@ -39,8 +41,9 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
 /** What leaves FinGence for an AI provider, by feature. A feature that is off sends nothing. */
 export const AI_SHARING: { feature: string; sent: string; to: string }[] = [
     { feature: 'Reading an unfamiliar layout', to: 'Groq', sent: 'The file name, up to 25 lines of the document, and each heading with up to five examples from each column. A second try also says which check failed. A short document can be sent whole. A document in a layout FinGence knows sends nothing.' },
-    { feature: 'Questions to your assistant', to: 'Groq, or Anthropic where Claude is on', sent: 'Your question and recent messages, the business, the names and months of the period, and the checked figures or records needed to answer. Claude can also look at your other saved periods.' },
+    { feature: 'Questions to your assistant', to: 'Groq, or Anthropic where Claude is on', sent: 'Your question and recent messages, the business, the names and months of the period, and the checked figures or records needed to answer. Claude can also look at the other periods your team has saved.' },
     { feature: 'Your assistant\'s own review of a run, where it is on', to: 'Anthropic', sent: 'The same as for a question, without you asking one. It starts by itself after a run you process: the business, the names and months of the period, and the checked figures and records it looks up.' },
+    { feature: 'The month-end check, where it is on', to: 'Anthropic', sent: 'The same as for a question, about every open item of the run. It starts only when someone presses the button.' },
     { feature: 'The AI report', to: 'Groq, or Anthropic where Claude writes it', sent: 'The business, the period, and the checked figures and names each section is about. Claude looks up for itself which checked figures and records it needs.' },
     { feature: 'Matching suggestions, where they are on', to: 'Groq', sent: 'The date, amount and reference of the bank and ledger records that may belong together.' },
 ];

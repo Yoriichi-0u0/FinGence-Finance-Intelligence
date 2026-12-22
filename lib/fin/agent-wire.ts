@@ -43,6 +43,19 @@ export type ReviewEvent = { type: 'step'; tools: string[] } | { type: 'done'; re
 /** Labels and sources name records by ID, which only the technical pages show, so a finding leaves the server without them. */
 export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: part.sentences.map(s => s.map(x => 'text' in x ? x : { ...x, label: '', sources: [], sourceCount: 0 })) });
 
+// ---- The month-end check: every open item, one by one ----
+export const MONTH_END_VERSION = 'fingence-month-end-v1';
+export const monthEndRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(MONTH_END_VERSION) });
+export type MonthEndRequestBody = z.infer<typeof monthEndRequestSchema>;
+/** `item` is the name the team takes it by (lib/workspace/work.ts). `end` is code's, never Claude's. */
+export type MonthEndItem = { item: string; title: string; sentences: ShownSegment[][]; end: { kind: 'COMPARE' | 'ASK'; text: string } };
+export type MonthEndReply =
+    | { status: 'NOTHING_OPEN' }
+    | { status: 'CHECKED'; items: MonthEndItem[]; left: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
+    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+/** A finding the team already has, checked again before it was sent. */
+export type KeptFinding<R> = { reply: R; at: string; by: string | null; mine: boolean };
+
 // ---- The commentary of the AI report, written in one task ----
 export const REPORT_VERSION = 'fingence-agent-report-v1';
 export const reportRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(REPORT_VERSION) });
@@ -69,7 +82,7 @@ const LOOKUPS: Record<string, string> = {
     cash_summary: 'the cash totals', transactions: 'the transactions', counterparties: 'who was paid and who paid', monthly_history: 'the months', reconciliation: 'the bank against the books',
     anomalies: 'the unusual records', needs_you: 'what needs a person', exceptions: 'the open differences', exception_detail: 'one difference', candidate_matches: 'possible matches', anomaly_detail: 'one unusual record',
     categories: 'the categories', cash_flow_statement: 'the cash flow statement', biggest_changes: 'what changed most', cash_plan: 'the cash plan', confidence: 'the confidence', cash_ratios: 'the cash ratios',
-    record_source: 'where a record came from', compute: 'a calculation', check_match: 'a possible match', saved_runs: 'your other saved periods', saved_run_summary: 'another saved period', standing_instructions: 'your instructions', source_summary: 'the checked summary', search_notes: 'your notes',
+    record_source: 'where a record came from', compute: 'a calculation', check_match: 'a possible match', saved_runs: 'the team\'s other periods', saved_run_summary: 'another saved period', standing_instructions: 'your instructions', source_summary: 'the checked summary', search_notes: 'your notes',
 };
 export function stepWords(tools: string[]): string {
     const words = [...new Set(tools.map(t => LOOKUPS[t] ?? 'the records'))];

@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
+import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
 import { CashLine } from '@/components/woven/cash-line';
 import { Cloth } from '@/components/woven/cloth';
@@ -25,6 +26,7 @@ import type { StitchKind } from '@/lib/woven/stitches';
 import { CONFIDENCE_DEFINITION, ConfidenceCard } from './confidence';
 import { button, primaryButton, SourceStrip, Unavailable } from './shared';
 import { NeedsYou } from './signal';
+import { Handling } from '@/components/workspace/handling';
 
 /** Runs whose cloth has been woven on screen: it plays once for each, not every time you come back to this page. */
 const woven = new WeakSet<ProcessingContext>();
@@ -57,8 +59,9 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             </div>
         </header>
         {t.notes.length ? <div className="mt-8"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
-        <FinReview c={c} />
-        <Cloth className="mt-9" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <Tag open={tags.get(id)!} />, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
+        <FinReview c={c} open={n} />
+        <MonthEndCheck c={c} open={n} />
+        <Cloth className="mt-9" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border border-t-0 border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
 
         {entries ? <Part id="entries" kind="drafted" title={entries.title} figure={<ul>{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-4 first:pt-0 last:border-0 @[60rem]:first:pt-1">
             <Stitch kind="drafted" size={28} className="text-[var(--brand)]" />

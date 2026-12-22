@@ -10,7 +10,14 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Changed
+- **A calmer Documents page:** it now starts with one question, which files to use. Your own files come first, the samples are small buttons below, and the checking panel appears once there is something to check. After a run, one button leads to what needs you. The safety line and the privacy details say the same as before (#219).
+
 ### Added
+- **Close the month with Claude (off until it is switched on):** one button on Today makes Claude look into every open item, and the page shows each step. Each item ends with one exact thing: what to compare, such as the same payment booked twice, or which paper to find. FinGence works that line out from the records itself. Nothing is settled or changed (#219).
+- **Fin remembers for the team:** what Fin found in a run is kept, so a teammate who opens it reads the same findings at once. FinGence checks every figure in them again first, and does not ask Claude a second time (#219).
+- **See who is handling what:** under each open payment you can press "I'll look into it", and everyone sees your name there. When you know what it was, mark it as done with a short note for the team. Only one person can have an item at a time. An Admin can take one over. It never changes a figure: the payment stays open until your books are right (#219).
+- **The team shares its work:** History now shows everything the team has processed, for each business: which months are done, who did them, and which months in between are missing. Anyone signed in can open a teammate's run and carry on from it, and Fin can look at the team's other periods. Today starts with the team's latest work when nothing is open, and Documents tells you when someone already processed the same files. Only the person who ran it, or an Admin, can delete a run (#219).
 - **A way back in when you forget your password:** ask your Admin for a reset code (an Admin asks a Superadmin, and a Superadmin asks the person who runs the database), choose **Forgot your password?** on the sign-in page, and enter the code with your email and a new password. A code works once, for 24 hours. Your old password works until you use it, and you are then signed out everywhere else. Your role and saved work stay (#221).
 - **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
 
