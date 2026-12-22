@@ -15,6 +15,7 @@ the new version and its date.
 - **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
 
 ### Fixed
+- **Three kinds of crafted CSV no longer hang FinGence:** the CSV reader (papaparse) is updated from 5.7.0 to 5.7.2, because a file made for the purpose could keep it busy for minutes. Ordinary files are read exactly as before (#222).
 - **Joining asks for your email too,** so that a password manager saves your email with the new password, not the invitation code (#221).
 - **Password managers work on the sign-in page again:** the list from Apple Passwords closed itself as soon as it opened, because FinGence's fade for its own account menu also reached it (#220).
 - **A backup is really saved when Operations says so:** in Chrome and Edge, FinGence now asks where to save first, writes the file there and reads it back before it says Saved. Before, the browser could refuse the file without a word while the page said it was in your downloads. Other browsers get a link to save it. Making one is also faster (#218).
