@@ -41,6 +41,8 @@ describe('a year of monthly PDFs in layouts only AI can read', () => {
         expect(later).toHaveLength(22);
         for (const d of later) {
             expect(d.interpretation).toMatchObject({ decision: 'AUTO_ACCEPTED', reusedFrom: `${d.role === 'BANK_STATEMENT' ? 'bank' : 'ledger'}-2025-01.pdf`, receipt: { mode: 'REPLAYED', requestId: null, latencyMs: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0 } });
+            // None of its lines went to the model, so the page does not say so.
+            expect(d.reading!.aiLines).toEqual([]);
             // Every row went through every check again, this file's own arithmetic included.
             expect(d.interpretation!.checks.map(k => k.id)).toEqual(joined.documents.find(x => x.name === d.interpretation!.reusedFrom)!.interpretation!.checks.map(k => k.id));
             expect(d.interpretation!.disclosures[0]).toMatch(/^Its column headings are the same as in (?:bank|ledger)-2025-01\.pdf, so the layout AI read there was used and no new call was made\./);
@@ -65,6 +67,7 @@ describe('a year of monthly PDFs in layouts only AI can read', () => {
         const bundle = JSON.parse(JSON.stringify({ interpretations: interpretationsOf(joined.documents) }));
         const opened = await replayRun(shuffled(files), bundle);
         expect(opened.processingId).toBe(joined.processingId); expect(opened.outputs).toEqual(joined.outputs);
+        expect(opened.documents.map(d => d.reading!.aiLines)).toEqual(joined.documents.map(d => d.reading!.aiLines)); expect(joined.documents.filter(d => d.reading!.aiLines.length)).toHaveLength(2);
         expect(opened.documents.map(d => d.interpretation!.reusedFrom)).toEqual(joined.documents.map(d => d.interpretation!.reusedFrom));
         const stored = runPayload(joined);
         expect(runPayloadSchema.safeParse(stored).success).toBe(true);
@@ -219,7 +222,7 @@ describe('how much one run reads', () => {
     });
     it('never asks more often than that, even when one layout keeps failing', async () => {
         const ai = declines(), c = await run(Array.from({ length: 12 }, (_, i) => table(i, true)), ai);
-        expect(ai.asked).toHaveLength(MAX_NEW_LAYOUTS); expect(c.documents.at(-1)).toMatchObject({ decision: 'QUARANTINED', interpretation: { error: 'READ_LIMIT' } });
+        expect(ai.asked).toHaveLength(MAX_NEW_LAYOUTS); expect(c.documents.at(-1)).toMatchObject({ decision: 'QUARANTINED', interpretation: { error: 'READ_LIMIT' }, reading: { aiLines: [] } });
     });
     it('counts scans and photos, not PDFs that hold their text', async () => {
         const scans = (n: number) => Array.from({ length: n }, (_, i): DocumentInput => ({ name: `${i}.jpg`, bytes: new Uint8Array([0xff, 0xd8, 0xff, i]), provenance: 'USER_SUPPLIED' }));

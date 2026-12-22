@@ -41,7 +41,7 @@ export type ProcessedDocument = {
  * The document as read, line by line, and where each verified record came from. `rows` is the table (one entry per line
  * of the document as a table; for a PDF or scan, per line placed by position). `records` maps each verified record to its
  * line; `columns` is the column each field was read from; `aiLines` are the lines the AI model was shown (empty when no
- * model was used): the model proposes the layout from those, and the code reads every line.
+ * model was used, or the layout of another file was): the model proposes the layout from those, and the code reads every line.
  */
 export type DocumentReading = { rows: string[][]; records: { id: string; line: number }[]; columns: { field: string; column: number; heading: string }[]; aiLines: number[] };
 /** A model's layout proposal and what the deterministic gates concluded about it. */
@@ -220,7 +220,6 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
             try {
                 options.onTable?.(input.bytes.slice());
                 const evidence = buildEvidence(table, sha256, name);
-                aiLines = [...evidence.head, ...evidence.tail].map(l => l.line);
                 const gates = (statedCurrency?: string): GateOptions => ({ extracted, scope, statedCurrency });
                 const verify = (proposal: unknown, stated?: string) => input.source?.kind === 'OCR' ? verifyWithDisputes(table, proposal, input.source.disputes, gates(stated)) : verifyProposal(table, proposal, gates(stated));
                 const settled = (v: ReturnType<typeof verify>) => v.decision === 'AUTO_ACCEPTED' || v.needs === 'CURRENCY';
@@ -235,10 +234,13 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
                 }
                 if (!result) {
                     if (!known && ++calls > MAX_NEW_LAYOUTS) throw new InterpreterUnavailable('READ_LIMIT');
+                    aiLines = [...evidence.head, ...evidence.tail].map(l => l.line);
                     result = await options.interpreter!.propose(evidence);
                 }
                 let { proposal, receipt } = result;
                 const statedCurrency = input.currency ?? result.statedCurrency, reusedFrom = result.reusedFrom;
+                // Opened again, a stored reading may be one that was itself reused: this file was never shown to the model.
+                if (reusedFrom) aiLines = [];
                 verdict ??= verify(proposal, statedCurrency);
                 const failed = verdict.decision === 'AUTO_ACCEPTED' ? undefined : verdict.checks.find(k => !k.passed);
                 if (failed && !reusedFrom && RETRYABLE_CHECKS.has(failed.id)) {
