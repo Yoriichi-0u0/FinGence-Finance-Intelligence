@@ -9,6 +9,7 @@ import { parseProposal, type LayoutProposal } from './contracts';
 import { NUMBER_FORMAT_LIST, MALAY_MONTH_NAMES, MONTH_NAMES, SWAPPED, cents, parseAmount, parseDate, type DateFormat } from './formats';
 import { cashAccountAgreement, headingAgreement, roleAgreement, signedAgreement, tokenAgreement, type Agreement, type Meaning } from './lexicon';
 import type { Table } from './evidence';
+import { accountFacts, accountName, type AccountFacts } from './account-facts';
 import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
 export { COUNTERPARTY_NOT_STATED };
 
@@ -30,6 +31,8 @@ export type VerifiedInterpretation = {
     mappingKey: string | null;
     /** The one thing only a person can add: every check passed up to the scope, and the document prints no currency. */
     needs: 'CURRENCY' | null;
+    /** What the document prints about its account, for joining separate files; it decides nothing here. Null unless accepted. */
+    facts: AccountFacts | null;
 };
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -129,7 +132,7 @@ const PHASE1_SCOPE: NonNullable<GateOptions['scope']> = { months: 'ONE', currenc
 export function verifyProposal(table: Table, raw: unknown, options: GateOptions = {}): VerifiedInterpretation {
     const scopeRule = options.scope ?? PHASE1_SCOPE;
     const checks: GateCheck[] = [], disclosures: string[] = [], mapping: FieldMapping[] = [];
-    const result = (summary: string): VerifiedInterpretation => ({ decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null });
+    const result = (summary: string): VerifiedInterpretation => ({ decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null, facts: null });
     const gate = (id: string, label: string, passed: boolean, detail: string) => { checks.push({ id, label, passed, detail }); return passed; };
 
     const parsed = parseProposal(raw);
@@ -368,6 +371,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     if (!gate('scope', 'Business, currency and period come from the document', !scopeProblems.length, scopeProblems.length ? scopeProblems.join('; ') : `${businessId} · ${period} · ${currency}${periodLiteral ? ` · stated "${periodLiteral}"` : ''}`)) return { ...result(scopeProblems.length === 1 && currency === null ? 'The document does not say which currency it is in.' : 'Business, currency or period could not be established from the document.'), needs: scopeProblems.length === 1 && currency === null ? 'CURRENCY' : null };
     // 11. Ledger account identity: one account, and the document names it as cash or bank. An account column the
     // model left unmapped still counts, and without one an "Account" line or the headings must name a cash account.
+    let cashAccount: string | null = null;
     if (ledger) {
         const unmapped = header.findIndex((h, i) => !indices.includes(i) && ACCOUNT_HEADING.test(h));
         const column = c.account ?? (unmapped >= 0 ? unmapped : null);
@@ -378,6 +382,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         if (!gate('account', 'Ledger covers one cash or bank account', verdict === 'AGREES',
             verdict === 'MIXED' ? `${named.length} accounts${column !== null && c.account === null ? ` in unmapped column "${header[column]}"` : ''}: ${named.slice(0, 3).join(', ')}`
                 : verdict === 'CONTRADICTS' ? `"${named[0]}" is not a cash or bank account` : verdict === 'AGREES' ? (named[0] ?? 'Headings name a cash movement') : named.length ? `"${named[0]}" is not named as a cash or bank account` : 'The document does not name the account')) return result('The ledger is not evidenced as a single cash-account ledger.');
+        if (named.length) cashAccount = accountName(named[0]);
         disclosures.push(`Cash account ${named.length ? `"${named[0]}"` : 'named by the headings'} recorded as 1000-BANK.`);
     }
 
@@ -394,6 +399,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     return {
         decision: 'AUTO_ACCEPTED', role: p.role as 'BANK_STATEMENT' | 'GENERAL_LEDGER', checks, mapping, disclosures, mappingKey, needs: null,
         summary: `${ledger ? 'Cash-account ledger' : 'Bank statement'}: ${body.length} transactions, ${businessId} · ${period} · ${currency}, net ${cents(net)}; ${checks.length} independent checks passed.`,
+        facts: accountFacts({ above: table.rows.slice(0, p.headerLine), header, body: body.map(r => r.row), outside: [...table.rows.slice(0, p.headerLine), ...excluded.map(r => r.row)], signed, running: balanceStatus === 'PASSED' ? balances as bigint[] : null, format: numberFormat, cashAccount }),
         canonical: { bytes, rows: body.length, lineage: body.map(r => r.line), net: cents(net), period, businessId: businessId! },
     };
 }

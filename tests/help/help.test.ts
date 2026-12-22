@@ -55,7 +55,7 @@ describe('the help page (#107)', () => {
         for (const [limit] of KNOWN_LIMITATIONS) expect(said).toContain(limit);
     });
     it('asks for the documents a run can use, monthly files included', () => {
-        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/your bank statement and your cash ledger/); expect(said).toMatch(/Separate monthly files are fine/); expect(said).toMatch(/monthly files can be joined only as CSV or Excel/i);
+        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/your bank statement and your cash ledger/); expect(said).toMatch(/Separate monthly files are fine/); expect(said).toMatch(/CSV, Excel, PDF, scans and photos all work, up to 30 files, of which at most 8 can be scans or photos/); expect(said).toMatch(/each balance carried over to the next file/);
     });
     it('says what to do about a forgotten password: ask someone above for a code (workspace v15)', () => {
         expect(said).not.toMatch(/cannot be reset in FinGence yet/);

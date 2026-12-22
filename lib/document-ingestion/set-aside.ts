@@ -39,6 +39,7 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     if (d.decision === 'AUTO_ACCEPTED') return null;
     const i = d.interpretation;
     if (i?.needs === 'CURRENCY') return CURRENCY;
+    if (i?.error === 'READ_LIMIT') return says('Its layout is new to FinGence, and this run already asked AI about as many files as it can.', 'Process fewer files at once.');
     if (i?.error) return says('Its layout is new to FinGence, and the AI that reads new layouts could not be reached.', BUSY.has(i.error) ? 'Wait a minute, then process it again.' : 'Process it again later, or use a layout FinGence already knows.');
     const check = i?.checks.find(k => !k.passed);
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
