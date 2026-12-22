@@ -25,7 +25,7 @@ describe('the sign-in proxy', () => {
     });
     it('lets signing in and joining through, and anything with a session cookie (each route then checks it in the database)', () => {
         on();
-        for (const path of ['/sign-in', '/join', '/welcome', '/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out'])
+        for (const path of ['/sign-in', '/join', '/reset-password', '/welcome', '/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/reset-password', '/api/workspace/session', '/api/workspace/sign-out'])
             expect(at(path).headers.get('x-middleware-next')).toBe('1');
         expect(at('/data', `fingence_session=${'a'.repeat(43)}`).headers.get('x-middleware-next')).toBe('1');
     });

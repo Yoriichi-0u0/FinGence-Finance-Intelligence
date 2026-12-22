@@ -39,6 +39,7 @@ Order for a new database:
 | 12 | `workspace-v10-assistant-controls.sql` | Assistant tone, quiet mode and motion |
 | 13 | `workspace-v11-hardening.sql` | Tighter invitations, job reading and password hashes |
 | 14 | `workspace-v12-operations.sql` | Backups and the live check |
+| 15 | `workspace-v15-password-reset.sql` | Reset codes for a forgotten password, the owner's code for a Superadmin, and the email check when joining |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 
@@ -93,7 +94,7 @@ The free Supabase plan makes no backups that we can restore.
 3. Move the file to `.local/backups/`, or another private place. It holds saved documents and email addresses. Never commit it, and never put it in a shared folder.
 4. Check that it restores: `node scripts/backup-verify.mjs .local/backups/<file>`. It rebuilds the database on your own computer, puts everything back and compares every document.
 
-It holds the organization, members, saved runs, documents, logs and settings. It leaves out passwords, sessions and invitations, so after a restore each person needs a new invitation. It also leaves out the verified records of past ingestion runs and the results of server jobs: opening a saved run works both out again.
+It holds the organization, members, saved runs, documents, logs and settings. It leaves out passwords, sessions, invitations and reset codes. After a restore everyone is still a member but has no password, so each person needs a reset code, not an invitation. Start with a Superadmin, whose code [the owner makes](../architecture/workspace-roles.md#owner-codes). They make codes for the Admins, and the Admins for everyone else. It also leaves out the verified records of past ingestion runs and the results of server jobs: opening a saved run works both out again.
 
 To restore for real, create a new Supabase project, apply the SQL files in the order above, and put the rows and documents back the way `scripts/backup-verify.mjs` does. Nobody has had to do this yet.
 

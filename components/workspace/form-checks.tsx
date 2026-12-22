@@ -11,7 +11,7 @@ import { plainMessage } from './context';
  * right, the error goes. Sending a form with something wrong lists every problem at the top and puts the cursor in the
  * first field that has one.
  */
-export type FieldName = 'email' | 'password' | 'code' | 'current' | 'new' | 'repeat';
+export type FieldName = 'email' | 'password' | 'code' | 'reset' | 'current' | 'new' | 'repeat';
 type Values = Partial<Record<FieldName, string>>;
 
 /** The HTML standard's valid email address, so this check and the browser's own agree exactly. */
@@ -25,6 +25,7 @@ export function problemWith(name: FieldName, value: string, others: Values = {})
         case 'email': return !value.trim() ? 'Enter your email address' : EMAIL.test(value) ? null : 'Enter an email address like name@example.com';
         case 'password': return value ? null : 'Enter your password';
         case 'code': return value.trim() ? null : 'Enter your invitation code';
+        case 'reset': return value.trim() ? null : 'Enter your reset code';
         case 'current': return value ? null : 'Enter your current password';
         case 'new': return !value ? 'Enter a new password'
             : length(value) < 12 || length(value) > 128 ? plainMessage('PASSWORD_RULE')

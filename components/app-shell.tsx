@@ -11,6 +11,7 @@ import { FinButton, FinPanel, FinProvider, useFinOpen } from "@/components/fin/f
 import { Company, PhoneTabs, PlaceNav, PlaceTabs } from "@/components/places";
 import { AccountMenu } from "@/components/workspace/account-menu";
 import { AuthLayout } from "@/components/workspace/access";
+import { AUTH_PAGES } from "@/lib/workspace/auth-pages";
 import { atLeast, useWorkspace, WorkspaceProvider } from "@/components/workspace/context";
 import { OutsideView, ViewingAs } from "@/components/workspace/view-switch";
 import { attentionCounts } from "@/lib/demo/attention";
@@ -67,7 +68,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
       <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
         <main className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 pt-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 lg:pt-5 xl:px-10">
           <PlaceTabs {...places} />
-          {flags.syntheticDemo && !["/sign-in", "/join", "/team", "/operations", "/log"].includes(pathname) ? <DemoBanner /> : null}
+          {flags.syntheticDemo && ![...AUTH_PAGES, "/team", "/operations", "/log"].includes(pathname) ? <DemoBanner /> : null}
           <ViewingAs />
           {/* Moving between places slides the page forward or back (the links say which); anything else just swaps. */}
           <Turn key={pathname} enter={SLIDE} exit={SLIDE} default="none">
@@ -86,8 +87,8 @@ export function AppShell({ children, aiGateway = false, workspace = false, ...fl
   const pathname = usePathname();
   // The public page is for people with no account: no menu, no assistant and no session check.
   if (pathname === "/welcome") return <>{children}</>;
-  // Signing in and joining stand on their own page, without the navigation a visitor cannot use yet.
-  if (workspace && (pathname === "/sign-in" || pathname === "/join")) return <WorkspaceProvider enabled><AuthLayout>{children}</AuthLayout></WorkspaceProvider>;
+  // Signing in, joining and resetting a password stand on their own page, without the navigation a visitor cannot use yet.
+  if (workspace && AUTH_PAGES.includes(pathname)) return <WorkspaceProvider enabled><AuthLayout>{children}</AuthLayout></WorkspaceProvider>;
   return (
     <WorkspaceProvider enabled={workspace}>
       <DemoProcessingProvider enabled={!!flags.syntheticDemo} aiGateway={aiGateway} serverJobs={!!flags.serverJobs}>

@@ -18,6 +18,7 @@ const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB',
 const ACTION: Record<string, string> = {
     'session.opened': 'signed in', 'session.signed_out': 'signed out', 'session.ended': 'ended sessions of a member', 'processing.paused': 'paused processing',
     'processing.resumed': 'resumed processing', 'ai.enabled': 'turned the AI on', 'ai.disabled': 'turned the AI off', 'backup.started': 'started a backup', 'backup.downloaded': 'made a complete backup', 'invitation.issued': 'issued an invitation', 'invitation.revoked': 'withdrew an invitation', 'member.joined': 'joined', 'member.updated': 'changed a member',
+    'member.password_changed': 'changed their password', 'member.reset_issued': 'made a password reset code', 'member.password_reset': 'set a new password with a reset code',
 };
 
 async function post(path: string, body: unknown) {
