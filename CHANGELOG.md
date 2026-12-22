@@ -14,7 +14,7 @@ the new version and its date.
 - **Separate monthly files become one period:** choose all your monthly bank statements and ledgers at once, in any order, and FinGence joins them. A payment in one month then finds its entry in the next, so fewer items are left open for no reason. FinGence first checks that the files are the same account, with no month missing and no days twice. If they do not fit, it says which file and why, and processes nothing. This works for CSV and Excel files in the standard layout (#227).
 
 ### Changed
-- **A new look with much more contrast and color:** each of the five places now has its own color across the top of the page, and the pattern on Today hangs on a dark ground, so its threads stand out. Yellow now marks what needs a person: tags, counts and open items. Cash in is blue with an arrow down, and cash out is orange with an arrow up. Words, buttons and lines are darker in light mode and brighter in dark mode, on a phone too. No figure, wording of a result or address changed (#228).
+- **A new look with much more contrast and color:** each of the five places now has its own color across the top of the page, and the pattern on Today hangs on a dark ground, so its threads stand out. Yellow now marks what needs a person: tags, counts and open items. Cash in is blue with an arrow down, and cash out is orange with an arrow up. Words, buttons and lines are darker in light mode and brighter in dark mode, on a phone too. No figure, wording of a result or address changed (#229).
 - **One run takes up to 30 files,** as a first step towards putting separate monthly files together. Up to 8 of the files may be PDFs, scans or layouts that AI has to read; with more, FinGence says so before it starts (#225).
 
 ### Fixed
