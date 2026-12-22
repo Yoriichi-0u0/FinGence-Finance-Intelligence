@@ -529,10 +529,10 @@ input[aria-invalid="true"] {
 }
 
 /* A solid green or amber mark carries its own ink: white in light, dark in dark, where both colours are bright. */
-[class*="bg-[var(--good)]"] {
+[class~="bg-[var(--good)]"] {
   color: var(--on-good);
 }
-[class*="bg-[var(--warn)]"] {
+[class~="bg-[var(--warn)]"] {
   color: var(--on-warn);
 }
 

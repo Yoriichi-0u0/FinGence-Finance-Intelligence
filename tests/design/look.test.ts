@@ -214,6 +214,14 @@ it('keeps the lines nothing was read from dimmer than the rest, and still readab
     for (const [name, theme] of Object.entries(THEMES)) for (const ground of ['--surface', '--surface-subtle'])
         expect(contrast(over(value(theme, '--muted'), dim, value(theme, '--surface')), over(value(theme, ground), dim, value(theme, '--surface'))), `${name}, ${ground}`).toBeGreaterThanOrEqual(4.5);
 });
+it('gives the ink of a solid green or amber mark to solid marks only, never to a tint or a hover', () => {
+    const sheet = readFileSync('app/globals.css', 'utf8');
+    for (const name of ['good', 'warn']) {
+        // ~= is one whole class name. *= would also catch bg-[var(--good)]/10, where white words would be lost on a pale ground.
+        expect(sheet).toContain(`[class~="bg-[var(--${name})]"] {\n  color: var(--on-${name});`);
+        expect(sheet).not.toContain(`[class*="bg-[var(--${name})]`);
+    }
+});
 it('keeps every colour of the shared parts in the tokens, where these checks can see it', () => {
     for (const file of ['app-shell', 'places', 'ui', 'demo/shared', 'demo/signal', 'demo/today', 'demo/modules', 'demo/analytics', 'demo/gate', 'woven/cloth', 'woven/cash-line', 'workspace/team-latest', 'workspace/team-runs', 'workspace/view-switch']) {
         const source = readFileSync(`components/${file}.tsx`, 'utf8');
