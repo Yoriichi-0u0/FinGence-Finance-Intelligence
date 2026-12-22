@@ -56,15 +56,15 @@ columns are never read. Money is exact: integer cents from two-decimal strings.
 - Audits (same transaction; failure rolls everything back): `ingestion.persisted` / `ingestion.rejected`,
   `financial_record.read`, `anomaly.reviewed` (new local action), `report.downloaded`.
 
-## Reconciliation integration (Codex, issue #30)
+## Reconciliation integration (issue #30)
 
 The report quotes a `FinancePoCReconciliationV1` snapshot through an optional
-`ReconciliationReader(tx, principal, scope)` passed to `createPocAnomalies`. No producer exists on
-this branch, so `pocRuntime` wires none and every report states **"Reconciliation unavailable"**.
+`ReconciliationReader(tx, principal, scope)` passed to `createPocAnomalies`. `pocRuntime` wires
+`readScopedReconciliation` from `lib/server/poc-reconciliation/service.ts`. Where it finds no single saved
+snapshot for the same scope, the report states **"Reconciliation unavailable"**.
 The consumer accepts the brief's `results` or issue #30's `items` (not both), requires the exact
 organization/business/period/currency, counts equal to row results and `signedDifference = bank − ledger`;
-otherwise it reports unavailable. It never matches, repairs or clears outcomes. Wiring Codex's
-producer is a one-line change in `lib/server/poc-anomalies/runtime.ts`.
+otherwise it reports unavailable. It never matches, repairs or clears outcomes.
 
 ## Evaluation
 
@@ -87,4 +87,4 @@ different script; no superiority claim is made beyond this dataset.
 - Rule statistics use the whole uploaded file for that business (including later months).
 - Review decisions attach to (source, row); a re-uploaded identical file reuses them.
 - PDF uses standard WinAnsi fonts; other characters print as `?`.
-- No reconciliation figures until Codex's producer is integrated.
+- Reconciliation figures appear only where a saved snapshot matches the report's scope.

@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { toCents } from './source';
 
 /**
- * Read-only consumer view of Codex's `FinancePoCReconciliationV1` snapshot (issue #30,
- * PoC implementation brief). Codex owns the producer and the matching rules; this module
+ * Read-only consumer view of the `FinancePoCReconciliationV1` snapshot (issue #30, PoC implementation
+ * brief). `lib/server/poc-reconciliation` owns the producer and the matching rules; this module
  * only validates a supplied snapshot before the report quotes it. Nothing here matches,
  * repairs or re-derives reconciliation outcomes.
  */

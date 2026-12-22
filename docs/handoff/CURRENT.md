@@ -311,7 +311,7 @@ FinGence's own summary is always there too.
 - **The door.** Every AI model call goes through `withAiCall` in `lib/ai-calls/`. It records metadata only: feature, model, key name, tokens, cost, time, outcome and who. The strict contract (`lib/ai-calls/contract.ts`) rejects anything else.
   - Wired in: `structuredCompletion` (layout reading, Finance Q&A, report commentary) and both ingestion experiments.
   - `tests/ai-calls/guard.test.ts` fails the build for a direct provider call.
-  - The teammate guide is `docs/ai-integration/ai-calls.md`, with a paste-in prompt for their AI assistants. `AGENTS.md` points to it.
+  - The teammate guide is `docs/ai-integration/ai-calls.md`, with a paste-in prompt for their AI assistants. `CLAUDE.md` points to it.
 - **Who.** Routes set the caller with `runAsCaller(aiCaller(principal), …)`; server jobs record their member.
 - **Data:** `supabase/sql/workspace-v3-log.sql`.
   - `jobs.member_id`.
@@ -473,7 +473,7 @@ The product is **FinGence** (Finance + Intelligence). The academic title is **Fi
 
 ## Paste into a coding assistant
 
-> Read AGENTS.md and docs/handoff/CURRENT.md before editing, then the code and tests they name.
+> Read CLAUDE.md and docs/handoff/CURRENT.md before editing, then the code and tests they name.
 > AI proposes and code verifies: a figure on screen comes only from checked records, never from model text.
 > Every model call goes through `withAiCall`. Keep money as exact cents. Never change the bytes of a pinned fixture.
 > Write the failing test first. Never log or commit prompts, answers, document contents, amounts or keys.
