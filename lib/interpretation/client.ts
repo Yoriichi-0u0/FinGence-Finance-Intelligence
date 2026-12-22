@@ -57,10 +57,11 @@ export const gatewayInterpreter = createGatewayInterpreter();
  */
 export function replayInterpreter(saved: Record<string, InterpretationResult>, fallback: LayoutInterpreter | null): LayoutInterpreter {
     return {
+        knows: sha256 => Object.hasOwn(saved, sha256) || !!fallback?.knows?.(sha256),
         async propose(evidence) {
             // A second attempt replays the second proposal, so the same sequence of checks is re-run.
             const hit = saved[evidence.retry ? retryKey(evidence.sha256) : evidence.sha256];
-            if (hit) return { proposal: hit.proposal, receipt: { ...hit.receipt, mode: 'REPLAYED' }, ...(hit.statedCurrency ? { statedCurrency: hit.statedCurrency } : {}) };
+            if (hit) return { proposal: hit.proposal, receipt: { ...hit.receipt, mode: 'REPLAYED' }, ...(hit.statedCurrency ? { statedCurrency: hit.statedCurrency } : {}), ...(hit.reusedFrom ? { reusedFrom: hit.reusedFrom } : {}) };
             if (fallback) return fallback.propose(evidence);
             throw new InterpreterUnavailable('NOT_REPLAYABLE');
         },

@@ -1,6 +1,8 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
+// Every sign-in here hashes a password at its full cost, which passes the usual five seconds on a busy machine. More time, same checks.
+vi.setConfig({ testTimeout: 30_000 });
 import { randomBytes, scryptSync } from 'node:crypto';
 import { createJob, getJob } from '../../lib/server/processing/jobs';
 import type { ProcessingStore } from '../../lib/server/processing/store';

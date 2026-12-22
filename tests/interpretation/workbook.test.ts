@@ -99,11 +99,13 @@ describe('an Excel workbook gives exactly the Phase 1 results', () => {
         expect(c.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
         expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', status: 'HELD_ROWS_IN_READ_DOCUMENT' }));
     });
-    it('two bank statements in one workbook are ambiguous, as two files would be', async () => {
+    // Was: any two statements were ambiguous. Sheets of different months are joined now (tests/document-ingestion/join.test.ts); a copy still stops the run.
+    it('the same bank statement on two sheets stops the run, as two files would', async () => {
         const text = readFileSync(join('public/demo', BANK), 'utf8');
         const c = await processDocuments([input('two.xlsx', textWorkbook([['March', text], ['March copy', text]])), sample(LEDGER)]);
         expect(c.status).toBe('QUARANTINED');
-        expect(c.documents.slice(0, 2).map(d => d.reason)).toEqual([expect.stringMatching(/More than one bank statement/), expect.stringMatching(/More than one bank statement/)]);
+        expect(c.outputs.notJoined).toMatchObject({ code: 'SAME_FILE', why: 'two.xlsx › March and two.xlsx › March copy are the same file.' });
+        expect(c.outputs.reconciliation).toBeNull();
     });
     it('an unreadable workbook is quarantined with its reason, and the other documents keep their positions', async () => {
         const c = await processDocuments([input('broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])), sample(BANK), sample(LEDGER)]);

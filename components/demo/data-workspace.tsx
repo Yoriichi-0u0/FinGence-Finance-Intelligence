@@ -5,7 +5,8 @@ import { Check, ChevronRight, FileText, Fingerprint, HardDrive, LoaderCircle, Pl
 import { PageHeader, Panel } from '@/components/ui';
 import { GettingStarted } from '@/components/help/getting-started';
 import { needsYou } from '@/lib/demo/attention';
-import { tooManyFiles } from '@/lib/document-ingestion/limits';
+import { MAX_RUN_DOCUMENTS, onceEach, tooManyFiles } from '@/lib/document-ingestion/limits';
+import { JoinedFilesPanel, NotJoinedPanel } from './joined-files';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
 import { settledDifferences } from '@/lib/reconciliation/identify';
 import { nextNet } from '@/lib/today';
@@ -48,14 +49,14 @@ async function hex(bytes: Uint8Array) {
 export default function DemoDataWorkspace() {
     const { status, context, liveStages, processedAt, persisted, error, process, clear, ai, aiWait, serverJobs, serverState, inputs } = useDemoProcessing();
     const [selected, setSelected] = useState<DocumentInput[]>([]);
-    const [notice, setNotice] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null), [counted, setCounted] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     // Paused by an Admin (signed in) or, without sign-in, by server processing's own pause switch: either stops new processing.
     const workspace = useWorkspace(), technical = useTechnicalDetail(), paused = workspace.session?.processing.paused ? workspace.session.processing : serverState?.paused ? serverState : null;
     const busy = status === 'processing' || loading;
 
     async function loadSample(paths = SAMPLE) {
-        setLoading(true); setNotice(null);
+        setLoading(true); setNotice(null); setCounted(null);
         try {
             const manifests = Object.fromEntries(await Promise.all(['', 'unfamiliar/', 'quarter/', 'full-year/'].map(async dir => [dir, (await (await fetch(`/demo/${dir}manifest.json`, { cache: 'no-store' })).json() as { files: Record<string, { sha256: string }> }).files] as const)));
             const files = await Promise.all(paths.map(async path => {
@@ -73,8 +74,8 @@ export default function DemoDataWorkspace() {
         if (!list?.length) return;
         const refusal = tooManyFiles(list.length, selected.length);
         if (refusal) { setNotice(refusal); return; }
-        setSelected(await Promise.all([...list].map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), provenance: 'USER_SUPPLIED' as const }))));
-        setNotice(null);
+        const once = onceEach(await Promise.all([...list].map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), provenance: 'USER_SUPPLIED' as const }))));
+        setSelected(once.files); setCounted(once.notice); setNotice(null);
     }
     const stages = (Object.keys(STAGE_TITLES) as StageId[]).map(id => ({ id, title: STAGE_TITLES[id], stage: liveStages.find(s => s.id === id) }));
     const ended = status === 'ready' || status === 'failed';
@@ -97,7 +98,7 @@ export default function DemoDataWorkspace() {
     const checks = liveStages.flatMap(x => x.checks), passed = checks.filter(c => c.passed).length;
 
     return <>
-        <PageHeader eyebrow="Documents" title="Process documents" description="Choose a bank statement and a general ledger, process them once, and every page shows the checked results." />
+        <PageHeader eyebrow="Documents" title="Process documents" description="Choose your bank statements and general ledgers, one file each or one for every month. Process them once, and every page shows the checked results." />
         <GettingStarted />
         <Steps current={current} reach={context ? 3 : begun ? 2 : 1} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
         <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="mb-6 text-[14px] leading-relaxed">
@@ -132,7 +133,7 @@ export default function DemoDataWorkspace() {
                 <div className="space-y-4 p-4 sm:p-5">
                     <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-4 text-center text-sm transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
                         <span className="inline-flex items-center gap-2 text-[17px] font-semibold text-[var(--brand-ink)]"><Upload aria-hidden="true" size={19} />Choose files</span>
-                        <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · no labels needed</span>
+                        <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · up to {MAX_RUN_DOCUMENTS} files · no labels needed</span>
                         <input className="sr-only" type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg" multiple disabled={busy} onChange={e => { void choose(e.target.files); e.target.value = ''; }} />
                     </label>
                     <div role="group" aria-label="Samples" className="flex flex-wrap items-center gap-2">
@@ -148,6 +149,7 @@ export default function DemoDataWorkspace() {
                         <p className="mt-1 leading-relaxed">Sample: a fictional bank statement and cash-account ledger for March 2026, plus 12 months of bank history (generated by <code>scripts/generate-demo-documents.mjs</code>). The quarter sample is a second fictional business with three months in Singapore dollars, where timing differences clear from one month to the next (<code>scripts/generate-quarter-documents.mjs</code>). The full-year sample is a third fictional business, a furniture maker, with a whole financial year in ringgit and two years of bank history: seasonal sales, a new trade customer from July, an equipment purchase and a year-end bonus (<code>scripts/generate-full-year-documents.mjs</code>). You may instead choose your own files: CSV, Excel (.xlsx), PDF statements, or scans and photos (PDF, PNG, JPEG); you do not need to label them. Use only fictional or non-confidential test data.{ai?.available ? ` The unfamiliar-layout samples are the same fictional transactions exported with other headings, date and number formats; the Excel, PDF and scanned samples hold the same documents in those formats. They are read by the AI interpreter and checked against the arithmetic in each document. Scans are read by OCR ${serverJobs ? 'on the server and again in this browser' : 'in this browser'}, which can take up to a minute, and an OCR misreading of a reference code shows up as a reconciliation item to review.` : ''}</p>
                     </details>
                     {notice ? <Callout role="alert" tone="bad">{notice}</Callout> : null}
+                    {counted ? <Callout role="status">{counted}</Callout> : null}
                     {selected.length ? <div>
                         <p className="mb-2 text-[14px] font-semibold">{selected.length} {selected.length === 1 ? 'document' : 'documents'} chosen</p>
                         <ul aria-label="Selected documents" className="space-y-1.5">{selected.map(d => <li key={d.name} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-sm"><FileText aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)]" /><span className="min-w-0 flex-1 break-all">{d.name}</span><span className="shrink-0 text-xs text-[var(--muted)]">{kb(d.bytes.byteLength)} · {d.provenance === 'PUBLIC_SYNTHETIC_SAMPLE' ? 'sample' : 'yours'}</span></li>)}</ul>
@@ -208,7 +210,8 @@ export default function DemoDataWorkspace() {
                     {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
                 </nav>
                 {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
-            </Panel> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under Process and check above.</p></Panel>}
+            </Panel> : out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under Process and check above.</p></Panel>}
+            {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
             <SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
             {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">

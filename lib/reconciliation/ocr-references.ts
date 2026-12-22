@@ -24,8 +24,11 @@ import type { CashSourceRow } from '../poc-reconciliation/contracts';
 
 /** The matcher pairs a unique reference automatically within two posting days (`lib/poc-reconciliation/engine.ts`). */
 export const REFERENCE_DAYS = 2;
-/** `paired`: the IDs of the records the matcher pairs with the references as read. */
-export type ReferenceSide = { document: string; rows: CashSourceRow[]; alternatives: ReadonlyMap<string, string[]>; paired: ReadonlySet<string> };
+/**
+ * `paired`: the IDs of the records the matcher pairs with the references as read. `documentOf`: the file each record is in,
+ * where a side was joined from several; otherwise all are in `document`.
+ */
+export type ReferenceSide = { document: string; documentOf?: ReadonlyMap<string, string>; rows: CashSourceRow[]; alternatives: ReadonlyMap<string, string[]>; paired: ReadonlySet<string> };
 export type ReferenceChoice = { side: 'BANK' | 'LEDGER'; document: string; recordId: string; read: string; chosen: string; partner: string };
 
 /** The other OCR readings of each record's reference, by record ID: none for a document not read by OCR. */
@@ -53,7 +56,7 @@ function candidates(own: ReferenceSide, other: ReferenceSide, label: ReferenceCh
         const found = alternatives.filter(a => theirs.has(a));
         if (found.length !== 1 || mine.has(found[0]) || theirs.get(found[0]) !== 1) return [];
         const partner = other.rows.find(r => r.reference === found[0])!;
-        return Math.abs(day(row.date) - day(partner.date)) <= REFERENCE_DAYS ? [{ side: label, document: own.document, row, chosen: found[0], partner }] : [];
+        return Math.abs(day(row.date) - day(partner.date)) <= REFERENCE_DAYS ? [{ side: label, document: own.documentOf?.get(row.recordId) ?? own.document, row, chosen: found[0], partner }] : [];
     });
 }
 

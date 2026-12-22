@@ -1,4 +1,5 @@
 'use client';
+import { sourceWords } from '@/lib/document-ingestion/source-words';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CircleDashed, LoaderCircle, Printer, ShieldAlert, Sparkles } from 'lucide-react';
@@ -300,7 +301,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                 <h2 id="report-part-a" className="report-h2">Part A · Explanatory notes</h2>
                 <Note code="A1" title="Basis of preparation">
                     <ul className="list-disc space-y-1 pl-5 text-[13px] text-[var(--muted-strong)]">
-                        <li>Prepared on a cash basis from the bank statement and general ledger named here: {rep.sources.map(x => x.name).join(', ')}. It is not audited, and it is not a statement of profit or loss or of financial position.</li>
+                        <li>Prepared on a cash basis from the bank {c.outputs.joined.length ? 'statements and general ledgers' : 'statement and general ledger'} named here: {c.outputs.joined.length ? sourceWords(rep.sources).join('; ') : rep.sources.map(x => x.name).join(', ')}. It is not audited, and it is not a statement of profit or loss or of financial position.</li>
                         <li>Every bank record takes the category the books give it, through the reconciliation; records the books do not show are named by stated bank rules. Operating, investing and financing follow a published rule.</li>
                         <li>{CONFIDENCE_DEFINITION}</li>
                         <li>Every figure is computed by FinGence from the verified records. Where a note says it was written by AI, the model chose only the words; FinGence filled in each figure and checked each sentence.</li>
