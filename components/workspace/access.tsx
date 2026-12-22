@@ -81,21 +81,32 @@ export function SignIn() {
             <Field label="Password" inputClassName={field} type="password" autoComplete="current-password" required {...checks.bind('password')} />
             {error ? <p role="alert" className={errorText}>{error}</p> : null}
             <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <LogIn aria-hidden="true" size={16} />}Sign in</button>
+            <details className="text-sm">
+                <summary className="flex min-h-11 w-fit cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Forgot your password?</summary>
+                <p className="text-[var(--muted-strong)]">Ask your Admin for a reset code. If you are an Admin, ask a Superadmin. A Superadmin asks the person who runs FinGence’s database. Then <Link href="/reset-password" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">enter the code</Link> and choose a new password.</p>
+            </details>
         </form>
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[var(--muted-strong)]">New here? Use the one-time code your administrator gave you.</span>
+            <span className="text-[var(--muted-strong)]">New here? Use the invitation code your administrator gave you.</span>
             <Link href="/join" className={`${button} shrink-0`}><KeyRound aria-hidden="true" size={16} />I have a code</Link>
         </div>
         <Link href="/welcome" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-ink)]">See what FinGence does</Link>
     </>;
 }
 
-export function Join() {
-    const workspace = useWorkspace(), router = useRouter();
-    const [code, setCode] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
+/** Joining and resetting a password are one form: a one-time code, the email it was made for, and a new password. */
+const WITH_CODE = {
+    join: { title: 'Join FinGence', intro: 'Enter the one-time invitation code from your administrator, then choose your password.', label: 'Invitation code', whose: 'The one your invitation is for', id: 'invitation-code', path: '/api/workspace/join', send: 'Join and sign in' },
+    reset: { title: 'Reset your password', intro: 'Enter the reset code from your Admin, then choose a new password. Your current password works until you do, and you are then signed out everywhere else.', label: 'Reset code', whose: 'The one you sign in with', id: 'reset-code', path: '/api/workspace/reset-password', send: 'Set password and sign in' },
+} as const;
+
+function WithCode({ kind }: { kind: keyof typeof WITH_CODE }) {
+    const workspace = useWorkspace(), router = useRouter(), say = WITH_CODE[kind], codeField = kind === 'join' ? 'code' : 'reset';
+    const [code, setCode] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
     const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
     const checks = useChecks([
-        { name: 'code', id: 'invitation-code', value: code, set: setCode },
+        { name: codeField, id: say.id, value: code, set: setCode },
+        { name: 'email', id: 'email', value: email, set: setEmail },
         { name: 'new', id: 'new-password', value: password, set: setPassword },
         { name: 'repeat', id: 'repeat-password', value: again, set: setAgain },
     ]);
@@ -103,22 +114,26 @@ export function Join() {
         event.preventDefault(); setError(null);
         if (!checks.ready()) return;
         setBusy(true);
-        const result = await post('/api/workspace/join', { code: code.trim(), password });
+        const result = await post(say.path, { code: code.trim(), email, password });
         setPassword(''); setAgain(''); checks.forget('new', 'repeat');
         if (result.ok && result.body?.role) { await workspace.refresh(); router.push(HOME); return; }
         if (result.ok) { router.push('/sign-in'); return; }
         setError(plainMessage(result.body?.code)); setBusy(false);
     }
     return <>
-        <Heading title="Join FinGence">Enter the one-time invitation code from your administrator, then choose your password.</Heading>
+        <Heading title={say.title}>{say.intro}</Heading>
         <form noValidate className={`${card} space-y-4`} onSubmit={e => void submit(e)}>
             <ErrorSummary errors={checks.errors} />
-            <Field label="Invitation code" inputClassName={`${field} font-mono`} autoComplete="off" spellCheck={false} required {...checks.bind('code')} />
+            <Field label={say.label} inputClassName={`${field} font-mono`} autoComplete="off" spellCheck={false} required {...checks.bind(codeField)} />
+            {/* Right before the password: a password manager saves the field there as the username, which was the code until now. */}
+            <Field label="Email" hint={say.whose} inputClassName={field} type="email" autoComplete="username" required {...checks.bind('email')} />
             <Field label="New password" hint="12 to 128 characters" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('new')} />
             <Field label="Repeat the password" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('repeat')} />
             {error ? <p role="alert" className={errorText}>{error}</p> : null}
-            <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <KeyRound aria-hidden="true" size={16} />}Join and sign in</button>
+            <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <KeyRound aria-hidden="true" size={16} />}{say.send}</button>
         </form>
         <Link href="/sign-in" className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--brand-ink)]"><ArrowLeft aria-hidden="true" size={16} />Back to sign in</Link>
     </>;
 }
+export const Join = () => <WithCode kind="join" />;
+export const ResetPassword = () => <WithCode kind="reset" />;

@@ -29,6 +29,19 @@ The owner's decision: the finance team works together, so everyone sees what was
 - **The work, not the runs:** `lib/history/team.ts` groups runs by business and currency, joins repeated runs of the same documents (`processingId`), and names the months missing between two that were processed. A run that was set aside never counts as done.
 - **Screens:** History is the team's work. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
 
+## A forgotten password — 20 December 2026
+
+- **`workspace-v15-password-reset.sql`** needs v12 and nothing from v13 or v14. Apply it before the code: joining, the team page and the reset page call its functions.
+- **Making a code:** `reset-code` in `teamChange`, for someone below one's own role whose access is on. It lasts 24 hours, works once, and a newer one ends it. Only its SHA-256 is kept, in `password_resets`.
+- **Using it:** `/reset-password` → `resetPassword` (`lib/server/workspace/handlers.ts`) → `fingence_workspace_reset_password`. It needs the code and the person's own email. Every refusal is `RESET_UNAVAILABLE`, so it never says whether an email has an account. All their sessions end, and this browser gets a new one.
+- **What ends a code early:** a change of access or role of the person or of whoever made it, because each row keeps both `version` numbers; and the person changing their password themselves.
+- **Not in a backup,** like sessions and invitations, so `BACKUP_TABLES` is unchanged.
+- **Joining asks for the email too.** A password manager saves the field before the password as the username, which was the code. The server refuses an email the invitation was not sent to, with the same answer as for an unknown code. Do not look up the email from the code: that would tell anyone holding it whose it is.
+- **Pages open without a session:** `AUTH_PAGES` (`lib/workspace/auth-pages.ts`) is the one list for `proxy.ts`, the app shell and the session check.
+- **A Superadmin has nobody above them,** so only the owner of the database makes their code: `node scripts/workspace-owner-code.mjs --reset <email>` writes it to a private file and prints one line for the Supabase SQL editor, `fingence_workspace.recover_superadmin`. Keep that function out of the `public` schema and away from `service_role`: the app must never be able to call it. Such a row has no `issued_by` and no `issuer_version`.
+- **Applied to FinGence-Production on 22 December 2026,** before the deploy and before v13 and v14. `has_function_privilege('service_role', 'fingence_workspace.recover_superadmin(text, text)', 'execute')` was false there; check it again whenever v15 is applied.
+- **Tests:** `tests/workspace/password-reset.test.ts`.
+
 ## Approving a match whose reference differs — 19 December 2026
 
 Issue #112, the owner's decision. This replaces the approval rule in [the AI06 notes](../integration/ai06-review-only-policy.md).

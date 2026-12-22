@@ -28,7 +28,7 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
         kept: 'Until you sign out or close the tab. Clear results removes the documents and results sooner, but not the chat.' },
     { what: 'Who is looking into an open item, or finished it, with the note they wrote, and what the assistant found in a run', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
         kept: 'Until the last saved run of the same documents is deleted.' },
-    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password is stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Your teammates see your email beside the runs you processed and the items you took. Admins and Superadmins also see who has access and who is signed in. Superadmins also see the history of changes.',
+    { what: 'Your account: email, role, sign-ins and the changes you make to people, runs and settings. Your password, and a reset code made for you, are stored only in a form that cannot be read back.', where: 'FinGence database (Supabase, Singapore)', who: 'Your teammates see your email beside the runs you processed and the items you took. Admins and Superadmins also see who has access and who is signed in. Superadmins also see the history of changes.',
         kept: 'There is no automatic deletion yet.' },
     { what: 'Your assistant settings', where: 'FinGence database (Supabase, Singapore)', who: 'Only you.', kept: 'Until you change them. There is no automatic deletion yet.' },
     { what: 'Answers given on the Testing checklist in November 2026', where: 'FinGence database (Supabase, Singapore)', who: 'Only the FinGence team. The checklist itself is gone.', kept: 'Until the FinGence team deletes them. There is no automatic deletion yet.' },
@@ -57,5 +57,5 @@ export const KNOWN_LIMITATIONS: [string, string][] = [
     ['AI may hold back a paragraph.', 'When AI-written text fails a check, FinGence shows its own summary instead. The figures are the same either way.'],
     ['AI speed and daily limits.', 'The AI runs on a free service tier. A busy minute can make the AI report pause and retry, and each network address has a daily allowance of AI requests, shared by everyone in the same office.'],
     ['Unfamiliar layouts.', 'A document in a layout FinGence has not seen is read with AI help and then checked; if the checks fail, it is set aside with a reason rather than guessed.'],
-    ['Invitations are passed on by hand.', 'FinGence does not send emails; an Admin gives each new user their code.'],
+    ['Codes are passed on by hand.', 'FinGence does not send emails. An Admin gives each new user their invitation code, and anyone who forgot their password a reset code.'],
 ];

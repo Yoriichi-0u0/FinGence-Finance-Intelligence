@@ -67,10 +67,13 @@ describe('a backup', () => {
         expect(all.filter(l => l.document).map(l => l.document)).toEqual(all.filter(l => l.table === 'saved_files').map(l => (l.row as { sha256: string }).sha256));
         expect(most).toBe(6);
     });
-    it('holds no password, session or invitation', async () => {
+    it('holds no password, session, invitation or reset code', async () => {
+        const { id } = (await db.query<{ id: string }>("select id::text from fingence_workspace.members where role = 'FINANCE' limit 1")).rows[0];
+        expect((await h.teamChange(post('/api/workspace/team', { action: 'reset-code', memberId: id }, superadmin), hdeps())).status).toBe(200);
         const text = await (await backup(superadmin)).text();
         expect(text).not.toMatch(/scrypt|password_hash|token_hash|code_hash/);
         expect(lines(text).map(l => l.table)).not.toContain('sessions');
+        expect(text).not.toContain('password_resets');
     });
     it('is for a Superadmin on this site, and its download is in the audit trail', async () => {
         expect([(await backup()).status, (await backup(finance)).status, (await backup(admin)).status]).toEqual([401, 403, 403]);

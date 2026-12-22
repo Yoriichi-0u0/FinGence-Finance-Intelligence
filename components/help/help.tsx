@@ -58,7 +58,8 @@ export function HelpPage() {
                         <li><strong>Admin:</strong> also invites Finance users, pauses processing, deletes anyone&apos;s saved run, and sees the Technical log.</li>
                         <li><strong>Superadmin:</strong> also looks after Admins, turns the AI on or off, and sees the history of changes.</li>
                     </ul>
-                    <p>Need access? Ask an Admin of your organization. Change your password on {signedIn ? <Link href="/account" className={link}>Your account</Link> : 'Your account'}. A forgotten password cannot be reset in FinGence yet, so ask the FinGence team.</p>
+                    <p>Need access? Ask an Admin of your organization. Change your password on {signedIn ? <Link href="/account" className={link}>Your account</Link> : 'Your account'}.</p>
+                    <p><strong>For a forgotten password,</strong> ask an Admin for a reset code, then choose <strong>Forgot your password?</strong> on the sign-in page and enter it. An Admin asks a Superadmin. A Superadmin asks the FinGence team.</p>
                 </div>
             </Panel>
             <Panel id="limits" className="scroll-mt-20" title="What FinGence does not do">

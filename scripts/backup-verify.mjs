@@ -5,7 +5,7 @@
  *
  *   node scripts/backup-verify.mjs .local/backups/fingence-backup-2026-12-19.ndjson
  *
- * A restored member has no password: an Admin or the owner gives each one a new invitation.
+ * A restored member has no password: someone above them makes each one a reset code (workspace v15).
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, readdirSync, readFileSync } from 'node:fs';

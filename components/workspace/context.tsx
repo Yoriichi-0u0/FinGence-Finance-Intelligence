@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { AUTH_PAGES } from '@/lib/workspace/auth-pages';
 
 /** SAIC only, three stacked roles: each includes everything the one below it may do. */
 export type WorkspaceRole = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
@@ -72,7 +73,7 @@ export function WorkspaceProvider({ enabled, children }: { enabled: boolean; chi
     // SAIC users only: once the check finds no session (expired, ended, or never signed in), every page sends the person to sign in.
     const pathname = usePathname();
     useEffect(() => {
-        if (!enabled || !signedOut || pathname === '/sign-in' || pathname === '/join') return;
+        if (!enabled || !signedOut || AUTH_PAGES.includes(pathname)) return;
         try { sessionStorage.clear(); } catch { /* storage unavailable */ }
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = '/sign-in';
@@ -106,7 +107,8 @@ export function plainMessage(code: string | undefined | null): string {
         case 'INVALID_CREDENTIALS': return 'The email or password is not right, or your access has been turned off. Check them, or ask your administrator.';
         case 'TOO_MANY_RUNS': return 'You have sent many runs in the last hour. Please try again later.';
         case 'TOO_MANY_ATTEMPTS': return 'Too many attempts. Please wait a few minutes and try again.';
-        case 'INVITATION_UNAVAILABLE': case 'INVALID_CODE': return 'This invitation code is not valid any more. Ask your administrator for a new one.';
+        case 'INVITATION_UNAVAILABLE': case 'INVALID_CODE': return 'This code and email do not go together, or the code is not valid any more. Check both, or ask your Admin for a new invitation.';
+        case 'RESET_UNAVAILABLE': return 'This code and email do not go together, or the code is not valid any more. Check both, or ask your Admin for a new reset code.';
         case 'ALREADY_MEMBER': return 'This email already has an account. Sign in instead.';
         case 'PASSWORD_RULE': return 'Choose a password of 12 to 128 characters.';
         case 'WRONG_PASSWORD': return 'Your current password is not right. Please type it again.';

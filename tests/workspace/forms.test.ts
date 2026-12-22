@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
  */
 vi.mock('next/navigation', () => ({ usePathname: () => '/sign-in', useRouter: () => ({ push: () => undefined }) }));
 const { WorkspaceContext } = await import('../../components/workspace/context');
-const { SignIn, Join } = await import('../../components/workspace/access');
+const { SignIn, Join, ResetPassword } = await import('../../components/workspace/access');
 const { AccountPage } = await import('../../components/workspace/account');
 const { problemWith } = await import('../../components/workspace/form-checks');
 
@@ -18,7 +18,7 @@ const session = { email: 'pat.lee@saic-test.invalid', role: 'FINANCE', organizat
 const html = (child: ReactNode, signedIn = false) => renderToStaticMarkup(createElement(WorkspaceContext.Provider, {
     value: { enabled: true, loading: false, session: signedIn ? session : null, viewRole: null, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined } as never,
 }, child));
-const FORMS = { 'sign-in': () => html(createElement(SignIn)), join: () => html(createElement(Join)), account: () => html(createElement(AccountPage), true) };
+const FORMS = { 'sign-in': () => html(createElement(SignIn)), join: () => html(createElement(Join)), reset: () => html(createElement(ResetPassword)), account: () => html(createElement(AccountPage), true) };
 const inputs = (markup: string) => [...markup.matchAll(/<input\b[^>]*>/g)].map(m => m[0]);
 // React keeps some attribute names camel-cased in static markup (autoComplete, noValidate), so match either case.
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1];
@@ -50,7 +50,7 @@ describe.each(Object.entries(FORMS))('the %s form when it opens', (_, render) =>
 
 describe('the password rule', () => {
     it('is a hint above each new password, not words inside the label', () => {
-        for (const render of [FORMS.join, FORMS.account]) {
+        for (const render of [FORMS.join, FORMS.reset, FORMS.account]) {
             const markup = render(), field = inputs(markup).find(f => attr(f, 'autocomplete') === 'new-password')!;
             const hint = attr(field, 'aria-describedby');
             expect(hint).toBeTruthy();
@@ -59,11 +59,33 @@ describe('the password rule', () => {
     });
 });
 
+describe('what a password manager saves', () => {
+    it('is the email beside the new password, never the one-time code', () => {
+        for (const render of [FORMS.join, FORMS.reset]) {
+            const all = inputs(render()), first = all.findIndex(f => attr(f, 'type') === 'password');
+            expect([attr(all[first - 1], 'type'), attr(all[first - 1], 'autocomplete'), attr(all[first], 'autocomplete')]).toEqual(['email', 'username', 'new-password']);
+            expect(all.filter(f => attr(f, 'autocomplete') === 'username')).toHaveLength(1);
+            expect(attr(all.find(f => /-code$/.test(attr(f, 'id')!))!, 'autocomplete')).toBe('off');
+        }
+    });
+});
+
+describe('a forgotten password', () => {
+    const page = FORMS['sign-in'](), said = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    it('has a way back on the sign-in page: whom to ask, and where to enter the code', () => {
+        expect(said).toMatch(/Forgot your password\?.*Ask your Admin for a reset code/);
+        expect(page).toContain('href="/reset-password"');
+        // Quiet: closed until someone needs it.
+        expect(page).toMatch(/<details(?![^>]*\sopen)/);
+    });
+});
+
 describe('what a field says is wrong', () => {
     it('asks for what is missing', () => {
         expect(problemWith('email', '')).toBe('Enter your email address');
         expect(problemWith('password', '')).toBe('Enter your password');
         expect(problemWith('code', '  ')).toBe('Enter your invitation code');
+        expect(problemWith('reset', '  ')).toBe('Enter your reset code');
         expect(problemWith('current', '')).toBe('Enter your current password');
         expect(problemWith('new', '')).toBe('Enter a new password');
         expect(problemWith('repeat', '', { new: 'a long enough password' })).toBe('Repeat the new password');

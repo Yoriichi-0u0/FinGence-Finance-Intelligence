@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-/** The Supabase schema in an in-memory Postgres: the roles Supabase provides, then the ingestion, server-processing and workspace migrations (v1, the SAIC-only v2, the Technical log v3, member preferences v4, …, assistant settings v9, controls v10, hardening v11). */
+/** The Supabase schema in an in-memory Postgres: the roles Supabase provides, then the ingestion, server-processing and workspace migrations (v1, the SAIC-only v2, the Technical log v3, member preferences v4, …, assistant settings v9, controls v10, hardening v11, shared runs v13, team memory v14, password resets v15). */
 export async function workspaceDatabase() {
     const db = new PGlite();
     await db.exec('create role anon; create role authenticated; create role service_role;');
@@ -21,6 +21,7 @@ export async function workspaceDatabase() {
     await db.exec(readFileSync('supabase/sql/workspace-v12-operations.sql', 'utf8'));
     await db.exec(readFileSync('supabase/sql/workspace-v13-team.sql', 'utf8'));
     await db.exec(readFileSync('supabase/sql/workspace-v14-team-memory.sql', 'utf8'));
+    await db.exec(readFileSync('supabase/sql/workspace-v15-password-reset.sql', 'utf8'));
     return db;
 }
 
