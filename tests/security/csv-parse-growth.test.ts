@@ -8,6 +8,8 @@ import { ingestDocuments } from '../../lib/document-ingestion/ingest';
  * time, so a busy computer changes nothing: the characters that text searches pass over, the spaces that trimming
  * removes, and the lookups in a set, which is where papaparse 5.7.0 went over the same ground again and again. Reading
  * in a straight line takes about 8 times the work, reading in quadratic time about 64 times. The limit sits between.
+ * Work done in any other way is not counted. If the reader stops using these functions, the first check in `growth`
+ * fails, so the test cannot pass without measuring anything.
  */
 const TIMES_LARGER = 8, GROWTH_LIMIT = 24;
 
@@ -27,7 +29,9 @@ async function work(read: () => unknown) {
 }
 async function growth(size: number, make: (size: number) => string, read: (csv: string) => unknown) {
     const small = make(size), large = make(size * TIMES_LARGER);
-    return await work(() => read(large)) / await work(() => read(small));
+    const base = await work(() => read(small));
+    expect(base, 'the counted functions still do the reading').toBeGreaterThan(size);
+    return await work(() => read(large)) / base;
 }
 
 describe('a crafted CSV is read with work that grows with its size', () => {
