@@ -1,6 +1,6 @@
 # Current entrypoint and historical context
 
-Read [CURRENT.md](CURRENT.md) first. It is the current human/AI onboarding map for stable
+Read [CURRENT.md](../../handoff/CURRENT.md) first. It is the current human/AI onboarding map for stable
 C1/C2, local experimental V2 and team integration. The dated status statements below are
 historical snapshots, including obsolete review/deployment/backend availability statements.
 They do not override current source or authorize provider dispatch, hosted changes or V2-to-C1 casts.
@@ -26,7 +26,7 @@ Do NOT use by default: datasets[].records (or IngestionResult.records)
 
 `normalized` includes **VALID and WARNING** records with messages and provenance. `records` includes raw/staging evidence, partial candidates and **REJECTED** rows. Never forward rejected candidates as analysis input by default. Acceptance proves provisional ingestion eligibility, not client accounting accuracy or model readiness.
 
-**C1 projection:** `createAcceptedDataPayload(results).datasets[].normalized`. Retain its envelope versions and shared dataset context when consuming these projected rows. They are not standalone full `CanonicalTransaction` objects. The [accepted-data contract](../ingestion/accepted-data-contract.md) is authoritative for this projection; the full evidence export remains a separate technical report.
+**C1 projection:** `createAcceptedDataPayload(results).datasets[].normalized`. Retain its envelope versions and shared dataset context when consuming these projected rows. They are not standalone full `CanonicalTransaction` objects. The [accepted-data contract](../../local/ingestion/accepted-data-contract.md) is authoritative for this projection; the full evidence export remains a separate technical report.
 
 ## Identity, state and ownership
 
@@ -52,19 +52,19 @@ The requirements supplied for C1 confirm: Chia owns ingestion/structural consoli
 
 | Read | Purpose |
 | --- | --- |
-| [models.ts](../../lib/ingestion/models.ts) | Actual types, defaults, versions and provenance structures |
-| [architecture.md](../ingestion/architecture.md) | Financial semantics, rules, metrics, limits and change policy |
-| [index.ts](../../lib/ingestion/index.ts) | Public engine imports; internal module map is in architecture |
-| [run.ts](../../lib/ingestion/run.ts) and [lifecycle tests](../../tests/ingestion/ingestion-run.test.ts) | React-independent new-execution wrapper; injected ID/time providers and failure/retry boundaries |
-| [consume.ts](../../examples/ingestion/consume.ts) | React-independent, version-gated synchronous visitor recipe |
-| [accepted-data.ts](../../lib/ingestion/accepted-data.ts) and [contract](../ingestion/accepted-data-contract.md) | Pure, explicitly version-pinned accepted transport projection |
-| [accepted-data example](../../examples/ingestion/accepted-data.ts) and [tests](../../tests/ingestion/accepted-data.test.ts) | Public consumption, reconstructed lineage, precise fields and exclusions |
-| [handoff.test.ts](../../tests/ingestion/handoff.test.ts) and [existing tests](../../tests/ingestion/) | Executable behavior and independently specified fixture checks |
-| [README](../../README.md), [demo](../ingestion/demo.md), [verification](../ingestion/verification.md) | Run commands, unchanged UI flow and measured checks |
+| [models.ts](../../../lib/ingestion/models.ts) | Actual types, defaults, versions and provenance structures |
+| [architecture.md](../../local/ingestion/architecture.md) | Financial semantics, rules, metrics, limits and change policy |
+| [index.ts](../../../lib/ingestion/index.ts) | Public engine imports; internal module map is in architecture |
+| [run.ts](../../../lib/ingestion/run.ts) and [lifecycle tests](../../../tests/ingestion/ingestion-run.test.ts) | React-independent new-execution wrapper; injected ID/time providers and failure/retry boundaries |
+| [consume.ts](../../../examples/ingestion/consume.ts) | React-independent, version-gated synchronous visitor recipe |
+| [accepted-data.ts](../../../lib/ingestion/accepted-data.ts) and [contract](../../local/ingestion/accepted-data-contract.md) | Pure, explicitly version-pinned accepted transport projection |
+| [accepted-data example](../../../examples/ingestion/accepted-data.ts) and [tests](../../../tests/ingestion/accepted-data.test.ts) | Public consumption, reconstructed lineage, precise fields and exclusions |
+| [handoff.test.ts](../../../tests/ingestion/handoff.test.ts) and [existing tests](../../../tests/ingestion/) | Executable behavior and independently specified fixture checks |
+| [README](../../../README.md), [demo](../ingestion/demo.md), [verification](../ingestion/verification.md) | Run commands, unchanged UI flow and measured checks |
 
 `app/data/page.tsx` and `components/ingestion/` are UI/session orchestration, not downstream integration APIs. Engine imports must not flow through them. Reuse `lib/ingestion/index.ts`; do not reparse CSV/XLSX in Fred's module. A Node consumer can use the TypeScript engine; another language uses agreed JSON semantics, not a direct TypeScript import.
 
-Node file adapters can pass `readFileSync(path)` directly to `inspectFile`; consumers need not copy Buffer input manually. The reader owns exactly the supplied Uint8Array view before hashing, CSV decoding and XLSX inspection/parsing, including sliced or pooled Node Buffers. The [reader regressions](../../tests/ingestion/readers-buffer.test.ts) exercise both Buffer and ordinary Uint8Array views with unrelated surrounding bytes. The handoff fixture loader passes direct Buffers and independently compares SHA-256 against the file bytes.
+Node file adapters can pass `readFileSync(path)` directly to `inspectFile`; consumers need not copy Buffer input manually. The reader owns exactly the supplied Uint8Array view before hashing, CSV decoding and XLSX inspection/parsing, including sliced or pooled Node Buffers. The [reader regressions](../../../tests/ingestion/readers-buffer.test.ts) exercise both Buffer and ordinary Uint8Array views with unrelated surrounding bytes. The handoff fixture loader passes direct Buffers and independently compares SHA-256 against the file bytes.
 
 Earlier academic planning deliverables include proposed signed-cash, VALID-only and persistence conventions that predate the current implementation. They remain historical documents. Do not silently edit them or substitute those proposals for the source/architecture/tests.
 
@@ -84,7 +84,7 @@ Earlier academic planning deliverables include proposed signed-cash, VALID-only 
 
 ## Synthetic example and verification
 
-**SYNTHETIC EXAMPLE · NOT CLIENT DATA · NOT A PRODUCTION API CONTRACT:** [engine-generated evidence JSON](examples/ingestion-evidence.json). Generated from controlled public consultation fixtures with Details → reference correction, batch ID `synthetic-handoff-example-batch-001`, and fixed UTC instant `2026-10-02T00:00:00.000Z`. No label-only metadata is inserted and no lineage field is repurposed for disclaimers.
+**SYNTHETIC EXAMPLE · NOT CLIENT DATA · NOT A PRODUCTION API CONTRACT:** [engine-generated evidence JSON](../../handoff/examples/ingestion-evidence.json). Generated from controlled public consultation fixtures with Details → reference correction, batch ID `synthetic-handoff-example-batch-001`, and fixed UTC instant `2026-10-02T00:00:00.000Z`. No label-only metadata is inserted and no lineage field is repurposed for disclaimers.
 
 Expected observation: **26 processed; 23 visited = 20 VALID + 3 WARNING; 0 REJECTED visited**. Rejected evidence remains in the separate `records` arrays. Read relevant accepted/evidence sections; the entire audit export is not the proposed production transport.
 
@@ -100,4 +100,4 @@ Do not change other feature pages, shared mock finance modules, production/confi
 
 **REQUIRES TEAM CONFIRMATION:** external transport versioning, backend batch scope, changed-file replacement association and separate evidence retention/retrieval details. C1 remains a provisional local boundary, not a finished backend integration. **REQUIRES CLIENT CONFIRMATION:** actual source conventions, required fields/date basis/currencies, exception policies and retention. Preserve source meaning and flag unknowns rather than inventing answers. Security/privacy guarantees remain limited to architecture's PoC controls. Future externally received payloads require independent backend validation and access control; audit actions/relevant IDs, not complete transaction contents. Do not claim TypeScript types implement runtime validation or RBAC.
 
-Suggested cross-tool instruction: “Read `docs/handoff/AI_CONTEXT.md`, inspect the current checkout and linked contract/tests, then identify the integration boundary owned by this task before changing FinGence ingestion.”
+Suggested cross-tool instruction: “Read `docs/archive/handoff/AI_CONTEXT.md`, inspect the current checkout and linked contract/tests, then identify the integration boundary owned by this task before changing FinGence ingestion.”

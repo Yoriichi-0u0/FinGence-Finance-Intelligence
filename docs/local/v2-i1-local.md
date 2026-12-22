@@ -14,7 +14,7 @@ The corrected demonstration uses a new file-backed PGlite database under the ign
 
 ## Run locally
 
-Use Node 24 and pnpm 11.19.0. Install existing pinned dependencies and configure the offline Python/OCR worker from `docs/ai-ingestion/workspace.md`. Do not enable or dispatch a provider.
+Use Node 24 and pnpm 11.19.0. Install existing pinned dependencies and configure the offline Python/OCR worker from `docs/local/workspace.md`. Do not enable or dispatch a provider.
 
 ```bash
 mkdir -p .local

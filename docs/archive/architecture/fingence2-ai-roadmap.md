@@ -20,13 +20,13 @@ Implemented items are marked **(built)**. Everything else is planned work.
 **Earlier AI work (V2 increments, M2–M4) is reusable as design, not as runtime.**
 - *Evidence bundles and plan schemas.* Strict evidence-ID schemas made the model reference only real cells.
 - *The live failure.* One `LIVE_GROQ` run of `openai/gpt-oss-20b` (27 Oct) chose all six header rules correctly but returned `conventions: null`.
-  - The diagnosis was under-specified conventions in the prompt (`docs/ai-ingestion/increment-03/refinement-03b.md`).
+  - The diagnosis was under-specified conventions in the prompt (`docs/archive/ai-ingestion/increment-03/refinement-03b.md`).
   - Lesson: define every convention with examples, and verify conventions from the data, not from the model.
 - *Quota and receipts.* Quota ledgers, uncertain-dispatch receipts and no automatic retries on billable calls.
 - *Why none of it is live.* That stack is tenant- and session-scoped to local PGlite, and was deliberately never activated. Rebuilding it is not on the critical path.
 
 **OCR research.**
-- Docling + RapidOCR recovered 16/16 table rows across digital, scanned and photographed synthetic documents (`docs/research/open-source-technology-evaluation.md`).
+- Docling + RapidOCR recovered 16/16 table rows across digital, scanned and photographed synthetic documents (`docs/archive/research/open-source-technology-evaluation.md`).
 - Xiaomi-OCR-0 read 57/57 rows where Docling read 9/57 on harder pages, but it:
   - takes 54–73 s per page on M2 MPS;
   - gives no coordinates;

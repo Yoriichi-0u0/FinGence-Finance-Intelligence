@@ -1,6 +1,6 @@
 # FinGence 2.0 AI M2 — grounded financial question answering
 
-**Branch:** `claude/fingence2-ai-m2-grounded-qa`, stacked on the approved M1 head (`ef18819`).
+The design of November 2026. Since 19 December, Claude answers first in Fin; this path answers when Claude is unavailable, and on `/ask`.
 
 **What it reuses from M1:**
 - the browser processing context;
@@ -57,7 +57,7 @@ Any failed gate → "AI answer withheld" + the deterministic rule-based answer +
 | # | Increment | Files |
 | --- | --- | --- |
 | 1 | This plan | `docs/architecture/fingence2-ai-m2-grounded-qa.md` |
-| 2 | Deterministic grounding index, catalogue, tools → facts with provenance | `lib/grounded-qa/index.ts`, `tools.ts` |
+| 2 | Deterministic grounding index, catalogue, tools → facts with provenance | `lib/grounded-qa/facts.ts`, `tools.ts` |
 | 3 | Strict union contracts (plan, answer) and deterministic gates; adversarial tests | `lib/grounded-qa/contracts.ts`, `gates.ts` |
 | 4 | Server: shared strict-schema Groq call and request bounds extracted from M1 (M1 behaviour unchanged); `/api/ai/ask` behind the same gateway flag and budget | `lib/server/ai/groq.ts`, `request.ts`, `app/api/ai/ask/route.ts` |
 | 5 | Browser orchestration and `/ask` UI: rule-based by default; an "AI-assisted" answer only when the gateway is available, with plan, receipts, gates and citations | `lib/grounded-qa/client.ts`, `components/demo/grounded-answer.tsx`, `modules.tsx` |

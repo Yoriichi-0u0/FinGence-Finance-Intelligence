@@ -21,11 +21,11 @@ No application Supabase SDK/PostgreSQL driver or application environment-variabl
 | `package.json`, `tsconfig.json`, `vitest.config.mts`, `AGENTS.md` | Framework, conventions, test discovery and repository instructions |
 | `app/data/page.tsx`, `components/ingestion/` | Current browser/session orchestration; not a trusted backend |
 | `lib/ingestion/models.ts`, `index.ts`, `pipeline.ts` | Public types, exports, accepted output and consolidation |
-| `docs/ingestion/architecture.md` | Financial semantics, validation, replacement and compatibility |
+| `docs/local/ingestion/architecture.md` | Financial semantics, validation, replacement and compatibility |
 | `examples/ingestion/consume.ts`, `tests/ingestion/handoff.test.ts` | Version preflight, warnings, lineage, decimal strings and replacement behavior |
-| `docs/handoff/TEAM_HANDOFF.md`, `AI_CONTEXT.md` | Ownership, trust limits and OPEN interfaces |
+| `docs/archive/handoff/TEAM_HANDOFF.md`, `AI_CONTEXT.md` | Ownership, trust limits and OPEN interfaces |
 | `supabase/tests/fixtures/phase1-original-schema.sql` | Original immutable test/history baseline only; operational schema is under `supabase/sql/` |
-| `docs/database/initial-ingestion-foundation.md` | Mapping, deployment evidence and unresolved policies |
+| `docs/local/database/initial-ingestion-foundation.md` | Mapping, deployment evidence and unresolved policies |
 | `supabase/seed.sql`, `supabase/tests/verify_ingestion_foundation.sql`, `verify-local.mjs` | Existing synthetic database verification resources |
 
 The local migration and database documentation were inspected. Existing hosted verification is documented Phase 1 evidence; this task did not reconnect to or reverify Supabase.
@@ -230,7 +230,7 @@ Phase 2B should add the separately reviewed server-only database adapter/reposit
 
 ## Phase 2B / Phase 2C — IMPLEMENTED, 3 October 2026
 
-See [Phase 2 internal persistence](phase-2-internal-persistence.md) for the server-only pg adapter, repository, atomic transaction writer, service contract, test results and read-only hosted metadata verification. Phase 2A validation/mapping is reused without changing Chia's contract.
+See [Phase 2 internal persistence](../../local/database/phase-2-internal-persistence.md) for the server-only pg adapter, repository, atomic transaction writer, service contract, test results and read-only hosted metadata verification. Phase 2A validation/mapping is reused without changing Chia's contract.
 
 The service requires `intent: NEW_ATTEMPT_NO_RETRY`; retry/idempotency contracts are explicitly unsupported. No durable duplicate guarantee, auto superseding or economic deduplication is implemented. All-rejected activation is conservatively unsupported by the writer pending team policy. API/browser integration, authentication/tenancy, final writer privileges and evidence retention remain OPEN.
 

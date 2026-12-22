@@ -31,6 +31,7 @@ A pull request is ready to merge when:
 - [ ] It has been reviewed by one other team member (or the owner).
 - [ ] `CHANGELOG.md` has a plain-language line under **Unreleased** for any change a user can see or
       that changes what the system does.
+- [ ] `README.md` and `docs/handoff/CURRENT.md` are still true after the change.
 - [ ] Every new AI call goes through `withAiCall`.
 - [ ] UI changes include screenshots in light and dark mode, and on a phone.
 - [ ] Any database migration is named in the PR, with the order to apply it on Production.

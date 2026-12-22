@@ -63,8 +63,8 @@ if (command === "replay") {
     totals: { files: rows.length, accepted: sums("accepted"), rejected: sums("rejected"), unresolved: sums("unresolved"), expectedAccepted: sums("expectedAccepted"), correctAccepted: sums("correctAccepted"), falseAcceptance: sums("falseAcceptance"), falseRejection: sums("falseRejection"),
       exactExtractionFields: rows.reduce((s, r) => s + r.extraction.exactFields, 0), expectedExtractionFields: rows.reduce((s, r) => s + r.extraction.expectedFields, 0), correctProposalFields: rows.reduce((s, r) => s + r.proposal.correctFields, 0), expectedProposalFields: rows.reduce((s, r) => s + r.proposal.expectedFields, 0) },
     rows, reuse, unexpectedFailures: failures };
-  mkdirSync("docs/ai-ingestion/increment-02/evidence", { recursive: true });
-  writeFileSync("docs/ai-ingestion/increment-02/evidence/evaluation.json", JSON.stringify(report, null, 2) + "\n");
+  mkdirSync("docs/archive/ai-ingestion/increment-02/evidence", { recursive: true });
+  writeFileSync("docs/archive/ai-ingestion/increment-02/evidence/evaluation.json", JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify({ totals: report.totals, reuse, unexpectedFailures: failures }));
   if (failures.length) process.exitCode = 1;
 } else throw new Error("Use evaluate or replay <registered filename> [recorded|swap|omit|reuse].");

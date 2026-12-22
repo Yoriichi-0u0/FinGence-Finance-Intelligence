@@ -10,7 +10,7 @@ Entries are dated historical evidence. The **B1/B2 finance-user UX** section at 
 
 `inspectFile()` now uses `Uint8Array.from(input)` rather than the polymorphic `input.slice()`. Hashing, CSV decoding, workbook inspection and XLSX parsing share one owned copy containing exactly the supplied view. The public API, bounds, error handling, financial conventions and schema/ruleset versions remain unchanged. Node callers can pass `readFileSync()` output directly; the handoff fixture loader does so, and the two orientation documents no longer prescribe a caller-side Buffer copy.
 
-The four new [reader tests](../../tests/ingestion/readers-buffer.test.ts) pass padded, nonzero-offset Buffer and ordinary Uint8Array views of CSV and XLSX content. The CSV Buffer explicitly uses a larger pooled backing allocation. Independent Node SHA-256 hashes cover the source and supplied view; assertions also cover exact byte counts, CSV string identifiers/values and row coordinates, workbook sheet names/rows/typed cells, and unchanged caller storage.
+The four new [reader tests](../../../tests/ingestion/readers-buffer.test.ts) pass padded, nonzero-offset Buffer and ordinary Uint8Array views of CSV and XLSX content. The CSV Buffer explicitly uses a larger pooled backing allocation. Independent Node SHA-256 hashes cover the source and supplied view; assertions also cover exact byte counts, CSV string identifiers/values and row coordinates, workbook sheet names/rows/typed cells, and unchanged caller storage.
 
 | Exact focused command / implementation | Actual outcome |
 | --- | --- |
@@ -161,7 +161,7 @@ Temporary deliberately incorrect consumers were tested outside the repository us
 | Check versions only after consolidation replaces earlier results | **2 failed, 4 passed, 7 unselected/skipped**; failures detected 10 callbacks instead of rejection |
 | Forward every processed candidate including quarantine | **1 failed, 12 unselected/skipped**; observed 26 visits where 23 were required |
 
-**SYNTHETIC EXAMPLE · NOT CLIENT DATA · NOT A PRODUCTION API CONTRACT:** [generated evidence JSON](../handoff/examples/ingestion-evidence.json) comes from the three existing controlled fixtures through the real public reader/mapping/pipeline/exporter, with the documented bank correction, batch ID `synthetic-handoff-example-batch-001` and fixed UTC timestamp. It is the authentic exporter output plus a final newline, with no fabricated labels/fields or repurposed lineage IDs. Ordinary tests compare its full bytes and separately assert fixture counts, dates, exact monetary values, mapping approval, rates and quarantine coordinates.
+**SYNTHETIC EXAMPLE · NOT CLIENT DATA · NOT A PRODUCTION API CONTRACT:** [generated evidence JSON](../../handoff/examples/ingestion-evidence.json) comes from the three existing controlled fixtures through the real public reader/mapping/pipeline/exporter, with the documented bank correction, batch ID `synthetic-handoff-example-batch-001` and fixed UTC timestamp. It is the authentic exporter output plus a final newline, with no fabricated labels/fields or repurposed lineage IDs. Ordinary tests compare its full bytes and separately assert fixture counts, dates, exact monetary values, mapping approval, rates and quarantine coordinates.
 
 Node adapters must pass owned bytes (`new Uint8Array(readFileSync(path))`) rather than pooled Buffer views to the current reader. Independent Node SHA-256 assertions and a separate file-byte comparison verify all three example fingerprints and canonical lineage. Browser input already uses owned bytes. Direct pooled-Buffer support is an existing reader limitation; engine hardening is deferred rather than expanding this increment.
 
@@ -295,7 +295,7 @@ Before/after SHA-256 comparison verified **39 protected files unchanged**: compl
 
 ### New presentation regressions
 
-[presentation.test.ts](../../tests/ingestion/presentation.test.ts) adds **14 test cases**, including two date-basis cases. They independently verify:
+[presentation.test.ts](../../../tests/ingestion/presentation.test.ts) adds **14 test cases**, including two date-basis cases. They independently verify:
 
 - The 26 fixture rows retain 20 VALID, 3 WARNING and 3 REJECTED statuses; 23 accepted IDs exclude every rejected ID. Needs review selects exactly the six warning/rejected rows in source order.
 - Different source dates (1 and 3 September) retain both meanings under each canonical-date basis.
@@ -375,7 +375,7 @@ Clean-extraction command results and ZIP integrity/exclusion/size checks are rep
 
 ### Implemented boundary and review
 
-The new [accepted-data adapter](../../lib/ingestion/accepted-data.ts) and [contract](accepted-data-contract.md) project only accepted `normalized` transactions, with explicit schema/ruleset compatibility pinned independently to `0.1`. Existing `consolidate()` already exposes retained per-dataset results, so selection/order/replacement are delegated to that boundary without another last-result-wins implementation. Shared dataset/source/batch context and seven existing quality values accompany projected records. Nullable keys, monetary/identifier strings, independent dates, internal status codes, every warning and approved currency/blank-side provenance remain intact.
+The new [accepted-data adapter](../../../lib/ingestion/accepted-data.ts) and [contract](../../local/ingestion/accepted-data-contract.md) project only accepted `normalized` transactions, with explicit schema/ruleset compatibility pinned independently to `0.1`. Existing `consolidate()` already exposes retained per-dataset results, so selection/order/replacement are delegated to that boundary without another last-result-wins implementation. Shared dataset/source/batch context and seven existing quality values accompany projected records. Nullable keys, monetary/identifier strings, independent dates, internal status codes, every warning and approved currency/blank-side provenance remain intact.
 
 No full raw/staging/candidate/mapping/options/rejected object, derived ledger net, backend ID, model eligibility flag, network/persistence/security implementation, dependency change or finance UI change is added. Warning/transformation original scalar values remain narrowly scoped and sensitive. Filenames and caller batch IDs are copied exactly; C1 applies no filename normalization or ID generation. **REQUIRES TECHNICAL REVIEW:** current UI reprocessing still reuses one session batch ID, so C1 does not satisfy fresh batch generation. Changed-file replacement association, backend batch scope, external transport versioning and evidence retention/retrieval remain future decisions. Client field/convention confirmations and production limitations remain unresolved.
 
@@ -385,7 +385,7 @@ SHA-256 comparison confirms **72 protected tracked files unchanged**, including 
 
 ### New contract regressions
 
-[accepted-data.test.ts](../../tests/ingestion/accepted-data.test.ts) adds **41 cases**. The initial seven cases were run before implementation and failed because the public adapter did not yet exist; after implementation they passed. The complete suite independently checks:
+[accepted-data.test.ts](../../../tests/ingestion/accepted-data.test.ts) adds **41 cases**. The initial seven cases were run before implementation and failed because the public adapter did not yet exist; after implementation they passed. The complete suite independently checks:
 
 - 26 processed source rows; exactly 23 accepted IDs, 20 VALID and 3 WARNING; every one of the three rejected IDs excluded, while rejected counts remain in dataset summaries.
 - All-input schema/ruleset preflight before accepted-record access, including replaced inputs; full warning fields and unfamiliar rule strings; reconstructed source lineage.
@@ -459,7 +459,7 @@ Executed clean-extraction results, exact archive size/hash and integrity/exclusi
 
 ### Execution boundary and scope
 
-The public [`ingestDatasetRun`](../../lib/ingestion/run.ts) wrapper requests a new ID/time pair before delegating to the existing engine. Production defaults use `crypto.randomUUID()` and `new Date().toISOString()`; optional `idFactory` and `now` providers support reproducible tests. The Data page calls it only at its existing approved check action and stores only successful returns, including all-rejected completed results. A throwing attempt may consume unused context, stores no new result, and a retry requests another pair. Reopening, inspection, duplicate-file reuse, consolidation, C1 projection and exports reuse existing context.
+The public [`ingestDatasetRun`](../../../lib/ingestion/run.ts) wrapper requests a new ID/time pair before delegating to the existing engine. Production defaults use `crypto.randomUUID()` and `new Date().toISOString()`; optional `idFactory` and `now` providers support reproducible tests. The Data page calls it only at its existing approved check action and stores only successful returns, including all-rejected completed results. A throwing attempt may consume unused context, stores no new result, and a retry requests another pair. Reopening, inspection, duplicate-file reuse, consolidation, C1 projection and exports reuse existing context.
 
 The session-level batch cache was removed. Results are keyed by dataset identity plus batch identity rather than timestamp; two executions may share a millisecond. Approval, selection, invalidation, result replacement, session reset and finance-facing wording remain unchanged. The C1 adapter received only a lifecycle-comment correction; its executable code, fields and pinned compatibility are unchanged. No backend supersession/persistence, logical-source replacement, network/API, security architecture, AI, dashboard or dependency changes were implemented.
 
@@ -467,7 +467,7 @@ Source review covered execution/failure boundaries, provider calls and same-time
 
 ### New lifecycle regressions
 
-[ingestion-run.test.ts](../../tests/ingestion/ingestion-run.test.ts) adds **11 cases**. The first four tests ran before the wrapper existed and failed with the missing public function; they passed after implementation. A temporary cached-ID mutation then failed the fresh-run regression with `expected ... to be called 2 times, but got 1 time`; the correct wrapper was restored byte-for-byte.
+[ingestion-run.test.ts](../../../tests/ingestion/ingestion-run.test.ts) adds **11 cases**. The first four tests ran before the wrapper existed and failed with the missing public function; they passed after implementation. A temporary cached-ID mutation then failed the fresh-run regression with `expected ... to be called 2 times, but got 1 time`; the correct wrapper was restored byte-for-byte.
 
 - One ID/time request per attempted execution reaching the wrapper, including attempts that throw in the existing engine; only returned results are stored and retries receive fresh pairs.
 - Fresh production UUID/UTC defaults, independently injected providers, unchanged context validation and failure without invented fallback for an invalid clock.

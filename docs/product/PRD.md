@@ -4,7 +4,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 
 The last column names what proves each requirement. `tests/docs/product.test.ts` fails if a named file does not exist.
 
-**Status:** written from the product as it stands on 19 December 2026. Each teammate still has to review the rows for their own area.
+**Status:** describes the product as it stands on 22 December 2026. Each teammate still has to review the rows for their own area.
 
 ## What a user can do
 

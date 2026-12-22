@@ -12,14 +12,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Before editing or consuming FinGence, read the single current technical entrypoint:
 [docs/handoff/CURRENT.md](docs/handoff/CURRENT.md). Inspect its linked exported interfaces,
-tests and owner boundaries in the actual checkout. Older AI_CONTEXT/TEAM_HANDOFF status
-sections are historical. Preserve C1/C2 and independent V2 verification; no V2-to-C1 cast
+tests and owner boundaries in the actual checkout. `docs/archive/` is history, not guidance.
+The older engines have their own page: [docs/local/older-engines.md](docs/local/older-engines.md).
+Keep [README.md](README.md) and CURRENT.md true in the same pull request as the change. Preserve C1/C2 and independent V2 verification; no V2-to-C1 cast
 or unauthorized provider dispatch/deployment change. Use narrow, tested integration commits.
 
 ## Workspace operation and delivery
 
 The application and Git root are the same directory; run `pnpm dev` from your clone's
-root. Read `docs/ai-ingestion/workspace.md` for runtime requirements and local setup.
+root. Read `docs/local/workspace.md` for runtime requirements and local setup.
 `.local/` holds private machine-local datasets, evidence, tools and recovery manifests;
 it must remain ignored and excluded from type scanning and deployment artifacts.
 Never publish its contents, `.ai-local/`, credentials, quota state or private datasets.

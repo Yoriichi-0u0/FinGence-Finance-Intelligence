@@ -62,7 +62,7 @@ Trusted server engine results → Phase 2A preflight and owned mapping snapshot 
 | `tests/persistence/verify-hosted-compatibility.sql` | Read-only application schema/RLS/grant metadata comparison |
 | `tests/persistence/schema-compatibility.mjs` | Local migration metadata baseline, with no external connection |
 | `package.json`, `pnpm-lock.yaml` | Runtime/development dependencies and explicit persistence/database test commands |
-| `docs/database/phase-2-persistence-design.md` | Links current implementation status while preserving earlier design/Phase 2A history |
+| `docs/archive/database/phase-2-persistence-design.md` | Links current implementation status while preserving earlier design/Phase 2A history |
 
 Added runtime dependencies: `pg` **8.23.1**, `server-only` **0.0.1**. Added development dependencies: `@types/pg` **8.23.1**, `@electric-sql/pglite` **0.5.8**, `@electric-sql/pglite-socket` **0.2.11**. The pnpm lockfile pins resolution. No ORM, API framework or production test database is added. Existing Vitest discovery already includes these files; no further configuration change was needed.
 

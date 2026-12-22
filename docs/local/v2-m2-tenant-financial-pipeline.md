@@ -6,7 +6,7 @@ This branch implements Issue #22 on PR #21's reviewed source. It is not a hosted
 ## Run locally
 
 Use Node 24.22.0, pnpm 11.19.0 and the existing Python/OCR environment documented in
-[workspace setup](../ai-ingestion/workspace.md). No dependency upgrades were required.
+[workspace setup](workspace.md). No dependency upgrades were required.
 
 ```sh
 pnpm install --frozen-lockfile

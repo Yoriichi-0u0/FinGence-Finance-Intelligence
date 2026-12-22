@@ -1,6 +1,6 @@
 # AI06 issue 112 — final unexplained items and human proposal review
 
-> **Changed on 19 December 2026:** a suggestion whose only difference is the reference can now be approved. See [CURRENT.md](../handoff/CURRENT.md) and `supabase/sql/ai06-approve-reference-difference.sql`. What follows is the record of November.
+> **Changed on 19 December 2026:** a suggestion whose only difference is the reference can now be approved. See [CURRENT.md](../../handoff/CURRENT.md) and `supabase/sql/ai06-approve-reference-difference.sql`. What follows is the record of November.
 
 ## Scope and status
 

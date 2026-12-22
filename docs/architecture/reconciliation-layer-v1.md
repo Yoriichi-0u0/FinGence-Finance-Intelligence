@@ -113,6 +113,6 @@ Not covered yet:
 ## Limits
 
 - **Multi-month documents on `/data`:** supported since 5 November 2026. Every stage handles several months and any one currency ([multi-period processing v1](multi-period-processing-v1.md)).
-- **Persistence:** reconciliation results are not yet stored. The ingestion store keeps the records, so a stored run can be reconciled again deterministically.
-- **Management view:** unexplained items are reported in the outcome and in processing details. The Management console that lists them lives in the held workspace branch (PR #74).
+- **Persistence:** a server job stores its reconciliation results ([server processing v1](server-processing-v1.md)). A saved run is reconciled again when it is opened.
+- **Unexplained items** are on Today and Reconciliation, where a person can take one (`lib/workspace/work.ts`).
 - **Movement basis:** the documents give monthly cash movements, not opening and closing balances.

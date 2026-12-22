@@ -27,7 +27,7 @@ The additive migration is `supabase/sql/c3b1-grouped-persistence-upgrade.sql`, a
 
 The approved personal-repository implementation previously passed **290 tests across 18 files, including 8 native PostgreSQL tests**. Group-checkout results are recorded separately below after local verification. Native tests create a fresh loopback PostgreSQL cluster and cover independent connections, advisory-lock contention, concurrent duplicate writers, rollback, lost COMMIT acknowledgement, all three session isolation defaults and legacy Phase 2 compatibility.
 
-Final C1/C2 integration remains pending Chia's confirmed manifest and the external adapter. This internal service does not finalize `AcceptedDataPayload` or claim completed application integration. See `docs/database/c3b1-internal-handoff.md` for interfaces, investigation assumptions, test setup and remaining integration requirements.
+Final C1/C2 integration remains pending Chia's confirmed manifest and the external adapter. This internal service does not finalize `AcceptedDataPayload` or claim completed application integration. See `docs/local/database/c3b1-internal-handoff.md` for interfaces, investigation assumptions, test setup and remaining integration requirements.
 
 ## Phase 1 Database Foundation
 

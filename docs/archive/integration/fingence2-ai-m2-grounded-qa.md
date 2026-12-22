@@ -1,7 +1,7 @@
 # FinGence 2.0 AI M2 — grounded financial question answering (runbook)
 
 - **Branch:** `claude/fingence2-ai-m2-grounded-qa`, stacked on the approved M1 head `ef18819`.
-- **Design:** [M2 architecture](../architecture/fingence2-ai-m2-grounded-qa.md).
+- **Design:** [M2 architecture](../../architecture/fingence2-ai-m2-grounded-qa.md).
 - **Evaluation:** [M2 evaluation](../research/fingence2-ai-m2-evaluation.md).
 
 ## What it does
@@ -49,7 +49,7 @@ When the gateway is on, Reports shows an **AI management commentary** panel abov
 
 ## How to run
 
-The same switch, budget and request bounds as M1 apply (see the [M1 runbook](fingence2-ai-m1-layout-interpretation.md)).
+The same switch, budget and request bounds as M1 apply (see the [M1 runbook](../../integration/fingence2-ai-m1-layout-interpretation.md)).
 
 ```bash
 # .env.local (never commit)

@@ -4,8 +4,8 @@
 **Goal:** signed-in SAIC users can use your review-first Groq chat on the live site, safely, with the same checks it has
 locally today.
 
-Read [`AGENTS.md`](../../AGENTS.md), [`CONTRIBUTING.md`](../../CONTRIBUTING.md) and
-[`docs/ai-integration/ai-calls.md`](../ai-integration/ai-calls.md) first. Work on a branch from the latest `main` with git
+Read [`AGENTS.md`](../../../AGENTS.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) and
+[`docs/ai-integration/ai-calls.md`](../../ai-integration/ai-calls.md) first. Work on a branch from the latest `main` with git
 (`git fetch origin && git switch -c feature/finance-chat-hosted origin/main`). Do not use "Add files via upload": it replaces
 whole files with old copies and drops other people's changes.
 
