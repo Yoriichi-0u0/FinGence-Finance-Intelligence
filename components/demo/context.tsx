@@ -4,6 +4,7 @@ import { browserDemoRunner, type DocumentInput, type ProcessingContext, type Sta
 import { createGatewayInterpreter, gatewayStatus, replayInterpreter, type GatewayStatus } from '@/lib/interpretation/client';
 import type { InterpretationResult } from '@/lib/interpretation/contracts';
 import { interpretationsOf } from '@/lib/document-ingestion/ingest';
+import { RunRefused, refusalText } from '@/lib/document-ingestion/limits';
 import { replayExtractor, type StoredExtraction } from '@/lib/processing/extractions';
 import { submitServerJob, type ServerProcessingState } from './server-jobs';
 import { replayRun } from '@/lib/history/replay';
@@ -149,8 +150,8 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
             setPersisted(writeStored({ processedAt: at, documents: inputs.map(d => ({ name: d.name, provenance: d.provenance, base64: toBase64(d.bytes) })), interpretations, ...(job ? { job, extractions } : {}) }));
             setContext(result); setInputs(inputs); setProcessedAt(at); setStatus('ready');
             return result;
-        } catch {
-            if (current === run.current) { setError('Processing stopped unexpectedly. No result was kept.'); setStatus('failed'); }
+        } catch (error) {
+            if (current === run.current) { setError((error instanceof RunRefused ? refusalText(error.code) : null) ?? 'Processing stopped unexpectedly. No result was kept.'); setStatus('failed'); }
             return null;
         }
     }, [ai, serverJobs]);

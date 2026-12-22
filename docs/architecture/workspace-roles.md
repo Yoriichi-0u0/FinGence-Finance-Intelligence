@@ -36,7 +36,7 @@ run is recorded automatically; people act only around the processing.
 
 `supabase/sql/workspace-v1.sql`, then `supabase/sql/workspace-v2-saic.sql`, schema `fingence_workspace` in the
 FinGence-Production Supabase project. Later parts have their own numbered files, in the order of the
-[release guide](../product/RELEASE.md#database-changes). All of them up to v15 are applied (22 December 2026).
+[release guide](../product/RELEASE.md#database-changes). All of them up to v16 are applied (22 December 2026).
 
 - **Not exposed:** RLS enabled and forced with no policies; the schema is revoked from `anon` and `authenticated`. Every
   read and write is a `SECURITY DEFINER` function that only the service role may execute.

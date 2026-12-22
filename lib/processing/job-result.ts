@@ -80,7 +80,7 @@ export function jobResult(c: ProcessingContext): JobResult {
         scope: c.scope ? { businessId: c.scope.businessId, businessName: c.scope.businessName, period: c.scope.period, months: c.scope.months, currency: c.scope.currency } : null,
         summary,
         interpretations: interpretationsOf(c.documents),
-        documents: c.documents.slice(0, 20).map(d => ({
+        documents: c.documents.map(d => ({
             name: clip(d.name, 160), sha256: d.sha256, role: d.role, decision: d.decision, reason: clip(d.reason, 600),
             method: d.interpretation ? 'AI_LAYOUT_PROPOSAL' : d.role ? 'EXACT_SIGNATURE' : 'NONE', model: d.interpretation?.receipt?.model ?? null,
             failedChecks: (d.interpretation?.checks ?? []).filter(k => !k.passed).slice(0, 12).map(k => clip(`${k.label}: ${k.detail}`, 400)),
