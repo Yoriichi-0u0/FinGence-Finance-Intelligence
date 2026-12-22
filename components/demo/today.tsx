@@ -50,7 +50,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <div className="mt-5 flex flex-col gap-x-12 gap-y-5 @[60rem]:flex-row @[60rem]:items-center @[60rem]:justify-between">
                 <div className="flex max-w-[620px] items-center gap-4">
                     {/* There is one Fin: while it is open beside the page, it is not here too. */}
-                    {fin.open ? null : <AssistantFace size={76} mood={face} />}
+                    {fin.open ? null : <AssistantFace size={76} mood={face} onBand />}
                     <p className={soft}>FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One hangs below.' : `${inWords(n)} are open, shown below.`}</p>
                 </div>
                 <ul aria-label="How to read the cloth" className="flex shrink-0 flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)] @[60rem]:flex-col">

@@ -360,6 +360,11 @@
     --warn-line: var(--need);
     --need-edge: var(--on-need);
   }
+  /* The sign over Fin's head stands on the band itself: the yellow of what needs a person, and white for the rest. */
+  .dyed .fin-on-band {
+    --fin-alert: var(--need);
+    --fin-sign: #ffffff;
+  }
   /* The cloth on its loom: its threads, months, names and outlines. Not the note that opens over it, which is a card. */
   .on-loom {
     --thread-1: var(--loom-1);
