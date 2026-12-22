@@ -42,6 +42,13 @@ function validOutput(): FinancialExplanationModelOutput {
   return {
     promptVersion: FINANCIAL_EXPLANATION_PROMPT_VERSION,
     managementSummary: "The supplied source-value totals are presented with their evidence and interpretation limits for management review.",
+    sectionNarratives: {
+      reportScope: "This draft explains the checked report scope and how its evidence should be read by management.",
+      sourceActivity: "Recorded source activity is presented separately from any financial-statement classification.",
+      evidenceQuality: "Accepted evidence remains subject to the selected warning policy and its visible review boundaries.",
+      reviewFocus: "Statistical review candidates and source limitations should be checked against their supporting records.",
+      outlookAndLimits: "The report supports review of recorded activity but does not supply an audit opinion or approval.",
+    },
   };
 }
 
@@ -166,6 +173,13 @@ describe("AI financial explanation output validation", () => {
     const numericProse = validOutput();
     numericProse.managementSummary = "The Q2 source values are presented for review.";
     expect(() => validateFinancialExplanationOutput(request, numericProse, {
+      provider: "TEST", actualModelRequest: false, modelIdentifier: "test", requestId: null,
+      inputTokens: null, outputTokens: null, generatedAt: "2026-10-29T08:01:00.000Z",
+    })).toThrow(/strict explanation schema/i);
+
+    const numericSection = validOutput();
+    numericSection.sectionNarratives.reviewFocus = "Review 2 source records.";
+    expect(() => validateFinancialExplanationOutput(request, numericSection, {
       provider: "TEST", actualModelRequest: false, modelIdentifier: "test", requestId: null,
       inputTokens: null, outputTokens: null, generatedAt: "2026-10-29T08:01:00.000Z",
     })).toThrow(/strict explanation schema/i);

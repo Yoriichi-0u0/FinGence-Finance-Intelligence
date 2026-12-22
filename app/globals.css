@@ -359,6 +359,19 @@ details[open] > summary .disclosure-chevron {
   .panel-shadow {
     box-shadow: none;
   }
+  @page {
+    size: A4 portrait;
+    margin: 12mm 12mm;
+  }
+  main {
+    max-width: none !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+  mark {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

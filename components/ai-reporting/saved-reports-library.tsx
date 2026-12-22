@@ -38,7 +38,7 @@ function attentionCount(entry: SavedLocalReport): number {
 
 function reportKind(entry: SavedLocalReport): string {
   return entry.report.reportType === "QUARTERLY_FINANCIAL_ACTIVITY"
-    ? `Quarterly financial activity · ${entry.report.organizationName}`
+    ? `Quarterly financial activity (${entry.report.organizationName})`
     : "Management source-data review";
 }
 

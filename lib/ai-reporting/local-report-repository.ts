@@ -584,9 +584,15 @@ export function validateStoredLocalManagementReport(value: unknown): LocalManage
 
 function validateStoredExplanation(value: unknown, report: LocalManagementReport): ValidatedFinancialExplanation {
   if (!isRecord(value)
-    || value.version !== "financial-explanation-result-0.1"
+    || value.version !== "financial-explanation-result-0.3"
     || value.status !== "AI_DRAFT_REQUIRES_REVIEW"
     || !isString(value.managementSummary)
+    || !isRecord(value.sectionNarratives)
+    || !isString(value.sectionNarratives.reportScope)
+    || !isString(value.sectionNarratives.sourceActivity)
+    || !isString(value.sectionNarratives.evidenceQuality)
+    || !isString(value.sectionNarratives.reviewFocus)
+    || !isString(value.sectionNarratives.outlookAndLimits)
     || !Array.isArray(value.claims)
     || !value.claims.every(item => isRecord(item) && isString(item.topic) && isGroundedClaim(item.claim))
     || !Array.isArray(value.limitationCodes)

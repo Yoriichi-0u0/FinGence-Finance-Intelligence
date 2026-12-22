@@ -6,7 +6,7 @@ import {
 import { FINANCIAL_EXPLANATION_PROMPT_VERSION } from "./prompts/financial-explanation";
 
 export const FINANCIAL_EXPLANATION_REQUEST_VERSION = "financial-explanation-request-0.1" as const;
-export const FINANCIAL_EXPLANATION_RESULT_VERSION = "financial-explanation-result-0.1" as const;
+export const FINANCIAL_EXPLANATION_RESULT_VERSION = "financial-explanation-result-0.3" as const;
 
 export const FINANCIAL_EXPLANATION_TOPICS = [
   "SOURCE_VALUE_TOTAL",
@@ -118,7 +118,14 @@ export const financialExplanationRequestSchema = z.strictObject({
 /** Strict model output; additional semantic and evidence checks run afterward. */
 export const financialExplanationModelOutputSchema = z.strictObject({
   promptVersion: z.literal(FINANCIAL_EXPLANATION_PROMPT_VERSION),
-  managementSummary: z.string().min(1).max(800).regex(/^[^0-9]+$/),
+  managementSummary: z.string().min(1).max(1400).regex(/^[^0-9]+$/),
+  sectionNarratives: z.strictObject({
+    reportScope: z.string().min(1).max(900).regex(/^[^0-9]+$/),
+    sourceActivity: z.string().min(1).max(900).regex(/^[^0-9]+$/),
+    evidenceQuality: z.string().min(1).max(900).regex(/^[^0-9]+$/),
+    reviewFocus: z.string().min(1).max(900).regex(/^[^0-9]+$/),
+    outlookAndLimits: z.string().min(1).max(900).regex(/^[^0-9]+$/),
+  }),
 });
 
 export type FinancialExplanationRequest = z.infer<typeof financialExplanationRequestSchema>;

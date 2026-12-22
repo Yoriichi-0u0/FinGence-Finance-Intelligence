@@ -55,7 +55,7 @@ export default function ReportsPage() {
                 <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-[var(--teal-soft)] text-[var(--teal)]"><FileText aria-hidden="true" size={23} /></span>
                 <div>
                   <h2 className="text-xl font-semibold tracking-[-0.03em]">Monthly Management Report</h2>
-                  <p className="mt-1 text-sm text-[var(--muted)]">August 2026 · SAIC Finance Workspace</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">August 2026 | SAIC Finance Workspace</p>
                   <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--muted-strong)]"><CalendarDays aria-hidden="true" size={14} /> Generated 1 September 2026</p>
                 </div>
               </div>
@@ -94,7 +94,7 @@ export default function ReportsPage() {
       {previewVisible ? (
         <section id="report-preview" className="scroll-mt-20 pt-5" aria-labelledby="report-preview-heading">
           <div className="mb-4 flex items-center justify-between gap-4">
-            <div><h2 id="report-preview-heading" className="text-lg font-semibold tracking-[-0.02em]">Report preview</h2><p className="mt-1 text-xs text-[var(--muted)]">Professional management-report layout · prototype content</p></div>
+            <div><h2 id="report-preview-heading" className="text-lg font-semibold tracking-[-0.02em]">Report preview</h2><p className="mt-1 text-xs text-[var(--muted)]">Professional management-report layout (prototype content)</p></div>
             <button type="button" onClick={() => setPreviewVisible(false)} className="text-xs font-semibold text-[var(--teal)] hover:text-[var(--teal-dark)]">Hide preview</button>
           </div>
           <ReportPreview />

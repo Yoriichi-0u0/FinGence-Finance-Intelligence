@@ -28,14 +28,16 @@ export function DemoBanner() {
     const aiRejected = !aiModels.length && !!context?.documents.some(d => d.interpretation?.receipt);
     if (pathname === '/management') return null;
     const where = context?.job ? 'Processed on the FinGence server and re-checked in your browser' : 'Processed in your browser';
+    const noDot = pathname === '/reports' || pathname.startsWith('/ai-reporting');
+    const sep = noDot ? ' — ' : ' · ';
     const method = aiModels.length
         ? <Chip tone="brand" icon={<Sparkles aria-hidden="true" size={13} />} title={where}>{technical ? `AI layout (${aiModels.join(', ')} on Groq), checked by rules` : 'AI read the layout, rules checked every figure'}</Chip>
         : aiRejected ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />} title={where}>AI proposal quarantined, rules only</Chip>
-        : <Chip icon={<Cpu aria-hidden="true" size={13} />} title={where}>{session ? session.ai.enabled ? 'Rule-based processing' : 'AI is off · rules only' : `rule-based processing ${context?.job ? 'on the FinGence server' : 'in your browser'}, not live AI`}</Chip>;
+        : <Chip icon={<Cpu aria-hidden="true" size={13} />} title={where}>{session ? session.ai.enabled ? 'Rule-based processing' : `AI is off${sep}rules only` : `rule-based processing ${context?.job ? 'on the FinGence server' : 'in your browser'}, not live AI`}</Chip>;
     // Finance users (Farish, 15 Nov): the status chips are noise. Keep only what they act on: the saved run they opened
     // (with Close) and a warning that the last documents were set aside. Admins and the public demo see every chip.
     if (session && !technical) {
-        const savedChip = savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${savedRun.by}` : ''}
+        const savedChip = savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run{sep}{new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? `${sep}${savedRun.by}` : ''}
             <button type="button" onClick={clear} className="ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null;
         const setAside = status === 'ready' && context && !s ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip> : null;
         if (!savedChip && !setAside) return null;
@@ -43,14 +45,14 @@ export function DemoBanner() {
     }
     return <aside aria-label="Processing status" className="-mx-4 mb-5 [scrollbar-width:none] flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 sm:[&>*]:shrink print:hidden">
         {session ? <Chip tone="brand" icon={<Building2 aria-hidden="true" size={13} />}>{session.organization.name}</Chip>
-            : <Chip tone="warn" icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
-        {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${savedRun.by}` : ''}
+            : <Chip tone="warn" icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo{sep}do not use confidential or real financial documents</Chip>}
+        {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run{sep}{new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? `${sep}${savedRun.by}` : ''}
             <button type="button" onClick={clear} className="ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
         {status === 'ready' && context ? s ? <>
-            <Chip icon={<FileText aria-hidden="true" size={13} />}>{s.businessName} · {periodLabel(s.period)} · {s.currency} · {usesOwnDocuments(context) ? 'your documents' : 'sample documents'}</Chip>
+            <Chip icon={<FileText aria-hidden="true" size={13} />}>{[s.businessName, periodLabel(s.period), s.currency, usesOwnDocuments(context) ? 'your documents' : 'sample documents'].join(sep)}</Chip>
             {method}
             {technical ? <Chip icon={<Fingerprint aria-hidden="true" size={13} className="text-[var(--brand)]" />} title={context.processingId}>Processing <code className="text-[var(--ink)]">{context.processingId.slice(0, 12)}…</code></Chip> : null}
         </> : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
-            : <>{method}{pathname !== '/data' && status !== 'loading' ? <Link href="/data" className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>Nothing processed yet · open Data<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}
+            : <>{method}{pathname !== '/data' && status !== 'loading' ? <Link href="/data" className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>Nothing processed yet{sep}open Data<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}
     </aside>;
 }

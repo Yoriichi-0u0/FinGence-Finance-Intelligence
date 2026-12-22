@@ -44,6 +44,13 @@ export interface ValidatedFinancialExplanation {
   version: typeof FINANCIAL_EXPLANATION_RESULT_VERSION;
   status: "AI_DRAFT_REQUIRES_REVIEW";
   managementSummary: string;
+  sectionNarratives: {
+    reportScope: string;
+    sourceActivity: string;
+    evidenceQuality: string;
+    reviewFocus: string;
+    outlookAndLimits: string;
+  };
   claims: readonly { topic: FinancialExplanationTopic; claim: GroundedClaim }[];
   limitationCodes: readonly FinancialExplanationLimitationCode[];
   references: readonly { evidenceId: string; label: string }[];
@@ -143,8 +150,8 @@ export function validateFinancialExplanationRequest(value: unknown): FinancialEx
   return input;
 }
 
-function assertSafeNarrative(value: string, label: string): void {
-  if (!value.trim() || value.length > 800) {
+function assertSafeNarrative(value: string, label: string, maximumLength = 900): void {
+  if (!value.trim() || value.length > maximumLength) {
     throw new FinancialExplanationValidationError("INVALID_OUTPUT", `${label} is empty or exceeds the bounded length.`);
   }
   if (/\d/.test(value)) {
@@ -155,6 +162,46 @@ function assertSafeNarrative(value: string, label: string): void {
     || disallowedNarrativeOverstatement.test(value)) {
     throw new FinancialExplanationValidationError("UNSUPPORTED_OUTPUT", `${label} contains unsupported financial meaning or evaluative language.`);
   }
+}
+
+function sentenceViolatesNarrativePolicy(sentence: string): boolean {
+  return /\d/.test(sentence)
+    || disallowedNarrativeMeaning.test(sentence)
+    || disallowedNarrativeEvaluation.test(sentence)
+    || disallowedNarrativeOverstatement.test(sentence);
+}
+
+function screenNarrative(value: unknown): { text: unknown; removed: number } {
+  if (typeof value !== "string") return { text: value, removed: 0 };
+  const sentences = value.trim().split(/(?<=[.!?])\s+/).filter(sentence => sentence.trim());
+  const kept = sentences.filter(sentence => !sentenceViolatesNarrativePolicy(sentence));
+  return { text: kept.join(" "), removed: sentences.length - kept.length };
+}
+
+/**
+ * Pre-validation screen. Models often restate forbidden terms inside disclaimers
+ * ("this does not indicate performance"). Whole sentences that contain a digit or a
+ * forbidden term are removed; nothing is rewritten or added. The strict validator
+ * still runs afterwards, so an emptied narrative is still rejected.
+ */
+export function screenFinancialExplanationOutput(outputValue: unknown): { output: unknown; removedSentenceCount: number } {
+  if (!outputValue || typeof outputValue !== "object") return { output: outputValue, removedSentenceCount: 0 };
+  const source = outputValue as Record<string, unknown>;
+  let removedSentenceCount = 0;
+  const screened: Record<string, unknown> = { ...source };
+  const summary = screenNarrative(source.managementSummary);
+  screened.managementSummary = summary.text;
+  removedSentenceCount += summary.removed;
+  if (source.sectionNarratives && typeof source.sectionNarratives === "object") {
+    const sections: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(source.sectionNarratives as Record<string, unknown>)) {
+      const result = screenNarrative(value);
+      sections[key] = result.text;
+      removedSentenceCount += result.removed;
+    }
+    screened.sectionNarratives = sections;
+  }
+  return { output: screened, removedSentenceCount };
 }
 
 function requiredLimitations(input: FinancialExplanationRequest): FinancialExplanationLimitationCode[] {
@@ -276,7 +323,14 @@ function createFinancialExplanationClaimPlan(
 export function createFinancialExplanationOutputPolicy(input: FinancialExplanationRequest) {
   return {
     narrativeDigitsAllowed: false,
-    modelAuthoredFields: ["managementSummary"] as const,
+    modelAuthoredFields: [
+      "managementSummary",
+      "sectionNarratives.reportScope",
+      "sectionNarratives.sourceActivity",
+      "sectionNarratives.evidenceQuality",
+      "sectionNarratives.reviewFocus",
+      "sectionNarratives.outlookAndLimits",
+    ] as const,
     reportLimitationCodes: requiredLimitations(input),
     claimPlan: createFinancialExplanationClaimPlan(input),
   };
@@ -291,7 +345,12 @@ export function validateFinancialExplanationOutput(
   const parsed = financialExplanationModelOutputSchema.safeParse(outputValue);
   if (!parsed.success) throw new FinancialExplanationValidationError("INVALID_OUTPUT", "The model response does not match the strict explanation schema.");
   const output = parsed.data;
-  assertSafeNarrative(output.managementSummary, "Management summary");
+  assertSafeNarrative(output.managementSummary, "Management summary", 1400);
+  assertSafeNarrative(output.sectionNarratives.reportScope, "Report scope narrative");
+  assertSafeNarrative(output.sectionNarratives.sourceActivity, "Source activity narrative");
+  assertSafeNarrative(output.sectionNarratives.evidenceQuality, "Evidence quality narrative");
+  assertSafeNarrative(output.sectionNarratives.reviewFocus, "Review focus narrative");
+  assertSafeNarrative(output.sectionNarratives.outlookAndLimits, "Outlook and limits narrative");
   const claimPlan = createFinancialExplanationClaimPlan(input);
   const evidenceById = new Map(input.bundle.evidenceItems.map(item => [item.evidenceId, item]));
   const bundle = toEvidenceBundle(input);
@@ -319,6 +378,7 @@ export function validateFinancialExplanationOutput(
     version: FINANCIAL_EXPLANATION_RESULT_VERSION,
     status: "AI_DRAFT_REQUIRES_REVIEW",
     managementSummary: output.managementSummary,
+    sectionNarratives: output.sectionNarratives,
     claims: grounded,
     limitationCodes,
     references: citedIds.map(evidenceId => ({ evidenceId, label: evidenceById.get(evidenceId)!.label })),

@@ -61,9 +61,16 @@ async function makeReport(generatedAt: string, filename = "ledger.csv"): Promise
 function fakeValidatedExplanation(report: LocalManagementReport) {
   const metric = report.metrics[0];
   return {
-    version: "financial-explanation-result-0.1" as const,
+    version: "financial-explanation-result-0.3" as const,
     status: "AI_DRAFT_REQUIRES_REVIEW" as const,
     managementSummary: "The checked source values are presented with their required review boundaries.",
+    sectionNarratives: {
+      reportScope: "This draft explains the checked report scope and how its evidence should be read by management.",
+      sourceActivity: "Recorded source activity is presented separately from any financial-statement classification.",
+      evidenceQuality: "Accepted evidence remains subject to the selected warning policy and its visible review boundaries.",
+      reviewFocus: "Statistical review candidates and source limitations should be checked against their supporting records.",
+      outlookAndLimits: "The report supports review of recorded activity but does not supply an audit opinion or approval.",
+    },
     claims: [{ topic: "SOURCE_VALUE_TOTAL" as const, claim: metric.claim }],
     limitationCodes: [
       "SOURCE_VALUES_NOT_FINANCIAL_STATEMENT_METRICS" as const,

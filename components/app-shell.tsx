@@ -51,7 +51,6 @@ const results: NavItem[] = [
   { href: "/anomalies", label: "Anomalies", icon: AlertTriangle },
   { href: "/reports", label: "Reports", icon: FileBarChart },
 ];
-const aiReportingItem: NavItem = { href: "/ai-reporting", label: "AI reporting lab", icon: FileBarChart };
 const navigation = [...workspace, ...results];
 // Local M5 only; the page itself enforces role-scoped access on the server.
 const administration = { href: "/admin", label: "Administration", icon: ShieldCheck };
@@ -167,7 +166,7 @@ function Sidebar({ onNavigate, rail = false, onToggle, localFinancialConsumers =
 
       <nav aria-label="Primary navigation" className={`thin-scrollbar relative min-h-0 flex-1 space-y-5 overflow-y-auto pb-4 ${rail ? "px-2" : "px-3"}`}>
         <NavGroup label="Workspace" items={session.enabled ? [...workspace, historyItem] : workspace} pathname={pathname} onNavigate={onNavigate} rail={rail} />
-        <NavGroup label="Results" items={localAiReporting ? [...results, aiReportingItem] : results} pathname={pathname} onNavigate={onNavigate} rail={rail} />
+        <NavGroup label="Results" items={results} pathname={pathname} onNavigate={onNavigate} rail={rail} />
         <NavGroup label="Ask" items={ask} pathname={pathname} onNavigate={onNavigate} rail={rail} />
         <NavGroup label="Technical team" items={technical} pathname={pathname} onNavigate={onNavigate} rail={rail} />
         {admin ? <NavGroup label="Administration" items={[teamItem, logItem, operationsItem]} pathname={pathname} onNavigate={onNavigate} rail={rail} /> : null}
@@ -259,7 +258,7 @@ export function AppShell({ children, localFinancialConsumers = false, localAdmin
   const pathname = usePathname();
   const sidebar = useSidebarLayout();
   const flags = { localFinancialConsumers, localAdministration, localReconciliation, localAiReporting, syntheticDemo, managementConsole, serverJobs };
-  const current = [...navigation, ...(localAiReporting ? [aiReportingItem] : []), financeQuestions, administration, management, operationsItem, teamItem, logItem, historyItem].find((item) => isActive(pathname, item.href));
+  const current = [...navigation, financeQuestions, administration, management, operationsItem, teamItem, logItem, historyItem].find((item) => isActive(pathname, item.href));
 
   // Signing in and joining stand on their own page, without the navigation a visitor cannot use yet.
   if (workspaceEnabled && (pathname === "/sign-in" || pathname === "/join")) return <WorkspaceProvider enabled><AuthLayout>{children}</AuthLayout></WorkspaceProvider>;

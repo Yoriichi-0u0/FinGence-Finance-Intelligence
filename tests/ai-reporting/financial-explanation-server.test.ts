@@ -97,6 +97,13 @@ function validOutput(): FinancialExplanationModelOutput {
   return {
     promptVersion: FINANCIAL_EXPLANATION_PROMPT_VERSION,
     managementSummary: "The supplied source-value total is presented with evidence and interpretation limits for management review.",
+    sectionNarratives: {
+      reportScope: "This draft explains the checked report scope and how its evidence should be read by management.",
+      sourceActivity: "Recorded source activity is presented separately from any financial-statement classification.",
+      evidenceQuality: "Accepted evidence remains subject to the selected warning policy and its visible review boundaries.",
+      reviewFocus: "Statistical review candidates and source limitations should be checked against their supporting records.",
+      outlookAndLimits: "The report supports review of recorded activity but does not supply an audit opinion or approval.",
+    },
   };
 }
 

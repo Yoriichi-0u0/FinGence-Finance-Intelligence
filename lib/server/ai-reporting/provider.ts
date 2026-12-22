@@ -15,8 +15,8 @@ import { aiGatewayEnabled } from "../ai/groq-interpreter";
 import { portableJsonSchema, structuredCompletion } from "../ai/groq";
 import { financialExplanationEnabled } from "./access";
 
-export const GROQ_FINANCIAL_EXPLANATION_MODEL = "openai/gpt-oss-20b" as const;
-const MAX_COMPLETION_TOKENS = 1_800;
+export const GROQ_FINANCIAL_EXPLANATION_MODEL = "openai/gpt-oss-120b" as const;
+const MAX_COMPLETION_TOKENS = 3_200;
 
 export type FinancialExplanationProviderName = "GROQ";
 

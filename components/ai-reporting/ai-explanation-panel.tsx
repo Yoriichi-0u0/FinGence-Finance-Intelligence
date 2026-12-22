@@ -37,6 +37,15 @@ export function AiExplanationPanel({ explanation }: { explanation: ValidatedFina
         <section aria-labelledby="ai-summary-heading">
           <h3 id="ai-summary-heading" className="text-sm font-semibold">AI-generated management summary</h3>
           <p className="mt-2 text-sm leading-6 text-[var(--muted-strong)]">{explanation.managementSummary}</p>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {[
+              ["Report purpose and scope", explanation.sectionNarratives.reportScope],
+              ["Source activity", explanation.sectionNarratives.sourceActivity],
+              ["Evidence quality", explanation.sectionNarratives.evidenceQuality],
+              ["Management review focus", explanation.sectionNarratives.reviewFocus],
+              ["Outlook and limits", explanation.sectionNarratives.outlookAndLimits],
+            ].map(([label, value], index) => <article key={label} className={`rounded-lg border border-violet-100 bg-violet-50/45 p-4 ${index === 0 ? "md:col-span-2" : ""}`}><h4 className="text-[10px] font-bold uppercase tracking-[0.08em] text-violet-800">{label}</h4><p className="mt-2 text-xs leading-5 text-slate-700">{value}</p></article>)}
+          </div>
         </section>
 
         <section aria-labelledby="ai-observations-heading">

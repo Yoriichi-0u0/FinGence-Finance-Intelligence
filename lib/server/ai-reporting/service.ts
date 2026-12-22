@@ -1,6 +1,7 @@
 import "server-only";
 import {
   FinancialExplanationValidationError,
+  screenFinancialExplanationOutput,
   validateFinancialExplanationOutput,
   validateFinancialExplanationRequest,
   type ValidatedFinancialExplanation,
@@ -66,9 +67,13 @@ export async function generateFinancialExplanation(
   }
   try {
     const response = await (provider ?? createConfiguredFinancialExplanationProvider()).generate(input, signal);
-    return validateFinancialExplanationOutput(input, response.output, response.generation);
+    // Drop only whole sentences that break the narrative policy, then run the unchanged strict validator.
+    const screened = screenFinancialExplanationOutput(response.output);
+    return validateFinancialExplanationOutput(input, screened.output, response.generation);
   } catch (error) {
     if (error instanceof FinancialExplanationValidationError) {
+      // Metadata only: the check that failed, never the model prose.
+      console.warn(`[ai-reporting] explanation output rejected: ${error.code} - ${error.message}`);
       throw new FinancialExplanationServiceError("OUTPUT_REJECTED", 422, "The AI response was withheld because it did not pass the reporting checks.");
     }
     if (error instanceof FinancialExplanationProviderError) {

@@ -29,8 +29,9 @@ import { attentionCounts } from '@/lib/demo/attention';
 import { cardSpans, offered, type CardId, type Layout } from '@/lib/dashboard/layout';
 import { DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { ConnectedDemoAiReport } from '@/components/ai-reporting/connected-demo-report';
+import { ConnectedAiReportPage } from '@/components/ai-reporting/connected-ai-report-page';
 
-export type DemoView = 'overview' | 'transactions' | 'reconciliation' | 'analytics' | 'anomalies' | 'forecasting' | 'reports' | 'ask';
+export type DemoView = 'overview' | 'transactions' | 'reconciliation' | 'analytics' | 'anomalies' | 'forecasting' | 'reports' | 'ai-report' | 'ask';
 type Ready = ProcessingContext & { scope: NonNullable<ProcessingContext['scope']>; outputs: ProcessingContext['outputs'] & { reconciliation: NonNullable<ProcessingContext['outputs']['reconciliation']>; totals: NonNullable<ProcessingContext['outputs']['totals']>; forecast: NonNullable<ProcessingContext['outputs']['forecast']>; report: NonNullable<ProcessingContext['outputs']['report']> } };
 export const isReady = (c: ProcessingContext | null): c is Ready => !!c?.scope && !!c.outputs.reconciliation && !!c.outputs.totals && !!c.outputs.forecast && !!c.outputs.report;
 
@@ -354,8 +355,8 @@ function Reports({ c }: { c: Ready }) {
         const a = document.createElement('a'); a.href = url; a.download = `fingence-summary-${c.processingId}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Reports" actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button><button type="button" className={primaryButton} onClick={printReport}><Printer aria-hidden="true" size={16} />Print or save PDF</button></div>} />
-        <SourceStrip context={c} />
+        <PageHeader eyebrow={`${periodLabel(s.period)} (${s.currency})`} title="Reports" actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button><button type="button" className={primaryButton} onClick={printReport}><Printer aria-hidden="true" size={16} />Print or save PDF</button></div>} />
+        <div className="print:hidden"><SourceStrip context={c} /></div>
         <div className="mt-6 border-b border-[var(--border)] print:hidden">
             <div role="tablist" aria-label="Report views" className="grid grid-cols-2 gap-2 sm:flex sm:gap-6">
                 <button ref={uploadedReportsTab} id="uploaded-reports-tab" role="tab" type="button" aria-selected={activeView === 'UPLOADED_REPORTS'} aria-controls="uploaded-reports-panel" tabIndex={activeView === 'UPLOADED_REPORTS' ? 0 : -1} onClick={() => setActiveView('UPLOADED_REPORTS')} onKeyDown={moveReportTab} className={`-mb-px min-h-12 border-b-2 px-3 py-3 text-left text-sm font-semibold transition-colors sm:px-4 ${activeView === 'UPLOADED_REPORTS' ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]'}`}>
@@ -373,24 +374,58 @@ function Reports({ c }: { c: Ready }) {
                     <span className="mt-1 block text-base font-semibold text-[var(--ink)]">Processing and reconciliation details</span>
                 </summary>
                 <div className="space-y-5 border-t border-[var(--border)] p-4 sm:p-5">
-                    <Panel title={`Management summary · ${s.businessName} · ${periodLabel(s.period)}`} eyebrow={`${usesOwnDocuments(c) ? c.job ? 'Your documents, processed on the FinGence server' : 'Your documents, processed locally' : 'Fictional sample documents'} · not for financial publication`}>
+                    <Panel title={`Management summary — ${s.businessName} (${periodLabel(s.period)})`} eyebrow={`${usesOwnDocuments(c) ? c.job ? 'Your documents, processed on the FinGence server' : 'Your documents, processed locally' : 'Fictional sample documents'} — not for financial publication`}>
                         <div className="space-y-5 p-4 text-sm leading-relaxed sm:p-6 [&>section]:border-b [&>section]:border-[var(--border)] [&>section]:pb-5 [&>section:last-of-type]:border-0 [&_h3]:mb-1 [&_h3]:text-[13px] [&_h3]:uppercase [&_h3]:tracking-[0.08em] [&_h3]:text-[var(--brand-ink)]">
                 <section><h3 className="font-semibold">Processing confidence</h3><p>{confidence.status === 'MEASURED' ? <><strong className="tabular-nums">{confidence.percent}%</strong> ({confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low'}). {[...confidence.read.reasons, ...confidence.explained.reasons].length ? `Fell short: ${[...confidence.read.reasons, ...confidence.explained.reasons].join('; ')}.` : 'Every bank record was read reliably, checked and explained.'}</> : `Incomplete: ${confidence.reason}`}</p><p className="mt-1 text-xs">{CONFIDENCE_DEFINITION}</p></section>
-                <section><h3 className="font-semibold">Sources</h3><ul className="mt-1 space-y-1 text-xs">{rep.sources.map(x => <li key={x.sha256} className="break-all">{x.role.replace('_', ' ').toLowerCase()}: {x.name}{technical ? ` · SHA-256 ${x.sha256}` : ''}</li>)}</ul></section>
+                <section><h3 className="font-semibold">Sources</h3><ul className="mt-1 space-y-1 text-xs">{rep.sources.map(x => <li key={x.sha256} className="break-all">{x.role.replace('_', ' ').toLowerCase()}: {x.name}{technical ? ` — SHA-256 ${x.sha256}` : ''}</li>)}</ul></section>
                 <section><h3 className="font-semibold">Bank cash movement</h3><p>Cash in {money(s.currency, rep.cash.credits)} ({rep.cash.creditRows} records); cash out {outflow(s.currency, rep.cash.debits)} ({rep.cash.debitRows}); net {money(s.currency, rep.cash.net)}. Not revenue, profit or a cash flow statement.</p></section>
-                <section><h3 className="font-semibold">Reconciliation</h3><p>Bank {money(s.currency, r.cashMovement.bank)} − ledger {money(s.currency, r.cashMovement.ledger)} = {money(s.currency, r.cashMovement.signedDifference)}.</p><p className="mt-1 text-xs">Matcher outcomes: {reconciliationStatuses.map(k => `${STATUS_LABEL[k]} ${r.counts[k]}`).join(' · ')}. {c.outputs.resolution ? c.outputs.resolution.summary : ''}</p>{c.outputs.notReconciled.length ? <p className="mt-1 text-xs">Not reconciled (one document only): {c.outputs.notReconciled.map(n => `${n.period} ${n.side === 'BANK' ? 'bank' : 'books'}`).join(', ')}.</p> : null}</section>
-                {periods.map(({ period, statement: st }) => <section key={period}><h3 className="font-semibold">Reconciliation statement (proposed){periods.length > 1 ? ` · ${periodLabel(period)}` : ''}</h3><p>{st.explained ? `Adjusted bank ${money(s.currency, st.bank.adjusted)} equals adjusted ledger ${money(s.currency, st.ledger.adjusted)}: the difference is fully explained by ${st.bank.items.length} bank-side timing items and ${st.ledger.items.length} proposed ledger corrections.` : `${money(s.currency, st.unexplained)} of the difference is not explained by any rule.`}</p><ul className="mt-1 space-y-0.5 text-xs">{[...st.bank.items, ...st.ledger.items, ...st.other].map(i => <li key={`${i.bankRecordId}:${i.ledgerRecordIds.join('|')}`}>{STATEMENT_LABEL[i.category]} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {money(s.currency, i.adjustment)}</li>)}</ul></section>)}
+                <section><h3 className="font-semibold">Reconciliation</h3><p>Bank {money(s.currency, r.cashMovement.bank)} − ledger {money(s.currency, r.cashMovement.ledger)} = {money(s.currency, r.cashMovement.signedDifference)}.</p><p className="mt-1 text-xs">Matcher outcomes: {reconciliationStatuses.map(k => `${STATUS_LABEL[k]} ${r.counts[k]}`).join(', ')}. {c.outputs.resolution ? c.outputs.resolution.summary : ''}</p>{c.outputs.notReconciled.length ? <p className="mt-1 text-xs">Not reconciled (one document only): {c.outputs.notReconciled.map(n => `${n.period} ${n.side === 'BANK' ? 'bank' : 'books'}`).join(', ')}.</p> : null}</section>
+                {periods.map(({ period, statement: st }) => <section key={period}><h3 className="font-semibold">Reconciliation statement (proposed){periods.length > 1 ? ` — ${periodLabel(period)}` : ''}</h3><p>{st.explained ? `Adjusted bank ${money(s.currency, st.bank.adjusted)} equals adjusted ledger ${money(s.currency, st.ledger.adjusted)}: the difference is fully explained by ${st.bank.items.length} bank-side timing items and ${st.ledger.items.length} proposed ledger corrections.` : `${money(s.currency, st.unexplained)} of the difference is not explained by any rule.`}</p><ul className="mt-1 space-y-0.5 text-xs">{[...st.bank.items, ...st.ledger.items, ...st.other].map(i => <li key={`${i.bankRecordId}:${i.ledgerRecordIds.join('|')}`}>{STATEMENT_LABEL[i.category]} — {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} — {money(s.currency, i.adjustment)}</li>)}</ul></section>)}
                 {periods.length ? <p className="text-xs">Every item comes from a stated rule; correcting entries are prepared for the books, not posted.</p> : null}
                 <section><h3 className="font-semibold">Unusual bank records</h3><p>{c.outputs.anomalyResolution ? `${rep.anomalyCandidates} of ${rep.cash.rows} bank records had a rule finding. ${c.outputs.anomalyResolution.summary}` : `${rep.anomalyCandidates} of ${rep.cash.rows} bank records have a rule finding.`} Findings are never fraud conclusions.</p></section>
                 <section><h3 className="font-semibold">Forecast</h3><p>{rep.forecast.status === 'AVAILABLE' ? `${rep.forecast.period} baseline: cash in ${money(s.currency, rep.forecast.credits)}, cash out ${outflow(s.currency, rep.forecast.debits)}, derived net ${money(s.currency, rep.forecast.net)} (six-month mean, backtested).` : `Unavailable: ${rep.forecast.detail}`}</p></section>
                 <section><h3 className="font-semibold">Verification</h3><p>{c.stages.filter(x => x.decision === 'AUTO_ACCEPTED').length} of {c.stages.length} stages auto-accepted after automated checks; {c.quarantine.length} items quarantined.</p></section>
                 <section><h3 className="font-semibold">Limitations</h3><ul className="mt-1 list-disc space-y-1 pl-5 text-xs">{rep.limitations.map(l => <li key={l}>{l}</li>)}</ul></section>
-                {technical ? <p className="text-xs text-[var(--muted)]">Processing {c.processingId} · {c.version}</p> : null}
+                {technical ? <p className="text-xs text-[var(--muted)]">Processing {c.processingId} ({c.version})</p> : null}
                         </div>
                     </Panel>
                     </div>
             </details>
         } />
+    </>;
+}
+
+type ReportsWorkspaceView = 'verified' | 'ai';
+
+/** One Reports destination with the original detailed document and visual six-section AI brief. */
+function ReportsWorkspace({ c, initial = 'verified' }: { c: Ready; initial?: ReportsWorkspaceView }) {
+    const [view, setView] = useState<ReportsWorkspaceView>(initial);
+    useEffect(() => {
+        const requested = new URLSearchParams(window.location.search).get('view') === 'ai' ? 'ai' : initial;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the query string is browser navigation state.
+        setView(requested);
+    }, [initial]);
+    function select(next: ReportsWorkspaceView) {
+        setView(next);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('print');
+        if (next === 'ai') url.searchParams.set('view', 'ai'); else url.searchParams.delete('view');
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    return <>
+        <nav aria-label="Report type" className="mb-6 border-b border-[var(--border)] print:hidden">
+            <div className="flex gap-1 overflow-x-auto">
+                <button type="button" aria-pressed={view === 'verified'} onClick={() => select('verified')} className={`min-w-max border-b-2 px-4 py-3 text-left transition-colors ${view === 'verified' ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'}`}>
+                    <span className="block text-sm font-semibold">Verified report</span>
+                    <span className="mt-0.5 block text-xs">Detailed document, evidence and PDF</span>
+                </button>
+                <button type="button" aria-pressed={view === 'ai'} onClick={() => select('ai')} className={`min-w-max border-b-2 px-4 py-3 text-left transition-colors ${view === 'ai' ? 'border-[var(--brand)] text-[var(--ink)]' : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'}`}>
+                    <span className="block text-sm font-semibold">AI report</span>
+                    <span className="mt-0.5 block text-xs">Six-section visual management brief</span>
+                </button>
+            </div>
+        </nav>
+        {view === 'verified' ? <Reports c={c} /> : <ConnectedAiReportPage />}
     </>;
 }
 
@@ -467,7 +502,8 @@ export function DemoModule({ view, context, layout }: { view: DemoView; context:
         case 'analytics': return <Analytics c={context} />;
         case 'anomalies': return <Anomalies c={context} />;
         case 'forecasting': return <Forecasting c={context} />;
-        case 'reports': return <Reports c={context} />;
+        case 'reports': return <ReportsWorkspace c={context} />;
+        case 'ai-report': return <ReportsWorkspace c={context} initial="ai" />;
         case 'ask': return <Ask c={context} />;
     }
 }
