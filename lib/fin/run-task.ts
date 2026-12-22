@@ -7,7 +7,7 @@ import { runTask, savedRunId, taskAvailable, type RunTaskName } from './agent-cl
 import type { KeptFinding } from './agent-wire';
 
 /** `kept`: the team already had it, from whom and when. The server checked every fact behind it again before sending it. */
-export type Found = { at: string; by: string | null };
+export type Found = { at: string; by: string | null; mine: boolean };
 export type TaskState<R> =
     | { status: 'IDLE' } | { status: 'RUNNING'; tools: string[]; steps: string[][] } | { status: 'DONE'; reply: R; kept?: Found }
     /** Nothing to show. `note` says why, in words; FinGence's own results on the page do not depend on it. */
@@ -60,7 +60,7 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         // Something was started here meanwhile, and its result is newer.
         if (of(id) !== before) return;
         restored.delete(id);
-        if (had.kept && good(had.kept.reply)) done(id, had.kept.reply, { at: had.kept.at, by: had.kept.by });
+        if (had.kept && good(had.kept.reply)) done(id, had.kept.reply, { at: had.kept.at, by: had.kept.by, mine: had.kept.mine });
         // One paid for in this tab stays when the server never kept it. A teammate's that is gone, or one with a changed fact, does not.
         else if (before.status === 'DONE' && (had.stale || before.kept)) forget(id);
     }
@@ -78,7 +78,7 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         const run = await saved(id, reopened, wait);
         if (!run) { put(id, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
         const had = (await team(run))?.kept;
-        if (had && good(had.reply)) { done(id, had.reply, { at: had.at, by: had.by }); return; }
+        if (had && good(had.reply)) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
         const steps: string[][] = [];
         const r = await runTask<R>(task, { version, run, processingId: id }, (tools, latest) => { steps.push(latest); put(id, { status: 'RUNNING', tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);

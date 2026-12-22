@@ -21,7 +21,7 @@ import { agentEnv } from './tools';
  * must be a signed-in member allowed to use AI, and the run must be one they may open. These calls do not go through the shared
  * Groq budget, whose limits would stop a task halfway; one person has one question, one review and one report at a time instead.
  */
-export type AgentHttpDeps = HistoryDeps & ClaudeDeps;
+export type AgentHttpDeps = HistoryDeps & ClaudeDeps & { keepMs?: number };
 const MAX_BODY_BYTES = 16_000;
 const notFound = () => new Response('Not found', { status: 404 });
 const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => claudeDoes(task) && !!deps.store;

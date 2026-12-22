@@ -56,25 +56,31 @@ async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<R
 /** How much a reply leaves out: items not gone through, or a finding that did not pass. */
 const leftOut = (reply: object) => { const r = reply as { left?: unknown; partial?: unknown }; return typeof r.left === 'number' ? r.left : r.partial === true ? 1 : 0; };
 
+/** The reply waits for this step, so a store that does not answer may not use up the time the route has left. */
+const KEEP_MS = 10_000;
 /**
- * Keeps a finding for the team. An incomplete one never replaces a fuller one that still holds. One that cannot be kept is
- * still shown to the person who asked for it.
+ * Keeps a finding for the team. An incomplete one never replaces a fuller one that still holds. One that cannot be kept, or
+ * not in time, is still shown to the person who asked for it.
  */
-export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
+export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & { keepMs?: number }, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
     // Only a code, never what was found: without it, nobody would know that the team pays for the same run twice.
     const notKept = (reason: string) => console.error(JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind, reason }));
     /** For an incomplete one: the finding it may replace, by its time, so that one a teammate keeps in the meantime stays. */
-    let over: string | null = null;
-    try {
+    let over: string | null = null, timer: ReturnType<typeof setTimeout> | undefined, late = false;
+    const save = async () => {
         if (leftOut(reply) > 0) {
             const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
             const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
             if (fuller && leftOut(fuller) < leftOut(reply)) return;
             over = had?.ok ? had.value.at : '-infinity';
         }
-        const saved = await rpc('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited), p_over: over }, deps.store, deps.transport);
-        if (!saved.ok) notKept(saved.error);
-    } catch { notKept('FAILED'); }
+        const saved = await rpc<{ kept?: boolean }>('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited), p_over: over }, deps.store, deps.transport);
+        if (late) return;
+        if (!saved.ok) notKept(saved.error); else if (saved.value.kept === false) notKept('NEWER_KEPT');
+    };
+    const slow = new Promise<void>(resolve => { timer = setTimeout(() => { late = true; notKept('SLOW'); resolve(); }, deps.keepMs ?? KEEP_MS); });
+    await Promise.race([save().catch(() => { if (!late) notKept('FAILED'); }), slow]);
+    clearTimeout(timer);
 }
 
 /** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
@@ -88,5 +94,5 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
     const reply = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
-    return reply ? json({ kept: { reply, at: had.value.at, by: had.value.by } }) : nothing(true);
+    return reply ? json({ kept: { reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
 }

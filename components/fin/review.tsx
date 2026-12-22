@@ -37,7 +37,7 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
 /** Where a finding the team already had comes from. */
 export function KeptWords({ kept }: { kept?: FoundBefore }) {
     if (!kept) return null;
-    return <>Found on {new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, asked for by {whoDid({ by: kept.by, mine: false })}. FinGence checked every figure in it again just now, without asking Claude. </>;
+    return <>Found on {new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, asked for by {kept.mine ? 'you' : whoDid({ by: kept.by, mine: false })}. FinGence checked every figure in it again just now, without asking Claude. </>;
 }
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 /** The card by itself, drawn from its state alone. */

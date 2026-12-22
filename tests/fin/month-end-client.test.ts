@@ -30,15 +30,15 @@ describe('the month-end check in the browser', () => {
         expect(seen).toEqual(['[]', '[["needs_you"]]', '[["needs_you"],["transactions"]]']); expect(client.of('abc')).toEqual({ status: 'DONE', reply: CHECKED });
     });
     it('shows what a teammate already has, by itself or on a click, and pays nothing', async () => {
-        kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid' };
+        kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: false };
         await client.look('abc', null);
-        expect(client.of('abc')).toEqual({ status: 'DONE', reply: CHECKED, kept: { at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid' } });
+        expect(client.of('abc')).toEqual({ status: 'DONE', reply: CHECKED, kept: { at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: false } });
         store.clear(); await load(); await client.start('abc', null, now);
         expect(client.of('abc').status).toBe('DONE'); expect(posted).toBe(0);
         await load(); expect(client.of('abc')).toMatchObject({ kept: { by: 'ana@example.invalid' } });
     });
     it('keeps looking while a run that has just finished is still being saved', async () => {
-        vi.useFakeTimers({ now: 0 }); saved = false; kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid' };
+        vi.useFakeTimers({ now: 0 }); saved = false; kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: false };
         await client.look('abc', null, async ms => { vi.setSystemTime(Date.now() + ms); saved = true; });
         expect(client.of('abc').status).toBe('DONE'); expect(posted).toBe(0);
         // One that is never saved is given up on, and looked for again the next time the page asks.
@@ -49,14 +49,14 @@ describe('the month-end check in the browser', () => {
     });
     it('a copy kept in the tab is checked with the server after a reload: replaced by a newer one, dropped when a fact behind it changed', async () => {
         await client.start('abc', null, now); await load(); expect(client.of('abc')).toEqual({ status: 'DONE', reply: CHECKED });
-        const newer = { ...CHECKED, left: 0 }; kept = { reply: newer, at: '2026-12-20T05:00:00Z', by: 'ben@example.invalid' };
+        const newer = { ...CHECKED, left: 0 }; kept = { reply: newer, at: '2026-12-20T05:00:00Z', by: 'ben@example.invalid', mine: false };
         await client.look('abc', null); expect(client.of('abc')).toMatchObject({ reply: { left: 0 }, kept: { by: 'ben@example.invalid' } });
         await load(); kept = null; stale = true; await client.look('abc', null); expect(client.of('abc').status).toBe('IDLE');
         await load(); expect(client.of('abc').status).toBe('IDLE');
     });
     it('a result paid for here stays when the server never kept it, but a teammate\'s that is gone does not', async () => {
         await client.start('abc', null, now); await load(); await client.look('abc', null); expect(client.of('abc').status).toBe('DONE');
-        store.clear(); await load(); kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid' }; await client.look('abc', null);
+        store.clear(); await load(); kept = { reply: CHECKED, at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: false }; await client.look('abc', null);
         await load(); kept = null; await client.look('abc', null); expect(client.of('abc').status).toBe('IDLE');
     });
     it('looking starts nothing, and is done once for a run', async () => {
@@ -78,7 +78,8 @@ describe('the card', async () => {
         expect(said).toMatch(/Nothing was settled or changed/);
     });
     it('says whose finding it is when the team already had it', () => {
-        expect(card({ status: 'DONE', reply: CHECKED, kept: { at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid' } })).toMatch(/Found on 20 December 2026, asked for by Ana\. FinGence checked every figure in it again/);
+        expect(card({ status: 'DONE', reply: CHECKED, kept: { at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: true } })).toMatch(/Found on 20 December 2026, asked for by you\. FinGence/);
+        expect(card({ status: 'DONE', reply: CHECKED, kept: { at: '2026-12-20T03:00:00Z', by: 'ana@example.invalid', mine: false } })).toMatch(/Found on 20 December 2026, asked for by Ana\. FinGence checked every figure in it again/);
     });
     it('a failure leaves the items as they were and offers another try', () => {
         expect(card({ status: 'ENDED', note: 'It took too long.' })).toMatch(/It took too long\. The open items are the same as before\. Try again/);

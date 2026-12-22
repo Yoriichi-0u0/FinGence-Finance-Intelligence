@@ -79,6 +79,19 @@ describe('who is handling an open item', () => {
         expect(await change(admin, 'REOPEN')).toMatchObject({ status: 200, rows: [{ state: 'TAKEN', by: 'ana@example.invalid', mine: false, note: 'It was the March rent.' }] });
         expect(await change(admin, 'REOPEN')).toMatchObject({ status: 409, code: 'NOT_DONE' });
     });
+    it('the note of the one who finished it never stands under the next person\'s name', async () => {
+        const opened = async () => { await db.query('delete from fingence_workspace.item_work'); await change(ana, 'DONE', { note: 'It was the March rent.' }); await change(admin, 'REOPEN'); };
+        await opened();
+        expect(await change(admin, 'TAKE_OVER')).toMatchObject({ status: 200, rows: [{ state: 'TAKEN', by: 'admin@example.invalid', note: null }] });
+        // Someone else who takes it once its holder has no access starts without the note as well.
+        await opened(); await db.query("update fingence_workspace.members set active = false where email = 'ana@example.invalid'");
+        try { expect(await change(ben, 'TAKE')).toMatchObject({ status: 200, rows: [{ state: 'TAKEN', by: 'ben@example.invalid', note: null }] }); }
+        finally { await db.query("update fingence_workspace.members set active = true where email = 'ana@example.invalid'"); }
+        // The person who wrote it keeps it, to change or to save again.
+        await opened();
+        expect(await change(ana, 'TAKE')).toMatchObject({ status: 200, rows: [{ by: 'ana@example.invalid', note: 'It was the March rent.' }] });
+        expect(await change(ana, 'DONE', { note: 'It was the April rent.' })).toMatchObject({ status: 200, rows: [{ state: 'DONE', note: 'It was the April rent.' }] });
+    });
     it('giving it back frees it, and an Admin can take over or free a teammate\'s', async () => {
         await change(ana, 'TAKE');
         expect(await change(ana, 'GIVE_BACK')).toMatchObject({ status: 200, rows: [] });

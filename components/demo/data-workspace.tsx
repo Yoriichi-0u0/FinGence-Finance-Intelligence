@@ -96,7 +96,7 @@ export default function DemoDataWorkspace() {
     return <>
         <PageHeader eyebrow="Documents" title="Process documents" description="Choose a bank statement and a general ledger, process them once, and every page shows the checked results." />
         <GettingStarted />
-        <Steps current={current} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
+        <Steps current={current} reach={context ? 3 : begun ? 2 : 1} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
         <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="mb-6 text-[14px] leading-relaxed">
             <div className="flex gap-2.5">
                 <ShieldAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--warn)]" />
@@ -238,15 +238,16 @@ export default function DemoDataWorkspace() {
 
 type Step = 1 | 2 | 3;
 const STEPS: { n: Step; label: string; href: string }[] = [{ n: 1, label: 'Choose', href: '#choose' }, { n: 2, label: 'Process', href: '#process' }, { n: 3, label: 'See results', href: '#results' }];
-/** Where the person is in the three steps; while processing, the second step shows how far it has got. */
-function Steps({ current, progress }: { current: Step; progress: { done: number; total: number } | null }) {
+/** Where the person is in the three steps; while processing, the second step shows how far it has got. A step links to its panel once that is on the page (`reach`). */
+function Steps({ current, reach, progress }: { current: Step; reach: Step; progress: { done: number; total: number } | null }) {
     return <nav aria-label="Steps" className="mb-5">
         <ol className="grid grid-cols-3 gap-2">{STEPS.map(({ n, label, href }) => {
             const done = n < current, here = n === current;
-            return <li key={n}><a href={href} aria-current={here ? 'step' : undefined} className={`flex h-full min-h-12 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center text-sm ring-1 ring-inset transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)] ring-[var(--brand-line)]' : 'bg-[var(--surface)] ring-[var(--border)] hover:bg-[var(--surface-subtle)]'}`}>
+            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center text-sm ring-1 ring-inset transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)] ring-[var(--brand-line)]' : `bg-[var(--surface)] ring-[var(--border)] ${n <= reach ? 'hover:bg-[var(--surface-subtle)]' : ''}`}`, inside = <>
                 <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-[var(--good)] text-white' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
                 <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-[11px] text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
-            </a></li>;
+            </>;
+            return <li key={n}>{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
         })}</ol>
     </nav>;
 }

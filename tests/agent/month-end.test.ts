@@ -69,7 +69,7 @@ const honest = (n: number) => Array.from({ length: n }, (_, i): Said => [`item $
 const check = (script: ReturnType<typeof scriptedClaude>, s: { run: string; processingId: string }, cookie: string | undefined = finance) => monthEndRun(post('/api/ai/agent/month-end', cookie, { version: MONTH_END_VERSION, run: s.run, processingId: s.processingId }), { ...deps(), client: script.client, sleep: async () => undefined });
 const last = async <R>(r: Response) => (JSON.parse((await r.text()).trim().split('\n').at(-1)!) as { reply: R }).reply;
 const checked = async (r: Response) => { const reply = await last<MonthEndReply>(r); if (reply.status !== 'CHECKED') throw Error(JSON.stringify(reply)); return reply; };
-const again = async (get: typeof monthEndGet, run: string, cookie = teammate, d = deps()) => (await (await get(new Request(`${ORIGIN}/x?run=${run}`, { headers: { host: 'localhost:3000', cookie } }), d)).json()).kept as { reply: object; at: string; by: string } | null;
+const again = async (get: typeof monthEndGet, run: string, cookie = teammate, d = deps()) => (await (await get(new Request(`${ORIGIN}/x?run=${run}`, { headers: { host: 'localhost:3000', cookie } }), d)).json()).kept as { reply: object; at: string; by: string; mine: boolean } | null;
 const LIST: [string] = ['needs_you'], CASH: [string] = ['cash_summary'];
 
 describe('every open item is gone through', () => {
@@ -245,6 +245,8 @@ describe('what was found is kept for the team', () => {
         const reply = await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(1))]), s())); log = [];
         const kept = await again(monthEndGet, s().run);
         expect(kept).toMatchObject({ by: 'finance@example.invalid', reply: JSON.parse(JSON.stringify(reply)) }); expect(log).toEqual([]);
+        // The person who asked reads that it was them.
+        expect(kept?.mine).toBe(false); expect(await again(monthEndGet, s().run, finance)).toMatchObject({ by: 'finance@example.invalid', mine: true });
         // Reading it needs no AI and no setting: a Superadmin may have turned Claude off since.
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', ''); expect(await again(monthEndGet, s().run)).not.toBeNull();
     });
@@ -302,8 +304,10 @@ describe('what was found is kept for the team', () => {
             if (String(url).endsWith('fingence_workspace_save_finding')) await db.query(`update fingence_workspace.fin_findings set content = $2::jsonb, created_at = now() + interval '1 second' where ${row}`, [two.processingId, JSON.stringify(was.content)]);
             return transport(url, init);
         };
-        const script = scriptedClaude([look(LIST, CASH), say(...one), say(...one), say(...one)]);
+        const script = scriptedClaude([look(LIST, CASH), say(...one), say(...one), say(...one)]), said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         expect(await checked(await monthEndRun(post('/api/ai/agent/month-end', teammate, { version: MONTH_END_VERSION, run: two.run, processingId: two.processingId }), { ...deps(), transport: between, client: script.client, sleep: async () => undefined }))).toMatchObject({ left: 1 });
+        // Nothing was written, and the server log says so.
+        expect(said.mock.calls).toEqual([[JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind: 'MONTH_END', reason: 'NEWER_KEPT' })]]); said.mockRestore();
         expect((await again(monthEndGet, two.run))?.reply).toMatchObject({ left: 0, items: [{}, {}] });
     });
     it('the same for Fin\'s own review: one with a finding left out does not replace a complete one', async () => {
@@ -320,6 +324,13 @@ describe('what was found is kept for the team', () => {
         expect(said.mock.calls).toEqual([[JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind: 'MONTH_END', reason: 'STORE_HTTP_500' })]]);
         said.mockRestore();
     });
+    it('a store that does not answer never holds back what was paid for', async () => {
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined), stuck: typeof fetch = (url, init) => String(url).endsWith('fingence_workspace_save_finding') ? new Promise(() => undefined) : transport(url, init);
+        const script = scriptedClaude([look(LIST, CASH), say(...honest(1))]), started = Date.now();
+        const reply = await checked(await monthEndRun(post('/api/ai/agent/month-end', finance, { version: MONTH_END_VERSION, run: s().run, processingId: s().processingId }), { ...deps(), transport: stuck, client: script.client, sleep: async () => undefined, keepMs: 50 }));
+        expect(reply.status).toBe('CHECKED'); expect(Date.now() - started).toBeLessThan(5_000);
+        expect(said.mock.calls).toEqual([[JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind: 'MONTH_END', reason: 'SLOW' })]]); said.mockRestore();
+    }, 10_000);
     it('only for someone signed in to the organization', async () => {
         expect((await monthEndGet(new Request(`${ORIGIN}/x?run=${s().run}`), deps())).status).toBe(401);
         expect(await again(monthEndGet, 'not-an-id')).toBeNull();

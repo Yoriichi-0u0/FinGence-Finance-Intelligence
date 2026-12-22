@@ -27,6 +27,14 @@ describe('public demo notices', () => {
         expect(text).toContain('This is not live AI inference.');
         expect(text).not.toMatch(/fictional data(?! only)/i);
     });
+    it('links to a step only when that part of the page is there', () => {
+        const html = renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoDataWorkspace)));
+        const links = [...html.matchAll(/href="#([a-z-]+)"/g)].map(m => m[1]);
+        expect(links).toContain('choose');
+        for (const id of links) expect(html, id).toContain(`id="${id}"`);
+        // The three steps are still named, so a person sees what comes next.
+        expect(page(createElement(DemoDataWorkspace))).toMatch(/Choose.*Process.*See results/);
+    });
     it('keeps the banner rule-based and never calls every document fictional', () => {
         const text = page(createElement(DemoBanner));
         expect(text).toContain('rule-based processing in your browser, not live AI');

@@ -54,7 +54,7 @@ export type MonthEndReply =
     | { status: 'CHECKED'; items: MonthEndItem[]; left: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
     | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
 /** A finding the team already has, checked again before it was sent. */
-export type KeptFinding<R> = { reply: R; at: string; by: string | null };
+export type KeptFinding<R> = { reply: R; at: string; by: string | null; mine: boolean };
 
 // ---- The commentary of the AI report, written in one task ----
 export const REPORT_VERSION = 'fingence-agent-report-v1';
