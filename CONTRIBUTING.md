@@ -5,8 +5,8 @@ Every change therefore goes through a pull request.
 
 ## Before you start
 
-1. Read [`docs/handoff/CURRENT.md`](docs/handoff/CURRENT.md) and [`AGENTS.md`](AGENTS.md). If you use an
-   AI coding assistant, it reads `AGENTS.md` first.
+1. Read [`docs/handoff/CURRENT.md`](docs/handoff/CURRENT.md) and [`CLAUDE.md`](CLAUDE.md). Claude Code reads
+   `CLAUDE.md` by itself. If you use another AI coding assistant, tell it to read that file first.
 2. Branch from the latest `main` (`git fetch origin && git switch -c feature/<name> origin/main`).
    Do not upload files through the GitHub web page: it replaces whole files from an old copy and drops
    other people's changes.
