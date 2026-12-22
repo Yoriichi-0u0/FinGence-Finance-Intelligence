@@ -49,6 +49,8 @@
   --place-outlook: #960157;
   --place-reports: #2c2c35;
   --place-none: #111116;
+  /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
+  --place: var(--place-none);
   /* Fin's own two blues. */
   --fin: #2f6df6;
   --fin-edge: #1e40af;
@@ -117,7 +119,7 @@
   --chart-out: var(--thread-4);
   --chart-net: var(--ink);
   /* Money in, as words. */
-  --in-ink: #00608f;
+  --in-ink: #004c75;
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -509,6 +511,10 @@ input[aria-invalid="true"] {
   height: 16px;
   pointer-events: none;
   background: linear-gradient(var(--ground), var(--ground)) 0 4px / 100% 6px no-repeat, linear-gradient(var(--ground), var(--ground)) 0 13px / 100% 3px no-repeat;
+}
+/* A page with no band of its own (Ask, a page that is not there) starts a little below the top one. */
+[data-band] + :not(.selvedge):not(:has(.selvedge)) {
+  margin-top: 1.25rem;
 }
 /* The place or page one is in is a filled pill; where the browser drops fills, it is underlined. */
 @media (forced-colors: active) {

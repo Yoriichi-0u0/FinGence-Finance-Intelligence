@@ -61,7 +61,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         {t.notes.length ? <div className="mt-11"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
         <FinReview c={c} open={n} />
         <MonthEndCheck c={c} open={n} />
-        <Cloth className="mt-9 [.selvedge+&]:mt-0" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border-2 border-t-0 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
+        <Cloth className="pt-9 [.selvedge+&]:pt-0" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border-2 border-t-0 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
 
         {entries ? <Part id="entries" kind="drafted" title={entries.title} figure={<ul>{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-4 first:pt-0 last:border-0 @[60rem]:first:pt-1">
             <Stitch kind="drafted" size={28} className="text-[var(--brand)]" />

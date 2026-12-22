@@ -66,14 +66,14 @@ const over = (top: string, opacity: number, ground: string) => '#' + [1, 3, 5].m
 
 const PAPER = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'];
 /** What most of a page is written in. WCAG AAA: 7 to 1. */
-const BODY = ['--ink', '--muted', '--muted-strong', '--routine'];
+const BODY = ['--ink', '--muted', '--muted-strong', '--routine', '--in-ink'];
 /** All other text and what it is written on. WCAG AA: 4.5 to 1. */
 const TEXT: [string, string[]][] = [
     ['--brand', ['--canvas', '--surface', '--surface-subtle', '--brand-soft']], ['--brand-ink', [...PAPER, '--brand-soft']],
     ['--good-ink', [...PAPER, '--good-soft']], ['--warn-ink', [...PAPER, '--warn-soft']], ['--bad-ink', [...PAPER, '--bad-soft']],
     ['--good', ['--surface']], ['--warn', ['--surface', '--warn-soft']], ['--bad', ['--surface', '--bad-soft']], ['--tick', PAPER],
     ['--on-solid', ['--attention', '--brand-solid', '--brand-solid-hover']], ['--on-brand', ['--brand-solid', '--brand-solid-hover']], ['--on-need', ['--need']], ['--on-good', ['--good']], ['--on-warn', ['--warn']],
-    ['--ink', ['--press', '--press-hover']], ['--in-ink', ['--canvas', '--surface', '--surface-subtle']],
+    ['--ink', ['--press', '--press-hover']],
     ['--band-ink', ['--band']], ['--band-muted', ['--band']], ['--rail-ink', ['--rail']], ['--rail-muted', ['--rail']], ['--rail-good', ['--rail']],
 ];
 const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
