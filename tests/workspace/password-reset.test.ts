@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as path, resolve } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
@@ -169,6 +172,116 @@ describe('what is kept', () => {
         const code = await codeFor(admin, 'again@example.invalid');
         await db.exec(readFileSync('supabase/sql/workspace-v15-password-reset.sql', 'utf8'));
         expect((await reset('again@example.invalid', code)).status).toBe(200);
+    });
+});
+
+/** The owner's way: the script writes the code to a private file and prints one line of SQL, which is then run as the database's owner. */
+function ownerScript(...args: string[]) {
+    const cwd = mkdtempSync(path(tmpdir(), 'fingence-owner-'));
+    try {
+        const printed = execFileSync(process.execPath, [resolve('scripts/workspace-owner-code.mjs'), ...args], { cwd, encoding: 'utf8', stdio: 'pipe' });
+        const dir = path(cwd, '.local/workspace'), [file] = readdirSync(dir), text = readFileSync(path(dir, file), 'utf8');
+        const mode = (p: string) => (statSync(p).mode & 0o777).toString(8);
+        return { printed, text, code: text.match(/^Code: (.+)$/m)![1], sql: printed.match(/^select .+;$/m)![0], modes: [mode(path(cwd, '.local')), mode(dir), mode(path(dir, file))] };
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+}
+const recover = (email: string, hash: string) => db.query('select fingence_workspace.recover_superadmin($1, $2)', [email, hash]);
+
+describe('a Superadmin who forgot their password', () => {
+    // A Superadmin of their own for each test, joined with an owner code, so that the one above stays signed in.
+    const another = async (email: string) => { const made = ownerScript('SAIC', email); await db.exec(made.sql); return cookieOf(await join({ code: made.code, password: OLD })); };
+    const recovered = async (email: string) => { const made = ownerScript('--reset', email); await db.exec(made.sql); return made.code; };
+
+    it('gets back in with a code from the owner\'s script and the one line it prints', async () => {
+        const email = 'super-lost@example.invalid', first = await another(email), before = await member(email);
+        const made = ownerScript('--reset', ' Super-Lost@example.invalid ');
+        // Until the line is run, the code is worth nothing.
+        expect(await answer(await reset(email, made.code))).toEqual(REFUSED);
+        await db.exec(made.sql);
+        expect([(await signIn(email, OLD)).status, await kind(first)]).toEqual([200, 'SIGNED_IN']);
+        const done = await reset(email, made.code);
+        expect(await answer(done.clone())).toMatchObject([200, { signedIn: true, role: 'SUPERADMIN', email }]);
+        expect([await kind(cookieOf(done)), await kind(first)]).toEqual(['SIGNED_IN', 'ENDED']);
+        expect([(await signIn(email, OLD)).status, (await signIn(email, NEW)).status]).toEqual([401, 200]);
+        expect((await member(email)).id).toBe(before.id);
+        expect(await answer(await reset(email, made.code, 'one more passphrase'))).toEqual(REFUSED);
+    });
+    it('the script never prints the code, and only its owner can read the file', () => {
+        const made = ownerScript('--reset', 'super@example.invalid');
+        expect(made.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(made.printed).not.toContain(made.code);
+        expect(made.sql).toBe(`select fingence_workspace.recover_superadmin('super@example.invalid', '${secretHash(made.code)}');`);
+        expect(made.text).toContain('/reset-password');
+        expect(made.modes).toEqual(['700', '700', '600']);
+        for (const wrong of [['--reset'], ['--reset', 'not an email'], ['--reset', 'a@example.invalid', 'extra']]) expect(() => ownerScript(...wrong), wrong.join(' ')).toThrow(/Usage/);
+    });
+    it('the code lasts a day, and ends when a newer one is made or the password is changed', async () => {
+        const email = 'super-codes@example.invalid', cookie = await another(email), older = await recovered(email), newer = await recovered(email);
+        expect(await answer(await reset(email, older))).toEqual(REFUSED);
+        const hours = async (code: string) => (await db.query<{ h: number }>('select round(extract(epoch from expires_at - created_at) / 3600)::int h from fingence_workspace.password_resets where code_hash = $1', [secretHash(code)])).rows[0].h;
+        expect(await hours(newer)).toBe(24);
+        expect((await h.changePassword(post('/api/workspace/password', { current: OLD, next: 'remembered it after all' }, cookie), deps)).status).toBe(200);
+        expect(await answer(await reset(email, newer))).toEqual(REFUSED);
+        const late = await recovered(email);
+        await db.query("update fingence_workspace.password_resets set expires_at = now() - interval '1 second' where code_hash = $1", [secretHash(late)]);
+        expect(await answer(await reset(email, late))).toEqual(REFUSED);
+        // A change of their access or role, however it is made, ends it too.
+        const changed = await recovered(email);
+        await db.query('update fingence_workspace.members set version = version + 1 where email = $1', [email]);
+        expect(await answer(await reset(email, changed))).toEqual(REFUSED);
+    });
+    it('is the only one it works for: everyone else has someone above them', async () => {
+        await joined(admin, 'not-super@example.invalid');
+        const count = async () => (await db.query<{ n: number }>('select count(*)::int n from fingence_workspace.password_resets')).rows[0].n, before = await count();
+        for (const email of ['not-super@example.invalid', 'admin@example.invalid', 'nobody@example.invalid']) await expect(recover(email, secretHash(newSecret())), email).rejects.toThrow(/No Superadmin/);
+        await another('super-off@example.invalid');
+        await db.query("update fingence_workspace.members set active = false where email = 'super-off@example.invalid'");
+        await expect(recover('super-off@example.invalid', secretHash(newSecret()))).rejects.toThrow(/No Superadmin/);
+        // The code itself, pasted where its hash belongs, is refused rather than kept.
+        await expect(recover('super@example.invalid', newSecret())).rejects.toThrow();
+        expect(await count()).toBe(before);
+    });
+    it('the app cannot make one: not with its own key, nor through the address it calls', async () => {
+        const f = 'fingence_workspace.recover_superadmin(text, text)', sql = readFileSync('supabase/sql/workspace-v15-password-reset.sql', 'utf8');
+        const may = async () => (await db.query(`select has_function_privilege('anon', '${f}', 'execute') a, has_function_privilege('authenticated', '${f}', 'execute') b, has_function_privilege('service_role', '${f}', 'execute') c`)).rows[0];
+        expect(await may()).toEqual({ a: false, b: false, c: false });
+        // Supabase can give new functions to these roles by default; the SQL takes that back.
+        await db.exec(`grant execute on function ${f} to public, anon, authenticated, service_role`);
+        await db.exec(sql);
+        expect(await may()).toEqual({ a: false, b: false, c: false });
+        // The app reaches functions in the public schema only.
+        expect((await db.query("select n.nspname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname like '%recover_superadmin%'")).rows).toEqual([{ nspname: 'fingence_workspace' }]);
+    });
+    it('is in the audit trail as the owner\'s doing, without the code', async () => {
+        const email = 'super-audited@example.invalid'; await another(email);
+        const code = await recovered(email); await reset(email, code);
+        const rows = (await db.query("select x.action, m.email actor, x.detail from fingence_workspace.audit x left join fingence_workspace.members m on m.id = x.actor_id where x.target_id = $1 and x.action like 'member.%reset%' order by x.id", [(await member(email)).id])).rows;
+        expect(rows).toEqual([{ action: 'member.reset_issued', actor: null, detail: { email, issuer: 'OWNER' } }, { action: 'member.password_reset', actor: email, detail: {} }]);
+        const all = JSON.stringify((await db.query('select * from fingence_workspace.audit')).rows);
+        for (const secret of [code, secretHash(code)]) expect(all).not.toContain(secret);
+    });
+    it('lets everyone back in after a restored backup, when nobody has a password', async () => {
+        const world = await workspaceDatabase(), kept = [db, deps] as const;
+        try {
+            db = world; deps = { ...deps, transport: rpcTransport(world) };
+            await db.exec(`insert into fingence_workspace.organizations (name) values ('SAIC');
+                insert into fingence_workspace.members (organization_id, email, role, password_hash) select id, e, r, repeat('x', 40) from fingence_workspace.organizations, (values ('s@example.invalid', 'SUPERADMIN'), ('a@example.invalid', 'ADMIN'), ('f@example.invalid', 'FINANCE')) v(e, r)`);
+            const s = cookieOf(await reset('s@example.invalid', await recovered('s@example.invalid')));
+            const a = cookieOf(await reset('a@example.invalid', await codeFor(s, 'a@example.invalid')));
+            expect((await reset('f@example.invalid', await codeFor(a, 'f@example.invalid'))).status).toBe(200);
+        } finally { [db, deps] = kept; await world.close(); }
+    });
+    it('is told whom to ask on the sign-in page', () => {
+        expect(readFileSync('components/workspace/access.tsx', 'utf8')).toMatch(/A Superadmin asks the person who runs FinGence’s database\./);
+    });
+    it('the SQL also repairs a store that already has the first version of the table', async () => {
+        await db.exec(`alter table fingence_workspace.password_resets drop constraint password_resets_issuer; delete from fingence_workspace.password_resets where issued_by is null;
+            alter table fingence_workspace.password_resets alter column issued_by set not null, alter column issuer_version set not null`);
+        await db.exec(readFileSync('supabase/sql/workspace-v15-password-reset.sql', 'utf8'));
+        const email = 'super-old-store@example.invalid'; await another(email);
+        expect((await reset(email, await recovered(email))).status).toBe(200);
+        // Half an issuer is no issuer.
+        await expect(db.query("update fingence_workspace.password_resets set issuer_version = 1 where issued_by is null")).rejects.toThrow(/password_resets_issuer/);
     });
 });
 

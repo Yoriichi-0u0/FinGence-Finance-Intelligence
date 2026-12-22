@@ -9,7 +9,8 @@
 - **Not in a backup,** like sessions and invitations, so `BACKUP_TABLES` is unchanged.
 - **Joining asks for the email too.** A password manager saves the field before the password as the username, which was the code. The server refuses an email the invitation was not sent to, with the same answer as for an unknown code. Do not look up the email from the code: that would tell anyone holding it whose it is.
 - **Pages open without a session:** `AUTH_PAGES` (`lib/workspace/auth-pages.ts`) is the one list for `proxy.ts`, the app shell and the session check.
-- **Not built:** a Superadmin has nobody above them, so nobody can make a code for one. The owner decides how that is done.
+- **A Superadmin has nobody above them,** so only the owner of the database makes their code: `node scripts/workspace-owner-code.mjs --reset <email>` writes it to a private file and prints one line for the Supabase SQL editor, `fingence_workspace.recover_superadmin`. Keep that function out of the `public` schema and away from `service_role`: the app must never be able to call it. Such a row has no `issued_by` and no `issuer_version`.
+- **After v15 is on Production,** check that `has_function_privilege('service_role', 'fingence_workspace.recover_superadmin(text, text)', 'execute')` is false there.
 - **Tests:** `tests/workspace/password-reset.test.ts`.
 
 ## Approving a match whose reference differs — 19 December 2026

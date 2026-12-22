@@ -83,7 +83,7 @@ export function SignIn() {
             <button type="submit" className={`${primaryButton} w-full justify-center`} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <LogIn aria-hidden="true" size={16} />}Sign in</button>
             <details className="text-sm">
                 <summary className="flex min-h-11 w-fit cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Forgot your password?</summary>
-                <p className="text-[var(--muted-strong)]">Ask your Admin for a reset code. If you are an Admin, ask a Superadmin. Then <Link href="/reset-password" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">enter the code</Link> and choose a new password.</p>
+                <p className="text-[var(--muted-strong)]">Ask your Admin for a reset code. If you are an Admin, ask a Superadmin. A Superadmin asks the person who runs FinGence’s database. Then <Link href="/reset-password" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">enter the code</Link> and choose a new password.</p>
             </details>
         </form>
         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">

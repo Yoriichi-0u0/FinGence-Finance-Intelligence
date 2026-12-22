@@ -45,6 +45,9 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
   and the person uses it on `/reset-password` with their email and a new password. 24 hours, once, stored only as SHA-256.
   Every refusal is the same answer. Both steps are audited, never the code or a password. An Admin who makes a code could
   also use it, so the audit trail, which Superadmins read, shows who made it and when it was used.
+- **A Superadmin who forgot theirs:** nobody is above them, so the owner of the database makes the code (see
+  [Owner codes](#owner-codes)). The app cannot: the function is outside the `public` schema, and the service role may not
+  execute it. The audit trail shows it as made by "owner".
 - **Testing checklist (removed 19 December 2026):** the page and its routes are gone. The answers members gave stay in
   `fingence_workspace.uat_results`, with the functions of `workspace-v8-uat.sql`, until the owner decides to delete them.
 - **Assistant name:** each member may rename their assistant, Fin by default (`workspace-v9-assistant.sql`, one strict
@@ -94,7 +97,9 @@ The functions check it (`fingence_workspace.valid_dashboard`), and so does a CHE
 - The "Last processing runs" card reads `/api/workspace/log` and is offered only to Admins and above (and hidden when viewing as Finance).
 - A new card needs a migration that replaces `valid_dashboard` with the new ID list.
 
-## Owner bootstrap
+## Owner codes
+
+The first Superadmin, or another one:
 
 ```bash
 node scripts/workspace-owner-code.mjs "SAIC" superadmin@example.com
@@ -103,6 +108,16 @@ node scripts/workspace-owner-code.mjs "SAIC" superadmin@example.com
 The command writes a one-time Superadmin code to `.local/workspace/` and prints only its hash and the SQL to run as the
 owner (`select public.fingence_workspace_bootstrap(...)`). The first run creates the SAIC organization; later runs reuse it.
 Then open `/join` with the code and that email.
+
+A Superadmin who forgot their password, or anyone's way back in after a restored backup, starting with a Superadmin:
+
+```bash
+node scripts/workspace-owner-code.mjs --reset superadmin@example.com
+```
+
+It writes a one-time reset code to `.local/workspace/` and prints one line to run in the Supabase SQL editor
+(`select fingence_workspace.recover_superadmin(...)`). Then open `/reset-password` with the code and that email, within 24
+hours. It works only for a Superadmin whose access is on. Delete the file afterwards.
 
 ## Locally
 

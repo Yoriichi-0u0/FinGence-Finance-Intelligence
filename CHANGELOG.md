@@ -11,7 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Added
-- **A way back in when you forget your password:** ask your Admin for a reset code (an Admin asks a Superadmin), choose **Forgot your password?** on the sign-in page, and enter the code with your email and a new password. A code works once, for 24 hours. Your old password works until you use it, and you are then signed out everywhere else. Your role and saved work stay.
+- **A way back in when you forget your password:** ask your Admin for a reset code (an Admin asks a Superadmin, and a Superadmin asks the person who runs the database), choose **Forgot your password?** on the sign-in page, and enter the code with your email and a new password. A code works once, for 24 hours. Your old password works until you use it, and you are then signed out everywhere else. Your role and saved work stay.
 - **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
 
 ### Fixed

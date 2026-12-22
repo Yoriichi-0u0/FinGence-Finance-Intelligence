@@ -4,26 +4,34 @@
 --     Like sessions and invitations they are left out of a backup, so the backup's table list stays as it is.
 --   - fingence_workspace_make_reset: an Admin for a Finance user, a Superadmin also for an Admin. A new code ends the last one.
 --     The person's password keeps working until the code is used.
+--   - fingence_workspace.recover_superadmin: a code for a Superadmin, who has nobody above them. Only the owner of the database runs
+--     it, in the SQL editor, with the line that `node scripts/workspace-owner-code.mjs --reset <email>` prints. The app cannot: it is
+--     not in the public schema, and the app's own key may not execute it. Such a code has no issuer.
 --   - fingence_workspace_reset_password: the code, the person's own email and the new hash. It ends every session of theirs and
 --     changes nothing else. Every refusal is the same one, so it never says whether an email has an account.
 --   - A code ends for good when the access or role of the person, or of whoever made it, changes (their version no longer
 --     matches), and when the person changes their password themselves (fingence_workspace_change_password, otherwise as in v7).
 --   - fingence_workspace_redeem with an email: joining asks for it too, so that a password manager saves the email and not the
 --     code. The two-argument one stays for the version of the app that is still running.
--- Apply it before the code: joining, the team page and the reset page call these functions. RLS is forced with no policies; the functions are SECURITY DEFINER and for the service role only.
+-- Apply it before the code: joining, the team page and the reset page call these functions. RLS is forced with no policies; the functions are SECURITY DEFINER and for the service role only, except the owner's.
 -- Written to be re-runnable, so an existing local store (scripts/dev-store.mjs) picks it up.
 
 create table if not exists fingence_workspace.password_resets (
     id uuid primary key default gen_random_uuid(),
     member_id uuid not null references fingence_workspace.members(id) on delete cascade,
     member_version int not null,
-    issued_by uuid not null references fingence_workspace.members(id) on delete cascade,
-    issuer_version int not null,
+    -- Both empty when the owner of the database made the code.
+    issued_by uuid references fingence_workspace.members(id) on delete cascade,
+    issuer_version int,
     code_hash text not null unique check (code_hash ~ '^[0-9a-f]{64}$'),
     state text not null default 'PENDING' check (state in ('PENDING', 'USED', 'ENDED')),
     created_at timestamptz not null default now(),
     expires_at timestamptz not null
 );
+-- A local store may have this table from before the owner could make a code.
+alter table fingence_workspace.password_resets alter column issued_by drop not null, alter column issuer_version drop not null;
+alter table fingence_workspace.password_resets drop constraint if exists password_resets_issuer;
+alter table fingence_workspace.password_resets add constraint password_resets_issuer check ((issued_by is null) = (issuer_version is null));
 create unique index if not exists password_resets_one_pending on fingence_workspace.password_resets (member_id) where state = 'PENDING';
 alter table fingence_workspace.password_resets enable row level security;
 alter table fingence_workspace.password_resets force row level security;
@@ -46,6 +54,21 @@ begin
     return jsonb_build_object('expiresAt', expires);
 end $$;
 
+-- Run by the owner of the database, never through the app. It raises instead of returning an error, so the SQL editor shows why.
+create or replace function fingence_workspace.recover_superadmin(p_email text, p_code_hash text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare m fingence_workspace.members; expires timestamptz;
+begin
+    select * into m from fingence_workspace.members where email = lower(trim(p_email)) and role = 'SUPERADMIN' and active for update;
+    if not found then raise exception 'No Superadmin with access has this email. Someone above them makes the code for anyone else, on the Team page.'; end if;
+    update fingence_workspace.password_resets set state = 'ENDED' where member_id = m.id and state = 'PENDING';
+    insert into fingence_workspace.password_resets (member_id, member_version, code_hash, expires_at)
+    values (m.id, m.version, p_code_hash, now() + interval '24 hours') returning expires_at into expires;
+    perform fingence_workspace.log(m.organization_id, null, 'member.reset_issued', m.id, jsonb_build_object('email', m.email, 'issuer', 'OWNER'));
+    return jsonb_build_object('expiresAt', expires);
+end $$;
+revoke execute on function fingence_workspace.recover_superadmin(text, text) from public, anon, authenticated, service_role;
+
 create or replace function public.fingence_workspace_reset_password(p_code_hash text, p_email text, p_password_hash text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare m fingence_workspace.members; r fingence_workspace.password_resets;
@@ -55,7 +78,7 @@ begin
     select * into m from fingence_workspace.members where id = (select x.member_id from fingence_workspace.password_resets x where x.code_hash = p_code_hash) for update;
     if not found or not m.active or m.email is distinct from lower(trim(p_email)) then return jsonb_build_object('error', 'RESET_UNAVAILABLE'); end if;
     select * into r from fingence_workspace.password_resets where code_hash = p_code_hash and state = 'PENDING' and expires_at > now() and member_version = m.version for update;
-    if not found or not exists (select 1 from fingence_workspace.members i where i.id = r.issued_by and i.active and i.version = r.issuer_version and fingence_workspace.rank(i.role) > fingence_workspace.rank(m.role))
+    if not found or (r.issued_by is not null and not exists (select 1 from fingence_workspace.members i where i.id = r.issued_by and i.active and i.version = r.issuer_version and fingence_workspace.rank(i.role) > fingence_workspace.rank(m.role)))
     then return jsonb_build_object('error', 'RESET_UNAVAILABLE'); end if;
     update fingence_workspace.password_resets set state = 'USED' where id = r.id;
     update fingence_workspace.members set password_hash = p_password_hash where id = m.id;
