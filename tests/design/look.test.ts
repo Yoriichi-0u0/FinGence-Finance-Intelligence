@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LOOK } from '../../components/woven/cloth';
 import { authViewport } from '../../components/workspace/auth-viewport';
 import { PLACES } from '../../lib/places';
-import { PLACE_IDS, placeViewport } from '../../lib/places/viewport';
+import { PLACE_IDS, placeViewport, plainViewport } from '../../lib/places/viewport';
 
 /**
  * The look lives in app/globals.css as tokens, so every page follows it without being edited. These checks read that file:
@@ -161,6 +161,13 @@ describe('choosing a theme', () => {
         const bar = (v: Viewport) => (v.themeColor as { media: string; color: string }[]).find(c => c.media.includes(scheme))!.color;
         expect(bar(authViewport)).toBe(value(theme, '--rail'));
         for (const place of PLACE_IDS) expect(bar(placeViewport(place)), place).toBe(value(theme, `--place-${place}`));
+    });
+    // The public page has no top bar: it opens on the plain canvas, so the status bar over it is the canvas too.
+    it('keeps the phone status bar of the public page the colour of its canvas', () => {
+        const page = readFileSync('app/welcome/page.tsx', 'utf8');
+        expect(page).toContain('export const viewport = plainViewport;');
+        const bars = plainViewport.themeColor as { media: string; color: string }[];
+        for (const [scheme, theme] of Object.entries(THEMES)) expect(bars.find(c => c.media.includes(scheme))!.color, scheme).toBe(value(theme, '--canvas'));
     });
     // The top bar is dyed in the colour of the place, so each page says which place it is in.
     it.each(PLACES.flatMap(p => p.pages.map(x => [x.href, p.id])))('gives %s the status bar of its place', (href, place) => {
