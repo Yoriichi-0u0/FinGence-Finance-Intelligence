@@ -46,7 +46,7 @@ Never commit credentials, local quota state, recovery metadata or private datase
 CSV/XLSX use the existing TypeScript readers. PDF (digital/scanned), PNG and JPEG require
 the pinned Python dependencies in `requirements-ai.in` / `requirements-ai-lock.txt`
 and an approved, pre-provisioned Docling/RapidOCR model cache. See
-[the current runtime guidance](../handoff/CURRENT.md#local-runtime-and-provider-boundary).
+[the current runtime guidance](older-engines.md#local-runtime-and-provider-boundary).
 Do not install missing models or dispatch inference without the applicable authorization.
 
 On an already configured POSIX machine, this starts the local experiment with provider

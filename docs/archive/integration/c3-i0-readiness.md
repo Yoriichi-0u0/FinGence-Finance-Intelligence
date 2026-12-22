@@ -4,11 +4,11 @@
 
 **Published producer checkpoint:** `Yoriichi-0u0/FinGence-Finance-Intelligence`, tag `fingence-branding-v0.1`, commit `2ddcb7264a77c5467de3e311c3736be8d29a0d00`. C1 and C2 are implemented and independently reviewed at that checkpoint. Schema/ruleset remain `0.1`.
 
-The portable [manifest](c3-i0-manifest.json) pins published source bytes, transfer actions, dependencies, and controlled fixture outcomes. Its hashes describe that committed checkpoint, including the example before its explicitly listed comment correction. It does not label these new readiness materials as published. Financial meanings remain authoritative in [models](../../lib/ingestion/models.ts), [the C1 contract](../ingestion/accepted-data-contract.md), and existing tests. This guide supplements historical documents with the confirmed C3 decisions; it does not replace their execution evidence.
+The portable [manifest](../../integration/c3-i0-manifest.json) pins published source bytes, transfer actions, dependencies, and controlled fixture outcomes. Its hashes describe that committed checkpoint, including the example before its explicitly listed comment correction. It does not label these new readiness materials as published. Financial meanings remain authoritative in [models](../../../lib/ingestion/models.ts), [the C1 contract](../../local/ingestion/accepted-data-contract.md), and existing tests. This guide supplements historical documents with the confirmed C3 decisions; it does not replace their execution evidence.
 
 ## Implemented producer interfaces
 
-Import through [the public ingestion entry point](../../lib/ingestion/index.ts), independently of React:
+Import through [the public ingestion entry point](../../../lib/ingestion/index.ts), independently of React:
 
 ```ts
 ingestDatasetRun(
@@ -23,8 +23,8 @@ createAcceptedDataPayload(
 ): AcceptedDataPayload;
 ```
 
-- **C2:** [ingestDatasetRun](../../lib/ingestion/run.ts) obtains a UUID/time pair for each attempted execution reaching the wrapper, then delegates to the existing engine. Returned results, including all-rejected results, preserve that context. A thrown attempt returns no result and may consume unused context; a retry obtains another pair. Injected ID providers must supply fresh IDs.
-- **C1:** [createAcceptedDataPayload](../../lib/ingestion/accepted-data.ts) preserves producer context. It generates no IDs or timestamps, performs no financial arithmetic, and preflights every supplied schema/ruleset against explicitly supported `0.1` before accepted-record access. It delegates retained-dataset selection to existing `consolidate(results).results`; it does not reimplement replacement semantics.
+- **C2:** [ingestDatasetRun](../../../lib/ingestion/run.ts) obtains a UUID/time pair for each attempted execution reaching the wrapper, then delegates to the existing engine. Returned results, including all-rejected results, preserve that context. A thrown attempt returns no result and may consume unused context; a retry obtains another pair. Injected ID providers must supply fresh IDs.
+- **C1:** [createAcceptedDataPayload](../../../lib/ingestion/accepted-data.ts) preserves producer context. It generates no IDs or timestamps, performs no financial arithmetic, and preflights every supplied schema/ruleset against explicitly supported `0.1` before accepted-record access. It delegates retained-dataset selection to existing `consolidate(results).results`; it does not reimplement replacement semantics.
 - Inspection, reopening, consolidation, projection, and downloading existing results are not ingestion executions and must not request new context.
 - The accepted transport is `payload.datasets[].normalized`, together with its envelope and shared dataset metadata. **VALID and WARNING are accepted; REJECTED is excluded.** These projected rows are not standalone full `CanonicalTransaction` objects.
 - Keep monetary values as exact decimal strings and identifiers as strings, including leading zeros. Preserve the independent transaction/posting dates and explicit canonical date/basis. Keep all three monetary bases distinct.
@@ -122,7 +122,7 @@ Equivalence tests should compare old/new adapters' common fields, accepted IDs, 
 
 ## Synthetic test boundary and expected outcomes
 
-Use exact published bytes from the manifest and [expected.json](../../public/samples/ingestion/expected.json), not substitute datasets. These are synthetic test files, not client data.
+Use exact published bytes from the manifest and [expected.json](../../../public/samples/ingestion/expected.json), not substitute datasets. These are synthetic test files, not client data.
 
 | Dataset | Received | VALID | WARNING | REJECTED | Accepted |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -146,7 +146,7 @@ Use published reviewed fixture options; bank `Details → reference` is the requ
 | Approved synthetic ledger convention | Exact decimal helper only on applicable ledger rows; bank direction is never treated as ledger or universal cash flow |
 | Cross-adapter equivalence | Shared values/lineage/warnings and supported analysis outputs agree; unavailable interpretation differences are explicitly asserted |
 
-The implemented [fixture guard](../../tests/ingestion/fixture-integrity.test.ts) provides four size/SHA-256 checks. Existing [C1](../../tests/ingestion/accepted-data.test.ts) and [C2](../../tests/ingestion/ingestion-run.test.ts) regressions remain unchanged. Owner tests above are requirements, **not executed backend/analytics integration claims**.
+The implemented [fixture guard](../../../tests/ingestion/fixture-integrity.test.ts) provides four size/SHA-256 checks. Existing [C1](../../../tests/ingestion/accepted-data.test.ts) and [C2](../../../tests/ingestion/ingestion-run.test.ts) regressions remain unchanged. Owner tests above are requirements, **not executed backend/analytics integration claims**.
 
 ## Ownership, prerequisites, and rollback
 

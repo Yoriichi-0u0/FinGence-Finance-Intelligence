@@ -1,7 +1,8 @@
 # Assistant v3: a colleague with a mood, and the person's own controls
 
-FinGence's assistant (Fin by default; each person may rename theirs) is moving from a passive chat panel to a colleague
-whose state follows the books. The plan is the nine-PR MVP in the v3.0 proposal; this note records what is built.
+FinGence's assistant (Fin by default; each person may rename theirs) is a colleague whose state
+follows the books. This note covers its mood and the person's own controls. How it answers and looks into runs is in
+[CURRENT.md](../handoff/CURRENT.md#fin-and-claude).
 
 ## Moods come from FinGence, never from the model
 

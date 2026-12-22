@@ -2,7 +2,7 @@
 
 **IMPLEMENTED / INDEPENDENTLY REVIEWED — 5 October 2026.** This is a provisional, local transport projection for trusted ingestion output. It is not a production API or backend integration. The starting checkpoint is `ingestion-ux-v0.1` (`59a4d30`); this increment is on `feature/ingestion-integration-contract`. Inspect your checkout rather than assuming another repository contains it.
 
-The authoritative transport types and projection are [accepted-data.ts](../../lib/ingestion/accepted-data.ts), exported through [index.ts](../../lib/ingestion/index.ts). Canonical meanings remain defined by [models.ts](../../lib/ingestion/models.ts), [architecture](architecture.md) and the existing engine tests. This document specifies the selected transport boundary, not a second accounting schema. Client confirmation of mandatory fields and financial conventions remains necessary.
+The authoritative transport types and projection are [accepted-data.ts](../../../lib/ingestion/accepted-data.ts), exported through [index.ts](../../../lib/ingestion/index.ts). Canonical meanings remain defined by [models.ts](../../../lib/ingestion/models.ts), [architecture](architecture.md) and the existing engine tests. This document specifies the selected transport boundary, not a second accounting schema. Client confirmation of mandatory fields and financial conventions remains necessary.
 
 ## Consumption boundary
 
@@ -15,7 +15,7 @@ const payload = createAcceptedDataPayload(results);
 
 The adapter calls the existing `consolidate(results)` and projects its retained per-dataset `normalized` arrays. Flattening those arrays gives exactly the membership/order of `consolidate(results).normalized`. It does not implement a second replacement algorithm or select accepted rows from `records`.
 
-The full evidence JSON export remains unchanged. `datasets[].records` in that export includes rejected rows, raw/staging/candidate material and audit evidence. It is not the normal accepted-data input. The existing [consumer recipe](../../examples/ingestion/consume.ts) remains supported; the new [accepted-data example](../../examples/ingestion/accepted-data.ts) demonstrates the projection and reconstruction of lineage without React, network or persistence.
+The full evidence JSON export remains unchanged. `datasets[].records` in that export includes rejected rows, raw/staging/candidate material and audit evidence. It is not the normal accepted-data input. The existing [consumer recipe](../../../examples/ingestion/consume.ts) remains supported; the new [accepted-data example](../../../examples/ingestion/accepted-data.ts) demonstrates the projection and reconstruction of lineage without React, network or persistence.
 
 ## Shape and required-value conventions
 
@@ -150,7 +150,7 @@ Before external API publication, agree a separate transport version so envelope/
 
 ## Batch/reprocessing lifecycle and future decisions
 
-**C2 — IMPLEMENTED / INDEPENDENTLY REVIEWED — 7 October 2026:** the Data page now calls [`ingestDatasetRun`](../../lib/ingestion/run.ts) for each attempted execution. Its production defaults request a fresh UUID and a UTC timestamp before calling the unchanged engine. A successful return, even with every row rejected, preserves that context; the UI stores only returned results. A failed attempt may consume unused context and a retry requests a new pair. Reopening, projecting, inspecting or downloading an existing result creates no new batch. This resolves the Data page's former session-ID reuse; it does not implement backend persistence or supersession.
+**C2 — IMPLEMENTED / INDEPENDENTLY REVIEWED — 7 October 2026:** the Data page now calls [`ingestDatasetRun`](../../../lib/ingestion/run.ts) for each attempted execution. Its production defaults request a fresh UUID and a UTC timestamp before calling the unchanged engine. A successful return, even with every row rejected, preserves that context; the UI stores only returned results. A failed attempt may consume unused context and a retry requests a new pair. Reopening, projecting, inspecting or downloading an existing result creates no new batch. This resolves the Data page's former session-ID reuse; it does not implement backend persistence or supersession.
 
 The low-level engine still accepts caller context. C1 copies that context exactly and generates no IDs/timestamps. Callers using the low-level API remain responsible for fresh execution context; the projection must not substitute IDs to compensate for a caller reusing them.
 
@@ -164,10 +164,10 @@ Production backend validation, upload/view/evidence/download access controls, RB
 
 ## Executable evidence
 
-[accepted-data.test.ts](../../tests/ingestion/accepted-data.test.ts) exercises the public entry point and [usage example](../../examples/ingestion/accepted-data.ts) against controlled fixtures. **SYNTHETIC EXAMPLES / NOT CLIENT DATA / NOT A PRODUCTION API CONTRACT.** The controlled baseline is 26 processed rows, 23 accepted transport rows (20 VALID + 3 WARNING), zero rejected rows forwarded and three rejected rows counted separately. Existing CSV/evidence exports remain unchanged.
+[accepted-data.test.ts](../../../tests/ingestion/accepted-data.test.ts) exercises the public entry point and [usage example](../../../examples/ingestion/accepted-data.ts) against controlled fixtures. **SYNTHETIC EXAMPLES / NOT CLIENT DATA / NOT A PRODUCTION API CONTRACT.** The controlled baseline is 26 processed rows, 23 accepted transport rows (20 VALID + 3 WARNING), zero rejected rows forwarded and three rejected rows counted separately. Existing CSV/evidence exports remain unchanged.
 
 ```bash
 pnpm test tests/ingestion/accepted-data.test.ts
 ```
 
-Full executed results and review-package instructions are appended to [verification.md](verification.md). Do not regenerate existing evidence fixtures for this projection-only increment.
+Full executed results and review-package instructions are appended to [verification.md](../../archive/ingestion/verification.md). Do not regenerate existing evidence fixtures for this projection-only increment.

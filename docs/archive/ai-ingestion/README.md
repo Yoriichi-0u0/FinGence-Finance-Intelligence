@@ -40,7 +40,7 @@ pnpm ai:evaluate --recorded-test
 pnpm test:ai
 ```
 
-`ai:benchmark` compares real local extraction only and writes `docs/research/extraction-benchmark.json`. `ai:evaluate` uses the actual provider path; when credentials are missing it records **NOT_EXECUTED**, zero accepted records and no invented model output. `--recorded-test` explicitly injects hand-authored test proposals through the real verifier. Its outputs are **not evidence of LLM accuracy**. Full local reports are in ignored `.ai-local/`. Never erase its budget ledger to obtain more paid requests.
+`ai:benchmark` compares real local extraction only and writes `docs/archive/research/extraction-benchmark.json`. `ai:evaluate` uses the actual provider path; when credentials are missing it records **NOT_EXECUTED**, zero accepted records and no invented model output. `--recorded-test` explicitly injects hand-authored test proposals through the real verifier. Its outputs are **not evidence of LLM accuracy**. Full local reports are in ignored `.ai-local/`. Never erase its budget ledger to obtain more paid requests.
 
 Ground truth is evaluation-only under `tests/fixtures/ai-ingestion/`; neither the real provider nor verifier imports the labels. Test proposals live only in the test helper and opt-in CLI. Browser mode has no simulated-provider option. Identical transactions appear in several file formats; do not add their counts as unique transactions.
 

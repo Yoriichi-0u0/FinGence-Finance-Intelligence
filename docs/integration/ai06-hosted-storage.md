@@ -1,4 +1,6 @@
-# AI06 hosted evidence storage — ready for review, activation disabled
+# AI06 hosted evidence storage
+
+> **Since this was written (15 November 2026):** the storage SQL is applied to Production and matching suggestions are on for signed-in people. What follows is the record of how it was prepared and activated.
 
 2026-11-15; branch `feature/ai06-authorized-website-flow-celester`.
 Supersedes the local persistence activation instructions in `ai06-working-website-flow.md`.

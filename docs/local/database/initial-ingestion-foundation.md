@@ -49,7 +49,7 @@ The original-baseline verifier uses only the internal fixture. Current integrati
 
 ## IMPLEMENTED — local foundation
 
-This foundation consumes the copied Data Ingestion PoC schema/ruleset **0.1**. Sources of truth are `lib/ingestion/models.ts`, `docs/ingestion/architecture.md`, `examples/ingestion/consume.ts`, and `tests/ingestion/handoff.test.ts`. Input is `consolidate(results).normalized` or version-checked JSON `datasets[].normalized`: VALID and WARNING only. `datasets[].records` is quarantine/evidence, not accepted input. Ingestion code, UI, tests, and semantics are unchanged.
+This foundation consumes the copied Data Ingestion PoC schema/ruleset **0.1**. Sources of truth are `lib/ingestion/models.ts`, `docs/local/ingestion/architecture.md`, `examples/ingestion/consume.ts`, and `tests/ingestion/handoff.test.ts`. Input is `consolidate(results).normalized` or version-checked JSON `datasets[].normalized`: VALID and WARNING only. `datasets[].records` is quarantine/evidence, not accepted input. Ingestion code, UI, tests, and semantics are unchanged.
 
 Scope is three PostgreSQL application tables, migration, synthetic seed, verification SQL and documentation. No production API, authentication, frontend connection, AI, reconciliation, or financial rules are implemented. Hosted Supabase deployment and verification completed in the personal FYP A project (reference fhipzomczevbpybezzxu).
 
