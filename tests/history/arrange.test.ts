@@ -12,7 +12,7 @@ const pieces = (runs: TeamRun[]) => teamWork(runs).businesses.flatMap(b => b.pie
 const order = (runs: TeamRun[], sort: SortBy, reversed = false) => arranged(pieces(runs), sort, reversed).map(p => p.run.id);
 
 describe('the order', () => {
-    it('last processed: the newest first, and the oldest first when turned round', () => {
+    it('date processed: the newest first, and the oldest first when turned round', () => {
         const a = run({ at: '2026-12-01T00:00:00.000Z' }), b = run({ at: '2026-12-09T00:00:00.000Z' }), c = run({ at: '2026-12-05T00:00:00.000Z' });
         expect(order([a, b, c], 'worked')).toEqual([b.id, c.id, a.id]); expect(order([a, b, c], 'worked', true)).toEqual([a.id, c.id, b.id]);
     });

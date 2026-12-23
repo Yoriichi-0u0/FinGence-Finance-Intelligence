@@ -60,6 +60,14 @@ describe('arranging it', () => {
     it('offers no sorting where there is nothing to sort, and none on the calendar, which time sorts', () => {
         expect(draw([run()])).not.toContain('<select'); expect(draw(three())).toContain('<select'); expect(draw(three(), { layout: 'calendar' })).not.toContain('<select');
     });
+    it.each(['tiles', 'list'] as const)('%s count a whole group, not only what is shown of it', layout => {
+        const many = Array.from({ length: 16 }, (_, i) => run({ businessId: i < 7 ? 'A' : 'B', businessName: i < 7 ? 'Rimba' : 'Straits', period: `2025-${String(i % 12 + 1).padStart(2, '0')}` })), words = text(draw(many, { layout, group: 'company' }));
+        expect(words).toContain('Straits, MYR (9)'); expect(words).toContain('Rimba, MYR (3 of 7)');
+    });
+    it('calls the date what it is: when the copy that opens was processed, which a later copy without documents does not change', () => {
+        const kept = run({ processingId: 'same', at: '2026-12-01T00:00:00.000Z' }), later = run({ processingId: 'same', at: '2026-12-08T00:00:00.000Z', by: 'ben@example.invalid', filesKept: false });
+        const words = text(draw([kept, later, run({ period: '2026-01' })], { layout: 'list' })); expect(words).toContain('Ana 1 Dec 2026'); expect(words).toContain('Date processed'); expect(words).not.toContain('Last processed');
+    });
     it('keeps Today short: twelve, and how many more there are', () => {
         const many = Array.from({ length: 15 }, (_, i) => run({ period: `2025-${String(i % 12 + 1).padStart(2, '0')}` })), html = draw(many);
         expect(buttons(html).filter(b => /^ ?Open/.test(text(b)))).toHaveLength(12); expect(text(html)).toContain('Show all 15');

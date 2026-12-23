@@ -3,14 +3,14 @@ import * as React from 'react';
 import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarRange, LayoutGrid, LoaderCircle, Rows3 } from 'lucide-react';
 import { button, chip, field } from '@/components/demo/shared';
-import { arranged, calendar, companyKey, companyLabel, companyThreads, directionWords, grouped, PLAIN_THREAD, viewOf, type GroupBy, type Layout, type SortBy, type View } from '@/lib/history/arrange';
+import { arranged, calendar, companyKey, companyLabel, companyThreads, directionWords, grouped, PLAIN_THREAD, viewOf, type Group, type GroupBy, type Layout, type SortBy, type View } from '@/lib/history/arrange';
 import { monthsOf, whoDid, type BusinessWork, type Piece, type TeamRun } from '@/lib/history/team';
 import { monthName, periodLabel, Person, PieceRow, Trust, when } from './team-runs';
 
 /** Today is for carrying on; History holds everything, so the first dozen are enough until someone asks for the rest. */
 const FIRST = 12;
 const LAYOUT: Record<Layout, [string, typeof LayoutGrid]> = { tiles: ['Tiles', LayoutGrid], list: ['List', Rows3], calendar: ['Calendar', CalendarRange] };
-const SORT: Record<SortBy, string> = { worked: 'Last processed', period: 'Period', company: 'Company', person: 'Person', confidence: 'Confidence' };
+const SORT: Record<SortBy, string> = { worked: 'Date processed', period: 'Period', company: 'Company', person: 'Person', confidence: 'Confidence' };
 const GROUP: Record<GroupBy, string> = { none: 'No groups', company: 'By company', person: 'By person' };
 
 /** How this person likes to see the work, kept in this browser only. */
@@ -41,7 +41,8 @@ const OpenButton = ({ piece: { run }, title, busy, onOpen, className = '' }: { p
 /** The team's work on Today, laid out and ordered the way the person likes it. Every layout says the same about a piece. */
 export function TeamWorkView({ businesses, view, onView, ...shown }: { businesses: BusinessWork[]; view: View; onView: (next: Partial<View>) => void } & Shown) {
     const [all, setAll] = useState(false), pieces = useMemo(() => businesses.flatMap(b => b.pieces), [businesses]), threads = useMemo(() => companyThreads(businesses), [businesses]);
-    const ordered = useMemo(() => arranged(pieces, view.sort, view.reversed), [pieces, view.sort, view.reversed]), groups = grouped(all ? ordered : ordered.slice(0, FIRST), view.group);
+    const ordered = useMemo(() => arranged(pieces, view.sort, view.reversed), [pieces, view.sort, view.reversed]), whole = new Map(grouped(ordered, view.group).map(g => [g.key, g.pieces.length]));
+    const groups = grouped(all ? ordered : ordered.slice(0, FIRST), view.group).map(g => { const of = whole.get(g.key)!; return { ...g, count: of === g.pieces.length ? `${of}` : `${g.pieces.length} of ${of}` }; });
     // Moving more than a few dozen at once is slow and tells nobody anything, so a long list just changes.
     const look = (next: Partial<View>) => (all && pieces.length > 40 ? (go: () => void) => go() : startTransition)(() => onView(next));
     const sorts = view.layout !== 'calendar' && pieces.length > 1, Way = view.reversed ? ArrowUp : ArrowDown;
@@ -58,7 +59,7 @@ export function TeamWorkView({ businesses, view, onView, ...shown }: { businesse
             {view.layout === 'list' ? <List groups={groups} view={view} threads={threads} onSort={look} {...shown} />
                 // A small group takes only the columns it fills, so groups of one stand side by side.
                 : <div className="grid grid-cols-1 items-start gap-x-4 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">{groups.map(g => { const wide = view.group === 'none' ? 3 : Math.min(g.pieces.length, 3); return <section key={g.key} aria-label={g.label ?? 'The team’s work'} className={['', '', 'sm:col-span-2', 'sm:col-span-2 xl:col-span-3'][wide]}>
-                    {g.label ? <h2 title={g.label} className="mb-3 flex gap-1.5 text-[20px] font-semibold tracking-[-0.02em]"><span className="truncate">{g.label}</span> <span className="font-normal text-[var(--muted)]">({g.pieces.length})</span></h2> : null}
+                    {g.label ? <h2 title={g.label} className="mb-3 flex gap-1.5 text-[20px] font-semibold tracking-[-0.02em]"><span className="truncate">{g.label}</span> <span className="font-normal text-[var(--muted)]">({g.count})</span></h2> : null}
                     <ul className={`grid grid-cols-1 gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3'][wide]}`}>{g.pieces.map(p => <Mover key={p.run.processingId} piece={p}><Tile piece={p} threads={threads} {...shown} /></Mover>)}</ul>
                 </section>; })}</div>}
             {!all && pieces.length > FIRST ? <button type="button" className={`${button} mt-5`} onClick={() => setAll(true)}>Show all {pieces.length}</button> : null}
@@ -106,7 +107,7 @@ function Tile({ piece, threads, handled, busy, onOpen }: { piece: Piece; threads
 /** The headings that sort, and which way each starts, as a table says it: newest first is falling, A to Z is rising. */
 const COLUMNS: [SortBy, 'ascending' | 'descending'][] = [['period', 'descending'], ['company', 'ascending'], ['person', 'ascending'], ['worked', 'descending'], ['confidence', 'ascending']];
 /** A table on a wide screen. On a phone the same rows stand as cards, so nothing scrolls sideways; the roles keep it a table there. */
-function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups: ReturnType<typeof grouped>; view: View; threads: Threads; onSort: (next: Partial<View>) => void } & Shown) {
+function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups: (Group & { count: string })[]; view: View; threads: Threads; onSort: (next: Partial<View>) => void } & Shown) {
     const cell = 'min-w-0 md:px-4 md:py-3.5 md:align-middle md:first:pl-5 md:last:pr-5';
     return <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><table role="table" className="block w-full text-left text-[14px] text-[var(--muted)] md:table">
         <caption className="sr-only">The team’s work</caption>
@@ -119,7 +120,7 @@ function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups
             <th role="columnheader"><span className="sr-only">Open</span></th>
         </tr></thead>
         {groups.map(g => <tbody key={g.key} role="rowgroup" className="block md:table-row-group">
-            {g.label ? <tr role="row" className="block border-b border-[var(--border)] bg-[var(--surface-subtle)] md:table-row"><th role="rowheader" scope="rowgroup" colSpan={6} className="block px-4 py-2.5 text-[15px] font-semibold text-[var(--ink)] md:table-cell md:px-5">{g.label} <span className="font-normal text-[var(--muted)]">({g.pieces.length})</span></th></tr> : null}
+            {g.label ? <tr role="row" className="block border-b border-[var(--border)] bg-[var(--surface-subtle)] md:table-row"><th role="rowheader" scope="rowgroup" colSpan={6} className="block px-4 py-2.5 text-[15px] font-semibold text-[var(--ink)] md:table-cell md:px-5">{g.label} <span className="font-normal text-[var(--muted)]">({g.count})</span></th></tr> : null}
             {g.pieces.map(p => { const { run, copies } = p, work = handled(run.processingId), title = titleOf(p); return <Mover key={run.processingId} piece={p}><tr role="row" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border)] p-4 hover:bg-[var(--surface-subtle)] md:table-row md:p-0">
                 <th role="rowheader" scope="row" className={`${cell} basis-full font-normal`}><span className="text-[16px] font-semibold text-[var(--ink)]">{title}</span>{work ? <p className="mt-0.5 font-medium text-[var(--brand-ink)]">{work}</p> : null}<Kept run={run} /></th>
                 <td role="cell" className={`${cell} basis-full`}><Company piece={p} threads={threads} /></td>
@@ -153,7 +154,7 @@ function Calendar({ businesses, threads, handled, busy, onOpen }: { businesses: 
                     <ul className="warp mt-2 grid gap-y-1.5" style={{ ...across, '--months': months.length, gridTemplateRows: `repeat(${lanes}, 2.75rem)` } as React.CSSProperties}>
                         {strips.map(s => { const { run } = s.piece, [from, to] = [months[s.from], months[s.to]]; return <Mover key={run.processingId} piece={s.piece}><li className="min-w-0 px-px" style={{ gridColumn: `${s.from + 1} / ${s.to + 2}`, gridRow: s.lane + 1 }}>
                             <button type="button" aria-pressed={s.piece === chosen} title={titleOf(s.piece)} onClick={() => setPicked(run.processingId)} style={{ background: threadOf(threads, s.piece) }}
-                                className="flex h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg border-2 border-transparent px-1 text-[13px] font-semibold text-[var(--loom)] aria-pressed:shadow-[inset_0_0_0_3px_var(--loom),0_0_0_2px_var(--ink)] hover:brightness-110">
+                                className="flex h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg border-2 border-transparent px-1 text-[13px] font-semibold text-[var(--loom)] aria-pressed:shadow-[inset_0_0_0_3px_var(--loom)] hover:brightness-110">
                                 <span aria-hidden="true" className="truncate">{from === to ? short(from) : `${short(from)} to ${short(to)}`}{s.to - s.from > 4 ? `, ${whoDid(run)}` : ''}</span><span className="sr-only">{titleOf(s.piece)}, {b.name}, {whoDid(run)}</span></button></li></Mover>; })}
                         {gaps.map(({ from, to }) => <li key={from} className="min-w-0 px-px" style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: 1 }}><span className="flex h-11 items-center justify-center rounded-lg border-2 border-dashed border-[var(--need)] px-1 text-[13px] font-semibold text-[var(--need)]"><span aria-hidden="true" className="truncate">{from === to ? short(months[from]) : `${short(months[from])} to ${short(months[to])}${to - from > 1 ? ' missing' : ''}`}</span><span className="sr-only">{from === to ? `${monthName(months[from])} is missing` : `${periodLabel(`${months[from]}/${months[to]}`)} are missing`}</span></span></li>)}
                     </ul>
