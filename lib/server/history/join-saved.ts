@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import type { DocumentInput, ProcessedDocument } from '../../demo/pipeline';
+import type { NotJoinedCode } from '../../document-ingestion/join';
 import { MAX_RUN_DOCUMENTS, refusalText, RunRefused } from '../../document-ingestion/limits';
 import { replayRun, storedReadings } from '../../history/replay';
 import { sha256Hex, type RestoreBundle } from '../../history/saved-run';
@@ -28,6 +29,14 @@ const refuse = (status: number, code: string, why: string | null = null, next: s
 const noReading: Extractor = async () => ({ error: 'No stored reading.' });
 /** The uploaded file a processed document came from: a workbook, PDF or scan becomes a table with a fingerprint of its own. */
 const fileOf = (d: ProcessedDocument) => !d.source ? d.sha256 : d.source.kind === 'WORKSHEET' ? d.source.workbookSha256 : d.source.fileSha256;
+/** The pipeline's advice speaks to someone choosing files. On History the files are chosen already, so what to do is said here. */
+const wrongFile = (one: string) => `Only periods of one ${one} can be joined. If a month was processed with the wrong file, process it again from Documents.`;
+const INSTEAD: Partial<Record<NotJoinedCode, string>> = {
+    OTHER_BUSINESS: wrongFile('business'), OTHER_CURRENCY: wrongFile('currency'), OTHER_ACCOUNT: wrongFile('account'),
+    GAP: 'Process each missing month from Documents, then join.', SAME_FILE: 'Process one of these months again from Documents, with its own file, then join.',
+    OVERLAP: 'Process one of them again from Documents, without the days the other has, then join.', TOO_MANY_ROWS: 'Start from a later month.',
+    BALANCE: 'A transaction may be missing or read wrongly, or a file may belong to another account. Compare them with the originals, process the wrong one again from Documents, then join.',
+};
 const NEXT = { READING_NOT_KEPT: 'Process that month again from Documents, then join.', FILES_NOT_KEPT: 'Process that month again from Documents, then join.' } as Record<string, string>;
 
 /** Every file once, in the order of the runs, with one bank history: the newest that covers every month, or none. */
@@ -59,7 +68,8 @@ export async function joinSavedRuns(headers: Headers, runs: unknown, deps: JoinS
     let joined;
     try { joined = await replayRun(documents, { interpretations, extractions, job: { id: 'join', processingId: '' } }, noReading); }
     catch (error) { return error instanceof RunRefused ? refuse(409, error.code, refusalText(error.code)) : refuse(500, 'JOIN_FAILED'); }
-    if (joined.outputs.notJoined) return refuse(409, 'NOT_JOINED', joined.outputs.notJoined.why, joined.outputs.notJoined.next);
+    const no = joined.outputs.notJoined;
+    if (no) return refuse(409, 'NOT_JOINED', no.why, INSTEAD[no.code] ?? no.next);
     if (joined.status === 'QUARANTINED' || !joined.outputs.joined.length) return refuse(409, 'NOT_JOINED', 'These files do not make one period that FinGence can verify.', 'Open each period and check its documents.');
     const same = (await teamSavedRuns(headers, deps))?.find(r => r.processingId === joined.processingId && r.filesKept);
     if (same) return { ok: true, id: same.id, already: true };

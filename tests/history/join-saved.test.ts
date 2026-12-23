@@ -115,12 +115,12 @@ describe('one bank history for the joined months', () => {
 describe('what is refused, with nothing saved', () => {
     const nothing = async (runs: number) => { expect(await count('fingence_workspace.saved_runs')).toBe(runs); expect(await count('fingence_processing.jobs')).toBe(0); };
     it('a missing month, in words a person can act on', async () => {
-        expect(await join([await keep(pair(Q1[0])), await keep(pair(Q1[2]))])).toMatchObject({ ok: false, status: 409, code: 'NOT_JOINED', why: 'February 2025 is missing from the bank statements.', next: expect.any(String) });
+        expect(await join([await keep(pair(Q1[0])), await keep(pair(Q1[2]))])).toMatchObject({ ok: false, status: 409, code: 'NOT_JOINED', why: 'February 2025 is missing from the bank statements.', next: 'Process each missing month from Documents, then join.' });
         await nothing(2);
     });
     it('another account of the same business', async () => {
         const other = [edit(month('bank', Q1[1]), 'AccountNumber', '999-000-1'), month('ledger', Q1[1])];
-        expect(await join([await keep(pair(Q1[0])), await keep(other)])).toMatchObject({ ok: false, code: 'NOT_JOINED', why: expect.stringContaining('account') });
+        expect(await join([await keep(pair(Q1[0])), await keep(other)])).toMatchObject({ ok: false, code: 'NOT_JOINED', why: expect.stringContaining('account'), next: 'Only periods of one account can be joined. If a month was processed with the wrong file, process it again from Documents.' });
         await nothing(2);
     });
     it('a month saved without its documents, a changed file, and a PDF whose reading was not kept', async () => {

@@ -14,6 +14,8 @@ const WORDS: Record<string, string> = {
     JOIN_FAILED: 'The months could not be joined just now. Nothing was changed. Please try again.', SAVE_FAILED: 'The joined period could not be saved. The single months are unchanged. Please try again.',
 };
 type Refusal = { title: string; next: string | null };
+/** A short thread fills the width too; a long one goes on to the next row after six. */
+const COLUMNS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6' };
 
 /**
  * Saved periods that follow each other, on one thread, to become one run without uploading anything again. The person says
@@ -44,7 +46,7 @@ export function JoinMonths({ stretch, through, className = '' }: { stretch: Piec
             </div>
             <fieldset disabled={busy} className="min-w-0 lg:row-span-2">
                 <legend className={last > 0 ? 'mb-1 text-[14px] font-semibold' : 'sr-only'}>{last > 0 ? 'Start from' : 'Periods to join'}</legend>
-                <ol className="grid grid-cols-6 gap-y-2">{stretch.map((p, i) => <Knot key={p.run.id} run={p.run} name={`${id}-start`} year={years} first={i === 0} end={i === stretch.length - 1} on={i >= start} tied={i > start} begins={i === start} choose={i <= last && last > 0 ? () => { setChosen(i); setRefusal(null); } : null} />)}</ol>
+                <ol className={`grid gap-y-2 ${COLUMNS[Math.min(stretch.length, 6)]}`}>{stretch.map((p, i) => <Knot key={p.run.id} run={p.run} name={`${id}-start`} year={years} first={i === 0} end={i === stretch.length - 1} on={i >= start} tied={i > start} begins={i === start} choose={i <= last && last > 0 ? () => { setChosen(i); setRefusal(null); } : null} />)}</ol>
             </fieldset>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <button type="button" className={`${primaryButton} w-full sm:w-auto`} disabled={busy} onClick={() => void join()}>{busy ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <Link2 aria-hidden="true" size={16} />}{opening ? 'Opening the period' : joining ? 'Joining' : `Join these ${taken.length}`}</button>
