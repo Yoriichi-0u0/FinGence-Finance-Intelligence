@@ -79,9 +79,12 @@ export function bookedElsewhere(c: ProcessingContext, runs: TeamRun[]): TeamRun 
     return runs.filter(r => r.status !== 'QUARANTINED' && r.period && sameAs(c, r) && monthsOf(r.period).length > months && holds(r, files))
         .sort((a, b) => monthsOf(b.period).length - monthsOf(a.period).length || Number(b.filesKept) - Number(a.filesKept) || b.at.localeCompare(a.at))[0] ?? null;
 }
-/** The other way round: the shorter periods inside this run, whose entries may be in the books already. In date order, each once. */
+/**
+ * The other way round: the shorter periods inside this run, whose entries may be in the books already: each shares
+ * a statement and a ledger with it, since entries come from the two together. In date order, each once.
+ */
 export function bookedBefore(c: ProcessingContext, runs: TeamRun[]): TeamRun[] {
-    const has = new Set([...filesOfSide(c, 'BANK_STATEMENT'), ...filesOfSide(c, 'GENERAL_LEDGER')].map(f => f.sha256)), months = c.scope?.months.length ?? 0, seen = new Set<string>();
-    return runs.filter(r => r.status !== 'QUARANTINED' && r.period && sameAs(c, r) && monthsOf(r.period).length < months && r.documents.filter(d => has.has(d.sha256)).length > 1)
+    const sides = (['BANK_STATEMENT', 'GENERAL_LEDGER'] as const).map(side => new Set(filesOfSide(c, side).map(f => f.sha256))), months = c.scope?.months.length ?? 0, seen = new Set<string>();
+    return runs.filter(r => r.status !== 'QUARANTINED' && r.period && sameAs(c, r) && monthsOf(r.period).length < months && sides.every(side => r.documents.some(d => side.has(d.sha256))))
         .sort((a, b) => a.period!.localeCompare(b.period!)).filter(r => !seen.has(r.period!) && !!seen.add(r.period!));
 }

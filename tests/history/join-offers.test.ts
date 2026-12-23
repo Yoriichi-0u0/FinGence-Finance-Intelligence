@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
-import { alsoIn, bookedElsewhere, defaultStart, joinWith, joinableRanges } from '../../lib/history/join';
+import { alsoIn, bookedBefore, bookedElsewhere, defaultStart, joinWith, joinableRanges } from '../../lib/history/join';
 import { earlierWork, namesOf } from '../../lib/history/earlier';
 import { sha256Hex } from '../../lib/history/saved-run';
 import { teamWork, type TeamRun } from '../../lib/history/team';
@@ -95,6 +95,21 @@ describe('before entries are booked', () => {
         expect(bookedElsewhere(two, [long])).toBeNull();
         const corrected = [jan[0], edit(jan[1], 'LedgerMemo', v => `${v} corrected`)];
         expect(bookedElsewhere(await processDocuments(corrected), [long])).toBeNull();
+    });
+});
+
+describe('the shorter periods whose entries may be booked already', () => {
+    it('share a bank statement and a ledger with this one, not two files of the same side', async () => {
+        const pair = (m: string) => [month('bank', m), month('ledger', m)], whole = await processDocuments([...pair('2025-01'), ...pair('2025-02'), ...pair('2025-03')]);
+        const names = async (docs: ReturnType<typeof pair>, period: string) => run(period, await Promise.all(docs.map(d => sha256Hex(d.bytes))), { businessId: whole.scope!.businessId, businessName: whole.scope!.businessName });
+        const two = [...pair('2025-01'), ...pair('2025-02')], same = await names(two, '2025-01/2025-02');
+        // The ledgers were corrected before the longer run was made, so these entries are not the ones it prepares.
+        const corrected = await names(two.map(d => d.name.includes('ledger') ? { ...d, bytes: new Uint8Array([...d.bytes, 10]) } : d), '2025-01/2025-02');
+        expect(bookedBefore(whole, [same])).toEqual([same]);
+        expect(bookedBefore(whole, [corrected])).toEqual([]);
+        // One month still has the ledger used here, so its entries can be booked twice.
+        const half = await names(two.map((d, i) => i === 3 ? { ...d, bytes: new Uint8Array([...d.bytes, 10]) } : d), '2025-01/2025-02');
+        expect(bookedBefore(whole, [half])).toEqual([half]);
     });
 });
 
