@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { Pool } from 'pg';
+import { closePool } from '../support/close-pool';
 import { transactionDatabase, type TransactionDatabase } from '../../lib/server/db/postgres';
 import { createM2Identity, provisionM2Account } from '../../lib/server/ai-ingestion/m2/identity';
 import { installM2Schema } from '../../lib/server/ai-ingestion/m2/pipeline';
@@ -20,7 +21,7 @@ describe.skipIf(!existsSync(join(bin, 'initdb')))('M4 native provider-boundary i
     beforeAll(async () => { folder = mkdtempSync(join(tmpdir(), 'fingence-m4-native-')); execFileSync(join(bin, 'initdb'), ['-D', folder, '-U', 'postgres', '-A', 'trust', '--no-locale', '-E', 'UTF8'], { stdio: 'ignore' }); const server = createServer(); await new Promise<void>(r => server.listen(0, '127.0.0.1', r)); const port = (server.address() as {
         port: number;
     }).port; await new Promise<void>(r => server.close(() => r())); control('-l', join(folder, 'log'), '-o', `-h 127.0.0.1 -p ${port}`, '-w', 'start'); started = true; pool = new Pool({ host: '127.0.0.1', port, user: 'postgres', database: 'postgres', max: 1, statement_timeout: 5000 }); db = transactionDatabase(pool); await pool.query('CREATE ROLE anon;CREATE ROLE authenticated'); await pool.query(readFileSync('supabase/sql/v2-verified-document-local.sql', 'utf8')); await installM2Schema(db); const a = await provisionM2Account(db, { email: 'native@m4.invalid', password, organizationName: 'Native M4' }); user = a.userId; org = a.organizationId; await installM3Schema(db); await installM4Schema(db); await installM4Schema(db); }, 60000);
-    afterAll(async () => { await pool?.end(); if (started)
+    afterAll(async () => { await closePool(pool); if (started)
         control('-m', 'fast', '-w', 'stop'); if (folder?.startsWith(join(tmpdir(), 'fingence-m4-native-')))
         rmSync(folder, { recursive: true }); });
     it.each(['session', 'membership', 'role', 'organization'] as const)('prevents persistence after concurrent %s revocation while provider is pending', async (kind) => { let hit!: () => void, resume!: () => void; const reached = new Promise<void>(r => hit = r), release = new Promise<void>(r => resume = r); const identity = createM2Identity(db), token = (await identity.login('native@m4.invalid', password)).token; const p = createM4Pipeline(db, { origin: 'RECORDED_TEST', control: e => ({ async propose(request) { hit(); await release; return recordedControl(e).propose(request); } }) }), id = (await p.reserve(token)).id, run = p.process(token, id, bytes, 'source.csv'); try {
