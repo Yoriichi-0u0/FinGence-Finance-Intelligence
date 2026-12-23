@@ -12,10 +12,10 @@ import { nextMonth } from '../cash-forecast/next';
 import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
-import { groupDigits } from '../poc-anomalies/format';
+import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
-import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/statement';
-import { CASH_ACCOUNT, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
+import { entryGroups } from '../reconciliation/entry-groups';
+import { TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { itemOf } from '../workspace/work';
 import { centsOf, dateOf, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
 
@@ -53,7 +53,6 @@ const lastDay = (period: string) => { const [y, m] = period.split('-').map(Numbe
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const oneYear = (months: string[]) => new Set(months.map(m => m.slice(0, 4))).size === 1;
 const plain = (v: string) => groupDigits(v.replace(/^-/, ''));
-const signed = (v: string) => `${v.startsWith('-') ? '−' : '+'}${plain(v)}`;
 
 /** A period the way a person says it: "March 2026", "January to March 2026" or, for a whole year, "2025". */
 export function periodName(months: string[]): string {
@@ -68,35 +67,13 @@ const needs = (r: NeedsYouRecord) => r.reconciliation === 'UNIDENTIFIED' ? 'Not 
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
 
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
-const account = (name: string) => (name === CASH_ACCOUNT ? 'Cash at bank' : name);
-/** What a group of entries is, for `n` of them, and whom they were for when that is one payee. */
-const WHAT: Partial<Record<ItemCategory, (n: number, whom: string | null) => string>> = {
-    BANK_CHARGE_NOT_IN_LEDGER: n => many(n, 'bank charge'),
-    RECEIPT_NOT_IN_LEDGER: (n, whom) => `${many(n, 'receipt')}${whom ? ` from ${whom}` : ' your books miss'}`,
-    PAYMENT_NOT_IN_LEDGER: (n, whom) => `${many(n, 'payment')}${whom ? ` to ${whom}` : ' your books miss'}`,
-    LEDGER_AMOUNT_ERROR: n => `${many(n, 'amount')} corrected to the bank’s`,
-    DUPLICATE_LEDGER_POSTING: n => `${many(n, 'entry', 'entries')} your books hold twice`,
-    DUPLICATE_BANK_PAYMENT: n => `${many(n, 'payment')} the bank made twice`,
-    DUPLICATE_BANK_RECEIPT: n => `${many(n, 'receipt')} the bank shows twice`,
-};
-/** These change an entry that is already in the books, so they have no account of their own to name. */
-const CORRECTION: Partial<Record<ItemCategory, string>> = { LEDGER_AMOUNT_ERROR: 'In the account each entry is already in', DUPLICATE_LEDGER_POSTING: 'The extra one is reversed' };
 
 function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>): Today['entries'] {
     const all = r?.entries ?? [], open = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account), named = all.filter(e => !open(e));
     if (!named.length) return null;
-    const groups = new Map<string, CorrectingEntry[]>();
-    for (const e of named) { const key = CORRECTION[e.category] ? e.category : `${e.category}|${e.debit.account}|${e.credit.account}`; groups.set(key, [...(groups.get(key) ?? []), e]); }
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
-        groups: [...groups.values()].map(g => {
-            const e = g[0], whom = new Set(g.map(x => x.sourceRecordIds.map(id => payee.get(id)).find(Boolean) ?? null));
-            return {
-                what: `${g.length} ${WHAT[e.category]?.(g.length, whom.size === 1 ? [...whom][0] : null) ?? CATEGORY_LABEL[e.category].toLowerCase()}`,
-                how: CORRECTION[e.category] ?? `Debit ${account(e.debit.account)}, credit ${account(e.credit.account)}`,
-                amount: signed(fromCents(g.reduce((t, x) => t + toCents(x.cashEffect), 0n))),
-            };
-        }),
+        groups: entryGroups(named, payee).map(({ what, how, amount }) => ({ what, how, amount })),
     };
 }
 

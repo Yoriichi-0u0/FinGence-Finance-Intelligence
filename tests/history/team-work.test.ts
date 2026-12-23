@@ -91,6 +91,9 @@ describe('the calendar in reach of a phone', () => {
         expect(text(draw([run({ period: '2026-01' }), run({ period: '2026-06' })], { layout: 'calendar' }))).toContain('Feb to May missing');
         expect(text(draw([run()], { layout: 'calendar' }))).not.toContain('Dashed');
     });
+    it('keeps the name of a long strip in the part that can be seen', () => {
+        expect(draw([run({ period: '2025-01/2025-12' })], { layout: 'calendar' })).toMatch(/<span aria-hidden="true" class="[^"]*sticky left-6 right-4[^"]*">Jan to Dec, Ana</);
+    });
     it('keeps the year and the company in sight while the months move', () => {
         const html = draw([run({ period: '2025-11/2026-02' })], { layout: 'calendar' });
         for (const said of ['2025', '2026', 'Rimba, MYR']) expect(html, said).toMatch(new RegExp(`class="[^"]*sticky left-5[^"]*"[^>]*>${said}<`));

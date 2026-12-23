@@ -57,7 +57,7 @@ export function TeamWorkView({ businesses, view, onView, ...shown }: { businesse
     return <div>
         <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
             <div role="group" aria-label="Layout" className="flex gap-1.5">{(Object.keys(LAYOUT) as Layout[]).map(k => { const [name, Icon] = LAYOUT[k]; return <button key={k} type="button" aria-pressed={view.layout === k} className={`${chip(view.layout === k)} min-h-11`} onClick={() => look({ layout: k })}><Icon aria-hidden="true" size={16} />{name}</button>; })}</div>
-            {sorts ? <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-[14px] text-[var(--muted)] sm:ml-auto sm:flex sm:w-auto">
+            {sorts ? <div className="grid w-full grid-cols-[minmax(0,5fr)_auto_minmax(0,4fr)] items-center gap-2 text-[14px] text-[var(--muted)] sm:ml-auto sm:flex sm:w-auto">
                 <label className="flex items-center gap-2"><span className="whitespace-nowrap max-sm:sr-only">Sort by</span><select className={`${field} min-w-0 font-medium max-sm:px-2 max-sm:text-[13px] sm:w-auto`} value={view.sort} onChange={e => look({ sort: e.target.value as SortBy, reversed: false })}>{(Object.keys(SORT) as SortBy[]).map(k => <option key={k} value={k}>{SORT[k]}</option>)}</select></label>
                 <button type="button" className={button} onClick={() => look({ reversed: !view.reversed })}><Way aria-hidden="true" size={16} /><span className="max-sm:sr-only">{directionWords(view.sort, view.reversed)}</span><span className="sr-only">, turn the order round</span></button>
                 <label className="flex items-center gap-2"><span className="sr-only">Groups</span><select className={`${field} min-w-0 font-medium max-sm:px-2 max-sm:text-[13px] sm:w-auto`} value={view.group} onChange={e => look({ group: e.target.value as GroupBy })}>{(Object.keys(GROUP) as GroupBy[]).map(k => <option key={k} value={k}>{GROUP[k]}</option>)}</select></label>
@@ -86,10 +86,10 @@ const LETTERS = [...'JFMAMJJASOND'];
 /** A tile's picture is the period itself: the twelve months of its year on the loom, the ones it covers woven in. */
 function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     const years = yearsOf(piece.run.period);
-    return <div aria-hidden="true" className="on-loom flex min-h-32 flex-col justify-center gap-1.5 bg-[var(--loom)] px-4 py-4 text-[12px] font-medium text-[var(--muted)] sm:px-5">
+    return <div aria-hidden="true" className="on-loom flex flex-col gap-1.5 bg-[var(--loom)] px-4 pb-3 pt-4 text-[12px] font-medium text-[var(--muted)] sm:px-5">
         {years.map(y => <div key={y.year} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="tabular-nums">{y.year}</span>
-            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-7' : 'h-14'}`}><span data-months={`${y.first}/${y.last}`} className="weft rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
+            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-[1.5625rem]' : 'h-14'}`}><span data-months={`${y.first}/${y.last}`} className="weft rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
         </div>)}
         <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2"><span /><span className="grid grid-cols-12 text-center">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</span></div>
     </div>;
@@ -127,7 +127,7 @@ function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups
             })}
             <th role="columnheader"><span className="sr-only">Open</span></th>
         </tr></thead>
-        {groups.map(g => <tbody key={g.key} role="rowgroup" className="block md:table-row-group">
+        {groups.map(g => <tbody key={g.key} role="rowgroup" className="block md:table-row-group last:[&>tr:last-child]:border-b-0">
             {g.label ? <tr role="row" className="block border-b border-[var(--border)] bg-[var(--surface-subtle)] md:table-row"><th role="rowheader" scope="rowgroup" colSpan={6} className="block px-4 py-2.5 text-[15px] font-semibold text-[var(--ink)] md:table-cell md:px-5">{g.label} <span className="font-normal text-[var(--muted)]">({g.count})</span></th></tr> : null}
             {g.pieces.map(p => { const { run, copies } = p, work = handled(run.processingId), title = titleOf(p); return <Mover key={run.processingId} piece={p}><tr role="row" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border)] p-4 hover:bg-[var(--surface-subtle)] md:table-row md:p-0">
                 <th role="rowheader" scope="row" className={`${cell} basis-full font-normal`}><span className="text-[16px] font-semibold text-[var(--ink)]">{title}</span>{work ? <p className="mt-0.5 font-medium text-[var(--brand-ink)]">{work}</p> : null}<Kept run={run} /></th>
@@ -163,7 +163,7 @@ function Calendar({ businesses, threads, handled, busy, onOpen }: { businesses: 
                         {strips.map(s => { const { run } = s.piece, [from, to] = [months[s.from], months[s.to]]; return <Mover key={run.processingId} piece={s.piece}><li className="min-w-0 px-px" style={{ gridColumn: `${s.from + 1} / ${s.to + 2}`, gridRow: s.lane + 1 }}>
                             <button type="button" aria-pressed={s.piece === chosen} title={titleOf(s.piece)} onClick={() => setPicked(run.processingId)} style={{ background: threadOf(threads, s.piece) }}
                                 className="flex h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg border-2 border-transparent px-1 text-[13px] font-semibold text-[var(--loom)] aria-pressed:shadow-[inset_0_0_0_3px_var(--loom)] hover:brightness-110">
-                                <span aria-hidden="true" className="truncate">{from === to ? short(from) : `${short(from)} to ${short(to)}`}{s.to - s.from > 4 ? `, ${whoDid(run)}` : ''}</span><span className="sr-only">{titleOf(s.piece)}, {b.name}, {whoDid(run)}</span></button></li></Mover>; })}
+                                <span aria-hidden="true" className="sticky left-6 right-4 truncate">{from === to ? short(from) : `${short(from)} to ${short(to)}`}{s.to - s.from > 4 ? `, ${whoDid(run)}` : ''}</span><span className="sr-only">{titleOf(s.piece)}, {b.name}, {whoDid(run)}</span></button></li></Mover>; })}
                         {gaps.map(({ from, to }) => <li key={from} className="min-w-0 px-px" style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: 1 }}><span className="flex h-11 items-center justify-center rounded-lg border-2 border-dashed border-[var(--need)] px-1 text-[13px] font-semibold text-[var(--need)]"><span aria-hidden="true" className="truncate">{from === to ? short(months[from]) : `${short(months[from])} to ${short(months[to])}${to - from > 1 ? ' missing' : ''}`}</span><span className="sr-only">{from === to ? `${monthName(months[from])} is missing` : `${periodLabel(`${months[from]}/${months[to]}`)} are missing`}</span></span></li>)}
                     </ul>
                 </section>)}

@@ -195,6 +195,16 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 - **Two scopes.** Inside `.dyed` (on the band) and `.on-loom` (on Today's dark loom) the same tokens turn pale, so shared buttons and links work there. Put a scope on the piece itself, never around a menu or popover, which would inherit it. Paper and forced colors have no grounds, so both scopes are off there.
 - **Limits the test holds.** Body text 7:1, all other text 4.5:1, controls, chart marks and threads 3:1, card edges 2:1. The shared parts hold no color of their own, only tokens.
 
+### Short pages
+
+A results page opens on what needs a person, the result, and one chart at most. The rest waits behind a line that names its result.
+
+- **`Fold`** (`components/fold.tsx`) is that line: a title, what it says (`say`: a count, a total, a verdict) and the part inside. `More` does the same for a long list inside a section. Never put something that needs a person in either; `BookedTwice` stays outside, beside the entries.
+- **Paper is complete.** `PrintFolds`, in the shell, opens every `details[data-fold]` while the browser prints and closes the same ones after.
+- **Tables on a phone** become cards, or one line a row when the caller passes `phone` (name, an optional second word, main figure). It is opt-in, so other callers keep their cards.
+- **Entries in groups:** `lib/reconciliation/entry-groups.ts` gives Today and Reconciliation the same groups, counts and exact totals.
+- **Tests:** `tests/demo/nothing-lost.test.ts` holds that every entry, record, reason and check is still on its page. `tests/demo/shorter-pages.test.ts` holds what stands open and how many words that is.
+
 ### Today, the first page
 
 `/` shows **Today** instead of Overview. Everyone sees the same page (owner's decision), so Customise dashboard is retired.
