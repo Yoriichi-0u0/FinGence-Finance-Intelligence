@@ -6,14 +6,14 @@ import { Waiting } from '@/components/waiting';
 import { teamWork } from '@/lib/history/team';
 import { useWork, workWords } from './handling';
 import { useOpenRun, useTeamRuns } from './team-runs';
-import { TeamWorkView, useTeamView } from './team-work';
+import { TeamWork } from './team-work';
 
 /**
  * Today before a run is open: what the team worked on, to carry on from, as tiles, a list or a calendar. `otherwise` is what
  * the page shows without sign-in, when nobody has processed anything, or when the list cannot be read.
  */
 export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
-    const { signedIn, data, error } = useTeamRuns(), { open, busy, problem } = useOpenRun(), handling = useWork(), [view, setView] = useTeamView();
+    const { signedIn, data, error } = useTeamRuns(), { open, busy, problem } = useOpenRun(), handling = useWork();
     const { businesses } = useMemo(() => teamWork(data?.runs ?? []), [data]), gaps = businesses.filter(b => b.missing.length);
     if (!signedIn || (error && !data) || (data && !businesses.length)) return otherwise;
     if (!data) return <Waiting what="Looking at the team’s work" shape="cards" />;
@@ -26,7 +26,7 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
             <div className="flex flex-wrap gap-2.5"><Link href="/data" className={primaryButton}>Process new documents</Link><Link href="/history" className={button}>See all the team’s work</Link></div>
         </header>
         {problem ? <p role="status" className="mb-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">{problem}</p> : null}
-        <TeamWorkView businesses={businesses} view={view} onView={setView} handled={id => workWords(handling, id)} busy={busy} onOpen={run => void open(run)} />
+        <TeamWork businesses={businesses} handled={id => workWords(handling, id)} busy={busy} onOpen={run => void open(run)} />
         {gaps.length ? <p className="mt-5 text-[15px] font-medium text-[var(--warn-ink)]">{gaps.map(b => `${b.name} (${b.currency}) has ${b.missing.length} ${b.missing.length === 1 ? 'month' : 'months'} missing.`).join(' ')} <Link href="/history" className="inline-flex min-h-11 items-center underline underline-offset-4">See which</Link></p> : null}
     </section>;
 }

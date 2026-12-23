@@ -103,5 +103,14 @@ describe('Today around it', () => {
         for (const href of ['/data', '/history']) expect(page).toContain(`href="${href}"`);
         expect(page).toContain('missing.'); expect(page).toContain('See which'); expect(page).toContain('role="status"');
     });
+    it('has a heading for each piece right under the page title, and one level lower inside a group', () => {
+        const levels = (view: Partial<View>) => [...draw([run(), run({ period: '2026-04' })], view).matchAll(/<h(\d)/g)].map(m => m[1]).join('');
+        expect(levels({ layout: 'tiles' })).toBe('22'); expect(levels({ layout: 'tiles', group: 'company' })).toBe('233');
+    });
+    it('reads the choice only once there is work to show, and writes it outside the state updater', () => {
+        const source = readFileSync('components/workspace/team-work.tsx', 'utf8');
+        expect(page).not.toContain('useTeamView'); expect(page.indexOf('<TeamWork ')).toBeGreaterThan(page.indexOf('if (!data)'));
+        expect(source).not.toMatch(/setView\((?:now|\w+) =>/);
+    });
     it('keeps the choice in this browser only', () => { expect(page + readFileSync('components/workspace/team-work.tsx', 'utf8')).not.toMatch(/fetch\(/); });
 });

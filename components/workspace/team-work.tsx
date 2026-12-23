@@ -13,15 +13,17 @@ const LAYOUT: Record<Layout, [string, typeof LayoutGrid]> = { tiles: ['Tiles', L
 const SORT: Record<SortBy, string> = { worked: 'Date processed', period: 'Period', company: 'Company', person: 'Person', confidence: 'Confidence' };
 const GROUP: Record<GroupBy, string> = { none: 'No groups', company: 'By company', person: 'By person' };
 
-/** How this person likes to see the work, kept in this browser only. */
+/** How this person likes to see the work, kept in this browser only. For a component that is only drawn in the browser. */
 const KEY = 'fingence-team-view';
-export function useTeamView() {
+function useTeamView() {
     const [view, setView] = useState<View>(() => { try { return viewOf(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return viewOf(null); } });
-    const change = useCallback((next: Partial<View>) => setView(now => {
-        const then = { ...now, ...next };
-        try { localStorage.setItem(KEY, JSON.stringify(then)); } catch { /* storage unavailable: it lasts for this visit */ }
-        return then;
-    }), []);
+    // The last choice made, which a transition may not have drawn yet, so two quick changes both count.
+    const last = useRef(view);
+    const change = useCallback((next: Partial<View>) => {
+        last.current = { ...last.current, ...next };
+        setView(last.current);
+        try { localStorage.setItem(KEY, JSON.stringify(last.current)); } catch { /* storage unavailable: it lasts for this visit */ }
+    }, []);
     return [view, change] as const;
 }
 
@@ -37,6 +39,12 @@ const threadOf = (threads: Threads, p: Piece) => `var(--thread-${threads.get(com
 const Kept = ({ run }: { run: TeamRun }) => run.filesKept ? null : <p className="text-[14px] font-medium text-[var(--warn-ink)]">Its documents were not kept, so it cannot be opened.</p>;
 const Company = ({ piece, threads }: { piece: Piece; threads: Threads }) => <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[var(--muted-strong)]"><span aria-hidden="true" className="h-3.5 w-1.5 shrink-0 rounded-full border border-transparent" style={{ background: threadOf(threads, piece) }} /><span className="min-w-0 break-words">{companyLabel(piece)}</span></span>;
 const OpenButton = ({ piece: { run }, title, busy, onOpen, className = '' }: { piece: Piece; title: string; busy: string | null; onOpen: Shown['onOpen']; className?: string }) => <button type="button" className={`${button} ${className}`} disabled={!run.filesKept || !!busy} onClick={() => onOpen(run)}>{busy === run.id ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : null}Open<span className="sr-only"> {title}, {run.businessName}</span></button>;
+
+/** The team's work the way this person last chose to see it. Drawn only once the work has been fetched, so never on the server. */
+export function TeamWork(props: { businesses: BusinessWork[] } & Shown) {
+    const [view, setView] = useTeamView();
+    return <TeamWorkView {...props} view={view} onView={setView} />;
+}
 
 /** The team's work on Today, laid out and ordered the way the person likes it. Every layout says the same about a piece. */
 export function TeamWorkView({ businesses, view, onView, ...shown }: { businesses: BusinessWork[]; view: View; onView: (next: Partial<View>) => void } & Shown) {
@@ -60,7 +68,7 @@ export function TeamWorkView({ businesses, view, onView, ...shown }: { businesse
                 // A small group takes only the columns it fills, so groups of one stand side by side.
                 : <div className="grid grid-cols-1 items-start gap-x-4 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">{groups.map(g => { const wide = view.group === 'none' ? 3 : Math.min(g.pieces.length, 3); return <section key={g.key} aria-label={g.label ?? 'The team’s work'} className={['', '', 'sm:col-span-2', 'sm:col-span-2 xl:col-span-3'][wide]}>
                     {g.label ? <h2 title={g.label} className="mb-3 flex gap-1.5 text-[20px] font-semibold tracking-[-0.02em]"><span className="truncate">{g.label}</span> <span className="font-normal text-[var(--muted)]">({g.count})</span></h2> : null}
-                    <ul className={`grid grid-cols-1 gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3'][wide]}`}>{g.pieces.map(p => <Mover key={p.run.processingId} piece={p}><Tile piece={p} threads={threads} {...shown} /></Mover>)}</ul>
+                    <ul className={`grid grid-cols-1 gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3'][wide]}`}>{g.pieces.map(p => <Mover key={p.run.processingId} piece={p}><Tile piece={p} heading={g.label ? 'h3' : 'h2'} threads={threads} {...shown} /></Mover>)}</ul>
                 </section>; })}</div>}
             {!all && pieces.length > FIRST ? <button type="button" className={`${button} mt-5`} onClick={() => setAll(true)}>Show all {pieces.length}</button> : null}
         </>}
@@ -87,12 +95,12 @@ function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     </div>;
 }
 
-function Tile({ piece, threads, handled, busy, onOpen }: { piece: Piece; threads: Threads } & Shown) {
+function Tile({ piece, heading: Heading, threads, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads } & Shown) {
     const { run, copies } = piece, title = titleOf(piece), work = handled(run.processingId);
     return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${run.filesKept ? 'transition-shadow hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raise)]' : ''}`}>
         <Swatch piece={piece} threads={threads} />
         <div className="flex flex-1 flex-col gap-2 p-4 text-[14px] text-[var(--muted)] sm:p-5">
-            <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.015em] text-[var(--ink)]">{title}</h3>
+            <Heading className="text-[19px] font-semibold leading-snug tracking-[-0.015em] text-[var(--ink)]">{title}</Heading>
             <Company piece={piece} threads={threads} />
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><Person run={run} /><time dateTime={run.at}>{when(run.at)}</time></p>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><Trust run={run} />{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}</p>
