@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { hang, layOut, notePlace, outline, stitchAt } from '../../lib/woven/layout';
+import { hang, HOLE, layOut, MONTHS, RISE, notePlace, outline, stitchAt } from '../../lib/woven/layout';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -153,7 +153,7 @@ describe('what a stitch says when you point at it', () => {
     });
 });
 
-describe('what hangs from the cloth', () => {
+describe('what is tied to the cloth', () => {
     let w: Woven;
     beforeAll(async () => {
         const files = ['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv'];
@@ -163,7 +163,7 @@ describe('what hangs from the cloth', () => {
     const some = (n: number) => Array.from({ length: n }, (_, i) => w.stitches[n === 1 ? 300 : Math.round((i * (w.stitches.length - 1)) / (n - 1))].id);
 
     it('hangs nothing when nothing is open', () => { expect(hang(layOut(w, 900), [], 0)).toEqual([]); });
-    it.each([300, 343, 720, 980, 1200])('keeps every tag inside a cloth %i px wide, beside the list and apart from the next one', width => {
+    it.each([300, 343, 720, 980, 1200])('keeps every tag inside a cloth %i px wide, beside the words and apart from the next one', width => {
         for (const n of [1, 2, 3, 24]) for (const from of width < 700 ? [0] : [0, 320]) {
             const l = layOut(w, width), tags = hang(l, some(n), from);
             expect(tags.length, `${n} open`).toBeGreaterThan(0); expect(tags.length).toBeLessThanOrEqual(Math.min(n, 3));
@@ -175,45 +175,53 @@ describe('what hangs from the cloth', () => {
     it('uses the cloth up to its right edge: Ask Fin is in the bar, not over the page', () => {
         for (const width of [600, 980, 1200]) { const [near] = hang(layOut(w, width), [w.stitches.at(-1)!.id], 0); expect(near.left + near.width).toBe(width); }
     });
-    it('ties each string to its own stitch and its own tag, and never crosses two', () => {
-        const l = layOut(w, 1200), tags = hang(l, some(3), 0);
-        for (const t of tags) {
-            const m = l.marks.find(x => x.stitch.id === t.id)!, [from, to] = [/^M([\d.-]+) ([\d.-]+)/.exec(t.string)!, /([\d.-]+) ([\d.-]+)$/.exec(t.string)!];
-            expect(Number(from[1])).toBeCloseTo(m.x, 0); expect(Number(from[2])).toBeCloseTo(m.y, 0);
-            expect(Number(to[1])).toBeCloseTo(t.left + t.width / 2, 0); expect(Number(to[2])).toBeGreaterThan(l.height);
+    it('gives one tag alone the whole width of a phone, where its amount has room beside the name', () => { const [alone] = hang(layOut(w, 343), some(1), 0); expect(alone).toMatchObject({ left: 0, width: 343 }); });
+    it('ties each string to its own tag, over the cloth, and lets it fall straight to its own stitch', () => {
+        const l = layOut(w, 1200);
+        for (const n of [1, 2, 3]) for (const t of hang(l, some(n), 480)) {
+            const m = l.marks.find(x => x.stitch.id === t.id)!, [, x, y] = /^M([\d.-]+) ([\d.-]+)/.exec(t.string)!, [, over, across, end] = /([\d.-]+) ([\d.-]+)V([\d.-]+)$/.exec(t.string)!;
+            expect(Number(x)).toBe(t.tie); expect(t.tie).toBeGreaterThanOrEqual(t.left + 39); expect(t.tie).toBeLessThanOrEqual(t.left + t.width - 39); expect(Number(y)).toBe(-(MONTHS + RISE + HOLE));
+            expect(Number(over)).toBeCloseTo(m.x, 0); expect(Number(across)).toBeLessThan(-MONTHS); expect(Number(end)).toBeCloseTo(m.y - t.ring.r, 0);
             expect(t.ring).toMatchObject({ x: expect.closeTo(m.x, 0), y: expect.closeTo(m.y, 0) }); expect(t.ring.r).toBeGreaterThan(m.wide);
         }
-        const order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
-        expect(order(t => t.ring.x)).toEqual(order(t => t.left));
     });
-    it('draws a tag for each, outside the picture so a keyboard reaches it, before the list of what is settled', () => {
-        const ids = ['bank:BANK-FY-0496'], html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids, tag: id => createElement('a', { href: '/reconciliation' }, `Open ${id}`), beside: createElement('p', null, 'Settled without you') } }));
+    it('never crosses two strings, also when all their stitches are far from the tags', () => {
+        // They go sideways at the same heights, so keeping their order at both ends keeps it all the way.
+        const l = layOut(w, 1200), early = w.stitches.filter((_, i) => [4, 9, 30].includes(i)).map(x => x.id);
+        for (const ids of [some(3), early]) {
+            const tags = hang(l, ids, 480), order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
+            expect(order(t => t.ring.x)).toEqual(order(t => t.tie)); expect(new Set(tags.map(t => t.string.replace(/[\d.-]+ (?=[\d.-]+)/g, '').replace(/V.*/, ''))).size).toBe(1);
+        }
+    });
+    it('puts the words and the tags before the cloth, and how to read it after, outside the picture so a keyboard reaches them', () => {
+        const ids = ['bank:BANK-FY-0496'], html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids, tag: id => createElement('a', { href: '/reconciliation' }, `Open ${id}`), words: createElement('p', null, 'FinGence checked'), legend: createElement('p', null, 'How to read it') } }));
         expect(html.match(/<a /g)).toHaveLength(1);
-        expect(html.indexOf('Open bank:BANK-FY-0496')).toBeGreaterThan(html.indexOf('<input')); expect(html.indexOf('Settled without you')).toBeGreaterThan(html.indexOf('Open bank:BANK-FY-0496'));
-        // The list beside it names each kind with its count, so the cloth's own list would say it twice.
+        const places = ['FinGence checked', 'aria-label="Needs you"', 'Open bank:BANK-FY-0496', '<input', 'How to read it'].map(x => html.indexOf(x));
+        expect(places[0]).toBeGreaterThan(-1); expect(places).toEqual([...places].sort((x, y) => x - y));
+        // The page names each kind with its count, so the cloth's own list would say it twice.
         expect(html).not.toContain('What each stitch means');
     });
     it('names the months on paper for the width of paper', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w }));
-        expect(html).toContain('<span class="print:hidden">September</span><span class="hidden print:inline">Sep</span>');
+        expect(html).toContain('<span class="bg-[var(--loom)] print:hidden">September</span><span class="hidden print:inline">Sep</span>');
     });
     it('places tags as a share of the width, so they stay on the page when paper is narrower than the screen', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), beside: createElement('p', null, 'Settled') } }));
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), words: createElement('p', null, 'Words') } }));
         const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:([\d.]+)%"/.exec(html) ?? [];
         expect(Number(wide) + Number(from)).toBeCloseTo(100, 1);
-        // The list beside them gives way by the same share, so the two never overlap.
-        expect(Number(/style="width:([\d.]+)%"><p>Settled/.exec(html)?.[1])).toBeLessThan(Number(from));
+        // The words beside them give way by the same share, so the two never overlap.
+        expect(Number(/style="width:calc\(([\d.]+)% \+ 8rem\)"><p>Words/.exec(html)?.[1])).toBeLessThan(Number(from));
     });
-    it('puts the list under the tags on paper, where beside them it would be too narrow to read', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), beside: createElement('p', null, 'Settled') } }));
-        const list = /<div class="([^"]*)" style="width:[\d.]+%"><p>Settled/.exec(html)?.[1] ?? '';
+    it('puts the words over the tags on paper, where beside them they would be too narrow to read', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), words: createElement('p', null, 'Words') } }));
+        const list = /<div class="([^"]*)" style="width:calc[^"]+"><p>Words/.exec(html)?.[1] ?? '';
         expect(list).toContain('print:row-start-auto'); expect(list).toContain('print:w-auto!');
         // A page break never cuts a tag in two.
-        expect(/<div class="([^"]*)"[^>]*><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
+        expect(/<div class="([^"]*)"[^>]*><div [^>]*><p>More<\/p><\/div><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
     });
-    it('still shows the list when nothing hangs', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, beside: createElement('p', null, 'Settled without you') } }));
-        expect(html).toContain('Settled without you'); expect(html).not.toContain('<circle');
+    it('still shows the words when nothing is open', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, words: createElement('p', null, 'Nothing hangs loose.') } }));
+        expect(html).toContain('Nothing hangs loose.'); expect(html).not.toContain('<circle');
     });
     it('keeps the most serious ones when there is no room for all', () => {
         const ids = some(24);

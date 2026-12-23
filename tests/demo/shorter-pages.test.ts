@@ -7,6 +7,7 @@ import { Table } from '../../components/demo/shared';
 import { Fold, openFolds } from '../../components/fold';
 import { entryGroups } from '../../lib/reconciliation/entry-groups';
 import { toCents } from '../../lib/poc-anomalies/source';
+import { atFirst, words } from './at-first';
 
 /** Short pages: what needs a person and the result stand open, the rest waits behind one line that says what is in it. */
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
@@ -15,19 +16,6 @@ const { DemoModule, isReady } = await import('../../components/demo/modules');
 const { GPTSuggestionsView } = await import('../../components/reconciliation/gpt-suggestions');
 const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
 const doc = (name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(`public/demo/full-year/${name}`)), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
-const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
-/** What a person sees before opening anything: closed details keep only their summary. */
-function atFirst(html: string): string {
-    let out = '', hidden = 0; const shut: boolean[] = [];
-    for (const token of html.split(/(<[^>]+>)/)) {
-        if (/^<details/.test(token)) { shut.push(!/\sopen(=|>|\s)/.test(token)); if (shut.at(-1)) hidden++; }
-        else if (token === '</details>') { if (shut.pop()) hidden--; }
-        else if (/^<summary/.test(token)) { if (shut.at(-1)) hidden--; }
-        else if (token === '</summary>') { if (shut.at(-1)) hidden++; }
-        out += hidden && !token.startsWith('<') ? '' : token;
-    }
-    return words(out);
-}
 
 describe('a fold', () => {
     const html = renderToStaticMarkup(createElement(Fold, { title: 'Every record', say: '608 of 642 matched' } as Parameters<typeof Fold>[0], 'Inside'));
