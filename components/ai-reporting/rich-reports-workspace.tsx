@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { useDemoProcessing } from "@/components/demo/context";
 import { button, periodLabel, primaryButton, SourceStrip } from "@/components/demo/shared";
+import { BookedTwice } from "@/components/workspace/join-months";
 import type { ProcessingContext } from "@/lib/demo/pipeline";
 import { ConnectedAiReportPage } from "./connected-ai-report-page";
 import { ConnectedDemoAiReport } from "./connected-demo-report";
@@ -66,6 +67,7 @@ export function RichReportsWorkspace({ context, initial = "verified" }: { contex
     </header>
     <nav aria-label="Report type" className="mb-6 border-b border-[var(--border)] print:hidden"><div className="flex gap-1 overflow-x-auto">{TABS.map(tab => <button key={tab.id} type="button" aria-pressed={view === tab.id} onClick={() => select(tab.id)} className={`min-w-max border-b-2 px-4 py-3 text-left ${view === tab.id ? "border-[var(--brand)] text-[var(--ink)]" : "border-transparent text-[var(--muted)]"}`}><span className="block text-sm font-semibold">{tab.title}</span><span className="mt-0.5 block text-xs">{tab.detail}</span></button>)}</div></nav>
     <div className="print:hidden"><SourceStrip context={context} /></div>
+    {context.outputs.resolution?.entries.length ? <BookedTwice processingId={context.processingId} /> : null}
     <div hidden={view !== "verified"}><ConnectedDemoAiReport context={context} inputs={processing.inputs} processedAt={processing.processedAt} providerProbeEnabled={Boolean(processing.ai?.available)} activeView="UPLOADED_REPORTS" onOpenSavedReport={() => undefined} supportingEvidence={null} /></div>
     {opened.includes("ai") ? <div hidden={view !== "ai"}><ConnectedAiReportPage /></div> : null}
   </>;
