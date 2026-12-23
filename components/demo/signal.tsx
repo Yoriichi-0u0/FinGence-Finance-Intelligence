@@ -16,15 +16,15 @@ const SOLID = {
     caution: { card: 'bg-[var(--need)] text-[var(--on-need)] shadow-[inset_0_0_0_2px_var(--need-edge)]', verb: 'bg-[var(--on-need)] text-[var(--on-solid)] print:text-[var(--ink)]' },
 };
 
-/** The items a person must act on, most serious first. Nothing to act on: nothing is drawn. */
+/** The items a person must act on, most serious first. Nothing to act on: nothing is drawn. A jump within the page is a plain link, so it works every time it is tapped. */
 export function NeedsYou({ items, heading = 'Needs you' }: { items: NeedsItem[]; heading?: string }) {
     if (!items.length) return null;
     const sorted = [...items].sort((a, b) => (a.level === b.level ? 0 : a.level === 'attention' ? -1 : 1));
     return <section aria-labelledby="needs-you" className="mb-6">
         <h2 id="needs-you" className="level-label mb-2.5 text-[var(--ink)]">{heading} · {items.length}</h2>
         <ul className={`grid gap-3 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-            {sorted.map((it, i) => <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
-                <Link href={it.href} className={`group flex h-full min-h-24 items-center gap-4 rounded-[18px] px-4 py-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-[var(--ink)] sm:gap-5 sm:px-5 ${SOLID[it.level].card}`}>
+            {sorted.map((it, i) => { const To = it.href.startsWith('#') ? 'a' : Link; return <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
+                <To href={it.href} className={`group flex h-full min-h-24 items-center gap-4 rounded-[18px] px-4 py-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-[var(--ink)] sm:gap-5 sm:px-5 ${SOLID[it.level].card}`}>
                     {it.count ? <span className="shrink-0 text-[40px] font-extrabold leading-none tracking-[-0.035em] tabular-nums sm:text-[48px]">{it.count}</span>
                         : <TriangleAlert aria-hidden="true" size={34} className="shrink-0" />}
                     <span className="min-w-0 flex-1">
@@ -33,8 +33,8 @@ export function NeedsYou({ items, heading = 'Needs you' }: { items: NeedsItem[];
                     </span>
                     <span className={`hidden shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-[15px] font-bold sm:inline-flex ${SOLID[it.level].verb}`}>{it.verb}<ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
                     <ArrowRight aria-hidden="true" size={20} className="shrink-0 sm:hidden" />
-                </Link>
-            </li>)}
+                </To>
+            </li>; })}
         </ul>
     </section>;
 }

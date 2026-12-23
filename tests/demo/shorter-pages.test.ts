@@ -54,7 +54,7 @@ describe('a table on a phone', () => {
 describe('the full year', () => {
     let c: ProcessingContext;
     beforeAll(async () => { c = await processDocuments(['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv', 'demo-bank-history-2024-01-to-2025-12-myr.csv'].map(doc)); }, 60_000);
-    const page = (view: 'reconciliation' | 'forecasting' | 'analytics') => { if (!isReady(c)) throw Error('sample did not process'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view, context: c }))); };
+    const page = (view: 'reconciliation' | 'forecasting' | 'analytics' | 'reports', context = c) => { if (!isReady(c)) throw Error('sample did not process'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view, context } as Parameters<typeof DemoModule>[0]))); };
 
     it('groups the entries by what they are, with a count and a total that add up', () => {
         const { entries } = c.outputs.resolution!, groups = entryGroups(entries, new Map());
@@ -67,6 +67,19 @@ describe('the full year', () => {
         for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'Bank − ledger difference MYR -9,809.38', c.outputs.resolution!.summary.slice(0, 60), 'Correcting entries (18)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record, matched']) expect(first).toContain(said);
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
         expect(first.split(' ').length).toBeLessThan(420);
+    });
+    it('Reports keeps every heading, verdict and open record in sight, and its long tables one step away', () => {
+        const first = atFirst(page('reports'));
+        for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', 'All 12 months are fully explained', 'Open for technical review', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
+        for (const waits of ['Reconciliation statement (proposed) · January 2025', 'Checks passed']) expect(first).not.toContain(waits);
+    });
+    it('Reports never folds a month that no rule fully explains', () => {
+        const [one, ...rest] = c.outputs.periods, open = { ...c, outputs: { ...c.outputs, periods: [{ ...one, statement: { ...one.statement, explained: false, unexplained: '12.34' } }, ...rest] } } as typeof c, first = atFirst(page('reports', open));
+        expect(first).toContain('Reconciliation statement (proposed) · January 2025 MYR 12.34 of the difference is not explained by any rule.'); expect(first).toContain('The other 11 months are fully explained');
+    });
+    it('the yellow card leads to the open item itself, which stands open', () => {
+        const html = page('reconciliation'), id = /href="#(open-[a-z]+)"/.exec(html)?.[1];
+        expect(id).toBe('open-unidentified'); expect(html).toMatch(new RegExp(`<details id="${id}"[^>]*\\sopen=""`));
     });
     it('Reconciliation says on the closed statement how it stands', () => { expect(atFirst(page('reconciliation'))).toMatch(/Bank reconciliation statement \(proposed\) 12 months, every difference explained/); });
     it('Forecasting and Analytics open on their figures and one chart, and name the result on every closed line', () => {

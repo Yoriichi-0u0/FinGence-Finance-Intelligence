@@ -19,6 +19,14 @@ export function Fold({ title, say, about, children, id, heading: Heading = 'h2',
     </details>;
 }
 
+/** A long list inside a section that keeps its heading and its verdict in sight. The words on the line leave on paper, where the list is open. */
+export function More({ show, children }: { show: string; children: ReactNode }) {
+    return <details data-fold="" className="mt-1">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-[var(--brand-ink)] underline-offset-4 hover:underline print:hidden"><ChevronRight aria-hidden="true" size={15} className="disclosure-chevron transition-transform" />{show}</summary>
+        {children}
+    </details>;
+}
+
 /** Opens every closed fold and gives back the way to close those again. */
 export function openFolds(root: ParentNode): () => void {
     const closed = [...root.querySelectorAll<HTMLDetailsElement>('details[data-fold]:not([open])')];
