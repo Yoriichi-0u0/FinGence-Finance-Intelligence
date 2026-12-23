@@ -103,12 +103,14 @@ On the Documents page, each processed document can be shown side by side with wh
 
 ### Joining monthly files
 
-Separate monthly bank statements and ledgers, chosen together, become one longer period with the figures of the full-year file. The contract is [docs/architecture/joining-monthly-files-v1.md](../architecture/joining-monthly-files-v1.md).
+Separate monthly bank statements and ledgers, chosen together or already in History, become one longer period with the figures of the full-year file. The contract is [docs/architecture/joining-monthly-files-v1.md](../architecture/joining-monthly-files-v1.md).
 
 - **Code:** `lib/document-ingestion/join.ts`. Each file is read and checked on its own first; only rows are joined, so every record keeps its file and line.
 - **Refused by default:** another account, business or currency, a file or days twice, a missing month, a balance that does not carry over, or a file that could not be read. `outputs.notJoined` holds the reason a person reads, `outputs.joined` what was checked.
 - **Files that AI reads join too** (PDFs, scans, photos, other layouts). `lib/interpretation/account-facts.ts` keeps the account number, the ledger's account name and the balances each file prints; `lib/interpretation/reuse.ts` tries a layout AI already read on the next file, so a year from one bank needs one call for each side. Not yet tried with a live AI call on monthly files; the tests use a stand-in for the model.
-- **Still to come:** adding months already in History.
+- **Months already in History:** `POST /api/processing/join` takes run IDs only. `lib/server/history/join-saved.ts` rebuilds each run from its stored documents, then sends all the files through the same pipeline and saves a normal run. It never calls AI or OCR, and the GPT matching suggestions do not run. The single runs stay.
+  - **Screens:** `components/workspace/join-months.tsx` holds the offer (History, Documents) and the note beside prepared entries (Reconciliation, verified report), so nothing is booked twice. `lib/history/join.ts` decides what to offer, `lib/history/earlier.ts` brings the team's notes along.
+  - **Keep:** a place that lists prepared entries shows `BookedTwice`. `tests/history/booked-twice.test.ts` holds both pages to it.
 - **One file a side is untouched:** same result, same processing ID.
 
 ### Several months and any currency
@@ -340,7 +342,7 @@ The owner's decision: the finance team works together, so everyone sees what was
 - **`workspace-v13-team.sql`** (functions only): every active member lists (`scope` `all`) and opens any run of their own organization, and each listed document carries its fingerprint. Deleting is unchanged: a run's owner, or an Admin. Apply it before the code.
 - **What opens with it:** a teammate's documents (`savedDocument`), and Claude's work over a teammate's run (`savedPeriod`). Fin's `saved_runs` tool lists the team's periods, each set of documents once (`teamSavedRuns`). Matching suggestions are still only for the person whose run made them.
 - **The work, not the runs:** `lib/history/team.ts` groups runs by business and currency, joins repeated runs of the same documents (`processingId`), and names the months missing between two that were processed. A run that was set aside never counts as done.
-- **Screens:** History is the team's work. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
+- **Screens:** History is the team's work, and offers to join periods that follow each other. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
 
 ### What a saved run holds
 

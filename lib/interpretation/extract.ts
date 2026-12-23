@@ -39,7 +39,8 @@ export const pagesToOcr = async (bytes: Uint8Array) => isImage(bytes) ? 1 : isPd
 const SCAN_SCALE = 300 / 72;
 
 export type Extraction = { bytes: Uint8Array; source: ExtractedSource } | { error: string };
-export type Extractor = (name: string, bytes: Uint8Array, sha256: string) => Promise<Extraction>;
+/** `knows`: files that were read before, whose reading is only taken from its record. They cost no time, so no limit counts them. */
+export type Extractor = ((name: string, bytes: Uint8Array, sha256: string) => Promise<Extraction>) & { knows?: (sha256: string) => boolean };
 export async function extractDocument(name: string, bytes: Uint8Array, sha256: string): Promise<Extraction> {
     if (bytes.byteLength > MAX_EXTRACT_BYTES) return { error: `Larger than ${MAX_EXTRACT_BYTES / 1_000_000} MB.` };
     const words: Word[] = [], notes: string[] = [], confidences: number[] = [], coords: PageCoords[] = [];

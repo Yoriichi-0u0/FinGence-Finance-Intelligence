@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, LoaderCircle } from 'lucide-react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, Link2, LoaderCircle } from 'lucide-react';
 import { useDemoProcessing } from '@/components/demo/context';
 import { button } from '@/components/demo/shared';
 import type { DocumentInput } from '@/lib/demo/pipeline';
@@ -21,30 +21,38 @@ export function periodLabel(p: string | null) {
     return a.slice(0, 4) === b.slice(0, 4) ? `${monthName(a, { month: 'long' })} to ${monthName(b)}` : `${monthName(a)} to ${monthName(b)}`;
 }
 
+/** One list for the whole tab, however many parts of a page read it. */
+type Listed = { data: Listing | null; error: string | null };
+const NOTHING: Listed = { data: null, error: null };
+let listed = NOTHING, watching = 0, sitting = 0;
+const listeners = new Set<() => void>();
+const put = (next: Listed) => { listed = next; for (const tell of listeners) tell(); };
+async function reload() {
+    const mine = sitting;
+    const res = await fetch('/api/workspace/history?scope=all', { cache: 'no-store' }).catch(() => null), body = await res?.json().catch(() => null) as Listing & { code?: string } | null;
+    // An answer that comes after the last reader left belongs to whoever was signed in then.
+    if (mine === sitting) put(res?.ok && body ? { data: body, error: null } : { ...listed, error: plainMessage(body?.code) });
+}
+const again = () => void reload();
+const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
+
 /** What the whole team has saved, read again whenever the person comes back to the page, so a teammate's new run appears. */
 export function useTeamRuns() {
-    const { loading, session } = useWorkspace(), signedIn = !loading && !!session;
-    const [data, setData] = useState<Listing | null>(null), [error, setError] = useState<string | null>(null);
-    const reload = useCallback(async () => {
-        const res = await fetch('/api/workspace/history?scope=all', { cache: 'no-store' }).catch(() => null), body = await res?.json().catch(() => null) as Listing & { code?: string } | null;
-        if (!res?.ok || !body) { setError(plainMessage(body?.code)); return; }
-        setData(body); setError(null);
-    }, []);
+    const { loading, session } = useWorkspace(), signedIn = !loading && !!session, now = useSyncExternalStore(subscribe, () => listed, () => NOTHING);
     useEffect(() => {
         if (!signedIn) return;
-        queueMicrotask(() => void reload());
-        const focused = () => void reload();
-        window.addEventListener('focus', focused);
-        return () => window.removeEventListener('focus', focused);
-    }, [signedIn, reload]);
-    return { signedIn, data, error, reload };
+        if (watching++ === 0) { queueMicrotask(again); window.addEventListener('focus', again); }
+        // The next person to sign in on this tab starts with nothing of the last one's.
+        return () => { if (--watching === 0) { window.removeEventListener('focus', again); listed = NOTHING; sitting++; } };
+    }, [signedIn]);
+    return { signedIn, ...(signedIn ? now : NOTHING), reload };
 }
 
 /** Opens a saved run, anyone's in the team: its documents are fetched and the same checks run again here. No model is asked. */
 export function useOpenRun() {
     const demo = useDemoProcessing(), router = useRouter(), [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<string | null>(null);
     const { openSaved } = demo;
-    const open = useCallback(async (run: TeamRun, then = '/') => {
+    const open = useCallback(async (run: Pick<TeamRun, 'id' | 'mine' | 'by'>, then = '/') => {
         setBusy(run.id); setProblem(null);
         try {
             const res = await fetch(`/api/workspace/history/${run.id}`, { cache: 'no-store' });
@@ -82,7 +90,7 @@ function Trust({ run }: { run: TeamRun }) {
 }
 
 /** One piece of work on one line: the period, who did it and when, and Open. Everything else waits under Details. */
-export function PieceRow({ piece, business = false, handled = null, busy, onOpen, details }: { piece: Piece; business?: boolean; handled?: string | null; busy: string | null; onOpen: (run: TeamRun) => void; details?: React.ReactNode }) {
+export function PieceRow({ piece, business = false, handled = null, inside = null, busy, onOpen, details }: { piece: Piece; business?: boolean; handled?: string | null; inside?: { run: TeamRun; without: string[] } | null; busy: string | null; onOpen: (run: TeamRun) => void; details?: React.ReactNode }) {
     const [shown, setShown] = useState(false), { run, copies } = piece, title = run.businessName ? periodLabel(run.period) : run.documents.map(d => d.name).join(', ');
     return <li id={`work-${run.processingId}`} className="scroll-mt-24 border-t border-[var(--border)] first:border-t-0 target:bg-[var(--brand-soft)]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
@@ -92,6 +100,7 @@ export function PieceRow({ piece, business = false, handled = null, busy, onOpen
                     {business && run.businessName ? <span className="font-medium text-[var(--muted-strong)]">{run.businessName}, {run.currency}</span> : null}
                     <Person run={run} /><time dateTime={run.at}>{when(run.at)}</time>{run.businessName ? <Trust run={run} /> : null}{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}{handled ? <span className="font-medium text-[var(--brand-ink)]">{handled}</span> : null}
                 </p>
+                {inside ? <p className="mt-1.5 flex items-start gap-1.5 text-[14px] text-[var(--muted-strong)]"><Link2 aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="min-w-0">Also part of <a href={`#work-${inside.run.processingId}`} className="font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4">{periodLabel(inside.run.period)}</a>{inside.without.length ? <span className="break-words">, which does not use {inside.without.join(', ')}</span> : null}</span></p> : null}
                 {run.filesKept ? null : <p className="mt-1 text-[14px] font-medium text-[var(--warn-ink)]">Its documents were not kept, so it cannot be opened.</p>}
             </div>
             <div className="flex items-center gap-1">

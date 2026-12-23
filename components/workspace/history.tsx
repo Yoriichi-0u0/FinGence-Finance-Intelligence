@@ -5,9 +5,11 @@ import { Check, FileDown, FileText, Trash2 } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, chip, primaryButton } from '@/components/demo/shared';
 import { useDemoProcessing } from '@/components/demo/context';
+import { alsoIn, joinableRanges } from '@/lib/history/join';
 import { monthsOf, onlyMine, teamWork, whoDid, type BusinessWork, type Piece, type TeamRun } from '@/lib/history/team';
 import { atLeast, useTechnicalDetail, useWorkspace } from './context';
 import { useWork, workWords } from './handling';
+import { JoinMonths } from './join-months';
 import { monthName, periodLabel, PieceRow, useOpenRun, useTeamRuns, when, type Usage } from './team-runs';
 import { Waiting } from '@/components/waiting';
 
@@ -29,7 +31,7 @@ export function HistoryPage() {
     const { data, error, reload } = useTeamRuns(), { open, busy, problem } = useOpenRun(), work = useWork();
     const [mine, setMine] = useState(false), [removing, setRemoving] = useState<string | null>(null), [confirm, setConfirm] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null);
     const all = useMemo(() => teamWork(data?.runs ?? []), [data]), own = (list: Piece[]) => mine ? onlyMine(list) : list;
-    const businesses = all.businesses.map(b => ({ ...b, pieces: own(b.pieces) })).filter(b => b.pieces.length), setAside = own(all.setAside);
+    const businesses = all.businesses.map(b => ({ ...b, pieces: own(b.pieces), joinable: demo.serverJobs ? joinableRanges(b) : [] })).filter(b => b.pieces.length), setAside = own(all.setAside);
 
     async function remove(run: TeamRun) {
         setRemoving(run.id); setNotice(null);
@@ -41,7 +43,7 @@ export function HistoryPage() {
         await reload();
     }
     const details = (piece: Piece) => <Details piece={piece} admin={admin} busy={busy ?? removing} confirm={confirm} setConfirm={setConfirm} onRemove={run => void remove(run)} onReport={run => void open(run, '/reports?print=1')} />;
-    const rows = (pieces: Piece[]) => pieces.map(p => <PieceRow key={p.run.processingId} piece={p} handled={workWords(work, p.run.processingId)} busy={busy} onOpen={run => void open(run)} details={details(p)} />);
+    const rows = (pieces: Piece[]) => pieces.map(p => <PieceRow key={p.run.processingId} piece={p} handled={workWords(work, p.run.processingId)} inside={alsoIn(p.run, data?.runs ?? [])} busy={busy} onOpen={run => void open(run)} details={details(p)} />);
 
     const said = problem ?? notice;
     return <>
@@ -58,6 +60,7 @@ export function HistoryPage() {
                 <div className="space-y-12">{businesses.map(b => <section key={b.key} aria-label={`${b.name}, ${b.currency}`}>
                     <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{b.name}</h2><p className="text-[15px] text-[var(--muted)]">{b.currency}</p></div>
                     <Year business={b} />
+                    {b.joinable.map(s => <JoinMonths key={s.map(x => x.run.id).join()} stretch={s} className="mt-5" />)}
                     <ol className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{rows(b.pieces)}</ol>
                 </section>)}</div>
                 {setAside.length ? <details className="mt-12"><summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">{setAside.length} {setAside.length === 1 ? 'run' : 'runs'} set aside, with no figures</summary>

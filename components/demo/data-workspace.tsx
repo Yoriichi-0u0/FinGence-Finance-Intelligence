@@ -12,6 +12,7 @@ import { settledDifferences } from '@/lib/reconciliation/identify';
 import { nextNet } from '@/lib/today';
 import { useDemoProcessing } from './context';
 import { AlreadyDone } from '@/components/workspace/already-done';
+import { JoinFromHere } from '@/components/workspace/join-months';
 import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
 import { ConfidenceCard } from './confidence';
@@ -211,6 +212,7 @@ export default function DemoDataWorkspace() {
                 </nav>
                 {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
             </Panel> : out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under Process and check above.</p></Panel>}
+            {scope && serverJobs && workspace.session ? <JoinFromHere processingId={context.processingId} /> : null}
             {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
             <SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}

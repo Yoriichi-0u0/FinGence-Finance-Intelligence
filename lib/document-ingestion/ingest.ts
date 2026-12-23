@@ -176,7 +176,8 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         total += 'error' in expanded ? 1 : expanded.worksheets.length;
     }
     if (total > MAX_RUN_DOCUMENTS) throw new RunRefused('TOO_MANY_DOCUMENTS');
-    const scans = (await Promise.all(inputs.filter(x => isExtractable(x.bytes)).map(x => pagesToOcr(x.bytes)))).filter(Boolean);
+    // A scan that was read before is taken from its record, in no time, so it does not count.
+    const scans = (await Promise.all(inputs.filter(x => isExtractable(x.bytes)).map(async x => options.extract?.knows?.(await digest(x.bytes)) ? 0 : pagesToOcr(x.bytes)))).filter(Boolean);
     if (scans.length > MAX_SCANS || scans.reduce((a, b) => a + b, 0) > MAX_SCANNED_PAGES) throw new RunRefused('TOO_MANY_SCANS');
     for (const input of inputs) {
         const name = baseName(input.name), book = books.get(input);

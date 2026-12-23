@@ -95,9 +95,9 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
         // model or calculated: every reader call and every stage boundary checks that the job is still live.
         const stop = new AbortController();
         const live = () => { if (stop.signal.aborted) throw new JobTimeout(); };
-        const interpreter: LayoutInterpreter | null = base && { propose: async evidence => { if (stop.signal.aborted) throw new InterpreterUnavailable('JOB_STOPPED'); return base.propose(evidence); } };
+        const interpreter: LayoutInterpreter | null = base && { knows: base.knows, propose: async evidence => { if (stop.signal.aborted) throw new InterpreterUnavailable('JOB_STOPPED'); return base.propose(evidence); } };
         const read = recordingExtractor(extractions, deps.extractor);
-        const extract: Extractor = async (name, bytes, sha256) => stop.signal.aborted ? { error: 'The processing job stopped.' } : read(name, bytes, sha256);
+        const extract: Extractor = Object.assign(async (name: string, bytes: Uint8Array, sha256: string) => stop.signal.aborted ? { error: 'The processing job stopped.' } : read(name, bytes, sha256), { knows: read.knows });
         const onStage = async (stage: Stage) => {
             live();
             if (!await call<boolean>('fingence_processing_job_stage', { job: jobId, stage: stageSummary(stage) }, deps)) { stop.abort(); throw new JobTimeout(); }

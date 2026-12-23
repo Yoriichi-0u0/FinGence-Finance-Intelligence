@@ -2,7 +2,9 @@
 import { sourceWords } from '@/lib/document-ingestion/source-words';
 import GPTSuggestions from '@/components/reconciliation/gpt-suggestions';
 import Link from 'next/link';
-import { useTechnicalDetail } from '@/components/workspace/context';
+import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
+import { BookedTwice } from '@/components/workspace/join-months';
+import { useTeamRuns } from '@/components/workspace/team-runs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronRight, Download, Printer, Search, Send, Sparkles } from 'lucide-react';
 import { LineChart } from '@/components/charts';
@@ -235,12 +237,14 @@ function Forecasting({ c }: { c: Ready }) {
 function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
     const technical = useTechnicalDetail(), confidence = useMemo(() => processingConfidence(c), [c]);
     const [pdfState, setPdfState] = useState<'IDLE' | 'GENERATING' | 'FAILED'>('IDLE');
+    const { loading } = useWorkspace(), team = useTeamRuns(), listed = !loading && (!team.signedIn || !!team.data || !!team.error);
     // "Download report" on Today opens /reports?print=1: the browser's Save as PDF dialog opens on the print-ready report.
+    // It waits for the team's list, which can add a warning beside the entries, but never longer than four seconds.
     useEffect(() => {
         if (new URLSearchParams(window.location.search).get('print') !== '1') return;
-        const timer = setTimeout(() => { window.history.replaceState(null, '', '/reports'); window.print(); }, 500);
+        const timer = setTimeout(() => { window.history.replaceState(null, '', '/reports'); window.print(); }, listed ? 500 : 4_000);
         return () => clearTimeout(timer);
-    }, []);
+    }, [listed]);
     const s = c.scope, rep = c.outputs.report, r = c.outputs.reconciliation, periods = c.outputs.periods.length ? c.outputs.periods : c.outputs.statement ? [{ period: s.period, statement: c.outputs.statement }] : [];
     const periodKind = reportKind(s.months), months = monthlyTotals(c).filter(month => s.months.includes(month.p));
     const prior = priorPeriod(c), anomalyItems = c.outputs.anomalyResolution?.items ?? [];
@@ -300,6 +304,7 @@ function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
                 <section><h3 className="font-semibold">Reconciliation</h3><p>Bank {money(s.currency, r.cashMovement.bank)} − ledger {money(s.currency, r.cashMovement.ledger)} = {money(s.currency, r.cashMovement.signedDifference)}.</p><p className="mt-1 text-xs">Matcher outcomes: {reconciliationStatuses.map(k => `${STATUS_LABEL[k]} ${r.counts[k]}`).join(' · ')}. {c.outputs.resolution ? c.outputs.resolution.summary : ''}</p>{c.outputs.notReconciled.length ? <p className="mt-1 text-xs">Not reconciled (one document only): {c.outputs.notReconciled.map(n => `${n.period} ${n.side === 'BANK' ? 'bank' : 'books'}`).join(', ')}.</p> : null}</section>
                 {periods.map(({ period, statement: st }) => <section key={period}><h3 className="font-semibold">Reconciliation statement (proposed){periods.length > 1 ? ` · ${periodLabel(period)}` : ''}</h3><p>{st.explained ? `Adjusted bank ${money(s.currency, st.bank.adjusted)} equals adjusted ledger ${money(s.currency, st.ledger.adjusted)}: the difference is fully explained by ${st.bank.items.length} bank-side timing items and ${st.ledger.items.length} proposed ledger corrections.` : `${money(s.currency, st.unexplained)} of the difference is not explained by any rule.`}</p><ul className="mt-1 space-y-0.5 text-xs">{[...st.bank.items, ...st.ledger.items, ...st.other].map(i => <li key={`${i.bankRecordId}:${i.ledgerRecordIds.join('|')}`}>{STATEMENT_LABEL[i.category]} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {money(s.currency, i.adjustment)}</li>)}</ul></section>)}
                 {periods.length ? <p className="text-xs">Every item comes from a stated rule; correcting entries are prepared for the books, not posted.</p> : null}
+                {c.outputs.resolution?.entries.length ? <BookedTwice processingId={c.processingId} /> : null}
                 <section><h3 className="font-semibold">Unusual bank records and their disposition</h3><p className="mb-3">{c.outputs.anomalyResolution ? `${rep.anomalyCandidates} of ${rep.cash.rows} bank records had a rule finding. ${c.outputs.anomalyResolution.summary}` : `${rep.anomalyCandidates} of ${rep.cash.rows} bank records have a rule finding.`} Findings are reasons to review, never fraud conclusions.</p>{anomalyItems.length ? <Table caption="Every unusual bank record and its disposition" stack={false} numeric={[3]} columns={['Date', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition']} rows={anomalyItems.map(item => [item.row.date, item.row.counterparty, item.row.reference, money(s.currency, item.row.signedAmount), item.findings.map(finding => RULES[finding.ruleId].title).join('; '), item.resolution === 'CORROBORATED_BY_BOOKS' ? `Confirmed by books (${item.booked?.ledgerRecordIds.join(', ') ?? 'matched'})` : 'Open for technical review'])} /> : <p className="text-xs text-[var(--muted)]">No bank record was marked by the anomaly rules.</p>}</section>
                 <section><h3 className="font-semibold">Forecast</h3><p>{rep.forecast.status === 'AVAILABLE' ? `${periodLabel(rep.forecast.period)}: cash in ${money(s.currency, rep.forecast.credits)}, cash out ${outflow(s.currency, rep.forecast.debits)}, net ${money(s.currency, rep.forecast.net)} (${rep.forecast.from === 'CASH_PLAN' ? `from the cash plan${rep.forecast.range ? `, typically off by ${money(s.currency, rep.forecast.range)}` : ''}` : 'average of the last six months, tested on known months'}).` : `Unavailable: ${rep.forecast.detail}`}</p></section>
                 <section><h3 className="font-semibold">Verification and processing evidence</h3><p className="mb-3">{c.stages.filter(x => x.decision === 'AUTO_ACCEPTED').length} of {c.stages.length} stages auto-accepted after automated checks; {c.quarantine.length} items quarantined.</p><Table caption="Processing stage evidence" stack={false} numeric={[2]} columns={['Stage', 'Decision', 'Checks passed', 'Result']} rows={c.stages.map(stage => [stage.title, stage.decision === 'AUTO_ACCEPTED' ? 'Verified' : stage.decision === 'QUARANTINED' ? 'Quarantined' : 'Unavailable', `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stage.summary])} /></section>
