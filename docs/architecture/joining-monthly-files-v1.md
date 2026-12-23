@@ -82,3 +82,4 @@ No database change was needed.
 - **A partly hidden account number** proves only the digits it shows. The page says so. `xxxx0003` and `****0003` are the same number, but a full number beside a hidden one is refused as another account.
 - **The booking note is on the pages only.** The files from Download PDF, JSON evidence and Download entries (CSV) do not carry it, and the AI report mentions prepared entries without it.
 - **What was booked.** FinGence does not know which entries are in the books already. It names the other run and leaves the choice to the person.
+- **Which account a saved month is from.** The list on History knows the business, currency, period and files of a run, not its account number. With two bank accounts in one business, the offer can mix them, and the server then refuses with the reason. The person can choose where a joined period starts, but not where it ends, so a newest month from another account blocks the ones before it.
