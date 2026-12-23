@@ -211,9 +211,11 @@ A results page opens on what needs a person, the result, and one chart at most. 
 
 - **Facts:** `lib/today/index.ts` (`readToday`) is pure and concludes nothing of its own. What is open comes from `needsYou` in `lib/demo/attention.ts`, the cloth and its counts from `lib/woven`, entries and months from the reconciliation, the plan from `lib/cash-forecast`, and how far to trust the figures from `lib/confidence`.
 - **Headline:** it says that everything is explained only when nothing is open, every month was compared, no document was set aside and confidence is high. The order of the other headlines is in the same file, and `tests/today/today.test.ts` covers each.
-- **Page:** `components/demo/today.tsx`. The cloth (`components/woven/cloth.tsx`) hangs up to three open records as tags, which link to Anomalies or Reconciliation. Nothing on the page can be approved, signed or undone.
+- **Order:** the headline, what to check first, the open payments, the cloth, Fin's cards, what was settled, the entries, the cash, the months, how it was checked. It is one order for every width and for a screen reader, so on a phone the headline and the first open payment, with its amount and its actions, are on the first screen.
+- **Page:** `components/demo/today.tsx`. Up to three open records (two on a phone) stand on tags over the cloth (`components/woven/cloth.tsx`) and link to Anomalies or Reconciliation. `hang` in `lib/woven/layout.ts` places them: a string goes sideways only in the gap over the month names, then falls straight to its stitch, so two never cross. Nothing on the page can be approved, signed or undone.
+- **What waits behind a line:** the entries and how it was checked. What is still open in them does not: the entry that waits for its account stands under its line, months that are not settled are yellow, and the check stands open when confidence is not high or a check fell short. A link to a folded part opens it (`useOpenedByLink`).
 - **Cash line:** month-end balances and the six-month plan, or the running movement by day when there is no plan. Amounts stay exact cents and become plain numbers only to draw.
-- **Adding to it:** give a new part its own `Part` in `components/demo/today.tsx`, with its facts in `lib/today`. Text written by AI must say so, and must keep its own gate.
+- **Adding to it:** give a new part its own `Part`, or a `Line` when its heading says the result, in `components/demo/today.tsx`, with its facts in `lib/today`. Put nothing above the open payments. `tests/today/nothing-lost.test.ts` holds every fact, count and link for ten kinds of run, and `tests/today/shorter.test.ts` the order and what stands open. Text written by AI must say so, and must keep its own gate.
 
 ### The public page
 
