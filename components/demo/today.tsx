@@ -54,7 +54,9 @@ function useOpenedByLink() {
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
     const [still] = useState(() => woven.has(c)), page = useOpenedByLink(), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
-    const steps = traceOf(c.stages, false), sound = t.high && t.checks.passed === t.checks.total && !steps.some(s => s.state === 'set-aside'), notRun = steps.filter(s => s.state === 'not-run').length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
+    const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
+    // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
+    const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
     useEffect(() => { woven.add(c); }, [c]);
     return <div ref={page}><PageThread className="@container">
         <header className="wide-ground selvedge dyed pb-6 pt-2 [--ground:var(--place)] @[46rem]:pb-8">
@@ -130,7 +132,6 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
 
-/** The shape of a tag: the two upper corners cut. */
 /** One open payment, on a tag that stands over the cloth: who, how much, what to do, and what a person can do about it (`children`). */
 function Tag({ open: o, children }: { open: Open; children: ReactNode }) {
     return <div className="@container text-[var(--on-need)]">

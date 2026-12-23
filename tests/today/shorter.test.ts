@@ -57,6 +57,17 @@ describe('what stands open', () => {
         expect(how).not.toContain('data-fold'); for (const line of traceOf(all.low.stages, false)) expect(first).toContain(line.text);
         expect(atFirst(draw(year))).not.toContain('Identified the documents');
     });
+    it('is not the check of a run where nothing is wrong and one step only had too little to go on', async () => {
+        const c = await run(SAMPLES.march.slice(0, 2)), html = draw(c), first = atFirst(html);
+        expect(readToday(c)).toMatchObject({ high: true, notes: [], checks: { passed: 24, total: 25 } });
+        expect(first).toContain('How FinGence checked 24 of 25 checks passed, 1 step not run'); expect(first).not.toContain('Identified the documents');
+        // Why it could not run is still said, behind the line, and why there is no plan stands beside the cash.
+        expect(words(html)).toContain('at least 7 are required'); expect(first).toContain(readToday(c)!.cash.noPlan!);
+    });
+    it('is the check when one failed in a step that did run, also beside one that could not', async () => {
+        const failing = (c: ProcessingContext): ProcessingContext => ({ ...c, stages: c.stages.map(s => s.id === 'ANALYZE' ? { ...s, checks: s.checks.map((k, i) => (i ? k : { ...k, passed: false })) } : s) });
+        for (const c of [failing(year), failing(await run(SAMPLES.march.slice(0, 2)))]) { expect(readToday(c)!.high).toBe(true); expect(atFirst(draw(c))).toContain('Identified the documents'); }
+    });
     it('keeps each result in sight on the line that folds it', () => {
         const first = atFirst(draw(year));
         for (const said of ['17 entries are prepared for your books', 'Nothing is posted', 'MYR 417,143.16', '11 of 12 months are settled', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
