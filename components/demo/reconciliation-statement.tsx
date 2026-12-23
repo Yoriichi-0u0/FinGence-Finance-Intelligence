@@ -20,7 +20,6 @@ export function ReconciliationStatementPanel({ statement: s }: { statement: Reco
         <div className="mt-1 flex justify-between gap-3 border-t-2 border-[var(--border-strong)] pt-2 text-sm font-semibold"><span>Adjusted movement</span><Amount currency={s.currency} value={adjusted} /></div>
     </section>;
     return <div className="space-y-4 p-4 sm:p-5">
-            <p className="text-[13px] font-semibold text-[var(--brand)]">Every exception classified by a stated rule · nothing posted</p>
             <div className="flex flex-wrap items-center gap-2 text-sm">
                 <DecisionBadge decision={s.explained ? 'AUTO_ACCEPTED' : 'QUARANTINED'} label={s.explained ? 'Difference fully explained' : `${money(s.currency, s.unexplained)} unexplained`} />
                 <span className="text-[var(--muted-strong)]">{s.explained ? `Adjusted bank ${money(s.currency, s.bank.adjusted)} equals adjusted ledger ${money(s.currency, s.ledger.adjusted)}.` : 'Items no rule explains stay unexplained with their full effect and are flagged for the technical team.'}</span>

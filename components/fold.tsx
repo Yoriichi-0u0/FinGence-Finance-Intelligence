@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react';
  * A part of a page that waits behind one line: its title, and what a person would open it for (a count, a total, a verdict).
  * Never for something that needs a person. On paper every fold is open (`PrintFolds`), so a printed page is complete.
  */
-export function Fold({ title, say, children, id, heading: Heading = 'h2', className = '' }: { title: ReactNode; say?: ReactNode; children: ReactNode; id?: string; heading?: 'h2' | 'h3'; className?: string }) {
+export function Fold({ title, say, about, children, id, heading: Heading = 'h2', className = '' }: { title: ReactNode; say?: ReactNode; /** What the part covers, above it once it is open. */ about?: ReactNode; children: ReactNode; id?: string; heading?: 'h2' | 'h3'; className?: string }) {
     return <details id={id} data-fold="" className={`min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${className}`}>
         <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-[var(--surface-subtle)] sm:px-5">
             <span className="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
@@ -15,7 +15,7 @@ export function Fold({ title, say, children, id, heading: Heading = 'h2', classN
             </span>
             <ChevronRight aria-hidden="true" size={18} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
         </summary>
-        <div className="border-t border-[var(--border)]">{children}</div>
+        <div className="border-t border-[var(--border)]">{about ? <p className="px-4 pt-3.5 text-[13px] font-semibold text-[var(--brand)] sm:px-5">{about}</p> : null}{children}</div>
     </details>;
 }
 
