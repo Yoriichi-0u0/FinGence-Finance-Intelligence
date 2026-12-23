@@ -1,5 +1,5 @@
 import { fromCents, toCents } from '../poc-anomalies/source';
-import { groupDigits } from '../poc-anomalies/format';
+import { signedDigits } from '../poc-anomalies/format';
 import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/statement';
 import { CASH_ACCOUNT, type CorrectingEntry } from './reconcile';
 
@@ -7,7 +7,6 @@ import { CASH_ACCOUNT, type CorrectingEntry } from './reconcile';
 export type EntryGroup = { key: string; what: string; how: string; entries: CorrectingEntry[]; /** What they add to the cash account together. */ cents: bigint; amount: string };
 
 const many = (n: number, one: string, more = `${one}s`) => (n === 1 ? one : more);
-const signed = (v: string) => `${v.startsWith('-') ? '−' : '+'}${groupDigits(v.replace(/^-/, ''))}`;
 const account = (name: string) => (name === CASH_ACCOUNT ? 'Cash at bank' : name);
 /** What a group of entries is, for `n` of them, and whom they were for when that is one payee. */
 const WHAT: Partial<Record<ItemCategory, (n: number, whom: string | null) => string>> = {
@@ -29,7 +28,7 @@ export function entryGroups(entries: CorrectingEntry[], payee: Map<string, strin
     return [...groups].map(([key, g]) => {
         const e = g[0], whom = new Set(g.map(x => x.sourceRecordIds.map(id => payee.get(id)).find(Boolean) ?? null)), cents = g.reduce((t, x) => t + toCents(x.cashEffect), 0n);
         return {
-            key, entries: g, cents, amount: signed(fromCents(cents)),
+            key, entries: g, cents, amount: signedDigits(fromCents(cents)),
             what: `${g.length} ${WHAT[e.category]?.(g.length, whom.size === 1 ? [...whom][0] : null) ?? CATEGORY_LABEL[e.category].toLowerCase()}`,
             how: CORRECTION[e.category] ?? `Debit ${account(e.debit.account)}, credit ${account(e.credit.account)}`,
         };

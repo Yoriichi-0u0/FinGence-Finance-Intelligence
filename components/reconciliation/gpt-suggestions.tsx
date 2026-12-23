@@ -54,7 +54,7 @@ export function GPTSuggestionsView({state:input,reviewControls}:{state:GPTEviden
  if(state.status!=='ready')return <Fold className="mb-3" title="GPT Matching Suggestions" say={<span role={state.status==='error'?'alert':'status'}>
  {state.status==='loading'?'Loading saved suggestions...':state.status==='generating'?'Generating GPT suggestions...':state.status==='empty'?'No saved suggestions are available.':state.status==='unavailable'?'Saved suggestions are unavailable. Please contact your administrator if this continues.':'Suggestions could not be loaded. No results are shown.'}</span>}><div className="space-y-3 p-4 sm:p-5">{notices}{important}</div></Fold>;
  return <div className="my-4 min-w-0"><Panel title="GPT Matching Suggestions"><div className="min-w-0 space-y-5 p-4 text-sm sm:p-5">
- {important}<GPTFinancialSummary data={state.data} technical={technical} reviewControls={reviewControls}/>{notices}
+ {notices}{important}<GPTFinancialSummary data={state.data} technical={technical} reviewControls={reviewControls}/>
  </div></Panel></div>;
 }
 

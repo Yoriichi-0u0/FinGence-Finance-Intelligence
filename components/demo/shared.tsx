@@ -43,7 +43,7 @@ export function Stat({ label, value, detail, tone, icon, flow }: { label: string
     return <div className="panel-shadow @container min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-5">
         <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
             : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>
-        <p className="mt-1.5 break-words text-[17px] font-semibold leading-tight tracking-[-0.03em] tabular-nums @[11.5rem]:text-[22px] sm:mt-2 @[13rem]:sm:text-[26px]">{value}</p>
+        <p className="mt-1.5 break-words text-[15px] font-semibold leading-tight tracking-[-0.03em] tabular-nums @[9.75rem]:text-[17px] @[11.5rem]:text-[22px] sm:mt-2 @[13rem]:sm:text-[26px]">{value}</p>
         {detail ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">{detail}</p> : null}
     </div>;
 }

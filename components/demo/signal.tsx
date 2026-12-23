@@ -48,12 +48,12 @@ export function HeadlineBand({ figures, reconciled, report }: { figures: Figure[
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-6 xl:grid-cols-4">
             {figures.map(f => <div key={f.label} className="min-w-0">
                 <p className="text-[13px] font-semibold text-[var(--band-muted)] sm:text-[14px]">{f.label}</p>
-                <p className="mt-1.5 break-words text-[19px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{f.value}</p>
+                <p className="mt-1.5 break-words text-[19px] max-[400px]:text-[16px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{f.value}</p>
                 {f.detail ? <p className="mt-1.5 text-[13px] leading-snug text-[var(--band-muted)]">{f.detail}</p> : null}
             </div>)}
             <div className="min-w-0">
                 <p className="text-[13px] font-semibold text-[var(--band-muted)] sm:text-[14px]">{reconciled.label}</p>
-                <p className="mt-1.5 text-[19px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{pct}%</p>
+                <p className="mt-1.5 text-[19px] max-[400px]:text-[16px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{pct}%</p>
                 <div aria-hidden="true" className="mt-2 h-2 overflow-hidden sm:mt-3 rounded-full bg-[var(--band-line)]"><span className="block h-full rounded-full bg-[var(--band-good)]" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-2 text-[13px] leading-snug text-[var(--band-muted)]">{reconciled.detail}</p>
             </div>

@@ -12,7 +12,7 @@ import { nextMonth } from '../cash-forecast/next';
 import { ocrChecks, processingConfidence } from '../confidence';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
-import { groupDigits } from '../poc-anomalies/format';
+import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { entryGroups } from '../reconciliation/entry-groups';
 import { TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
@@ -53,7 +53,6 @@ const lastDay = (period: string) => { const [y, m] = period.split('-').map(Numbe
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const oneYear = (months: string[]) => new Set(months.map(m => m.slice(0, 4))).size === 1;
 const plain = (v: string) => groupDigits(v.replace(/^-/, ''));
-const signed = (v: string) => `${v.startsWith('-') ? '−' : '+'}${plain(v)}`;
 
 /** A period the way a person says it: "March 2026", "January to March 2026" or, for a whole year, "2025". */
 export function periodName(months: string[]): string {

@@ -34,6 +34,7 @@ describe('a fold', () => {
     it('is closed, keeps its heading, and says in its line what waits inside', () => {
         expect(html).toMatch(/^<details(?![^>]*\sopen)/); expect(html).toMatch(/<summary[^>]*>.*<h2[^>]*>Every record<\/h2>.*608 of 642 matched.*<\/summary>/); expect(atFirst(html)).toBe('Every record 608 of 642 matched');
     });
+    it('has its heading straight inside the summary, where a screen reader keeps it in the outline', () => { expect(html).toMatch(/<summary[^>]*><h2/); });
     it('is large enough to tap', () => { expect(html).toMatch(/<summary class="[^"]*min-h-1[2-6]/); });
     it('opens for paper and closes again after, but only the ones that were closed', () => {
         const fold = (open: boolean) => ({ open }), all = [fold(false), fold(true), fold(false)], root = { querySelectorAll: (q: string) => { expect(q).toBe('details[data-fold]:not([open])'); return all.filter(f => !f.open); } };
@@ -92,6 +93,10 @@ describe('the full year', () => {
 });
 
 describe('the matching suggestions', () => {
+    it('explain how to read a suggestion before the first one, where a person decides', () => {
+        const html = words(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status: 'ready', data: { version: 'gpt-finance-view/1', batchId: 'b', runs: [] } as never } })));
+        for (const notice of ['VERIFIED:', 'NEEDS REVIEW:', 'NO SUGGESTION:', 'IMPORTANT:']) { expect(html.indexOf(notice), notice).toBeGreaterThan(-1); expect(html.indexOf(notice), notice).toBeLessThan(html.indexOf('Suggested Matches')); }
+    });
     it.each(['loading', 'generating', 'empty', 'unavailable', 'error'] as const)('with nothing to decide (%s) are one line that says so', status => {
         const html = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } }));
         expect(atFirst(html)).toMatch(/^GPT Matching Suggestions /); expect(atFirst(html)).not.toContain('NEEDS REVIEW'); expect(words(html)).toContain('NEEDS REVIEW');

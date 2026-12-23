@@ -86,10 +86,10 @@ const LETTERS = [...'JFMAMJJASOND'];
 /** A tile's picture is the period itself: the twelve months of its year on the loom, the ones it covers woven in. */
 function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     const years = yearsOf(piece.run.period);
-    return <div aria-hidden="true" className="on-loom flex min-h-32 flex-col justify-center gap-1.5 bg-[var(--loom)] px-4 py-4 text-[12px] font-medium text-[var(--muted)] sm:px-5">
+    return <div aria-hidden="true" className="on-loom flex flex-col gap-1.5 bg-[var(--loom)] px-4 pb-3 pt-4 text-[12px] font-medium text-[var(--muted)] sm:px-5">
         {years.map(y => <div key={y.year} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="tabular-nums">{y.year}</span>
-            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-7' : 'h-14'}`}><span data-months={`${y.first}/${y.last}`} className="weft rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
+            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-[1.5625rem]' : 'h-14'}`}><span data-months={`${y.first}/${y.last}`} className="weft rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
         </div>)}
         <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2"><span /><span className="grid grid-cols-12 text-center">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</span></div>
     </div>;

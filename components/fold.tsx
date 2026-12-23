@@ -8,12 +8,10 @@ import { ChevronRight } from 'lucide-react';
  */
 export function Fold({ title, say, about, children, id, heading: Heading = 'h2', className = '' }: { title: ReactNode; say?: ReactNode; /** What the part covers, above it once it is open. */ about?: ReactNode; children: ReactNode; id?: string; heading?: 'h2' | 'h3'; className?: string }) {
     return <details id={id} data-fold="" className={`min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${className}`}>
-        <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-[var(--surface-subtle)] sm:px-5">
-            <span className="flex min-w-0 flex-1 flex-col gap-x-6 gap-y-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-                <Heading className="text-[17px] font-bold leading-snug tracking-[-0.015em]">{title}</Heading>{' '}
-                {say ? <span className="text-[14px] leading-snug text-[var(--muted)] tabular-nums sm:text-right">{say}</span> : null}
-            </span>
-            <ChevronRight aria-hidden="true" size={18} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
+        <summary className="grid min-h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 px-4 py-3 hover:bg-[var(--surface-subtle)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-5">
+            <Heading className="min-w-0 text-[17px] font-bold leading-snug tracking-[-0.015em]">{title}</Heading>{' '}
+            {say ? <span className="min-w-0 text-[14px] leading-snug text-[var(--muted)] tabular-nums max-sm:row-start-2 sm:text-right">{say}</span> : null}
+            <ChevronRight aria-hidden="true" size={18} className="disclosure-chevron col-start-2 row-start-1 max-sm:row-end-[span_2] sm:col-start-3 text-[var(--muted)] transition-transform print:hidden" />
         </summary>
         <div className="border-t border-[var(--border)]">{about ? <p className="px-4 pt-3.5 text-[13px] font-semibold text-[var(--brand)] sm:px-5">{about}</p> : null}{children}</div>
     </details>;
