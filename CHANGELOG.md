@@ -11,6 +11,7 @@ the new version and its date.
 ## [Unreleased]
 
 ### Changed
+- **Reports now keeps the complete verified document and AI narrative together:** the verified tab includes reconciliation schedules, unusual-record review, evidence, print and PDF downloads, while the AI tab explains the same checked figures section by section (#235).
 - **One run takes up to 30 files,** as a first step towards putting separate monthly files together. For now a run still compares one bank statement with one ledger. Up to 8 of the files may be PDFs, scans or layouts that AI has to read; with more, FinGence says so before it starts (#225).
 
 ### Fixed
