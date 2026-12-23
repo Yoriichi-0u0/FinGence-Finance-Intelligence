@@ -82,7 +82,7 @@ export function Person({ run }: { run: TeamRun }) {
 }
 
 /** How far the figures can be trusted. Only one that falls short is coloured: a good one is the normal case. */
-function Trust({ run }: { run: TeamRun }) {
+export function Trust({ run }: { run: TeamRun }) {
     const c = run.confidence;
     if (c.status !== 'MEASURED') return <span className="whitespace-nowrap">No confidence figure</span>;
     return c.band === 'HIGH' ? <span className="whitespace-nowrap tabular-nums">{c.percent}% confidence</span>

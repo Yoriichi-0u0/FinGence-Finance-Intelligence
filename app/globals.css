@@ -490,6 +490,15 @@ input[aria-invalid="true"] {
   contain-intrinsic-size: auto none auto 5.125rem; /* content height: the row adds its padding and border */
 }
 
+/* The team's work on its loom (components/workspace/team-work.tsx): a line for each month, and a period woven across the
+   months it covers. The weave is even all along, so it says which months and nothing about amounts. */
+.warp {
+  background: repeating-linear-gradient(90deg, var(--warp) 0 1px, transparent 1px calc(100% / var(--months, 12)));
+}
+.weft {
+  background: repeating-linear-gradient(0deg, var(--weft) 0 3px, color-mix(in srgb, var(--weft) 55%, var(--loom)) 3px 4px);
+}
+
 /* A ground as wide as its column, behind content that keeps the page's margins. The column clips it (components/app-shell.tsx).
    The ground itself is the element's own colour; the two wings beside it are drawn here. */
 .wide-ground {
@@ -705,6 +714,19 @@ details[open] > summary .disclosure-chevron {
     --slide-offset: -60px;
     animation: 210ms ease-out 30ms both vt-fade, 400ms ease-in-out both vt-slide;
   }
+}
+/* A piece of the team's work moves to its new place when the layout or the order changes. Its old and new pictures differ in
+   shape, so each keeps its own proportions and one fades into the other. */
+::view-transition-group(.team-work) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(.team-work),
+::view-transition-new(.team-work) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  overflow: clip;
 }
 @keyframes vt-slide {
   from { translate: var(--slide-offset); }
