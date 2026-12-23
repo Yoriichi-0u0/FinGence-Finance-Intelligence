@@ -38,7 +38,7 @@ export function TodayPage({ c }: { c: ProcessingContext }) {
 
 const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';
 const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
-const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] sm:px-5';
+const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2 sm:px-5';
 
 /** A link to a part of this page that waits behind its line opens it, also the second time it is tapped. */
 function useOpenedByLink() {
@@ -69,7 +69,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             words: <div className="on-loom flex max-w-[620px] items-center gap-3.5 @[46rem]:gap-4">
                 {/* There is one Fin: while it is open beside the page, it is not here too. */}
                 {fin.open ? null : <><AssistantFace size={56} mood={face} onBand className="@[46rem]:hidden" /><AssistantFace size={76} mood={face} onBand className="hidden @[46rem]:block" /></>}
-                <p className="text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px] @[72rem]:text-[18px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open, shown below.' : `${inWords(n)} are open.`}</p>
+                <p className="text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px] @[72rem]:text-[18px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
             </div>,
             legend: <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)]">
                 <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
@@ -94,10 +94,9 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         <Part id="cash" kind="agrees" title={cash.title} figure={<CashLine line={cash.line} />}>
             <p className={soft}>{cash.closing ? `The bank had this on ${cash.closing.date}. ${t.high ? 'Everything here has passed through it, so recording the entries does not move this figure.' : ''}` : `This is how much more came in than went out, ${/ to /.test(t.period) ? 'from' : 'in'} ${t.period}.`}</p>
             <p className="mt-5 whitespace-nowrap text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums @[46rem]:text-[46px]"><span className="mr-2 text-[20px] font-semibold tracking-normal text-[var(--muted)]">{t.currency}</span>{cash.closing?.amount ?? cash.net}</p>
-            <dl className="mt-5 grid grid-cols-[1fr_auto] text-[15px] max-sm:@[22rem]:grid-flow-col max-sm:@[22rem]:grid-cols-none max-sm:@[22rem]:grid-rows-2 max-sm:@[22rem]:justify-between max-sm:@[22rem]:border-y max-sm:@[22rem]:border-[var(--border)] max-sm:@[22rem]:py-2.5 sm:[&>*]:border-t sm:[&>*]:border-[var(--border)] sm:[&>*]:py-2 max-sm:@[22rem]:[&>dd]:text-left max-sm:@[22rem]:[&>dt]:text-[13px]">
-                <dt className="flex items-center gap-2"><Flow to="in" />Cash in</dt><dd className="text-right font-semibold tabular-nums">{cash.cashIn}</dd>
-                <dt className="flex items-center gap-2"><Flow to="out" />Cash out</dt><dd className="text-right font-semibold tabular-nums">{cash.cashOut}</dd>
-                {cash.closing ? <><dt>Net movement</dt><dd className="text-right font-semibold tabular-nums">{cash.net}</dd></> : null}
+            {/* Side by side on a phone, and under each other as soon as an amount is too long for that. */}
+            <dl className="mt-5 text-[15px] max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-4 max-sm:gap-y-2.5 max-sm:border-y max-sm:border-[var(--border)] max-sm:py-2.5">
+                <Sum label={<><Flow to="in" />Cash in</>} value={cash.cashIn} /><Sum label={<><Flow to="out" />Cash out</>} value={cash.cashOut} />{cash.closing ? <Sum label="Net movement" value={cash.net} /> : null}
             </dl>
             <p className={`${soft} mt-3`}>{cash.next ? <>Planned for the end of {cash.next.month}: <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <>, usually within <span className="whitespace-nowrap tabular-nums">{cash.next.range}</span> of it</> : null}.</> : cash.noPlan}</p>
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/analytics" className={button}>See where it went</Link><Link href="/forecasting" className={button}>{cash.next ? 'See the plan' : 'Open Forecasting'}</Link></div>
@@ -169,6 +168,11 @@ function More({ open, shown }: { open: Open[]; shown: number }) {
     return <p className="text-[15px] leading-relaxed text-[var(--muted)]">{shown === 1 ? 'The first is' : `The first ${inWords(shown).toLowerCase()} are`} here. {open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} -my-2.5 inline-block py-2.5`}>{p.name}</Link></span>)}</p>;
 }
 
+/** One figure of the cash: a row, or a small column on a phone. */
+function Sum({ label, value }: { label: ReactNode; value: string }) {
+    return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-[13px]">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
+}
+
 /** What needed nobody: six counts, each a way to where it is shown. */
 function Settled({ t }: { t: Today }) {
     const row = (icon: ReactNode, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label} className="border-t border-[var(--border)]"><To href={href} className="grid h-full min-h-14 grid-cols-[24px_1fr] grid-rows-[1fr_auto] gap-x-2.5 py-2.5 transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="row-span-2 mt-1.5 grid h-5 place-items-center text-[var(--good)]">{icon}</span><span className="text-[13px] leading-snug text-[var(--muted)]">{label}</span> <b className="whitespace-nowrap text-[19px] font-semibold leading-tight tabular-nums">{value}</b></To></li>; };
@@ -182,14 +186,16 @@ function Settled({ t }: { t: Today }) {
     </section>;
 }
 
-/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. A month that is not settled is yellow, says so, and is never left out. */
+/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. One that is not settled is yellow; where there is no room for its word under it, a line below says it. */
 function Months({ list }: { list: Month[] }) {
-    const many = list.length > 4;
-    return <ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const open = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${open ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)]' : ''}`}>
-        <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${open ? '' : 'text-[var(--good)]'}`} />
+    const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
+    return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
+        <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
         <p className={`mt-1 font-semibold ${many ? 'text-[12px] @[46rem]:text-[15px]' : 'text-[15px]'}`}><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p>
-        <p className={`text-[13px] ${many ? 'sr-only @[46rem]:not-sr-only' : ''} ${open ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
-    </li>; })}</ul>;
+        <p className={`text-[13px] ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
+    </li>; })}</ul>
+        {many && open.length ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}</div> : null}
+    </>;
 }
 
 /** A part whose result is its heading, with the rest behind that line. What is still open in it goes in `under`, which is always in sight. */

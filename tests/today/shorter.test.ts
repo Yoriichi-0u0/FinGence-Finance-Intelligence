@@ -46,6 +46,9 @@ describe('what stands open', () => {
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
             if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account\./);
             for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toContain(`${m.name.slice(0, 3)} ${m.word}`);
+            // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
+            const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));
+            for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(seen, `${name} ${m.period}, in sight`).toMatch(new RegExp(`${m.name.slice(0, 3)} ${m.word}|${m.word}: [A-Za-z, ]*${m.name.split(' ')[0]}`));
             if (t.months) expect(first, name).toContain(t.months.detail);
         }
     });
@@ -59,6 +62,7 @@ describe('what stands open', () => {
         for (const said of ['17 entries are prepared for your books', 'Nothing is posted', 'MYR 417,143.16', '11 of 12 months are settled', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
         for (const waits of ['Debit Bank charges, credit Cash at bank', 'Identified the documents']) { expect(first).not.toContain(waits); expect(words(draw(year))).toContain(waits); }
     });
+    // Counted with the words only a screen reader or paper gets; the page before had 561 this way.
     it('is little enough to take in, by the limit the other results pages keep', () => { expect(atFirst(draw(year).replace(/<svg role="img".*?<\/svg>/gs, '')).split(' ').length).toBeLessThan(420); });
     it('leaves nothing closed on paper', () => { for (const c of Object.values(all)) for (const [tag] of draw(c).matchAll(/<details[^>]*>/g)) expect(tag).toMatch(/data-fold|\sopen=""/); });
 });

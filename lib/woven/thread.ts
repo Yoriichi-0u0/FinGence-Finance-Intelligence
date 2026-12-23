@@ -20,7 +20,7 @@ export function threadThrough(cloth: Box, parts: Fastened[]): string[] {
         if (!gutter) return `M${n(x)} ${n(from)}L${n(x)} ${n(to)}`;
         const sway = i % 2 ? SWAY : -SWAY, down = (y: number) => `C${n(x + sway)} ${n(y + (to - y) * 0.35)} ${n(x - sway)} ${n(y + (to - y) * 0.65)} ${n(x)} ${n(to)}`;
         if (i) return `M${n(x)} ${n(from)}${down(from)}`;
-        // It is clear of the list under the cloth, which starts at the cloth's left edge, before the list's first line.
+        // It is clear of what stands under the cloth, which starts at the cloth's left edge, before its first line.
         const turn = Math.min(118, room * 0.6), start = cloth.left + 4;
         return `M${n(start)} ${n(from)}C${n(start)} ${n(from + turn * 0.39)} ${n(x)} ${n(from + turn * 0.34)} ${n(x)} ${n(from + turn)}${down(from + turn)}`;
     });
