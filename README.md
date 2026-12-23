@@ -28,7 +28,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and goes through every open item at month end |
 | **Plans ahead** | A six-month cash plan with its tested range, when there is enough history |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
-| **Remembers for the team** | History shows which months are done, who did them, and which are missing |
+| **Remembers for the team** | History shows which months are done, who did them, and which are missing. Saved months can be joined into one period |
 
 There are three roles: Finance user, Admin and Superadmin. Use fictional or anonymised documents only. The known gaps are in the [requirements](docs/product/PRD.md#known-gaps).
 
