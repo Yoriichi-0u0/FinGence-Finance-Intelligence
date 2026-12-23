@@ -9,9 +9,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronRight, Download, Printer, Search, Send, Sparkles } from 'lucide-react';
 import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
+import { Fold } from '@/components/fold';
 import { RULES, type RuleId } from '@/lib/poc-anomalies/detector';
 import { NO_PAYEE, rankPayees } from '@/lib/payees';
-import { fromCents, toCents } from '@/lib/poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '@/lib/poc-anomalies/source';
 import { cashTotals } from '@/lib/poc-insights/model';
 import { reconciliationStatuses, type ReconciliationStatus } from '@/lib/poc-reconciliation/contracts';
 import { answerQuestion, suggestions, MAX_QUESTION, type QaAnswer } from '@/lib/poc-finance-qa/answer';
@@ -103,7 +104,8 @@ function Reconciliation({ c }: { c: Ready }) {
     // Every outcome keeps the month it was reconciled in; a multi-month run lists them all with that month.
     const outcomes = periods.length ? periods.flatMap(p => p.snapshot.results.map(x => ({ ...x, period: p.period }))) : r.results.map(x => ({ ...x, period: s.period }));
     const visible = outcomes.filter(x => filter === 'ALL' || (filter === 'EXCEPTIONS' ? !matched(x.status) : x.status === filter)), chosen = open === null ? null : visible[open];
-    const statement = multi ? periods[month]?.statement : c.outputs.statement ?? periods[0]?.statement;
+    const statement = multi ? periods[month]?.statement : c.outputs.statement ?? periods[0]?.statement, unclear = periods.filter(p => !p.statement.explained).length;
+    const payees = useMemo(() => new Map(c.outputs.bankRows.filter(namesCounterparty).map(b => [b.rowId, b.counterparty])), [c.outputs.bankRows]), exceptions = outcomes.filter(x => !matched(x.status)).length;
     // Saved GPT matching suggestions (#121) are not switched on for hosted use yet, so the panel would only say
     // "unavailable". Admins and Superadmins see it; Finance users see Reconciliation without it.
     const technical = useTechnicalDetail(), records = needsYou(c), unexplained = openTotal(records.filter(x => x.reconciliation === 'UNEXPLAINED')), unidentified = openTotal(records.filter(x => x.reconciliation === 'UNIDENTIFIED'));
@@ -122,16 +124,18 @@ function Reconciliation({ c }: { c: Ready }) {
                 { label: 'Bank − ledger difference', value: money(s.currency, r.cashMovement.signedDifference), detail: periods.every(p => p.statement.explained) ? 'Explained by the reconciling items below' : 'Cause is not inferred' },
             ]}
             reconciled={{ label: 'Reconciled automatically', percent: r.results.length ? Math.round(((r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT) / r.results.length) * 100) : 0, detail: `${r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT} of ${r.results.length} records matched` }} /></div>
-        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel outcome={c.outputs.resolution} processingId={c.processingId} /></div> : null}
+        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel outcome={c.outputs.resolution} processingId={c.processingId} payees={payees} /></div> : null}
         {c.outputs.notReconciled.length ? <p id="not-reconciled" className="mb-5 scroll-mt-20 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Not reconciled, because only one document covers {c.outputs.notReconciled.length === 1 ? 'this month' : 'these months'}: {c.outputs.notReconciled.map(n => `${periodLabel(n.period)} (${n.side === 'BANK' ? 'bank statement only' : 'books only'}, ${n.records} records)`).join('; ')}. These records are shown, never matched against nothing.</p> : null}
-        {multi ? <div role="tablist" aria-label="Statement month" className="mb-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-xs font-semibold text-[var(--muted)]">Statement for</span>{periods.map((p, i) => <button key={p.period} type="button" role="tab" aria-selected={month === i} className={chip(month === i)} onClick={() => setMonth(i)}>{periodLabel(p.period)}</button>)}</div> : null}
-        {statement ? <div className="mb-5"><ReconciliationStatementPanel statement={statement} /></div> : null}
+        {statement ? <Fold className="mb-3" title="Bank reconciliation statement (proposed)" say={multi ? unclear ? `${unclear} of ${periods.length} months not fully explained` : `${periods.length} months, every difference explained` : statement.explained ? 'Difference fully explained' : `${money(s.currency, statement.unexplained)} unexplained`}>
+            {multi ? <label className="flex flex-wrap items-center gap-2 px-4 pt-4 text-sm font-medium sm:px-5">Statement for<select className={`${field} w-auto pr-8 font-semibold`} value={month} onChange={e => setMonth(Number(e.target.value))}>{periods.map((p, i) => <option key={p.period} value={i}>{periodLabel(p.period)}{p.statement.explained ? '' : ', not fully explained'}</option>)}</select></label> : null}
+            <ReconciliationStatementPanel statement={statement} />
+        </Fold> : null}
         {c.job ? <GPTSuggestions batchId={c.job.id} websiteJob /> : technical ? <GPTSuggestions batchId={c.processingId} /> : null}
-        <h2 className="mb-3 mt-7 text-lg font-semibold tracking-[-0.02em]">Every record, matched</h2>
+        <Fold title="Every record, matched" say={`${outcomes.length - exceptions} of ${outcomes.length} matched, ${exceptions} ${exceptions === 1 ? 'exception' : 'exceptions'}`}><div className="p-3 sm:p-5">
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">{reconciliationStatuses.map(k => <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(0); setOpen(null); }} className={`min-h-11 rounded-xl border p-3 text-left transition-colors ${filter === k ? 'border-[var(--brand)] bg-[var(--brand-soft)] shadow-[inset_0_0_0_1px_var(--brand)]' : 'border-[var(--border-strong)] bg-[var(--surface)] hover:bg-[var(--press-hover)]'} ${r.counts[k] ? '' : 'border-dashed'}`}><span className="block text-xs text-[var(--muted-strong)]">{STATUS_LABEL[k]}</span><span className="text-xl font-semibold tabular-nums">{r.counts[k]}</span></button>)}</div>
         <div className="mb-3 flex flex-wrap gap-2">{([['EXCEPTIONS', 'Matcher exceptions'], ['ALL', 'All outcomes']] as const).map(([k, label]) => <button key={k} type="button" className={chip(filter === k)} onClick={() => { setFilter(k); setPage(0); setOpen(null); }}>{label}</button>)}</div>
         <Panel>
-            <Table caption="Reconciliation outcomes" columns={[...(multi ? ['Month'] : []), 'Outcome', 'Bank record', 'Ledger record(s)', 'Reason', 'Evidence']} rows={visible.slice(page * PAGE, page * PAGE + PAGE).map((x, i) => [
+            <Table caption="Reconciliation outcomes" phone={multi ? { title: 1, sub: 0, value: 2 } : { title: 0, value: 1 }} columns={[...(multi ? ['Month'] : []), 'Outcome', 'Bank record', 'Ledger record(s)', 'Reason', 'Evidence']} rows={visible.slice(page * PAGE, page * PAGE + PAGE).map((x, i) => [
                 ...(multi ? [<span key="m" className="whitespace-nowrap text-xs">{x.period}</span>] : []),
                 <DecisionBadge key="s" decision={matched(x.status) ? 'AUTO_ACCEPTED' : 'QUARANTINED'} label={STATUS_LABEL[x.status]} />, <span key="b" className="whitespace-nowrap text-xs">{x.bankRecordId ?? '—'}</span>, <span key="l" className="text-xs">{x.ledgerRecordIds.length ? x.ledgerRecordIds.map(id => <span key={id} className="block whitespace-nowrap">{id}</span>) : '—'}</span>, <span key="r" className="text-xs">{x.reason}</span>,
                 <button key="e" type="button" className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--brand-ink)] underline underline-offset-4 hover:bg-[var(--brand-soft)]" onClick={() => setOpen(page * PAGE + i)}>Inspect<ArrowRight aria-hidden="true" size={13} /></button>])} />
@@ -141,6 +145,7 @@ function Reconciliation({ c }: { c: Ready }) {
             {(kind === 'bank' ? chosen.bankEvidenceIds : chosen.ledgerEvidenceIds).filter(id => /:(BankTransactionID|LedgerEntryID|ValueDate|PostingDate|BankReference|LedgerReference|SignedCashMovementMYR|BankDescription|LedgerMemo)$/.test(id)).map(id => { const e = r.evidence[id]; return <p key={id} className="mt-2 break-all text-xs"><strong>CSV record {e.row} · {e.field}</strong>: {e.literal}</p>; })}
             {!(kind === 'bank' ? chosen.bankEvidenceIds : chosen.ledgerEvidenceIds).length ? <p className="mt-2 text-xs text-[var(--muted)]">No record on this side.</p> : null}</section>)}</div></Panel></div> : null}
         <p className="mt-4 text-xs text-[var(--muted)]">{multi ? 'Each calendar month is matched separately; timing differences are then linked across months. ' : ''}Matcher rule: a unique reference with equal signed cents within two days matches; every other record is an exception, which the reconciliation layer then resolves by the rules shown above. The matcher outcomes in this table are never changed.</p>
+        </div></Fold>
     </>;
 }
 

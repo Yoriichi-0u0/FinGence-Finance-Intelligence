@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintFolds } from "@/components/fold";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -50,6 +51,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
   const places = { workspace, counts: attentionCounts(context) };
   return (
     <div data-place={placeOf(pathname)?.id ?? "none"} className="min-h-dvh bg-[var(--canvas)]">
+      <PrintFolds />
       <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 bg-[var(--place)] pt-[env(safe-area-inset-top)] print:hidden">
         <div className="mx-auto flex h-[3.875rem] max-w-[1480px] items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:h-[4.5rem] lg:gap-2 xl:px-10">
           <Link href="/" aria-label="FinGence, open Today" className="dyed flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">

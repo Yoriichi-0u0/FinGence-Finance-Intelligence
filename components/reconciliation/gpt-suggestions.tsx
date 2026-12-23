@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import {Panel} from '@/components/ui';
+import {Fold} from '@/components/fold';
 import {financeGPTView,type GPTDisplayView} from '@/lib/gpt-evidence-view';
 import {GPTFinancialSummary} from './gpt-financial-summary';
 import {useGPTReview,type GPTReviewControls} from './gpt-review';
@@ -43,14 +44,17 @@ export function GPTSuggestionsView({state:input,reviewControls}:{state:GPTEviden
  // Preview only reduces presentation. The API still authorizes using the real server session role.
  const state=input.status==='ready'&&!technical&&input.data.version==='gpt-evidence-view/1'
   ?{...input,data:financeGPTView(input.data)}:input;
- return <div className="my-4 min-w-0"><Panel title="GPT Matching Suggestions"><div className="min-w-0 space-y-5 p-4 text-sm sm:p-5">
+ const notices=<>
  <p className="text-xs leading-relaxed text-[var(--muted)]">AI matching may take around 90 seconds. Please wait while your transactions are checked.</p>
  <p className="text-xs leading-relaxed text-[var(--muted)]">VERIFIED: The suggestion passed all required verification checks. You can click Approve to accept the suggested match.</p>
  <p className="text-xs leading-relaxed text-[var(--muted)]">NEEDS REVIEW: The suggestion did not pass all verification checks. If only the reference differs, you can click Approve or Reject. Otherwise there is not enough evidence to confirm the match, and you can only click Reject.</p>
  <p className="text-xs leading-relaxed text-[var(--muted)]">NO SUGGESTION: The AI could not identify a suitable match. No action is required.</p>
- <p className="text-xs leading-relaxed text-[var(--muted)]">IMPORTANT: Approving or rejecting a suggestion permanently saves your decision. It does not delete transactions or automatically change financial totals.</p>
- {state.status!=='ready'?<p className="rounded-xl bg-[var(--surface-subtle)] p-4" role={state.status==='error'?'alert':'status'}>
- {state.status==='loading'?'Loading saved suggestions...':state.status==='generating'?'Generating GPT suggestions...':state.status==='empty'?'No saved suggestions are available.':state.status==='unavailable'?'Saved suggestions are unavailable. Please contact your administrator if this continues.':'Suggestions could not be loaded. No results are shown.'}</p>:<GPTFinancialSummary data={state.data} technical={technical} reviewControls={reviewControls}/>}
+</>,important=<p className="text-xs leading-relaxed text-[var(--muted)]">IMPORTANT: Approving or rejecting a suggestion permanently saves your decision. It does not delete transactions or automatically change financial totals.</p>;
+ // Nothing to decide yet: one line says why, and how to read a suggestion waits inside. Suggestions themselves are never folded away.
+ if(state.status!=='ready')return <Fold className="mb-3" title="GPT Matching Suggestions" say={<span role={state.status==='error'?'alert':'status'}>
+ {state.status==='loading'?'Loading saved suggestions...':state.status==='generating'?'Generating GPT suggestions...':state.status==='empty'?'No saved suggestions are available.':state.status==='unavailable'?'Saved suggestions are unavailable. Please contact your administrator if this continues.':'Suggestions could not be loaded. No results are shown.'}</span>}><div className="space-y-3 p-4 sm:p-5">{notices}{important}</div></Fold>;
+ return <div className="my-4 min-w-0"><Panel title="GPT Matching Suggestions"><div className="min-w-0 space-y-5 p-4 text-sm sm:p-5">
+ {important}<GPTFinancialSummary data={state.data} technical={technical} reviewControls={reviewControls}/>{notices}
  </div></Panel></div>;
 }
 

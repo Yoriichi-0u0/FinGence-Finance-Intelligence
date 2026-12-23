@@ -44,17 +44,17 @@ export type Figure = { label: string; value: string; detail?: string };
 /** The period's key figures on one ledger-navy band, with the reconciled share as a bar and the report beside them. */
 export function HeadlineBand({ figures, reconciled, report }: { figures: Figure[]; reconciled: { label: string; percent: number; detail: string }; report?: { href: string; detail: string } }) {
     const pct = Math.max(0, Math.min(100, reconciled.percent));
-    return <section aria-label="Headline figures" className="rise-in min-w-0 rounded-[22px] bg-[var(--band)] p-5 text-[var(--band-ink)] sm:p-7 print:border print:border-[var(--border-strong)] print:text-[var(--ink)] print:[--band-muted:var(--muted)]">
-        <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
+    return <section aria-label="Headline figures" className="rise-in min-w-0 rounded-[22px] bg-[var(--band)] p-4 text-[var(--band-ink)] sm:p-7 print:border print:border-[var(--border-strong)] print:text-[var(--ink)] print:[--band-muted:var(--muted)]">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-6 xl:grid-cols-4">
             {figures.map(f => <div key={f.label} className="min-w-0">
-                <p className="text-[14px] font-semibold text-[var(--band-muted)]">{f.label}</p>
-                <p className="mt-1.5 break-words text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{f.value}</p>
+                <p className="text-[13px] font-semibold text-[var(--band-muted)] sm:text-[14px]">{f.label}</p>
+                <p className="mt-1.5 break-words text-[19px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{f.value}</p>
                 {f.detail ? <p className="mt-1.5 text-[13px] leading-snug text-[var(--band-muted)]">{f.detail}</p> : null}
             </div>)}
             <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-[var(--band-muted)]">{reconciled.label}</p>
-                <p className="mt-1.5 text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{pct}%</p>
-                <div aria-hidden="true" className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--band-line)]"><span className="block h-full rounded-full bg-[var(--band-good)]" style={{ width: `${pct}%` }} /></div>
+                <p className="text-[13px] font-semibold text-[var(--band-muted)] sm:text-[14px]">{reconciled.label}</p>
+                <p className="mt-1.5 text-[19px] font-extrabold leading-[1.05] tracking-[-0.03em] tabular-nums sm:text-[34px] 2xl:text-[40px]">{pct}%</p>
+                <div aria-hidden="true" className="mt-2 h-2 overflow-hidden sm:mt-3 rounded-full bg-[var(--band-line)]"><span className="block h-full rounded-full bg-[var(--band-good)]" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-2 text-[13px] leading-snug text-[var(--band-muted)]">{reconciled.detail}</p>
             </div>
         </div>

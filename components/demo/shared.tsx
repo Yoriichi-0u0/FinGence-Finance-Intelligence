@@ -1,7 +1,7 @@
 'use client';
 import { sourceWords } from '@/lib/document-ingestion/source-words';
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 import type { Decision, ProcessingContext } from '@/lib/demo/pipeline';
 import { useTechnicalDetail } from '@/components/workspace/context';
@@ -40,10 +40,10 @@ export function PendingBadge() {
 export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--canvas)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
 /** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
 export function Stat({ label, value, detail, tone, icon, flow }: { label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
-    return <div className="panel-shadow min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+    return <div className="panel-shadow @container min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-5">
         <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
             : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>
-        <p className="mt-2 break-words text-[22px] font-semibold leading-tight tracking-[-0.03em] tabular-nums sm:text-[26px]">{value}</p>
+        <p className="mt-1.5 break-words text-[17px] font-semibold leading-tight tracking-[-0.03em] tabular-nums @[11.5rem]:text-[22px] sm:mt-2 @[13rem]:sm:text-[26px]">{value}</p>
         {detail ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">{detail}</p> : null}
     </div>;
 }
@@ -89,9 +89,10 @@ export function Callout({ tone = 'brand', title, children, role, className = '' 
 
 /**
  * A table on wider screens; on a phone each row becomes a card with the column names beside the values, so nothing
- * needs sideways scrolling or wraps into narrow columns. The first column is the card's heading.
+ * needs sideways scrolling or wraps into narrow columns. The first column is the card's heading. With `phone`, a row is one
+ * line there instead: its name, an optional second word under it and its main figure, and the rest when a person opens it.
  */
-export function Table({ columns, rows, caption, stack = true, numeric = [] }: { columns: string[]; rows: React.ReactNode[][]; caption: string; stack?: boolean; numeric?: number[] }) {
+export function Table({ columns, rows, caption, stack = true, numeric = [], phone }: { columns: string[]; rows: React.ReactNode[][]; caption: string; stack?: boolean; numeric?: number[]; phone?: { title: number; sub?: number; value: number } }) {
     // Amount columns are right-aligned with figures of equal width, so the digits line up down the column.
     const align = (j: number) => numeric.includes(j) ? 'text-right tabular-nums whitespace-nowrap' : '';
     // A browser may break a date at its hyphens; a date reads as one thing.
@@ -104,7 +105,18 @@ export function Table({ columns, rows, caption, stack = true, numeric = [] }: { 
                 <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
-        {stack ? <ul aria-label={caption} className="divide-y divide-[var(--border)] md:hidden">
+        {stack && phone ? <div className="md:hidden">
+            <p className="flex justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] py-2 pl-4 pr-11 text-xs font-semibold text-[var(--muted)]"><span>{columns[phone.title]}</span> <span>{columns[phone.value]}</span></p>
+            <ul aria-label={caption} className="divide-y divide-[var(--border)]">{rows.map((r, i) => <li key={i} className="text-sm"><details data-fold="">
+                <summary className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[var(--surface-subtle)]">
+                    <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{whole(r[phone.title]) || '—'}</span>{phone.sub === undefined ? null : <span className="block text-xs text-[var(--muted)]">{whole(r[phone.sub])}</span>}</span>{' '}
+                    <span className="shrink-0 text-right font-semibold tabular-nums">{whole(r[phone.value])}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" />
+                </summary>
+                <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 px-4 pb-3.5 pt-1">
+                    {r.map((cell, j) => [phone.title, phone.sub, phone.value].includes(j) ? null : <div key={j} className="contents"><dt className="text-xs text-[var(--muted)]">{columns[j]}</dt><dd className={`min-w-0 break-words ${numeric.includes(j) ? 'tabular-nums' : ''}`}>{whole(cell)}</dd></div>)}
+                </dl>
+            </details></li>)}</ul>
+        </div> : stack ? <ul aria-label={caption} className="divide-y divide-[var(--border)] md:hidden">
             {rows.map((r, i) => <li key={i} className="px-4 py-3.5 text-sm">
                 <div className="mb-2 min-w-0 font-semibold">{whole(r[0])}</div>
                 <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
