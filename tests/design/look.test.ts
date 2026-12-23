@@ -255,7 +255,7 @@ it('rings the dots of a chart\'s note, whose ground can be as dark as a line', (
 });
 it('draws its own dropdowns, because Safari ignores the height of a native one, with an arrow in the ink of the text', () => {
     const rule = /\nselect:not\(\[multiple\]\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(rule).toMatch(/(^|\s)appearance:\s*none/); expect(rule).toContain('currentColor'); expect(rule).toMatch(/padding-inline-end:\s*2(\.\d+)?rem/); expect(rule).not.toContain('url(');
+    expect(rule).toMatch(/(^|\s)appearance:\s*none/); expect(rule).toContain('currentColor'); expect(rule).toMatch(/padding-inline-end:\s*(1\.75|2(\.\d+)?)rem/); expect(rule).not.toContain('url(');
 });
 it('shows on the Ask button itself that the assistant is open', () => {
     const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);

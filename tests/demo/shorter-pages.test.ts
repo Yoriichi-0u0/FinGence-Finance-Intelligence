@@ -92,6 +92,13 @@ describe('the full year', () => {
     });
 });
 
+describe('where the figures come from, for Admins', () => {
+    const source = readFileSync('components/demo/shared.tsx', 'utf8'), strip = source.slice(source.indexOf('export function SourceStrip'), source.indexOf('/** The one empty state'));
+    it('is one line on a phone that opens, so it does not push what needs a person off the first screen', () => {
+        expect(strip).toMatch(/<details data-fold=""[^>]*sm:hidden/); expect(strip).toMatch(/<summary[^>]*min-h-11/); expect(strip).toMatch(/max-sm:hidden/);
+    });
+});
+
 describe('the matching suggestions', () => {
     it('explain how to read a suggestion before the first one, where a person decides', () => {
         const html = words(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status: 'ready', data: { version: 'gpt-finance-view/1', batchId: 'b', runs: [] } as never } })));
