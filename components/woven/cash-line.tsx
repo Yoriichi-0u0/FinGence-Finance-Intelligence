@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import type { Cash, Planned, Point } from '@/lib/today';
 import { notePlace } from '@/lib/woven/layout';
 
-const HEIGHT = 290, TOP = 26, FOOT = 30, SIDE = 8;
+const TALL = 290, LOW = 230, TOP = 26, FOOT = 30, SIDE = 8;
 const amount = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** A step of 1, 2, 2.5 or 5 times a power of ten that gives about three lines. */
 const stepFor = (span: number) => { const raw = span / 3 || 1, power = 10 ** Math.floor(Math.log10(raw)); return ([1, 2, 2.5, 5, 10].find(m => m * power >= raw) ?? 10) * power; };
@@ -27,7 +27,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
         document.addEventListener('pointerdown', elsewhere);
         return () => document.removeEventListener('pointerdown', elsewhere);
     }, []);
-    const { observed, planned } = line, all: (Point | Planned)[] = [...observed, ...planned], now = observed.length - 1, last = observed[now];
+    const HEIGHT = width < 520 ? LOW : TALL, { observed, planned } = line, all: (Point | Planned)[] = [...observed, ...planned], now = observed.length - 1, last = observed[now];
     if (!last) return null;
     const values = all.flatMap(p => [p.value, ...('low' in p ? [p.low ?? p.value, p.high ?? p.value] : [])]), low = Math.min(0, ...values), high = Math.max(0, ...values), span = high - low || 1, step = stepFor(span);
     const x = (i: number) => SIDE + (all.length === 1 ? 0.5 : i / (all.length - 1)) * (width - 2 * SIDE), y = (v: number) => TOP + (1 - (v - low) / span) * (HEIGHT - TOP - FOOT), p = (i: number, v: number) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;

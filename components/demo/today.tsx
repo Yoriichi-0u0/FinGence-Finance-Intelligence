@@ -1,31 +1,31 @@
 'use client';
 
 /**
- * Today: the first page, and the same for everyone. It opens with the one thing to know, shows the run as cloth with what is
- * open hanging from it, then what was settled, the cash, the months and how it was all checked.
+ * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on tags tied
+ * to their place in the cloth, so on a phone both are on the first screen. Then what was settled, the entries, the cash, the
+ * months and how it was all checked. What is settled waits behind a line that says its result; what is open never does.
  *
  * Every figure and every claim comes from lib/today. Nothing here can be approved or changed: the page shows what FinGence
  * concluded and links to where the detail is.
  */
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
 import { CashLine } from '@/components/woven/cash-line';
+import { Fold } from '@/components/fold';
 import { Cloth } from '@/components/woven/cloth';
 import { PageThread } from '@/components/woven/page-thread';
 import { Stitch } from '@/components/woven/stitch';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { traceOf, type TraceLine } from '@/lib/fin/narrate';
-import { inWords, readToday, type Open, type Today } from '@/lib/today';
-import { HOLE } from '@/lib/woven/layout';
+import { inWords, readToday, type Month, type Open, type Today } from '@/lib/today';
 import type { StitchKind } from '@/lib/woven/stitches';
 import { CONFIDENCE_DEFINITION, ConfidenceCard } from './confidence';
 import { button, Flow, primaryButton, SourceStrip, Unavailable } from './shared';
-import { NeedsYou } from './signal';
 import { Handling } from '@/components/workspace/handling';
 
 /** Runs whose cloth has been woven on screen: it plays once for each, not every time you come back to this page. */
@@ -38,115 +38,180 @@ export function TodayPage({ c }: { c: ProcessingContext }) {
 
 const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';
 const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
+const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2 sm:px-5';
+
+/** A link to a part of this page that waits behind its line opens it, also the second time it is tapped. */
+function useOpenedByLink() {
+    const page = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const open = (hash: string) => { const part = hash.length > 1 ? document.getElementById(hash.slice(1)) : null, fold = part && page.current?.contains(part) ? part.querySelector<HTMLDetailsElement>('details[data-fold]') : null; if (fold) fold.open = true; };
+        const tapped = (e: MouseEvent) => { const to = (e.target as Element).closest?.('a[href^="#"]')?.getAttribute('href'); if (to) open(to); }, moved = () => open(location.hash);
+        moved(); document.addEventListener('click', tapped); window.addEventListener('hashchange', moved);
+        return () => { document.removeEventListener('click', tapped); window.removeEventListener('hashchange', moved); };
+    }, []);
+    return page;
+}
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => woven.has(c)), page = useOpenedByLink(), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
+    // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
+    const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
     useEffect(() => { woven.add(c); }, [c]);
-    return <PageThread className="@container">
-        <header className="wide-ground selvedge dyed pb-9 pt-2 [--ground:var(--place)]">
+    return <div ref={page}><PageThread className="@container">
+        <header className="wide-ground selvedge dyed pb-6 pt-2 [--ground:var(--place)] @[46rem]:pb-8">
             {/* The top bar says this on a screen. */}
             <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="max-w-[22ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:max-w-none @[46rem]:text-[46px]">{t.headline}</h1>
-            <div className="mt-5 flex flex-col gap-x-12 gap-y-5 @[60rem]:flex-row @[60rem]:items-center @[60rem]:justify-between">
-                <div className="flex max-w-[620px] items-center gap-4">
-                    {/* There is one Fin: while it is open beside the page, it is not here too. */}
-                    {fin.open ? null : <AssistantFace size={76} mood={face} onBand />}
-                    <p className={soft}>FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One hangs below.' : `${inWords(n)} are open, shown below.`}</p>
-                </div>
-                <ul aria-label="How to read the cloth" className="flex shrink-0 flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)] @[60rem]:flex-col">
-                    <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
-                </ul>
-            </div>
+            {t.notes.length ? <CheckFirst notes={t.notes} /> : null}
         </header>
-        {t.notes.length ? <div className="mt-11"><NeedsYou items={t.notes} heading="Check first" /></div> : null}
-        <FinReview c={c} open={n} />
-        <MonthEndCheck c={c} open={n} />
-        <Cloth className="pt-9 [.selvedge+&]:pt-0" woven={t.woven} still={still} hang={{ ids: t.open.map(o => o.id), tag: id => <><Tag open={tags.get(id)!} /><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="rounded-b-xl border-2 border-t-0 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5 @container" /></>, more: ids => <More open={ids.map(id => tags.get(id)!)} />, beside: <Settled t={t} /> }} />
+        <Cloth woven={t.woven} still={still} hang={{
+            ids: t.open.map(o => o.id), more: ids => <More open={ids.map(id => tags.get(id)!)} shown={n - ids.length} />,
+            tag: id => <Tag open={tags.get(id)!}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
+            words: <div className="on-loom flex max-w-[620px] items-center gap-3.5 @[46rem]:gap-4">
+                {/* There is one Fin: while it is open beside the page, it is not here too. */}
+                {fin.open ? null : <><AssistantFace size={56} mood={face} onBand className="@[46rem]:hidden" /><AssistantFace size={76} mood={face} onBand className="hidden @[46rem]:block" /></>}
+                <p className="text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px] @[72rem]:text-[18px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
+            </div>,
+            legend: <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)]">
+                <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
+            </ul>,
+        }} />
+        {/* After what is open: an offer to look into it never pushes it off the first screen. */}
+        <div className="relative @[60rem]:pl-32"><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /></div>
+        <Settled t={t} />
 
-        {entries ? <Part id="entries" kind="drafted" title={entries.title} figure={<ul>{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-4 first:pt-0 last:border-0 @[60rem]:first:pt-1">
-            <Stitch kind="drafted" size={28} className="text-[var(--brand)]" />
-            <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">{g.what}</p><p className="text-[14px] text-[var(--muted)]">{g.how}</p></div>
-            <p className="shrink-0 whitespace-nowrap text-[17px] font-semibold tabular-nums">{g.amount}</p>
-        </li>)}</ul>}>
-            <p className={soft}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted. {entries.waiting ? `${inWords(entries.waiting)} more ${entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.` : ''}</p>
-            <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each one and its reason</Link></div>
-        </Part> : null}
+        {entries ? <Line id="entries" kind="drafted" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}><Stitch kind="loose" size={22} />{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
+            <div className="px-4 pb-5 pt-4 sm:px-5">
+                <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.</p>
+                <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="flex items-center gap-4 border-b border-[var(--border)] py-3.5">
+                    <Stitch kind="drafted" size={26} className="text-[var(--brand)]" />
+                    <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">{g.what}</p><p className="text-[14px] text-[var(--muted)]">{g.how}</p></div>
+                    <p className="shrink-0 whitespace-nowrap text-[17px] font-semibold tabular-nums">{g.amount}</p>
+                </li>)}</ul>
+                <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each one and its reason</Link></div>
+            </div>
+        </Line> : null}
 
         <Part id="cash" kind="agrees" title={cash.title} figure={<CashLine line={cash.line} />}>
             <p className={soft}>{cash.closing ? `The bank had this on ${cash.closing.date}. ${t.high ? 'Everything here has passed through it, so recording the entries does not move this figure.' : ''}` : `This is how much more came in than went out, ${/ to /.test(t.period) ? 'from' : 'in'} ${t.period}.`}</p>
             <p className="mt-5 whitespace-nowrap text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums @[46rem]:text-[46px]"><span className="mr-2 text-[20px] font-semibold tracking-normal text-[var(--muted)]">{t.currency}</span>{cash.closing?.amount ?? cash.net}</p>
-            <dl className="mt-6 grid grid-cols-[1fr_auto] text-[15px] [&>*]:border-t [&>*]:border-[var(--border)] [&>*]:py-2.5">
-                <dt className="flex items-center gap-2"><Flow to="in" />Cash in</dt><dd className="text-right font-semibold tabular-nums">{cash.cashIn}</dd>
-                <dt className="flex items-center gap-2"><Flow to="out" />Cash out</dt><dd className="text-right font-semibold tabular-nums">{cash.cashOut}</dd>
-                {cash.closing ? <><dt>Net movement</dt><dd className="text-right font-semibold tabular-nums">{cash.net}</dd></> : null}
+            {/* Side by side on a phone, and under each other as soon as an amount is too long for that. */}
+            <dl className="mt-5 text-[15px] max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-4 max-sm:gap-y-2.5 max-sm:border-y max-sm:border-[var(--border)] max-sm:py-2.5">
+                <Sum label={<><Flow to="in" />Cash in</>} value={cash.cashIn} /><Sum label={<><Flow to="out" />Cash out</>} value={cash.cashOut} />{cash.closing ? <Sum label="Net movement" value={cash.net} /> : null}
             </dl>
             <p className={`${soft} mt-3`}>{cash.next ? <>Planned for the end of {cash.next.month}: <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <>, usually within <span className="whitespace-nowrap tabular-nums">{cash.next.range}</span> of it</> : null}.</> : cash.noPlan}</p>
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/analytics" className={button}>See where it went</Link><Link href="/forecasting" className={button}>{cash.next ? 'See the plan' : 'Open Forecasting'}</Link></div>
         </Part>
 
-        <Part id="months" kind={months?.list.some(m => m.state !== 'agrees') ? 'loose' : 'agrees'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <ul className={`grid gap-x-3 gap-y-7 ${months.list.length > 4 ? 'grid-cols-4 @[46rem]:grid-cols-6' : 'grid-cols-3'}`}>{months.list.map(m => <li key={m.period} className={`text-center ${m.state === 'loose' ? '-my-2 rounded-xl bg-[var(--need)] py-2 text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)]' : ''}`}>
-            <Stitch kind={m.state} size={44} className={`mx-auto ${m.state === 'agrees' ? 'text-[var(--good)]' : ''}`} />
-            <p className="mt-1.5 text-[15px] font-semibold"><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p><p className={`text-[13px] ${m.state === 'loose' ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
-        </li>)}</ul> : null}>
+        <Part id="months" kind={unsettled.length ? 'loose' : 'agrees'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <Months list={months.list} /> : null}>
             <p className={soft}>{months?.detail} The report sets out the cash, the reconciliation, every unusual record and how it was all checked.</p>
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/reports?print=1" className={primaryButton}><FileDown aria-hidden="true" size={17} />Download report</Link><Link href="/reports" className={button}>Open Reports</Link></div>
         </Part>
 
-        <Part id="how" kind="agrees" title="How FinGence checked" figure={<>
+        {/* When a check fell short this is what "See why" leads to, so then it stands open. */}
+        {sound ? <Line id="how" kind="agrees" title="How FinGence checked" say={`${t.checks.passed} of ${t.checks.total} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`}>
+            <div className="grid gap-x-16 gap-y-4 px-4 pb-3 pt-4 sm:px-5 @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <div><p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact.</p><p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p></div>
+                <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
+            </div>
+        </Line> : <Part id="how" kind="agrees" title="How FinGence checked" figure={<>
             {t.high ? null : <ConfidenceCard context={c} className="mb-8" />}
-            <ol>{traceOf(c.stages, false).map(line => <Stage key={line.id} line={line} />)}</ol>
+            <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
         </>}>
             <p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact.</p>
             {t.high ? <p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p> : null}
-        </Part>
+        </Part>}
 
-        <footer className="mt-20 space-y-5 border-t border-[var(--border)] pt-5 text-[13px] text-[var(--muted)]">
+        <footer className="mt-10 space-y-5 border-t border-[var(--border)] pt-5 text-[13px] text-[var(--muted)]">
             <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.</p>
             <SourceStrip context={c} />
         </footer>
-    </PageThread>;
+    </PageThread></div>;
 }
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
 
-/** The shape of a tag: the two upper corners cut. */
-const CUT = '[clip-path:polygon(24px_0,calc(100%-24px)_0,100%_24px,100%_100%,0_100%,0_24px)]';
-/** One open record as a tag on its string: solid yellow, because it is the only thing here that asks for a person. */
-function Tag({ open: o }: { open: Open }) {
-    return <Link href={o.href} className="@container group block transition-transform hover:translate-y-0.5">
-        <span className={`relative block bg-[var(--need-edge)] p-0.5 text-[var(--on-need)] ${CUT}`}><span className={`block bg-[var(--need)] px-3 pb-3 pt-[2.125rem] forced-colors:border-2 print:border-[1.5px] print:border-[var(--ink)] ${CUT} @[14rem]:px-4.5 @[14rem]:pb-3.5`}>
-            <span aria-hidden="true" className="absolute left-1/2 size-3 -translate-x-1/2 rounded-full bg-[var(--on-need)]" style={{ top: HOLE - 6 }} />
-            <span className="block text-[13px]">{o.date}</span>
-            <span className="block text-[15px] font-semibold leading-snug @[14rem]:text-[17px]">{o.payee}</span>
-            <span className="mt-1 block whitespace-nowrap text-[21px] font-bold tracking-[-0.02em] tabular-nums @[14rem]:text-[27px]">{o.amount}</span>
-            <span className="mt-1.5 block text-[13px] leading-snug @[14rem]:text-[14px]">{o.needs}</span>
-            <span className="mt-3 flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--on-need)] pt-3 text-[14px] font-semibold">See the details<ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
-        </span></span>
-    </Link>;
+/** One open payment, on a tag that stands over the cloth: who, how much, what to do, and what a person can do about it (`children`). */
+function Tag({ open: o, children }: { open: Open; children: ReactNode }) {
+    return <div className="@container text-[var(--on-need)]">
+        <div className="overflow-hidden rounded-2xl border-2 border-[var(--need-edge)] bg-[var(--need)] print:border-[1.5px] print:border-[var(--ink)]">
+            <Link href={o.href} className="group block px-3.5 pt-3 focus-visible:-outline-offset-4 focus-visible:outline-[var(--on-need)] @[20rem]:px-4">
+                <span className="block @[20rem]:flex @[20rem]:items-end @[20rem]:justify-between @[20rem]:gap-4">
+                    <span className="block min-w-0"><span className="block text-[13px]">{o.date}</span> <span className="block text-[15px] font-semibold leading-snug @[14rem]:text-[17px]">{o.payee}</span></span>{' '}
+                    <span className="mt-1 block shrink-0 whitespace-nowrap text-[21px] font-bold leading-tight tracking-[-0.02em] tabular-nums @[14rem]:text-[27px] @[20rem]:mt-0">{o.amount}</span>
+                </span>{' '}
+                <span className="mt-1.5 block text-[13px] leading-snug @[14rem]:text-[14px]">{o.needs}</span>{' '}
+                <span className="mt-2 flex min-h-11 items-center justify-between gap-2 border-t-[1.5px] border-[var(--on-need)] text-[14px] font-semibold">See the details<ArrowRight aria-hidden="true" size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
+            </Link>
+            {children}
+        </div>
+    </div>;
 }
 
-/** What did not fit on the cloth, and the pages that list it. */
-function More({ open }: { open: Open[] }) {
+/** What is not one payment and still needs a person, most serious first, close under the headline. A jump within the page is a plain link. */
+function CheckFirst({ notes }: { notes: Today['notes'] }) {
+    return <section aria-labelledby="check-first" className="mt-4 max-w-[760px]">
+        <h2 id="check-first" className="text-[14px] font-semibold">Check first · {notes.length}</h2>
+        <ul className="mt-2 grid gap-2">{[...notes].sort((a, b) => Number(b.level === 'attention') - Number(a.level === 'attention')).map(n => { const To = n.href.startsWith('#') ? 'a' : Link; return <li key={n.title}>
+            <To href={n.href} className={`group flex min-h-14 items-center gap-3 rounded-2xl border-2 px-3.5 py-2 text-[14px] leading-snug ${n.level === 'attention' ? 'border-[var(--on-solid)] bg-[var(--attention)] text-[var(--on-solid)]' : 'border-[var(--need-edge)] bg-[var(--need)] text-[var(--on-need)]'} print:border-[var(--ink)] print:text-[var(--ink)]`}>
+                {n.count ? <b className="shrink-0 text-[24px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{n.count}</b> : <TriangleAlert aria-hidden="true" size={24} className="shrink-0" />}{' '}
+                <span className="min-w-0 flex-1"><b className="block text-[15px] font-bold">{n.title}</b> {n.detail}</span>{' '}
+                <span className="sr-only @[46rem]:not-sr-only @[46rem]:font-semibold">{n.verb}</span><ArrowRight aria-hidden="true" size={18} className="shrink-0 transition-transform group-hover:translate-x-0.5" />
+            </To>
+        </li>; })}</ul>
+    </section>;
+}
+
+/** Before the tags: that these are only the first, how many more there are, and the pages that list them. */
+function More({ open, shown }: { open: Open[]; shown: number }) {
     const places = [['/anomalies', 'Anomalies'], ['/reconciliation', 'Reconciliation']].flatMap(([href, name]) => { const n = open.filter(o => o.href === href).length; return n ? [{ href, name, n }] : []; });
-    return <p className="mt-5 text-[15px] text-[var(--muted)]">{open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} inline-flex min-h-11 items-center`}>{p.name}</Link></span>)}</p>;
+    return <p className="text-[15px] leading-relaxed text-[var(--muted)]">{shown === 1 ? 'The first is' : `The first ${inWords(shown).toLowerCase()} are`} here. {open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} -my-2.5 inline-block py-2.5`}>{p.name}</Link></span>)}</p>;
 }
 
+/** One figure of the cash: a row, or a small column on a phone. */
+function Sum({ label, value }: { label: ReactNode; value: string }) {
+    return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-[13px]">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
+}
+
+/** What needed nobody: six counts, each a way to where it is shown. */
 function Settled({ t }: { t: Today }) {
-    const row = (icon: ReactNode, label: string, value: string, href: string) => <li key={label} className="border-t border-[var(--border)]"><Link href={href} className="grid min-h-[52px] grid-cols-[28px_1fr_auto] items-center gap-3 py-1.5 pr-1 text-[16px] transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="grid place-items-center text-[var(--good)]">{icon}</span><span>{label}</span><b className="whitespace-nowrap font-semibold tabular-nums">{value}</b></Link></li>;
-    return <div className="@container pt-11">
-        <h2 className="mb-2.5 text-[20px] font-bold tracking-[-0.01em]">Settled without you</h2>
-        <ul className="grid gap-x-10 @[40rem]:grid-cols-2 @[56rem]:grid-cols-3">
+    const row = (icon: ReactNode, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label} className="border-t border-[var(--border)]"><To href={href} className="grid h-full min-h-14 grid-cols-[24px_1fr] grid-rows-[1fr_auto] gap-x-2.5 py-2.5 transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="row-span-2 mt-1.5 grid h-5 place-items-center text-[var(--good)]">{icon}</span><span className="text-[13px] leading-snug text-[var(--muted)]">{label}</span> <b className="whitespace-nowrap text-[19px] font-semibold leading-tight tabular-nums">{value}</b></To></li>; };
+    return <section aria-labelledby="settled" className="@container relative pt-7 print:break-inside-avoid @[60rem]:pt-9 @[60rem]:pl-32">
+        <h2 id="settled" className="mb-2 text-[20px] font-bold tracking-[-0.01em]">Settled without you</h2>
+        <ul className="grid grid-cols-2 gap-x-6 @[40rem]:grid-cols-3 @[64rem]:grid-cols-6">
             {t.settled.map(s => row(s.kind ? <Stitch kind={s.kind} size={24} /> : <SearchCheck size={20} strokeWidth={1.75} />, s.label, s.value, s.href))}
             {row(<ShieldCheck size={20} strokeWidth={1.75} />, 'Processing confidence', t.confidence, '#how')}
             {row(<ListChecks size={20} strokeWidth={1.75} />, 'Checks passed', `${t.checks.passed} of ${t.checks.total}`, '#how')}
         </ul>
-    </div>;
+    </section>;
+}
+
+/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. One that is not settled is yellow; where there is no room for its word under it, a line below says it. */
+function Months({ list }: { list: Month[] }) {
+    const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
+    return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
+        <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
+        <p className={`mt-1 font-semibold ${many ? 'text-[12px] @[46rem]:text-[15px]' : 'text-[15px]'}`}><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p>
+        <p className={`text-[13px] ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
+    </li>; })}</ul>
+        {many && open.length ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}</div> : null}
+    </>;
+}
+
+/** A part whose result is its heading, with the rest behind that line. What is still open in it goes in `under`, which is always in sight. */
+function Line({ id, kind, title, say, under, children }: { id: string; kind: StitchKind; title: string; say: string; under?: ReactNode; children: ReactNode }) {
+    return <section id={id} aria-label={title} className="relative mt-9 scroll-mt-20 @[60rem]:mt-14 @[60rem]:pl-32">
+        <span data-knot="" className="absolute left-6 top-3 hidden @[60rem]:block"><Stitch kind={kind} size={30} className="text-[var(--brand)]" /></span>
+        <Fold title={title} say={say}>{children}</Fold>
+        {under}
+    </section>;
 }
 
 /** One part of the page: a heading fastened by its own stitch, what it means, and beside it the thing itself. */
 function Part({ id, kind, title, children, figure }: { id: string; kind: StitchKind; title: string; children: ReactNode; figure: ReactNode }) {
-    return <section id={id} aria-labelledby={`${id}-title`} className="relative mt-20 scroll-mt-20 @[60rem]:mt-28 @[60rem]:pl-32">
-        <div className={`grid gap-x-16 gap-y-8 ${figure ? '@[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
+    return <section id={id} aria-labelledby={`${id}-title`} className="relative mt-11 scroll-mt-20 @[60rem]:mt-20 @[60rem]:pl-32">
+        <div className={`grid gap-x-16 gap-y-6 ${figure ? '@[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
             <div className="min-w-0 max-w-[560px]">
                 <div className="mb-3 flex items-start gap-3">
                     <span data-knot="" className="mt-0.5 shrink-0 @[60rem]:absolute @[60rem]:left-6"><Stitch kind={kind} size={30} className="text-[var(--brand)]" /></span>

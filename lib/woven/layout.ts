@@ -130,12 +130,12 @@ export function outline(m: Mark, gap = 5): string {
     return `M${points.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
 }
 
-/** Something open, hanging from its stitch: a ring around the stitch, a string, and where its tag goes under the cloth. */
-export type Hung = { id: string; left: number; width: number; ring: { x: number; y: number; r: number }; string: string };
-/** How far below the cloth a tag hangs, and how far below its top edge the string is tied. */
-export const DROP = 52, HOLE = 18;
+/** Something open, tied to its stitch: a ring around the stitch, a string, where its tag stands over the cloth, and where along the tag (`tie`) the string is tied. */
+export type Hung = { id: string; left: number; width: number; tie: number; ring: { x: number; y: number; r: number }; string: string };
+/** The room for the month names over the cloth, how far over those the tags end, and how far above a tag's lower edge its string is tied. */
+export const MONTHS = 28, RISE = 34, HOLE = 12;
 /** A tag's width with room to spare, the least it can be beside others on a wide cloth and on a phone, and the gap between two. */
-const TAG = 296, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
+const TAG = 296, CORNER = 40, LEAST = 220, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
 
 /** Where the note for a point goes: on the side with more room, and never wider than that side. */
 export function notePlace(x: number, width: number): { maxWidth: number; left?: number; right?: number } {
@@ -144,21 +144,23 @@ export function notePlace(x: number, width: number): { maxWidth: number; left?: 
 }
 
 /**
- * Hang the first few of `ids` that fit to the right of `from`, each as near under its stitch as the others allow. The tags
- * keep the order of their stitches, so no two strings have to cross.
+ * Tie the first few of `ids` that fit to the right of `from`, each as near over its stitch as the others allow. The tags
+ * keep the order of their stitches, so no two strings have to cross. On a phone one tag alone is as wide as the cloth.
  */
 export function hang(l: Layout, ids: string[], from: number): Hung[] {
     const room = l.width - from, least = room < 480 ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
     const marks = ids.flatMap(id => l.marks.find(m => m.stitch.id === id) ?? []).slice(0, fit).sort((a, b) => a.x - b.x || a.y - b.y);
-    const width = Math.min(TAG, (room - TAG_GAP * (marks.length - 1)) / marks.length), step = width + TAG_GAP;
+    const width = Math.min(room < 480 && marks.length === 1 ? room : TAG, (room - TAG_GAP * (marks.length - 1)) / marks.length), step = width + TAG_GAP;
     const left = marks.map(m => Math.max(from, m.x - width / 2));
     for (let i = 1; i < left.length; i++) left[i] = Math.max(left[i], left[i - 1] + step);
     for (let i = left.length - 1, limit = l.width - width; i >= 0; i--, limit -= step) left[i] = Math.min(left[i], limit);
     return marks.map((m, i) => {
-        const x = left[i] + width / 2, y = l.height + DROP + HOLE, down = y - m.y;
+        // Tied as near over the stitch as the tag reaches. A string goes sideways only in the gap over the month names, all at the same
+        // heights, so two never cross; then it falls straight and covers as little of the cloth as it can.
+        const x = Math.max(left[i] + CORNER, Math.min(m.x, left[i] + width - CORNER)), y = -(MONTHS + RISE + HOLE), r = Math.max(m.wide, m.half, 6) + 4, across = -MONTHS - 4, bend = (across - y) * 0.6;
         return {
-            id: m.stitch.id, left: r1(left[i]), width: r1(width), ring: { x: r1(m.x), y: r1(m.y), r: r1(Math.max(m.wide, m.half, 6) + 4) },
-            string: `M${r1(m.x)} ${r1(m.y)}C${r1(m.x + 8)} ${r1(m.y + down * 0.4)} ${r1(x - 10)} ${r1(y - down * 0.35)} ${r1(x)} ${r1(y)}`,
+            id: m.stitch.id, left: r1(left[i]), width: r1(width), tie: r1(x), ring: { x: r1(m.x), y: r1(m.y), r: r1(r) },
+            string: `M${r1(x)} ${r1(y)}C${r1(x)} ${r1(y + bend)} ${r1(m.x)} ${r1(across - bend)} ${r1(m.x)} ${r1(across)}V${r1(m.y - r)}`,
         };
     });
 }

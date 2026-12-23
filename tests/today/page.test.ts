@@ -92,11 +92,11 @@ describe('runs of other shapes', () => {
     it('hangs the first few and says where the rest are', () => {
         const page = words(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))));
         expect(page.match(/See the details/g)).toHaveLength(2); expect(page).toMatch(/23 more need you: 22 on Anomalies and 1 on Reconciliation/);
-        expect(page).toContain('25 are open, shown below.');
+        expect(page).toMatch(/25 are open\..*The first two are here\./);
     });
     it('names the page once when the rest are all on it', () => {
         const page = words(draw(flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId))));
-        expect(page).toMatch(/3 more need you, on Anomalies/); expect(page).toContain('Five are open, shown below.');
+        expect(page).toMatch(/3 more need you, on Anomalies/); expect(page).toMatch(/Five are open\..*The first two are here\./);
     });
     it('shows the change in cash, and why there is no plan, without a bank history', async () => {
         const page = draw(await run(SAMPLES.march.slice(0, 2)));
