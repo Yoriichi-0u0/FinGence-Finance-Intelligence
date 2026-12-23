@@ -69,6 +69,9 @@ describe('the full year', () => {
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
         expect(first.split(' ').length).toBeLessThan(420);
     });
+    it('leaves nothing closed on paper: every part that waits on a shortened page is one that printing opens', () => {
+        for (const view of ['reconciliation', 'forecasting', 'analytics', 'reports'] as const) for (const [tag] of page(view).matchAll(/<details[^>]*>/g)) expect(tag, view).toMatch(/data-fold|\sopen=""/);
+    });
     it('Reports keeps every heading, verdict and open record in sight, and its long tables one step away', () => {
         const first = atFirst(page('reports'));
         for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', 'All 12 months are fully explained', 'Open for technical review', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
@@ -100,12 +103,18 @@ describe('where the figures come from, for Admins', () => {
 });
 
 describe('the matching suggestions', () => {
+    it.each([['error', 'alert', 'Suggestions could not be loaded.'], ['generating', 'status', 'Generating GPT suggestions...']] as const)('announce %s to a screen reader, outside the line that opens', (status, role, said) => {
+        const html = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } })), outside = html.replace(/<details[\s\S]*<\/details>/, '');
+        expect(outside).toMatch(new RegExp(`<p role="${role}"[^>]*>${said.replace(/[.]/g, '\\.')}`)); expect(html.replace(outside, '')).not.toMatch(/<summary[\s\S]*role="(alert|status)"[\s\S]*<\/summary>/);
+    });
+    it('while they are being made, say in sight how long that takes', () => { expect(atFirst(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status: 'generating' } })))).toContain('AI matching may take around 90 seconds. Please wait'); });
     it('explain how to read a suggestion before the first one, where a person decides', () => {
         const html = words(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status: 'ready', data: { version: 'gpt-finance-view/1', batchId: 'b', runs: [] } as never } })));
         for (const notice of ['VERIFIED:', 'NEEDS REVIEW:', 'NO SUGGESTION:', 'IMPORTANT:']) { expect(html.indexOf(notice), notice).toBeGreaterThan(-1); expect(html.indexOf(notice), notice).toBeLessThan(html.indexOf('Suggested Matches')); }
     });
     it.each(['loading', 'generating', 'empty', 'unavailable', 'error'] as const)('with nothing to decide (%s) are one line that says so', status => {
-        const html = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } }));
+        // What is on screen: the message before it is only for a screen reader.
+        const all = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } })), html = all.slice(all.indexOf('<details')); expect(all.slice(0, all.indexOf('<details'))).toMatch(/^<p [^>]*class="sr-only"[^>]*>[^<]+<\/p>$/);
         expect(atFirst(html)).toMatch(/^GPT Matching Suggestions /); expect(atFirst(html)).not.toContain('NEEDS REVIEW'); expect(words(html)).toContain('NEEDS REVIEW');
     });
 });
