@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { Pool } from 'pg';
+import { closePool } from '../support/close-pool';
 import { transactionDatabase, type QueryResult, type TransactionDatabase } from '../../lib/server/db/postgres';
 import { createM2Identity } from '../../lib/server/ai-ingestion/m2/identity';
 import { createM2Pipeline, installM2Schema } from '../../lib/server/ai-ingestion/m2/pipeline';
@@ -83,7 +84,7 @@ describe.skipIf(!existsSync(exe('initdb')) || !existsSync(exe('pg_ctl')))('M5 na
         await service().enroll({ code: b.code, email: 'admin@other-m5.invalid', password });
         otherAdmin = await login('admin@other-m5.invalid');
     }, 90000);
-    afterAll(async () => { await pool?.end(); if (started)
+    afterAll(async () => { await closePool(pool); if (started)
         control('-m', 'fast', '-w', 'stop'); if (folder?.startsWith(join(tmpdir(), 'fingence-m5-native-')))
         rmSync(folder, { recursive: true }); }, 30000);
 

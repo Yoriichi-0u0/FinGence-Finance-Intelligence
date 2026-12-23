@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:net';
 import {Pool} from 'pg';
+import { closePool } from '../support/close-pool';
 import {transactionDatabase,type QueryResult,type TransactionDatabase} from '../../lib/server/db/postgres';
 import {createGroupedPersistenceService} from '../../lib/server/persistence/grouped';
 import {createLocalSessionSumService} from '../../lib/server/integration/local-session-sum';
@@ -38,7 +39,7 @@ describe.skipIf(!available)('native PostgreSQL session and financial calculation
   await pool.query("UPDATE fingence_local_security_v1.memberships SET active=true,role='Finance'");await pool.query("UPDATE fingence_local_security_v1.sessions SET revoked=false,expires_at=now()+interval '1 hour'");await pool.query('UPDATE fingence_local_security_v1.batch_owners SET organization_id=$1',[org]);
   await pool.query("UPDATE public.financial_records SET source_amount=125.5 WHERE id=$1",[ids[0]]);
  });
- afterAll(async()=>{await pool?.end();if(started)control('-m','fast','-w','stop');if(folder&&folder.startsWith(join(tmpdir(),'fingence-scope-pg-')))rmSync(folder,{recursive:true});},30000);
+ afterAll(async()=>{await closePool(pool);if(started)control('-m','fast','-w','stop');if(folder&&folder.startsWith(join(tmpdir(),'fingence-scope-pg-')))rmSync(folder,{recursive:true});},30000);
  function paused(){let signal!:()=>void,release!:()=>void;const reached=new Promise<void>(r=>signal=r),resume=new Promise<void>(r=>release=r);let held=false;
   const wrapped:TransactionDatabase={close:async()=>{},transaction:work=>database.transaction(tx=>work({async query<Row extends Record<string,unknown>>(sql:string,values?:unknown[]):Promise<QueryResult<Row>>{const r=await tx.query<Row>(sql,values);if(!held&&sql.includes('FROM public.financial_records r JOIN')){held=true;signal();await resume;}return r;}}))};return {wrapped,reached,release};
  }
@@ -75,7 +76,7 @@ describe.skipIf(!available)('native PostgreSQL session and financial calculation
   expect((await pool.query('SELECT count(*)::int n FROM public.security_audit_events')).rows[0].n).toBe(before+1);
  });
  it('retains revoked-session denial across a database crash and restart',async()=>{
-  await pool.query('UPDATE fingence_local_security_v1.sessions SET revoked=true WHERE token_hash=$1',[hash]);await pool.end();control('-m','immediate','-w','stop');started=false;
+  await pool.query('UPDATE fingence_local_security_v1.sessions SET revoked=true WHERE token_hash=$1',[hash]);await closePool(pool);control('-m','immediate','-w','stop');started=false;
   control('-l',join(folder,'server.log'),'-o',`-h 127.0.0.1 -p ${port}`,'-w','start');started=true;pool=makePool();database=transactionDatabase(pool);
   expect(await createLocalSessionSumService(database).sum(token,ids,'exclude')).toEqual({status:'DENIED'});
  });

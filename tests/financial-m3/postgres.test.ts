@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { Pool } from 'pg';
+import { closePool } from '../support/close-pool';
 import { transactionDatabase, type TransactionDatabase, type QueryResult } from '../../lib/server/db/postgres';
 import { createM2Identity, tokenHash } from '../../lib/server/ai-ingestion/m2/identity';
 import { createM2Pipeline, installM2Schema } from '../../lib/server/ai-ingestion/m2/pipeline';
@@ -42,7 +43,7 @@ describe.skipIf(!existsSync(exe('initdb')) || !existsSync(exe('pg_ctl')))('M3 na
         id = (await createM2Pipeline(db).reserve(token)).id;
         await createM2Pipeline(db).process(token, id, readFileSync('synthetic/m2/verified-mixed.csv'), 'synthetic.csv');
     }, 60000);
-    afterAll(async () => { await pool?.end(); if (started)
+    afterAll(async () => { await closePool(pool); if (started)
         control('-m', 'fast', '-w', 'stop'); if (folder?.startsWith(join(tmpdir(), 'fingence-m3-native-')))
         rmSync(folder, { recursive: true }); }, 30000);
     it.each(['session', 'membership', 'ownership', 'organization'] as const)('holds a transaction-consistent source snapshot against concurrent %s revocation', async (kind) => {
