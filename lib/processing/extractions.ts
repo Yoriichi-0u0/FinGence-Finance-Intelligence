@@ -11,16 +11,17 @@ const fromBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCo
 
 /** Reads as usual and records each successful reading by the file's SHA-256. */
 export function recordingExtractor(record: Record<string, StoredExtraction>, base: Extractor = extractDocument): Extractor {
-    return async (name, bytes, sha256) => {
+    return Object.assign(async (name: string, bytes: Uint8Array, sha256: string) => {
         const read = await base(name, bytes, sha256);
         if (!('error' in read)) record[sha256] = { base64: toBase64(read.bytes), source: read.source };
         return read;
-    };
+    }, { knows: base.knows });
 }
 /** Replays a recorded reading for the same file bytes; a file without one is read as usual. */
 export function replayExtractor(saved: Record<string, StoredExtraction>, fallback: Extractor = extractDocument): Extractor {
-    return async (name, bytes, sha256) => {
-        const hit = saved[sha256];
-        return hit && hit.source.fileSha256 === sha256 ? { bytes: fromBase64(hit.base64), source: hit.source } : fallback(name, bytes, sha256);
-    };
+    const kept = (sha256: string) => Object.hasOwn(saved, sha256) && saved[sha256].source.fileSha256 === sha256 ? saved[sha256] : null;
+    return Object.assign(async (name: string, bytes: Uint8Array, sha256: string) => {
+        const hit = kept(sha256);
+        return hit ? { bytes: fromBase64(hit.base64), source: hit.source } : fallback(name, bytes, sha256);
+    }, { knows: (sha256: string) => !!kept(sha256) || !!fallback.knows?.(sha256) });
 }
