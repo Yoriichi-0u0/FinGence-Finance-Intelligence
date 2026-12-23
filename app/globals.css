@@ -1,93 +1,109 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "Woven".
- * Neutral grey ground, one indigo for anything you can press, and six thread colours for the records themselves. Solid,
- * dark objects are kept for what needs a person. Every colour is a token, so the whole app has a light and a dark theme:
- * the system setting by default, or the choice saved by the theme switch (data-theme on <html>).
+ * FinGence design system: "Woven", dyed.
+ * A plain white (or near-black) page with dark words and edges that can be seen. Colour is kept for what means something:
+ *   the dye of the place one is in (top bar and band), six thread colours for the records, blue for money in and orange for
+ *   money out, green for settled, yellow for what needs a person, red for something wrong.
+ * None of these is ever the only sign: a word, a count, an arrow or a tick says the same.
+ * Every colour is a token, so the whole app has a light and a dark theme: the system setting by default, or the choice saved
+ * by the theme switch (data-theme on <html>).
  *
- * The colours follow Google's Material Design 3 (m3.material.io, colour roles and dark theme): every value is a tone of a
- * tonal palette from Google's material-color-utilities 0.3.0, seeded with Woven's indigo #2b34c4. Grounds come from the
- * neutral palettes (chroma 6 and 8, so grey with a trace of the indigo); in dark, a higher surface is a lighter tone
- * (page 6, card 10, raised 12, sunken 22) and accents are the light tone 80. Indigo accents keep the seed's own chroma;
- * soft fills use the M3 tonal-spot primary (chroma 36). Good and warning are M3 custom colours (chroma 48), bad is the
- * M3 error palette. The six threads were validated for charts separately and are unchanged.
- * tests/design/look.test.ts checks that text stays readable in both themes and that the grounds stay neutral.
+ * tests/design/look.test.ts holds the contrast: 7 to 1 for the words a page is written in, 4.5 to 1 for all other text, 3 to 1
+ * for buttons, marks and threads, in both themes, on the bands and on the loom. A new colour goes here, never in a component.
  */
 :root {
   color-scheme: light;
-  --canvas: #fbf8ff;
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #f0ecf4;
-  --surface-sunken: #e4e1e9;
-  --ink: #1b1b21;
-  --muted: #46464f;
-  --muted-strong: #303038;
-  --border: #c7c5d0;
-  --border-strong: #777680;
+  --surface-subtle: #f3f3f6;
+  --surface-sunken: #e4e4ea;
+  --ink: #111116;
+  --muted: #3b3b45;
+  --muted-strong: #25252d;
+  --border: #aaaab3;
+  --border-strong: #5b5a66;
 
   /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
      two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
-  --thread-1: #0a96cc;
-  --thread-2: #2b34c4;
-  --thread-3: #ed3f9d;
-  --thread-4: #c73b08;
-  --thread-5: #9022f5;
-  --thread-6: #bd8605;
-  --warp: rgb(66 76 216 / 0.15);
-  /* A tag hanging from the cloth: the one solid thing on the page, for what needs a person. */
-  --tag: #303036;
-  --on-tag: #f2eff7;
-  --tag-muted: #c7c5d0;
-  --tag-line: #47464c;
+  --thread-1: #008bd0;
+  --thread-2: #0000aa;
+  --thread-3: #ec0199;
+  --thread-4: #ba5903;
+  --thread-5: #7c00f2;
+  --thread-6: #48474e;
+  --warp: rgb(17 17 22 / 0.14);
+  /* The loom the cloth hangs on: dark in both themes, so the threads are bright on it. They are the dark theme's threads. */
+  --loom: #131318;
+  --loom-1: #52d8f2;
+  --loom-2: #597aff;
+  --loom-3: #ef499d;
+  --loom-4: #ee7721;
+  --loom-5: #cd8bfe;
+  --loom-6: #ededf6;
+  --loom-warp: rgb(255 255 255 / 0.13);
+  /* The dye of each place: its top bar and the band under it, with white words. `none` is every page outside the five. */
+  --place-today: #2b34c4;
+  --place-documents: #04585c;
+  --place-books: #7900a7;
+  --place-outlook: #960157;
+  --place-reports: #2c2c35;
+  --place-none: #111116;
+  /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
+  --place: var(--place-none);
   /* Fin's own two blues. */
   --fin: #2f6df6;
   --fin-edge: #1e40af;
 
   /*
-   * Levels of loudness, kept from Signal ledger until each page is replaced.
-   * Needs you: solid attention / caution fills with white text.
-   * Headline: the dark band with white figures.
-   * Routine: grey text and a green tick, no card.
+   * Levels of loudness. Needs you: solid yellow with dark words and a dark edge, everywhere, so the same colour always means
+   * the same thing; yellow is used for nothing else. Attention: solid red, for something wrong. Headline: the dark band with
+   * white figures. Routine: grey text and a green tick, no card.
    */
-  --attention: #ba1a1a;
-  --caution: #934b00;
+  --need: #ffd60a;
+  --on-need: #111116;
+  --need-edge: #111116;
+  --attention: #a80f1b;
   --on-solid: #ffffff;
-  --band: #303036;
+  --band: #111116;
   --band-ink: #ffffff;
-  --band-muted: #c7c5d0;
+  --band-muted: #dcdbe4;
   --band-good: #70dba8;
-  --band-line: #47464c;
-  --routine: #46464f;
+  --band-line: #5b5a66;
+  --routine: #3b3b45;
   --tick: #005236;
 
-  --brand: #424cd8;
-  --brand-strong: #262fc0;
-  --brand-ink: #262fc0;
-  --brand-soft: #e0e0ff;
-  --brand-line: #bec2ff;
-  --brand-solid: #424cd8;
-  --brand-solid-hover: #262fc0;
-  /* A quiet button: a tint of whatever it sits on. */
-  --press: rgb(66 76 216 / 0.08);
-  --press-hover: rgb(66 76 216 / 0.15);
+  --brand: #2b34c4;
+  --brand-strong: #1f27a8;
+  --brand-ink: #1f27a8;
+  --brand-soft: #e3e4ff;
+  --brand-line: #5d66e0;
+  --brand-solid: #2b34c4;
+  --brand-solid-hover: #1f27a8;
+  --on-brand: #ffffff;
+  /* A quiet button: the page's own ground inside an edge that can be seen. */
+  --press-line: #5b5a66;
+  --press: #ffffff;
+  --press-hover: #e3e4ff;
   --cyan: #087aa6;
   --violet: #7c2fd0;
 
   --good: #006c48;
+  --on-good: #ffffff;
   --good-ink: #005236;
-  --good-soft: #def7e6;
-  --good-line: #a7d0b7;
-  --warn: #934b00;
-  --warn-ink: #703800;
-  --warn-soft: #ffede3;
-  --warn-line: #f1bc97;
-  --bad: #ba1a1a;
-  --bad-ink: #93000a;
-  --bad-soft: #ffedea;
-  --bad-line: #f5b7b0;
+  --good-soft: #d5f5e1;
+  --good-line: #3f9a70;
+  --warn: #7a3e00;
+  --on-warn: #ffffff;
+  --warn-ink: #5c2e00;
+  --warn-soft: #fff3b8;
+  --warn-line: #a88a00;
+  --bad: #a80f1b;
+  --bad-ink: #86000c;
+  --bad-soft: #ffe4e1;
+  --bad-line: #c4685f;
 
-  --rail: #1b1b21;
+  --rail: #111116;
   --rail-ink: #f2eff7;
   --rail-muted: #c7c5d0;
   --rail-mark: #bec2ff;
@@ -98,10 +114,12 @@
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
   --shadow-panel: 0 0 #0000;
   --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 44px -18px rgb(0 0 0 / 0.24);
-  --chart-grid: #e4e1e9;
-  --chart-in: var(--thread-2);
+  --chart-grid: #c9c8d2;
+  --chart-in: var(--thread-1);
   --chart-out: var(--thread-4);
-  --chart-net: var(--thread-1);
+  --chart-net: var(--ink);
+  /* Money in, as words. */
+  --in-ink: #004c75;
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -125,129 +143,135 @@
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #131318;
-    --surface: #1b1b21;
-    --surface-subtle: #1f1f25;
-    --surface-sunken: #34343a;
-    --ink: #e4e1e9;
-    --muted: #c7c5d0;
-    --muted-strong: #e3e1ec;
-    --border: #46464f;
-    --border-strong: #91909a;
-    --thread-1: #2ba5e2;
-    --thread-2: #5759fd;
-    --thread-3: #e666b6;
-    --thread-4: #d54f08;
-    --thread-5: #ae2dc7;
-    --thread-6: #c29721;
-    --warp: rgb(190 194 255 / 0.17);
-    --tag: #e4e1e9;
-    --on-tag: #303036;
-    --tag-muted: #46464f;
-    --tag-line: #acaab4;
+    --canvas: #0b0b0f;
+    --surface: #17171c;
+    --surface-subtle: #202026;
+    --surface-sunken: #33333b;
+    --ink: #fafaff;
+    --muted: #d3d2dc;
+    --muted-strong: #ecebf4;
+    --border: #6c6b76;
+    --border-strong: #a5a4b1;
+    --thread-1: #52d8f2;
+    --thread-2: #597aff;
+    --thread-3: #ef499d;
+    --thread-4: #ee7721;
+    --thread-5: #cd8bfe;
+    --thread-6: #ededf6;
+    --warp: rgb(255 255 255 / 0.13);
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #ba1a1a;
-    --caution: #934b00;
-    --band: #2a292f;
-    --band-line: #47464c;
-    --routine: #c7c5d0;
-    --tick: #70dba8;
-    --brand: #bec2ff;
-    --brand-strong: #e0e0ff;
-    --brand-ink: #e0e0ff;
-    --brand-soft: #3d4278;
-    --brand-line: #555a92;
-    --brand-solid: #424cd8;
-    --brand-solid-hover: #262fc0;
-    --press: rgb(190 194 255 / 0.16);
-    --press-hover: rgb(190 194 255 / 0.26);
+    --attention: #d3302f;
+    --band: #202026;
+    --band-line: #6b6a77;
+    --routine: #d3d2dc;
+    --tick: #83eab9;
+    --brand: #c3c7ff;
+    --brand-strong: #dcdeff;
+    --brand-ink: #dcdeff;
+    --brand-soft: #2c3178;
+    --brand-line: #8f96f5;
+    --brand-solid: #5560ee;
+    --brand-solid-hover: #424cd8;
+    --press: #17171c;
+    --press-hover: #2c3178;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
-    --good: #53be8e;
-    --good-ink: #70dba8;
-    --good-soft: #20352a;
-    --good-line: #284e3b;
-    --warn: #ffb782;
-    --warn-ink: #ffdcc5;
-    --warn-soft: #422b1a;
-    --warn-line: #633e22;
+    --good: #5fd39f;
+    --good-ink: #83eab9;
+    --good-soft: #143826;
+    --good-line: #3f9a70;
+    --warn: #ffd60a;
+    --warn-ink: #ffe97a;
+    --warn-soft: #3b3200;
+    --warn-line: #a88a00;
     --bad: #ffb4ab;
     --bad-ink: #ffdad6;
-    --bad-soft: #442926;
-    --bad-line: #673b36;
+    --bad-soft: #4a1a17;
+    --bad-line: #c4685f;
     --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #303036;
+    --chart-grid: #3d3d47;
     --rail-mark: #bec2ff;
     --rail-muted: #c7c5d0;
     --rail-ink: #e4e1e9;
     --band-good: #70dba8;
-    --band-muted: #c7c5d0;
+    --band-muted: #dcdbe4;
+    --need-edge: #ffd60a;
+    --on-warn: #111116;
+    --on-good: #111116;
+    --press-line: #a5a4b1;
+    --in-ink: #52d8f2;
+    --loom: #17171c;
+    --place-reports: #3d3d49;
+    --place-none: #202026;
   }
 }
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #131318;
-    --surface: #1b1b21;
-    --surface-subtle: #1f1f25;
-    --surface-sunken: #34343a;
-    --ink: #e4e1e9;
-    --muted: #c7c5d0;
-    --muted-strong: #e3e1ec;
-    --border: #46464f;
-    --border-strong: #91909a;
-    --thread-1: #2ba5e2;
-    --thread-2: #5759fd;
-    --thread-3: #e666b6;
-    --thread-4: #d54f08;
-    --thread-5: #ae2dc7;
-    --thread-6: #c29721;
-    --warp: rgb(190 194 255 / 0.17);
-    --tag: #e4e1e9;
-    --on-tag: #303036;
-    --tag-muted: #46464f;
-    --tag-line: #acaab4;
+    --canvas: #0b0b0f;
+    --surface: #17171c;
+    --surface-subtle: #202026;
+    --surface-sunken: #33333b;
+    --ink: #fafaff;
+    --muted: #d3d2dc;
+    --muted-strong: #ecebf4;
+    --border: #6c6b76;
+    --border-strong: #a5a4b1;
+    --thread-1: #52d8f2;
+    --thread-2: #597aff;
+    --thread-3: #ef499d;
+    --thread-4: #ee7721;
+    --thread-5: #cd8bfe;
+    --thread-6: #ededf6;
+    --warp: rgb(255 255 255 / 0.13);
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #ba1a1a;
-    --caution: #934b00;
-    --band: #2a292f;
-    --band-line: #47464c;
-    --routine: #c7c5d0;
-    --tick: #70dba8;
-    --brand: #bec2ff;
-    --brand-strong: #e0e0ff;
-    --brand-ink: #e0e0ff;
-    --brand-soft: #3d4278;
-    --brand-line: #555a92;
-    --brand-solid: #424cd8;
-    --brand-solid-hover: #262fc0;
-    --press: rgb(190 194 255 / 0.16);
-    --press-hover: rgb(190 194 255 / 0.26);
+    --attention: #d3302f;
+    --band: #202026;
+    --band-line: #6b6a77;
+    --routine: #d3d2dc;
+    --tick: #83eab9;
+    --brand: #c3c7ff;
+    --brand-strong: #dcdeff;
+    --brand-ink: #dcdeff;
+    --brand-soft: #2c3178;
+    --brand-line: #8f96f5;
+    --brand-solid: #5560ee;
+    --brand-solid-hover: #424cd8;
+    --press: #17171c;
+    --press-hover: #2c3178;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
-    --good: #53be8e;
-    --good-ink: #70dba8;
-    --good-soft: #20352a;
-    --good-line: #284e3b;
-    --warn: #ffb782;
-    --warn-ink: #ffdcc5;
-    --warn-soft: #422b1a;
-    --warn-line: #633e22;
+    --good: #5fd39f;
+    --good-ink: #83eab9;
+    --good-soft: #143826;
+    --good-line: #3f9a70;
+    --warn: #ffd60a;
+    --warn-ink: #ffe97a;
+    --warn-soft: #3b3200;
+    --warn-line: #a88a00;
     --bad: #ffb4ab;
     --bad-ink: #ffdad6;
-    --bad-soft: #442926;
-    --bad-line: #673b36;
+    --bad-soft: #4a1a17;
+    --bad-line: #c4685f;
     --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #303036;
+    --chart-grid: #3d3d47;
     --rail-mark: #bec2ff;
     --rail-muted: #c7c5d0;
     --rail-ink: #e4e1e9;
     --band-good: #70dba8;
-    --band-muted: #c7c5d0;
+    --band-muted: #dcdbe4;
+    --need-edge: #ffd60a;
+    --on-warn: #111116;
+    --on-good: #111116;
+    --press-line: #a5a4b1;
+    --in-ink: #52d8f2;
+    --loom: #17171c;
+    --place-reports: #3d3d49;
+    --place-none: #202026;
   }
 }
 
@@ -286,6 +310,78 @@
   }
 }
 
+/*
+ * The place a page is in dyes its top bar and band. components/app-shell.tsx sets data-place; everything written on the dye is
+ * inside `.dyed`, where the same tokens mean what they must on a dark, coloured ground, so a button needs no second version.
+ */
+[data-place] {
+  --place: var(--place-none);
+}
+[data-place="today"] {
+  --place: var(--place-today);
+}
+[data-place="documents"] {
+  --place: var(--place-documents);
+}
+[data-place="books"] {
+  --place: var(--place-books);
+}
+[data-place="outlook"] {
+  --place: var(--place-outlook);
+}
+[data-place="reports"] {
+  --place: var(--place-reports);
+}
+/* Screens only: a browser leaves backgrounds off paper, so there the words must keep the page's own dark ink. */
+@media screen and (forced-colors: none) {
+  .dyed {
+    --canvas: var(--place);
+    --surface: var(--place);
+    --surface-subtle: rgb(255 255 255 / 0.16);
+    --surface-sunken: rgb(255 255 255 / 0.16);
+    --ink: #ffffff;
+    --muted: #ffffff;
+    --muted-strong: #ffffff;
+    --border: #cfced8;
+    --border-strong: #ffffff;
+    --brand: #ffffff;
+    --brand-ink: var(--place);
+    --brand-soft: #ffffff;
+    --brand-line: #ffffff;
+    --brand-solid: #ffffff;
+    --brand-solid-hover: #e4e4ea;
+    --on-brand: var(--place);
+    --press: transparent;
+    --press-hover: rgb(255 255 255 / 0.16);
+    --press-line: #ffffff;
+    --bad-ink: #ffffff;
+    --warn-soft: var(--need);
+    --warn-ink: var(--on-need);
+    --warn-line: var(--need);
+    --need-edge: var(--on-need);
+  }
+  /* The sign over Fin's head stands on the band itself: the yellow of what needs a person, and white for the rest. */
+  .dyed .fin-on-band {
+    --fin-alert: var(--need);
+    --fin-sign: #ffffff;
+  }
+  /* The cloth on its loom: its threads, months, names and outlines. Not the note that opens over it, which is a card. */
+  .on-loom {
+    --thread-1: var(--loom-1);
+    --thread-2: var(--loom-2);
+    --thread-3: var(--loom-3);
+    --thread-4: var(--loom-4);
+    --thread-5: var(--loom-5);
+    --thread-6: var(--loom-6);
+    --warp: var(--loom-warp);
+    --canvas: var(--loom);
+    --ink: #ffffff;
+    --muted: #e6e5ee;
+    --muted-strong: #e6e5ee;
+    --brand: #ffffff;
+  }
+}
+
 @theme inline {
   --color-background: var(--canvas);
   --color-foreground: var(--ink);
@@ -319,6 +415,11 @@ body {
   font-family: var(--font-geologica), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+}
+
+/* Words written straight on the dye. In this layer, so a button on it can still choose its own ink. */
+.dyed {
+  color: var(--ink);
 }
 
 h1,
@@ -389,19 +490,59 @@ input[aria-invalid="true"] {
   contain-intrinsic-size: auto none auto 5.125rem; /* content height: the row adds its padding and border */
 }
 
-/* The place you are in: one woven stitch, drawn flat, under its name in the top bar. */
-.woven-under::after {
+/* The team's work on its loom (components/workspace/team-work.tsx): a line for each month, and a period woven across the
+   months it covers. The weave is even all along, so it says which months and nothing about amounts. */
+.warp {
+  background: repeating-linear-gradient(90deg, var(--warp) 0 1px, transparent 1px calc(100% / var(--months, 12)));
+}
+.weft {
+  background: repeating-linear-gradient(0deg, var(--weft) 0 3px, color-mix(in srgb, var(--weft) 55%, var(--loom)) 3px 4px);
+}
+
+/* A ground as wide as its column, behind content that keeps the page's margins. The column clips it (components/app-shell.tsx).
+   The ground itself is the element's own colour; the two wings beside it are drawn here. */
+.wide-ground {
+  position: relative;
+  isolation: isolate;
+  background: var(--ground);
+}
+.wide-ground::before {
   content: "";
   position: absolute;
-  inset: auto 0.75rem 0.2rem;
-  height: 5px;
-  background: repeating-linear-gradient(0deg, var(--brand) 0 1.3px, transparent 1.3px 2.6px);
-  clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+  z-index: -1;
+  inset: 0 -100vmax;
+  background: inherit;
 }
+/* The end of a band is a selvedge, the finished edge of a cloth: two more rows of the dye that thin out. */
+/* It lies over whatever comes next, which on Today is the loom. */
+.selvedge {
+  z-index: 1;
+}
+.selvedge::after {
+  content: "";
+  position: absolute;
+  inset: 100% -100vmax auto;
+  height: 16px;
+  pointer-events: none;
+  background: linear-gradient(var(--ground), var(--ground)) 0 4px / 100% 6px no-repeat, linear-gradient(var(--ground), var(--ground)) 0 13px / 100% 3px no-repeat;
+}
+/* A page with no band of its own (Ask, a page that is not there) starts a little below the top one. */
+[data-band] + :not(.selvedge):not(:has(.selvedge)) {
+  margin-top: 1.25rem;
+}
+/* The place or page one is in is a filled pill; where the browser drops fills, it is underlined. */
 @media (forced-colors: active) {
-  .woven-under {
+  .here {
     text-decoration: underline;
   }
+}
+
+/* A solid green or amber mark carries its own ink: white in light, dark in dark, where both colours are bright. */
+[class~="bg-[var(--good)]"] {
+  color: var(--on-good);
+}
+[class~="bg-[var(--warn)]"] {
+  color: var(--on-warn);
 }
 
 .thin-scrollbar {
@@ -569,13 +710,14 @@ details[open] > summary .disclosure-chevron {
   animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* The new page starts to show while the old one is still there: with a gap between them, the dyed band would flash white. */
   ::view-transition-old(.nav-forward) {
     --slide-offset: -60px;
     animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
   }
   ::view-transition-new(.nav-forward) {
     --slide-offset: 60px;
-    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+    animation: 210ms ease-out 30ms both vt-fade, 400ms ease-in-out both vt-slide;
   }
   ::view-transition-old(.nav-back) {
     --slide-offset: 60px;
@@ -583,8 +725,21 @@ details[open] > summary .disclosure-chevron {
   }
   ::view-transition-new(.nav-back) {
     --slide-offset: -60px;
-    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+    animation: 210ms ease-out 30ms both vt-fade, 400ms ease-in-out both vt-slide;
   }
+}
+/* A piece of the team's work moves to its new place when the layout or the order changes. Its old and new pictures differ in
+   shape, so each keeps its own proportions and one fades into the other. */
+::view-transition-group(.team-work) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(.team-work),
+::view-transition-new(.team-work) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  overflow: clip;
 }
 @keyframes vt-slide {
   from { translate: var(--slide-offset); }
@@ -655,6 +810,13 @@ details[open] > summary .disclosure-chevron {
 @media print {
   .panel-shadow {
     box-shadow: none;
+  }
+  /* A browser leaves backgrounds off paper, so the bands, the selvedge and the loom go too, and the words are dark there. */
+  .wide-ground {
+    background: none;
+  }
+  .selvedge::after {
+    display: none;
   }
   /* Fin stays off paper even while open: its `open:flex` is more specific than `print:hidden`. */
   dialog[data-fin] {

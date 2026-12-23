@@ -14,7 +14,7 @@ The finance staff of the Sarawak Artificial Intelligence Centre (SAIC), in three
 
 ## What it gives them
 
-One bank statement and one cash ledger go in. Out come the cash position, a reconciliation in which every difference has a stated reason, what still needs a person, a cash plan, and a report ready to print.
+Bank statements and cash ledgers go in, as one file each or one for every month. Out come the cash position, a reconciliation in which every difference has a stated reason, what still needs a person, a cash plan, and a report ready to print.
 
 ## The promise
 

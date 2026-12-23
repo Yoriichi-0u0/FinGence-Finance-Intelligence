@@ -26,14 +26,14 @@ function Change({ current, prior }: { current: bigint; prior: bigint | null }) {
     return <span className={`whitespace-nowrap font-semibold tabular-nums ${v.favourable ? 'text-[var(--good-ink)]' : 'text-[var(--bad-ink)]'}`}>{v.percent > 0 ? '+' : ''}{v.percent.toFixed(1)}%</span>;
 }
 
-function Bars({ title, rows, currency, total, priorLabel }: { title: string; rows: { category: string; current: bigint; prior: bigint | null }[]; currency: string; total: bigint; priorLabel: string | null }) {
+function Bars({ title, flow, rows, currency, total, priorLabel }: { title: string; flow: 'in' | 'out'; rows: { category: string; current: bigint; prior: bigint | null }[]; currency: string; total: bigint; priorLabel: string | null }) {
     const max = rows.reduce((m, r) => abs(r.current) > m ? abs(r.current) : m, 1n);
     return <Panel title={title} eyebrow={`Share of ${money(currency, fromCents(abs(total)))}`}>
         <ul className="space-y-3.5 p-4 sm:p-5">{rows.map(r => {
             const share = total === 0n ? 0 : Number((abs(r.current) * 1000n) / abs(total)) / 10;
             return <li key={r.category}>
                 <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-medium">{r.category}</span><span className="shrink-0 tabular-nums"><span className="font-semibold">{money(currency, fromCents(abs(r.current)))}</span><span className="ml-2 text-xs text-[var(--muted)]">{share.toFixed(1)}%</span></span></div>
-                <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><div className="h-full rounded-full bg-[var(--chart-in)]" style={{ width: `${Number((abs(r.current) * 1000n) / max) / 10}%` }} /></div>
+                <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><div className={`h-full rounded-full ${flow === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`} style={{ width: `${Number((abs(r.current) * 1000n) / max) / 10}%` }} /></div>
                 {priorLabel && r.prior !== null ? <p className="mt-1 text-xs text-[var(--muted)]">{priorLabel}: {money(currency, fromCents(abs(r.prior)))} · <Change current={r.current} prior={r.prior} /></p> : null}
             </li>;
         })}</ul>
@@ -86,10 +86,10 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="What drove your cash, sorted by the categories your own books use." />
         <SourceStrip context={c} />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat tone="brand" label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
-            <Stat tone="plain" label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
-            <Stat tone="plain" label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
-            <Stat tone="good" label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
+            <Stat label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
+            <Stat label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
+            <Stat label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
+            <Stat label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
         </div>
 
         <div className="mt-5"><Panel title="Statement of cash flows" eyebrow={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`}>
@@ -98,9 +98,9 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
         </Panel></div>
 
         <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-2">
-            <Bars title="Where cash went" rows={payments} currency={currency} total={BigInt(act.OPERATING.outCents)} priorLabel={priorName} />
+            <Bars title="Where cash went" flow="out" rows={payments} currency={currency} total={BigInt(act.OPERATING.outCents)} priorLabel={priorName} />
             <div className="min-w-0 space-y-5">
-                <Bars title="Where cash came from" rows={receipts} currency={currency} total={BigInt(act.OPERATING.inCents)} priorLabel={priorName} />
+                <Bars title="Where cash came from" flow="in" rows={receipts} currency={currency} total={BigInt(act.OPERATING.inCents)} priorLabel={priorName} />
                 {customers.top || customers.unnamedShare !== null ? <Panel title="Customer concentration" eyebrow={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'}>
                     <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
                         <div><p className="text-[12px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>

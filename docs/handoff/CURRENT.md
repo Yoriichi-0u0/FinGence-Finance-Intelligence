@@ -101,6 +101,18 @@ On the Documents page, each processed document can be shown side by side with wh
 - The lines the AI model was shown are marked, and so are the cells where the OCR passes disagreed.
 - Built from `ProcessedDocument.reading` and `ExtractedSource.geometry`. Processing results and IDs are unchanged.
 
+### Joining monthly files
+
+Separate monthly bank statements and ledgers, chosen together or already in History, become one longer period with the figures of the full-year file. The contract is [docs/architecture/joining-monthly-files-v1.md](../architecture/joining-monthly-files-v1.md).
+
+- **Code:** `lib/document-ingestion/join.ts`. Each file is read and checked on its own first; only rows are joined, so every record keeps its file and line.
+- **Refused by default:** another account, business or currency, a file or days twice, a missing month, a balance that does not carry over, or a file that could not be read. `outputs.notJoined` holds the reason a person reads, `outputs.joined` what was checked.
+- **Files that AI reads join too** (PDFs, scans, photos, other layouts). `lib/interpretation/account-facts.ts` keeps the account number, the ledger's account name and the balances each file prints; `lib/interpretation/reuse.ts` tries a layout AI already read on the next file, so a year from one bank needs one call for each side. Not yet tried with a live AI call on monthly files; the tests use a stand-in for the model.
+- **Months already in History:** `POST /api/processing/join` takes run IDs only. `lib/server/history/join-saved.ts` rebuilds each run from its stored documents, then sends all the files through the same pipeline and saves a normal run. It never calls AI or OCR, and the GPT matching suggestions do not run. The single runs stay.
+  - **Screens:** `components/workspace/join-months.tsx` holds the offer (History, Documents) and the note beside prepared entries (Reconciliation, verified report), so nothing is booked twice. `lib/history/join.ts` decides what to offer, `lib/history/earlier.ts` brings the team's notes along.
+  - **Keep:** a place that lists prepared entries shows `BookedTwice`. `tests/history/booked-twice.test.ts` holds both pages to it.
+- **One file a side is untouched:** same result, same processing ID.
+
 ### Several months and any currency
 
 `/data` now processes several months and any one stated currency through every stage (checkpoint 9, #78). The contract is [docs/architecture/multi-period-processing-v1.md](../architecture/multi-period-processing-v1.md).
@@ -173,6 +185,15 @@ The menu is five places in a bar at the top (along the bottom on a phone), and F
 - **Counts:** Documents, Books and Outlook add up `attentionCounts`, so they show the same records as before, each once.
 - **Company and period** in the bar lead to History when someone is signed in.
 - **Fin:** from 1280 px wide it is a column and the page makes room; from 1024 px it lies over the page; below that it covers the screen and the page behind cannot be reached. `useFinOpen` in `components/fin/fin.tsx` says which.
+
+### Color and contrast
+
+All colors are tokens in `app/globals.css`: light, then two equal dark copies (the device's setting and the switch). `tests/design/look.test.ts` measures them, so run it after any color change.
+
+- **What a color means.** A place: `--place-*`, chosen by `data-place` on the shell. Yellow, `--need` with `--on-need`: something needs a person. Red, `--attention`: the most serious. Blue `--chart-in` with an arrow down is money in, orange `--chart-out` with an arrow up is money out (`Flow` in `components/demo/shared.tsx`). A word, count or icon always says the same thing.
+- **The band.** The top bar, the tabs and the page's header share the color of the place. `PageHeader` draws it for you. A new page in a place also exports `viewport = placeViewport('<place>')` (`lib/places/viewport.ts`), so a phone's status bar matches. Fin is blue, so on the band draw it with `<AssistantFace onBand />`: that adds a white outline.
+- **Two scopes.** Inside `.dyed` (on the band) and `.on-loom` (on Today's dark loom) the same tokens turn pale, so shared buttons and links work there. Put a scope on the piece itself, never around a menu or popover, which would inherit it. Paper and forced colors have no grounds, so both scopes are off there.
+- **Limits the test holds.** Body text 7:1, all other text 4.5:1, controls, chart marks and threads 3:1, card edges 2:1. The shared parts hold no color of their own, only tokens.
 
 ### Today, the first page
 
@@ -301,7 +322,7 @@ FinGence's own summary is always there too.
 - **The door.** Every AI model call goes through `withAiCall` in `lib/ai-calls/`. It records metadata only: feature, model, key name, tokens, cost, time, outcome and who. The strict contract (`lib/ai-calls/contract.ts`) rejects anything else.
   - Wired in: `structuredCompletion` (layout reading, Finance Q&A, report commentary) and both ingestion experiments.
   - `tests/ai-calls/guard.test.ts` fails the build for a direct provider call.
-  - The teammate guide is `docs/ai-integration/ai-calls.md`, with a paste-in prompt for their AI assistants. `AGENTS.md` points to it.
+  - The teammate guide is `docs/ai-integration/ai-calls.md`, with a paste-in prompt for their AI assistants. `CLAUDE.md` points to it.
 - **Who.** Routes set the caller with `runAsCaller(aiCaller(principal), …)`; server jobs record their member.
 - **Data:** `supabase/sql/workspace-v3-log.sql`.
   - `jobs.member_id`.
@@ -321,7 +342,7 @@ The owner's decision: the finance team works together, so everyone sees what was
 - **`workspace-v13-team.sql`** (functions only): every active member lists (`scope` `all`) and opens any run of their own organization, and each listed document carries its fingerprint. Deleting is unchanged: a run's owner, or an Admin. Apply it before the code.
 - **What opens with it:** a teammate's documents (`savedDocument`), and Claude's work over a teammate's run (`savedPeriod`). Fin's `saved_runs` tool lists the team's periods, each set of documents once (`teamSavedRuns`). Matching suggestions are still only for the person whose run made them.
 - **The work, not the runs:** `lib/history/team.ts` groups runs by business and currency, joins repeated runs of the same documents (`processingId`), and names the months missing between two that were processed. A run that was set aside never counts as done.
-- **Screens:** History is the team's work. `TeamLatest` is Today before a run is open. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
+- **Screens:** History is the team's work, and offers to join periods that follow each other. `TeamLatest` is Today before a run is open: the same work as tiles, a list or a calendar (`components/workspace/team-work.tsx`), sorted and grouped by `lib/history/arrange.ts`. The layouts say the same about a run and add no figure: a tile's picture and a calendar strip show only which months a period covers. A run without a confidence figure sorts last either way. The choice stays in the browser (`fingence-team-view`), and Today shows twelve until asked for all. `AlreadyDone` on Documents says when someone already processed exactly these files; it never stops anyone.
 
 ### What a saved run holds
 
@@ -346,13 +367,14 @@ The owner's decision: the finance team works together, so everyone sees what was
 
 ### How many files one run takes
 
-30 documents: room for twelve monthly statements, twelve ledgers and a history. This is step 1 of joining monthly files. A run still compares one bank statement with one ledger; a second one is set aside as before.
+30 documents: room for twelve monthly statements, twelve ledgers and a history.
 
 - **One number:** `MAX_RUN_DOCUMENTS` in `lib/document-ingestion/limits.ts`, for the page, a job, a stored run and a saved run. **`workspace-v16-monthly-files.sql`** holds the same number in the database. Apply it before the code: with the old limit, a job of more than 20 documents is refused. **Applied to FinGence-Production on 22 December 2026,** after a backup that was restored and checked.
 - **Refused, never cut.** The page kept the first 6 files and dropped the rest, and a stored run kept the first 20 documents, both without a word. `tests/document-ingestion/limits.test.ts` keeps that from coming back.
 - **An Excel file opens into one document for each sheet,** so 30 files can still be more than 30 documents. `ingestDocuments` counts them first and refuses with `TOO_MANY_DOCUMENTS`.
-- **At most 8 documents read one by one** (`MAX_READ_DOCUMENTS`): PDFs, scans and photos, with AI on or off, and layouts FinGence does not know where AI is on. More are refused with `TOO_MANY_TO_READ`, because they are read one after another and a hosted job ends after 300 seconds. Files in the standard layout do not count.
-- **Both refusals come before any model call or scan reading,** in a server job and in the browser (`RunRefused`, `refusalText`). Nothing is stored.
+- **At most 8 scans or photos, with 20 scanned pages in all** (`MAX_SCANS`, `MAX_SCANNED_PAGES`, `TOO_MANY_SCANS`): a page takes about ten seconds to read on an M4 Pro Mac, and a hosted job ends after 300 seconds. How long a page takes on the live site was not measured. A PDF that holds its text is read in 4 to 12 milliseconds and does not count.
+- **At most 8 layouts that are new to FinGence** (`MAX_NEW_LAYOUTS`, `TOO_MANY_LAYOUTS`), because the AI service takes only a few calls a minute. Files with the same column headings share one layout. When a layout keeps failing its checks, a run still asks about at most 8 files, once each and once more after a failed check; the rest are set aside with the reason.
+- **Each refusal comes before what it protects:** too many files or scans before any scan is read, too many layouts before any model call, in a server job and in the browser (`RunRefused`, `refusalText`). Nothing is stored.
 - **Not changed:** about 4.3 MB of files in one upload on the live site, and 4 MB for each file.
 
 ### Who is handling what
@@ -462,7 +484,7 @@ The product is **FinGence** (Finance + Intelligence). The academic title is **Fi
 
 ## Paste into a coding assistant
 
-> Read AGENTS.md and docs/handoff/CURRENT.md before editing, then the code and tests they name.
+> Read CLAUDE.md and docs/handoff/CURRENT.md before editing, then the code and tests they name.
 > AI proposes and code verifies: a figure on screen comes only from checked records, never from model text.
 > Every model call goes through `withAiCall`. Keep money as exact cents. Never change the bytes of a pinned fixture.
 > Write the failing test first. Never log or commit prompts, answers, document contents, amounts or keys.

@@ -37,7 +37,7 @@ export function PageThread({ children, className = '' }: { children: ReactNode; 
     return <div ref={root} className={`relative ${className}`}>
         <svg aria-hidden="true" fill="none" stroke="var(--brand)" strokeWidth={2.5} strokeLinecap="round" className="pointer-events-none absolute inset-0 size-full overflow-visible print:hidden">
             {pieces.map((d, i) => d ? <g key={i}>
-                <path d={d} opacity={0.28} />
+                <path d={d} opacity={0.55} />
                 <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={i < read ? 0 : 1} opacity={i < read ? 1 : 0} className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none" />
             </g> : null)}
         </svg>

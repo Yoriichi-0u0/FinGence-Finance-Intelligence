@@ -39,11 +39,13 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     if (d.decision === 'AUTO_ACCEPTED') return null;
     const i = d.interpretation;
     if (i?.needs === 'CURRENCY') return CURRENCY;
+    if (i?.error === 'READ_LIMIT') return says('Its layout is new to FinGence, and this run already asked AI about as many files as it can.', 'Process fewer files at once.');
     if (i?.error) return says('Its layout is new to FinGence, and the AI that reads new layouts could not be reached.', BUSY.has(i.error) ? 'Wait a minute, then process it again.' : 'Process it again later, or use a layout FinGence already knows.');
     const check = i?.checks.find(k => !k.passed);
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
     if (/^(?:Not read|Workbook not read)/.test(d.reason)) return says('FinGence could not read any text or table in this file.', 'Check that it opens and is not locked with a password. If it is a scan, try a clearer one.');
     if (/evaluation or ground-truth/.test(d.reason)) return says('It holds columns with the answers of a test set, which are never used as a source.', 'Upload the original document instead.');
+    if (/^More than one bank history/.test(d.reason)) return says('There is more than one bank history, and FinGence does not choose between them.', 'Keep the one that covers the most months, and process again.');
     if (/^Larger than/.test(d.reason)) return says('It is too large for FinGence to read.', 'Split it into shorter periods.');
     return says('Its columns are not in a layout FinGence knows, and the AI that reads new layouts is not on here.', 'Use one of the sample layouts, or ask an Admin to turn the AI on.');
 }

@@ -4,7 +4,7 @@
 
 # FinGence
 
-**Finance + Intelligence.** A bank statement and a cash ledger go in. Out come the differences with their reasons, what still needs a person, a cash plan, and a report ready to print.
+**Finance + Intelligence.** Bank statements and cash ledgers go in, monthly files included. Out come the differences with their reasons, what still needs a person, a cash plan, and a report ready to print.
 
 [See it without an account](https://fingence-financeintelligence.vercel.app/welcome) · [Sign in](https://fingence-financeintelligence.vercel.app/) · [What changed](CHANGELOG.md) · [All documents](docs/README.md)
 
@@ -28,7 +28,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and goes through every open item at month end |
 | **Plans ahead** | A six-month cash plan with its tested range, when there is enough history |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
-| **Remembers for the team** | History shows which months are done, who did them, and which are missing |
+| **Remembers for the team** | History shows which months are done, who did them, and which are missing. Saved months can be joined into one period |
 
 There are three roles: Finance user, Admin and Superadmin. Use fictional or anonymised documents only. The known gaps are in the [requirements](docs/product/PRD.md#known-gaps).
 

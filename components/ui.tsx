@@ -1,6 +1,4 @@
-import {
-  CircleEllipsis,
-  } from "lucide-react";
+import { CircleEllipsis } from "lucide-react";
 
 export function PageHeader({
   title,
@@ -14,7 +12,8 @@ export function PageHeader({
   eyebrow?: React.ReactNode;
 }) {
   return (
-    <header className="rise-in mb-6 flex flex-col gap-4 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
+    // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
+    <header className="wide-ground selvedge dyed mb-11 flex flex-col gap-4 pb-7 [--ground:var(--place)] sm:flex-row sm:items-end sm:justify-between sm:pb-8 print:mb-6 print:pb-0">
       <div className="min-w-0">
         <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)]">{eyebrow ?? "FinGence"}</p>
         <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[40px]">
@@ -62,43 +61,26 @@ export function Panel({
   );
 }
 
-const statusStyles: Record<string, string> = {
-  Matched: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Suggested: "bg-blue-50 text-blue-700 ring-blue-200",
-  Unmatched: "bg-slate-100 text-slate-700 ring-slate-200",
-  Anomaly: "bg-[var(--red-soft)] text-[var(--red)] ring-red-200",
-  Review: "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200",
-  Open: "bg-[var(--red-soft)] text-[var(--red)] ring-red-200",
-  Reviewed: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Explained: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Escalated: "bg-[var(--red-soft)] text-[var(--red)] ring-red-200",
-  Investigating: "bg-blue-50 text-blue-700 ring-blue-200",
-  Dismissed: "bg-slate-100 text-slate-600 ring-slate-200",
-  Processed: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Complete: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Active: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Enabled: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  "Pending activation": "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200",
-  Inactive: "bg-slate-100 text-slate-600 ring-slate-200",
-  Suspended: "bg-[var(--red-soft)] text-[var(--red)] ring-red-200",
-  Pending: "bg-blue-50 text-blue-700 ring-blue-200",
-  Accepted: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Revoked: "bg-slate-100 text-slate-600 ring-slate-200",
-  Expired: "bg-slate-100 text-slate-600 ring-slate-200",
-  Success: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
-  Denied: "bg-[var(--red-soft)] text-[var(--red)] ring-red-200",
-  Refused: "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200",
-  Admin: "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-[var(--brand-line)]",
-  Finance: "bg-[var(--teal-soft)] text-[var(--teal-dark)] ring-teal-200",
-  "Technical (Management)": "bg-blue-50 text-blue-700 ring-blue-200",
+/** A badge's colour by what the word means. The word is always there; the colour only helps to find it. */
+const TONE = {
+  good: "bg-[var(--good-soft)] text-[var(--good-ink)] ring-[var(--good-line)]",
+  bad: "bg-[var(--bad-soft)] text-[var(--bad-ink)] ring-[var(--bad-line)]",
+  warn: "bg-[var(--warn-soft)] text-[var(--warn-ink)] ring-[var(--warn-line)]",
+  brand: "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-[var(--brand-line)]",
+  plain: "bg-[var(--surface-sunken)] text-[var(--muted-strong)] ring-[var(--border-strong)]",
+};
+const statusTone: Record<string, keyof typeof TONE> = {
+  Matched: "good", Reviewed: "good", Explained: "good", Processed: "good", Complete: "good", Active: "good", Enabled: "good", Accepted: "good", Success: "good",
+  Anomaly: "bad", Open: "bad", Escalated: "bad", Suspended: "bad", Denied: "bad",
+  Review: "warn", "Pending activation": "warn", Refused: "warn",
+  Suggested: "brand", Investigating: "brand", Pending: "brand", Admin: "brand", Finance: "brand", "Technical (Management)": "brand",
+  Unmatched: "plain", Dismissed: "plain", Inactive: "plain", Revoked: "plain", Expired: "plain",
 };
 
 export function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
-        statusStyles[status] ?? "bg-slate-100 text-slate-700 ring-slate-200"
-      }`}
+      className={`inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${TONE[statusTone[status] ?? "plain"]}`}
     >
       {status}
     </span>
@@ -109,7 +91,7 @@ export function EmptyState({ title, description }: { title: string; description:
   return (
     <div className="grid min-h-52 place-items-center px-6 py-12 text-center">
       <div>
-        <CircleEllipsis aria-hidden="true" className="mx-auto text-slate-300" size={34} />
+        <CircleEllipsis aria-hidden="true" className="mx-auto text-[var(--border-strong)]" size={34} />
         <h3 className="mt-3 text-sm font-semibold">{title}</h3>
         <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--muted)]">{description}</p>
       </div>

@@ -21,7 +21,7 @@ There are three shelves. Start with the first.
 
 | Part | Document |
 | --- | --- |
-| Reading documents | [Ingestion layer](architecture/ingestion-layer-v1.md), [unfamiliar layouts](integration/fingence2-ai-m1-layout-interpretation.md), [several months and currencies](architecture/multi-period-processing-v1.md), [the document beside what was read](architecture/document-evidence-view-v1.md) |
+| Reading documents | [Ingestion layer](architecture/ingestion-layer-v1.md), [unfamiliar layouts](integration/fingence2-ai-m1-layout-interpretation.md), [several months and currencies](architecture/multi-period-processing-v1.md), [joining monthly files](architecture/joining-monthly-files-v1.md), [the document beside what was read](architecture/document-evidence-view-v1.md) |
 | Bank against books | [Reconciliation layer](architecture/reconciliation-layer-v1.md) |
 | AI matching suggestions | [Storage and activation](integration/ai06-hosted-storage.md), [who sees what](integration/ai06-rbac-role-views.md), [proposals only](integration/ai06-review-only-policy.md) |
 | Cash | [Categories](architecture/cash-classification-v1.md), [the six-month plan](architecture/cash-forecast-v2.md), [the experimental forecast](architecture/ml-forecast-v1.md) |

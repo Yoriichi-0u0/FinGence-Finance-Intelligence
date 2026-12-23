@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useDemoProcessing } from './context';
 import { DemoModule, isReady, type DemoView } from './modules';
 import { primaryButton, Unavailable } from './shared';
+import { PageHeader } from '@/components/ui';
 import { Waiting } from '@/components/waiting';
 import { GettingStarted, useGettingStarted } from '@/components/help/getting-started';
 import { TeamLatest } from '@/components/workspace/team-latest';
@@ -22,7 +23,7 @@ export function DemoGate({ view }: { view: DemoView }) {
     const quarantined = status === 'ready' && context;
     const idle = status !== 'loading' && status !== 'processing';
     const start = <>
-        <header className="mb-6"><p className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-[var(--brand)]">FinGence</p><h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[34px]">{TITLES[view]}</h1></header>
+        <PageHeader title={TITLES[view]} />
         {view === 'today' && idle && !quarantined ? <GettingStarted /> : null}
         <section className="panel-shadow relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-8">
             <div aria-hidden="true" className="ledger-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(120deg,black,transparent_65%)]" />

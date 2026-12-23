@@ -4,6 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { requireRole } from "@/lib/server/workspace/session";
 import { workspaceEnabled } from "@/lib/server/workspace/store";
 import { HistoryPage } from "@/components/workspace/history";
+import { placeViewport } from '@/lib/places/viewport';
+
+export const viewport = placeViewport('reports');
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "History" };

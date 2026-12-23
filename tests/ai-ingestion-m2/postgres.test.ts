@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
 import { Pool } from 'pg';
+import { closePool } from '../support/close-pool';
 import { transactionDatabase, type TransactionDatabase, type QueryResult } from '../../lib/server/db/postgres';
 import { createM2Identity, provisionM2Account, tokenHash } from '../../lib/server/ai-ingestion/m2/identity';
 import { createM2Pipeline, installM2Schema } from '../../lib/server/ai-ingestion/m2/pipeline';
@@ -41,7 +42,7 @@ describe.skipIf(!existsSync(executable('initdb')) || !existsSync(executable('pg_
         id = (await service.reserve(token)).id;
         await service.process(token, id, readFileSync('synthetic/m2/verified-mixed.csv'), 'uploaded.csv');
     }, 60000);
-    afterAll(async () => { await pool?.end(); if (started)
+    afterAll(async () => { await closePool(pool); if (started)
         control('-m', 'fast', '-w', 'stop'); if (folder?.startsWith(join(tmpdir(), 'fingence-m2-native-')))
         rmSync(folder, { recursive: true }); }, 30000);
     it('persists native V2 records, ownership, exact calculation and audit', async () => { expect((await createM2Pipeline(database).get(token, id)).report?.groups[0].total).toBe('105.5'); expect((await pool.query('SELECT attempt_id FROM fingence_m2.batch_owners WHERE attempt_id=$1 AND organization_id=$2', [id, org])).rowCount).toBe(1); });
@@ -96,7 +97,7 @@ describe.skipIf(!existsSync(executable('initdb')) || !existsSync(executable('pg_
     });
     it('retains the account, batch and session revocation across crash recovery', async () => {
         await createM2Identity(database).logout(token);
-        await pool.end();
+        await closePool(pool);
         control('-m', 'immediate', '-w', 'stop');
         started = false;
         control('-l', join(folder, 'log'), '-o', `-h 127.0.0.1 -p ${port}`, '-w', 'start');

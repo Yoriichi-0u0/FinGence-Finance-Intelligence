@@ -1,7 +1,8 @@
 'use client';
+import { sourceWords } from '@/lib/document-ingestion/source-words';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CheckCircle2, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 import type { Decision, ProcessingContext } from '@/lib/demo/pipeline';
 import { useTechnicalDetail } from '@/components/workspace/context';
@@ -16,12 +17,12 @@ export const periodLabel = (period: string) => { const [a, b] = period.split('/'
 export const outflow = (currency: string, value: string) => money(currency, value.replace(/^-/, ''));
 /** True when the current processing includes the visitor's own files rather than only the built-in fictional samples. */
 export const usesOwnDocuments = (context: ProcessingContext) => context.documents.some(d => d.provenance === 'USER_SUPPLIED');
-export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-transparent bg-[var(--press)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
-export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
+export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--press-line)] bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
+export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
 /** A pill-shaped choice (tabs, filters, segmented controls); pass the selected state. */
-export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--canvas)]' : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:text-[var(--ink)]'}`;
+export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--canvas)]' : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
 
 const DECISION: Record<Decision, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     AUTO_ACCEPTED: { label: 'Auto-accepted · verified', className: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--good-ink)]', Icon: CheckCircle2 },
@@ -36,13 +37,13 @@ export function PendingBadge() {
     return <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]"><CircleDashed aria-hidden="true" size={13} />Waiting</span>;
 }
 
-type Tone = 'brand' | 'good' | 'warn' | 'bad' | 'plain';
-const TONE: Record<Tone, string> = { brand: 'bg-[var(--brand)]', good: 'bg-[var(--good)]', warn: 'bg-[var(--warn)]', bad: 'bg-[var(--bad)]', plain: 'bg-[var(--border-strong)]' };
-/** A key figure. The coloured mark on the left says what kind of figure it is, never whether it is good news. */
-export function Stat({ label, value, detail, tone = 'plain', icon }: { label: string; value: string; detail?: string; tone?: Tone; icon?: React.ReactNode }) {
-    return <div className="panel-shadow relative min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-        <span aria-hidden="true" className={`absolute inset-y-4 left-0 w-[3px] rounded-r-full ${TONE[tone]}`} />
-        <p className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)]">{icon}{label}</p>
+/** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
+export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--canvas)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
+/** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
+export function Stat({ label, value, detail, tone, icon, flow }: { label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
+    return <div className="panel-shadow min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+        <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
+            : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>
         <p className="mt-2 break-words text-[22px] font-semibold leading-tight tracking-[-0.03em] tabular-nums sm:text-[26px]">{value}</p>
         {detail ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">{detail}</p> : null}
     </div>;
@@ -57,7 +58,7 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
     return <div className="mb-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs print:hidden">
         <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]"><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></span>
         {s ? <span className="text-[var(--muted-strong)]">{[`${s.businessName} (${s.businessId})`, periodLabel(s.period), s.currency].join(sep)}</span> : null}
-        <span className="flex min-w-0 flex-wrap gap-1.5">{context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </div>;
 }
@@ -101,7 +102,7 @@ export function Table({ columns, rows, caption, stack = true, numeric = [] }: { 
         <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
             <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
                 <caption className="sr-only">{caption}</caption>
-                <thead><tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
+                <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-[12px] text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
                 <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>

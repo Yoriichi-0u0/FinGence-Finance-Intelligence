@@ -7,6 +7,7 @@ import { join, resolve, relative } from "node:path";
 import { createServer } from "node:net";
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
+import { closePool } from "../support/close-pool";
 import { transactionDatabase, type TransactionDatabase, type SqlConnection, type QueryResult } from "../../lib/server/db/postgres";
 import { createGroupedPersistenceService } from "../../lib/server/persistence/grouped";
 import { createPersistenceService } from "../../lib/server/persistence/service";
@@ -65,7 +66,7 @@ suite("native disposable PostgreSQL: C3-B1 concurrency and production adapter", 
     await pool.query("TRUNCATE public.validation_issues, public.financial_records, public.ingestion_batches, public.persistence_attempts;");
   });
   afterAll(async () => {
-    await Promise.all(pools.map(value => value.end()));
+    await Promise.all(pools.map(closePool));
     if (started && existsSync(join(directory, "postmaster.pid"))) execFileSync(executable("pg_ctl"), ["-D", directory, "-m", "fast", "-w", "-t", "20", "stop"], { windowsHide: true, env: pgEnv, timeout: 25000, stdio: "ignore" });
     // Only remove the exact fresh temporary cluster created by this suite.
     if (directory) {

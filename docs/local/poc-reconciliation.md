@@ -41,7 +41,7 @@ Only the exact supplied synthetic input bytes are registered for HTTP ingestion.
 the files if needed, but do not edit their content. Different files are refused, not silently
 treated as supported layouts. A pair is unique by organization and both file hashes.
 
-## Authoritative shared interface (Codex / Claude)
+## Authoritative shared interface
 
 Import types from `lib/poc-reconciliation/contracts.ts`:
 `FinancePoCReconciliationV1`, `ReconciliationStatus`, `CashSourceRow`, `CashEvidence`.
