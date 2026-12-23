@@ -4,7 +4,9 @@ import { Panel } from '@/components/ui';
 import { settledDifferences, unidentifiedItems } from '@/lib/reconciliation/identify';
 import { entriesCsv, RESOLUTION_LABEL, RESOLUTIONS, type ReconciliationOutcome, type ResolvedItem, type Resolution } from '@/lib/reconciliation/reconcile';
 import { Callout, Table, button, money } from './shared';
-import { Handling } from '@/components/workspace/handling';
+import { EarlierCount, EarlierNotes, Handling } from '@/components/workspace/handling';
+import { namesOf } from '@/lib/history/earlier';
+import { BookedTwice } from '@/components/workspace/join-months';
 import { itemOf } from '@/lib/workspace/work';
 
 /** A correction whose account is still "to be identified" is listed apart from the ones that need nobody. */
@@ -24,6 +26,7 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId }: { outco
     const currency = o.scope.currency, items = o.periods.flatMap(p => p.items);
     // A late match is one transaction listed on both sides; show it once.
     const shown = items.filter(i => i.resolution !== 'MATCHED_LATE' || i.bankRecordId);
+    const names = namesOf(shown);
     const unidentified = new Set(unidentifiedItems(o).map(i => i.id)), needing = o.attention.length + unidentified.size;
     const groupOf = (i: ResolvedItem): Group => (unidentified.has(i.id) ? 'UNIDENTIFIED' : i.resolution), needs = (g: Group) => g === 'UNEXPLAINED' || g === 'UNIDENTIFIED';
     const heading = (g: Group) => (g === 'UNIDENTIFIED' ? `Needs you: nothing says what ${unidentified.size === 1 ? 'this was' : 'these were'} for` : HEADING[g]);
@@ -40,14 +43,15 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId }: { outco
                     <li key={label} className="rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 ring-1 ring-inset ring-[var(--border)]"><span className="block text-xs text-[var(--muted)]">{label}</span><span className="text-2xl font-semibold tracking-[-0.02em] tabular-nums">{value}</span></li>)}
             </ul>
             <div className="space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} open={needs(g)} className="group rounded-xl border border-[var(--border)]">
-                <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold ${needs(g) ? 'text-[var(--warn-ink)]' : ''}`}><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${needs(g) ? 'bg-[var(--warn)]' : g === 'ENTRY_PREPARED' || g === 'TIMING_OPEN' ? 'bg-[var(--brand)]' : 'bg-[var(--good)]'}`} />{heading(g)}</h3><span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
+                <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold ${needs(g) ? 'text-[var(--warn-ink)]' : ''}`}><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${needs(g) ? 'bg-[var(--warn)]' : g === 'ENTRY_PREPARED' || g === 'TIMING_OPEN' ? 'bg-[var(--brand)]' : 'bg-[var(--good)]'}`} />{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
                 <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{shown.filter(i => groupOf(i) === g).map(i => <li key={i.id} className="px-3 py-2.5 text-sm leading-relaxed">{i.summary}
-                    {needs(g) && processingId ? <Handling processingId={processingId} item={itemOf(i)} about={i.summary} className="mt-1" /> : null}
+                    {!processingId ? null : needs(g) ? <Handling processingId={processingId} item={itemOf(i)} names={names.get(i.id)} about={i.summary} className="mt-1" /> : <EarlierNotes processingId={processingId} names={names.get(i.id)!} className="mt-1.5" />}
                     <details className="mt-0.5 text-xs text-[var(--muted)]"><summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Details</summary><p>{i.date} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {i.description}</p><p>{RESOLUTION_LABEL[i.resolution]}: {i.rule}{i.note ? ` ${i.note}` : ''}</p></details>
                 </li>)}</ul>
             </details>)}</div>
             {o.entries.length ? <section>
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Correcting entries ({o.entries.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download entries (CSV)</button></div>
+                {processingId ? <BookedTwice processingId={processingId} /> : null}
                 <div className="mt-2 overflow-hidden rounded-xl border border-[var(--border)]"><Table caption="Correcting entries prepared by FinGence" columns={['Entry', 'Date', 'Debit', 'Credit', 'Amount']} rows={o.entries.map(e => [e.description, <span key="d" className="whitespace-nowrap">{e.date}</span>, e.debit.account, e.credit.account, <span key="a" className="whitespace-nowrap font-medium tabular-nums">{money(currency, e.debit.amount)}</span>])} /></div>
                 <p className="mt-1 text-xs text-[var(--muted)]">Prepared for your books. FinGence does not post them to an accounting system.</p>
             </section> : null}

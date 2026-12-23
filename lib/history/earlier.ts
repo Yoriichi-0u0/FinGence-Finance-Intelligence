@@ -1,5 +1,5 @@
 import type { ProcessingContext } from '../demo/pipeline';
-import type { Work } from '../workspace/work';
+import { itemOf, type Work } from '../workspace/work';
 import { filesOfSide } from './join';
 import { monthsOf, type TeamRun } from './team';
 
@@ -10,16 +10,30 @@ import { monthsOf, type TeamRun } from './team';
  */
 export type EarlierWork = { work: Work; run: TeamRun };
 const DAY = /^\d{8}\./;
-export function earlierWork(c: ProcessingContext, item: string, work: Work[], runs: TeamRun[]): EarlierWork[] {
-    const at = item.indexOf(':'), side = item.slice(0, at), id = item.slice(at + 1), months = c.scope?.months.length ?? 0;
+/**
+ * Every name each listed record may have been noted under: its own, and the entries matched with it, unless those have a line
+ * of their own.
+ */
+export function namesOf(items: { id: string; bankRecordId: string | null; ledgerRecordIds: string[] }[]): Map<string, string[]> {
+    const own = new Set(items.map(itemOf));
+    return new Map(items.map(i => [i.id, [...new Set([itemOf(i), ...i.ledgerRecordIds.map(l => `books:${l}`).filter(n => !own.has(n))])]]));
+}
+/** The names these records had in a shorter run, by the file each stands in. */
+function before(c: ProcessingContext, item: string): { sha256: string; names: string[] } | null {
+    const at = item.indexOf(':'), side = item.slice(0, at), id = item.slice(at + 1);
     const file = filesOfSide(c, side === 'bank' ? 'BANK_STATEMENT' : 'GENERAL_LEDGER').find(f => f.doc.reading?.records.some(r => r.id === id));
-    if (!file) return [];
+    if (!file) return null;
     // The day was added by joining only when every record of the file has the same one.
     const day = DAY.exec(id)?.[0], added = !!day && file.doc.reading!.records.every(r => r.id.startsWith(day));
-    const names = new Set([item, ...(added ? [`${side}:${id.slice(day.length)}`] : [])]), found = new Map<string, EarlierWork>();
-    for (const run of runs) {
-        if (run.processingId === c.processingId || !run.period || run.currency !== c.scope?.currency || monthsOf(run.period).length >= months || !run.documents.some(d => d.sha256 === file.sha256)) continue;
-        for (const w of work) if (w.processingId === run.processingId && names.has(w.item) && !found.has(w.processingId)) found.set(w.processingId, { work: w, run });
+    return { sha256: file.sha256, names: [item, ...(added ? [`${side}:${id.slice(day.length)}`] : [])] };
+}
+export function earlierWork(c: ProcessingContext, items: string | string[], work: Work[], runs: TeamRun[]): EarlierWork[] {
+    if (!work.some(w => w.processingId !== c.processingId)) return [];
+    const months = c.scope?.months.length ?? 0, shorter = runs.filter(r => r.processingId !== c.processingId && r.period && r.currency === c.scope?.currency && monthsOf(r.period).length < months), found = new Map<string, EarlierWork>();
+    for (const item of [items].flat()) {
+        const was = shorter.length ? before(c, item) : null;
+        if (was) for (const run of shorter) if (run.documents.some(d => d.sha256 === was.sha256))
+            for (const w of work) { const key = `${w.processingId} ${w.item}`; if (w.processingId === run.processingId && was.names.includes(w.item) && !found.has(key)) found.set(key, { work: w, run }); }
     }
     return [...found.values()].sort((a, b) => b.work.at.localeCompare(a.work.at));
 }

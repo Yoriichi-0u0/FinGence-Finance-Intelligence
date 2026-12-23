@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { alsoIn, bookedElsewhere, defaultStart, joinWith, joinableRanges } from '../../lib/history/join';
-import { earlierWork } from '../../lib/history/earlier';
+import { earlierWork, namesOf } from '../../lib/history/earlier';
 import { sha256Hex } from '../../lib/history/saved-run';
 import { teamWork, type TeamRun } from '../../lib/history/team';
 import type { Work } from '../../lib/workspace/work';
@@ -111,6 +111,18 @@ describe('notes from the months before they were joined', () => {
         expect(earlierWork(c, `bank:${ids[1]}`, list, runs)).toEqual([]);
         const books = c.outputs.ledger!.rows.map(r => r.recordId).filter(id => id.endsWith('.T-3'));
         expect(earlierWork(c, `books:${books[1]}`, list, runs).map(e => e.work.note)).toEqual(['February books']);
+    });
+    it('follow a record that joining settled, once, whichever side it was noted on', async () => {
+        const feb = [month('bank', '2025-02'), month('ledger', '2025-02')], mar = [month('bank', '2025-03'), month('ledger', '2025-03')], alone = await processDocuments(mar);
+        // March alone cannot explain an entry whose payment left the bank in February; together they settle it.
+        const open = alone.outputs.resolution!.attention[0], noted = `books:${open.ledgerRecordIds[0]}`;
+        const c = await processDocuments([...feb, ...mar]), a = await saved(alone, mar), runs = [a, await saved(c, [...feb, ...mar])], list = [work(a.processingId, noted, { note: 'Asked the bank.' })];
+        expect(c.outputs.resolution!.attention).toEqual([]);
+        const shown = c.outputs.resolution!.periods.flatMap(p => p.items), names = namesOf(shown);
+        expect(shown.filter(i => earlierWork(c, names.get(i.id)!, list, runs).length)).toHaveLength(1);
+        // One line stands for both sides of a late match, so a note on either side is found there.
+        expect(namesOf([{ id: 'x', bankRecordId: 'B', ledgerRecordIds: ['L', 'M'] }]).get('x')).toEqual(['bank:B', 'books:L', 'books:M']);
+        expect([...namesOf([{ id: 'x', bankRecordId: 'B', ledgerRecordIds: ['L'] }, { id: 'y', bankRecordId: null, ledgerRecordIds: ['L'] }]).values()]).toEqual([['bank:B'], ['books:L']]);
     });
     it('keep their record when its ID did not change, and never come from the run itself or a longer one', async () => {
         const jan = [month('bank', '2025-01'), month('ledger', '2025-01')], feb = [month('bank', '2025-02'), month('ledger', '2025-02')];
