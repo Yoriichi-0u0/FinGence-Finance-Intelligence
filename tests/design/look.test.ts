@@ -209,6 +209,10 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
         for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(loom, thread), LOOK[look][1], value(loom, '--loom')), value(loom, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
         for (const [vision, least] of [['everyone', 15], ['red-blind people', 8], ['green-blind people', 8]] as const) expect(THREADS.flatMap((a, i) => THREADS.slice(i + 1).filter(b => apart(value(loom, a), value(loom, b), vision) < least).map(b => `${a} and ${b}, ${vision}`))).toEqual([]);
     });
+    it('words read on a strip of the team calendar in every colour, and so does a missing month on the loom', () => {
+        for (const thread of THREADS) expect(contrast(value(loom, '--loom'), value(loom, thread)), thread).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(value(loom, '--need'), value(loom, '--loom'))).toBeGreaterThanOrEqual(7);
+    });
     it('words, the outline of a stitch and the focus ring read on the loom', () => {
         for (const ink of ['--ink', '--muted', '--muted-strong', '--brand']) expect(contrast(value(loom, ink), value(loom, '--loom')), ink).toBeGreaterThanOrEqual(7);
     });
