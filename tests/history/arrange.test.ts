@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arranged, calendar, companyThreads, DEFAULT_VIEW, directionWords, grouped, SORTS, viewOf, type SortBy } from '../../lib/history/arrange';
+import { arranged, calendar, companyThreads, DEFAULT_VIEW, directionWords, grouped, moveName, SORTS, viewOf, type SortBy } from '../../lib/history/arrange';
 import { teamWork, type TeamRun } from '../../lib/history/team';
 
 /** Ways to look at the team's work: the order, the groups, the calendar, and the choice a browser remembers. */
@@ -76,6 +76,10 @@ describe('the calendar', () => {
         const [row] = calendar(teamWork([run({ period: '2025-10' }), run({ period: '2026-02' }), run({ period: '2026-04' })]).businesses).rows;
         expect(row.gaps).toEqual([{ from: 10, to: 12 }, { from: 14, to: 14 }]);
     });
+    it('leaves out a period whose months do not exist, rather than draw it in the wrong place', () => {
+        const [row] = calendar(teamWork([run({ period: '2026-03' }), run({ period: '2026-13' })]).businesses).rows;
+        expect(row.strips.map(s => s.piece.run.period)).toEqual(['2026-03']); expect(row.gaps.flatMap(g => [g.from, g.to]).every(Number.isInteger)).toBe(true);
+    });
     it('is empty without work', () => { expect(calendar([])).toEqual({ months: [], rows: [] }); });
 });
 
@@ -85,6 +89,13 @@ describe('the colour of a company', () => {
         const few = of(2), many = of(7);
         for (const [key, thread] of few) expect(many.get(key)).toBe(thread);
         expect([...many.values()].sort()).toEqual([1, 2, 3, 4, 5, 6, 6]);
+    });
+});
+
+describe('the name a piece moves under', () => {
+    it('is its own for every id, also for two that differ only in their punctuation, and one that CSS accepts', () => {
+        const names = ['a.b', 'a-b', 'a_b', 'a:b', 'ab', 'a_2e_b'].map(moveName);
+        expect(new Set(names).size).toBe(names.length); for (const name of names) expect(name).toMatch(/^work-\w+$/);
     });
 });
 

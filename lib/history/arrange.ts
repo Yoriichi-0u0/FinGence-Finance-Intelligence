@@ -72,14 +72,18 @@ export function calendar(businesses: BusinessWork[]): { months: string[]; rows: 
     const months = monthsOf(`${years[0]}-01/${years.at(-1)}-12`), place = new Map(months.map((m, i) => [m, i]));
     return { months, rows: businesses.map(business => {
         const free: number[] = [];
-        const strips = business.pieces.map(piece => { const { first, last } = ends(piece); return { piece, from: place.get(first)!, to: place.get(last)! }; })
+        // A period is checked when it is saved; one whose months do not exist has no place here, and the tiles and the list still show it.
+        const strips = business.pieces.flatMap(piece => { const { first, last } = ends(piece), from = place.get(first), to = place.get(last); return from === undefined || to === undefined ? [] : [{ piece, from, to }]; })
             .sort((a, b) => a.from - b.from || b.to - a.to || byCode(a.piece.run.processingId, b.piece.run.processingId))
             .map((s): Strip => { const found = free.findIndex(until => until < s.from), lane = found < 0 ? free.length : found; free[lane] = s.to; return { ...s, lane }; });
         const gaps: { from: number; to: number }[] = [];
-        for (const m of business.missing) { const i = place.get(m)!, run = gaps.at(-1); if (run && run.to === i - 1) run.to = i; else gaps.push({ from: i, to: i }); }
+        for (const m of business.missing) { const i = place.get(m), run = gaps.at(-1); if (i === undefined) continue; if (run && run.to === i - 1) run.to = i; else gaps.push({ from: i, to: i }); }
         return { business, strips, gaps, lanes: free.length };
     }) };
 }
+
+/** The name a piece keeps while it moves between layouts: one for each id, in letters CSS accepts. Two alike would stop every move. */
+export const moveName = (processingId: string) => `work-${processingId.replace(/[^A-Za-z0-9]/g, c => `_${c.charCodeAt(0).toString(16)}_`)}`;
 
 export const PLAIN_THREAD = 6;
 /**

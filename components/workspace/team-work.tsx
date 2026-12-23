@@ -3,7 +3,7 @@ import * as React from 'react';
 import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarRange, LayoutGrid, LoaderCircle, Rows3 } from 'lucide-react';
 import { button, chip, field } from '@/components/demo/shared';
-import { arranged, calendar, companyKey, companyLabel, companyThreads, directionWords, grouped, PLAIN_THREAD, viewOf, type Group, type GroupBy, type Layout, type SortBy, type View } from '@/lib/history/arrange';
+import { arranged, calendar, companyKey, companyLabel, companyThreads, directionWords, grouped, moveName, PLAIN_THREAD, viewOf, type Group, type GroupBy, type Layout, type SortBy, type View } from '@/lib/history/arrange';
 import { monthsOf, whoDid, type BusinessWork, type Piece, type TeamRun } from '@/lib/history/team';
 import { monthName, periodLabel, Person, PieceRow, Trust, when } from './team-runs';
 
@@ -30,7 +30,7 @@ function useTeamView() {
 /** React's ViewTransition, which Next's own React has; where React lacks it (as in the tests) the work simply rearranges. */
 const Moves: typeof React.ViewTransition = React.ViewTransition ?? (({ children }: { children?: React.ReactNode }) => <>{children}</>);
 /** One piece of work, the same one in every layout: when the layout or the order changes, it moves to its new place. */
-const Mover = ({ piece, children }: { piece: Piece; children: React.ReactNode }) => <Moves name={`work-${piece.run.processingId.replace(/\W/g, '-')}`} update="team-work" share="team-work" default="none">{children}</Moves>;
+const Mover = ({ piece, children }: { piece: Piece; children: React.ReactNode }) => <Moves name={moveName(piece.run.processingId)} update="team-work" share="team-work" default="none">{children}</Moves>;
 
 type Shown = { handled: (processingId: string) => string | null; busy: string | null; onOpen: (run: TeamRun) => void };
 type Threads = Map<string, number>;
