@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Building2, Cpu, FileText, Fingerprint, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
+import { arriveAt } from '@/components/arrive';
 import { useDemoProcessing } from './context';
 import { usesOwnDocuments } from './shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
@@ -24,6 +25,8 @@ function Chip({ tone = 'plain', icon, title, children }: { tone?: keyof typeof T
 export function DemoBanner() {
     const { status, context, savedRun, clear } = useDemoProcessing(), pathname = usePathname(), s = context?.scope;
     const { session, enabled: workspace, loading } = useWorkspace(), technical = useTechnicalDetail();
+    /** The button goes with the run it closes, so the person starts again at the top of the page. */
+    const close = () => { clear(); arriveAt(pathname); };
     // Only a model whose proposal was ACCEPTED shaped this processing; quarantined proposals did not.
     const aiModels = [...new Set(context?.documents.flatMap(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt ? [d.interpretation.receipt.model] : []) ?? [])];
     const aiRejected = !aiModels.length && !!context?.documents.some(d => d.interpretation?.receipt);
@@ -38,7 +41,7 @@ export function DemoBanner() {
     // (with Close) and a warning that the last documents were set aside. Admins and the public demo see every chip.
     if (session && !technical) {
         const savedChip = savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
-            <button type="button" onClick={clear} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null;
+            <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null;
         const setAside = status === 'ready' && context && !s ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip> : null;
         if (!savedChip && !setAside) return null;
         return <aside aria-label="Processing status" className="mb-5 flex flex-wrap items-center gap-1.5 print:hidden">{savedChip}{setAside}</aside>;
@@ -47,7 +50,7 @@ export function DemoBanner() {
         {session ? <Chip tone="brand" icon={<Building2 aria-hidden="true" size={13} />}>{session.organization.name}</Chip>
             : <Chip tone="warn" icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
         {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
-            <button type="button" onClick={clear} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
+            <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
         {status === 'ready' && context ? s ? <>
             <Chip icon={<FileText aria-hidden="true" size={13} />}>{usesOwnDocuments(context) ? 'Your documents' : 'Sample documents'}</Chip>
             {method}

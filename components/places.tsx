@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpenText, FileBarChart, Files, House, TrendingUp } from 'lucide-react';
+import { arriveAt } from '@/components/arrive';
 import type { attentionCounts } from '@/lib/demo/attention';
 import { periodName } from '@/lib/today';
 import { direction, isAt, needsAt, placeOf, placesFor, type Place } from '@/lib/places';
@@ -36,7 +37,7 @@ export function Company({ scope, runs }: { scope: { businessName: string; months
     if (!scope) return null;
     const words = <><span className="block truncate text-sm font-medium text-[var(--ink)]">{scope.businessName}</span><span className="block truncate text-[13px] text-[var(--muted)]">{periodName(scope.months)}, {scope.currency}</span></>;
     const box = 'flex min-h-11 min-w-0 max-w-80 flex-col justify-center rounded-xl px-2 leading-[1.3] sm:px-3';
-    return runs ? <Link href="/history" title="Open another run" className={`${box} hover:bg-[var(--surface-subtle)]`}>{words}<span className="sr-only">. Open another run</span></Link> : <div className={box}>{words}</div>;
+    return runs ? <Link href="/history" title="Open another run" onNavigate={() => arriveAt('/history')} className={`${box} hover:bg-[var(--surface-subtle)]`}>{words}<span className="sr-only">. Open another run</span></Link> : <div className={box}>{words}</div>;
 }
 
 /** The five places in the top bar. */

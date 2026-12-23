@@ -184,6 +184,7 @@ The menu is five places in a bar at the top (along the bottom on a phone), and F
 - **Account menu** (`components/workspace/account-menu.tsx`): Team, Operations and Technical log for an Admin, the theme, the account page and Sign out. It follows the role being viewed. It only decides what is listed: each page still checks access itself.
 - **Counts:** Documents, Books and Outlook add up `attentionCounts`, so they show the same records as before, each once.
 - **Company and period** in the bar lead to History when someone is signed in.
+- **Where one lands:** opening or closing a period starts at the top of the page it leads to, at once, with the headline in focus for a keyboard and a screen reader. When the address names a part (`/data#results`), it is that part and its heading. Next moves the scroll only when the page itself changes, so whatever opens or closes a period calls `arriveAt` (`components/arrive.tsx`, rules in `lib/places/arrival.ts`); `useOpenRun` does it for every Open. Back, Forward and a reload stay the browser's. Held by `tests/places/arrival.test.ts`.
 - **Fin:** from 1280 px wide it is a column and the page makes room; from 1024 px it lies over the page; below that it covers the screen and the page behind cannot be reached. `useFinOpen` in `components/fin/fin.tsx` says which.
 
 ### Color and contrast

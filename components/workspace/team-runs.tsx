@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Link2, LoaderCircle } from 'lucide-react';
+import { arriveAt } from '@/components/arrive';
 import { useDemoProcessing } from '@/components/demo/context';
 import { button } from '@/components/demo/shared';
 import type { DocumentInput } from '@/lib/demo/pipeline';
@@ -42,13 +43,18 @@ export function useTeamRuns() {
     useEffect(() => {
         if (!signedIn) return;
         if (watching++ === 0) { queueMicrotask(again); window.addEventListener('focus', again); }
-        // The next person to sign in on this tab starts with nothing of the last one's.
-        return () => { if (--watching === 0) { window.removeEventListener('focus', again); listed = NOTHING; sitting++; } };
+        return () => {
+            if (--watching) return;
+            window.removeEventListener('focus', again);
+            // The next person to sign in on this tab starts with nothing of the last one's. When one page only gives way to another, that page is
+            // reading by now and keeps the list: read again, it would be drawn twice and lose the headline a person has just landed on.
+            queueMicrotask(() => { if (!watching) { listed = NOTHING; sitting++; } });
+        };
     }, [signedIn]);
     return { signedIn, ...(signedIn ? now : NOTHING), reload };
 }
 
-/** Opens a saved run, anyone's in the team: its documents are fetched and the same checks run again here. No model is asked. */
+/** Opens a saved run, anyone's in the team: its documents are fetched and the same checks run again here. No model is asked. The person starts at the top of `then`, or at the part it names. */
 export function useOpenRun() {
     const demo = useDemoProcessing(), router = useRouter(), [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<string | null>(null);
     const { openSaved } = demo;
@@ -65,7 +71,7 @@ export function useOpenRun() {
             }));
             const opened = await openSaved({ processedAt: saved.at, documents, bundle: saved.bundle }, { id: run.id, at: saved.at, by: run.mine ? null : run.by });
             if (!opened) { setProblem('This saved run could not be reproduced by this version of FinGence, so it is not shown.'); return; }
-            router.push(then);
+            arriveAt(then); router.push(then);
         } catch { setProblem('The saved run could not be opened. Please try again.'); }
         finally { setBusy(null); }
     }, [openSaved, router]);
