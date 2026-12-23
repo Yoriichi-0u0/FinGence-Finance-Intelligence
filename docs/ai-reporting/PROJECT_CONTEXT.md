@@ -18,11 +18,11 @@ This document is the persistent repository context for the proposed FinGence AI 
 Use the following sources in this order when facts disagree:
 
 1. Current source code and executable tests.
-2. The current integration release record in [`docs/releases/saic-2026-10-16/README.md`](../releases/saic-2026-10-16/README.md) and its [`verification.md`](../releases/saic-2026-10-16/verification.md).
+2. The historical integration release record in [`docs/archive/releases/saic-2026-10-16/README.md`](../archive/releases/saic-2026-10-16/README.md) and its [`verification.md`](../archive/releases/saic-2026-10-16/verification.md).
 3. The authoritative ingestion types and contract documents linked below.
 4. Older milestone and planning documents only as historical context.
 
-Some older overview text is stale. For example, the root README still says that no backend, database, or authentication exists, while the current tree contains internal persistence and security-policy helpers. Likewise, the integration note at the end of [`docs/analytics.md`](../analytics.md) predates the repaired adapter now importing the real C1 producer types. Do not use those older statements to override current source or tests.
+Some older overview text is stale. For example, the root README still says that no backend, database, or authentication exists, while the current tree contains internal persistence and security-policy helpers. Likewise, the integration note at the end of [`docs/local/analytics.md`](../local/analytics.md) predates the repaired adapter now importing the real C1 producer types. Do not use those older statements to override current source or tests.
 
 ## Research question and responsibilities
 
@@ -115,8 +115,8 @@ The dedicated laboratory has a browser-local repository in [`lib/ai-reporting/lo
 | AI Financial Explanation | Narrow local synthetic-only implementation using main's shared Groq gateway, spend budget, caller attribution, Technical log, strict structured output and structural claim validation; external live response not verified unless recorded separately | [`AI_EXPLANATION.md`](AI_EXPLANATION.md), [`lib/server/ai-reporting/provider.ts`](../../lib/server/ai-reporting/provider.ts) |
 | Natural-language finance | Not implemented | No query intent, metric registry, execution service, or endpoint exists |
 | Trusted report persistence and approval history | Not implemented | No server report table, authenticated reporting repository, approval history, or read API exists |
-| Operational authentication, tenancy, and persistent security audit | Not implemented | [`docs/security/phase-3-security-foundation.md`](../security/phase-3-security-foundation.md) |
-| Hosted grouped-persistence migration | Pending | [`BACKEND_README.md`](../../BACKEND_README.md) |
+| Operational authentication, tenancy, and persistent security audit | Not implemented | [`docs/local/phase-3-security-foundation.md`](../local/phase-3-security-foundation.md) |
+| Hosted grouped-persistence migration | Pending | [`docs/archive/BACKEND_README.md`](../archive/BACKEND_README.md) |
 
 ### Current verification evidence
 
@@ -134,7 +134,7 @@ The skipped case requires the optional private synthetic workbook, which remains
 
 ## Ingestion contracts relevant to AI Reporting
 
-Before consuming ingestion, read [`docs/handoff/AI_CONTEXT.md`](../handoff/AI_CONTEXT.md) and the authoritative [`docs/ingestion/accepted-data-contract.md`](../ingestion/accepted-data-contract.md).
+Before consuming ingestion, read the historical [`docs/archive/handoff/AI_CONTEXT.md`](../archive/handoff/AI_CONTEXT.md) and the accepted-data contract in [`docs/local/ingestion/accepted-data-contract.md`](../local/ingestion/accepted-data-contract.md), then confirm current guidance in [`docs/handoff/CURRENT.md`](../handoff/CURRENT.md).
 
 ### Public entry point
 

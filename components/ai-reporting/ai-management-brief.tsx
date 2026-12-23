@@ -130,17 +130,17 @@ function SvgDonutRing({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0) || 100;
-  let cumulativeFraction = 0;
+  const arcs = segments.map((seg, index) => {
+    const fraction = Math.max(0, seg.value) / total;
+    const before = segments.slice(0, index).reduce((sum, item) => sum + Math.max(0, item.value) / total, 0);
+    return { ...seg, dashLength: fraction * circumference, dashOffset: -before * circumference };
+  });
 
   return (
     <div className="relative grid size-32 shrink-0 place-items-center print:size-28">
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="size-full -rotate-90" role="img" aria-label={ariaLabel}>
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#e4e6ec" strokeWidth={strokeWidth} />
-        {segments.map(seg => {
-          const fraction = Math.max(0, seg.value) / total;
-          const dashLength = fraction * circumference;
-          const dashOffset = -cumulativeFraction * circumference;
-          cumulativeFraction += fraction;
+        {arcs.map(seg => {
           return (
             <circle
               key={seg.label}
@@ -150,8 +150,8 @@ function SvgDonutRing({
               fill="none"
               stroke={seg.color}
               strokeWidth={strokeWidth}
-              strokeDasharray={`${dashLength} ${circumference}`}
-              strokeDashoffset={dashOffset}
+              strokeDasharray={`${seg.dashLength} ${circumference}`}
+              strokeDashoffset={seg.dashOffset}
             />
           );
         })}
@@ -750,6 +750,7 @@ export function AiManagementBrief({
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand)]">Management intelligence</p>
             <h1 className="mt-2 text-[36px] font-semibold leading-none tracking-[-0.055em] text-[var(--ink)] sm:text-[48px]">AI report</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted-strong)]">FinGence owns the figures; AI contributes review-required wording.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button

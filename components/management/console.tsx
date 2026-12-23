@@ -4,6 +4,7 @@ import { CirclePause, CirclePlay, LoaderCircle, RefreshCw } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, field, primaryButton, Stat, Table, money, periodLabel } from '@/components/demo/shared';
 import type { FlaggedItem, StageSummary } from '@/lib/processing/job-result';
+import { scrollBehavior } from '@/lib/motion';
 
 type Scope = { businessId: string; businessName: string; period: string; currency: string } | null;
 type JobRow = { id: string; createdAt: string; startedAt: string | null; finishedAt: string | null; status: string; documents: number; processingId: string | null; outcome: string | null; scope: Scope; summary: string | null; flaggedCount: number; ingestionRunId: string | null; error: string | null; stage: string | null };
@@ -37,7 +38,7 @@ export function ManagementConsole() {
     async function open(id: string) {
         const res = await fetch(`/api/management?job=${id}`, { cache: 'no-store' }).catch(() => null);
         setDetail(res?.ok ? await res.json() as Detail : null);
-        setTimeout(() => document.getElementById('job-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+        setTimeout(() => document.getElementById('job-detail')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 0);
     }
     async function setPaused(paused: boolean) {
         setBusy(true); setNotice(null);
@@ -93,7 +94,7 @@ export function ManagementConsole() {
                     <span key="c" className="text-xs">{when(j.createdAt)}</span>, seconds(j.startedAt, j.finishedAt), j.documents,
                     <span key="b" className="text-xs">{scopeText(j.scope)}</span>,
                     <span key="r" className="text-xs">{j.error ? <span className="text-[var(--bad-ink)]">Failed: {j.error}</span> : j.summary ?? '—'}{j.outcome ? <span className="mt-0.5 block text-[var(--muted)]">{j.outcome}{j.flaggedCount ? ` · ${j.flaggedCount} flagged` : ''}</span> : null}</span>,
-                ])} /> : <p className="p-5 text-sm">No jobs yet. Process documents on the Data page.</p>}
+                ])} /> : <p className="p-5 text-sm">No jobs yet. Process documents on the Documents page.</p>}
             </Panel>
             {detail ? <div id="job-detail" className="scroll-mt-20"><Panel title={`Job ${detail.id}`} eyebrow={detail.status} action={<button type="button" className={button} onClick={() => setDetail(null)}>Close</button>}>
                 <div className="space-y-4 p-4 text-sm sm:p-5">

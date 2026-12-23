@@ -12,11 +12,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!processingStore() || !budgetStore()) return new Response('Not found', { status: 404 });
     const { id } = await params;
     if (!UUID.test(id)) return json({ code: 'NOT_FOUND' }, 404);
-    // With the workspace on, only a signed-in member, and only their own organization's jobs.
+    // With the workspace on, only a signed-in member, and only a job they sent, or any of their organization's for an Admin.
     const who = await signedInMember(request.headers);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     try {
-        const job = await getJob(id, false, who.principal ? { organization: who.principal.organization.id } : {});
+        const job = await getJob(id, false, who.principal ? { organization: who.principal.organization.id, viewer: who.principal.memberId } : {});
         return job ? json(job) : json({ code: 'NOT_FOUND' }, 404);
     } catch (error) { return json({ code: error instanceof StoreError ? error.code : 'STORE_FAILED' }, 502); }
 }

@@ -269,3 +269,29 @@ Reproduce: `FINGENCE_BENCH_CORPUS=EXTERNAL` with the benchmark, then `node scrip
 1. The safety property holds on documents made by others: **no wrong figure was accepted**, including 21 deliberately tampered statements. 17 of those were refused because of the tampering itself, and 4 because they could not be read.
 2. **Automation does not yet transfer to real-world statement layouts.** There are two specific causes. First, **finding the transaction table** in a multi-page statement with summary pages: the lines shown to the model should come from where the table starts. Second, a statement that does **not name its currency**: the account's currency could be supplied once by the user or the bank profile, instead of being refused. Both are next steps, and each would have to be measured on new external documents, not these.
 3. This is the same conclusion as the run 6 claim, with one limit: "generalises to new layouts" holds for layouts like FinGence's generated statements, not yet for statements with cover and summary pages.
+
+### After the fixes (19 Dec 2026, the same 35 documents)
+
+These are the documents the fixes were made for, so this is a **development result**. It shows that the causes were found, not how FinGence does on statements nobody here has seen.
+
+Reproduce: `FINGENCE_BENCH_CORPUS=EXTERNAL,FINGENCE,ADVERSARIAL` with the benchmark. Model: `openai/gpt-oss-120b` on Groq, as before.
+
+| Measure | 11 Nov | 19 Dec |
+| --- | --- | --- |
+| **False acceptances** | 0 | **0** |
+| Valid documents accepted exactly | 0 / 11 | **10 / 11** |
+| ...with nobody's help | 0 | 1 (Singapore) |
+| ...after a person gave the currency | not possible | 9 (Indonesian) |
+| Tampered or out-of-scope documents refused | 22 / 22 | 22 / 22 |
+
+What changed, and why no check on a figure is weaker:
+
+- **A document that prints no currency is asked about.** Every other check has to pass first. The person chooses, FinGence records that the currency came from them, and a choice that contradicts anything printed is refused. The tampered versions were given the same answer, and all were still refused.
+- **The one account number printed above the table stands in for a business ID** when the document states none.
+- **Column headings above a gap still head the table,** and several lines of text under a transaction are joined to it.
+- **A currency printed by name** ("SINGAPORE DOLLAR") is read from a fixed list.
+- **The four flattened versions are now read by OCR and refused for the right reason:** the running balance does not add up. In November they were refused only because they could not be read. Whether the break is at the edited line was not checked.
+
+**Still refused:** the French-Canadian statement. It writes dates inside the description ("02 janv. 25") and puts spaces inside its amounts, and FinGence supports neither. The Dutch and Hong Kong statements, which may be refused, print dates without a year.
+
+**No effect on run 6.** The table read from every local document was compared before and after: 72 text PDFs. Only the Singapore statement is read differently. Scans and photos are placed exactly as before, because the two new table rules apply only to text with exact positions. No document of run 6 was refused at a step these changes touch. The 25 FinGence sample and adversarial documents were also run again live, with 0 false acceptances.

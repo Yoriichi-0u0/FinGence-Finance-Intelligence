@@ -139,7 +139,7 @@ describe("local management report integration", () => {
     expect(html).toContain(report.metrics[0].evidenceId);
     expect(html).toContain(report.dataset.fileSha256);
     expect(html).toContain("Any optional AI explanation is separate");
-    expect(html).toContain("Draft - not approved");
+    expect(html).toContain("Draft");
     expect(html).toContain("Management Financial Data Review");
     expect(html).toContain("For internal review");
     expect(html).toContain("Selected Period Highlights");
@@ -147,7 +147,7 @@ describe("local management report integration", () => {
     expect(html).toContain("Summary of Selected Source-Value Results");
     expect(html).toContain("Detailed Monthly Source Values");
     expect(html).toContain("Management Review and Next Steps");
-    expect(html).toContain("Technical Details and Audit Information");
+    expect(html).toContain("Technical Appendix and Pipeline Verification");
     expect(html).toContain("Revenue: No client-approved revenue interpretation");
     expect(html.indexOf("Selected Period Highlights")).toBeLessThan(html.indexOf("Summary of Selected Source-Value Results"));
     expect(html).toContain("details>*{display:block!important}");

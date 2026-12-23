@@ -7,7 +7,7 @@ autonomous: no job waits for approval, and nothing in the console approves anyth
 
 ## Flow
 
-1. **Data page.** With server processing on, *Process Financial Documents* sends the documents to `POST /api/processing/jobs`.
+1. **Documents page (`/data`).** With server processing on, *Process Financial Documents* sends the documents to `POST /api/processing/jobs`.
    - The request must be same-origin, bounded, schema-checked and rate-limited per client.
    - It is refused with **423** and the stated reason while processing is paused. The pause is checked by the store in the statement that creates the job.
    - Otherwise the server answers **202** with the job ID straight away.
@@ -49,7 +49,7 @@ A job still queued or running after 10 minutes is failed as `TIMED_OUT`. A job t
 **Cleanup without user activity:** `fingence_processing_reap_all()` fails stopped jobs and deletes scan readings older than 15 minutes. It runs:
 - every 5 minutes through `pg_cron`, when that extension is enabled before the migration (on Supabase: Database → Extensions; otherwise schedule it once with `cron.schedule`);
 - every minute in the local store;
-- on every job read, every new job, and every Data page's 15 s state check.
+- on every job read, every new job, and every Documents page's 15 s state check.
 
 ## Switches
 
@@ -58,9 +58,9 @@ A job still queued or running after 10 minutes is failed as `TIMED_OUT`. A job t
 | `FINGENCE_PROCESSING_JOBS=1` | Server processing on (with a store and a rate-limit store). Off: the app is the browser-only demo exactly as before |
 | `FINGENCE_PROCESSING_LOCAL_URL` | Development only (`NODE_ENV=development`, not on Vercel): the local store from `node scripts/dev-store.mjs` (PGlite under `.local/dev/processing-store`, 127.0.0.1 only; it refuses any request that looks like it came from a browser: Origin, Referer or Sec-Fetch-Site, a non-JSON body, or a Host other than its loopback address) |
 | Ingestion store (`FINGENCE_INGESTION_STORE=1`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`) | The hosted store, once `processing-jobs-v1.sql` is applied |
-| `FINGENCE_MANAGEMENT_CONSOLE=1` | Opens `/management` on a hosted deployment. Without sign-in it is otherwise local-only; it should stay closed until the workspace's Management (Technical) role (#74) guards it |
+| `FINGENCE_MANAGEMENT_CONSOLE=1` | Opens `/management` on a hosted deployment. It is always off with `FINGENCE_WORKSPACE=1`, where Admins use `/operations` instead |
 
-Without sign-in, every job belongs to one organization (`fingence-default`). The workspace (#74) will supply real organizations and limit the console to Management (Technical).
+With the workspace on, a job belongs to the member who sent it and their organization. Without sign-in, every job belongs to one organization (`fingence-default`).
 
 ## Local run
 
@@ -77,7 +77,7 @@ Open `/data`, process a sample, then open `/management`. Add `FINGENCE_AI_GATEWA
 - **Hosted PDF and scan reading:** pdf.js and tesseract.js load files at run time that the build's file trace never sees: pdf.js's worker, the canvas it draws scanned pages on (with its native binary), the OCR worker script and its dependencies, the OCR engine, and the English data. `outputFileTracingIncludes` in `next.config.ts` adds them to `/api/processing/jobs`; the route's function holds about 390 traced files, under 100 MB.
   - `pnpm check:job-trace` (after `pnpm build`) copies only the traced files into an empty folder and reads a text PDF, draws a page and OCRs a scan from there.
   - Without the includes it fails, as Production did on 5 Nov 2026 (`Setting up fake worker failed`). The PDFs were quarantined and flagged, never guessed.
-- **Production:** the migration is not applied to the Production Supabase project, and `FINGENCE_PROCESSING_JOBS` is not set on Vercel. Both are owner decisions. Until then Production is the browser-only demo.
+- **Production:** on. The migration is applied, and a signed-in member's documents run as server jobs.
 - **Job IDs** are unguessable UUIDs. Anyone with a job ID can read its status and processing ID. Results and flagged items are read only through the Management API.
 
 ## Tests

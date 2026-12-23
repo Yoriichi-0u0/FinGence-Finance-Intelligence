@@ -3,7 +3,7 @@ vi.mock('server-only', () => ({}));
 import { NextRequest } from 'next/server';
 import { config, proxy } from '../../proxy';
 
-/** SAIC users only: with the workspace on, nothing but signing in and joining is reachable without a session cookie. */
+/** SAIC users only: with the workspace on, nothing but signing in, joining and the public page (tests/showcase) is reachable without a session cookie. */
 const at = (path: string, cookie?: string) => proxy(new NextRequest(`http://localhost:3000${path}`, cookie ? { headers: { cookie } } : {}));
 const on = () => {
     vi.stubEnv('FINGENCE_WORKSPACE', '1'); vi.stubEnv('FINGENCE_INGESTION_STORE', '1');
@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe('the sign-in proxy', () => {
     it('sends a page request without a session to sign in, and refuses an API request', async () => {
         on();
-        for (const path of ['/', '/data', '/reports', '/team', '/operations', '/management']) {
+        for (const path of ['/data', '/reports', '/team', '/operations', '/management']) {
             const res = at(path);
             expect([res.status, res.headers.get('location')]).toEqual([307, 'http://localhost:3000/sign-in']);
         }
@@ -25,7 +25,7 @@ describe('the sign-in proxy', () => {
     });
     it('lets signing in and joining through, and anything with a session cookie (each route then checks it in the database)', () => {
         on();
-        for (const path of ['/sign-in', '/join', '/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/session', '/api/workspace/sign-out'])
+        for (const path of ['/sign-in', '/join', '/reset-password', '/welcome', '/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/reset-password', '/api/workspace/session', '/api/workspace/sign-out'])
             expect(at(path).headers.get('x-middleware-next')).toBe('1');
         expect(at('/data', `fingence_session=${'a'.repeat(43)}`).headers.get('x-middleware-next')).toBe('1');
     });

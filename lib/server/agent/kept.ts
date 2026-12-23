@@ -1,0 +1,98 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { Fact } from '../../grounded-qa/facts';
+import type { Call } from './loop';
+import { noStoreJson as json } from '../ai/request';
+import type { HistoryDeps } from '../workspace/history';
+import { requireRole } from '../workspace/session';
+import { rpc } from '../workspace/store';
+import { endsAgain } from './month-end';
+import { savedPeriod } from './saved-period';
+import { agentEnv, runAgentTool, type AgentEnv } from './tools';
+
+/**
+ * What Fin found in a run, remembered for the team (fin_findings, workspace v14). It is kept with the lookups behind it and
+ * a fingerprint of the facts each one gave. Before it is shown again, the period is rebuilt from its documents and the same
+ * lookups run once more: if any fact differs, the finding is not shown. No model is asked, so this costs nothing.
+ */
+export type KeptKind = 'REVIEW' | 'MONTH_END';
+/** Raise it when the checks on an answer's words become stricter: what passed the older ones is then not shown again. */
+const VERSION = 'fingence-kept-v1';
+/** These look at the team's other runs, which change whenever someone processes something. They count only when cited. */
+const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary']);
+const contentSchema = z.object({
+    version: z.literal(VERSION), reply: z.record(z.string(), z.unknown()), cited: z.array(z.string()),
+    calls: z.array(z.object({ name: z.string(), arguments: z.unknown(), facts: z.number().int().min(0).max(500), sum: z.string() })).max(200),
+});
+/** Everything a reader or a check can see of the facts, in a fixed order: labels, values and the records they come from. */
+const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(facts.map(f => [f.id, f.label, f.primary, Object.entries(f.fields).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)]), f.sources.map(s => [s.kind, s.id])]))).digest('hex');
+
+export const contentOf = (reply: object, calls: Call[], cited: string[]) => ({ version: VERSION, reply, cited: [...new Set(cited)], calls: calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) })) });
+
+/** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
+export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
+    const kept = contentSchema.safeParse(content);
+    if (!kept.success) return null;
+    const ledger: Fact[] = [], cited = new Set(kept.data.cited);
+    for (const call of kept.data.calls) {
+        const r = await runAgentTool(env, { name: call.name, arguments: call.arguments }, ledger), facts = r.ok ? r.facts : [], first = ledger.length;
+        if (facts.length === call.facts && sumOf(facts) === call.sum) { ledger.push(...facts); continue; }
+        const ids = Array.from({ length: call.facts }, (_, n) => `F${first + n + 1}`);
+        if (!OTHER_RUNS.has(call.name) || ids.some(id => cited.has(id))) return null;
+        // Nobody relied on these, so empty places keep the numbers of the facts after them.
+        ledger.push(...ids.map((id): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 })));
+    }
+    return [...cited].every(id => ledger.some(f => f.id === id)) ? { reply: kept.data.reply, facts: ledger } : null;
+}
+
+type Found = { content: unknown; at: string; by: string | null };
+const found = (tokenHash: string, run: string, kind: KeptKind, deps: HistoryDeps) => rpc<Found>('fingence_workspace_finding', { p_token_hash: tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
+/** The kept reply as it may be shown now, or null when it no longer holds. */
+async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<Record<string, unknown> | null> {
+    const same = await recheck(env, content);
+    return same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);
+}
+/** How much a reply leaves out: items not gone through, or a finding that did not pass. */
+const leftOut = (reply: object) => { const r = reply as { left?: unknown; partial?: unknown }; return typeof r.left === 'number' ? r.left : r.partial === true ? 1 : 0; };
+
+/** The reply waits for this step, so a store that does not answer may not use up the time the route has left. */
+const KEEP_MS = 10_000;
+/**
+ * Keeps a finding for the team. An incomplete one never replaces a fuller one that still holds. One that cannot be kept, or
+ * not in time, is still shown to the person who asked for it.
+ */
+export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & { keepMs?: number }, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
+    // Only a code, never what was found: without it, nobody would know that the team pays for the same run twice.
+    const notKept = (reason: string) => console.error(JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind, reason }));
+    /** For an incomplete one: the finding it may replace, by its time, so that one a teammate keeps in the meantime stays. */
+    let over: string | null = null, timer: ReturnType<typeof setTimeout> | undefined, late = false;
+    const save = async () => {
+        if (leftOut(reply) > 0) {
+            const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
+            const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
+            if (fuller && leftOut(fuller) < leftOut(reply)) return;
+            over = had?.ok ? had.value.at : '-infinity';
+        }
+        const saved = await rpc<{ kept?: boolean }>('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited), p_over: over }, deps.store, deps.transport);
+        if (late) return;
+        if (!saved.ok) notKept(saved.error); else if (saved.value.kept === false) notKept('NEWER_KEPT');
+    };
+    const slow = new Promise<void>(resolve => { timer = setTimeout(() => { late = true; notKept('SLOW'); resolve(); }, deps.keepMs ?? KEEP_MS); });
+    await Promise.race([save().catch(() => { if (!late) notKept('FAILED'); }), slow]);
+    clearTimeout(timer);
+}
+
+/** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
+export async function keptReply(request: Request, run: string, kind: KeptKind, deps: HistoryDeps): Promise<Response> {
+    /** `stale`: something was kept, but a fact behind it is no longer the same, so a copy in a browser must go too. */
+    const nothing = (stale = false) => json({ kept: null, ...(stale ? { stale } : {}) }), who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    if (!z.uuid().safeParse(run).success) return nothing();
+    const had = await found(who.tokenHash, run, kind, deps);
+    if (!had.ok) return nothing();
+    const period = await savedPeriod(request.headers, run, deps);
+    if (!period.ok) return nothing();
+    const reply = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
+    return reply ? json({ kept: { reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
+}

@@ -4,6 +4,7 @@ import { CheckCircle2, KeyRound, LoaderCircle } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { primaryButton } from '@/components/demo/shared';
 import { plainMessage, ROLE_LABEL, useWorkspace } from './context';
+import { ErrorSummary, Field, useChecks } from './form-checks';
 
 const field = 'mt-1.5 block min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus-visible:border-[var(--brand)]';
 
@@ -15,18 +16,21 @@ export function AccountPage() {
     const { session } = useWorkspace();
     const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState('');
     const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [done, setDone] = useState<string | null>(null);
+    const checks = useChecks([
+        { name: 'current', id: 'current-password', value: current, set: setCurrent },
+        { name: 'new', id: 'new-password', value: next, set: setNext },
+        { name: 'repeat', id: 'repeat-password', value: again, set: setAgain },
+    ]);
 
     async function submit(event: React.FormEvent) {
         event.preventDefault(); setError(null); setDone(null);
-        if (next !== again) { setError('The two new passwords are different.'); return; }
-        if ([...next].length < 12 || [...next].length > 128) { setError(plainMessage('PASSWORD_RULE')); return; }
-        if (next.normalize('NFKC') === current.normalize('NFKC')) { setError(plainMessage('PASSWORD_UNCHANGED')); return; }
+        if (!checks.ready()) return;
         setBusy(true);
         try {
             const res = await fetch('/api/workspace/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current, next }) });
             const body = await res.json().catch(() => null) as { code?: string; otherSessionsEnded?: number } | null;
-            if (!res.ok) { setError(plainMessage(body?.code)); if (body?.code === 'WRONG_PASSWORD') setCurrent(''); return; }
-            setCurrent(''); setNext(''); setAgain('');
+            if (!res.ok) { setError(plainMessage(body?.code)); if (body?.code === 'WRONG_PASSWORD') { setCurrent(''); checks.forget('current'); } return; }
+            setCurrent(''); setNext(''); setAgain(''); checks.forget('current', 'new', 'repeat');
             const ended = body?.otherSessionsEnded ?? 0;
             setDone(`Password changed. You stay signed in here${ended ? `, and ${ended} other sign-in${ended === 1 ? ' was' : 's were'} ended` : ''}. Use the new password next time.`);
         } catch { setError(plainMessage('WORKSPACE_UNAVAILABLE')); }
@@ -44,14 +48,15 @@ export function AccountPage() {
                 </dl>
             </Panel> : null}
             <Panel>
-                <form className="space-y-4 p-4 sm:p-5" onSubmit={e => void submit(e)}>
+                <form noValidate className="space-y-4 p-4 sm:p-5" onSubmit={e => void submit(e)}>
                     <div>
                         <h2 className="text-base font-semibold">Change password</h2>
                         <p className="mt-1 text-sm text-[var(--muted-strong)]">If someone gave you your password, replace it with one only you know. Any other sign-ins of yours end; this one stays open.</p>
                     </div>
-                    <label className="block text-sm font-medium">Current password<input id="current-password" className={field} type="password" autoComplete="current-password" required value={current} onChange={e => setCurrent(e.target.value)} /></label>
-                    <label className="block text-sm font-medium">New password <span className="font-normal text-[var(--muted)]">(12 to 128 characters)</span><input id="new-password" className={field} type="password" autoComplete="new-password" required value={next} onChange={e => setNext(e.target.value)} /></label>
-                    <label className="block text-sm font-medium">Repeat the new password<input id="repeat-password" className={field} type="password" autoComplete="new-password" required value={again} onChange={e => setAgain(e.target.value)} /></label>
+                    <ErrorSummary errors={checks.errors} />
+                    <Field label="Current password" inputClassName={field} type="password" autoComplete="current-password" required {...checks.bind('current')} />
+                    <Field label="New password" hint="12 to 128 characters" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('new')} />
+                    <Field label="Repeat the new password" inputClassName={field} type="password" autoComplete="new-password" required {...checks.bind('repeat')} />
                     {error ? <p role="alert" className="rounded-xl bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad-ink)] ring-1 ring-inset ring-[var(--bad-line)]">{error}</p> : null}
                     {done ? <p role="status" className="flex items-start gap-2 rounded-xl bg-[var(--good-soft)] px-3 py-2 text-sm text-[var(--good-ink)] ring-1 ring-inset ring-[var(--good-line)]"><CheckCircle2 aria-hidden="true" size={17} className="mt-0.5 shrink-0" />{done}</p> : null}
                     <button type="submit" className={primaryButton} disabled={busy}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <KeyRound aria-hidden="true" size={16} />}Change password</button>

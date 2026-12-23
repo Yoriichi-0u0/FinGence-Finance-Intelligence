@@ -3,6 +3,7 @@ import { financeQaRuntime } from '../../../../../lib/server/poc-finance-qa/runti
 import { FinanceChatError, financeChatErrorExplanation } from '../../../../../lib/server/poc-finance-qa/groq-chat';
 import { localSessionCookieName } from '../../../../../lib/server/ai-ingestion/m2/session-cookie';
 import { budgetStore } from '../../../../../lib/server/ai/budget';
+import { claudeDoes } from '../../../../../lib/server/ai/claude';
 import { groqConfiguredFor } from '../../../../../lib/server/ai/groq';
 import { qaModel } from '../../../../../lib/server/ai/grounded-qa';
 import { MAX_QUESTION } from '../../../../../lib/poc-finance-qa/answer';
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
         if (new Set(keys).size !== keys.length) return denied();
         if (action === 'chat-status' && keys.length === 1) {
             if (process.env.FINGENCE_POC_GROQ !== '1') return denied();
-            return Response.json({ groqAvailable: groqConfiguredFor('finance-chat') && !!budgetStore(), model: qaModel() }, { headers });
+            return Response.json({ groqAvailable: groqConfiguredFor('finance-chat') && !!budgetStore(), model: qaModel(), claudeAvailable: claudeDoes('assistant') }, { headers });
         }
         const { questions } = await financeQaRuntime();
         if (action === 'sources' && keys.length === 1) return respond(await questions.sources(token(request)));
@@ -43,12 +44,17 @@ export async function GET(request: Request) {
     } catch { return denied(); }
 }
 
-/** The old deterministic read endpoint remains for poc:dev; the Groq chat adds explicit preview and consent actions. */
+/**
+ * The old deterministic read endpoint remains for poc:dev; the Groq chat adds explicit preview and consent actions.
+ * `chat-claude` answers at once, only where FINGENCE_CLAUDE_TASKS names `assistant`; the page says beforehand what is sent.
+ */
+export const maxDuration = 300;
 export async function POST(request: Request) {
     if (!pocRequestAllowed(request)) return denied();
     const url = new URL(request.url), action = url.searchParams.get('action');
     if (action !== 'ask' && process.env.FINGENCE_POC_GROQ !== '1') return denied();
-    if (url.searchParams.toString() !== 'action=' + action || !['ask', 'chat-preview', 'chat-send'].includes(action ?? '')
+    if (action === 'chat-claude' && !claudeDoes('assistant')) return denied();
+    if (url.searchParams.toString() !== 'action=' + action || !['ask', 'chat-preview', 'chat-send', 'chat-claude'].includes(action ?? '')
         || !sameLoopbackOrigin(request, url) || !request.headers.get('content-type')?.startsWith('application/json')) return denied();
     try {
         const text = await request.text();
@@ -62,14 +68,11 @@ export async function POST(request: Request) {
             const { question, ...selection } = body as Record<string, string>;
             return respond(await runtime.questions.ask(token(request), selection as { source: string }, question));
         }
-        if (action === 'chat-preview') {
+        if (action === 'chat-preview' || action === 'chat-claude') {
             if (!onlyKeys(body, ['question', ...selectionKeys]) || !selectionKeys.every(k => typeof body[k] === 'string')
                 || typeof body.question !== 'string' || !body.question.trim() || body.question.length > MAX_QUESTION) return denied();
-            const preview = await runtime.chat.preview(token(request), {
-                source: body.source as string, business: body.business as string,
-                period: body.period as string, currency: body.currency as string,
-            }, body.question);
-            return Response.json(preview, { headers });
+            const selection = { source: body.source as string, business: body.business as string, period: body.period as string, currency: body.currency as string };
+            return Response.json(await (action === 'chat-claude' ? runtime.claude.ask(token(request), selection, body.question) : runtime.chat.preview(token(request), selection, body.question)), { headers });
         }
         if (!onlyKeys(body, ['previewId', 'payloadHash', 'consent'])) return denied();
         const reply = await runtime.chat.send(request, token(request), body);

@@ -13,7 +13,7 @@ const receipt = { provider: 'GROQ' as const, model: 'recorded-test', requestId: 
 const recorded: LayoutInterpreter = { async propose(evidence) { const p = CORRECT[evidence.fileName]; return { proposal: p ? wire(p) : { layout: { role: 'UNSUPPORTED' }, rationale: '', unresolved: [] }, receipt }; } };
 const figures = (c: ProcessingContext) => ({
     status: c.status, scope: c.scope, counts: c.outputs.reconciliation?.counts, cash: c.outputs.reconciliation?.cashMovement, totals: c.outputs.totals,
-    anomalies: c.outputs.anomalies.map(a => [a.row.date, a.row.amount, a.severity]), forecast: c.outputs.forecast?.forecast,
+    anomalies: c.outputs.anomalies.map(a => [a.row.date, a.row.amount, a.severity]), forecast: c.outputs.forecast?.forecast, cashPlan: c.outputs.cashPlan,
 });
 
 describe('AI-interpreted unfamiliar layouts reproduce the Phase 1 results', () => {
@@ -24,7 +24,11 @@ describe('AI-interpreted unfamiliar layouts reproduce the Phase 1 results', () =
         const baseline = await processDocuments([sample(BANK), sample(LEDGER), sample(HISTORY)]);
         const c = await processDocuments([unfamiliar(bankName), unfamiliar(ledgerName), sample(HISTORY)], undefined, undefined, { interpreter: recorded });
         expect(c.stages.map(s => `${s.id}:${s.decision}`)).toEqual(baseline.stages.map(s => `${s.id}:${s.decision}`));
-        expect(figures(c)).toEqual(figures(baseline));
+        // These ledgers carry no category column, so there is no cash plan to compare: it is refused, never planned as zeros.
+        const { cashPlan, ...read } = figures(c), { cashPlan: basePlan, ...base } = figures(baseline);
+        expect(read).toEqual(base);
+        expect(basePlan?.status).toBe('AVAILABLE');
+        expect(cashPlan).toEqual({ version: basePlan?.version, status: 'UNAVAILABLE', reason: expect.stringMatching(/needs your books' categories; none were read/) });
         expect(c.outputs.reconciliation!.cashMovement.signedDifference).toBe('-2692.92');
         expect(c.outputs.forecast!.forecast).toMatchObject({ period: '2026-04', net: '35446.45' });
         expect(c.documents.slice(0, 2).every(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.mappingHash)).toBe(true);

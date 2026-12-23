@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import Papa from 'papaparse';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import type { LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { excelNumber, expandWorkbook, type WorksheetSource } from '../../lib/interpretation/workbook';
 import { CORRECT, wire } from './proposals';
+import { textWorkbook } from './xlsx';
 
 const WORKBOOK = 'rimba-demo-kitchen-march-2026.xlsx';
 const BANK = 'demo-bank-statement-2026-03.csv', LEDGER = 'demo-general-ledger-2026-03.csv', HISTORY = 'demo-bank-history-2025-04-to-2026-03.csv';
@@ -26,21 +26,6 @@ function repack(bytes: Uint8Array, edit: (parts: Record<string, string>) => void
     edit(parts);
     return zipSync(Object.fromEntries(Object.entries(parts).map(([n, t]) => [n, [strToU8(t), { mtime }]])));
 }
-/** A workbook whose worksheets hold the given CSV documents as text cells. */
-function textWorkbook(sheets: [string, string][]) {
-    const ns = 'http://schemas.openxmlformats.org', rel = `${ns}/officeDocument/2006/relationships`;
-    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const col = (i: number) => String.fromCharCode(65 + i);
-    const sheetXml = (csv: string) => `<worksheet xmlns="${ns}/spreadsheetml/2006/main"><sheetData>${Papa.parse<string[]>(csv.trim()).data.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => v ? `<c r="${col(x)}${y + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>` : '').join('')}</row>`).join('')}</sheetData></worksheet>`;
-    return zipSync({
-        '[Content_Types].xml': strToU8(`<Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`),
-        '_rels/.rels': strToU8(`<Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
-        'xl/workbook.xml': strToU8(`<workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${sheets.map(([n], i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`),
-        'xl/_rels/workbook.xml.rels': strToU8(`<Relationships xmlns="${ns}/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`),
-        ...Object.fromEntries(sheets.map(([, csv], i) => [`xl/worksheets/sheet${i + 1}.xml`, strToU8(sheetXml(csv))])),
-    });
-}
-
 describe('stored Excel numbers are read at Excel precision, never re-valued', () => {
     it.each([
         ['2615.15', '2615.15', false], ['1250', '1250', false], ['18.5', '18.5', false], ['-778.57', '-778.57', false],
@@ -104,6 +89,15 @@ describe('an Excel workbook gives exactly the Phase 1 results', () => {
         const c = await processDocuments([input('books.xlsx', textWorkbook([['Bank', text(BANK)], ['Ledger', text(LEDGER)]]))]);
         expect(figures(c)).toEqual(figures(baseline));
         expect(c.documents.every(d => d.interpretation === null)).toBe(true);
+    });
+    it('a held-back row in a worksheet stops it: its line is not the worksheet row (#191)', async () => {
+        const text = (name: string) => readFileSync(join('public/demo', name), 'utf8');
+        const bank = text(BANK).replace(',2026-03-31,2026-03,XCF2297N2XYL,', ',2026-03-32,2026-03,XCF2297N2XYL,');
+        expect(bank).not.toBe(text(BANK));
+        const c = await processDocuments([input('books.xlsx', textWorkbook([['Bank', bank], ['Ledger', text(LEDGER)]]))]);
+        expect(c.status).toBe('QUARANTINED');
+        expect(c.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
+        expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', status: 'HELD_ROWS_IN_READ_DOCUMENT' }));
     });
     it('two bank statements in one workbook are ambiguous, as two files would be', async () => {
         const text = readFileSync(join('public/demo', BANK), 'utf8');

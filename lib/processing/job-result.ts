@@ -5,13 +5,16 @@
  */
 import type { InterpretationResult } from '../interpretation/contracts';
 import { interpretationsOf } from '../document-ingestion/ingest';
-import type { ProcessingContext, Quarantined, Stage } from '../demo/pipeline';
+import type { ProcessingContext, Stage } from '../demo/pipeline';
 
 export const JOB_RESULT_VERSION = 'fingence-job-result-v1' as const;
 /** The most flagged items one job stores. A run with more is refused as a whole, never stored as an apparently complete subset. */
 export const MAX_FLAGGED = 10_000;
+/** The kinds the stored flagged table allows (supabase/sql/processing-jobs-v1.sql). A held-back row is stored as a DOCUMENT with status ROW_HELD_BACK. */
+export type StoredKind = 'DOCUMENT' | 'RECONCILIATION_EXCEPTION' | 'ANOMALY_CANDIDATE' | 'HISTORY';
+export const ROW_HELD_BACK = 'ROW_HELD_BACK';
 export type FlaggedItem = {
-    kind: Quarantined['kind']; reference: string; status: string;
+    kind: StoredKind; reference: string; status: string;
     period: string | null; date: string | null; currency: string | null; signedAmount: string | null;
     /** What was flagged, in one sentence. */
     title: string;
@@ -42,7 +45,13 @@ export function flaggedItems(c: ProcessingContext): FlaggedItem[] {
     const o = c.outputs, currency = c.scope?.currency ?? null;
     const attention = new Map((o.resolution?.attention ?? []).map(i => [i.bankRecordId ?? i.ledgerRecordIds.join(', '), i]));
     const anomalies = new Map((o.anomalyResolution?.items ?? []).filter(a => a.resolution === 'FLAGGED').map(a => [a.row.rowId, a]));
+    const held = new Map(o.heldBack.map(h => [`${h.document} line ${h.line}`, h]));
     const items = c.quarantine.map((q): FlaggedItem => {
+        if (q.kind === 'ROW') {
+            const h = held.get(q.reference);
+            return { kind: 'DOCUMENT', reference: clip(q.reference, 300), status: ROW_HELD_BACK, period: h?.date ? h.date.slice(0, 7) : null, date: h?.date ?? null, currency: h?.signedAmount || h?.date ? currency : null,
+                signedAmount: h?.signedAmount ?? null, title: clip(h ? `Line ${h.line} of ${h.document} was held back and left out of every total.` : `${q.reference} was held back and left out of every total.`, 400), reason: clip(q.reason, 2000) };
+        }
         const base = { kind: q.kind, reference: clip(q.reference, 300), status: clip(q.status, 64), period: null, date: null, currency: null, signedAmount: null, reason: clip(q.reason, 2000) };
         if (q.kind === 'RECONCILIATION_EXCEPTION') {
             const i = attention.get(q.reference);
@@ -65,13 +74,13 @@ export function jobResult(c: ProcessingContext): JobResult {
     const flagged = flaggedItems(c);
     const summary = c.status === 'QUARANTINED'
         ? 'Not processed: the documents did not pass verification.'
-        : `${o.periods.length} month${o.periods.length === 1 ? '' : 's'} reconciled; ${r?.attention.length ?? 0} reconciliation item${r?.attention.length === 1 ? '' : 's'} and ${a?.flagged ?? 0} anomal${a?.flagged === 1 ? 'y' : 'ies'} flagged; ${flagged.length} flagged in all.`;
+        : `${o.periods.length} month${o.periods.length === 1 ? '' : 's'} reconciled; ${r?.attention.length ?? 0} reconciliation item${r?.attention.length === 1 ? '' : 's'} and ${a?.flagged ?? 0} anomal${a?.flagged === 1 ? 'y' : 'ies'} flagged${o.heldBack.length ? `; ${o.heldBack.length} row${o.heldBack.length === 1 ? '' : 's'} held back` : ''}; ${flagged.length} flagged in all.`;
     return {
         version: JOB_RESULT_VERSION, pipelineVersion: c.version, processingId: c.processingId, outcome: c.status,
         scope: c.scope ? { businessId: c.scope.businessId, businessName: c.scope.businessName, period: c.scope.period, months: c.scope.months, currency: c.scope.currency } : null,
         summary,
         interpretations: interpretationsOf(c.documents),
-        documents: c.documents.slice(0, 20).map(d => ({
+        documents: c.documents.map(d => ({
             name: clip(d.name, 160), sha256: d.sha256, role: d.role, decision: d.decision, reason: clip(d.reason, 600),
             method: d.interpretation ? 'AI_LAYOUT_PROPOSAL' : d.role ? 'EXACT_SIGNATURE' : 'NONE', model: d.interpretation?.receipt?.model ?? null,
             failedChecks: (d.interpretation?.checks ?? []).filter(k => !k.passed).slice(0, 12).map(k => clip(`${k.label}: ${k.detail}`, 400)),

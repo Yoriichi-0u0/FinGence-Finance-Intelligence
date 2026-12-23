@@ -32,6 +32,8 @@ function choose(theme: Theme) {
   }
   if (theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", theme);
+  // The early script in app/layout.tsx pins the chosen scheme before the styles load; keep it in step.
+  document.documentElement.style.colorScheme = theme === "system" ? "" : theme;
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -45,7 +47,7 @@ const OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
 export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
   return (
-    <div role="radiogroup" aria-label="Colour theme" className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.06] p-1">
+    <div role="radiogroup" aria-label="Colour theme" className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-sunken)] p-1">
       {OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -54,8 +56,8 @@ export function ThemeSwitch() {
           aria-checked={theme === value}
           title={label}
           onClick={() => choose(value)}
-          className={`flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
-            theme === value ? "bg-white/[0.14] text-white" : "text-[var(--rail-muted)] hover:text-white"
+          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-xs lg:min-h-9 font-medium transition-colors ${
+            theme === value ? "bg-[var(--surface)] text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
           }`}
         >
           <Icon aria-hidden="true" size={15} />

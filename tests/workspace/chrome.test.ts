@@ -24,6 +24,39 @@ function as(role: Role | null, child: ReactNode, viewRole: Role | null = role) {
     return renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(Provider, { enabled: true }, child))).replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 }
 
+describe('before anything is processed', async () => {
+    const { DemoGate } = await import('../../components/demo/gate');
+    const { DemoContext } = await import('../../components/demo/context');
+    const empty = { enabled: true, status: 'empty', context: null, savedRun: null, clear: () => undefined };
+    /** The page as it stands once the browser has found no stored run. */
+    const idle = (role: Role | null, child: ReactNode, ai = true) => {
+        const s = role ? session(role) : null, value = { enabled: role !== null, loading: false, session: s && { ...s, ai: { enabled: ai } }, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        return renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: empty as never }, child))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    };
+    const gate = (view: 'today' | 'reports') => createElement(DemoGate, { view });
+    it('does not say where figures are computed: the live site processes on the server', () => {
+        for (const role of ['FINANCE', 'SUPERADMIN', null] as const) {
+            // Signed in, Today first looks for what the team already did, and shows these words only when there is nothing.
+            expect(idle(role, gate('today'))).toContain(role ? 'Looking at the team’s work' : 'This page then shows the checked results.');
+            expect(idle(role, gate('reports'))).toContain('This page then shows the checked results.');
+            expect(idle(role, gate('today'))).not.toContain('computed in your browser');
+        }
+    });
+    it('offers nobody example figures, signed in or not', () => {
+        for (const view of ['today', 'reports'] as const) for (const role of ['FINANCE', 'SUPERADMIN', null] as const) expect(idle(role, gate(view))).not.toMatch(/illustrative|sample figures/i);
+    });
+    it('in a local mode that has no such page, says so and points to Documents', () => {
+        const html = renderToStaticMarkup(createElement(DemoContext.Provider, { value: { ...empty, enabled: false } as never }, gate('reports')));
+        expect(html).toContain('Reports is not part of this local mode'); expect(html).toContain('href="/data"');
+    });
+    it('signed in, the banner names no method until there is a run, but still says when the AI is off', () => {
+        const banner = createElement(DemoBanner);
+        expect(idle('ADMIN', banner)).toContain('SAIC'); expect(idle('ADMIN', banner)).not.toContain('Rule-based processing');
+        expect(idle('ADMIN', banner, false)).toContain('AI is off · rules only');
+        expect(idle(null, banner)).toContain('rule-based processing in your browser, not live AI');
+    });
+});
+
 describe('page chrome by role', async () => {
     const context: ProcessingContext = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
     const fingerprint = context.documents[0].sha256.slice(0, 12);
@@ -38,30 +71,25 @@ describe('page chrome by role', async () => {
             expect(text).toContain(fingerprint);
         }
     });
-    it('the report lists its sources by name, with fingerprints for Admins only', async () => {
+    it('prepares the independently checked report after the client restores the current run', async () => {
         const { DemoModule, isReady } = await import('../../components/demo/modules');
         if (!isReady(context)) throw Error('sample did not process');
-        const report = (role: Role) => as(role, createElement(DemoModule, { view: 'reports', context }));
-        expect(report('FINANCE')).toContain('demo-bank-statement-2026-03.csv');
-        expect(report('FINANCE')).not.toContain('SHA-256');
-        expect(report('ADMIN')).toContain(`SHA-256 ${context.documents[0].sha256}`);
+        const report = as('FINANCE', createElement(DemoModule, { view: 'reports', context }));
+        expect(report).toContain('Preparing report');
+        expect(report).toContain('Verified report');
     });
     it('separates uploaded-data reporting from the saved report library', async () => {
         const { DemoModule, isReady } = await import('../../components/demo/modules');
         if (!isReady(context)) throw Error('sample did not process');
         const report = as('FINANCE', createElement(DemoModule, { view: 'reports', context }));
-        const uploadedTab = report.indexOf('Uploaded Data Reports');
-        const libraryTab = report.indexOf('Report Library');
-        const generated = report.indexOf('Generated management report');
-        const supporting = report.indexOf('Processing and reconciliation details');
-        const currentSummary = report.indexOf('Management summary');
+        const uploadedTab = report.indexOf('Verified report');
+        const libraryTab = report.indexOf('AI report');
+        const generated = report.indexOf('Unaudited Management Cash Activity and Reconciliation Report');
         const savedRecords = report.indexOf('Saved reports');
         expect(uploadedTab).toBeGreaterThanOrEqual(0);
         expect(libraryTab).toBeGreaterThan(uploadedTab);
         expect(generated).toBeGreaterThan(libraryTab);
-        expect(supporting).toBeGreaterThan(generated);
-        expect(currentSummary).toBeGreaterThan(supporting);
-        expect(savedRecords).toBeGreaterThan(currentSummary);
+        expect(savedRecords).toBeGreaterThan(generated);
     });
     it('an Admin viewing as a Finance user sees what a Finance user sees', () => {
         expect(as('ADMIN', createElement(SourceStrip, { context }), 'FINANCE')).not.toContain(context.processingId);
@@ -76,6 +104,15 @@ describe('page chrome by role', async () => {
         const data = as('FINANCE', createElement(DemoDataWorkspace));
         expect(data).toContain('Test version for SAIC: use the sample documents or test files, not confidential records.');
         expect(data).not.toMatch(/Public prototype|Synthetic sample/);
+    });
+    it('while a signed-in session is still loading, nothing claims a public demo (UAT finding, 19 Nov)', () => {
+        const value = { enabled: true, loading: true, session: null, viewRole: null, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
+        const render = (child: ReactNode) => renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(Provider, { enabled: true }, child))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        expect(render(createElement(DemoBanner)).trim()).toBe('');
+        const data = render(createElement(DemoDataWorkspace));
+        expect(data).toContain('Test version: use the sample documents or test files, not confidential records.');
+        expect(data).not.toMatch(/Public prototype|public demo/i);
     });
     it('the account menu shows who is signed in and opens on demand', () => {
         const menu = as('ADMIN', createElement(AccountMenu));

@@ -7,10 +7,14 @@ run is recorded automatically; people act only around the processing.
 | | Finance user | Admin | Superadmin |
 | --- | --- | --- | --- |
 | Process documents, use every finance page, export | ✅ | ✅ | ✅ |
-| Invite, turn off or sign out Finance users | ❌ | ✅ | ✅ |
+| See and open every run the team has saved (v13) | ✅ | ✅ | ✅ |
+| Delete a saved run | Own only | ✅ | ✅ |
+| Take an open item, finish it with a note, give it back (v14) | Own only | ✅ | ✅ |
+| Take over or reopen a teammate's item | ❌ | ✅ | ✅ |
+| Invite, turn off or sign out Finance users, or make them a password reset code | ❌ | ✅ | ✅ |
 | Pause or resume processing (with a reason everyone sees) | ❌ | ✅ | ✅ |
 | Operations: runs, each document's checks, failures and model receipts; who is signed in | ❌ | ✅ | ✅ |
-| Add, change or remove Admins | ❌ | ❌ | ✅ |
+| Add, change or remove Admins, or make them a password reset code | ❌ | ❌ | ✅ |
 | Full audit trail; turn the AI on or off | ❌ | ❌ | ✅ |
 | See API keys or provider settings | ❌ | ❌ | ❌ |
 
@@ -19,9 +23,10 @@ run is recorded automatically; people act only around the processing.
   gives only roles below their own. Nobody changes their own role. Superadmin is never granted in the app: only the owner
   bootstrap issues a Superadmin code, so no one can remove the last Superadmin from inside the app either.
 - **One organization:** the database refuses a second one.
-- **Sign-in required everywhere:** there is no public demo once the workspace is on. `proxy.ts` sends a request without a
+- **Sign-in required everywhere except the public page:** `/welcome` (since 18 December 2026) introduces FinGence and checks three fictional files in the visitor's browser. It opens no data route. `proxy.ts` sends a request without a
   session cookie to `/sign-in` (pages) or answers 401 (APIs); every data route then checks the session, role and
-  organization in the database. Only `/sign-in`, `/join` and the sign-in/join/session/sign-out APIs are open.
+  organization in the database. Only `/sign-in`, `/join`, `/reset-password`, `/welcome`, its three
+  sample files and the sign-in/join/reset-password/session/sign-out APIs are open.
 - **AI switch:** when a Superadmin turns the AI off, `/api/ai/interpret` and `/api/ai/ask` answer 423 `AI_OFF`, and server
   jobs run with no model (known layouts by the rules; unfamiliar ones are set aside). Nothing is sent to the provider.
 - **One pause switch:** server processing jobs belong to the signed-in member's organization, and the workspace pause is
@@ -30,7 +35,8 @@ run is recorded automatically; people act only around the processing.
 ## Storage and enforcement
 
 `supabase/sql/workspace-v1.sql`, then `supabase/sql/workspace-v2-saic.sql`, schema `fingence_workspace` in the
-FinGence-Production Supabase project (v1 applied on 4 November with 0 organizations; **v2 not yet applied**).
+FinGence-Production Supabase project. Later parts have their own numbered files, in the order of the
+[release guide](../product/RELEASE.md#database-changes). All of them up to v16 are applied (22 December 2026).
 
 - **Not exposed:** RLS enabled and forced with no policies; the schema is revoked from `anon` and `authenticated`. Every
   read and write is a `SECURITY DEFINER` function that only the service role may execute.
@@ -40,9 +46,23 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
   random values, stored only as SHA-256.
 - **Changing a password:** any member can change their own on `/account` (`workspace-v7-password.sql`). The current
   password is verified on the server and rate-limited; every other session of theirs ends, and the change is audited.
+- **A forgotten password:** someone above the person makes a one-time reset code on `/team` (`workspace-v15-password-reset.sql`),
+  and the person uses it on `/reset-password` with their email and a new password. 24 hours, once, stored only as SHA-256.
+  Every refusal is the same answer. Both steps are audited, never the code or a password. An Admin who makes a code could
+  also use it, so the audit trail, which Superadmins read, shows who made it and when it was used.
+- **A Superadmin who forgot theirs:** nobody is above them, so the owner of the database makes the code (see
+  [Owner codes](#owner-codes)). The app cannot: the function is outside the `public` schema, and the service role may not
+  execute it. The audit trail shows it as made by "owner".
+- **Testing checklist (removed 19 December 2026):** the page and its routes are gone. The answers members gave stay in
+  `fingence_workspace.uat_results`, with the functions of `workspace-v8-uat.sql`, until the owner decides to delete them.
+- **Assistant name:** each member may rename their assistant, Fin by default (`workspace-v9-assistant.sql`, one strict
+  shape `{v, name}` checked in the browser, server and database; the database also refuses digits and symbols). Only the
+  member reads or changes theirs. Not audited, like dashboard preferences.
+  `workspace-v10-assistant-controls.sql` adds the controls beside the name (`{v: 2, name, tone, quiet, character,
+  motion}`); a v1 row stays valid.
 - **Sessions:** HttpOnly, SameSite=Lax cookie, Secure in production, 12 hours. A role change, turning access off or
   ending a session takes effect on the next request.
-- **Attempts:** sign-in and join are limited to 10 a minute per client and 30 an hour per email.
+- **Attempts:** sign-in, join and password reset are limited to 10 a minute per client; sign-in also to 30 an hour per client for one email, and 300 an hour for that email from everywhere.
 - **Audit:** joining, sign-in and sign-out, invitations, role and access changes, ended sessions, pause/resume and the
   AI switch are recorded with who did them.
 
@@ -52,9 +72,9 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
   ingestion store (`FINGENCE_INGESTION_STORE=1`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`).
 - `lib/server/workspace/session.ts`: `caller()`, `requireRole(headers, minimum)`, `signedInMember()` and
   `processingGate()` (signed in, not paused, and with `{ ai: true }` the AI on).
-- `lib/server/workspace/handlers.ts`: `/api/workspace/{session,sign-in,sign-out,join,team,operations}` and
+- `lib/server/workspace/handlers.ts`: `/api/workspace/{session,sign-in,sign-out,join,reset-password,team,operations}` and
   `POST /api/ingestion/runs` (any signed-in member when the workspace is on).
-- Pages: `/sign-in`, `/join`; `/team` and `/operations` for Admins and Superadmins (checked on the server). Each is a 404
+- Pages: `/sign-in`, `/join`, `/reset-password`; `/team` and `/operations` for Admins and Superadmins (checked on the server). Each is a 404
   when the workspace is off.
 
 ## Technical log (v3)
@@ -68,6 +88,8 @@ FinGence-Production Supabase project (v1 applied on 4 November with 0 organizati
 
 ## Member preferences: Customise dashboard (v4)
 
+Not used by the app since 8 December 2026: Today replaced Overview and is the same for everyone. The table, functions and route below still exist, and so do the layouts people saved.
+
 `supabase/sql/workspace-v4-preferences.sql` (needs v1 and v2 only) stores each member's Overview layout in
 `fingence_workspace.preferences`, one row per member, removed with the member. The layout has one strict shape,
 `{"v": 1, "cards": [{"id", "visible"}]}`, with only the known card IDs (`lib/dashboard/layout.ts`, `CARD_IDS`), each at most once.
@@ -80,7 +102,9 @@ The functions check it (`fingence_workspace.valid_dashboard`), and so does a CHE
 - The "Last processing runs" card reads `/api/workspace/log` and is offered only to Admins and above (and hidden when viewing as Finance).
 - A new card needs a migration that replaces `valid_dashboard` with the new ID list.
 
-## Owner bootstrap
+## Owner codes
+
+The first Superadmin, or another one:
 
 ```bash
 node scripts/workspace-owner-code.mjs "SAIC" superadmin@example.com
@@ -88,7 +112,17 @@ node scripts/workspace-owner-code.mjs "SAIC" superadmin@example.com
 
 The command writes a one-time Superadmin code to `.local/workspace/` and prints only its hash and the SQL to run as the
 owner (`select public.fingence_workspace_bootstrap(...)`). The first run creates the SAIC organization; later runs reuse it.
-Then open `/join` with the code.
+Then open `/join` with the code and that email.
+
+A Superadmin who forgot their password, or anyone's way back in after a restored backup, starting with a Superadmin:
+
+```bash
+node scripts/workspace-owner-code.mjs --reset superadmin@example.com
+```
+
+It writes a one-time reset code to `.local/workspace/` and prints one line to run in the Supabase SQL editor
+(`select fingence_workspace.recover_superadmin(...)`). Then open `/reset-password` with the code and that email, within 24
+hours. It works only for a Superadmin whose access is on. Delete the file afterwards.
 
 ## Locally
 
@@ -98,7 +132,7 @@ Then open `/join` with the code.
 ## Tests
 
 `tests/workspace/workspace.test.ts` runs both migrations in PGlite through a PostgREST-shaped transport: joining and
-sign-in, no public demo, one organization, service-role-only grants, every role processing, each boundary of the role
+sign-in, nothing public but `/welcome`, one organization, service-role-only grants, every role processing, each boundary of the role
 ladder (server and database), session ending, access changes, pause and resume, and the AI switch.
 `tests/workspace/proxy.test.ts` covers the sign-in proxy. `tests/workspace/preferences.test.ts` covers the v4 layouts:
 per-member save, load and reset, unknown cards refused by the route, the function and the table, and no member reading another's layout.

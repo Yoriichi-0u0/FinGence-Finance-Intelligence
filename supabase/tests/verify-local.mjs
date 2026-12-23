@@ -1,5 +1,5 @@
 // Optional local PostgreSQL/WASM verifier; no application dependency or credentials.
-// Install the pinned runtime using the command in docs/database/initial-ingestion-foundation.md.
+// Install the pinned runtime using the command in docs/local/database/initial-ingestion-foundation.md.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';

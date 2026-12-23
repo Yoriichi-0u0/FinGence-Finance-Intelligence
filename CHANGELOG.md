@@ -10,7 +10,67 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Changed
+- **One run takes up to 30 files,** as a first step towards putting separate monthly files together. For now a run still compares one bank statement with one ledger. Up to 8 of the files may be PDFs, scans or layouts that AI has to read; with more, FinGence says so before it starts (#225).
+
+### Fixed
+- **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).
+
+## [2.2.0] - 2026-12-22
+
+Everything from 19 to 22 December 2026, after 2.1.0.
+
 ### Added
+- **Close the month with Claude (on since 22 December):** one button on Today makes Claude look into every open item, and the page shows each step. Each item ends with one exact thing: what to compare, such as the same payment booked twice, or which paper to find. FinGence works that line out from the records itself. Nothing is settled or changed (#219).
+- **Fin remembers for the team:** what Fin found in a run is kept, so a teammate who opens it reads the same findings at once. FinGence checks every figure in them again first, and does not ask Claude a second time (#219).
+- **See who is handling what:** under each open payment you can press "I'll look into it", and everyone sees your name there. When you know what it was, mark it as done with a short note for the team. Only one person can have an item at a time. An Admin can take one over. It never changes a figure: the payment stays open until your books are right (#219).
+- **The team shares its work:** History now shows everything the team has processed, for each business: which months are done, who did them, and which months in between are missing. Anyone signed in can open a teammate's run and carry on from it, and Fin can look at the team's other periods. Today starts with the team's latest work when nothing is open, and Documents tells you when someone already processed the same files. Only the person who ran it, or an Admin, can delete a run (#219).
+- **A way back in when you forget your password:** ask your Admin for a reset code (an Admin asks a Superadmin, and a Superadmin asks the person who runs the database), choose **Forgot your password?** on the sign-in page, and enter the code with your email and a new password. A code works once, for 24 hours. Your old password works until you use it, and you are then signed out everywhere else. Your role and saved work stay (#221).
+- **You can approve a suggested match when only the reference differs:** on Reconciliation, a suggestion with the same amount, currency and direction, dates at most two days apart and no other record that fits can now be approved or rejected. Before, Approve never appeared. Your decision is saved and changes no total (#217).
+
+### Changed
+- **A calmer Documents page:** it now starts with one question, which files to use. Your own files come first, the samples are small buttons below, and the checking panel appears once there is something to check. After a run, one button leads to what needs you. The safety line and the privacy details say the same as before (#219).
+
+### Fixed
+- **Three kinds of crafted CSV no longer hang FinGence:** the CSV reader (papaparse) is updated from 5.7.0 to 5.7.2, because a file made for the purpose could keep it busy for minutes. Ordinary files are read exactly as before (#222).
+- **Joining asks for your email too,** so that a password manager saves your email with the new password, not the invitation code (#221).
+- **Password managers work on the sign-in page again:** the list from Apple Passwords closed itself as soon as it opened, because FinGence's fade for its own account menu also reached it (#220).
+- **A backup is really saved when Operations says so:** in Chrome and Edge, FinGence now asks where to save first, writes the file there and reads it back before it says Saved. Before, the browser could refuse the file without a word while the page said it was in your downloads. Other browsers get a link to save it. Making one is also faster (#218).
+- **A document that was set aside says why in plain words beside the document too,** not only in the list above it (#216).
+
+## [2.1.0] - 2026-12-19
+
+Everything from 14 November to 19 December 2026.
+
+### Added
+- **More statements from other banks are read:** when a statement never says which currency it is in, Documents now asks you, then checks it again. FinGence also finds a table whose headings stand apart from it, and joins descriptions that run over several lines. Every document set aside now says why in plain words and what to do next. In our test with statements made by others, 10 of 11 valid ones are accepted (0 before), 9 of them after a person names the currency, and none is accepted wrongly. FinGence was improved on these same statements, so new ones are the real test (#214).
+- **Backups and alerts:** a Superadmin can download everything the workspace holds from Operations, and a script proves that the file restores. The live site is checked every two hours, and the team gets an email when it is down, a request failed on the server or storage is nearly full. The release guide says what happens when AI runs out (#213).
+- **Claude can write the AI report (on since 19 December):** it first studies the period's checked records, then writes all five sections together, so they explain what moved and do not repeat each other. FinGence still fills in every figure, and a section that fails a check shows FinGence's own summary. Groq takes over when Claude cannot be reached (#208).
+- **Fin looks into each run by itself (on since 19 December):** after a run is processed, Claude decides what to check, follows up on what stands out, such as a payee's earlier payments or a possible match in the books, and Today shows the one to three things that matter. It can only read. FinGence fills in every figure, and what still needs a person always comes first (#207).
+- **The public page follows the whole path, from documents to the report:** under the cloth, eight steps show what FinGence does with the same fictional month: choosing files, reading and checking, comparing, unusual payments, where the money went, the cash plan, questions, and the report, which can be downloaded as a PDF. It also says what comes with an account (#205).
+- **A public page for people without an account:** opening FinGence without signing in now shows what it does instead of only a sign-in form. One button checks a fictional month in the visitor's own browser: the bank's records and the books' come together as one cloth, and each of the 8 differences gives its reason. It takes no documents, calls no AI and saves nothing. Everything else still needs an account (#203).
+- **A Help page and a plain privacy notice:** Help, in the account menu, says what each page is for, what confidence and "set aside" mean and what to do about them, the roles, and what FinGence does not do. It also lists everything FinGence keeps, where, for how long and who can see it, how to delete a run, what stays afterwards, and what each AI feature sends. Documents links to it. A "Getting started" card on Documents and an empty Today gives the first steps, until you hide it in that browser (#201).
+- **Claude can answer in Fin (on since 19 December):** Fin shows what it is looking up, then an answer whose figures FinGence filled in and checked, with the model that wrote it and where each figure came from. It can also answer about rent, loans, taxes, the cash flow statement and what to check first. If Claude cannot answer, Fin says why and uses the backup AI or its fixed rules. (#193).
+- **The two local chats can use Claude too:** the finance chatbot and the notes chat answer straight away from checked figures, and say beforehand what is sent. Groq stays as the backup, with its review before sending. The finance chatbot also starts again on a Mac, and the notes chat can be read in the dark theme (#193).
+- **Groundwork for Claude as the assistant:** the server can rebuild a saved period, look things up in it with read-only tools, and check an answer before anyone sees it. Nothing uses it yet, so every page works as before (#192).
+- **One Reports workspace:** the verified report and AI-written management report now sit behind two clear tabs on Reports; the duplicate AI Report navigation item is gone, and old links open the AI tab automatically (#173).
+- **Download the complete verified management report as a PDF:** Reports now exports its cash activity, period comparisons, reconciliation schedules, unusual-record dispositions, forecast evidence, sources, checks and limitations in one review-ready document (#172).
+- **A complete standard management report:** Reports now labels the reporting period, shows every month and the equal-length comparison, keeps each proposed reconciliation statement, lists every unusual record with its disposition, and includes the processing checks behind the figures; the AI report also states when provider limits can leave its checked fallback in place (#171).
+- **Groundwork for the assistant's investigations:** sixteen read-only tools it will use to look things up (exceptions and possible matches, anomalies, categories, the cash plan, confidence) and to compute any derived figure in code, each citing the records behind it. Nothing visible changes yet (#169).
+- **The assistant narrates each run:** on Data, the assistant tells the processing stage by stage as it happens, with each stage's checks, then closes with how many checks passed and what needs you; the full list of checks is one click away (#170).
+- **The assistant's mood on phones:** the assistant's tab shows its face in its current mood, "found something" is announced to screen readers on every screen size, and the pleased hop plays once per run (#167).
+- **The assistant shows how things stand:** its face and a one-line status follow FinGence's own checks (working, found something with a count, unsure, paused, or pleased only when everything is verified), and each person can choose its tone, quiet mode, a plain icon instead of the character, and motion off. Needs `workspace-v10-assistant-controls.sql` on Production first (#166).
+- **Livelier waiting:** while a page or the database loads, the assistant's mascot thinks beside a plain line saying what is loading, with typing dots and a shimmering outline of what is coming; if it takes a while, it says so honestly. Still for reduced motion (#165).
+- **Name your assistant:** Fin is now the default name, and anyone can rename theirs with the pencil button in the panel or on the assistant's page; the name follows a signed-in person to every device. The assistant introduces itself as an AI, and what it knows about Analytics, Forecasting and the AI report is brought up to date. Needs `workspace-v9-assistant.sql` on Production first (#164).
+- The **AI report** now reads like a Bursa-listed company's quarterly or annual report: a cover with highlights, an unaudited statement of cash flows against the corresponding period with opening and closing balances, Part A explanatory notes (seasonality, unusual items, capital spending, borrowings, receipts by segment), and Part B commentary written by AI, whose outlook now follows the six-month cash plan. Printing gives A4 pages with a running header and page numbers (#162).
+- **Forecasting** is now a six-month cash plan: the cash balance month by month with the range past forecasts missed by, each category planned by how it behaves (every month, every few months, or left out as a one-off), the regular and scheduled payments coming up, and how accurate the plan has been on months already known (#161).
+- **Analytics** now explains what drove your cash using the categories your own books use: net cash from operating, investing and financing activities, a statement of cash flows against the previous period, where cash went and came from, customer concentration, key cash ratios, the biggest changes, and operating cash month by month (#160).
+- A Full-year sample on Data: a fictional furniture maker's whole 2025 financial year in ringgit, with two years of bank history, so every page, the annual AI report and the forecast can be shown on a busier, seasonal year (#158).
+- **Testing checklist** (`/uat`) for SAIC's acceptance testing: every signed-in tester works through the UAT tasks and records a result, kind, severity and note per task, saved as they go; Admins and Superadmins see everyone's results, the sign-off criteria and the open issues, and download them as a CSV with testers numbered rather than named. Needs `workspace-v8-uat.sql` on Production first (#154).
+- AI06 users can reject their own suggestions needing review and restore the saved decision, while unverified approval stays blocked (#150; refs #112).
+- AI06 now shows safe review-only matching proposals without changing accounting entries, and prevents incomplete suggestions from being approved (#149; refs #112).
+- AI report page (`/ai-report`): a quarterly or annual style cash report for any processed run, with a summary of results against the preceding period, five sections written by AI over verified facts (every figure filled in and checked by FinGence, or FinGence's own summary instead) and print to PDF; runs only on its own key `GROQ_API_KEY5`. Reports is unchanged (#145).
+- AI06 now considers only final unexplained transactions, preserves failed checks alongside valid suggestions, and supports audited proposal review without changing financial totals (#141).
 - AI06 GPT matching suggestions for unexplained reconciliation items, checked independently before they
   are shown and never changing a figure; owner-scoped role views and a categorised results table
   (#121, #122, #126, #129, #131, #132, #133).
@@ -27,18 +87,59 @@ the new version and its date.
 - Changelog, pull request and issue templates, and a Definition of Done in `CONTRIBUTING.md` (#108, #115).
 
 ### Changed
+- **Sign-in and roles are tighter:** an Admin's unused invitations end when their access does, a server job can be opened only by the person who sent it or an Admin, and passwords are stored with stronger hashing from your next sign-in. Reading a scan in the browser no longer loads anything from another site (#212).
+- **One figure for next month, everywhere:** the PDF and Reports, Finance Q&A and the assistant now give the cash plan's figure, as Today, Documents, Forecasting and the AI report already did. Before, they gave a six-month average, so the March sample had two answers for April (35,230.80 and 35,446.45). The report now lists the planned months and how the plan did on months already known. Without a plan, every place gives the average and calls it that (#210).
+- **Tighter limits on the server:** sign-in attempts are now counted for each person and place together, recording runs has an hourly limit for each person, a run saved from a browser is stored under the size and type its files really have, and a hosted app whose sign-in is not set up correctly closes instead of opening. Nothing changes in normal use (#209).
+- **The first design's example pages are gone:** no page can show its made-up figures any more. A local mode without a page of its own now says so and points to Documents (#204).
+- **An empty page no longer says things that are not so:** before anything is processed, signed-in pages no longer say that results are "computed in your browser" (the live site processes on the server), name a processing method, or offer the old prototype with made-up figures (#202).
+- **One bad row no longer stops the whole run:** in a CSV bank statement or ledger, a row FinGence cannot read is now held back and the rest is processed. Documents lists each held row with its line and reason, Today counts it, confidence is at most "Check advised", and the reports say their totals leave it out. A record that row could have matched is flagged, not explained away. A file still stops when more than 10% of its rows are bad (#197).
+- **A scan read a little below 90% lowers confidence in part, not to zero:** its money now counts at the confidence it was read with, so the Scanned sample shows 85% (Low) instead of 0%. The 90% bar is also listed as a check of its own, so the checks no longer read "all passed" beside a low figure (#194).
+- **Fin dims only where it covers the sign-in words:** on screens like 1440x900, Fin now stays bright beside the headline and only goes quieter where it actually lies over a line of text (#190).
+- **Fin eats the papers behind the sign-in page:** on a wide screen, the dark side of sign-in and joining shows Fin eating a bank statement or ledger, thinking while the AI reads it, and pleased only once code has checked its figures, which then go on to the books, reports and questions. Fin leans towards the pointer and a click feeds it. The headline now reads "Finance and accounting papers, read by AI and checked by code", other paper types are marked coming later, and with "reduce motion" it holds still (#189).
+- **Only FinGence's own scripts can run:** every page now carries a strict Content Security Policy, so the browser refuses any script that FinGence did not stamp for that visit, as well as other sites framing it. Pages are now built for each visit, and reading scans in the browser still works (#188).
+- **Standard browser protections on every page:** FinGence now tells browsers never to guess file types, never to show it inside another site, to send only its name to outside links, and to turn off the camera, microphone, location and payment features it never uses (#187).
+- **The Technical log shows the speed of this visit:** Admins see how fast each page they opened in this browser tab loaded, answered clicks and kept still (LCP, INP and CLS), rated good, needs work or poor. The figures stay in the browser and are never sent or saved, so they clear when the tab reloads (#186).
+- **Documents stays quick with long files:** the document and its verified records, at the bottom of Documents, are only drawn when you scroll near them, so a year of bank lines no longer slows the page. Choosing a line still brings its record into view (#185).
+- **Google's Material colours in light and dark:** the dark theme is neutral grey instead of navy, with lighter grey for what sits higher and soft light accents; the light theme uses the same Material greys, and the dark band, tag and sign-in panel are charcoal instead of navy. Text stays readable in both, and chart colours and layouts are unchanged (#182).
+- **Moving between places slides the page:** going further along Today, Documents, Books, Outlook and Reports (or the tabs inside them) slides the page left, going back slides it right, while the bar, the phone tabs and Fin stay still. The browser back button just swaps the page, and with "reduce motion" nothing slides (#183).
+- **The account menu and Fin are the browser's own popover and dialog:** Esc, a tap elsewhere and the phone's back gesture close them, and on a phone the page behind Fin is out of reach (#181).
+- **Forms say what is wrong after you use them:** on sign-in, joining and changing your password, nothing is red when the page opens. A field says what is wrong, in words above it, once you have left it or tried to send, and the words go as soon as it is right. Sending with a problem lists every problem at the top and puts the cursor in the first one. The password rule is now a hint above its field (#184).
+- **Less motion keeps what shows a change:** with "reduce motion" on, nothing slides or scrolls smoothly, but colour and fade changes still show; dark devices no longer flash white while a page loads (#180).
+- **Five places instead of fourteen menu pages:** Today, Documents (was Data), Books, Outlook and Reports, in a bar at the top or along the bottom of a phone. Reconciliation and Transactions are in Books; Forecasting, Analytics and Anomalies in Outlook; History in Reports; and Team, Operations, the Technical log and the Testing checklist in the account menu. The bar names the company and period you are looking at, and Fin opens beside the page instead of over it on a wide screen. Every old link still works, and no figure changed (#177).
+- **Today is the new first page, in place of Overview:** it opens with the one thing to know, then shows every payment and receipt of the period as woven cloth, where a missing record is a gap and what needs you hangs from it. Below are what was settled without you, the prepared entries, the cash with its plan, the months and how it was all checked. Everyone sees the same page, so Customise dashboard is gone. Data's "Next month, expected net" now comes from the cash plan, as on Forecasting (#176).
+- **One "Needs you" count, and fewer entries left to identify:** Overview, Reconciliation, Data, the menu, Fin's status and the report's action list now count the same records, each once: flagged payments, differences no rule explains, and money with no known purpose. A payment or receipt missing from your books takes the account your books always use for that payee, and says how FinGence knows; what is still open says who was paid and when (#175).
+- **A new look, and Fin in pixels:** every page has new colours in light and dark, a new typeface and quieter buttons, and Fin is now a small block figure with the same six moods. On phones, dates in tables stay on one line, and printed reports no longer cut off table columns. Page layouts and figures are unchanged (#174).
+- AI06 explains verified suggestions, suggestions needing review, abstentions and permanent review decisions using the approved notices (#153).
+- Next.js 16.4.5 (from 16.4.1), clearing moderate advisory GHSA-mfr8-8qww-v76h; a local `next build` no longer stops
+  with `SecurityFatalError` (#144).
 - The Finance chatbot (`finance-chat`) runs on its own Groq key, `GROQ_API_KEY4`, like AI06 on key 3 (#138).
 - "Signal ledger" design: the Overview, Anomalies and Reconciliation lead with what needs attention,
   with counts on the navigation and fewer status chips for Finance users (#123, #124, #125).
 
+### Removed
+- **The Testing checklist is gone:** acceptance testing has ended, so its page, its results page for Admins and their addresses are removed. The answers already given are kept, and Help says so (#211).
+
 ### Fixed
+- **Saved runs open from History again:** on the hosted app, Open and Download report in History said "The saved run could not be opened". The strict security policy added in #188 stopped the browser from fetching the run's documents from FinGence's private storage. It now allows those short-lived links and nothing else there. No saved run was lost (#206).
+- **An earlier amount that is not known no longer reads as zero:** when the older bank history names no payee on some payments, Analytics showed last year's "Payroll to receipts" as 0.0% and "Receipts cover regular costs" far too high, and called payroll new. Those ratios now say "not available", the statements in Analytics and the AI report show a dash, the page names the categories it could not compare, and Fin says they are not known (#200).
+- **The largest-payee lists rank only real payees:** money with no payee on the bank statement no longer takes a place in Analytics, the AI report or Fin's answers as if it were one payee. Its total is shown on a line of its own, "No payee stated", so nothing disappears. Customer concentration no longer reads unnamed customers as one large customer, and says what share of receipts names no payer (#198).
+- **A bank statement with no payee on some rows is processed instead of set aside:** rows such as payroll, statutory contributions, tax and bank charges often name no counterparty. They are now kept and recorded as "Not stated in source", the run says how many there were, and the unusual-transaction checks no longer treat them as one payee (#196).
+- **Scanned documents pair a payment again when OCR misreads one character of its reference:** where the two OCR passes read a reference differently and the other document shows exactly one of those readings, that reading is used for matching and named in the run's checks. It is used only when neither record could be paired as first read. Amounts and dates are never changed this way. The Scanned (OCR) sample once more pairs and corrects the 239.54 against 235.94 payment, so it shows 59 payments and receipts and one open item, not 60 and three (#179).
+- **No more cash plan of zeros when your books have no categories:** with a ledger that has no category column (as with the Unfamiliar CSV sample), Forecasting showed next month at MYR 0.00 and a tested accuracy of ±100%. It now says the cash plan needs your books' categories and shows the six-month average instead. Documents shows that average for next month, Today says why there is no plan, and the AI report no longer says the running balance was missing (#178).
+- A payment (or receipt) the bank statement shows twice under the same reference, while the books record it once, is now reported as a duplicate payment with a prepared entry "to be recovered", instead of making that month's reconciliation stop on its own checks (#159).
+- Testing checklist task 1 now asks testers to sign in with the account they were given, not an invitation code (#156).
+- Testing checklist: answers still being saved when a tester closes or reloads the tab are no longer lost (#155).
+- Signed-in users no longer see a moment of "Public demo" and "Public prototype" wording while their session loads (UAT finding, #147).
+- AI answers that say "decreased by" or "increased by" a negative amount (a double negative) are now withheld, like "lower by" (UAT finding, #147).
+- AI report: the review-of-performance section asks for at most three facts a sentence, after its reply was rejected as malformed twice (UAT finding, #147).
+- AI report: a section stopped by FinGence's per-person limit of six AI calls a minute now waits and retries, like Groq's own rate limit, instead of showing "AI unavailable" (#146).
 - AI06 evidence API no longer returns false "unavailable" errors; it uses its own Groq key and safe
   server-only diagnostics, honours the Finance preview, and polls until saved evidence is ready
   (#127, #128, #130).
 
-## [2.0.0] - to be tagged at the start of UAT
+## [2.0.0] - 2026-11-13
 
-Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026-10-16`) to 15 November 2026.
+Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026-10-16`) to 13 November 2026. Tagged on 19 December 2026.
 
 ### Added
 - FinGence 2.0 ingestion baseline and Phase 1 processing workflow on synthetic data (#4, #13, #15, #16, #21, #29, #52, #55).
@@ -83,5 +184,7 @@ Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026
 - Next.js patched to 16.4.1 (#3).
 - Local scoped backend reads, and private machine-local artefacts kept out of the repository (#11, #12).
 
-[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/fingence-saic-demo-2026-10-16...main
-[2.0.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/fingence-saic-demo-2026-10-16...main
+[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.2.0...main
+[2.2.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/fingence-saic-demo-2026-10-16...v2.0.0

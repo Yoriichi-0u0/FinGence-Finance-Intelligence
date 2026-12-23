@@ -271,7 +271,8 @@ export function ConnectedDemoAiReport({
   }, []);
 
   useEffect(() => {
-    setCommentaryRun(loadCachedReportCommentary(context.processingId));
+    const cached = loadCachedReportCommentary(context.processingId);
+    queueMicrotask(() => { if (mounted.current) setCommentaryRun(cached); });
   }, [context.processingId]);
 
   useEffect(() => {
@@ -343,7 +344,7 @@ export function ConnectedDemoAiReport({
     setError("");
     setNotice("");
     window.requestAnimationFrame(() => {
-      commentarySection.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      commentarySection.current?.scrollIntoView({ block: "nearest" });
     });
     try {
       const next = await generateReportCommentary(index, gatewayQaModel, {
@@ -420,7 +421,7 @@ export function ConnectedDemoAiReport({
   }
 
   function viewReport() {
-    reportPreview.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    reportPreview.current?.scrollIntoView({ block: "start" });
   }
 
   return (

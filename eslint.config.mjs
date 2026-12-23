@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     ".local/**",
     ".playwright-cli/**",
     "output/playwright/**",
+    // Copied from the installed packages (scripts/ocr-assets.mjs).
+    "public/ocr/**",
   ]),
 ]);
 

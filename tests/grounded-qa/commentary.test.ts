@@ -19,12 +19,12 @@ beforeAll(async () => {
 // Every request must pass the gateway's own validation, exactly as `/api/ai/ask` applies it (a live call was refused once for a long question).
 const writes = (sentences: () => Sentence[], seen: AskRequest[] = []): QaModel => ({ async call(req) { if (!askRequestSchema.safeParse(req).success) throw Error('request the gateway would refuse'); seen.push(req); return { content: { answer: { kind: 'ANSWERED', sentences: sentences(), derived: [] } }, receipt }; } });
 const ideal = (): Sentence[] => {
-    const cash = id(/^Cash summary/), rec = id(/^Reconciliation of/), anomalies = id(/^Anomaly review candidates/), forecast = id(/^Next-month cash baseline/);
+    const cash = id(/^Cash summary/), rec = id(/^Reconciliation of/), anomalies = id(/^Anomaly review candidates/), forecast = id(/^Cash plan for/);
     return [
         { text: `In {${cash}.period}, money in was {${cash}.moneyIn} and money out was {${cash}.moneyOut}, a net cash movement of {${cash}.net}.`, cites: [cash] },
         { text: `The bank-versus-ledger difference is {${rec}.difference}, with {${rec}.matched} items matched and {${rec}.exceptions} exceptions still open for review.`, cites: [rec] },
         { text: `There are {${anomalies}.candidates} anomaly review candidates, each a reason to review rather than a finding.`, cites: [anomalies] },
-        { text: `The next-month cash baseline for {${forecast}.period} is a net {${forecast}.net}, the average of the last {${forecast}.basisMonths} months.`, cites: [forecast] },
+        { text: `The cash plan for {${forecast}.period} is a net {${forecast}.net}, typically off by {${forecast}.typicalMiss}.`, cites: [forecast] },
     ];
 };
 
@@ -43,7 +43,7 @@ describe('AI management commentary over verified facts', () => {
             'In March 2026, money in was MYR 68,633.32 and money out was MYR 40,401.31, a net cash movement of MYR 28,232.01.',
             expect.stringMatching(/^The bank-versus-ledger difference is −MYR 2,692\.92, with 50 items matched and 9 exceptions still open for review\.$/),
             expect.stringMatching(/^There are \d+ anomaly review candidates/),
-            'The next-month cash baseline for April 2026 is a net MYR 35,446.45, the average of the last 6 months.',
+            'The cash plan for April 2026 is a net MYR 35,230.80, typically off by MYR 3,788.68.',
         ]);
     });
     it.each([

@@ -1,13 +1,6 @@
 import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Check,
-  CircleDot,
   CircleEllipsis,
-  Info,
-  Sparkles,
-} from "lucide-react";
+  } from "lucide-react";
 
 export function PageHeader({
   title,
@@ -69,53 +62,6 @@ export function Panel({
   );
 }
 
-export function MetricCard({
-  label,
-  value,
-  trend,
-  comparison,
-  icon,
-  tone = "teal",
-}: {
-  label: string;
-  value: string;
-  trend: number;
-  comparison: string;
-  icon: React.ReactNode;
-  tone?: "teal" | "indigo";
-}) {
-  const positive = trend >= 0;
-  const TrendIcon = positive ? ArrowUpRight : ArrowDownRight;
-  return (
-    <article className="panel-shadow min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-[var(--muted-strong)]">{label}</p>
-          <p className="mt-2 whitespace-nowrap text-[24px] font-semibold leading-none tracking-[-0.035em] text-[var(--ink)] sm:text-[27px]">
-            {value}
-          </p>
-        </div>
-        <span
-          className={`grid size-10 shrink-0 place-items-center rounded-full border ${
-            tone === "teal"
-              ? "border-[var(--brand-line)] bg-[var(--brand-soft)] text-[var(--brand)]"
-              : "border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--indigo)]"
-          }`}
-        >
-          {icon}
-        </span>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className={`inline-flex items-center font-semibold ${positive ? "text-[var(--green)]" : "text-[var(--red)]"}`}>
-          <TrendIcon aria-hidden="true" className="mr-1" size={15} />
-          {positive ? "+" : ""}{trend.toFixed(1)}%
-        </span>
-        <span className="text-[var(--muted)]">{comparison}</span>
-      </div>
-    </article>
-  );
-}
-
 const statusStyles: Record<string, string> = {
   Matched: "bg-[var(--green-soft)] text-[var(--green)] ring-green-200",
   Suggested: "bg-blue-50 text-blue-700 ring-blue-200",
@@ -159,76 +105,6 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function RiskBadge({ risk }: { risk: "High" | "Medium" }) {
-  const high = risk === "High";
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset ${
-        high
-          ? "bg-[var(--red-soft)] text-[var(--red)] ring-red-200"
-          : "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200"
-      }`}
-    >
-      <AlertTriangle aria-hidden="true" size={12} />
-      {risk} Risk
-    </span>
-  );
-}
-
-export function ProgressBar({
-  value,
-  tone = "teal",
-  label,
-}: {
-  value: number;
-  tone?: "teal" | "indigo" | "amber";
-  label?: string;
-}) {
-  const color = tone === "teal" ? "bg-[var(--teal)]" : tone === "indigo" ? "bg-[var(--indigo)]" : "bg-[var(--amber)]";
-  return (
-    <div>
-      {label ? <span className="sr-only">{label}</span> : null}
-      <div className="h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
-      </div>
-    </div>
-  );
-}
-
-export function PrototypeLabel() {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-      <Info aria-hidden="true" size={14} />
-      Mock prototype data
-    </span>
-  );
-}
-
-export function InsightIcon() {
-  return (
-    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--teal-soft)] text-[var(--teal)]">
-      <Sparkles aria-hidden="true" size={18} />
-    </span>
-  );
-}
-
-export function ConfidenceRing({ value, size = "md" }: { value: number; size?: "sm" | "md" | "lg" }) {
-  const dimensions = size === "sm" ? "size-14 text-sm" : size === "lg" ? "size-32 text-3xl" : "size-20 text-lg";
-  const tone = value >= 90 ? "var(--teal)" : value >= 80 ? "var(--indigo)" : "var(--amber)";
-  return (
-    <div
-      className={`grid shrink-0 place-items-center rounded-full font-semibold ${dimensions}`}
-      style={{
-        color: tone,
-        background: `radial-gradient(circle closest-side, var(--surface) 81%, transparent 82%), conic-gradient(${tone} ${value}%, var(--surface-sunken) 0)`,
-      }}
-      aria-label={`${value}% confidence`}
-    >
-      {value}%
-    </div>
-  );
-}
-
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="grid min-h-52 place-items-center px-6 py-12 text-center">
@@ -238,22 +114,5 @@ export function EmptyState({ title, description }: { title: string; description:
         <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--muted)]">{description}</p>
       </div>
     </div>
-  );
-}
-
-export function PassBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--green-soft)] px-2 py-1 text-[11px] font-bold text-[var(--green)] ring-1 ring-inset ring-green-200">
-      <Check aria-hidden="true" size={12} /> PASS
-    </span>
-  );
-}
-
-export function DotLegend({ color, label }: { color: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[var(--muted-strong)] sm:text-xs">
-      <CircleDot aria-hidden="true" size={12} style={{ color }} fill={color} />
-      {label}
-    </span>
   );
 }

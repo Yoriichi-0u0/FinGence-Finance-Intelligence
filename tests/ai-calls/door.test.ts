@@ -60,6 +60,15 @@ describe('the AI-call door', () => {
         await recordAiRefusal({ feature: 'finance-qa', model: 'openai/gpt-oss-120b' }, 'REFUSED_BEFORE_MODEL');
         expect(calls.map(c => [c.call.keyLabel, c.call.status, c.call.reasonCode, c.call.inputTokens])).toEqual([['key-2', 'OK', null, 1000], [null, 'REFUSED', 'REFUSED_BEFORE_MODEL', null]]);
     });
+    it('reads a Claude reply: Anthropic as the provider, cached tokens counted and priced, and no guess for an unknown model', async () => {
+        const calls = capture(), message = { type: 'message', id: 'msg_1', model: 'claude-opus-5-5', content: [], stop_reason: 'end_turn', stop_details: null,
+            usage: { input_tokens: 10, cache_creation_input_tokens: 100, cache_read_input_tokens: 1_000, output_tokens: 5 } };
+        await withAiCall({ feature: 'finance-chat', model: 'claude-opus-5-5' }, async () => message);
+        await withAiCall({ feature: 'finance-chat', model: 'claude-new' }, async () => ({ ...message, model: 'claude-new' }));
+        expect(calls[0].call).toMatchObject({ provider: 'ANTHROPIC', inputTokens: 1_110, outputTokens: 5 });
+        expect(calls[0].call.estimatedUsd).toBeCloseTo((10 * 4 + 100 * 5 + 1_000 * 0.2 + 5 * 20) / 1e6, 12);
+        expect([calls[1].call.provider, calls[1].call.estimatedUsd]).toEqual(['ANTHROPIC', null]);
+    });
     it('an unknown model is logged without a guessed cost', async () => {
         const calls = capture();
         await withAiCall({ feature: 'finance-chat', model: 'some/new-model' }, async () => ({ ...completion, model: 'some/new-model' }));

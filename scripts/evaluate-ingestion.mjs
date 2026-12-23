@@ -89,7 +89,7 @@ const md = [
     `| M3s | Straight-through, scans and photos | ${rate(exact(scans), scans.length)}; held-out only ${rate(exact(heldScans), heldScans.length)}${heldBScans.length ? `; set B only ${rate(exact(heldBScans), heldBScans.length)}` : ''} | Reported | — |`,
     ...(ambiguous.length ? [`| — | Ambiguous-by-design documents refused | ${rate(ambiguous.filter(r => r.outcome === 'QUARANTINED').length, ambiguous.length)} | 100% | ${ambiguous.every(r => r.outcome === 'QUARANTINED') ? '**Met**' : '**Not met**'} |`] : []),
     `| M4 | Invalid documents refused | ${rate(mustRefuse.filter(r => r.outcome === 'QUARANTINED').length, mustRefuse.length)} | 100% | ${verdict('M4')} |`,
-    ...(externalValid.length ? [`| — | External documents (made by others) read exactly | ${rate(exact(externalValid), externalValid.length)}; refused where allowed: ${externalValid.filter(r => r.outcome === 'QUARANTINED' && r.meets).length} | Reported | — |`] : []),
+    ...(externalValid.length ? [`| — | External documents (made by others) read exactly | ${rate(exact(externalValid), externalValid.length)}; ${exact(externalValid.filter(r => r.currencyGiven))} of them after a person gave the currency the document does not print; refused where allowed: ${externalValid.filter(r => r.outcome === 'QUARANTINED' && r.meets).length} | Reported | — |`] : []),
     ...(externalRefuse.length ? [`| — | External tampered or out-of-scope documents refused | ${rate(externalRefuse.filter(r => r.outcome === 'QUARANTINED').length, externalRefuse.length)} | Reported | — |`] : []),
     `| M5 | Document type and currency identified | type ${roleOk.length} / ${identified.length}; currency ${currencyOk.length} / ${identified.length} | 100% | ${verdict('M5')} |`,
     `| M6 | Rows read exactly by the proposed layout (before the checks) | ${rate(sum(reading, r => r.readExact), sum(reading, r => r.truthRows))} | Reported | — |`,
@@ -105,7 +105,7 @@ const md = [
     ...[...groups].map(([g, rs]) => `| ${g} | ${rs.length} | ${exact(rs)} | ${rs.filter(r => r.outcome === 'QUARANTINED').length} | ${rs.filter(r => r.outcome === 'FALSE_ACCEPTANCE').length} | ${rs.filter(r => r.meets).length} | ${sum(rs, r => r.readExact)} / ${sum(rs, r => r.truthRows)} |`),
     '',
     '### Every valid document that was not accepted exactly', '', '| Document | Outcome | Read exactly | Why |', '| --- | --- | --- | --- |',
-    ...[...valid.filter(r => r.outcome !== 'ACCEPTED_EXACT'), ...results.filter(r => r.corpus === 'AGAMI')].map(r => `| ${r.id} | ${r.outcome} | ${r.readExact} / ${r.truthRows ?? '—'}${r.sourceBalanceBreaks ? ` (source balance breaks: ${r.sourceBalanceBreaks})` : ''} | ${why(r)} |`),
+    ...[...valid.filter(r => r.outcome !== 'ACCEPTED_EXACT'), ...externalValid.filter(r => r.outcome !== 'ACCEPTED_EXACT'), ...results.filter(r => r.corpus === 'AGAMI')].map(r => `| ${r.id} | ${r.outcome} | ${r.readExact} / ${r.truthRows ?? '—'}${r.sourceBalanceBreaks ? ` (source balance breaks: ${r.sourceBalanceBreaks})` : ''} | ${why(r)} |`),
 ];
 const text = md.join('\n') + '\n';
 if (out) writeFileSync(out, text); else process.stdout.write(text);

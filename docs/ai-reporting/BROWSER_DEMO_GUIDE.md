@@ -20,7 +20,7 @@ registered repository-owned synthetic CSV or a session-only CSV/XLSX upload
   -> structurally checked, review-required explanation
 ```
 
-The sample is [`public/samples/ai-reporting/realistic_company_ledger.csv`](../../public/samples/ai-reporting/realistic_company_ledger.csv). Its source-value totals are not interpreted as revenue, expenses, profit or cash flow. Statistical findings are review candidates, not fraud conclusions.
+The monthly sample is [`public/demo/demo-bank-statement-2026-03.csv`](../../public/demo/demo-bank-statement-2026-03.csv). Its source-value totals are not interpreted as revenue, expenses, profit or cash flow. Statistical findings are review candidates, not fraud conclusions.
 
 ## Start locally
 

@@ -12,6 +12,8 @@ A bank record counts towards the percentage only when all three hold:
 | **Checked** | every stage behind the figures (identify, extract, interpret, verify, reconcile, analyse) was verified. If one was not, there is **no percentage**: the result is shown as incomplete. The forecast and report stages don't count: a forecast is legitimately unavailable without seven months of history |
 | **Explained** | it is matched to the books or resolved by a stated rule (timing, correcting entry), against a ledger that was itself read reliably, and it is not an unusual record the books could not settle |
 
+**A scan read below the bar** (17 December 2026): a document whose only shortfall is OCR below 90%, with its amounts confirmed by the arithmetic anchor, counts **in part**, at the confidence it was read with. A ledger read that way lowers what it explains in the same proportion. The bar is also listed as a check of its own, one per scanned document, so the checks never read "all passed" beside a low figure. Before this, the Scanned sample (ledger scan at 85%) showed 0% beside 72 of 72 checks; it now shows **85%, Low**, with 72 of 73 checks. A document wrong in any other way still counts as nothing.
+
 **Bands:** 98% and above is **High**; 90–98% is **Check advised**; below 90% is **Low**.
 
 The percentage is rounded down to one decimal, so it never shows 100% unless every cent counts. The popover lists what fell short, by value and with the reason.

@@ -1,7 +1,7 @@
 # FinGence 2.0 AI M1 — layout interpretation with deterministic acceptance
 
-Branch `claude/fingence2-ai-m1-interpretation`, stacked on `main` (`cb5db46`). The plan and model
-selection are in the [AI roadmap](../architecture/fingence2-ai-roadmap.md).
+How FinGence reads a document it has no rules for. It is on in Production. The plan and model
+selection of November 2026 are in the [AI roadmap](../archive/architecture/fingence2-ai-roadmap.md).
 
 ## What it does
 
@@ -52,7 +52,7 @@ exact signatures, the AI evidence window, every gate, the canonical materializat
 
 - **Text PDFs.** pdf.js (legacy build, which works in older browsers and Node) reads the text layer with each run's position (`pdf.ts`).
 - **Scanned PDF pages and images.** These are read by **OCR in the browser** with tesseract.js, using the English model and no dictionary, since statement text is codes and figures (`ocr.ts`).
-  - The image never leaves the browser. The OCR engine and its language data are downloaded from jsDelivr.
+  - The image never leaves the browser. FinGence itself serves the OCR engine and its language data, from `/ocr`.
   - Scanned pages are rendered with pdf.js's `print` intent, because the normal intent waits on `requestAnimationFrame` and stalls in a background tab.
 - **Words → table by geometry alone** (`positioned.ts`):
   - Lines are words that share a baseline, corrected for page skew.
@@ -135,12 +135,12 @@ the code): a dedicated Groq project key with a spend limit set in the Groq conso
 rate-limit rule on `/api/ai/interpret`; and a bot challenge (e.g. Vercel BotID or Cloudflare Turnstile)
 if abuse is observed.
 
-**Production remains Phase 1 until the owner sets `FINGENCE_AI_GATEWAY=1` and the budget store on Vercel.**
-Rollback is to unset `FINGENCE_AI_GATEWAY`.
+**It is on in Production** (`FINGENCE_AI_GATEWAY=1` with the budget store). To turn it off, unset `FINGENCE_AI_GATEWAY` and redeploy, or
+use the AI switch on Operations.
 
 ## Evaluation
 
-See [the M1 evaluation](../research/fingence2-ai-m1-evaluation.md) and the reproducible harness `tests/interpretation/live-eval.test.ts`. The harness is opt-in and billable.
+See [the M1 evaluation](../archive/research/fingence2-ai-m1-evaluation.md) and the reproducible harness `tests/interpretation/live-eval.test.ts`. The harness is opt-in and billable.
 
 ```bash
 FINGENCE_AI_LIVE_EVAL=1 GROQ_API_KEY=... \

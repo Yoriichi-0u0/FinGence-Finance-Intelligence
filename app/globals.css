@@ -1,77 +1,107 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "verified ledger".
- * Ink-navy chrome from the logo, an electric indigo brand accent, and plain status colours
- * (verified green, attention amber, flagged rose). Every colour is a token so the whole app
- * has a light and a dark theme: the system setting by default, or the choice saved by the
- * theme switch (data-theme on <html>).
+ * FinGence design system: "Woven".
+ * Neutral grey ground, one indigo for anything you can press, and six thread colours for the records themselves. Solid,
+ * dark objects are kept for what needs a person. Every colour is a token, so the whole app has a light and a dark theme:
+ * the system setting by default, or the choice saved by the theme switch (data-theme on <html>).
+ *
+ * The colours follow Google's Material Design 3 (m3.material.io, colour roles and dark theme): every value is a tone of a
+ * tonal palette from Google's material-color-utilities 0.3.0, seeded with Woven's indigo #2b34c4. Grounds come from the
+ * neutral palettes (chroma 6 and 8, so grey with a trace of the indigo); in dark, a higher surface is a lighter tone
+ * (page 6, card 10, raised 12, sunken 22) and accents are the light tone 80. Indigo accents keep the seed's own chroma;
+ * soft fills use the M3 tonal-spot primary (chroma 36). Good and warning are M3 custom colours (chroma 48), bad is the
+ * M3 error palette. The six threads were validated for charts separately and are unchanged.
+ * tests/design/look.test.ts checks that text stays readable in both themes and that the grounds stay neutral.
  */
 :root {
   color-scheme: light;
-  --canvas: #f2f4f8;
+  --canvas: #fbf8ff;
   --surface: #ffffff;
-  --surface-subtle: #fafafc;
-  --surface-sunken: #eeeff3;
-  --ink: #0a1226;
-  --muted: #4d5568;
-  --muted-strong: #2b3245;
-  --border: #e4e6ec;
-  --border-strong: #c6cad5;
+  --surface-subtle: #f0ecf4;
+  --surface-sunken: #e4e1e9;
+  --ink: #1b1b21;
+  --muted: #46464f;
+  --muted-strong: #303038;
+  --border: #c7c5d0;
+  --border-strong: #777680;
+
+  /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
+     two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
+  --thread-1: #0a96cc;
+  --thread-2: #2b34c4;
+  --thread-3: #ed3f9d;
+  --thread-4: #c73b08;
+  --thread-5: #9022f5;
+  --thread-6: #bd8605;
+  --warp: rgb(66 76 216 / 0.15);
+  /* A tag hanging from the cloth: the one solid thing on the page, for what needs a person. */
+  --tag: #303036;
+  --on-tag: #f2eff7;
+  --tag-muted: #c7c5d0;
+  --tag-line: #47464c;
+  /* Fin's own two blues. */
+  --fin: #2f6df6;
+  --fin-edge: #1e40af;
 
   /*
-   * Signal ledger: three levels of loudness.
+   * Levels of loudness, kept from Signal ledger until each page is replaced.
    * Needs you: solid attention / caution fills with white text.
-   * Headline: the ledger-navy band with white figures.
+   * Headline: the dark band with white figures.
    * Routine: grey text and a green tick, no card.
    */
-  --attention: #c42a4a;
-  --caution: #9a4f06;
+  --attention: #ba1a1a;
+  --caution: #934b00;
   --on-solid: #ffffff;
-  --band: #0b1736;
+  --band: #303036;
   --band-ink: #ffffff;
-  --band-muted: #a9b8da;
-  --band-good: #7be3b0;
-  --band-line: rgb(255 255 255 / 0.12);
-  --routine: #5b6478;
-  --tick: #0a6b48;
+  --band-muted: #c7c5d0;
+  --band-good: #70dba8;
+  --band-line: #47464c;
+  --routine: #46464f;
+  --tick: #005236;
 
-  --brand: #1d4ed8;
-  --brand-strong: #1e40af;
-  --brand-ink: #1e3a8a;
-  --brand-soft: #eaf1ff;
-  --brand-line: #bfd3fb;
-  --brand-solid: #1d4ed8;
-  --brand-solid-hover: #1e40af;
-  --cyan: #0891b2;
-  --violet: #8b5cf6;
+  --brand: #424cd8;
+  --brand-strong: #262fc0;
+  --brand-ink: #262fc0;
+  --brand-soft: #e0e0ff;
+  --brand-line: #bec2ff;
+  --brand-solid: #424cd8;
+  --brand-solid-hover: #262fc0;
+  /* A quiet button: a tint of whatever it sits on. */
+  --press: rgb(66 76 216 / 0.08);
+  --press-hover: rgb(66 76 216 / 0.15);
+  --cyan: #087aa6;
+  --violet: #7c2fd0;
 
-  --good: #0d8a5c;
-  --good-ink: #0a6b48;
-  --good-soft: #e6f6ee;
-  --good-line: #b5e3cb;
-  --warn: #b25e09;
-  --warn-ink: #8a4a07;
-  --warn-soft: #fff5e5;
-  --warn-line: #f5d29b;
-  --bad: #c42a4a;
-  --bad-ink: #9f1d3a;
-  --bad-soft: #fff0f3;
-  --bad-line: #f6bccb;
+  --good: #006c48;
+  --good-ink: #005236;
+  --good-soft: #def7e6;
+  --good-line: #a7d0b7;
+  --warn: #934b00;
+  --warn-ink: #703800;
+  --warn-soft: #ffede3;
+  --warn-line: #f1bc97;
+  --bad: #ba1a1a;
+  --bad-ink: #93000a;
+  --bad-soft: #ffedea;
+  --bad-line: #f5b7b0;
 
-  --rail: #081124;
-  --rail-raise: #111c38;
-  --rail-ink: #e6edf9;
-  --rail-muted: #91a0c2;
-  --rail-line: rgb(255 255 255 / 0.09);
+  --rail: #1b1b21;
+  --rail-ink: #f2eff7;
+  --rail-muted: #c7c5d0;
+  --rail-mark: #bec2ff;
+  /* A tick on the rail. The rail is dark in both themes, so this is the dark theme's green, never the light one. */
+  --rail-good: #53be8e;
 
-  --gradient-brand: linear-gradient(120deg, #1e40af 0%, #2563eb 52%, #38bdf8 100%);
-  --shadow-panel: 0 1px 2px rgb(10 16 36 / 0.06), 0 10px 26px -14px rgb(10 16 36 / 0.16);
-  --shadow-raise: 0 2px 4px rgb(14 19 48 / 0.06), 0 16px 40px -16px rgb(14 19 48 / 0.22);
-  --chart-grid: #e4e9f2;
-  --chart-in: #1d4ed8;
-  --chart-out: #eb6834;
-  --chart-net: #1baf7a;
+  --gradient-brand: linear-gradient(#5d67f2, #5d67f2);
+  /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
+  --shadow-panel: 0 0 #0000;
+  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 44px -18px rgb(0 0 0 / 0.24);
+  --chart-grid: #e4e1e9;
+  --chart-in: var(--thread-2);
+  --chart-out: var(--thread-4);
+  --chart-net: var(--thread-1);
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -88,142 +118,183 @@
   --green-soft: var(--good-soft);
 }
 
-/* Dark theme tokens (system setting unless the switch chose light, or the switch chose dark). */
-@media (prefers-color-scheme: dark) {
+/*
+ * Dark theme tokens (system setting unless the switch chose light, or the switch chose dark). The two copies must match.
+ * Both are for screens only, so a printed report is always light.
+ */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #050914;
-    --surface: #0e1628;
-    --surface-subtle: #121c33;
-    --surface-sunken: #0a1222;
-    --ink: #e7eefb;
-    --muted: #a9b5ce;
-    --muted-strong: #b9c5de;
-    --border: #1f2c4a;
-    --border-strong: #2f3f66;
-    --attention: #b3203f;
-    --caution: #9a4f06;
-    --band: #13245a;
-    --band-muted: #a9b8da;
-    --band-line: rgb(255 255 255 / 0.1);
-    --routine: #8d99b5;
-    --tick: #4fd69b;
-    --brand: #6ea8fe;
-    --brand-strong: #93bdff;
-    --brand-ink: #a9c8ff;
-    --brand-soft: #12264d;
-    --brand-line: #2a4a86;
-    --brand-solid: #2563eb;
-    --brand-solid-hover: #3b82f6;
-    --cyan: #38c6e4;
-    --good: #3ccf8e;
-    --good-ink: #6be0a9;
-    --good-soft: #0e2a22;
-    --good-line: #1d5741;
-    --warn: #f2aa4c;
-    --warn-ink: #f8c47c;
-    --warn-soft: #2d200d;
-    --warn-line: #6a4a17;
-    --bad: #ff7a93;
-    --bad-ink: #ff9cb0;
-    --bad-soft: #321320;
-    --bad-line: #6d2a3f;
-    --rail: #050a17;
-    --rail-raise: #0e1730;
-    --shadow-panel: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
-    --shadow-raise: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 44px -18px rgb(0 0 0 / 0.8);
-    --chart-grid: #1f2c4a;
-    --chart-in: #3987e5;
-    --chart-out: #d95926;
-    --chart-net: #199e70;
+    --canvas: #131318;
+    --surface: #1b1b21;
+    --surface-subtle: #1f1f25;
+    --surface-sunken: #34343a;
+    --ink: #e4e1e9;
+    --muted: #c7c5d0;
+    --muted-strong: #e3e1ec;
+    --border: #46464f;
+    --border-strong: #91909a;
+    --thread-1: #2ba5e2;
+    --thread-2: #5759fd;
+    --thread-3: #e666b6;
+    --thread-4: #d54f08;
+    --thread-5: #ae2dc7;
+    --thread-6: #c29721;
+    --warp: rgb(190 194 255 / 0.17);
+    --tag: #e4e1e9;
+    --on-tag: #303036;
+    --tag-muted: #46464f;
+    --tag-line: #acaab4;
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
+    --attention: #ba1a1a;
+    --caution: #934b00;
+    --band: #2a292f;
+    --band-line: #47464c;
+    --routine: #c7c5d0;
+    --tick: #70dba8;
+    --brand: #bec2ff;
+    --brand-strong: #e0e0ff;
+    --brand-ink: #e0e0ff;
+    --brand-soft: #3d4278;
+    --brand-line: #555a92;
+    --brand-solid: #424cd8;
+    --brand-solid-hover: #262fc0;
+    --press: rgb(190 194 255 / 0.16);
+    --press-hover: rgb(190 194 255 / 0.26);
+    --cyan: #2fa9e6;
+    --violet: #9a5cf0;
+    --good: #53be8e;
+    --good-ink: #70dba8;
+    --good-soft: #20352a;
+    --good-line: #284e3b;
+    --warn: #ffb782;
+    --warn-ink: #ffdcc5;
+    --warn-soft: #422b1a;
+    --warn-line: #633e22;
+    --bad: #ffb4ab;
+    --bad-ink: #ffdad6;
+    --bad-soft: #442926;
+    --bad-line: #673b36;
+    --rail: #0e0e13;
+    --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
+    --chart-grid: #303036;
+    --rail-mark: #bec2ff;
+    --rail-muted: #c7c5d0;
+    --rail-ink: #e4e1e9;
+    --band-good: #70dba8;
+    --band-muted: #c7c5d0;
   }
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #050914;
-  --surface: #0e1628;
-  --surface-subtle: #121c33;
-  --surface-sunken: #0a1222;
-  --ink: #e7eefb;
-  --muted: #a9b5ce;
-  --muted-strong: #b9c5de;
-  --border: #1f2c4a;
-  --border-strong: #2f3f66;
-  --attention: #b3203f;
-  --caution: #9a4f06;
-  --band: #13245a;
-  --band-muted: #a9b8da;
-  --band-line: rgb(255 255 255 / 0.1);
-  --routine: #8d99b5;
-  --tick: #4fd69b;
-  --brand: #6ea8fe;
-  --brand-strong: #93bdff;
-  --brand-ink: #a9c8ff;
-  --brand-soft: #12264d;
-  --brand-line: #2a4a86;
-  --brand-solid: #2563eb;
-  --brand-solid-hover: #3b82f6;
-  --cyan: #38c6e4;
-  --good: #3ccf8e;
-  --good-ink: #6be0a9;
-  --good-soft: #0e2a22;
-  --good-line: #1d5741;
-  --warn: #f2aa4c;
-  --warn-ink: #f8c47c;
-  --warn-soft: #2d200d;
-  --warn-line: #6a4a17;
-  --bad: #ff7a93;
-  --bad-ink: #ff9cb0;
-  --bad-soft: #321320;
-  --bad-line: #6d2a3f;
-  --rail: #050a17;
-  --rail-raise: #0e1730;
-  --shadow-panel: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
-  --shadow-raise: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 44px -18px rgb(0 0 0 / 0.8);
-  --chart-grid: #1f2c4a;
-  --chart-in: #3987e5;
-  --chart-out: #d95926;
-  --chart-net: #199e70;
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #131318;
+    --surface: #1b1b21;
+    --surface-subtle: #1f1f25;
+    --surface-sunken: #34343a;
+    --ink: #e4e1e9;
+    --muted: #c7c5d0;
+    --muted-strong: #e3e1ec;
+    --border: #46464f;
+    --border-strong: #91909a;
+    --thread-1: #2ba5e2;
+    --thread-2: #5759fd;
+    --thread-3: #e666b6;
+    --thread-4: #d54f08;
+    --thread-5: #ae2dc7;
+    --thread-6: #c29721;
+    --warp: rgb(190 194 255 / 0.17);
+    --tag: #e4e1e9;
+    --on-tag: #303036;
+    --tag-muted: #46464f;
+    --tag-line: #acaab4;
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
+    --attention: #ba1a1a;
+    --caution: #934b00;
+    --band: #2a292f;
+    --band-line: #47464c;
+    --routine: #c7c5d0;
+    --tick: #70dba8;
+    --brand: #bec2ff;
+    --brand-strong: #e0e0ff;
+    --brand-ink: #e0e0ff;
+    --brand-soft: #3d4278;
+    --brand-line: #555a92;
+    --brand-solid: #424cd8;
+    --brand-solid-hover: #262fc0;
+    --press: rgb(190 194 255 / 0.16);
+    --press-hover: rgb(190 194 255 / 0.26);
+    --cyan: #2fa9e6;
+    --violet: #9a5cf0;
+    --good: #53be8e;
+    --good-ink: #70dba8;
+    --good-soft: #20352a;
+    --good-line: #284e3b;
+    --warn: #ffb782;
+    --warn-ink: #ffdcc5;
+    --warn-soft: #422b1a;
+    --warn-line: #633e22;
+    --bad: #ffb4ab;
+    --bad-ink: #ffdad6;
+    --bad-soft: #442926;
+    --bad-line: #673b36;
+    --rail: #0e0e13;
+    --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
+    --chart-grid: #303036;
+    --rail-mark: #bec2ff;
+    --rail-muted: #c7c5d0;
+    --rail-ink: #e4e1e9;
+    --band-good: #70dba8;
+    --band-muted: #c7c5d0;
+  }
 }
 
 /*
  * Dark theme for the Tailwind palette classes older pages still use (bg-slate-50, text-amber-950 …):
  * light shades become deep tinted surfaces and dark shades become light text, so those pages follow the theme too.
  */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-slate-50: #121c33; --color-slate-100: #172240; --color-slate-200: #223052; --color-slate-300: #344568; --color-slate-400: #6a7296; --color-slate-500: #8a92b4; --color-slate-600: #a9b0cc; --color-slate-700: #c3c8de; --color-slate-800: #d9ddec; --color-slate-900: #e9ecf7; --color-slate-950: #f3f5fc;
-    --color-amber-50: #2a1e0c; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-    --color-red-50: #301420; --color-red-200: #6d2a3f; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-    --color-green-50: #0e2a22; --color-green-100: #12352b; --color-green-200: #1d5741; --color-green-800: #6be0a9;
-    --color-emerald-50: #0e2a22; --color-emerald-100: #12352b; --color-emerald-200: #1d5741; --color-emerald-800: #6be0a9; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-    --color-teal-50: #12264d; --color-teal-100: #163059; --color-teal-200: #2a4a86; --color-teal-300: #3f6fc4; --color-teal-500: #6ea8fe; --color-teal-600: #82b4fe; --color-teal-700: #9cc3ff; --color-teal-800: #b3d0ff; --color-teal-900: #cadeff; --color-teal-950: #e1ecff;
-    --color-indigo-50: #12264d; --color-indigo-200: #2a4a86; --color-indigo-400: #6ea8fe; --color-indigo-500: #82b4fe; --color-indigo-700: #b3d0ff; --color-indigo-900: #d2e3ff; --color-indigo-950: #e8f0ff;
-    --color-blue-50: #0f2240; --color-blue-200: #234a7a; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-    --color-sky-50: #0c2333; --color-sky-100: #0f2c40; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-    --color-violet-100: #2a1c4d; --color-violet-950: #ece4ff;
-    --color-rose-100: #3a1424; --color-rose-950: #ffe4ea;
+    --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
+    --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
+    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
+    --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
+    --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
+    --color-indigo-50: #22265c; --color-indigo-200: #444980; --color-indigo-400: #8c94ff; --color-indigo-500: #99a1ff; --color-indigo-700: #b8bcff; --color-indigo-900: #d6d7ff; --color-indigo-950: #eae9ff;
+    --color-blue-50: #1b2055; --color-blue-200: #444980; --color-blue-700: #b4b9ff; --color-blue-900: #d9daff;
+    --color-sky-50: #142531; --color-sky-100: #1d2e3a; --color-sky-900: #c9e6ff; --color-sky-950: #e5f2ff;
+    --color-violet-100: #2a2538; --color-violet-950: #eee4ff;
+    --color-rose-100: #361d1a; --color-rose-950: #ffe5e2;
   }
 }
-:root[data-theme="dark"] {
-  --color-slate-50: #121c33; --color-slate-100: #172240; --color-slate-200: #223052; --color-slate-300: #344568; --color-slate-400: #6a7296; --color-slate-500: #8a92b4; --color-slate-600: #a9b0cc; --color-slate-700: #c3c8de; --color-slate-800: #d9ddec; --color-slate-900: #e9ecf7; --color-slate-950: #f3f5fc;
-  --color-amber-50: #2a1e0c; --color-amber-100: #36270f; --color-amber-200: #5a4116; --color-amber-300: #7a5a1d; --color-amber-700: #f2aa4c; --color-amber-800: #f6be72; --color-amber-900: #f9d29b; --color-amber-950: #fce6c4;
-  --color-red-50: #301420; --color-red-200: #6d2a3f; --color-red-500: #ff7a93; --color-red-800: #ff9cb0; --color-red-900: #ffbfcc;
-  --color-green-50: #0e2a22; --color-green-100: #12352b; --color-green-200: #1d5741; --color-green-800: #6be0a9;
-  --color-emerald-50: #0e2a22; --color-emerald-100: #12352b; --color-emerald-200: #1d5741; --color-emerald-800: #6be0a9; --color-emerald-900: #8fe8bd; --color-emerald-950: #c4f3dc;
-  --color-teal-50: #12264d; --color-teal-100: #163059; --color-teal-200: #2a4a86; --color-teal-300: #3f6fc4; --color-teal-500: #6ea8fe; --color-teal-600: #82b4fe; --color-teal-700: #9cc3ff; --color-teal-800: #b3d0ff; --color-teal-900: #cadeff; --color-teal-950: #e1ecff;
-  --color-indigo-50: #12264d; --color-indigo-200: #2a4a86; --color-indigo-400: #6ea8fe; --color-indigo-500: #82b4fe; --color-indigo-700: #b3d0ff; --color-indigo-900: #d2e3ff; --color-indigo-950: #e8f0ff;
-  --color-blue-50: #0f2240; --color-blue-200: #234a7a; --color-blue-700: #8cc2ff; --color-blue-900: #c4e0ff;
-  --color-sky-50: #0c2333; --color-sky-100: #0f2c40; --color-sky-900: #bfe8fb; --color-sky-950: #def4fd;
-  --color-violet-100: #2a1c4d; --color-violet-950: #ece4ff;
-  --color-rose-100: #3a1424; --color-rose-950: #ffe4ea;
+@media screen {
+  :root[data-theme="dark"] {
+    --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
+    --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
+    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
+    --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
+    --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
+    --color-indigo-50: #22265c; --color-indigo-200: #444980; --color-indigo-400: #8c94ff; --color-indigo-500: #99a1ff; --color-indigo-700: #b8bcff; --color-indigo-900: #d6d7ff; --color-indigo-950: #eae9ff;
+    --color-blue-50: #1b2055; --color-blue-200: #444980; --color-blue-700: #b4b9ff; --color-blue-900: #d9daff;
+    --color-sky-50: #142531; --color-sky-100: #1d2e3a; --color-sky-900: #c9e6ff; --color-sky-950: #e5f2ff;
+    --color-violet-100: #2a2538; --color-violet-950: #eee4ff;
+    --color-rose-100: #361d1a; --color-rose-950: #ffe5e2;
+  }
 }
 
 @theme inline {
   --color-background: var(--canvas);
   --color-foreground: var(--ink);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geologica);
   --font-mono: var(--font-geist-mono);
+  /* Size and space carry the hierarchy, so nothing is heavier than 600. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 @layer base {
@@ -233,16 +304,32 @@
 
 html {
   background: var(--canvas);
-  scroll-behavior: smooth;
+}
+/* Smooth scrolling only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-geologica), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+b,
+strong {
+  font-weight: 600;
 }
 
 button,
@@ -267,7 +354,7 @@ select {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand) 38%, transparent);
+  outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -280,8 +367,41 @@ code {
 }
 }
 
+/* A field a person got wrong (components/workspace/form-checks.tsx): the browser's :user-invalid
+   and the check's aria-invalid, kept in step. Outside the layers, so it beats the field's border utility. */
+input:user-invalid,
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
 .panel-shadow {
   box-shadow: var(--shadow-panel);
+}
+
+/* Long lists below the fold (the evidence view on Documents) are laid out only when they come near the screen.
+   `auto` remembers each size once drawn, so the scrollbar does not jump. Not for table rows: it has no effect there. */
+.defer-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto calc(70vh + 2.5rem);
+}
+.defer-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 5.125rem; /* content height: the row adds its padding and border */
+}
+
+/* The place you are in: one woven stitch, drawn flat, under its name in the top bar. */
+.woven-under::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0.2rem;
+  height: 5px;
+  background: repeating-linear-gradient(0deg, var(--brand) 0 1.3px, transparent 1.3px 2.6px);
+  clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+}
+@media (forced-colors: active) {
+  .woven-under {
+    text-decoration: underline;
+  }
 }
 
 .thin-scrollbar {
@@ -289,7 +409,7 @@ code {
   scrollbar-width: thin;
 }
 
-/* The brand gradient, used sparingly: the active navigation mark, the hero rule and the logo word. */
+/* The brand fill behind the active navigation mark and small icon tiles: one flat indigo in both themes. */
 .brand-gradient {
   background-image: var(--gradient-brand);
 }
@@ -316,6 +436,55 @@ details[open] > summary .disclosure-chevron {
   transform: rotate(90deg);
 }
 
+/* The account menu comes and goes in the top layer: a short fade and a small drop, entirely in CSS. Only this one popover:
+   a password manager's list is a popover too, and Apple's closes itself when the page makes it see-through, even in a fade. */
+.account-pop[popover] {
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 0.12s ease-out, translate 0.12s ease-out, overlay 0.12s ease-out allow-discrete, display 0.12s ease-out allow-discrete;
+}
+.account-pop[popover]:popover-open {
+  opacity: 1;
+  translate: none;
+}
+@starting-style {
+  .account-pop[popover]:popover-open {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-pop[popover],
+  .account-pop[popover]:popover-open {
+    translate: none;
+  }
+}
+/* The account menu hangs under its button, at the right end of the top bar. Where anchor positioning is missing, the
+   same place is worked out from the bar's height and padding. */
+.account-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(env(safe-area-inset-top) + 3.875rem + 0.5rem);
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .account-pop { right: max(1.5rem, env(safe-area-inset-right)); }
+}
+@media (min-width: 1024px) {
+  .account-pop { top: calc(env(safe-area-inset-top) + 4.5rem + 0.5rem); }
+}
+@media (min-width: 1280px) {
+  .account-pop { right: max(2.5rem, calc((100vw - 1480px) / 2 + 2.5rem)); }
+}
+@supports (position-anchor: --account) {
+  .account-pop {
+    position-anchor: --account;
+    top: calc(anchor(bottom) + 0.5rem);
+    right: anchor(right);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -330,34 +499,35 @@ details[open] > summary .disclosure-chevron {
   animation: rise-in 0.35s ease-out both;
 }
 
-/* Printed reports are always light, whatever theme is on screen. */
-@media print {
-  :root,
-  :root[data-theme="dark"],
-  :root:not([data-theme="light"]) {
-    color-scheme: light;
-    --canvas: #fff;
-    --surface: #fff;
-    --surface-subtle: #f8fafd;
-    --surface-sunken: #edf1f7;
-    --ink: #0b1630;
-    --muted: #5a6683;
-    --muted-strong: #394563;
-    --border: #e1e6f0;
-    --border-strong: #c9d1e1;
-    --brand: #1d4ed8;
-    --brand-ink: #1e3a8a;
-    --brand-soft: #eaf1ff;
-    --brand-line: #bfd3fb;
-    --good-ink: #0a6b48;
-    --good-soft: #e6f6ee;
-    --good-line: #b5e3cb;
-    --warn-ink: #8a4a07;
-    --warn-soft: #fff5e5;
-    --warn-line: #f5d29b;
+/* The cloth (components/woven/cloth.tsx) is woven once, left to right, the way time runs through it. */
+.weave-in {
+  animation: weave-in 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes weave-in {
+  from {
+    clip-path: inset(0 100% 0 0);
   }
-  .panel-shadow {
-    box-shadow: none;
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* What is open comes to hang from it once the cloth is there. */
+.hang-in {
+  animation: hang-in 0.5s ease-out 1.35s both;
+}
+@keyframes hang-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .weave-in,
+  .hang-in {
+    animation: none;
   }
   @page {
     size: A4 portrait;
@@ -374,14 +544,144 @@ details[open] > summary .disclosure-chevron {
   }
 }
 
+/*
+ * Moving between places (components/app-shell.tsx, the links in components/places.tsx): the page slides a short way the
+ * way the places are laid out, further along goes left, back goes right, with a fade. The bar, the phone tabs and Fin
+ * stay still above it. Clicks pass through while it runs, and with "reduce motion" the page simply swaps.
+ */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header),
+::view-transition-group(phone-tabs),
+::view-transition-group(fin-panel) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header),
+::view-transition-old(phone-tabs),
+::view-transition-old(fin-panel) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(phone-tabs),
+::view-transition-new(fin-panel) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(.nav-forward) {
+    --slide-offset: -60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-forward) {
+    --slide-offset: 60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+  ::view-transition-old(.nav-back) {
+    --slide-offset: 60px;
+    animation: 150ms ease-in both vt-fade reverse, 400ms ease-in-out both vt-slide reverse;
+  }
+  ::view-transition-new(.nav-back) {
+    --slide-offset: -60px;
+    animation: 210ms ease-out 150ms both vt-fade, 400ms ease-in-out both vt-slide;
+  }
+}
+@keyframes vt-slide {
+  from { translate: var(--slide-offset); }
+  to { translate: 0; }
+}
+@keyframes vt-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
+/* Waiting (components/waiting.tsx): a shimmer sweeps the outline of what is coming, the assistant's halo breathes and
+   the typing dots take turns. All of it stops for reduced motion. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--border-strong) 55%, var(--surface-subtle));
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 75%, transparent), transparent);
+  animation: wait-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes wait-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+.wait-halo {
+  animation: wait-halo 2.4s ease-in-out infinite;
+}
+@keyframes wait-halo {
+  0%, 100% { transform: scale(0.88); opacity: 0.45; }
+  50% { transform: scale(1.06); opacity: 0.9; }
+}
+.wait-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: wait-dot 1.2s ease-in-out infinite;
+}
+.wait-dots > span:nth-child(2) { animation-delay: 0.15s; }
+.wait-dots > span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes wait-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+.wait-stagger > * {
+  animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after, .wait-halo, .wait-dots > span, .wait-stagger > * { animation: none; }
+  .wait-dots > span { opacity: 0.6; }
+}
+
+/* Printed reports are always light (the dark tokens above are for screens only) and cast no shadows. */
+@media print {
+  .panel-shadow {
+    box-shadow: none;
+  }
+  /* Fin stays off paper even while open: its `open:flex` is more specific than `print:hidden`. */
+  dialog[data-fin] {
+    display: none;
+  }
+}
+
+/* Less motion: what moves or slides changes at once, while colour, outline and fade changes still show that something
+   changed. Animations that move are stopped where they are defined (rise-in, weave-in, the waiting shimmer and Fin). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
+  }
+  /* A spinner stops turning and fades softly instead, so "busy" still shows. */
+  .animate-spin {
+    animation: busy-fade 1.6s ease-in-out infinite;
+  }
+}
+@keyframes busy-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
   }
 }
 
@@ -419,43 +719,171 @@ details[open] > summary .disclosure-chevron {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .bar-material {
-    background-color: var(--surface);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
 @media (prefers-contrast: more) {
   :root:root:root {
     --muted: var(--muted-strong);
     --border: var(--border-strong);
     --rail-muted: var(--rail-ink);
   }
-  :focus-visible {
-    outline-color: var(--brand);
-  }
 }
 
-/* Signal ledger section labels: short, heavy capitals for the levels that matter. */
+/* Section labels for the levels that matter. */
 .level-label {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* Fin, the assistant's mascot: a blink now and then, a bob while thinking, a wave and a twinkle. */
-.fin-mascot .fin-eyes { transform-box: fill-box; transform-origin: center; animation: fin-blink 5s infinite; }
-.fin-mascot .fin-wave { transform-box: fill-box; transform-origin: 0% 30%; animation: fin-wave 2.8s ease-in-out infinite; }
-.fin-mascot .fin-sparkle { transform-box: fill-box; transform-origin: center; animation: fin-twinkle 2.4s ease-in-out infinite; }
-.fin-thinking .fin-bob { animation: fin-bob 1.1s ease-in-out infinite; }
-@keyframes fin-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes fin-wave { 0%, 60%, 100% { transform: rotate(0deg); } 70% { transform: rotate(-22deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-14deg); } }
-@keyframes fin-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.7); } }
-@keyframes fin-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-@media (prefers-reduced-motion: reduce) {
-  .fin-mascot .fin-eyes, .fin-mascot .fin-wave, .fin-mascot .fin-sparkle, .fin-thinking .fin-bob { animation: none; }
+/*
+ * Fin, the assistant's mascot, moves the way blocks do: from one drawing to the next, never sliding between them.
+ * Each movement is a pair (-1 and -2) that takes turns; while still, only the first of a pair is shown.
+ */
+.fin-mascot .fin-eyes-2,
+.fin-mascot .fin-wave-2,
+.fin-mascot .fin-arm-2 { opacity: 0; }
+.fin-mascot .fin-body { animation: fin-breathe 2.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-1 { animation: fin-blink-1 4.8s steps(1) infinite; }
+.fin-mascot .fin-eyes-2 { animation: fin-blink-2 4.8s steps(1) infinite; }
+.fin-mascot .fin-wave-1 { animation: fin-wave-1 6s steps(1) infinite; }
+.fin-mascot .fin-wave-2 { animation: fin-wave-2 6s steps(1) infinite; }
+.fin-mascot .fin-arm-1 { animation: fin-turn-1 0.6s steps(1) infinite; }
+.fin-mascot .fin-arm-2 { animation: fin-turn-2 0.6s steps(1) infinite; }
+.fin-mascot .fin-dot { animation: fin-dot 1.2s steps(1) infinite; }
+.fin-mascot .fin-dot + .fin-dot { animation-delay: 0.2s; }
+.fin-mascot .fin-dot + .fin-dot + .fin-dot { animation-delay: 0.4s; }
+.fin-mascot .fin-alert, .fin-mascot .fin-sleep { animation: fin-nod 2s steps(1) infinite; }
+.fin-mascot .fin-sparkle { animation: fin-twinkle 2.4s steps(1) infinite; }
+@keyframes fin-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(0.5px); } }
+@keyframes fin-blink-1 { 0%, 100% { opacity: 1; } 95% { opacity: 0; } 98% { opacity: 1; } }
+@keyframes fin-blink-2 { 0%, 100% { opacity: 0; } 95% { opacity: 1; } 98% { opacity: 0; } }
+@keyframes fin-wave-1 { 0%, 100% { opacity: 1; } 80% { opacity: 0; } 85% { opacity: 1; } 90% { opacity: 0; } 95% { opacity: 1; } }
+@keyframes fin-wave-2 { 0%, 100% { opacity: 0; } 80% { opacity: 1; } 85% { opacity: 0; } 90% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes fin-turn-1 { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fin-turn-2 { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes fin-dot { 0% { opacity: 1; } 40%, 100% { opacity: 0.3; } }
+@keyframes fin-nod { 0%, 100% { transform: none; } 50% { transform: translateY(-1px); } }
+@keyframes fin-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* The phone's tab face: a block is 3 pixels on a 2x screen, and this makes it 5 on a 3x one, where it would be 4 and a half. */
+@media (min-resolution: 2.5dppx) {
+  .fin-small { scale: 1.1111; }
 }
+/* Pleased hops once, under a second and never looping; paused loses most of its colour. */
+.fin-hop .fin-jump { animation: fin-hop 0.8s steps(1) 1; }
+@keyframes fin-hop { 0%, 100% { transform: none; } 12% { transform: translateY(-2px); } 25% { transform: translateY(-3px); } 50% { transform: translateY(-4px); } 65% { transform: translateY(-3px); } 78% { transform: translateY(-1px); } 90% { transform: none; } }
+.fin-paused { --fin: #7d9be0; --fin-edge: #5872b8; }
+@media (prefers-reduced-motion: reduce) {
+  .fin-mascot * { animation: none !important; }
+}
+/* The person's own motion setting for the assistant ("Off"), whatever the device prefers. */
+[data-assistant-motion="off"] .fin-mascot *,
+[data-assistant-motion="off"] .wait-halo, [data-assistant-motion="off"] .wait-dots > span, [data-assistant-motion="off"] .skeleton::after { animation: none !important; }
+
+/* paper flow */
+/* The sign-in panel's backdrop (components/workspace/paper-flow.tsx and fin-flow.tsx): Fin eats the papers FinGence reads
+   today, the AI reads them, code checks their figures and they go on to the books. These rules are the still frame; the
+   motion is the browser's own animations, which fin-flow.tsx starts only where motion is allowed. The words in front keep
+   a soft halo of the rail colour, so they stay readable over whatever passes behind them. */
+.paper-flow ~ * { text-shadow: 0 0 18px var(--rail), 0 0 6px var(--rail); }
+.paper-flow-anchor {
+  position: absolute;
+  left: max(52%, calc(100% - 210px));
+  top: 30%;
+  width: 108px;
+  height: 108px;
+}
+/* Where Fin lies over a line of the words, it goes quieter, so the words lead. */
+.paper-flow-behind { opacity: 0.45; }
+/* A soft light in the water behind Fin. */
+.paper-flow-anchor::before {
+  content: "";
+  position: absolute;
+  inset: -110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rail-mark) 14%, transparent), transparent);
+}
+.paper-flow-fin { transition: translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.paper-flow-caption {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  width: 220px;
+  margin-left: -110px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--rail-muted);
+}
+.paper-flow-badge {
+  position: absolute;
+  top: 134px;
+  left: 50%;
+  width: 160px;
+  margin-left: -80px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rail-good);
+  opacity: 0;
+}
+.paper-flow-out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--rail-ink) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rail-ink) 7%, var(--rail));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--rail-ink);
+  opacity: 0;
+}
+.paper-flow-out svg { color: var(--rail-mark); }
+[data-step="still"] .paper-flow-badge,
+[data-step="still"] .paper-flow-out { opacity: 1; }
+.paper-flow-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 120px;
+  height: 76px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--rail-ink) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rail-ink) 9%, var(--rail));
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.35);
+  opacity: 0;
+}
+.paper-flow-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rail-ink);
+}
+.paper-flow-lines {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+.paper-flow-lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--rail-ink) 22%, transparent);
+}
+.paper-flow-lines i:nth-child(2) { width: 78%; }
+.paper-flow-lines i:nth-child(3) { width: 56%; }

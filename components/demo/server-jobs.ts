@@ -1,5 +1,6 @@
 'use client';
 import type { DocumentInput, Stage } from '@/lib/demo/pipeline';
+import { refusalText } from '@/lib/document-ingestion/limits';
 import type { InterpretationResult } from '@/lib/interpretation/contracts';
 import type { StageSummary } from '@/lib/processing/job-result';
 import type { StoredExtraction } from '@/lib/processing/extractions';
@@ -18,7 +19,7 @@ const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 /** The documents as raw bytes in one multipart form, so a job may carry nearly the whole request limit. */
 export function jobForm(inputs: DocumentInput[]) {
     const form = new FormData();
-    form.append('manifest', JSON.stringify(inputs.map(d => ({ name: d.name, provenance: d.provenance }))));
+    form.append('manifest', JSON.stringify(inputs.map(d => ({ name: d.name, provenance: d.provenance, ...(d.currency ? { currency: d.currency } : {}) }))));
     for (const d of inputs) form.append('document', new Blob([d.bytes as Uint8Array<ArrayBuffer>]), d.name);
     return form;
 }
@@ -31,6 +32,7 @@ const REFUSAL: Record<string, string> = {
     RATE_LIMITED: 'FinGence is busy processing other documents. Please wait a minute and try again.',
     CLIENT_DAILY_LIMIT: 'This browser has reached today\'s processing limit. Please try again tomorrow.',
     DAILY_LIMIT: 'FinGence has reached today\'s processing limit. Please try again tomorrow.',
+    TOO_MANY_RUNS: 'You have sent many runs in the last hour. Please try again later.',
 };
 
 /**
@@ -54,7 +56,7 @@ export async function submitServerJob(inputs: DocumentInput[], onStages: (stages
         if (job) {
             onStages(job.stages.map(asStage));
             if (job.status === 'COMPLETED' && job.processingId) return { job: { id: job.id, processingId: job.processingId, interpretations: job.interpretations ?? {}, extractions: job.extractions ?? {} } };
-            if (job.status === 'FAILED') return { refusal: `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Your technical team can see it in Management.` };
+            if (job.status === 'FAILED') return { refusal: refusalText(job.error) ?? `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Your technical team can see it in Management.` };
         }
         if (Date.now() - started > GIVE_UP_MS) return { refusal: `Processing job ${jobId} did not finish in time. No result was kept.` };
     }

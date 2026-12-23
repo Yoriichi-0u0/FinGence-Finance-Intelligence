@@ -17,7 +17,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <button
         type="button"
-        className="absolute inset-0 bg-[#050816]/45 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-black/45 backdrop-blur-[1px]"
         onClick={onClose}
         aria-label="Close dialog"
       />
@@ -57,7 +57,7 @@ export function Drawer({
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <button
         type="button"
-        className="absolute inset-0 bg-[#050816]/35"
+        className="absolute inset-0 bg-black/35"
         onClick={onClose}
         aria-label="Close detail panel"
       />

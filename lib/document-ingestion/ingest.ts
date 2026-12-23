@@ -15,10 +15,12 @@ import { buildEvidence, readTable } from '../interpretation/evidence';
 import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
 import { extractDocument, isExtractable, type ExtractedSource, type Extractor } from '../interpretation/extract';
+import { MAX_READ_DOCUMENTS, MAX_RUN_DOCUMENTS, RunRefused } from './limits';
 
 export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY';
 export type Provenance = 'PUBLIC_SYNTHETIC_SAMPLE' | 'USER_SUPPLIED';
-export type DocumentInput = { name: string; bytes: Uint8Array; provenance: Provenance };
+/** `currency`: given by the person for a document that prints none; ignored when the document states its own. */
+export type DocumentInput = { name: string; bytes: Uint8Array; provenance: Provenance; currency?: string };
 export type Decision = 'AUTO_ACCEPTED' | 'QUARANTINED' | 'UNAVAILABLE';
 export type Check = { id: string; label: string; passed: boolean; detail: string };
 export type ProcessedDocument = {
@@ -45,6 +47,8 @@ export type InterpretationRecord = {
     method: 'AI_LAYOUT_PROPOSAL'; receipt: ModelReceipt | null; proposal: unknown; error: string | null;
     decision: Decision; summary: string; checks: Check[]; mapping: FieldMapping[]; disclosures: string[];
     canonicalSha256: string | null; canonicalNet: string | null; mappingHash: string | null;
+    /** What only a person can add before the document can be used, and the currency they gave. */
+    needs?: 'CURRENCY' | null; statedCurrency?: string;
     /** The first proposal, when it failed a check the model can fix and the model was asked once more (`proposal` is then the second). */
     firstAttempt?: { proposal: unknown; receipt: ModelReceipt; check: string; detail: string } | null;
 };
@@ -60,9 +64,10 @@ export function interpretationsOf(documents: ProcessedDocument[]): Record<string
     return Object.fromEntries(documents.flatMap(d => {
         const i = d.interpretation;
         if (!i?.receipt) return [];
+        const said = i.statedCurrency ? { statedCurrency: i.statedCurrency } : {};
         return i.firstAttempt
-            ? [[d.sha256, { proposal: i.firstAttempt.proposal, receipt: i.firstAttempt.receipt }], [retryKey(d.sha256), { proposal: i.proposal, receipt: i.receipt }]]
-            : [[d.sha256, { proposal: i.proposal, receipt: i.receipt }]];
+            ? [[d.sha256, { proposal: i.firstAttempt.proposal, receipt: i.firstAttempt.receipt, ...said }], [retryKey(d.sha256), { proposal: i.proposal, receipt: i.receipt, ...said }]]
+            : [[d.sha256, { proposal: i.proposal, receipt: i.receipt, ...said }]];
     }));
 }
 export type Digest = (bytes: Uint8Array) => Promise<string>;
@@ -133,6 +138,8 @@ export type Ingested = {
     effective: Uint8Array[];
 };
 
+const TOO_LARGE: ReturnType<typeof identify> = { role: null, reason: `Larger than ${MAX_DOCUMENT_BYTES / 1_000_000} MB.` };
+const baseName = (name: string) => name.split(/[/\\]/).pop()!.slice(0, 120);
 export async function ingestDocuments(inputs: DocumentInput[], options: IngestionOptions = {}): Promise<Ingested> {
     const digest = options.digest ?? sha256Hex, scope = options.scope;
     const documents: ProcessedDocument[] = [], effective: Uint8Array[] = [];
@@ -142,39 +149,63 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
         documents.push({ name, sha256, bytes: input.bytes.byteLength, provenance: input.provenance, role: null, decision: 'QUARANTINED', reason, rows: null, businessId: null, currency: null, periods: [], interpretation: null, source: null, reading: null });
         effective.push(input.bytes);
     };
+    // Counted before any PDF or scan is read and before any model call: too many are refused as a whole, never read in part.
+    const books = new Map<DocumentInput, { sha256: string; expanded: Awaited<ReturnType<typeof expandWorkbook>> }>();
+    let total = 0, toRead = 0;
+    // What a file or worksheet is, worked out once: the count here and the reading below go by the same answer. `table` is
+    // set for a layout FinGence does not know where AI is on, which is exactly when the model is asked.
+    const looked = new Map<Uint8Array, { found: ReturnType<typeof identify>; table: ReturnType<typeof readTable> }>();
+    const look = (bytes: Uint8Array) => {
+        const known = looked.get(bytes);
+        if (known) return known;
+        const found = bytes.byteLength > MAX_DOCUMENT_BYTES ? TOO_LARGE : identify(header(bytes)), out = { found, table: found.unfamiliar && options.interpreter ? readTable(bytes) : null };
+        looked.set(bytes, out);
+        return out;
+    };
+    const count = (bytes: Uint8Array) => { total++; if (isExtractable(bytes) || look(bytes).table) toRead++; };
     for (const input of inputs) {
-        const name = input.name.split(/[/\\]/).pop()!.slice(0, 120);
+        const name = baseName(input.name);
+        if (isExtractable(input.bytes) || !isWorkbook(name, input.bytes)) { count(input.bytes); continue; }
+        const sha256 = await digest(input.bytes), expanded = await expandWorkbook(name, input.bytes, sha256);
+        books.set(input, { sha256, expanded });
+        if ('error' in expanded) total++; else for (const w of expanded.worksheets) count(w.bytes);
+    }
+    if (total > MAX_RUN_DOCUMENTS) throw new RunRefused('TOO_MANY_DOCUMENTS');
+    if (toRead > MAX_READ_DOCUMENTS) throw new RunRefused('TOO_MANY_TO_READ');
+    for (const input of inputs) {
+        const name = baseName(input.name), book = books.get(input);
         if (isExtractable(input.bytes)) {
             const sha256 = await digest(input.bytes), read = await (options.extract ?? extractDocument)(name, input.bytes, sha256);
             if ('error' in read) unread(input, name, sha256, `Not read: ${read.error}`);
-            else entries.push({ name, bytes: read.bytes, provenance: input.provenance, source: read.source });
+            else entries.push({ name, bytes: read.bytes, provenance: input.provenance, currency: input.currency, source: read.source });
             continue;
         }
-        if (!isWorkbook(name, input.bytes)) { entries.push({ ...input, name, source: null }); continue; }
-        const sha256 = await digest(input.bytes), expanded = await expandWorkbook(name, input.bytes, sha256);
+        if (!book) { entries.push({ ...input, name, source: null }); continue; }
+        const { sha256, expanded } = book;
         if ('error' in expanded) unread(input, name, sha256, `Workbook not read: ${expanded.error}`);
-        else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, source: w.source });
+        else for (const w of expanded.worksheets) entries.push({ name: w.name, bytes: w.bytes, provenance: input.provenance, currency: input.currency, source: w.source });
     }
     for (const input of entries) {
-        const sha256 = await digest(input.bytes), oversized = input.bytes.byteLength > MAX_DOCUMENT_BYTES;
+        const sha256 = await digest(input.bytes);
         const extracted = input.source?.kind === 'PDF_TEXT' || input.source?.kind === 'OCR' ? input.source.kind : undefined;
         // A table assembled from positioned words is never accepted on its headings alone: it always goes through the gates and their arithmetic anchor.
-        const found = oversized ? { role: null, reason: `Larger than ${MAX_DOCUMENT_BYTES / 1_000_000} MB.` }
-            : extracted ? { role: null, reason: `Read from a ${extracted === 'OCR' ? 'scan or image by OCR' : 'PDF text layer'}; its layout and amounts must be verified by the AI layout proposal and arithmetic checks.`, unfamiliar: true }
-                : identify(header(input.bytes));
+        const found: ReturnType<typeof identify> = !extracted ? look(input.bytes).found : input.bytes.byteLength > MAX_DOCUMENT_BYTES ? TOO_LARGE
+            : { role: null, reason: `Read from a ${extracted === 'OCR' ? 'scan or image by OCR' : 'PDF text layer'}; its layout and amounts must be verified by the AI layout proposal and arithmetic checks.`, unfamiliar: true };
         const name = input.name;
         const doc: ProcessedDocument = { name, sha256, bytes: input.bytes.byteLength, provenance: input.provenance, role: found.role, decision: found.role ? 'AUTO_ACCEPTED' : 'QUARANTINED', reason: found.reason, rows: null, businessId: null, currency: null, periods: [], interpretation: null, source: input.source, reading: null };
         let lineage: { canonical: Uint8Array; lines: number[] } | null = null, aiLines: number[] = [];
         let bytes = input.bytes;
-        const table = !found.role && found.unfamiliar && options.interpreter ? readTable(input.bytes) : null;
+        const table = !extracted ? look(input.bytes).table : found.unfamiliar && options.interpreter ? readTable(input.bytes) : null;
         if (table) {
             const record: InterpretationRecord = { method: 'AI_LAYOUT_PROPOSAL', receipt: null, proposal: null, error: null, decision: 'QUARANTINED', summary: '', checks: [], mapping: [], disclosures: [], canonicalSha256: null, canonicalNet: null, mappingHash: null };
             try {
                 options.onTable?.(input.bytes.slice());
                 const evidence = buildEvidence(table, sha256, name);
                 aiLines = [...evidence.head, ...evidence.tail].map(l => l.line);
-                const verify = (proposal: unknown) => input.source?.kind === 'OCR' ? verifyWithDisputes(table, proposal, input.source.disputes, { extracted, scope }) : verifyProposal(table, proposal, { extracted, scope });
-                let { proposal, receipt } = await options.interpreter!.propose(evidence);
+                let { proposal, receipt, statedCurrency } = await options.interpreter!.propose(evidence);
+                statedCurrency = input.currency ?? statedCurrency;
+                const gates: GateOptions = { extracted, scope, statedCurrency };
+                const verify = (proposal: unknown) => input.source?.kind === 'OCR' ? verifyWithDisputes(table, proposal, input.source.disputes, gates) : verifyProposal(table, proposal, gates);
                 let verdict = verify(proposal);
                 const failed = verdict.decision === 'AUTO_ACCEPTED' ? undefined : verdict.checks.find(k => !k.passed);
                 if (failed && RETRYABLE_CHECKS.has(failed.id)) {
@@ -188,7 +219,7 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
                         ({ proposal, receipt } = first);
                     }
                 }
-                Object.assign(record, { proposal, receipt, decision: verdict.decision, summary: verdict.summary, checks: verdict.checks, mapping: verdict.mapping, disclosures: verdict.disclosures });
+                Object.assign(record, { proposal, receipt, decision: verdict.decision, summary: verdict.summary, checks: verdict.checks, mapping: verdict.mapping, disclosures: verdict.disclosures, needs: verdict.needs, ...(statedCurrency ? { statedCurrency } : {}) });
                 if (record.firstAttempt) record.disclosures = [`The first AI proposal failed the "${record.firstAttempt.check}" check (${record.firstAttempt.detail}); the model was asked once more, and its second proposal went through every check again.`, ...record.disclosures];
                 if (verdict.canonical && verdict.mappingKey) {
                     bytes = verdict.canonical.bytes; lineage = { canonical: bytes, lines: verdict.canonical.lineage };

@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, FileSearch, FileText, LoaderCircle, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowRight, FileSearch, FileText, ZoomIn, ZoomOut } from 'lucide-react';
 import { Panel } from '@/components/ui';
 import type { DocumentInput, ProcessedDocument, ProcessingContext } from '@/lib/demo/pipeline';
+import { setAside } from '@/lib/document-ingestion/set-aside';
 import type { PageCoords } from '@/lib/interpretation/extract';
 import type { CellBox, RowGeometry } from '@/lib/interpretation/positioned';
 import { chip, money } from './shared';
+import { Waiting } from '@/components/waiting';
 
 /**
  * Side by side: the document as supplied (left) and what FinGence read from it (right). Each verified record points to
@@ -31,13 +33,18 @@ type Row = { id: string; line: number; date: string; text: string; reference: st
  * Brings a highlighted line or record into view inside its own pane only. The page itself never scrolls, so a
  * selection made by hovering cannot move other lines under a still pointer and start a hover-scroll loop.
  */
-function reveal(el: HTMLElement | null) {
+function reveal(el: HTMLElement | null, tries = 3) {
     const box = el?.closest<HTMLElement>('[data-scroll]');
     if (!el || !box) return;
     const e = el.getBoundingClientRect(), b = box.getBoundingClientRect();
     if (!b.height) return;
-    if (e.top < b.top || e.bottom > b.bottom) box.scrollTop += e.top - b.top - Math.max(0, (b.height - e.height) / 2);
-    if (e.left < b.left || e.right > b.right) box.scrollLeft += e.left - b.left - Math.max(0, (b.width - e.width) / 2);
+    const outY = e.top < b.top || e.bottom > b.bottom, outX = e.left < b.left || e.right > b.right;
+    if (outY) box.scrollTop += e.top - b.top - Math.max(0, (b.height - e.height) / 2);
+    if (outX) box.scrollLeft += e.left - b.left - Math.max(0, (b.width - e.width) / 2);
+    // Records not drawn yet hold an estimated height (.defer-row), so once the ones around this record are drawn at
+    // their real height it may have moved: look again once a frame has been drawn (the browser decides which deferred
+    // records to draw while rendering, after this frame's callbacks).
+    if ((outY || outX) && tries > 1) requestAnimationFrame(() => requestAnimationFrame(() => reveal(el, tries - 1)));
 }
 
 async function hex(bytes: Uint8Array) {
@@ -73,7 +80,10 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
     // Selecting a line on the document scrolls the record list to it (and the reverse, in the document panes).
     useEffect(() => { if (active !== null && doc) reveal(document.getElementById(`rec-${doc.sha256.slice(0, 8)}-${active}`)); }, [active, doc]);
     if (!doc?.reading) return null;
-    const r = doc.reading, read = new Set(r.records.map(x => x.line)), ai = new Set(r.aiLines);
+    // Held-back lines (#191) were read but not accepted: they stay dim like lines nothing was read from, and are counted apart.
+    // A reading counts the file's lines from 0; a held-back row's line counts them from 1.
+    const heldLines = context.outputs.heldBack.filter(h => doc.role === (h.side === 'BANK' ? 'BANK_STATEMENT' : 'GENERAL_LEDGER')).map(h => h.line), held = new Set(heldLines.map(l => l - 1));
+    const r = doc.reading, read = new Set(r.records.map(x => x.line).filter(l => !held.has(l))), ai = new Set(r.aiLines);
     const cellField = new Map(r.columns.map(c => [c.column, fieldKey(c.field)]));
     const disputes = new Set((doc.source?.kind === 'OCR' ? doc.source.disputes : []).map(x => `${x.line}:${x.column}`));
     const extracted = doc.source && doc.source.kind !== 'WORKSHEET' ? doc.source : null;
@@ -90,8 +100,8 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                 {docs.map((d, i) => <button key={d.sha256} type="button" role="tab" aria-selected={d === doc} className={`${chip(d === doc)} shrink-0`} onClick={() => { setIndex(i); setActive(null); }}><FileText aria-hidden="true" size={14} />{d.role ? ROLE[d.role] : 'Not identified'} · <span className="max-w-[11rem] truncate font-medium">{d.name}</span></button>)}
             </div>
             <p className="text-sm leading-relaxed text-[var(--muted-strong)]">
-                {r.records.length ? <>FinGence read <strong>{r.records.length} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : <>, by its exact column names (no AI)</>}. Lines nothing was read from (headings, totals, page text) stay dim.</>
-                    : <>No records were taken from this document: {doc.reason}</>}
+                {r.records.length ? <>FinGence read <strong>{read.size} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : <>, by its exact column names (no AI)</>}.{heldLines.length ? <> <a href="#held-back" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">{heldLines.length === 1 ? `Line ${heldLines[0]} was` : `${heldLines.length} lines were`} held back</a> and {heldLines.length === 1 ? 'is' : 'are'} in no total.</> : null} Lines nothing was read from (headings, totals, page text) stay dim.</>
+                    : <>No records were taken from this document. {setAside(doc)?.why ?? doc.reason}</>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Legend">
                 {shown.map(f => <span key={f} className={`rounded-md px-1.5 py-0.5 font-medium ${FIELD[f].color}`}>{FIELD[f].label}</span>)}
@@ -108,7 +118,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                 </> : <span className="text-xs">Tap a highlighted line or a record to see it here.</span>}
             </div> : null}
             <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <section aria-label="Document as supplied" className={`min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'records' ? 'hidden lg:block' : ''}`}>
+                <section aria-label="Document as supplied" className={`defer-block min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'records' ? 'hidden lg:block' : ''}`}>
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5">
                         <h3 className="text-[12px] font-semibold text-[var(--muted)]">Document as supplied</h3>
                         {drawn ? <div role="group" aria-label="Zoom" className="flex items-center gap-1">
@@ -125,11 +135,11 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                     {extracted && !extracted.geometry ? <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)]">This processing kept no word positions; showing the lines as read.</p> : null}
                     {drawn ? <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)] lg:hidden">Drag to move around the page. Tap a highlighted line to see its record.</p> : null}
                 </section>
-                <section aria-label="What FinGence read" className={`min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'document' ? 'hidden lg:block' : ''}`}>
+                <section aria-label="What FinGence read" className={`defer-block min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'document' ? 'hidden lg:block' : ''}`}>
                     <h3 className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-[12px] font-semibold text-[var(--muted)]">Verified records</h3>
                     <ol data-scroll className="thin-scrollbar max-h-[68vh] divide-y divide-[var(--border)] overflow-auto text-sm lg:max-h-[72vh]">
                         {rows.map(x => <li key={x.id} id={`rec-${doc.sha256.slice(0, 8)}-${x.line}`} tabIndex={0} onMouseEnter={() => setActive(x.line)} onFocus={() => setActive(x.line)} onClick={() => pick(x.line)} onKeyDown={e => { if (e.key === 'Enter') pick(x.line); }}
-                            className={`cursor-pointer px-3 py-2.5 transition-colors ${active === x.line ? 'bg-[var(--brand-soft)] shadow-[inset_3px_0_0_var(--brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>
+                            className={`defer-row cursor-pointer px-3 py-2.5 transition-colors ${active === x.line ? 'bg-[var(--brand-soft)] shadow-[inset_3px_0_0_var(--brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>
                             <div className="flex items-center justify-between gap-2">
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${FIELD.date.color}`}>{x.date}</span>
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${FIELD.amount.color}`}>{money(currency, x.signed)}</span>
@@ -199,7 +209,7 @@ function Pages({ input, coords, geometry, read, ai, active, setActive, cellField
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => { reveal(ref.current); }, [active, zoom]);
     if (failed) return <p className="p-3 text-sm text-[var(--muted)]">The document could not be drawn in this browser.</p>;
-    if (!pages) return <p className="flex items-center gap-2 p-3 text-sm text-[var(--muted)]"><LoaderCircle aria-hidden="true" className="animate-spin" size={14} />Drawing the document…</p>;
+    if (!pages) return <Waiting what="Drawing the document" shape="page" className="p-3" />;
     const pct = (v: number, of: number) => `${(v / of) * 100}%`;
     return <div className="space-y-3 bg-[var(--surface-sunken)] p-2 sm:p-3" style={{ width: `${zoom * 100}%` }}>
         {pages.map(p => <div key={p.number} className="relative mx-auto w-full bg-white shadow-md ring-1 ring-black/5">
@@ -229,13 +239,13 @@ function Pages({ input, coords, geometry, read, ai, active, setActive, cellField
     </div>;
 }
 
-/** The entry on the Data page: shown once a processing has documents read as tables. */
+/** The entry on the Documents page: shown once a processing has documents read as tables. */
 export function DocumentEvidenceEntry({ context, inputs, defaultOpen = false }: { context: ProcessingContext; inputs: DocumentInput[]; defaultOpen?: boolean }) {
     const [open, setOpen] = useState(defaultOpen);
     if (!context.documents.some(d => d.reading)) return null;
     return open ? <DocumentEvidence context={context} inputs={inputs} />
         : <button type="button" onClick={() => setOpen(true)} className="group flex w-full items-center gap-4 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-left transition-colors hover:border-[var(--brand)] sm:p-5">
-            <span className="brand-gradient grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-[0_8px_20px_-8px_rgb(79_70_229/0.7)]"><FileSearch aria-hidden="true" size={20} /></span>
+            <span className="brand-gradient grid size-11 shrink-0 place-items-center rounded-xl text-white"><FileSearch aria-hidden="true" size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block font-semibold text-[var(--ink)]">Compare each document with what FinGence read</span><span className="block text-sm text-[var(--muted-strong)]">See every page as supplied next to the verified records, with each value it read highlighted.</span></span>
             <ArrowRight aria-hidden="true" size={18} className="shrink-0 text-[var(--brand)] transition-transform group-hover:translate-x-0.5" />
         </button>;

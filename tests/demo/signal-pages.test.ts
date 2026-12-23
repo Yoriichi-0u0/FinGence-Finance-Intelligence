@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import Papa from 'papaparse';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
@@ -49,5 +50,58 @@ describe('Signal ledger on the results pages', () => {
         expect(page).toContain(`Needs you`);
         expect(page).toMatch(new RegExp(`${c.outputs.notReconciled.length} months? not reconciled`));
         expect(html).toContain('href="#not-reconciled"');
+    });
+
+    it('Today, Reconciliation and Anomalies agree on what needs you in the full year: one payment', async () => {
+        const c = await processDocuments(['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv', 'demo-bank-history-2024-01-to-2025-12-myr.csv'].map(n => doc(`full-year/${n}`)));
+        if (!isReady(c)) throw Error('sample did not process');
+        const view = (name: 'today' | 'reconciliation' | 'anomalies', context = c) => text(createElement(DemoModule, { view: name, context }));
+        const today = view('today'), reconciliation = view('reconciliation');
+        expect(today).toContain('One payment in 2025 has no explanation');
+        expect(today.match(/See the details/g)).toHaveLength(1);
+        expect(today).toContain('Entries prepared 17');
+        expect(today).not.toContain('not explained');
+        expect(view('anomalies')).toContain('Needs you · 1 flagged');
+        expect(reconciliation).toContain('Needs you · 1');
+        // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
+        expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
+        expect(reconciliation).not.toContain('not explained');
+        expect(reconciliation).toContain('Differences resolved 25 Needs you 1');
+        expect(reconciliation).not.toContain('Nothing needs your attention');
+        // The open payment is listed on its own, before the seventeen corrections that need nobody.
+        const open = reconciliation.indexOf('Needs you: nothing says what this was for 1'), settled = reconciliation.indexOf('Corrections FinGence prepared for your books 17');
+        expect(open).toBeGreaterThan(0); expect(settled).toBeGreaterThan(open);
+        expect(reconciliation.slice(open, settled)).toContain('MYR 7,450.00 left the bank');
+
+        // The same payment when nothing about it is unusual: still one, now from Reconciliation.
+        const calm = { ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } } as typeof c;
+        expect(view('today', calm)).toContain('One payment in 2025 has no explanation');
+        expect(view('today', calm)).toMatch(/Kilat Demo Trading −7,450\.00/);
+        expect(view('today', calm).match(/See the details/g)).toHaveLength(1);
+        expect(view('today', calm)).not.toContain('not explained');
+    });
+
+    it('Reconciliation says nothing needs you when the books name everything', async () => {
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
+        if (!isReady(c)) throw Error('sample did not process');
+        const page = text(createElement(DemoModule, { view: 'reconciliation', context: c }));
+        expect(page).toContain('Needs you 0');
+        expect(page).toContain('Nothing needs your attention');
+        expect(page).not.toContain('nothing says what');
+        expect(page).toContain('under Sales receipts, like all 8 receipts from GrabFood Marketplace Payout that match your books');
+    });
+
+    it('Forecasting says why there is no cash plan when no categories were read from the books, and shows no plan of zeros', async () => {
+        // The March books with their CategoryLabel column left empty, as when a ledger has no category column at all.
+        const raw = Papa.parse<Record<string, string>>(readFileSync(join('public/demo', 'demo-general-ledger-2026-03.csv'), 'utf8'), { header: true, skipEmptyLines: 'greedy' }).data;
+        const bare: DocumentInput = { name: 'demo-general-ledger-2026-03.csv', bytes: new TextEncoder().encode(Papa.unparse(raw.map(r => ({ ...r, CategoryLabel: '' })))), provenance: 'USER_SUPPLIED' };
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), bare, doc('demo-bank-history-2025-04-to-2026-03.csv')]);
+        if (!isReady(c)) throw Error('sample did not process');
+        const f = c.outputs.forecast.forecast, page = text(createElement(DemoModule, { view: 'forecasting', context: c }));
+        if (f.status !== 'AVAILABLE') throw Error('the twelve-month history has a six-month average');
+        expect(page).toContain("No cash plan by category The cash plan is built category by category and needs your books' categories; none were read from the books for this run.");
+        expect(page).toContain(`Expected net ${money(c.scope.currency, f.net)}`);
+        expect(page).not.toContain('Tested accuracy');
+        expect(page).not.toContain('±100');
     });
 });

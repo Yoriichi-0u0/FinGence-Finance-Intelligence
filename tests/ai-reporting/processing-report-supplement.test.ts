@@ -45,18 +45,20 @@ describe("complete processing report supplement and PDF", () => {
     expect(supplement?.statements[0].items.length).toBeGreaterThan(0);
 
     const html = renderLocalManagementReportHtml(report, null, supplement);
-    expect(html).toContain("March 2026 monthly report");
-    expect(html).toContain("Verified Processing and Reconciliation Supplement");
-    expect(html).toContain("Proposed Reconciliation Statement - March 2026");
+    expect(html).toContain("Monthly Report");
+    expect(html).toContain("Unaudited Management Cash Activity and Reconciliation Report");
+    expect(html).toContain("Executive Summary of Verified Cash &amp; Reconciliation Results");
+    expect(html).toContain("Proposed Bank Reconciliation Statement: March 2026");
     const preview = renderToStaticMarkup(createElement(ManagementReportPreview, { report, processingSupplement: supplement }));
-    expect(preview).toContain("March 2026 monthly report");
-    expect(preview).toContain("Verified Processing and Reconciliation Supplement");
+    expect(preview).toContain("Monthly Report");
+    expect(preview).toContain("Unaudited Management Cash Activity and Reconciliation Report");
+    expect(preview).toContain("Executive Summary of Verified Cash and Reconciliation Results");
 
     const bytes = await renderManagementReportPdf({ report, processingSupplement: supplement });
     expect(new TextDecoder().decode(bytes.slice(0, 8))).toContain("%PDF-");
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThan(2);
-    expect(pdf.getTitle()).toContain(report.title);
+    expect(pdf.getTitle()).toContain("Unaudited Management Cash Activity and Reconciliation Report");
   });
 
   it("labels the registered January-to-March sample as a true quarterly report with three monthly statements", async () => {
@@ -72,7 +74,7 @@ describe("complete processing report supplement and PDF", () => {
     expect(report.reportingPeriod).toMatchObject({ startDate: "2026-01-01", endDate: "2026-03-31" });
     expect(supplement).toMatchObject({
       periodKind: "QUARTERLY",
-      periodLabel: "Q1 2026 quarterly report",
+      periodLabel: "Q1 2026 Quarterly Report",
       months: ["2026-01", "2026-02", "2026-03"],
     });
     expect(supplement?.statements.map(statement => statement.period)).toEqual(["2026-01", "2026-02", "2026-03"]);

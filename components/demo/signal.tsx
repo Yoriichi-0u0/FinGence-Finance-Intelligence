@@ -12,16 +12,16 @@ import { ArrowRight, Check, FileDown, TriangleAlert } from 'lucide-react';
 export type NeedsItem = { level: 'attention' | 'caution'; count?: string; title: string; detail: string; href: string; verb: string };
 
 const SOLID = {
-    attention: { card: 'bg-[var(--attention)] shadow-[0_16px_32px_-18px_rgb(196_42_74/0.7)]', verb: 'text-[#a3173a]' },
-    caution: { card: 'bg-[var(--caution)] shadow-[0_16px_32px_-18px_rgb(154_79_6/0.65)]', verb: 'text-[#7a3e04]' },
+    attention: { card: 'bg-[var(--attention)]', verb: 'text-[#a3173a]' },
+    caution: { card: 'bg-[var(--caution)]', verb: 'text-[#7a3e04]' },
 };
 
 /** The items a person must act on, most serious first. Nothing to act on: nothing is drawn. */
-export function NeedsYou({ items }: { items: NeedsItem[] }) {
+export function NeedsYou({ items, heading = 'Needs you' }: { items: NeedsItem[]; heading?: string }) {
     if (!items.length) return null;
     const sorted = [...items].sort((a, b) => (a.level === b.level ? 0 : a.level === 'attention' ? -1 : 1));
     return <section aria-labelledby="needs-you" className="mb-6">
-        <h2 id="needs-you" className="level-label mb-2.5 text-[var(--bad-ink)]">Needs you · {items.length}</h2>
+        <h2 id="needs-you" className="level-label mb-2.5 text-[var(--bad-ink)]">{heading} · {items.length}</h2>
         <ul className={`grid gap-3 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
             {sorted.map((it, i) => <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
                 <Link href={it.href} className={`group flex h-full min-h-24 items-center gap-4 rounded-[18px] px-4 py-4 text-[var(--on-solid)] transition-transform hover:-translate-y-0.5 focus-visible:outline-[var(--ink)] sm:gap-5 sm:px-5 ${SOLID[it.level].card}`}>
@@ -44,7 +44,7 @@ export type Figure = { label: string; value: string; detail?: string };
 /** The period's key figures on one ledger-navy band, with the reconciled share as a bar and the report beside them. */
 export function HeadlineBand({ figures, reconciled, report }: { figures: Figure[]; reconciled: { label: string; percent: number; detail: string }; report?: { href: string; detail: string } }) {
     const pct = Math.max(0, Math.min(100, reconciled.percent));
-    return <section aria-label="Headline figures" className="rise-in min-w-0 rounded-[22px] bg-[var(--band)] p-5 text-[var(--band-ink)] shadow-[0_24px_48px_-28px_rgb(11_23_54/0.7)] sm:p-7">
+    return <section aria-label="Headline figures" className="rise-in min-w-0 rounded-[22px] bg-[var(--band)] p-5 text-[var(--band-ink)] sm:p-7">
         <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
             {figures.map(f => <div key={f.label} className="min-w-0">
                 <p className="text-[14px] font-semibold text-[var(--band-muted)]">{f.label}</p>
@@ -60,7 +60,7 @@ export function HeadlineBand({ figures, reconciled, report }: { figures: Figure[
         </div>
         {report ? <div className="mt-6 flex flex-col gap-3 border-t border-[var(--band-line)] pt-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[15px] leading-snug text-[var(--band-muted)]">{report.detail}</p>
-            <Link href={report.href} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[14px] bg-white px-5 text-[16px] font-extrabold text-[#0b1736] transition-transform hover:-translate-y-0.5 focus-visible:outline-white"><FileDown aria-hidden="true" size={18} />Download report</Link>
+            <Link href={report.href} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-[14px] bg-white px-5 text-[16px] font-extrabold text-[#1b1b21] transition-transform hover:-translate-y-0.5 focus-visible:outline-white"><FileDown aria-hidden="true" size={18} />Download report</Link>
         </div> : null}
     </section>;
 }

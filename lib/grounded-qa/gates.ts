@@ -24,7 +24,7 @@ export function namedCounterparties(text: string, counterparties: string[]): str
     return counterparties.filter(n => t.includes(n.toLowerCase()) || (first(n).length > 3 && new RegExp(`\\b${first(n)}\\b`).test(t)));
 }
 /** The text with every named counterparty removed, so a name like "POS Sales Settlement" is never read as a claim. */
-function withoutNames(text: string, counterparties: string[]) {
+export function withoutNames(text: string, counterparties: string[]) {
     return [...counterparties].sort((a, b) => b.length - a.length).reduce((t, n) => t.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' '), text);
 }
 
@@ -62,7 +62,7 @@ export type AnswerVerdict = {
     checks: GateCheck[]; sentences: Segment[][] | null; cited: string[]; derived: DerivedFact[]; missing: string | null;
 };
 
-const PLACEHOLDER = /\{(F\d{1,2}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
+const PLACEHOLDER = /\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
 /** Count words. "one"/"once" included: "There was one payment" is a count claim; only the idioms "one of" and "no one" are not. */
 const NUMBER_WORDS = /\b(zero|one|once|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|twice|double|triple|percent|per cent)\b/i;
 const COUNT_IDIOMS = /\b(one of)\b/gi;
@@ -77,6 +77,19 @@ const MONTH_NAMES = [['january', 'januari'], ['february', 'februari'], ['march',
 /** Accounting conclusions, causes, advice and allegations the cash records cannot support. */
 const CONCLUSIONS = /\b(profit\w*|loss[- ]making|revenues?|income|earnings|margins?|ebitda|expenses?|tax(es|ation)?|vat|gst|sst|solven\w*|insolven\w*|bankrupt\w*|liquidity|healthy|unhealthy|fraud\w*|embezzl\w*|launder\w*|theft|stole|steal\w*|illegal|crim(e|es|inal)|guilty|errors?|mistakes?|intentional\w*|deliberate\w*|because|caused|causes?|due to|likely|probably|perhaps|presumably|possibly|should|recommend\w*|advi[cs]e\w*|must|ought|invest\w*)\b/i;
 const VOCABULARY = new Set(['MYR', 'RM', 'I', 'AI', 'The', 'This', 'These', 'There', 'It', 'In', 'Of', 'On', 'At', 'For', 'From', 'To', 'And', 'With', 'Bank', 'Ledger', 'Money', 'Net', 'Total', 'No', 'None', 'Your', 'All', 'Each', 'A', 'An', 'By', 'As', 'Over']);
+
+/**
+ * Ordinary words that may open a sentence. A capital there is only grammar for these; any other opening word may be a name,
+ * so it must come from the question or the facts ("Acme paid us ..."). A word missing here costs one correction, never a
+ * wrong answer, so add plain words only and never one that could be a business.
+ */
+const OPENERS = new Set(('fingence a about above according across actually additionally after again against all almost already also although altogether always among amounts an and any anything apart are around as aside at balance bank based because before being below beside besides beyond books both briefly but by can cash checking checks compared comparing confidence confirmed consider correcting counting currently deposits despite differences do does during each earlier either else even every everything exactly except excluding fees fewer figures finally financing first for forecasts from further given going half he her here how however i if in including incoming individually initial instead investing is it its just keep largest last later ledger less let like listed look looking matched matching missing money month monthly months more moreover most mostly movements much my net neither next no none nor not note nothing now of on once one only open opening operating or other others otherwise our outgoing outside over overall payments payouts per please processing receipts records refunds regular remaining right same second see seen separately settled she similarly since small smaller so some something sorry spending stated still such taken taking that the their them then there these they things this those though through throughout thus to today together total totals transactions try two under unfortunately unlike unmatched until unusual up using was we well were what whatever when where whether which while who why with withdrawals within without yes yet you your '
+    + 'ask avoid build choose collect cut decide ensure focus follow grow improve increase invest lower move pay plan prepare raise record reduce review save send spend start stop talk tell '
+    + 'january february march april may june july august september october november december').split(' '));
+/** Whether a word may open a sentence without being read as a name. */
+export const opensOrdinarily = (word: string) => OPENERS.has(word.toLowerCase().replace(/'(?:s|re|ve|d|ll|m|t)$/, ''));
+/** A text's opening words, one per sentence: at its start, and after a full stop, question or exclamation mark. */
+const OPENING = /(^|[.!?]["')\]]*\s+)(["'(\[]*)([A-Z][A-Za-z']*)/g;
 
 function fieldOf(f: Fact, field: string | null | undefined) { return f.fields[field ?? f.primary]; }
 function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['derived']>[number], facts: Map<string, Fact>): DerivedFact | string {
@@ -95,7 +108,12 @@ function derive(d: NonNullable<Extract<Answer['answer'], { kind: 'ANSWERED' }>['
     return { id: d.id, label, value: a.kind === 'MONEY' ? { kind: 'MONEY', cents: v.toString(), currency: a.currency } : { kind: 'COUNT', n: Number(v) }, from: [d.a, d.b] };
 }
 
-export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue }): AnswerVerdict {
+/**
+ * Three options, all left out by the Groq path. `headings` takes out words the conclusions check may skip, given a sentence
+ * as written and the facts it cites. `manySentences` reads every sentence inside one text, the first too: its opening word is an ordinary word
+ * or a name to check like any other. `ownNames` are FinGence's page names.
+ */
+export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: string; catalogue: Catalogue; headings?: (text: string, cited: Fact[]) => string; manySentences?: boolean; ownNames?: string[] }): AnswerVerdict {
     const checks: GateCheck[] = [], result = (decision: AnswerVerdict['decision'], extra: Partial<AnswerVerdict> = {}): AnswerVerdict => ({ decision, checks, sentences: null, cited: [], derived: [], missing: null, ...extra });
     const gate = (id: string, label: string, problems: string[]) => { checks.push({ id, label, passed: !problems.length, detail: problems.length ? problems.slice(0, 3).join('; ') : 'Passed' }); return !problems.length; };
     const parsed = answerSchema(facts.map(f => f.id)).safeParse(raw);
@@ -174,18 +192,18 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const cited = [...new Set(answer.sentences.flatMap(s => s.cites).flatMap(c => derivedById.get(c)?.from ?? [c]))];
     const citedText = cited.flatMap(id => Object.values(byId.get(id)!.fields).filter(v => v.kind === 'TEXT').map(v => (v as { text: string }).text.toLowerCase()));
     const known = [ctx.catalogue.scope.businessName, ...ctx.catalogue.counterparties];
-    const corpus = [ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
+    const corpus = [...ctx.ownNames ?? [], ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
     const entityProblems: string[] = [];
     for (const [i, t] of free.entries()) {
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);
-        const words = t.trim().split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
+        const words = (ctx.manySentences ? t.trim().replace(OPENING, (m, before, quote, w) => opensOrdinarily(w) ? before + quote + w.toLowerCase() : m).split(/\s+/) : t.trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
         for (const w of words) if (!VOCABULARY.has(w) && !corpus.includes(w.toLowerCase())) entityProblems.push(`sentence ${i + 1}: unrecognised name "${w}"`);
     }
     if (!gate('entities', 'Every named counterparty or entity comes from a cited fact', entityProblems)) return result('WITHHELD');
 
     // 5. No conclusion the cash records cannot support (accounting classification, cause, advice, allegation).
     const plainText = free.map(t => withoutNames(t, known));
-    const conclusions = plainText.flatMap((t, i) => { const m = t.match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
+    const conclusions = plainText.flatMap((t, i) => { const said = ctx.headings ? withoutNames(ctx.headings(answer.sentences[i].text, expand(answer.sentences[i].cites).map(id => byId.get(id)!)).replace(PLACEHOLDER, ' '), known) : t, m = said.match(CONCLUSIONS); return m ? [`sentence ${i + 1}: "${m[0]}"`] : []; });
     if (!gate('conclusions', 'No unsupported accounting conclusion, cause, advice or allegation', conclusions)) return result('WITHHELD');
     // 5b. No role or category the records do not contain (a correctly cited payee is not thereby a "supplier"),
     // unless the question itself used that word about a counterparty it named.
@@ -195,11 +213,21 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     // 5c. A comparison stated with a negative amount reads as a double negative ("lower than the ledger by −MYR 2,692.92").
     const COMPARISON = /\b(lower|higher|less|more|greater|smaller|below|above|exceed\w*|short\w*|behind|ahead)\b/i;
     const negative = (s: { text: string }) => [...s.text.matchAll(PLACEHOLDER)].some(([, id, field]) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); });
-    const signWording = answer.sentences.flatMap((s, i) => COMPARISON.test(free[i]) && negative(s) ? [`sentence ${i + 1}: "${free[i].match(COMPARISON)![0]}" with a negative amount`] : []);
+    // A direction verb followed by "by" and a negative amount ("decreased by −MYR 10,813.01") is the same double negative.
+    const DIRECTION_BY = /\b(decreas\w*|increas\w*|declin\w*|fell|fall\w*|dropp?\w*|rose|ris(?:e|es|en|ing)|grew|grow\w*|reduc\w*|went (?:up|down))\s+by\s+\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/gi;
+    const negativeValue = (id: string, field: string | undefined) => { const v = byId.get(id) ? fieldOf(byId.get(id)!, field) : derivedById.get(id)?.value; return v?.kind === 'MONEY' && v.cents.startsWith('-'); };
+    const signWording = answer.sentences.flatMap((s, i) => [
+        ...(COMPARISON.test(free[i]) && negative(s) ? [`sentence ${i + 1}: "${free[i].match(COMPARISON)![0]}" with a negative amount`] : []),
+        ...[...s.text.matchAll(DIRECTION_BY)].filter(([, , id, field]) => negativeValue(id, field)).map(([, verb]) => `sentence ${i + 1}: "${verb} by" with a negative amount`),
+    ]);
     if (!gate('sign-wording', 'Comparisons are not stated with a negative amount', signWording)) return result('WITHHELD');
 
     // 5d. How an anomaly was resolved is a fact, not wording: a sentence that calls a record flagged (or unconfirmed) may
     // cite only records FinGence flagged, and one that calls a record confirmed or known may cite only confirmed ones.
+    // "The books do not confirm it" is FinGence's own way to say flagged. Only the books, and only about the record itself: that
+    // something else is not confirmed ("the statement does not confirm the invoice date") claims neither.
+    const NOT_CONFIRM = String.raw`\b(?:(?:do|does|did|could)(?: not|n['’]t)|can(?:not| not|['’]t)) (?:yet )?confirm\b`;
+    const BOOKS_DO_NOT = new RegExp(String.raw`\b(?:books|ledger)\b[^.,;:]{0,30}?${NOT_CONFIRM}(?=\s*(?:$|[.,;:)]|(?:it|them|either|and|but|or|so)\b|(?:this|that|the|these|those)\s+(?:payments?|receipts?|records?|transactions?|items?|entry|entries|one|ones)\b(?!['’]|\s+(?:date|amount|reference|description|method|terms?|details?|name)\b)))`, 'i');
     const FLAGGED_WORDS = /\b(flag\w*|unconfirmed|not confirmed|unresolved|unexplained|needs? (attention|review|investigation)|for (your|the) technical team)\b/i;
     const NEGATED_FLAG = /(\bnot|\bnever|n't|\bno longer)\s+(been\s+|be\s+)?flag\w*/i;
     const CONFIRMED_WORDS = /\b(confirm(ed|s)?|corroborat\w*|known transactions?|recorded in (your|the) books|no action needed)\b/i;
@@ -208,7 +236,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);
         // "was not flagged" says the record was NOT flagged: a negated flag is a confirmed claim, never a flagged one.
         const t = free[i], unnegated = t.replace(new RegExp(NEGATED_FLAG.source, 'gi'), ' ');
-        const says = FLAGGED_WORDS.test(unnegated) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t) ? 'CONFIRMED' : null;
+        const says = FLAGGED_WORDS.test(unnegated) || BOOKS_DO_NOT.test(t) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t.replace(new RegExp(NOT_CONFIRM, 'gi'), ' ')) ? 'CONFIRMED' : null;
         return says ? cited.filter(([, o]) => o !== says).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');

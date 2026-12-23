@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 export type ChartSeries = {
   label: string;
@@ -178,7 +178,7 @@ export function LineChart({
               return (
                 <g key={item.label}>
                   <circle cx={tooltipX + 14} cy={33 + index * 17} r="3.5" fill={item.color} />
-                  <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="#e8ebf8">
+                  <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="var(--rail-ink)">
                     {item.label}: {formatValue(value)}
                   </text>
                 </g>
@@ -198,72 +198,6 @@ export function LineChart({
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-export function DonutChart({
-  segments,
-  center,
-}: {
-  segments: Array<{ label: string; value: number; color: string }>;
-  center?: React.ReactNode;
-}) {
-  const gradient = useMemo(
-    () =>
-      `conic-gradient(${segments
-        .map((segment, index) => {
-          const start = segments
-            .slice(0, index)
-            .reduce((total, previousSegment) => total + previousSegment.value, 0);
-          return `${segment.color} ${start}% ${start + segment.value}%`;
-        })
-        .join(", ")})`,
-    [segments],
-  );
-
-  return (
-    <div
-      className="grid aspect-square w-32 shrink-0 place-items-center rounded-full sm:w-36"
-      style={{ background: gradient }}
-      role="img"
-      aria-label={segments.map((segment) => `${segment.label} ${segment.value}%`).join(", ")}
-    >
-      <div className="grid size-[62%] place-items-center rounded-full bg-[var(--surface)] text-center text-sm font-semibold text-[var(--ink)]">
-        {center ?? "100%"}
-      </div>
-    </div>
-  );
-}
-
-export function ComparisonBars({
-  rows,
-  max,
-}: {
-  rows: Array<{ label: string; primary: number; secondary: number }>;
-  max?: number;
-}) {
-  const ceiling = max ?? Math.max(...rows.flatMap((row) => [row.primary, row.secondary]));
-  return (
-    <div className="space-y-4">
-      {rows.map((row) => (
-        <div key={row.label}>
-          <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--muted-strong)]">{row.label}</span>
-            <span className="text-[var(--muted)]">
-              {Math.round(row.primary / 1000)}K / {Math.round(row.secondary / 1000)}K
-            </span>
-          </div>
-          <div className="space-y-1">
-            <div className="h-2 rounded-full bg-slate-100">
-              <div className="h-2 rounded-full bg-[var(--teal)]" style={{ width: `${(row.primary / ceiling) * 100}%` }} />
-            </div>
-            <div className="h-2 rounded-full bg-slate-100">
-              <div className="h-2 rounded-full bg-[var(--indigo)]" style={{ width: `${(row.secondary / ceiling) * 100}%` }} />
-            </div>
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

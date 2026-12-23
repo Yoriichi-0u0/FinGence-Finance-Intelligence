@@ -103,7 +103,8 @@ export function ConnectedAiReportPage() {
 
   useEffect(() => {
     if (!readyContext) return;
-    setRuns(loadCachedSectionRuns(readyContext.processingId));
+    const cached = loadCachedSectionRuns(readyContext.processingId);
+    queueMicrotask(() => { if (mounted.current) setRuns(cached); });
   }, [readyContext]);
 
   useEffect(() => {

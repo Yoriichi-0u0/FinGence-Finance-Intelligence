@@ -1,4 +1,4 @@
-import { fromCents, toCents, type SourceRow } from './source';
+import { fromCents, namesCounterparty, toCents, type SourceRow } from './source';
 
 /**
  * Transparent rule baseline for review candidates. Thresholds were fixed before the offline
@@ -40,8 +40,12 @@ export function detectAnomalies(rows: SourceRow[]): Candidate[] {
     const flag = (row: SourceRow, finding: Finding) => { const list = findings.get(row.rowId); if (list) list.push(finding); else findings.set(row.rowId, [finding]); };
     const business = (r: SourceRow) => `${r.businessId}\u0000${r.currency}`;
     const party = (r: SourceRow) => `${business(r)}\u0000${r.counterparty.toLowerCase()}`;
-    const byBusiness = groupBy(rows, business), byParty = groupBy(rows, party), byDirection = groupBy(rows, r => `${business(r)}\u0000${r.direction}`);
-    const byPartyDirection = groupBy(rows, r => `${party(r)}\u0000${r.direction}`);
+    // Rows that name no payee are not one payee, so they take no payee rule (#191). Their amounts are still checked, against
+    // every payment or receipt of the business: where the books show another amount, reconciliation alone asks nobody. They
+    // count in that business-wide group as well, like any other payment it made.
+    const named = rows.filter(namesCounterparty);
+    const byBusiness = groupBy(rows, business), byParty = groupBy(named, party), byDirection = groupBy(rows, r => `${business(r)}\u0000${r.direction}`);
+    const byPartyDirection = groupBy(named, r => `${party(r)}\u0000${r.direction}`);
 
     for (const group of byBusiness.values()) {
         const references = groupBy(group, r => r.reference.toUpperCase());
@@ -64,7 +68,7 @@ export function detectAnomalies(rows: SourceRow[]): Candidate[] {
             flag(row, { ruleId: 'DIRECTION_CONFLICT', severity: 'HIGH', rationale: `Signed movement ${row.signedAmount} is inconsistent with a ${row.direction} of ${row.amount}.` });
         if (/\bunverified\b|\bnew (?:unverified )?(?:vendor|payee|supplier)\b/i.test(row.description))
             flag(row, { ruleId: 'UNVERIFIED_COUNTERPARTY', severity: 'MEDIUM', rationale: `Bank description "${row.description}" identifies a new or unverified counterparty.` });
-        const description = tokens(row.description), compact = description.join(''), names = tokens(row.counterparty).filter(t => t.length >= 3 && !IGNORED.has(t));
+        const description = tokens(row.description), compact = description.join(''), names = namesCounterparty(row) ? tokens(row.counterparty).filter(t => t.length >= 3 && !IGNORED.has(t)) : [];
         if (names.length && !names.some(t => description.includes(t) || (t.length >= 4 && compact.includes(t))))
             flag(row, { ruleId: 'DESCRIPTION_COUNTERPARTY_MISMATCH', severity: 'MEDIUM', rationale: `Bank description "${row.description}" does not mention the recorded counterparty ${row.counterparty}.` });
     }
@@ -83,7 +87,7 @@ export function detectAnomalies(rows: SourceRow[]): Candidate[] {
         return s;
     };
     for (const row of rows) {
-        const own = byPartyDirection.get(`${party(row)}\u0000${row.direction}`)!, counterparty = own.length >= THRESHOLDS.counterpartyPeers;
+        const own = namesCounterparty(row) ? byPartyDirection.get(`${party(row)}\u0000${row.direction}`)! : [], counterparty = own.length >= THRESHOLDS.counterpartyPeers;
         const peers = counterparty ? own : byDirection.get(`${business(row)}\u0000${row.direction}`)!, { median: m, mad } = stats(peers);
         if (!mad || peers.length < THRESHOLDS.counterpartyPeers) continue;
         const z = 0.6745 * (Number(toCents(row.amount)) - m) / mad;

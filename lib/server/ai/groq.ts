@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { InterpreterUnavailable, type ModelReceipt } from '../../interpretation/contracts';
 import { MODEL_PRICES, withAiCall, type AiFeature } from '../../ai-calls/index';
+import { DEAREST_PRICE } from '../../ai-calls/prices';
 
 /**
  * One strict-JSON-schema Groq completion, shared by every FinGence AI call (layout interpretation, grounded
@@ -21,9 +22,9 @@ export function portableJsonSchema(schema: z.ZodType) {
     return portable(z.toJSONSchema(schema)) as Record<string, unknown>;
 }
 
-/** Upper bound on one call's cost, reserved before dispatch: one token per prompt character plus the full completion budget. */
+/** Upper bound on one call's cost, reserved before dispatch: one token per prompt character plus the full completion budget. A model with no price counts as the dearest one. */
 export function worstCaseCompletionUsd(promptChars: number, maxCompletionTokens: number, model: string) {
-    const [inPrice, outPrice] = GROQ_PRICES[model] ?? GROQ_PRICES[DEFAULT_GROQ_MODEL];
+    const [inPrice, outPrice] = GROQ_PRICES[model] ?? DEAREST_PRICE;
     return ((promptChars + 64) * inPrice + maxCompletionTokens * outPrice) / 1_000_000;
 }
 
@@ -52,6 +53,8 @@ const defaultTransport: GroqTransport = async (body, signal, key) => {
 export const DEDICATED_GROQ_KEYS: Partial<Record<AiFeature, { env: string; label: string }>> = {
     'recon-suggest': { env: 'GROQ_API_KEY3', label: 'key-3' },
     'finance-chat': { env: 'GROQ_API_KEY4', label: 'key-4' },
+    // The AI report tab on /reports runs only on its own key; until it is set, the page shows FinGence's own summaries.
+    'report-explain': { env: 'GROQ_API_KEY5', label: 'key-5' },
 };
 export const dedicatedKey = (feature: AiFeature) => DEDICATED_GROQ_KEYS[feature] ?? null;
 /** Whether a feature can make a call: its dedicated key when it has one, otherwise either shared key. */

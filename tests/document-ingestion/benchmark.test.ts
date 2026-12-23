@@ -13,6 +13,9 @@
  *    and held-out set B (FINGENCE_BENCH_HELDOUT_B_DIR, `--held-out-b`), fixed after run 5 to re-test its fixes.
  * Each result also records the role and currency FinGence decided, against the truth, and the accepted records
  * (date, signed cents, description) for the manual verification sample (scripts/evaluate-ingestion.mjs).
+ * A document that prints no currency is asked about, as a person is on the Documents page: it is judged again with the
+ * currency its manifest names, the same proposal replayed (no second model call), and `currencyGiven` marks the result.
+ * Tampered documents get the same answer, so the question can never be what keeps a wrong one out.
  * FINGENCE_BENCH_OUT (JSON path; a .md summary is written next to it), FINGENCE_BENCH_ONLY (substring filter),
  * FINGENCE_BENCH_CORPUS (comma-separated corpus names, e.g. FINGENCE,ADVERSARIAL, to run a regression part on its own),
  * FINGENCE_BENCH_IDS (a file of document ids, one per line, to rerun only the documents a run left RATE_LIMITED).
@@ -22,7 +25,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, dirname, join } from 'node:path';
 import Papa from 'papaparse';
 vi.mock('server-only', () => ({}));
-import { ingestDocuments, INGESTION_SCOPE, type DocumentInput } from '../../lib/document-ingestion/ingest';
+import { ingestDocuments, interpretationsOf, INGESTION_SCOPE, type DocumentInput } from '../../lib/document-ingestion/ingest';
+import { setAside } from '../../lib/document-ingestion/set-aside';
+import { replayInterpreter } from '../../lib/interpretation/client';
 import { InterpreterUnavailable, parseProposal, type LayoutInterpreter } from '../../lib/interpretation/contracts';
 import { readTable } from '../../lib/interpretation/evidence';
 import { parseAmount, parseDate } from '../../lib/interpretation/formats';
@@ -140,7 +145,9 @@ describe.skipIf(!LIVE)('live ingestion-layer benchmark', () => {
             const tables: Uint8Array[] = [];
             const capturing: LayoutInterpreter = { async propose(e) { tables.push(lastTable!); return live.propose(e); } };
             let lastTable: Uint8Array | null = null;
-            const { documents, effective } = await ingestDocuments([input], { interpreter: capturing, scope: INGESTION_SCOPE, onTable: t => { lastTable = t; } });
+            let { documents, effective } = await ingestDocuments([input], { interpreter: capturing, scope: INGESTION_SCOPE, onTable: t => { lastTable = t; } });
+            const asked = documents.some(d => d.interpretation?.needs === 'CURRENCY') ? c.meta?.(documents[0].name).currency : undefined;
+            if (asked) ({ documents, effective } = await ingestDocuments([{ ...input, currency: asked }], { interpreter: replayInterpreter(interpretationsOf(documents), null), scope: INGESTION_SCOPE }));
             let interpreted = 0;
             const tableOf = (i: number) => documents[i].interpretation ? tables[interpreted++] ?? new Uint8Array() : new Uint8Array();
             documents.forEach((d, i) => {
@@ -167,13 +174,14 @@ describe.skipIf(!LIVE)('live ingestion-layer benchmark', () => {
                     records: rows.map(x => ({ date: x.ValueDate ?? x.PostingDate, cents: String(cents(x.SignedCashMovementMYR)), description: x.BankDescription ?? x.LedgerMemo ?? '' })),
                     readRows: reading.length, readExact, sourceBalanceBreaks: sourceBreaks,
                     months: accepted ? [...new Set(got.map(g => g.date.slice(0, 7)))].length : null, currency: rows[0]?.Currency ?? null,
+                    currencyGiven: asked ?? null, setAside: setAside(d)?.why ?? null,
                     source: d.source && 'kind' in d.source ? d.source.kind : null, ocrConfidence: d.source && 'confidence' in d.source ? d.source.confidence : null,
                     ocrResolved: d.interpretation?.checks.find(k => k.id === 'ocr-readings')?.detail ?? null,
                     failedGates: d.interpretation?.checks.filter(k => !k.passed).map(k => `${k.id}: ${k.detail}`) ?? [], reason: d.reason,
                     model: r?.model ?? null, latencyMs: r?.latencyMs ?? null, inputTokens: r ? (r.inputTokens ?? 0) + (d.interpretation?.firstAttempt?.receipt.inputTokens ?? 0) : null, outputTokens: r ? (r.outputTokens ?? 0) + (d.interpretation?.firstAttempt?.receipt.outputTokens ?? 0) : null, usd: r ? (r.estimatedUsd ?? 0) + (d.interpretation?.firstAttempt?.receipt.estimatedUsd ?? 0) : null, retried: d.interpretation?.firstAttempt?.check ?? null, seconds: Math.round((Date.now() - started) / 100) / 10,
                 };
                 results.push(row);
-                console.log(JSON.stringify({ id: row.id, outcome, meets, rows: row.rows, truth: row.truthRows, failed: row.failedGates.slice(0, 2), seconds: row.seconds }));
+                console.log(JSON.stringify({ id: row.id, outcome, meets, rows: row.rows, truth: row.truthRows, currencyGiven: row.currencyGiven, failed: row.failedGates.slice(0, 2), seconds: row.seconds }));
             });
             save(false);
         }

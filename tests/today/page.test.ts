@@ -1,0 +1,105 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { ProcessingContext } from '../../lib/demo/pipeline';
+import { CONFIDENCE_DEFINITION } from '../../components/demo/confidence';
+import { booksStopInFebruary, flagging, run, SAMPLES, settled } from './samples';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
+const { DemoProcessingProvider } = await import('../../components/demo/context');
+const { DemoModule, isReady } = await import('../../components/demo/modules');
+const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
+const draw = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'today', context: c }))); };
+const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+const headings = (html: string, level: 1 | 2) => [...html.matchAll(new RegExp(`<h${level}[^>]*>(.*?)</h${level}>`, 'gs'))].map(m => words(m[1]).trim());
+
+let march: ProcessingContext, quarter: ProcessingContext, year: ProcessingContext, html: string, text: string;
+beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.march, SAMPLES.quarter, SAMPLES.year].map(f => run(f))); html = draw(year); text = words(html); });
+
+describe('the page', () => {
+    it('reads from the one thing to know to how it was checked', () => {
+        expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
+        expect(headings(html, 2)).toEqual(['Settled without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months are settled', 'How FinGence checked']);
+    });
+    it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
+    it('hangs the open payment as a link to the page that holds it', () => {
+        const tag = html.match(/<a [^>]*href="\/anomalies"[^>]*>(?:(?!<\/a>).)*Kilat(?:(?!<\/a>).)*<\/a>/s)![0];
+        expect(words(tag)).toMatch(/21 October Kilat Demo Trading −7,450\.00 Not in your books\. Find out what it was for, record it, then process again\. See the details/);
+    });
+    it('gives cash in, cash out, net movement, the balance and the plan', () => {
+        expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');
+        expect(text).toContain('467,257.62'); expect(text).toContain('usually within 23,765.67 of it');
+    });
+    it('draws the range for every planned month that has a tested one, also when the history only tests the first few', () => {
+        /** The months the shaded range covers: it starts at today's point and has an upper and a lower one for each month. */
+        const ranged = (c: ProcessingContext) => { const d = /<path d="([^"]+)" fill="var\(--brand\)" opacity="0\.12"/.exec(draw(c))?.[1]; return d ? (d.match(/[ML]/g)!.length - 1) / 2 : 0; };
+        const tested = (c: ProcessingContext) => { const plan = c.outputs.cashPlan!; return plan.status === 'AVAILABLE' ? plan.projection.filter(p => p.range !== null).length : 0; };
+        expect([march, quarter, year].map(tested)).toEqual([3, 3, 6]); expect([march, quarter, year].map(ranged)).toEqual([3, 3, 6]);
+    });
+    it('gives how far to trust the figures before the money itself (SAIC, 12 November)', () => { expect(text.indexOf('Processing confidence 99.7%')).toBeGreaterThan(0); expect(text.indexOf('Processing confidence 99.7%')).toBeLessThan(text.indexOf('Cash in ')); });
+    it('links the report and every page its figures come from', () => {
+        expect(words(html.match(/<a [^>]*href="\/reports\?print=1"[^>]*>.*?<\/a>/s)![0])).toContain('Download report');
+        for (const page of ['/transactions', '/reconciliation', '/analytics', '/forecasting', '/anomalies']) expect(html, page).toMatch(new RegExp(`href="${page}(#[a-z-]+)?"`));
+    });
+    it('has a place on the page for every link within it', () => {
+        for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
+    });
+    it('has one stitch at each part for the thread to be fastened to', () => {
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); expect(page.match(/data-knot/g)).toHaveLength(headings(page, 2).length - 1); }
+    });
+    it('shows no record identifiers to a Finance user', () => { expect(text).not.toMatch(/\b(BANK|GL)-[A-Z0-9]+-\d|\bCE-\d/); });
+});
+
+describe('what it must say', () => {
+    it('keeps the confidence figure by name, with what it means', () => {
+        expect(text).toContain('Processing confidence 99.7%'); expect(text).toContain(CONFIDENCE_DEFINITION);
+        expect(text).toContain('Anything FinGence could not explain is flagged, never treated as fact.');
+    });
+    it('keeps the limits of bank cash, and that entries are not posted', () => {
+        expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.');
+        expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account.');
+    });
+    it('lists every stage with its own checks', () => {
+        const how = words(html.slice(html.indexOf('id="how"')));
+        for (const s of year.stages.filter(x => x.checks.length)) expect(how, s.id).toContain(`${s.checks.filter(k => k.passed).length} of ${s.checks.length}`);
+    });
+    it('explains in full when confidence is not high, where the page sends you for it', () => {
+        expect(html).not.toContain('aria-label="Processing confidence"');
+        const low = draw({ ...year, documents: year.documents.map(d => d.role === 'GENERAL_LEDGER' ? { ...d, source: { kind: 'OCR', confidence: 60 } as never } : d) });
+        expect(headings(low, 1)).toEqual(['Do not rely on the figures for 2025 yet']);
+        expect(low.slice(low.indexOf('id="how"'))).toContain('aria-label="Processing confidence"'); expect(words(low)).toContain('Check first · 1');
+    });
+    it('names a month that was never compared and draws it as such', async () => {
+        const page = words(draw(settled(await booksStopInFebruary())));
+        expect(page).not.toMatch(/Every payment|Nothing hangs loose/); expect(page).toContain('1 month not compared March 2026: only the bank statement covers it.'); expect(page).toContain('Mar Not compared');
+    });
+});
+
+describe('what it must never offer', () => {
+    it('has no approval, signature or undo: nothing on this page can be changed', () => {
+        for (const c of [march, quarter, year]) { const page = draw(c); expect(words(page)).not.toMatch(/\b(approve|reject|undo|sign|signed|confirm)\b/i); expect(page).not.toMatch(/<(button|textarea|select)/); }
+    });
+    it('does not say that AI made what plain rules made', () => { expect(text).not.toMatch(/\bAI\b|\bFin (checked|prepared|drafted|matched)/); });
+});
+
+describe('runs of other shapes', () => {
+    it('ends a single month with its report instead of a grid of one', () => {
+        const page = draw(march);
+        expect(headings(page, 2)).toEqual(['Settled without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
+        expect(words(page)).toContain('Nothing hangs loose.');
+    });
+    it('hangs the first few and says where the rest are', () => {
+        const page = words(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))));
+        expect(page.match(/See the details/g)).toHaveLength(2); expect(page).toMatch(/23 more need you: 22 on Anomalies and 1 on Reconciliation/);
+        expect(page).toContain('25 are open, shown below.');
+    });
+    it('names the page once when the rest are all on it', () => {
+        const page = words(draw(flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId))));
+        expect(page).toMatch(/3 more need you, on Anomalies/); expect(page).toContain('Five are open, shown below.');
+    });
+    it('shows the change in cash, and why there is no plan, without a bank history', async () => {
+        const page = draw(await run(SAMPLES.march.slice(0, 2)));
+        expect(headings(page, 2)).toContain('What your cash did'); expect(words(page)).toContain('MYR +28,232.01'); expect(words(page)).not.toContain('Planned for');
+    });
+});

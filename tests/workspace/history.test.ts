@@ -14,8 +14,8 @@ import { rpcTransport, workspaceDatabase } from './db';
 
 /**
  * History end to end, against the real migrations (workspace v1–v3 and v6-saved-runs) in an in-memory Postgres, with the
- * private file bucket in memory: each person's runs are saved with their documents, listed, reopened and deleted; nobody
- * sees another Finance user's runs; Admins see everyone's; a document is stored once; the free-plan cap is kept.
+ * private file bucket in memory: each person's runs are saved with their documents, listed, reopened and deleted; the
+ * whole team sees, opens and downloads them, and only their owner or an Admin deletes them; a document is stored once; the free-plan cap is kept.
  */
 const ORIGIN = 'http://localhost:3000';
 const store: Store = { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' };
@@ -83,15 +83,40 @@ describe('History: saved runs per person', () => {
         }
         expect((await processDocuments(back)).processingId).toBe(run.processingId);
     });
-    it('a Finance user never sees, opens, downloads or deletes another person\'s run; an Admin can', async () => {
-        expect((await list(finance2))[1].runs.every((r: { id: string }) => r.id !== id)).toBe(true);
-        expect((await history.openSaved(req('/x', finance2), id, hdeps())).status).toBe(404);
-        expect((await history.savedDocument(req('/x', finance2), id, '0', hdeps())).status).toBe(404);
+    // Until 20 December 2026 a Finance user saw only their own runs. The owner decided that the team shares its work, so nobody repeats it.
+    it('everyone in the team sees, opens and downloads every run, with who did it', async () => {
+        for (const who of [finance, finance2, admin]) {
+            const [status, all] = await list(who, 'all');
+            expect([status, all.runs.map((r: { by: string }) => r.by).sort()]).toEqual([200, ['finance2@example.invalid', 'finance@example.invalid']]);
+            expect((await history.openSaved(req('/x', who), id, hdeps())).status).toBe(200);
+            expect((await history.savedDocument(req('/x', who), id, '0', hdeps())).status).toBe(200);
+        }
+        const [, all] = await list(finance2, 'all'), theirs = all.runs.find((r: { id: string }) => r.id === id);
+        expect(theirs).toMatchObject({ mine: false, by: 'finance@example.invalid' }); expect(theirs).not.toHaveProperty('bundle');
+        // The fingerprints are what tells a person that a teammate already processed the same files.
+        expect(theirs.documents.map((d: { sha256: string }) => d.sha256)).toEqual((await savedRunPayload(await processDocuments(march()), march(), { interpretations: {} }, '2026-11-12T03:00:00.000Z')).documents.map(d => d.sha256));
+        expect((await list(finance2))[1].runs.every((r: { mine: boolean }) => r.mine)).toBe(true);
+    });
+    it('a Finance user still cannot delete a teammate\'s run, and a signed-out or turned-off person sees nothing', async () => {
         expect((await history.deleteSaved(req('/x', finance2, { method: 'DELETE' }), id, hdeps())).status).toBe(404);
-        expect((await list(finance, 'all'))[0]).toBe(403);
-        const [, all] = await list(admin, 'all');
-        expect(all.runs.map((r: { by: string }) => r.by).sort()).toEqual(['finance2@example.invalid', 'finance@example.invalid']);
-        expect((await history.openSaved(req('/x', admin), id, hdeps())).status).toBe(200);
+        expect((await list('', 'all'))[0]).toBe(401);
+        const gone = await redeem(await invite(admin, 'gone@example.invalid', 'FINANCE'));
+        expect((await list(gone, 'all'))[0]).toBe(200);
+        await db.query("update fingence_workspace.members set active = false where email = 'gone@example.invalid'");
+        expect((await list(gone, 'all'))[0]).toBe(401);
+        expect((await history.openSaved(req('/x', gone), id, hdeps())).status).toBe(401);
+    });
+    it('a run of another organization is never listed or opened', async () => {
+        const other = '00000000-0000-4000-8000-0000000000bb';
+        await db.exec('begin');
+        try {
+            // Production allows one organization (organizations_single); the rule must hold without that.
+            await db.exec('drop index fingence_workspace.organizations_single');
+            await db.query("insert into fingence_workspace.organizations (id, name) values ($1::uuid, 'Elsewhere')", [other]);
+            const { rows } = await db.query<{ id: string }>("insert into fingence_workspace.saved_runs (organization_id, processed_at, processing_id, pipeline_version, status, documents, confidence, bundle, files_kept) select $1::uuid, processed_at, processing_id, pipeline_version, status, documents, confidence, bundle, files_kept from fingence_workspace.saved_runs where id = $2::uuid returning id::text", [other, id]);
+            expect((await list(finance, 'all'))[1].runs.map((r: { id: string }) => r.id)).not.toContain(rows[0].id);
+            expect((await history.openSaved(req('/x', finance), rows[0].id, hdeps())).status).toBe(404);
+        } finally { await db.exec('rollback'); }
     });
     it('deleting removes the run, and a document only when no other saved run uses it', async () => {
         expect((await history.deleteSaved(req('/x', finance, { method: 'DELETE', type: 'application/json' }), id, hdeps())).status).toBe(200);

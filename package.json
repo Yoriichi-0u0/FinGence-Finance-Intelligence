@@ -44,12 +44,13 @@
     "m5:organization": "node --conditions=react-server scripts/m5.mjs organization"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.21.0",
     "@tesseract.js-data/eng": "1.0.0",
     "fflate": "0.8.3",
     "lucide-react": "^1.38.0",
-    "next": "16.4.1",
+    "next": "16.4.5",
     "openai": "7.39.0",
-    "papaparse": "5.7.0",
+    "papaparse": "5.7.2",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299",
     "pg": "8.23.1",
@@ -70,7 +71,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.1",
+    "eslint-config-next": "16.4.5",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "4.1.12"

@@ -1,0 +1,170 @@
+import 'server-only';
+import type { AnswerContext, CheckedPart } from '../../fin/answer';
+import { needsYou, type NeedsYouRecord } from '../../demo/attention';
+import { periodCategories } from '../../fin/question-filter';
+import { MAX_ROWS, underSameReference } from '../../fin/tools';
+import { formatValue, money, type Fact } from '../../grounded-qa/facts';
+import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
+import { namesCounterparty, toCents } from '../../poc-anomalies/source';
+import { itemOf } from '../../workspace/work';
+import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
+import { runAgent, type AgentOutcome } from './loop';
+import { periodMessage } from './question';
+import { namesARecord } from './review';
+import type { AgentEnv } from './tools';
+
+/**
+ * The month-end check: Claude goes through every open item, not only the ones that matter most. It decides what to look up and
+ * says what it found about each. How an item ends is decided by code, from the lookups, never by Claude's words: either the
+ * records hold something exact to compare it with, or one exact paper is asked for. Nothing is settled, posted or
+ * changed, and no total depends on it.
+ */
+/** The list itself takes one of the rows a lookup gives. The rest are named as left for another time. */
+export const MAX_ITEMS = Math.min(12, MAX_ROWS - 1);
+const topic = (n: number) => `item ${n}`;
+const TASK = `Go through every open item before the month is closed, as a careful colleague would. The topics are the items of needs_you, in
+its order: "item 1" is the fact labelled "Needs a person #1", and so on. Write one part for each, and leave none out.
+INVESTIGATE FIRST. Call needs_you. Then look into every item, several calls in one turn:
+- its own detail: anomaly_detail for an unusual bank record, exception_detail for a difference no rule explains (exceptions gives its id);
+- a possible match on the other side: candidate_matches, then check_match for each pair that looks right. Only check_match says whether a pair passes;
+- the same payee in the earlier months: transactions with from and to. A payment like the ones before it is a gap in the books, and
+  a payee never seen before is a different question;
+- where it was read from (record_source), when the amount or the name looks misread.
+THEN WRITE one part for each item, in order, with two or three short sentences, never more:
+- say which record it is by its payee, date and amount, from its "Needs a person" fact, and cite that fact;
+- say what you looked at and what it shows, and cite at least one other fact, also when the lookup found nothing.
+- If anomaly_detail lists entries "In the books under the same reference", say what they hold: that is what the person must compare.
+  Then never say that the books do not show the payment.
+- For a payment like the ones before it, give the latest earlier one with its amount and date. That helps more than a total.
+- Write as you would speak to a colleague. Leave out the fields outcome, rules, severity, bookedAs and needsYouBecause, and the words
+  flagged and outlier: say "the books do not confirm it" yourself. Give the document and line only when you think something was misread.
+  No number words either, not even one, two, first or second. Before a count, use words that fit one and many, as in "Earlier payments to this payee: {F9.matching}".
+- Do not ask for a paper and do not say what to do: FinGence adds that under each item.
+- Never say that an item is settled, matched, explained or resolved. A pair that passed check_match is "a record in the books that passes every test".
+- Never give a record's ID, and leave out fields that hold one. Never write "because". Name each month with a period field.
+- Report only what you looked up.`;
+
+export type ItemEnd =
+    /** The records themselves hold something to compare it with, proven by code. A person still decides. */
+    | { kind: 'COMPARE'; text: string }
+    /** The one paper that would settle it. */
+    | { kind: 'ASK'; text: string };
+export type CheckedItem = { item: string; title: string; part: CheckedPart; end: ItemEnd };
+export type MonthEndOutcome =
+    /** Nothing is open, so Claude was not asked. */
+    | { status: 'NOTHING_OPEN' }
+    | { status: 'CHECKED'; items: CheckedItem[]; /** Open items this check did not reach, or whose text did not pass. */ left: number; lookups: number; run: AgentOutcome }
+    | { status: 'STOPPED'; reason: ClaudeStopReason; code: string; run: AgentOutcome };
+
+type About = { payee: string | null; /** The books' own words, for an entry only they have. */ memo: string | null; amount: string; date: string; out: boolean; /** The bank's own words call it pay. */ payroll: boolean };
+/** The open record in words, from the verified records alone. */
+export function aboutOf(index: GroundingIndex, r: NeedsYouRecord): About {
+    const o = index.context.outputs, row = r.bankRecordId ? index.rows.find(x => x.rowId === r.bankRecordId) : undefined;
+    const rec = o.reconciliation?.rows.ledger.find(x => x.recordId === r.ledgerRecordIds[0]), bank = o.reconciliation?.rows.bank.find(x => x.recordId === r.bankRecordId);
+    const signed = row ? toCents(row.signedAmount) : BigInt((bank ?? rec)?.signedCents ?? 0), iso = row?.date ?? (bank ?? rec)?.date ?? '';
+    return { payee: row && namesCounterparty(row) ? row.counterparty : null, memo: r.bankRecordId ? null : rec?.description.trim() || null, amount: formatValue(money(r.cents, index.currency)), date: iso ? formatValue({ kind: 'DATE', iso }) : 'an unknown date', out: signed < 0n, payroll: /\b(payroll|salar(?:y|ies)|wages|gaji)\b/i.test(row ? `${row.counterparty} ${row.description}` : '') };
+}
+export function titleOf(a: About, r: NeedsYouRecord) {
+    if (!r.bankRecordId) return `${a.amount} ${a.out ? 'out' : 'in'}, ${a.memo ? `“${a.memo.slice(0, 80)}”, ` : ''}${a.date}, in the books only`;
+    return `${a.amount} ${a.out ? 'to' : 'from'} ${a.payee ?? 'someone the records do not name'}, ${a.date}`;
+}
+/** The paper to ask for follows from the record: which side has it, and which way the money went. */
+export function askFor(a: About, r: NeedsYouRecord): string {
+    if (!r.bankRecordId) return `The bank slip or statement line for ${a.amount}, which the books show on ${a.date} and the bank does not, or what shows that no cash moved.`;
+    if (a.out && a.payroll) return `The payroll summary or payslips for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`;
+    return a.out ? `The invoice or receipt for ${a.amount}, paid to ${a.payee ?? 'a payee the statement does not name'} on ${a.date}.`
+        : `The sales invoice or remittance advice for ${a.amount}, received from ${a.payee ?? 'a payer the statement does not name'} on ${a.date}.`;
+}
+/**
+ * What the words of a part may not claim. Every item here is open, so none is settled; and two records are the same, or one
+ * explains the other, only when a pair for this item passed every test and the part cites it. A clause that denies it is fine:
+ * "No record in the books matches it".
+ */
+const SETTLED = /\b(settle[sd]?|resolve[sd]?|reconcile[sd]?|clears|cleared|clear (?:it|this|the (?:payment|record|item)))\b/i, SAME = /\b(match(?:es|ed|ing)?|explain(?:s|ed)?|pass(?:es|ed)?(?! through)|belongs?|already (?:recorded|booked|in the books)|same (?:payment|receipt|transaction|record|entry)(?=.*\b(?:books|entry|entries|ledger)\b))\b/i;
+const DENIED = /\b(no|not|never|nothing|none|nobody|neither|nor|without|cannot|\w+n't)\b/i;
+export function overclaim(part: CheckedPart, proven: boolean): string | null {
+    for (const s of part.sentences) for (const clause of s.map(x => 'text' in x ? x.text : ' # ').join('').replace(/\bpossible match(?:es)?\b/gi, '').split(/[.,;:]|\b(?:but|and|while)\b/i)) {
+        const found = SETTLED.exec(clause) ?? (proven ? null : SAME.exec(clause));
+        if (found && !DENIED.test(clause.slice(0, found.index))) return `it says "${found[0]}", but this item is open and ${proven ? 'nothing has settled it' : 'no pair for it that you cite passed check_match'}. Say only what the lookups show`;
+    }
+    return null;
+}
+const passed = (f: Fact) => f.fields.failedChecks?.kind === 'COUNT' && f.fields.failedChecks.n === 0 && f.label.startsWith('Test of ');
+const idsOf = (r: NeedsYouRecord) => [...(r.bankRecordId ? [r.bankRecordId] : []), ...r.ledgerRecordIds];
+/**
+ * How an item ends, decided from the verified records and what the lookups really returned. In this order: the one record on
+ * the other side that passed every test for a match; entries under the same reference that do not agree with it; the one other
+ * open record of the same amount on the other side; and otherwise the paper that would settle it.
+ */
+export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], open = needsYou(index.context)): ItemEnd {
+    const a = aboutOf(index, r), rows = index.context.outputs.reconciliation?.rows, bank = rows?.bank ?? [], ledger = rows?.ledger ?? [], ask: ItemEnd = { kind: 'ASK', text: askFor(a, r) };
+    const inBank = !!r.bankRecordId, own = (inBank ? bank : ledger).find(x => x.recordId === idsOf(r)[0]), other = inBank ? ledger : bank, where = inBank ? 'Your books show' : 'The bank shows';
+    if (!own) return ask;
+    const amount = (x: { signedCents: string }) => { const v = BigInt(x.signedCents); return formatValue(money(v < 0n ? -v : v, index.currency)); }, on = (x: { date: string }) => formatValue({ kind: 'DATE', iso: x.date });
+    const ids = new Set(idsOf(r)), tested = new Set(facts.filter(f => passed(f) && f.sources.some(s => ids.has(s.id))).flatMap(f => f.sources.filter(s => !ids.has(s.id)).map(s => s.id)));
+    const match = tested.size === 1 ? other.find(x => tested.has(x.recordId)) : undefined;
+    if (match) return { kind: 'COMPARE', text: `${where} ${amount(match)} on ${on(match)}, which passes every test for a match. If they are the same, correct your books.` };
+    // The bank statement is never what a person corrects, so when it holds the copies, they look there first.
+    const which = (words: string) => inBank ? `${words} and correct your books.` : 'Check the bank statement, then correct your books.';
+    const same = underSameReference(index, own.recordId);
+    if (same.length > 1) {
+        const days = [...new Set(same.map(on))].join(' and '), sum = same.reduce((t, x) => t + BigInt(x.signedCents), 0n), several = `${where} ${same.length} entries under the same reference that add up to`;
+        if (same.every(x => x.signedCents === own.signedCents)) return { kind: 'COMPARE', text: `${where} it ${same.length} times under the same reference, on ${days}. ${inBank ? 'Keep one and correct your books.' : 'Check the bank statement, and whether one is missing from your books.'}` };
+        return { kind: 'COMPARE', text: sum === BigInt(own.signedCents) ? `${several} the same amount, on ${days}. Check whether together they are this record.` : `${several} ${amount({ signedCents: String(sum) })}, on ${days}. ${which('Check which are right')}` };
+    }
+    if (same.length === 1 && same[0].signedCents !== own.signedCents) {
+        const sides = BigInt(same[0].signedCents) < 0n !== BigInt(own.signedCents) < 0n;
+        return { kind: 'COMPARE', text: `${where} ${amount(same[0])}${sides ? ` as money ${BigInt(same[0].signedCents) < 0n ? 'out' : 'in'}` : ''} under the same reference, on ${on(same[0])}. ${which('Check which is right')}` };
+    }
+    // The same amount on the other side that no rule tied to anything: open like this one, or with an entry prepared for it. Adding
+    // that entry as well would book one payment twice, so the person is told.
+    const loose = (index.context.outputs.resolution?.periods ?? []).flatMap(p => p.items).filter(i => i.resolution === 'UNEXPLAINED' || i.resolution === 'ENTRY_PREPARED' || i.resolution === 'TIMING_OPEN');
+    const prepared = new Set(loose.flatMap(i => i.resolution === 'ENTRY_PREPARED' && i.bankRecordId ? [i.bankRecordId] : [])), untied = new Set([...loose.flatMap(i => [...(i.bankRecordId ? [i.bankRecordId] : []), ...i.ledgerRecordIds]), ...open.flatMap(idsOf)]);
+    const alike = (side: typeof other) => side.filter(x => untied.has(x.recordId) && x.signedCents === own.signedCents), there = alike(other);
+    if (there.length === 1 && alike(inBank ? bank : ledger).length === 1) {
+        const both = prepared.has(inBank ? own.recordId : there[0].recordId) ? 'FinGence prepared an entry for the bank record, so do not add it if they are the same.' : 'Check whether they are the same.';
+        return { kind: 'COMPARE', text: `${where} the same amount on ${on(there[0])}, under another reference. ${both}` };
+    }
+    return ask;
+}
+
+/** "Nothing in the books records it", when the books do hold entries under its reference: those are what the person must compare. */
+const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never|missing|absent|without)\b[^.,;:]{0,60}\bbooks\b|\bbooks\b[^.,;:]{0,60}\b(?:not|\w+n't|no|nothing|none|never|without)\b/i;
+const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did)(?: not|n't) (?:confirm|agree|match)\b/gi, '')));
+const MAX_SENTENCES = 3;
+
+/** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */
+export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[]): Record<string, unknown> | null {
+    const open = needsYou(index.context), items = reply.items;
+    if (!Array.isArray(items)) return null;
+    const now = (items as { item?: unknown }[]).map(i => { const r = open.find(x => itemOf(x) === i.item); return r ? { ...i, title: titleOf(aboutOf(index, r), r), end: endOf(index, r, facts, open) } : null; });
+    return now.every(i => i) ? { ...reply, items: now, left: open.length - now.length } : null;
+}
+
+export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number } } = {}): Promise<MonthEndOutcome> {
+    const { index } = env, open = needsYou(index.context), here = open.slice(0, MAX_ITEMS);
+    if (!here.length) return { status: 'NOTHING_OPEN' };
+    const topics = here.map((_, n) => topic(n + 1)), byTopic = new Map(here.map((r, n) => [topic(n + 1), r]));
+    const partCheck: AnswerContext['partCheck'] = (part, byId) => {
+        const r = byTopic.get(part.about)!, label = `Needs a person #${topics.indexOf(part.about) + 1}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
+        const named = namesARecord(part, byId);
+        if (named) return named;
+        if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
+        if (!cited.some(f => f.label !== label)) return 'it cites only the list. Look into the record with another tool, and cite what that shows';
+        const held = r.bankRecordId ? underSameReference(index, r.bankRecordId).length : 0;
+        if (held && deniesBooks(part)) return 'it says that the books do not hold this record, but they hold an entry or entries under the same reference. Look at them with anomaly_detail and say what they show';
+        if (part.sentences.length > MAX_SENTENCES) return 'it is too long. Keep to at most three sentences, with what helps the person most';
+        return overclaim(part, cited.some(f => passed(f) && f.sources.some(s => idsOf(r).includes(s.id))));
+    };
+    let lookups = 0;
+    const run = await runAgent({
+        feature: 'fin-month-end', env, corrections: 2, first: { task: TASK, topics, ...periodMessage(env) },
+        answer: { question: '', catalogue: catalogue(index), categories: periodCategories(index), topics, partCheck },
+        onStep: tools => { lookups += tools.length; deps.onStep?.(tools); }, limits: deps.limits,
+    }, deps);
+    const parts = run.status === 'ANSWERED' ? run.answer.kind === 'ANSWER' ? run.answer.parts : [] : run.kept;
+    const items = here.flatMap((r, n): CheckedItem[] => { const part = parts.find(p => p.about === topic(n + 1)), a = aboutOf(index, r); return part ? [{ item: itemOf(r), title: titleOf(a, r), part, end: endOf(index, r, run.facts, open) }] : []; });
+    // What passed for one item is true whatever happened to the others, and the page says how many are left.
+    if (items.length) return { status: 'CHECKED', items, left: open.length - items.length, lookups, run };
+    return run.status === 'STOPPED' ? { status: 'STOPPED', reason: run.reason, code: run.code, run } : { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'NO_ITEMS', run };
+}

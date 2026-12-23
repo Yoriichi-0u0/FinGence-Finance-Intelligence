@@ -77,13 +77,32 @@ export async function requireRole(headers: Headers, minimum: Role, store: Store 
     return { principal: who.principal, tokenHash: who.tokenHash };
 }
 
-/** Sign-in and join attempts: 10 a minute per client and 30 an hour per email (shared counter store; in memory locally). */
+/**
+ * Runs one person may send in an hour, counted apart for those recorded from a browser and those processed on the server:
+ * far more than anyone processes, and a stop for a loop. Every try counts. Apart from the AI limits.
+ */
+const RUNS_PER_HOUR = 60;
+export async function runRefusal(kind: 'recorded' | 'job', member: string, now = Date.now()): Promise<{ code: string; status: number } | null> {
+    const budget = budgetStore();
+    if (!budget) return process.env.NODE_ENV === 'production' ? { code: 'WORKSPACE_UNAVAILABLE', status: 503 } : null;
+    return await budget.store.add(`fg:runs:${kind}:${member}:h:${Math.floor(now / 3_600_000)}`, 1, 7200) > RUNS_PER_HOUR ? { code: 'TOO_MANY_RUNS', status: 429 } : null;
+}
+
+/**
+ * Sign-in and join attempts: 10 a minute per client, 30 an hour per client for one email, and 300 an hour for that email
+ * from everywhere (shared counter store; in memory locally). One client stops at its own limit before it adds to the
+ * email's, so knowing an address is not enough to lock its owner out. Many clients together still can, for the rest of the
+ * hour: the limit for the email is what stops them from guessing its password.
+ */
 export async function attemptAllowed(headers: Headers, email: string | null, now = Date.now()) {
     const budget = budgetStore();
     if (!budget) return process.env.NODE_ENV !== 'production';
     const minute = Math.floor(now / 60_000), hour = Math.floor(now / 3_600_000);
     const client = secretHash(`${budget.secret}\u0000${clientAddress(headers)}`).slice(0, 32);
     if (await budget.store.add(`fg:auth:c:${client}:m:${minute}`, 1, 120) > 10) return false;
-    if (email && await budget.store.add(`fg:auth:e:${secretHash(`${budget.secret}\u0000${email}`).slice(0, 32)}:h:${hour}`, 1, 7200) > 30) return false;
+    if (!email) return true;
+    const account = secretHash(`${budget.secret}\u0000${email}`).slice(0, 32);
+    if (await budget.store.add(`fg:auth:ce:${client}:${account}:h:${hour}`, 1, 7200) > 30) return false;
+    if (await budget.store.add(`fg:auth:e:${account}:h:${hour}`, 1, 7200) > 300) return false;
     return true;
 }

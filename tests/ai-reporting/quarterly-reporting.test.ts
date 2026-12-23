@@ -211,11 +211,11 @@ describe("company-scoped quarterly financial activity reporting", () => {
 
     const html = renderLocalManagementReportHtml(kopi);
     expect(html).toContain("SECOND QUARTER 2026 FINANCIAL ACTIVITY RESULTS");
-    expect(html).toContain("Q2 2026 Highlights");
+    expect(html).toContain("Q2 2026 C1 Source Highlights");
     expect(html).toContain("Quarterly Performance Comparison");
     expect(html).toContain("Monthly Financial Activity");
     expect(html).toContain("Basis of Preparation and Limitations");
-    expect(html).toContain("Appendix B - Report Controls and Audit Trail");
+    expect(html).toContain("Technical Appendix and Pipeline Verification");
     expect(html).toContain("RM 350.00");
     expect(html).toContain("Net movement, profit and formal cash flow are not reported");
     expect(html).toContain("@page{size:A4");

@@ -4,9 +4,12 @@ import { browserDemoRunner, type DocumentInput, type ProcessingContext, type Sta
 import { createGatewayInterpreter, gatewayStatus, replayInterpreter, type GatewayStatus } from '@/lib/interpretation/client';
 import type { InterpretationResult } from '@/lib/interpretation/contracts';
 import { interpretationsOf } from '@/lib/document-ingestion/ingest';
+import { RunRefused, refusalText } from '@/lib/document-ingestion/limits';
 import { replayExtractor, type StoredExtraction } from '@/lib/processing/extractions';
 import { submitServerJob, type ServerProcessingState } from './server-jobs';
+import { replayRun } from '@/lib/history/replay';
 import type { RestoreBundle } from '@/lib/history/saved-run';
+import { clearAiReportCache } from '@/lib/ai-report/sections';
 
 /**
  * Browser processing context for the demo. Only the input documents (and, for unfamiliar layouts, the
@@ -39,7 +42,8 @@ export type SavedRunLabel = { id: string; at: string; by: string | null };
 const SAVED_KEY = 'fingence-saved-run-v1';
 function readLabel(): SavedRunLabel | null { try { const raw = sessionStorage.getItem(SAVED_KEY); return raw ? JSON.parse(raw) as SavedRunLabel : null; } catch { return null; } }
 function writeLabel(label: SavedRunLabel | null) { try { if (label) sessionStorage.setItem(SAVED_KEY, JSON.stringify(label)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ } }
-const DemoContext = createContext<Value | null>(null);
+/** Exported for tests, which render pages in a given processing state. */
+export const DemoContext = createContext<Value | null>(null);
 
 const toBase64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
@@ -79,7 +83,7 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
 
     /** Recompute a stored processing from its documents (the same pure pipeline, the stored AI readings replayed). */
     const restore = useCallback((stored: Stored, restored: DocumentInput[], current: number) => new Promise<boolean>(done => {
-        browserDemoRunner.run(restored, undefined, { interpreter: replayInterpreter(stored.interpretations ?? {}, null), job: stored.job ? { id: stored.job.id, runner: 'BACKEND_JOB_RUNNER' } : null, extract: stored.extractions ? replayExtractor(stored.extractions) : undefined })
+        replayRun(restored, stored)
             .then(result => {
                 if (current !== run.current) return done(false);
                 // A server job's result is shown again only while it still reproduces the job (same pipeline, same readings).
@@ -100,6 +104,7 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
     }, [enabled, restore]);
     const openSaved = useCallback(async (saved: { processedAt: string; documents: DocumentInput[]; bundle: RestoreBundle }, label: SavedRunLabel) => {
         const current = ++run.current;
+        clearAiReportCache();
         const stored: Stored = { processedAt: saved.processedAt, documents: saved.documents.map(d => ({ name: d.name, provenance: d.provenance, base64: toBase64(d.bytes) })), interpretations: saved.bundle.interpretations,
             ...(saved.bundle.job ? { job: saved.bundle.job, extractions: saved.bundle.extractions } : {}) };
         setContext(null); setInputs([]); setLiveStages([]); setError(null); setStatus('loading');
@@ -111,7 +116,7 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
     const process = useCallback(async (inputs: DocumentInput[]) => {
         // Clear first: a failed or abandoned run can never leave the previous documents' results on screen.
         const current = ++run.current;
-        writeStored(null); writeLabel(null); setSavedRun(null); setContext(null); setInputs([]); setLiveStages([]); setProcessedAt(null); setError(null); setStatus('processing');
+        writeStored(null); writeLabel(null); clearAiReportCache(); setSavedRun(null); setContext(null); setInputs([]); setLiveStages([]); setProcessedAt(null); setError(null); setStatus('processing');
         try {
             // If the server says AI is on but the browser's status check has not answered yet (a fast click after a
             // fresh load), wait for it, so an unfamiliar document is never processed without the interpreter by accident.
@@ -145,12 +150,12 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
             setPersisted(writeStored({ processedAt: at, documents: inputs.map(d => ({ name: d.name, provenance: d.provenance, base64: toBase64(d.bytes) })), interpretations, ...(job ? { job, extractions } : {}) }));
             setContext(result); setInputs(inputs); setProcessedAt(at); setStatus('ready');
             return result;
-        } catch {
-            if (current === run.current) { setError('Processing stopped unexpectedly. No result was kept.'); setStatus('failed'); }
+        } catch (error) {
+            if (current === run.current) { setError((error instanceof RunRefused ? refusalText(error.code) : null) ?? 'Processing stopped unexpectedly. No result was kept.'); setStatus('failed'); }
             return null;
         }
     }, [ai, serverJobs]);
-    const clear = useCallback(() => { run.current++; writeStored(null); writeLabel(null); setSavedRun(null); setContext(null); setInputs([]); setLiveStages([]); setProcessedAt(null); setError(null); setStatus('empty'); }, []);
+    const clear = useCallback(() => { run.current++; writeStored(null); writeLabel(null); clearAiReportCache(); setSavedRun(null); setContext(null); setInputs([]); setLiveStages([]); setProcessedAt(null); setError(null); setStatus('empty'); }, []);
     const value = useMemo(() => ({ enabled, status: enabled ? status : 'empty' as const, context: enabled ? context : null, liveStages, processedAt, persisted, error, process, clear, ai: enabled ? ai : null, aiWait, serverJobs: enabled && serverJobs, serverState: enabled ? serverState : null, inputs: enabled ? inputs : [], savedRun: enabled ? savedRun : null, openSaved }), [savedRun, openSaved, enabled, status, context, liveStages, processedAt, persisted, error, process, clear, ai, aiWait, serverJobs, serverState, inputs]);
     return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

@@ -1,8 +1,10 @@
 import 'server-only';
 import { z } from 'zod';
 import { MAX_DOCUMENT_BYTES, processDocuments, sha256Hex, type DocumentInput, type Stage } from '../../demo/pipeline';
+import { MAX_RUN_DOCUMENTS, RunRefused } from '../../document-ingestion/limits';
 import { runPayload, runPayloadSchema } from '../../document-ingestion/run-payload';
 import { InterpreterUnavailable, type InterpretationResult, type LayoutInterpreter } from '../../interpretation/contracts';
+import { isCurrency } from '../../interpretation/gates';
 import type { Extractor } from '../../interpretation/extract';
 import { recordingExtractor, type StoredExtraction } from '../../processing/extractions';
 import { jobResult, MAX_FLAGGED, stageSummary, type FlaggedItem, type StageSummary } from '../../processing/job-result';
@@ -20,17 +22,18 @@ import { interpretationsOf } from '../../document-ingestion/ingest';
  * (fingerprints, decisions, model receipts, gate checks and verified records), its reconciliation and anomaly results
  * and every flagged item. The uploaded documents exist only in the job's memory and are never stored.
  */
-export const MAX_JOB_DOCUMENTS = 8;
 /**
  * A hosted function accepts at most 4.5 MB per request, so there a job's documents, sent as raw bytes in one multipart
- * form, must total about 4.3 MB. A local server has no such limit: up to MAX_JOB_DOCUMENTS documents of at most 4 MB each.
+ * form, must total about 4.3 MB. A local server has no such limit: up to MAX_RUN_DOCUMENTS documents of at most 4 MB each, 40 MB in all.
  */
 export const HOSTED_JOB_BODY_BYTES = 4_400_000;
 export const maxJobBodyBytes = (env: Readonly<Record<string, string | undefined>> = process.env) => env.VERCEL ? HOSTED_JOB_BODY_BYTES : 40_000_000;
 /** The form's `manifest` field: each document's name and provenance, in the order of its `document` file parts. */
 export const jobManifestSchema = z.array(z.strictObject({
     name: z.string().min(1).max(160), provenance: z.enum(['PUBLIC_SYNTHETIC_SAMPLE', 'USER_SUPPLIED']),
-})).min(1).max(MAX_JOB_DOCUMENTS);
+    // Given by the person for a document that prints no currency.
+    currency: z.string().refine(isCurrency).optional(),
+})).min(1).max(MAX_RUN_DOCUMENTS);
 type Refusal = { status: 400 | 413; code: string; issue?: string | null };
 
 /** The job's documents from a submitted form: a manifest plus exactly one non-empty file part per manifest entry. */
@@ -46,7 +49,7 @@ export async function decodeJobForm(form: FormData): Promise<DocumentInput[] | R
     for (const [i, file] of files.entries()) {
         if (typeof file === 'string') return { status: 400, code: 'INVALID_JOB', issue: `document.${i}` };
         if (!file.size || file.size > MAX_DOCUMENT_BYTES) return { status: 413, code: 'DOCUMENT_TOO_LARGE' };
-        out.push({ name: parsed.data[i].name, provenance: parsed.data[i].provenance, bytes: new Uint8Array(await file.arrayBuffer()) });
+        out.push({ name: parsed.data[i].name, provenance: parsed.data[i].provenance, bytes: new Uint8Array(await file.arrayBuffer()), ...(parsed.data[i].currency ? { currency: parsed.data[i].currency } : {}) });
     }
     return out;
 }
@@ -119,13 +122,14 @@ export async function runJob(jobId: string, documents: DocumentInput[], client: 
         }
         return 'COMPLETED';
     } catch (error) {
-        const code = error instanceof StoreError ? error.code : error instanceof JobTimeout ? 'TIMED_OUT' : 'PROCESSING_FAILED';
+        const code = error instanceof StoreError ? error.code : error instanceof JobTimeout ? 'TIMED_OUT' : error instanceof RunRefused ? error.code : 'PROCESSING_FAILED';
         await call('fingence_processing_fail_job', { job: jobId, code }, deps).catch(() => undefined);
         return 'FAILED';
     }
 }
 
-export const getJob = (jobId: string, detail: boolean, deps: Deps = {}) => call<JobView | null>('fingence_processing_get_job', { org: deps.organization ?? PROCESSING_ORGANIZATION, job: jobId, detail }, deps);
+/** `viewer`: the member asking. They see a job they sent, or any in their organization as an Admin and above. Without one, the server itself is reading. */
+export const getJob = (jobId: string, detail: boolean, deps: Deps & { viewer?: string } = {}) => call<JobView | null>('fingence_processing_get_job', { org: deps.organization ?? PROCESSING_ORGANIZATION, job: jobId, detail, ...(deps.viewer ? { viewer: deps.viewer } : {}) }, deps);
 export type Overview = {
     processing: ProcessingState; counts: { jobs: number; running: number; failed: number };
     jobs: (Pick<JobView, 'id' | 'createdAt' | 'startedAt' | 'finishedAt' | 'status' | 'processingId' | 'outcome' | 'scope' | 'summary' | 'flaggedCount' | 'ingestionRunId' | 'error'> & { documents: number; stage: string | null })[];

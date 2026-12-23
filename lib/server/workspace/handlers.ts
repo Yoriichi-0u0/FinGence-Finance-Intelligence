@@ -2,9 +2,10 @@ import 'server-only';
 import { z } from 'zod';
 import { runPayloadSchema } from '../../document-ingestion/run-payload';
 import { layoutSchema } from '../../dashboard/layout';
+import { assistantSettingsSchema } from '../../fin/contracts';
 import { boundedJson, noStoreJson as json, sameOrigin } from '../ai/request';
-import { hashPassword, passwordAcceptable, verifyPassword } from './password';
-import { attemptAllowed, caller, clearedCookie, requireRole, SESSION_HOURS, sessionCookie } from './session';
+import { hashPassword, needsRehash, passwordAcceptable, verifyPassword } from './password';
+import { attemptAllowed, caller, clearedCookie, requireRole, runRefusal, SESSION_HOURS, sessionCookie } from './session';
 import { newSecret, ROLES, rpc, secretHash, workspaceStore, type Principal, type Store } from './store';
 
 /** Route logic for /api/workspace/* and the ingestion route, with the store and transport injectable for tests. */
@@ -40,18 +41,29 @@ export async function signIn(request: Request, deps: Deps) {
     const body = signInBody.safeParse(read.body);
     if (!body.success) return json({ code: 'INVALID_INPUT' }, 400);
     if (!await deps.attempts(request.headers, body.data.email)) return json({ code: 'TOO_MANY_ATTEMPTS' }, 429);
-    const found = await rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const stored = () => rpc<{ memberId: string; passwordHash: string; active: boolean } | null>('fingence_workspace_credentials', { p_email: body.data.email }, deps.store, deps.transport);
+    const found = await stored();
     if (!found.ok) return json({ code: 'WORKSPACE_UNAVAILABLE' }, 503);
     const valid = await verifyPassword(body.data.password, found.value?.passwordHash ?? null);
     // One answer for an unknown email, a wrong password and turned-off access.
     if (!valid || !found.value?.active) return json({ code: 'INVALID_CREDENTIALS' }, 401);
-    const token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    let token = await openSession(found.value.memberId, found.value.passwordHash, deps);
+    if (!token && needsRehash(found.value.passwordHash)) {
+        // Another sign-in may have replaced the old hash since it was read: the password is checked once more, against the new one.
+        const now = await stored();
+        if (now.ok && now.value?.active && now.value.passwordHash !== found.value.passwordHash && await verifyPassword(body.data.password, now.value.passwordHash)) token = await openSession(now.value.memberId, now.value.passwordHash, deps);
+    }
     if (!token) return json({ code: 'INVALID_CREDENTIALS' }, 401);
+    // The password is known to be right only here, so this is where an old hash becomes a stronger one. Signing in never depends on it.
+    if (needsRehash(found.value.passwordHash)) try {
+        await rpc('fingence_workspace_rehash_password', { p_member: found.value.memberId, p_current_hash: found.value.passwordHash, p_new_hash: await hashPassword(body.data.password) }, deps.store, deps.transport);
+    } catch { /* the old hash still works, and the next sign-in tries again */ }
     const who = await caller(new Headers({ cookie: `fingence_session=${token}` }), deps.store, deps.transport);
     return signedIn(token, who.kind === 'SIGNED_IN' ? view(who.principal) : { signedIn: true });
 }
 
-const joinBody = z.object({ code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().max(512) });
+const joinBody = z.object({ code: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().max(512), email: email.optional() });
+/** The email is optional only for a page that was open before it was asked for. */
 export async function join(request: Request, deps: Deps) {
     if (!deps.store) return notFound();
     const read = await boundedJson(request, 4_000);
@@ -60,11 +72,35 @@ export async function join(request: Request, deps: Deps) {
     if (!body.success) return json({ code: 'INVALID_CODE' }, 400);
     if (!passwordAcceptable(body.data.password)) return json({ code: 'PASSWORD_RULE' }, 400);
     if (!await deps.attempts(request.headers, null)) return json({ code: 'TOO_MANY_ATTEMPTS' }, 429);
-    const redeemed = await rpc<{ email: string }>('fingence_workspace_redeem', { p_code_hash: secretHash(body.data.code), p_password_hash: await hashPassword(body.data.password) }, deps.store, deps.transport);
+    const redeemed = await rpc<{ email: string }>('fingence_workspace_redeem', { p_code_hash: secretHash(body.data.code), p_password_hash: await hashPassword(body.data.password), ...(body.data.email ? { p_email: body.data.email } : {}) }, deps.store, deps.transport);
     if (!redeemed.ok) return json({ code: redeemed.error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : redeemed.error }, redeemed.error.startsWith('STORE_') ? 503 : 400);
     const found = await rpc<{ memberId: string; passwordHash: string } | null>('fingence_workspace_credentials', { p_email: redeemed.value.email }, deps.store, deps.transport);
     const token = found.ok && found.value ? await openSession(found.value.memberId, found.value.passwordHash, deps) : null;
     if (!token) return json({ joined: true, signedIn: false });
+    const who = await caller(new Headers({ cookie: `fingence_session=${token}` }), deps.store, deps.transport);
+    return signedIn(token, who.kind === 'SIGNED_IN' ? view(who.principal) : { signedIn: true });
+}
+
+const resetBody = joinBody.extend({ email });
+/**
+ * Someone who forgot their password: a one-time code from a person above them, their own email and a new password. Every
+ * refusal about the code or the email is the same answer, so it never says whether an email has an account. All their
+ * sessions end, and this browser gets a new one.
+ */
+export async function resetPassword(request: Request, deps: Deps) {
+    if (!deps.store) return notFound();
+    const read = await boundedJson(request, 4_000);
+    if ('refusal' in read) return read.refusal;
+    const body = resetBody.safeParse(read.body);
+    if (!body.success) return json({ code: 'RESET_UNAVAILABLE' }, 400);
+    if (!passwordAcceptable(body.data.password)) return json({ code: 'PASSWORD_RULE' }, 400);
+    // Counted for the client only, as joining is: the code cannot be guessed, and counting the email would use up that person's sign-in tries.
+    if (!await deps.attempts(request.headers, null)) return json({ code: 'TOO_MANY_ATTEMPTS' }, 429);
+    const passwordHash = await hashPassword(body.data.password);
+    const done = await rpc<{ memberId: string }>('fingence_workspace_reset_password', { p_code_hash: secretHash(body.data.code), p_email: body.data.email, p_password_hash: passwordHash }, deps.store, deps.transport);
+    if (!done.ok) return json({ code: done.error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : done.error }, done.error.startsWith('STORE_') ? 503 : 400);
+    const token = await openSession(done.value.memberId, passwordHash, deps);
+    if (!token) return json({ reset: true, signedIn: false });
     const who = await caller(new Headers({ cookie: `fingence_session=${token}` }), deps.store, deps.transport);
     return signedIn(token, who.kind === 'SIGNED_IN' ? view(who.principal) : { signedIn: true });
 }
@@ -104,7 +140,7 @@ export async function changePassword(request: Request, deps: Deps) {
 
 const fail = (error: string) => json({ code: error.startsWith('STORE_') ? 'WORKSPACE_UNAVAILABLE' : error }, error.startsWith('STORE_') ? 503 : error === 'FORBIDDEN' || error === 'ROLE_NOT_ALLOWED' ? 403 : error === 'NOT_FOUND' ? 404 : 409);
 
-/** Admin and above: the team, invitations (a one-time code shown once), role and access changes, ending sessions. Each acts only on people below their own level. */
+/** Admin and above: the team, invitations and password reset codes (each a one-time code shown once), role and access changes, ending sessions. Each acts only on people below their own level. */
 export async function team(request: Request, deps: Deps) {
     if (!deps.store) return notFound();
     const who = await requireRole(request.headers, 'ADMIN', deps.store, deps.transport);
@@ -117,6 +153,7 @@ const teamAction = z.discriminatedUnion('action', [
     z.object({ action: z.literal('revoke-invitation'), invitationId: uuid }),
     z.object({ action: z.literal('update-member'), memberId: uuid, role: z.enum(ROLES as [string, ...string[]]), active: z.boolean(), version: z.number().int().min(1) }),
     z.object({ action: z.literal('end-sessions'), memberId: uuid }),
+    z.object({ action: z.literal('reset-code'), memberId: uuid }),
 ]);
 export async function teamChange(request: Request, deps: Deps) {
     if (!deps.store) return notFound();
@@ -130,6 +167,11 @@ export async function teamChange(request: Request, deps: Deps) {
     if (d.action === 'invite') {
         const code = newSecret();
         const result = await rpc<{ invitationId: string; expiresAt: string }>('fingence_workspace_invite', { ...t, p_email: d.email, p_role: d.role, p_code_hash: secretHash(code) }, deps.store, deps.transport);
+        return result.ok ? json({ ...result.value, code }) : fail(result.error);
+    }
+    if (d.action === 'reset-code') {
+        const code = newSecret();
+        const result = await rpc<{ expiresAt: string }>('fingence_workspace_make_reset', { ...t, p_member: d.memberId, p_code_hash: secretHash(code) }, deps.store, deps.transport);
         return result.ok ? json({ ...result.value, code }) : fail(result.error);
     }
     const result = d.action === 'revoke-invitation' ? await rpc('fingence_workspace_revoke_invitation', { ...t, p_invitation: d.invitationId }, deps.store, deps.transport)
@@ -196,6 +238,8 @@ export async function recordRun(request: Request, deps: Deps) {
     if (!parsed.success) return json({ code: 'INVALID_RUN', issue: parsed.error.issues[0]?.path.join('.') ?? null }, 400);
     const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return refuse(who.refusal);
+    const refusal = await runRefusal('recorded', who.principal.memberId);
+    if (refusal) return refuse(refusal);
     const result = await rpc<{ runId: string }>('fingence_workspace_record_run', { p_token_hash: who.tokenHash, p_payload: { ...parsed.data, clientHash: null } }, deps.store, deps.transport);
     if (result.ok) return json(result.value, 201);
     return result.error === 'PROCESSING_PAUSED' ? json({ code: 'PROCESSING_PAUSED' }, 423) : fail(result.error);
@@ -222,4 +266,27 @@ export async function preferencesChange(request: Request, deps: Deps) {
     const result = await rpc('fingence_workspace_save_preferences', { p_token_hash: who.tokenHash, p_dashboard: body.data.dashboard }, deps.store, deps.transport);
     if (result.ok) return json(result.value);
     return result.error === 'INVALID_LAYOUT' ? json({ code: 'INVALID_LAYOUT' }, 400) : fail(result.error);
+}
+
+/** Any signed-in member: their own assistant settings (the name they gave it), or null for the default. */
+export async function assistantSettings(request: Request, deps: Deps) {
+    if (!deps.store) return notFound();
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return refuse(who.refusal);
+    const result = await rpc('fingence_workspace_assistant', { p_token_hash: who.tokenHash }, deps.store, deps.transport);
+    return result.ok ? json(result.value) : fail(result.error);
+}
+const assistantBody = z.object({ settings: assistantSettingsSchema.nullable() }).strict();
+/** Any signed-in member: rename their own assistant, or return to the default name with { settings: null }. */
+export async function assistantSettingsChange(request: Request, deps: Deps) {
+    if (!deps.store) return notFound();
+    const read = await boundedJson(request, 1_000);
+    if ('refusal' in read) return read.refusal;
+    const body = assistantBody.safeParse(read.body);
+    if (!body.success) return json({ code: 'INVALID_SETTINGS' }, 400);
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return refuse(who.refusal);
+    const result = await rpc('fingence_workspace_save_assistant', { p_token_hash: who.tokenHash, p_settings: body.data.settings }, deps.store, deps.transport);
+    if (result.ok) return json(result.value);
+    return result.error === 'INVALID_SETTINGS' ? json({ code: 'INVALID_SETTINGS' }, 400) : fail(result.error);
 }
