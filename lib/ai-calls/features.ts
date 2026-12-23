@@ -4,17 +4,17 @@
  * See docs/ai-integration/ai-calls.md.
  */
 export const AI_FEATURES = {
-    'layout-interpretation': { label: 'Document layout reading', owner: 'Yuen Kai' },
-    'finance-qa': { label: 'Finance Q&A', owner: 'Yuen Kai' },
-    'report-commentary': { label: 'Report commentary', owner: 'Yuen Kai' },
-    'ai03-proposal': { label: 'Ingestion experiment (increment 03)', owner: 'Yuen Kai' },
-    'ingestion-proposal': { label: 'Ingestion experiment (OpenAI)', owner: 'Yuen Kai' },
+    'layout-interpretation': { label: 'Document layout reading', owner: 'Chia_0u0' },
+    'finance-qa': { label: 'Finance Q&A', owner: 'Chia_0u0' },
+    'report-commentary': { label: 'Report commentary', owner: 'Chia_0u0' },
+    'ai03-proposal': { label: 'Ingestion experiment (increment 03)', owner: 'Chia_0u0' },
+    'ingestion-proposal': { label: 'Ingestion experiment (OpenAI)', owner: 'Chia_0u0' },
     'finance-chat': { label: 'Finance chatbot', owner: 'Jason' },
-    'fin-assistant': { label: 'AI assistant (Fin)', owner: 'Yuen Kai' },
-    'fin-review': { label: 'Fin\'s own review of a run', owner: 'Yuen Kai' },
-    'fin-month-end': { label: 'Fin\'s month-end check', owner: 'Yuen Kai' },
+    'fin-assistant': { label: 'AI assistant (Fin)', owner: 'Chia_0u0' },
+    'fin-review': { label: 'Fin\'s own review of a run', owner: 'Chia_0u0' },
+    'fin-month-end': { label: 'Fin\'s month-end check', owner: 'Chia_0u0' },
     'recon-suggest': { label: 'Reconciliation suggestions', owner: 'Celester' },
-    'report-explain': { label: 'AI report', owner: 'Yuen Kai' },
+    'report-explain': { label: 'AI report', owner: 'Chia_0u0' },
     'forecast-note': { label: 'Forecast notes', owner: 'Frederick' },
 } as const satisfies Record<string, { label: string; owner: string }>;
 export type AiFeature = keyof typeof AI_FEATURES;
