@@ -86,7 +86,8 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
                 <li>Every bank record carries the category your books give it (see Analytics); earlier months take the category of the same payee.</li>
                 <li>A category paid or received in at least nine of the last twelve months is planned by its six-month average, or by the same month last year adjusted for the recent trend, whichever missed less on the months already known.</li>
                 <li>A category with a fixed gap (every 2, 3, 4, 6 or 12 months) is planned in the months it falls due, at the average of its last three amounts.</li>
-                <li>A category seen only once or twice, or not explained by your books, is left out and listed.</li>
+                <li>Earlier money to or from payees that these books do not name has no category yet. It stands together as “Not classified”: all the money going that way, planned by the same rules, less what the categories already plan, and never more than its largest month of the last year. So it also holds what the categories’ own plans leave short. The more months of books you add, the smaller it gets.</li>
+                <li>Left out and listed: a category seen only once or twice, and what is missing from your books. From “Not classified”, a loan, shares or equipment seen once or twice, and a payee seen once or twice with an amount far above any other month.</li>
                 <li>{hasBalance ? `The starting balance is the month-end balance in ${plan.balanceSource ?? 'the bank history'}, used only because every running balance in that file agrees with its records.` : 'No verified running balance was supplied, so the plan shows the change in cash rather than a balance.'}</li>
                 <li>No AI or trained model produces these figures.</li>
             </ul>
