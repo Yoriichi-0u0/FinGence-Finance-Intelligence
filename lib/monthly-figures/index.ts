@@ -30,7 +30,8 @@ export function isMonthlyFigures(header: string[] | null): boolean {
     return at.has('period') && at.has('category') && (at.has('budget') || at.has('reported')) && header.every((h, i) => known.has(i) || !h.trim());
 }
 export const FIGURES_LIMIT = 5000;
-const TOTAL = /^(?:(?:grand|sub|overall)[ -]?)?totals?\b/i;
+/** A row that adds others up, by its whole name: "Total Energies" is a supplier's category like any other. */
+const TOTAL = /^(?:(?:grand|sub|overall)[ -]?)?totals?(?:\s+(?:money\s+)?(?:in|out|incomes?|receipts?|payments?|expenses?|expenditure|spending|costs?|budget|revenues?|sales))?$/i;
 /** Reads the table, or says in a sentence why it cannot be used. */
 export function readFigures(bytes: Uint8Array): { rows: FigureRow[] } | { problem: string } {
     let text: string; try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return { problem: 'It is not a UTF-8 CSV file.' }; }
@@ -68,8 +69,8 @@ export type MonthlyFigures = {
     /** The months compared: those of the statement that the figures cover. The rest are named, never filled in. */
     budgetMonths: string[]; reportedMonths: string[]; months: string[];
     lines: FigureLine[];
-    /** Per side, the budgeted categories only: `actualCents` is what those really came to, `unbudgetedCents` all the rest. */
-    totals: { direction: Direction; actualCents: string; budgetCents: string | null; unbudgetedCents: string }[];
+    /** Per side, the budgeted categories that the books know: `actualCents` is what those really came to, `unbudgetedCents` all the rest, and `unknownCents` what was budgeted under names the books do not use. */
+    totals: { direction: Direction; actualCents: string; budgetCents: string | null; unbudgetedCents: string; unknownCents: string }[];
 };
 export type ComparedFigures = { figures: MonthlyFigures } | { problem: string; file: string };
 
@@ -118,7 +119,7 @@ export function compareFigures(read: { name: string; rows: FigureRow[] }[], k: C
     // A category stated for some months and not for others would stand beside money of months it says nothing about.
     for (const [m, what] of [[budget, 'budget'], [reported, 'reported figure']] as const) for (const [key, stated] of m) {
         const gap = months.find(x => !stated.has(x) && moved.get(key)?.has(x));
-        if (gap && [...stated.keys()].some(x => months.includes(x))) return { file: read.find(x => x.rows.some(r => lower(r.category) === key.split(' · ')[0]))!.name, problem: `It states no ${what} for ${label.get(key)!.category} in ${monthsWords([gap])}, and there was money that month. Give every month a row, 0.00 where nothing was planned.` };
+        if (gap && [...stated.keys()].some(x => months.includes(x))) return { file: read.find(x => x.rows.some(r => lower(r.category) === key.split(' · ')[0]))!.name, problem: `It states no ${what} for ${label.get(key)!.category} in ${monthsWords([gap])}, and there was money that month. Give every month a row, 0.00 where there is nothing.` };
     }
     const total = (m: typeof budget, key: string) => { const v = m.get(key); if (!v) return null; const inside = months.filter(x => v.has(x)); return inside.length ? inside.reduce((t, x) => t + v.get(x)!, 0n) : null; };
     const text = (v: bigint | null) => v === null ? null : v.toString();
@@ -128,6 +129,6 @@ export function compareFigures(read: { name: string; rows: FigureRow[] }[], k: C
     const sum = (of: FigureLine[], f: 'budgetCents' | 'actualCents') => of.reduce((t, l) => t + BigInt(l[f] ?? 0), 0n).toString();
     return { figures: {
         files: read.map(r => r.name), budgetMonths, reportedMonths, months, lines,
-        totals: (['IN', 'OUT'] as const).map(direction => { const side = lines.filter(l => l.direction === direction), planned = side.filter(l => l.budgetCents !== null); return { direction, actualCents: sum(planned, 'actualCents'), budgetCents: planned.length ? sum(planned, 'budgetCents') : null, unbudgetedCents: sum(side.filter(l => l.budgetCents === null), 'actualCents') }; }),
+        totals: (['IN', 'OUT'] as const).map(direction => { const side = lines.filter(l => l.direction === direction), planned = side.filter(l => l.budgetCents !== null && l.named); return { direction, actualCents: sum(planned, 'actualCents'), budgetCents: planned.length ? sum(planned, 'budgetCents') : null, unbudgetedCents: sum(side.filter(l => l.budgetCents === null), 'actualCents'), unknownCents: sum(side.filter(l => !l.named), 'budgetCents') }; }),
     } };
 }

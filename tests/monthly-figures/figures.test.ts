@@ -34,7 +34,8 @@ describe('reading monthly figures', () => {
             'Line 3: the month must be written like 2026-03.', 'Line 3: the month must be written like 2026-03.', 'Line 3: no category.', 'Line 3: the direction must be Credit or Debit.', ...Array(2).fill('Line 3: an amount must be a plain number such as 1200.50, without a sign.'), 'Line 3: no amount.', 'Lines 2 and 3 are both for rent in 2026-03.']);
         expect(read('Month,Category,Budget\n')).toEqual({ problem: 'It has no rows.' });
         expect(bad('2026-031,Power,Debit,1')).toMatch(/must be written like 2026-03/);
-        for (const total of ['Total', 'TOTAL PAYMENTS', 'Grand total', 'Subtotal']) expect(bad(`2026-03,${total},Debit,1`), total).toBe('Line 3 is a total. Leave totals out: FinGence adds the categories up itself.');
+        for (const total of ['Total', 'TOTAL PAYMENTS', 'Grand total', 'Subtotal', 'Total money out']) expect(bad(`2026-03,${total},Debit,1`), total).toBe('Line 3 is a total. Leave totals out: FinGence adds the categories up itself.');
+        for (const real of ['Total Energies', 'Totally Fresh', 'Total quality training']) expect(bad(`2026-03,${real},Debit,1`), real).toBeUndefined();
         // As a spreadsheet writes it: a mark at the start, its own line ends, thousands and a lower-case currency.
         expect((read('\uFEFFMonth,Category,Currency,Budget\r\n2026-03,Rent,myr,"1,234,567.80"\r\n') as { rows: { budget: bigint; currency: string }[] }).rows).toMatchObject([{ budget: 123456780n, currency: 'MYR' }]);
     });
@@ -95,7 +96,7 @@ describe('monthly figures in a run', () => {
         expect((await why(csv('Month,Category,Currency,Budget\n2025-03,Rent,SGD,9500\n')))[0][1]).toMatch(/It is in SGD, and these documents are in MYR/);
         expect((await why(csv('Month,Category,BusinessID,Budget\n2025-03,Rent,OTHER,9500\n')))[0][1]).toMatch(/It is for OTHER/);
         expect((await why(csv('Month,Category,Direction,Budget\n2025-03,Rent,Credit,9500\n')))[0][1]).toMatch(/Line 2: Rent is money out in your books, and the file says money in/);
-        expect((await why(csv('Month,Category,Budget\n2025-01,Rent,9500\n2025-12,Rent,9500\n2025-01,Payroll,43000\n')))[0][1]).toMatch(/It states no budget for Payroll in December 2025, and there was money that month. Give every month a row, 0.00 where nothing was planned/);
+        expect((await why(csv('Month,Category,Budget\n2025-01,Rent,9500\n2025-12,Rent,9500\n2025-01,Payroll,43000\n')))[0][1]).toMatch(/It states no budget for Payroll in December 2025, and there was money that month. Give every month a row, 0.00 where there is nothing/);
         expect((await why(csv('Month,Category,Budget\n2025-03,Rent,9500\n', 'a.csv'), csv('Month,Category,Budget\n2024-03,Rent,9000\n', 'b.csv'))).map(x => x[1])).toContain('These monthly figures were not used. It covers none of the months of these documents (2025-01 to 2025-12).');
         expect((await why(csv('Month,Category,Budget\n2025-03,Training,900\n')))[0][1]).toMatch(/cannot tell whether Training is money in or out/);
         expect((await why(csv('Month,Category,Budget\n2025-03,Rent,9500\n', 'a.csv'), csv('Month,Category,Budget\n2025-03,Rent,9000\n', 'b.csv'))).map(x => x[1])).toEqual(['These monthly figures were not used, because b.csv could not be.', 'These monthly figures were not used. Two files state Rent for 2025-03.']);
@@ -113,6 +114,9 @@ describe('monthly figures in a run', () => {
         const f = (await run(csv('Month,Category,Direction,Budget\n2025-03,Utility,Debit,2200\n2025-03,Rent,Debit,9500\n'))).outputs.figures!, page = renderToStaticMarkup(createElement(FiguresView, { f, currency: 'MYR' })).replace(/<[^>]+>/g, ' ');
         expect(f.lines.find(l => l.category === 'Utility')).toMatchObject({ named: false, actualCents: '0' });
         expect(page).toContain('No such category in your books'); expect(page).not.toMatch(/-100\.0%/);
+        // Nor does the total: rent alone was as planned, and the other name stands on its own.
+        expect(f.totals.find(t => t.direction === 'OUT')).toMatchObject({ budgetCents: '950000', actualCents: '950000', unknownCents: '220000' });
+        expect(page).toContain('Budgeted under names your books do not use, money out');
     });
     it('name the months they really compare', () => {
         expect(monthsWords(['2025-01', '2025-02', '2025-03'])).toBe('January 2025 to March 2025'); expect(monthsWords(['2025-01'])).toBe('January 2025');

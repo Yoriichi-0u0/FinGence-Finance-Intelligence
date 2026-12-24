@@ -31,7 +31,7 @@ Examples for the Full-year sample: `public/demo/full-year/demo-budget-2025-fy-my
 - **Same months on both sides.** Only the statement months that the figures cover are compared, and the page names them. A
   category with money in a compared month that the file leaves out sets the file aside: a missing row is not a planned zero.
 - **The total is for what was budgeted.** Money in categories that the budget does not name stands in a row of its own.
-- **A name the books do not use** is said to be one, and called neither a saving nor an overrun: nothing spent and a name spelled
+- **A name the books do not use** is said to be one, and called neither a saving nor an overrun, and is in no total: nothing spent and a name spelled
   another way look alike.
 - **Actual is cash**, on the day the bank had it, by the books' own categories. Money the books do not show stands in its
   own line and is never spread over the others.
