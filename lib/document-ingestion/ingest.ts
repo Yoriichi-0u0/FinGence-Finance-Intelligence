@@ -17,9 +17,11 @@ import { reuseProposal } from '../interpretation/reuse';
 import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
 import { extractDocument, isExtractable, pagesToOcr, type ExtractedSource, type Extractor } from '../interpretation/extract';
+import { isMonthlyFigures } from '../monthly-figures';
 import { MAX_NEW_LAYOUTS, MAX_RUN_DOCUMENTS, MAX_SCANNED_PAGES, MAX_SCANS, RunRefused } from './limits';
 
-export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY';
+/** `MONTHLY_FIGURES`: a budget or the figures of a management report (lib/monthly-figures). It holds no transactions. */
+export type DocumentRole = 'BANK_STATEMENT' | 'GENERAL_LEDGER' | 'BANK_HISTORY' | 'MONTHLY_FIGURES';
 export type Provenance = 'PUBLIC_SYNTHETIC_SAMPLE' | 'USER_SUPPLIED';
 /** `currency`: given by the person for a document that prints none; ignored when the document states its own. */
 export type DocumentInput = { name: string; bytes: Uint8Array; provenance: Provenance; currency?: string };
@@ -84,7 +86,7 @@ export const sha256Hex: Digest = async bytes => {
 };
 
 /** The record ID column of each role's canonical layout, and the field each canonical column holds. */
-const ID_FIELD: Record<DocumentRole, string> = { BANK_STATEMENT: 'BankTransactionID', GENERAL_LEDGER: 'LedgerEntryID', BANK_HISTORY: 'TransactionID' };
+const ID_FIELD: Record<DocumentRole, string> = { BANK_STATEMENT: 'BankTransactionID', GENERAL_LEDGER: 'LedgerEntryID', BANK_HISTORY: 'TransactionID', MONTHLY_FIGURES: '' };
 const CANONICAL_FIELD: Record<string, string> = {
     BankTransactionID: 'recordId', LedgerEntryID: 'recordId', TransactionID: 'recordId', ValueDate: 'date', PostingDate: 'date', TransactionDate: 'date',
     BankDescription: 'description', LedgerMemo: 'description', RawBankDescription: 'description', BankReference: 'reference', LedgerReference: 'reference', Reference: 'reference',
@@ -128,6 +130,7 @@ function identify(fields: string[] | null): { role: DocumentRole | null; reason:
     if (has(BANK_FIELDS)) return { role: 'BANK_STATEMENT', reason: 'All bank statement columns present (exact schema signature).' };
     if (has(LEDGER_FIELDS)) return { role: 'GENERAL_LEDGER', reason: 'All cash-account general ledger columns present (exact schema signature).' };
     if (has(HISTORY_FIELDS)) return { role: 'BANK_HISTORY', reason: 'All normalized bank transaction history columns present (exact schema signature).' };
+    if (isMonthlyFigures(fields)) return { role: 'MONTHLY_FIGURES', reason: 'Month, category and budget or reported amount columns present: monthly figures.' };
     return { role: null, reason: 'Columns do not match a supported bank statement, cash-account ledger or bank history schema.', unfamiliar: true };
 }
 

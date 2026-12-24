@@ -54,7 +54,8 @@ export function runPayload(c: ProcessingContext): RunPayload {
             const format = s?.kind === 'WORKSHEET' ? 'XLSX' as const : s?.kind ?? 'CSV' as const;
             return {
                 name: clip(d.name, 160), fileSha256: s?.kind === 'WORKSHEET' ? s.workbookSha256 : s ? s.fileSha256 : d.sha256, tableSha256: d.sha256, format,
-                role: d.role, decision: d.decision, reason: clip(d.reason, 2000), method: i ? 'AI_LAYOUT_PROPOSAL' as const : d.role ? 'EXACT_SIGNATURE' as const : 'NONE' as const,
+                // Monthly figures are stored without a role: the database knows the three kinds that hold transactions, and its reason names this one.
+                role: d.role === 'MONTHLY_FIGURES' ? null : d.role, decision: d.decision, reason: clip(d.reason, 2000), method: i ? 'AI_LAYOUT_PROPOSAL' as const : d.role ? 'EXACT_SIGNATURE' as const : 'NONE' as const,
                 model: r?.model ?? null, modelRequestId: r?.requestId ?? null, receiptMode: r?.mode ?? null, inputTokens: r?.inputTokens ?? null, outputTokens: r?.outputTokens ?? null, estimatedUsd: r?.estimatedUsd ?? null,
                 mapping: (i?.mapping ?? []).slice(0, 32).map(m => ({ field: m.field, column: m.column, heading: clip(m.heading, 160), agreement: m.agreement })),
                 checks: (i?.checks ?? []).slice(0, 64).map(k => ({ id: clip(k.id, 64), label: clip(k.label, 200), passed: k.passed, detail: clip(k.detail, 600) })),

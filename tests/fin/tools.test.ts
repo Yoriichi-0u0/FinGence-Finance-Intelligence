@@ -33,7 +33,7 @@ function argsFor(name: string, index: GroundingIndex, ledger: Fact[]): unknown {
     return ({
         cash_summary: { period: index.scope.period }, transactions: { direction: 'OUT', counterparty: null, sort: 'LARGEST', limit: 5 }, counterparties: { direction: 'IN', limit: 5 },
         monthly_history: {}, reconciliation: { status: 'ALL_EXCEPTIONS' }, anomalies: { severity: 'ANY' }, exceptions: {}, exception_detail: { id: item }, candidate_matches: { id: item, limit: 3 },
-        anomaly_detail: { rowId: row }, categories: { limit: 8 }, cash_flow_statement: {}, needs_you: {}, biggest_changes: { limit: 4 }, cash_plan: {}, confidence: {}, cash_ratios: {}, record_source: { recordId: index.rows[0].rowId }, compute: { op: 'sum', refs: money.slice(0, 2) },
+        anomaly_detail: { rowId: row }, categories: { limit: 8 }, cash_flow_statement: {}, needs_you: {}, biggest_changes: { limit: 4 }, cash_plan: {}, budget: {}, confidence: {}, cash_ratios: {}, record_source: { recordId: index.rows[0].rowId }, compute: { op: 'sum', refs: money.slice(0, 2) },
     } as Record<string, unknown>)[name];
 }
 

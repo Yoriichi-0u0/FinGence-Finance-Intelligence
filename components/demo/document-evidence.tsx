@@ -26,7 +26,7 @@ const FIELD: Record<string, { label: string; color: string; fill: string }> = {
 };
 const MONEY = new Set(['amount', 'unsignedAmount', 'moneyIn', 'moneyOut', 'debit', 'credit', 'direction']);
 const fieldKey = (f: string) => MONEY.has(f) ? 'amount' : FIELD[f] ? f : null;
-const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger', BANK_HISTORY: 'Bank history' };
+const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger', BANK_HISTORY: 'Bank history', MONTHLY_FIGURES: 'Monthly figures' };
 type Row = { id: string; line: number; date: string; text: string; reference: string; signed: string };
 
 /**

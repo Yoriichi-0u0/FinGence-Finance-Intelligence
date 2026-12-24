@@ -7,6 +7,7 @@ import { fromCents } from '@/lib/poc-anomalies/source';
 import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/cash-classification/classify';
 import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, notCompared, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
+import { FiguresView } from './figures';
 import { Amount, SourceStrip, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
@@ -94,6 +95,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
             <Stat label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
             <Stat label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
         </div>
+        {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 
         {months.length > 1 ? <div className="mt-5"><Panel title="Operating cash, month by month" eyebrow={prior ? `Net operating cash against the same month of ${priorName}` : 'Receipts, payments and net'}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Operating receipts, payments and net by month" labels={months.map(m => m.period.slice(2))} series={[

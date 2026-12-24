@@ -24,7 +24,7 @@ There are three shelves. Start with the first.
 | Reading documents | [Ingestion layer](architecture/ingestion-layer-v1.md), [unfamiliar layouts](integration/fingence2-ai-m1-layout-interpretation.md), [several months and currencies](architecture/multi-period-processing-v1.md), [joining monthly files](architecture/joining-monthly-files-v1.md), [the document beside what was read](architecture/document-evidence-view-v1.md) |
 | Bank against books | [Reconciliation layer](architecture/reconciliation-layer-v1.md) |
 | AI matching suggestions | [Storage and activation](integration/ai06-hosted-storage.md), [who sees what](integration/ai06-rbac-role-views.md), [proposals only](integration/ai06-review-only-policy.md) |
-| Cash | [Categories](architecture/cash-classification-v1.md), [the six-month plan](architecture/cash-forecast-v2.md), [the experimental forecast](architecture/ml-forecast-v1.md) |
+| Cash | [Categories](architecture/cash-classification-v1.md), [the six-month plan](architecture/cash-forecast-v2.md), [the experimental forecast](architecture/ml-forecast-v1.md), [budgets and management reports](architecture/monthly-figures-v1.md) |
 | Fin and AI | [AI model calls](ai-integration/ai-calls.md), [Fin's mood and controls](architecture/assistant-v3.md), [answers by Groq](architecture/fingence2-ai-m2-grounded-qa.md) |
 | Accounts and server | [Workspace and roles](architecture/workspace-roles.md), [server processing](architecture/server-processing-v1.md) |
 
@@ -32,6 +32,7 @@ There are three shelves. Start with the first.
 
 | Subject | Document |
 | --- | --- |
+| SAIC's four success criteria | [Results and the report-time test](evaluation/success-criteria.md) |
 | How well documents are read | [Evaluation](evaluation/automated-ingestion-evaluation.md) and [how the benchmark works](integration/ingestion-benchmark.md) |
 | What the confidence figure means | [Definition and calibration](evaluation/confidence-calibration.md) |
 | Security | [Review of 19 December 2026](security/review-2026-12-19.md) |

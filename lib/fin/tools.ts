@@ -8,6 +8,7 @@
  * Text copied from the documents themselves (descriptions, references, counterparty and category names) is untrusted:
  * UNTRUSTED_FIELDS lists those fields so the prompt can quote them as data, never as instructions.
  */
+import { variance } from '../monthly-figures';
 import { z } from 'zod';
 import { catalogue, runQueries, type GroundingIndex } from '../grounded-qa/tools';
 import { RECONCILIATION_FILTERS, toolCallSchema, type ToolCall } from '../grounded-qa/contracts';
@@ -347,6 +348,16 @@ function cashPlan(index: GroundingIndex): Ran {
     if (p.accuracy) drafts.push({ label: 'How the plan tested on past months (rolling backtest)', primary: 'tests', fields: { tests: count(p.accuracy.tests), receiptsMiss: percentValue(p.accuracy.receiptsWape), paymentsMiss: percentValue(p.accuracy.paymentsWape), ...(p.revenue?.accuracy?.wape ? { fromCustomersMiss: percentValue(p.revenue.accuracy.wape) } : {}), averageNetMiss: m(p.accuracy.netMiss), simpleAverageReceiptsMiss: percentValue(p.accuracy.baseline.receiptsWape) }, sources: [{ kind: 'FORECAST', id: 'backtest' }] });
     return { drafts, total: drafts.length };
 }
+/** The budget, or a management report's figures, against the verified cash of the same months. */
+function budget(index: GroundingIndex): Ran {
+    const f = index.context.outputs.figures, currency = index.currency, sources: SourceRef[] = [{ kind: 'TOTALS', id: index.scope.period }];
+    if (!f) return { drafts: [{ label: 'Budget', primary: 'status', fields: { status: text('No budget or reported figures were given for this run. They can be added on Documents as a table of month, category and budget.') }, sources }], total: 1 };
+    const side = (d: 'IN' | 'OUT') => d === 'IN' ? 'money in' : 'money out';
+    const one = (name: string, l: Parameters<typeof variance>[0], stated: string | null, kind: 'budget' | 'reported'): Draft[] => { const v = variance(l, stated); return v ? [{ label: `${kind === 'budget' ? 'Budget against actual' : 'Reported against verified'}: ${name}, ${side(l.direction)}`, primary: 'difference', fields: { category: text(name), [kind]: money(BigInt(stated!), currency), actual: money(BigInt(l.actualCents), currency), difference: money(v.cents, currency), percent: percentValue(v.percent === null ? null : v.percent.toFixed(1)), effect: text(v.favorable === null ? 'the same' : v.favorable ? 'better for cash' : 'worse for cash') }, sources }] : []; };
+    const drafts = [...f.totals.flatMap(t => one('all categories', t, t.budgetCents, 'budget')), ...f.lines.flatMap(l => one(l.category, l, l.budgetCents, 'budget')), ...f.lines.filter(l => l.reportedCents !== l.actualCents).flatMap(l => one(l.category, l, l.reportedCents, 'reported'))];
+    if (f.reportedMonths.length) drafts.push({ label: 'Management report against verified cash', primary: 'differ', fields: { compared: count(f.lines.filter(l => l.reportedCents !== null).length), differ: count(f.lines.filter(l => l.reportedCents !== null && l.reportedCents !== l.actualCents).length) }, sources });
+    return { drafts, total: drafts.length };
+}
 function confidence(index: GroundingIndex): Ran {
     const c = processingConfidence(index.context);
     if (c.status === 'INCOMPLETE') return { drafts: [{ label: 'Processing confidence', primary: 'status', fields: { status: text('Incomplete'), reason: text(c.reason), checksPassed: count(c.checks.passed), checks: count(c.checks.total) }, sources: [{ kind: 'TOTALS', id: index.scope.period }] }], total: 1 };
@@ -384,7 +395,7 @@ function cashRatios(index: GroundingIndex): Ran {
 }
 
 // ---- Read: where a record came from --------------------------------------------------------------------------------
-const ROLE_TEXT = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Books', BANK_HISTORY: 'Bank history' } as const;
+const ROLE_TEXT = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Books', BANK_HISTORY: 'Bank history', MONTHLY_FIGURES: 'Monthly figures' } as const;
 function recordSource(index: GroundingIndex, args: { recordId: string }): Ran {
     // One transaction can stand in two documents (the statement and the bank history), so every place is listed.
     const drafts = index.context.documents.flatMap((d): Draft[] => {
@@ -452,6 +463,7 @@ export const FIN_TOOLS = {
     biggest_changes: { tier: 'READ', description: 'The categories that changed most against the earlier period.', args: z.strictObject({ limit: z.number().int().min(1).max(6) }), run: changes },
     cash_plan: { tier: 'READ', description: 'The six-month cash plan by month, with its tested range and how it scored on past months.', args: z.strictObject({}), run: cashPlan },
     confidence: { tier: 'READ', description: 'How much of the bank movement FinGence read reliably, checked and explained, with what fell short.', args: z.strictObject({}), run: confidence },
+    budget: { tier: 'READ', description: 'A budget, or the figures of a management report, against the verified cash of the same months, by category: what was more, less, better or worse. Says so when none was given.', args: z.strictObject({}), run: budget },
     cash_ratios: { tier: 'READ', description: 'Money in against money out, months of cash left, the share of the largest payer and payee, and the share of bank records matched. Also says which ratios bank and cash records cannot give.', args: z.strictObject({}), run: cashRatios },
     record_source: { tier: 'READ', description: 'The document and line a bank or ledger record was read from.', args: z.strictObject({ recordId: id }), run: recordSource },
     compute: { tier: 'COMPUTE', description: 'Sum, difference, percent change or share of amounts already in this task\'s facts, cited as F3.net. The only way to derive a new figure.', args: z.strictObject({ op: z.enum(['sum', 'difference', 'percent_change', 'share']), refs: z.array(z.string().regex(REF)).min(2).max(12) }), run: compute },

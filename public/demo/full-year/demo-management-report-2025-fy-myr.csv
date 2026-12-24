@@ -1,0 +1,122 @@
+Month,Category,Direction,Reported
+2025-01,Bank charges,Debit,25.00
+2025-02,Bank charges,Debit,25.00
+2025-03,Bank charges,Debit,25.00
+2025-04,Bank charges,Debit,25.00
+2025-05,Bank charges,Debit,25.00
+2025-06,Bank charges,Debit,25.00
+2025-07,Bank charges,Debit,25.00
+2025-08,Bank charges,Debit,25.00
+2025-09,Bank charges,Debit,25.00
+2025-10,Bank charges,Debit,25.00
+2025-11,Bank charges,Debit,25.00
+2025-12,Bank charges,Debit,25.00
+2025-01,Delivery,Debit,2021.97
+2025-02,Delivery,Debit,2969.36
+2025-03,Delivery,Debit,3128.48
+2025-04,Delivery,Debit,2345.59
+2025-05,Delivery,Debit,1955.35
+2025-06,Delivery,Debit,2086.88
+2025-07,Delivery,Debit,2015.31
+2025-08,Delivery,Debit,2099.86
+2025-09,Delivery,Debit,2380.54
+2025-10,Delivery,Debit,2505.68
+2025-11,Delivery,Debit,2533.10
+2025-12,Delivery,Debit,3656.38
+2025-08,Equipment,Debit,86000.00
+2025-01,Insurance,Debit,14800.00
+2025-03,Interest received,Credit,139.07
+2025-06,Interest received,Credit,157.35
+2025-09,Interest received,Credit,136.83
+2025-12,Interest received,Credit,131.37
+2025-01,Loan repayment,Debit,4200.00
+2025-02,Loan repayment,Debit,4200.00
+2025-03,Loan repayment,Debit,4200.00
+2025-04,Loan repayment,Debit,4200.00
+2025-05,Loan repayment,Debit,4200.00
+2025-06,Loan repayment,Debit,4200.00
+2025-07,Loan repayment,Debit,4200.00
+2025-08,Loan repayment,Debit,4200.00
+2025-09,Loan repayment,Debit,4200.00
+2025-10,Loan repayment,Debit,4200.00
+2025-11,Loan repayment,Debit,4200.00
+2025-12,Loan repayment,Debit,4200.00
+2025-01,Materials,Debit,32684.94
+2025-02,Materials,Debit,50933.75
+2025-03,Materials,Debit,57934.60
+2025-04,Materials,Debit,33740.66
+2025-05,Materials,Debit,40594.75
+2025-06,Materials,Debit,44216.44
+2025-07,Materials,Debit,36298.60
+2025-08,Materials,Debit,41427.00
+2025-09,Materials,Debit,41018.81
+2025-10,Materials,Debit,50595.09
+2025-11,Materials,Debit,51840.72
+2025-12,Materials,Debit,63228.41
+2025-01,Payroll,Debit,43903.57
+2025-02,Payroll,Debit,43241.34
+2025-03,Payroll,Debit,43429.21
+2025-04,Payroll,Debit,44468.19
+2025-05,Payroll,Debit,43776.43
+2025-06,Payroll,Debit,43699.02
+2025-07,Payroll,Debit,43953.03
+2025-08,Payroll,Debit,45017.47
+2025-09,Payroll,Debit,43134.01
+2025-10,Payroll,Debit,44892.19
+2025-11,Payroll,Debit,44748.33
+2025-12,Payroll,Debit,88110.74
+2025-01,Rent,Debit,9500.00
+2025-02,Rent,Debit,9500.00
+2025-03,Rent,Debit,9500.00
+2025-04,Rent,Debit,9500.00
+2025-05,Rent,Debit,9500.00
+2025-06,Rent,Debit,9500.00
+2025-07,Rent,Debit,9500.00
+2025-08,Rent,Debit,9500.00
+2025-09,Rent,Debit,9500.00
+2025-10,Rent,Debit,9500.00
+2025-11,Rent,Debit,9500.00
+2025-12,Rent,Debit,9500.00
+2025-01,Sales receipts,Credit,60454.23
+2025-02,Sales receipts,Credit,83101.99
+2025-03,Sales receipts,Credit,90755.36
+2025-04,Sales receipts,Credit,53538.90
+2025-05,Sales receipts,Credit,46407.14
+2025-06,Sales receipts,Credit,50954.29
+2025-07,Sales receipts,Credit,63613.96
+2025-08,Sales receipts,Credit,62243.21
+2025-09,Sales receipts,Credit,64752.93
+2025-10,Sales receipts,Credit,71173.76
+2025-11,Sales receipts,Credit,79704.30
+2025-12,Sales receipts,Credit,93963.41
+2025-09,Sales refunds,Debit,2400.00
+2025-02,Taxes,Debit,8545.31
+2025-04,Taxes,Debit,7750.64
+2025-06,Taxes,Debit,8750.04
+2025-08,Taxes,Debit,8094.85
+2025-10,Taxes,Debit,8836.65
+2025-12,Taxes,Debit,6852.88
+2025-01,Trade receipts,Credit,54644.27
+2025-02,Trade receipts,Credit,54114.83
+2025-03,Trade receipts,Credit,58886.37
+2025-04,Trade receipts,Credit,65380.45
+2025-05,Trade receipts,Credit,50260.90
+2025-06,Trade receipts,Credit,54880.94
+2025-07,Trade receipts,Credit,93639.35
+2025-08,Trade receipts,Credit,85194.94
+2025-09,Trade receipts,Credit,88060.07
+2025-10,Trade receipts,Credit,85374.88
+2025-11,Trade receipts,Credit,87334.86
+2025-12,Trade receipts,Credit,87703.19
+2025-01,Utilities,Debit,2494.43
+2025-02,Utilities,Debit,2039.97
+2025-03,Utilities,Debit,2454.52
+2025-04,Utilities,Debit,2065.22
+2025-05,Utilities,Debit,3019.49
+2025-06,Utilities,Debit,2346.82
+2025-07,Utilities,Debit,3035.00
+2025-08,Utilities,Debit,2066.70
+2025-09,Utilities,Debit,1867.37
+2025-10,Utilities,Debit,2883.91
+2025-11,Utilities,Debit,2396.08
+2025-12,Utilities,Debit,1964.57

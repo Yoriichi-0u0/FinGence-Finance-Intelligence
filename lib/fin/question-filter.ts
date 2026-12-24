@@ -3,7 +3,7 @@
  *
  * The older filter, `preCheck` (lib/grounded-qa/gates.ts), still guards the Groq path, which has no category tool. This
  * one opens only what a read-only tool can answer from the period's own records: what to check next, the cash flow
- * statement, the cash ratios, and a category the books themselves use. Who someone is (supplier, customer, staff),
+ * statement, the cash ratios, a budget, the revenue that is planned, and a category the books themselves use. Who someone is (supplier, customer, staff),
  * accounting measures, advice and accusations stay closed.
  */
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
@@ -21,7 +21,9 @@ const WHAT_TO_CHECK = /\b(what|which|where)\b.*?\bshould (i|we) ((check|review|l
 /** A heading of the cash flow statement, which the books fill. Doing more or less of it is a decision. */
 const INVESTING_HEADING = /\binvesting activities\b/g;
 const INVESTING_DECISION = /\b(can|could|would|may|might|must|want|need|how to|ought|let s|lets)\b.*\b(do|start|put|move|spend|increase|grow|expand|cut|reduce|stop|fund)\b.*\binvesting activities\b/;
-const ANSWERED_BY_A_TOOL = /\bcash flow statements?\b|\bcash ratios?\b|\binvestigat\w*/g;
+const ANSWERED_BY_A_TOOL = /\bcash flow statements?\b|\bcash ratios?\b|\binvestigat\w*|\b(over|under)?budget(s|ed)?\b/g;
+/** Revenue ahead is in the cash plan, as money from customers. Revenue that was earned is not in bank and cash records. */
+const REVENUE_AHEAD = /\b(expect\w*|forecast\w*|plan(s|ned)?|predict\w*|next|coming|upcoming)\b/;
 /** Borrowing is a decision; a loan the books already record is a category. */
 const BORROWING = /\b(can|could|would|may|might|must|to|want|need)\b.*\b(get|take|afford|apply|qualify|borrow|refinance)\b.*\bloans?\b/;
 /** Words for what a payment was for. Each is let through only when one of the period's categories uses it. */
@@ -42,6 +44,7 @@ export function openCheck(question: string, counterparties: string[], categories
     if (BORROWING.test(rest)) return 'ADVICE';
     if (WHAT_TO_CHECK.test(rest)) rest = rest.replace(/\bshould (i|we)\b/, ' ');
     if (INVESTING_DECISION.test(rest)) return 'ADVICE';
+    if (REVENUE_AHEAD.test(rest)) rest = rest.replace(/\brevenues?\b/g, ' ');
     rest = rest.replace(ANSWERED_BY_A_TOOL, ' ').replace(INVESTING_HEADING, ' ');
     // A category's whole name, when it is more than one word: "supplier payments" is a category, "supplier" is a role.
     const left = words(rest), stems = left.map(stem), names = categories.map(c => words(c).map(stem));
