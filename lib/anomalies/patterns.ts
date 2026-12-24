@@ -12,7 +12,7 @@ import { groupDigits } from '../poc-anomalies/format';
 import { dayOf, documentNumbers, payeeKeyOf } from '../reconciliation/links';
 
 export const PATTERNS = {
-    SAME_INVOICE_AGAIN: { title: 'Same invoice paid again', basis: 'The same payee, amount and invoice number as an earlier payment that did not come back.' },
+    SAME_INVOICE_AGAIN: { title: 'Same invoice paid again', basis: 'The same payee, amount and invoice number as an earlier payment that did not come back in full.' },
     REGULAR_PAYMENT_TWICE: { title: 'Regular payment made twice', basis: 'A payment that goes out about once a month went out again within 20 days, for the same amount.' },
     SAME_AMOUNT_AGAIN: { title: 'Same amount again within a week', basis: 'The same payee got exactly the same uneven amount within seven days, an amount it was not paid twice so before, and no invoice number tells the two apart.' },
     NAME_CLOSE_TO_ANOTHER: { title: 'Name close to a known supplier', basis: 'The first payment to a name one letter away from a supplier paid at least three times before. Not for the names of people, which are often alike.' },
@@ -116,7 +116,7 @@ const forms = (name: string) => [name, ...Array.from(name, (_, i) => name.slice(
 export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: ReadonlyMap<string, string> = new Map()): PatternCandidate[] {
     if (!rows.length) return [];
     const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows);
-    const all = [...history.filter(r => !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || a.row.rowId.localeCompare(b.row.rowId));
+    const all = [...history.filter(r => !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || Number(a.cents > 0n) - Number(b.cents > 0n) || a.row.rowId.localeCompare(b.row.rowId));
     const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; payee: string; cents: bigint; day: number; note: boolean })[] = [];
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
@@ -131,14 +131,14 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     let could = 0, had = 0, count = 0;
     const money = (p: Paid, cents = p.cents) => `${p.row.currency} ${groupDigits(fromCents(cents))}`;
 
+    // The latest payment of this amount came back in full: it was not a payment after all. One return, one payment. Of one day the
+    // returns come first, so that a payment sent again that day is not a second one; what finds nothing waits for that day's payments.
+    type Return = Exclude<(typeof events)[number], Paid>;
+    let waiting: Return[] = [];
+    const cancel = (r: Return) => { const paid = payees.get(r.payee)?.byCents.get(r.cents)?.findLast(p => !p.back && r.day - p.day <= L.returnDays); if (paid) paid.back = true; return !!paid; };
     for (const e of events) {
-        if (!('row' in e)) {
-            knownIn.add(e.payee);
-            // The latest payment of this amount came back: it was not a payment after all. One return, one payment.
-            const paid = e.note ? undefined : payees.get(e.payee)?.byCents.get(e.cents)?.findLast(p => !p.back && e.day - p.day <= L.returnDays);
-            if (paid) paid.back = true;
-            continue;
-        }
+        if (waiting.length && e.day > waiting[0].day) { waiting.forEach(cancel); waiting = []; }
+        if (!('row' in e)) { knownIn.add(e.payee); if (!e.note && !cancel(e)) waiting.push(e); continue; }
         const p = e, who = p.row.counterparty.trim(), typical = sizes[(sizes.length - 1) >> 1] ?? 0n;
         const x: Payee = payees.get(p.payee) ?? { paid: [], most: null, byText: new Map(), byCents: new Map(), byNumber: new Map(), runs: [], ranBefore: false, pairs: new Set(), supplier: false };
         const same = x.byCents.get(p.cents) ?? [], alike = p.text ? x.byText.get(p.text) ?? [] : [];

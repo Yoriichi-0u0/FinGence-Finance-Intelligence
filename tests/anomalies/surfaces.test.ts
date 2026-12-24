@@ -61,6 +61,12 @@ describe('a payment the books hold that still needs a look', () => {
         expect(report).not.toContain('Open for technical review'); expect(report).not.toContain('Nothing needs your attention');
         expect(report).not.toContain('only what the books cannot confirm is flagged');
     });
+    it('may be said to be with the technical team when it is, and only then', () => {
+        const a = c.outputs.anomalyResolution!, conflict = { ruleId: 'DIRECTION_CONFLICT' as const, severity: 'HIGH' as const, rationale: 'x' };
+        const doubted = groundingIndex({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...a, items: a.items.map(i => (i.row.rowId === 'BANK-DEMO-0035' ? { ...i, findings: [...i.findings, conflict] } : i)) } } })!;
+        const check = (x: GroundingIndex) => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text: 'The payment of {F2.amount} was flagged for your technical team.', cites: ['F2'] }], derived: [] } }, runQueries(x, [{ tool: 'anomalies', severity: 'ANY' }]), { question: 'Which payment was flagged?', catalogue: catalogue(x) }).checks.filter(k => !k.passed).map(k => k.id);
+        expect(check(doubted)).toEqual([]); expect(check(index)).toEqual(['outcomes']);
+    });
     it('stays with the technical team as well when the bank record contradicts itself, or the books cannot confirm another mark', () => {
         const a = c.outputs.anomalyResolution!, item = a.items.find(i => i.row.rowId === 'BANK-DEMO-0035')!, conflict = { ruleId: 'DIRECTION_CONFLICT' as const, severity: 'HIGH' as const, rationale: 'x' };
         // It is an amount outlier too, which the books do confirm: nothing technical about that.

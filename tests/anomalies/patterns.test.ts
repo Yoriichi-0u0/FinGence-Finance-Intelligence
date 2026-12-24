@@ -48,6 +48,12 @@ describe('payments the books cannot settle', () => {
         expect(flags([...paid, ['3', '2026-03-20', 'Alpha', '-500.00', 'INV829']])).toEqual([['3', 'SAME_INVOICE_AGAIN']]);
         expect(flags([paid[0], ['1c', '2026-03-05', 'Alpha', '500.00', 'CN-12 REBATE'], paid[2]])).toEqual([['2', 'SAME_INVOICE_AGAIN']]);
     });
+    it('a return on the day of its payment counts, whatever the record IDs, and one on the day of the next payment as well', () => {
+        expect(flags([['a-return', '2026-03-03', 'Alpha', '500.00', 'RETURNED'], ['b-paid', '2026-03-03', 'Alpha', '-500.00', 'INV829'], ['c-again', '2026-03-11', 'Alpha', '-500.00', 'INV829']])).toEqual([]);
+        for (const id of ['a', 'z']) expect(flags([['m1', '2026-03-03', 'Alpha', '-500.00', 'INV829'], [id, '2026-03-05', 'Alpha', '500.00', 'RETURNED'], ['m2', '2026-03-05', 'Alpha', '-500.00', 'INV829']])).toEqual([]);
+        // Part of it back is no return: the rest was paid.
+        expect(flags([['1', '2026-03-03', 'Alpha', '-500.00', 'INV829'], ['1r', '2026-03-05', 'Alpha', '200.00', 'RETURNED'], ['2', '2026-03-11', 'Alpha', '-500.00', 'INV829']])).toEqual([['2', 'SAME_INVOICE_AGAIN']]);
+    });
     it('the same invoice, when only the books name it', () => {
         const now: Row[] = [['1', '2026-03-03', 'Alpha', '-500.00', 'TRANSFER'], ['2', '2026-03-11', 'Alpha', '-500.00', 'TRANSFER']];
         expect(flags(now)).toEqual([]);

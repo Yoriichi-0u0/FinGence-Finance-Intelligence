@@ -87,7 +87,7 @@ export function dispositionOf(a: ResolvedAnomaly): string {
     return patternsOf(a).length ? `For Finance to check, ${a.booked ? 'in the books as well' : a.disputed ? 'the entry in the books does not agree' : 'not in the books'}${alsoTechnical(a) ? '; also open for technical review' : ''}` : 'Open for technical review';
 }
 /** How a flagged record stands, for the assistant and its checks. It always starts with "Flagged". */
-export const flaggedOutcome = (a: ResolvedAnomaly) => (a.booked ? 'Flagged: the books hold it too, which does not settle it' : 'Flagged: the books do not confirm it');
+export const flaggedOutcome = (a: ResolvedAnomaly) => `${a.booked ? 'Flagged: the books hold it too, which does not settle it' : 'Flagged: the books do not confirm it'}${patternsOf(a).length && alsoTechnical(a) ? '; also open for technical review' : ''}`;
 /** What a person does about a payment pattern, in full sentences without a record ID; null for any other record. */
 export function toCheck(o: AnomalyOutcome | null, bankRecordId: string | null): { saw: string; check: string } | null {
     const found = o?.items.find(a => a.row.rowId === bankRecordId && a.resolution === 'FLAGGED'), all = found ? patternsOf(found) : [];
