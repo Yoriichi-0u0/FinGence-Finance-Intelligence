@@ -17,7 +17,7 @@ type Group = Resolution | 'UNIDENTIFIED';
 const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING_OPEN', 'TIMING_CLEARED', 'MATCHED_LATE', 'MATCHED_BY_AMOUNT'];
 const HEADING: Record<Resolution, string> = {
     UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: 'On their way: expected on the next statement',
-    TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded a few days apart', MATCHED_BY_AMOUNT: 'Matched by amount and date',
+    TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
 };
 
 /**

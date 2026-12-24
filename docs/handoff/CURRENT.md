@@ -137,6 +137,8 @@ It is **autonomous** and has no review queue. Each month goes through the unchan
 - a balanced correcting entry, prepared and never posted;
 - unexplained, which is the only outcome flagged, and is flagged to the technical team.
 
+**When the references differ** (24 December): a bank often prints its own. `lib/reconciliation/links.ts` also gets who each record names (`payees`) and links the same payee and amount within 6 days, when neither record has another candidate. Two different numbers of one series (INV829, INV830) are never linked, nor two records that name nobody ("N/A", "Cash"). One bank payment for several entries is settled when only one set of them adds up to it. A payee whose name differs by a letter stays open on purpose. Tests: `tests/reconciliation/other-reference.test.ts`.
+
 The layer accepts several months and any one currency; since 5 November the `/data` pipeline uses that scope too (see the entry above). On the March sample its snapshot and statement are unchanged. All 9 exceptions are resolved, 6 correcting entries are prepared, and 0 items are unexplained. The Reconciliation page shows "What FinGence did" in plain language.
 
 ### The reconciliation statement

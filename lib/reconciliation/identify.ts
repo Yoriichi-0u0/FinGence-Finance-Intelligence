@@ -12,7 +12,7 @@
  * Pure and deterministic, with no model call.
  */
 import { INTEREST_RECEIVED, payeeKey, type BooksEntry, type CashClassification } from '../cash-classification/classify';
-import { COUNTERPARTY_NOT_STATED, namesCounterparty } from '../poc-anomalies/source';
+import { comparableName as sameName, COUNTERPARTY_NOT_STATED, namesCounterparty } from '../poc-anomalies/source';
 import { money } from '../poc-reconciliation/statement';
 import { NOTHING_OPEN, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome, type ResolvedItem } from './reconcile';
 
@@ -28,8 +28,6 @@ const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 /** The payee the bank states, or null: a record without one shares a placeholder with every other, which is not a payee. */
 const payeeOf = (row: CashClassification['rows'][number]) => namesCounterparty(row) ? row.counterparty.trim() : null;
 const isOpen = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account);
-
-const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
  * Bank record → what it was for, for every record the books or the bank's own wording can name.

@@ -20,12 +20,13 @@ import { formatCents, periodRange, reconcileCashSources, type CashSourceScope } 
 import type { CashSource, CashSourceRow, FinancePoCReconciliationV1 } from '../poc-reconciliation/contracts';
 import { assembleStatement, buildStatement, duplicateChoice, money, signed, type ItemCategory, type ReconciliationStatement, type StatementCheck, type StatementItem } from '../poc-reconciliation/statement';
 import type { HeldLine } from '../held-back/rows';
+import { CLEARING_DAYS, COMBINED, couldPartner, dayOf as day, linkRecords, SAME_PAYEE_DAYS, SAME_REFERENCE_DAYS, sameReference, type Open, type Payees } from './links';
+
+export { CLEARING_DAYS } from './links';
 
 export const RECONCILIATION_LAYER_VERSION = 'fingence-reconciliation-layer-v1' as const;
 /** What the layer accepts: several months and any one currency per business. */
 export const RECONCILIATION_SCOPE: CashSourceScope = { months: 'MANY', currencies: 'ANY' };
-/** Days after it is booked within which a transaction is expected on the other side; beyond them it is not linked. */
-export const CLEARING_DAYS = { receipt: 7, payment: 45, ledgerLate: 7 } as const;
 export const CASH_ACCOUNT = 'Cash at bank (1000-BANK)';
 /** Where money the books do not show is entered until something says what it was for (lib/reconciliation/identify.ts). */
 export const TO_BE_IDENTIFIED = { receipt: 'Receipts to be identified', payment: 'Payments to be identified' } as const;
@@ -35,7 +36,7 @@ export const NOTHING_OPEN = 'Nothing needs your attention.';
 export const RESOLUTIONS = ['MATCHED_LATE', 'MATCHED_BY_AMOUNT', 'TIMING_CLEARED', 'TIMING_OPEN', 'ENTRY_PREPARED', 'UNEXPLAINED'] as const;
 export type Resolution = typeof RESOLUTIONS[number];
 export const RESOLUTION_LABEL: Record<Resolution, string> = {
-    MATCHED_LATE: 'Matched (recorded days apart)', MATCHED_BY_AMOUNT: 'Matched by amount and date', TIMING_CLEARED: 'Timing difference, cleared',
+    MATCHED_LATE: 'Matched (recorded days apart or under another reference)', MATCHED_BY_AMOUNT: 'Matched by amount', TIMING_CLEARED: 'Timing difference, cleared',
     TIMING_OPEN: 'Timing difference, expected next statement', ENTRY_PREPARED: 'Correcting entry prepared', UNEXPLAINED: 'Unexplained, flagged',
 };
 
@@ -85,7 +86,6 @@ export type ReconciliationResult = {
 };
 
 const MONTH = /^\d{4}-\d{2}$/;
-const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
 const lastDate = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const monthName = (period: string) => new Date(`${period}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -100,40 +100,18 @@ function inPeriod(source: CashSource, period: string): CashSource {
     return { ...source, period, rows, evidence: Object.fromEntries(Object.entries(source.evidence).filter(([, e]) => ids.has(e.recordId))) };
 }
 
-/** A record the matcher left open. index −1: a record from a later month only one side covers, usable only as clearing evidence. */
-type Open = { period: string; index: number; row: CashSourceRow; side: 'BANK' | 'LEDGER' };
-
-/** One record left open by the matcher on each side, same non-empty reference and signed cents, within the clearing window. */
-function linkable(a: Open, b: Open) {
-    if (a.side === b.side || !a.row.reference.trim() || a.row.reference !== b.row.reference || a.row.signedCents !== b.row.signedCents) return false;
-    const [ledger, bank] = a.side === 'LEDGER' ? [a, b] : [b, a], gap = day(bank.row.date) - day(ledger.row.date);
-    if (gap >= 0) return gap <= (BigInt(ledger.row.signedCents) > 0n ? CLEARING_DAYS.receipt : CLEARING_DAYS.payment);
-    return -gap <= CLEARING_DAYS.ledgerLate;
-}
-
-/** Within the clearing windows, as `linkable` reads them: the bank `gap` days after the ledger (negative when before). */
-function withinWindow(gap: number, cents: bigint) { return gap >= 0 ? gap <= (cents > 0n ? CLEARING_DAYS.receipt : CLEARING_DAYS.payment) : -gap <= CLEARING_DAYS.ledgerLate; }
-/**
- * Whether a held-back line of the other document could be this record's partner (#191). Only fields that passed the
- * reader's own checks narrow it: a readable amount must be the record's, a readable date must fall within the clearing
- * windows. The reference never narrows it, because the matcher also pairs records by amount and date alone.
- */
-function couldPartner(record: CashSourceRow, side: 'BANK' | 'LEDGER', held: HeldLine) {
-    if (held.side === side || (held.signedCents !== null && held.signedCents !== record.signedCents)) return false;
-    if (held.date === null) return true;
-    return withinWindow(side === 'BANK' ? day(record.date) - day(held.date) : day(held.date) - day(record.date), BigInt(record.signedCents));
-}
 const lineList = (held: HeldLine[]) => {
     const shown = held.slice(0, 3).map(h => `line ${h.line} of ${h.document}`);
     return held.length > 3 ? `${shown.join(', ')} and ${held.length - 3} more held-back lines` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0];
 };
 
 /**
+ * `payees`: who each record names, where the documents say. It links records whose references differ, never a record on its own.
  * `heldBack`: lines the readers held back (#191). A resolution that says a record has no partner on the other side
  * (in transit, a cheque not yet presented, a correcting entry) is not given when a held-back line of the other
  * document could be that partner: the item is unexplained instead. Pairings found among accepted records stand.
  */
-export function reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope; heldBack?: HeldLine[] }): ReconciliationResult {
+export function reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope; heldBack?: HeldLine[]; payees?: Payees }): ReconciliationResult {
     const scope = options.scope ?? RECONCILIATION_SCOPE, heldBack = options.heldBack ?? [];
     if (bank.kind !== 'bank' || ledger.kind !== 'ledger') throw Error('SOURCE_KIND_MISMATCH');
     if (bank.businessId !== ledger.businessId) throw Error('BUSINESS_MISMATCH');
@@ -164,10 +142,8 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
     // Records in later months only one side covers can show that an item cleared, e.g. next month's bank statement.
     const last = months.at(-1)!, later = (s: CashSource, side: Open['side']): Open[] => s.rows.filter(r => r.date.slice(0, 7) > last).map(row => ({ period: row.date.slice(0, 7), index: -1, row, side }));
     const evidence = [...later(bank, 'BANK'), ...later(ledger, 'LEDGER')];
-    const pool = [...open, ...evidence];
-    const candidates = new Map(pool.map(o => [o, pool.filter(other => (o.index >= 0 || other.index >= 0) && linkable(o, other))]));
-    const partner = new Map<Open, Open>();
-    for (const [o, list] of candidates) if (list.length === 1 && candidates.get(list[0])!.length === 1) partner.set(o, list[0]);
+    const { payees } = options, { partner, covers } = linkRecords(open, evidence, payees, heldBack), covered = new Set([...covers.values()].flat());
+    const openAt = new Map(open.map(o => [`${o.period}:${o.index}`, o]));
 
     // An item expected at the bank is overdue only when the bank statements supplied run past its clearing window.
     const coverageEnd = lastDate(bankMonths.at(-1)!);
@@ -176,8 +152,15 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
         const bankRows = new Map(snapshot.rows.bank.map(r => [r.recordId, r])), ledgerRows = new Map(snapshot.rows.ledger.map(r => [r.recordId, r]));
         const listed = [...statement.bank.items, ...statement.ledger.items, ...statement.other];
         const entries: CorrectingEntry[] = [];
-        const items: ResolvedItem[] = listed.map((item, index) => {
-            const self = open.find(o => o.period === period && o.index === index), other = self ? partner.get(self) : undefined;
+        const items: ResolvedItem[] = listed.flatMap((listedItem, index): ResolvedItem[] => {
+            const self = openAt.get(`${period}:${index}`), several = self && covers.get(self);
+            // Its bank record's item lists it.
+            if (self && covered.has(self)) return [];
+            const item: StatementItem = !several ? listedItem : { ...listedItem, category: 'ENTRIES_ADD_UP', side: 'NONE', adjustment: '0.00', effect: '0.00', ledgerRecordIds: several.map(l => l.row.recordId), note: null, rule: `One bank record and ${several.length} ledger entries of its payee within ${SAME_PAYEE_DAYS} days, the only set of up to ${COMBINED.most} that adds up to it exactly.` };
+            return [resolve(item, self, several)];
+        });
+        function resolve(item: StatementItem, self: Open | undefined, several: Open[] | undefined): ResolvedItem {
+            const other = self ? partner.get(self) : undefined;
             const id = `${period}:${[item.bankRecordId, ...item.ledgerRecordIds].filter(Boolean).join('+')}`;
             const resolved = (change: Partial<StatementItem>, resolution: Resolution, summary: string, link: LinkedRecord | null = null, entryIds: string[] = []): ResolvedItem =>
                 ({ ...item, ...change, id, period, resolution, summary, link, entryIds });
@@ -190,19 +173,21 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                 'UNEXPLAINED', `${amount} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. FinGence has flagged it for your technical team.`);
             if (self && other) {
                 const link: LinkedRecord = { period: other.period, side: other.side, recordId: other.row.recordId, date: other.row.date };
-                const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment';
-                if (other.period === period) return resolved({ category: 'LATE_MATCH', side: 'NONE', adjustment: '0.00', rule: `Same reference and amount on both sides, recorded ${Math.abs(day(other.row.date) - day(self.row.date))} days apart (beyond the matcher's two-day window, within the clearing window).`, note: null },
-                    'MATCHED_LATE', `Found in both the bank statement and your books, recorded on ${longDate(self.side === 'BANK' ? self.row.date : other.row.date)} and ${longDate(self.side === 'BANK' ? other.row.date : self.row.date)}.`, link);
+                const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment', byReference = sameReference(self, other);
+                const same = byReference ? 'the same reference and amount' : 'the same payee and amount, under another reference,', apart = Math.abs(day(other.row.date) - day(self.row.date)), differs = byReference ? '' : ' The payee and the amount are the same, under another reference.';
+                const on = [self, other].sort(a => (a.side === 'BANK' ? -1 : 1)).map(o => longDate(o.row.date));
+                if (other.period === period) return resolved({ category: 'LATE_MATCH', side: 'NONE', adjustment: '0.00', rule: byReference ? `Same reference and amount on both sides, recorded ${apart} days apart (beyond the matcher's two-day window).` : `Same payee and amount on both sides under different references, recorded ${apart} day${apart === 1 ? '' : 's'} apart (within ${SAME_PAYEE_DAYS}), and neither has another candidate.`, note: null },
+                    'MATCHED_LATE', `Found in both the bank statement and your books, recorded on ${[...new Set(on)].join(' and ')}.${differs}`, link);
                 const selfFirst = other.period > period;
                 if (selfFirst && self.side === 'LEDGER') {
                     const category: ItemCategory = receipt ? 'DEPOSIT_IN_TRANSIT' : CHEQUE.test(`${self.row.description} ${self.row.reference}`) ? 'UNPRESENTED_CHEQUE' : 'PAYMENT_IN_TRANSIT';
-                    return resolved({ category, side: 'BANK', adjustment: signed(v), rule: `Ledger ${receipt ? 'receipt' : 'payment'} with the same reference and amount on the bank statement of ${other.period} (${other.row.recordId}, ${other.row.date}): added to the bank side for ${period}.`, note: null },
-                        'TIMING_CLEARED', receipt ? `${amount} you recorded on ${longDate(self.row.date)} reached the bank on ${longDate(other.row.date)}.` : `A ${word} of ${amount} you recorded on ${longDate(self.row.date)} left the bank on ${longDate(other.row.date)}.`, link);
+                    return resolved({ category, side: 'BANK', adjustment: signed(v), rule: `Ledger ${receipt ? 'receipt' : 'payment'} with ${same} on the bank statement of ${other.period} (${other.row.recordId}, ${other.row.date}): added to the bank side for ${period}.`, note: null },
+                        'TIMING_CLEARED', receipt ? `${amount} you recorded on ${longDate(self.row.date)} reached the bank on ${longDate(other.row.date)}.${differs}` : `A ${word} of ${amount} you recorded on ${longDate(self.row.date)} left the bank on ${longDate(other.row.date)}.${differs}`, link);
                 }
-                if (selfFirst) return resolved({ category: 'LEDGER_POSTED_LATE', side: 'LEDGER', adjustment: signed(v), rule: `Bank record with the same reference and amount booked in the ledger in ${other.period} (${other.row.recordId}, ${other.row.date}): the ledger side for ${period} includes it.`, note: null },
-                    'TIMING_CLEARED', `The bank showed ${amount} on ${longDate(self.row.date)}; your books recorded it on ${longDate(other.row.date)}.`, link);
+                if (selfFirst) return resolved({ category: 'LEDGER_POSTED_LATE', side: 'LEDGER', adjustment: signed(v), rule: `Bank record with ${same} booked in the ledger in ${other.period} (${other.row.recordId}, ${other.row.date}): the ledger side for ${period} includes it.`, note: null },
+                    'TIMING_CLEARED', `The bank showed ${amount} on ${longDate(self.row.date)}; your books recorded it on ${longDate(other.row.date)}.${differs}`, link);
                 return resolved({ category: 'CLEARED_PRIOR_PERIOD_ITEM', side: self.side === 'BANK' ? 'LEDGER' : 'BANK', adjustment: signed(v), rule: `Settles ${other.row.recordId} (${other.side === 'LEDGER' ? 'ledger' : 'bank'}, ${other.row.date}), listed in ${other.period}.`, note: null },
-                    'TIMING_CLEARED', `Completes ${amount} from ${monthName(other.period)}, which was recorded on the other side on ${longDate(other.row.date)}.`, link);
+                    'TIMING_CLEARED', `Completes ${amount} from ${monthName(other.period)}, which was recorded on the other side on ${longDate(other.row.date)}.${differs}`, link);
             }
             switch (item.category) {
                 case 'DEPOSIT_IN_TRANSIT': case 'UNPRESENTED_CHEQUE': {
@@ -214,6 +199,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     return resolved({}, 'TIMING_OPEN', item.category === 'DEPOSIT_IN_TRANSIT' ? `${amount} you recorded on ${longDate(row.date)} had not reached the bank by the end of ${monthName(period)}. FinGence expects it on the next statement.` : `A cheque of ${amount} you recorded on ${longDate(row.date)} had not been cashed by the end of ${monthName(period)}. FinGence expects it on a coming statement.`);
                 }
                 case 'REFERENCE_ONLY': return resolved({}, 'MATCHED_BY_AMOUNT', `The same amount, ${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}, was recorded on the same day on both sides; only the reference differs.`);
+                case 'ENTRIES_ADD_UP': return resolved({}, 'MATCHED_BY_AMOUNT', `One amount at the bank, ${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}, covers ${item.ledgerRecordIds.length} entries in your books ${several ? 'for the same payee' : 'under the same reference'}. Together they are exactly that amount.`);
                 case 'DUPLICATE_BANK_MATCHED': return resolved({}, 'MATCHED_BY_AMOUNT', `Found in both the bank statement and your books (${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}). The bank shows it more than once; the repeat is listed separately.`);
                 case 'UNEXPLAINED': return resolved({}, 'UNEXPLAINED', `FinGence could not explain ${amount} here. It has been flagged for your technical team.`);
                 default: {
@@ -235,7 +221,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     return resolved({}, 'ENTRY_PREPARED', plain[item.category] ?? `FinGence prepared a correcting entry of ${amount}.`, null, made.map(e => e.id));
                 }
             }
-        });
+        }
         // The statement keeps the Phase 1 item shape; the layer's own fields live on `items`.
         const restated = assembleStatement(snapshot, items.map(statementItem));
         const preparedCash = sum(entries.map(e => cents(e.cashEffect))), preparedItems = sum(items.filter(i => i.resolution === 'ENTRY_PREPARED').map(i => cents(i.adjustment)));
@@ -292,7 +278,9 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
         entries, attention, checks, summary,
         rules: [
             'Each calendar month is matched by the unchanged deterministic matcher: a unique reference, currency and signed amount within two days.',
-            `An unmatched record is linked to one on the other side with the same reference and amount when each is the other's only candidate: receipts within ${CLEARING_DAYS.receipt} days, payments within ${CLEARING_DAYS.payment} days, and late ledger bookings within ${CLEARING_DAYS.ledgerLate} days.`,
+            `An unmatched record is linked to one on the other side with the same reference and amount when each is the other's only candidate: receipts up to ${SAME_REFERENCE_DAYS.receipt} days and payments up to ${SAME_REFERENCE_DAYS.payment} days after they were booked, and late ledger bookings within ${CLEARING_DAYS.ledgerLate} days.`,
+            ...(payees ? [`What is still open is then linked by the same payee and amount, within ${SAME_PAYEE_DAYS} days, when both documents name the payee, they do not name two different document numbers of one series (INV829, INV830), no held-back line could be the partner, and each record is the other's only candidate: a bank often prints a reference of its own.`] : []),
+            `Several ledger entries under the reference of one bank record are settled together when they add up to it exactly, all in its direction.${payees ? ` So are up to ${COMBINED.most} entries of its payee within ${SAME_PAYEE_DAYS} days in the same month, when no single open entry of that payee has the amount and no other set of up to ${COMBINED.most} adds up to it.` : ''}`,
             'An item that should have cleared within its window on the statements supplied, and did not, is unexplained.',
             'A reference the bank shows more than once with identical amounts, recorded once in the ledger, is matched to the bank copy closest to the ledger date; each other copy is a duplicate payment or receipt.',
             'Correcting entries are prepared automatically: bank charges, receipts and payments missing from the ledger, ledger amount errors, duplicate postings and duplicate bank payments or receipts. Unidentified receipts and payments go to a "to be identified" account. They are prepared for the books, not posted to any accounting system.',
