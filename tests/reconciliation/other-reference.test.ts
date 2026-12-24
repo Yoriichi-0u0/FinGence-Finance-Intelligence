@@ -109,6 +109,13 @@ describe('a held-back line that could be the partner', () => {
         const r = run([['B1', '2026-03-12', 'BANK-1', '-100.00', 'Alpha']], [['L1', '2026-03-09', 'PV-1', '-60.00', 'Alpha'], ['L2', '2026-03-10', 'PV-2', '-40.00', 'Alpha']], [held({ date: '2026-03-11' })]);
         expect(r.periods[0].items.some(i => i.category === 'ENTRIES_ADD_UP')).toBe(false);
     });
+    it.each<[string, Partial<HeldLine>]>([['a bank line with the amount of one entry', { side: 'BANK', signedCents: '-6000', date: '2026-03-10' }], ['a line of the books with the whole amount', { signedCents: '-10000', date: '2026-03-10' }]])('stops a sum under one reference: %s', (_, fields) => {
+        const bank: Row[] = [['B1', '2026-03-09', 'PV-1', '-100.00', 'Alpha']], ledger: Row[] = [['L1', '2026-03-09', 'PV-1', '-60.00', 'Alpha'], ['L2', '2026-03-09', 'PV-1', '-40.00', 'Alpha']], r = run(bank, ledger, [held(fields)]);
+        expect(r.periods[0].items.map(i => [i.resolution, i.bankRecordId, i.ledgerRecordIds])).toEqual([['UNEXPLAINED', 'B1', ['L1', 'L2']]]);
+        expect(r.attention[0].summary).toMatch(/^MYR 100\.00 could not be settled: line 9 of ledger\.csv was held back/);
+        expect(allPassed(r)).toBe(true);
+        expect(outcome(run(bank, ledger, [held({ signedCents: '-9900' })]))).toEqual({ B1: 'MATCHED_BY_AMOUNT' });
+    });
     it('of the same reference counts as long as a readable entry would: no entry is prepared', () => {
         const r = run([['B1', '2026-03-25', 'OR-1', '900.00', 'Alpha']], [['L9', '2026-03-02', 'X', '1.00', 'Beta']], [held({ date: '2026-03-05', reference: 'OR-1', signedCents: '90000' })]);
         expect(outcome(r).B1).toBe('UNEXPLAINED');

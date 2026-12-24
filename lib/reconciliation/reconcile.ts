@@ -169,8 +169,8 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
             const records: [CashSourceRow, 'BANK' | 'LEDGER'][] = [...(item.bankRecordId ? [[bankRows.get(item.bankRecordId)!, 'BANK'] as [CashSourceRow, 'BANK']] : []), ...item.ledgerRecordIds.map(id => [ledgerRows.get(id)!, 'LEDGER'] as [CashSourceRow, 'LEDGER'])];
             const held = heldBack.filter(h => records.some(([row, side]) => couldPartner(row, side, h)));
             const was = held.length === 1 ? 'was' : 'were';
-            const notAssumed = () => resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Not assumed: ${lineList(held)} ${was} held back and could be the other side of it.`, note: null },
-                'UNEXPLAINED', `${amount} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. FinGence has flagged it for your technical team.`);
+            const notAssumed = (what = amount) => resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Not assumed: ${lineList(held)} ${was} held back and could be the other side of it.`, note: null },
+                'UNEXPLAINED', `${what} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. FinGence has flagged it for your technical team.`);
             if (self && other) {
                 const link: LinkedRecord = { period: other.period, side: other.side, recordId: other.row.recordId, date: other.row.date };
                 const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment', byReference = sameReference(self, other);
@@ -199,7 +199,12 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     return resolved({}, 'TIMING_OPEN', item.category === 'DEPOSIT_IN_TRANSIT' ? `${amount} you recorded on ${longDate(row.date)} had not reached the bank by the end of ${monthName(period)}. FinGence expects it on the next statement.` : `A cheque of ${amount} you recorded on ${longDate(row.date)} had not been cashed by the end of ${monthName(period)}. FinGence expects it on a coming statement.`);
                 }
                 case 'REFERENCE_ONLY': return resolved({}, 'MATCHED_BY_AMOUNT', `The same amount, ${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}, was recorded on the same day on both sides; only the reference differs.`);
-                case 'ENTRIES_ADD_UP': return resolved({}, 'MATCHED_BY_AMOUNT', `One amount at the bank, ${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}, covers ${item.ledgerRecordIds.length} entries in your books ${several ? 'for the same payee' : 'under the same reference'}. Together they are exactly that amount.`);
+                case 'ENTRIES_ADD_UP': {
+                    const whole = money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency);
+                    // A line nobody could read may be the whole payment in the books, or one of its parts at the bank.
+                    if (held.length) return notAssumed(whole);
+                    return resolved({}, 'MATCHED_BY_AMOUNT', `One amount at the bank, ${whole}, covers ${item.ledgerRecordIds.length} entries in your books ${several ? 'for the same payee' : 'under the same reference'}. Together they are exactly that amount.`);
+                }
                 case 'DUPLICATE_BANK_MATCHED': return resolved({}, 'MATCHED_BY_AMOUNT', `Found in both the bank statement and your books (${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}). The bank shows it more than once; the repeat is listed separately.`);
                 case 'UNEXPLAINED': return resolved({}, 'UNEXPLAINED', `FinGence could not explain ${amount} here. It has been flagged for your technical team.`);
                 default: {
