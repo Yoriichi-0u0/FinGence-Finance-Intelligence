@@ -105,6 +105,14 @@ describe('a cash plan with the books of one month', () => {
         }
     });
 
+    it('reads the words of each statement record, also of two with one payee, month and amount', () => {
+        for (const words of [['SERVICE', 'TERM LOAN DRAWDOWN'], ['TERM LOAN DRAWDOWN', 'SERVICE']]) for (const own of ['', 'H-']) {
+            const rows = [...TURNS, [2, 'Bank Contoh', 40], ...words.map(w => [5, 'Bank Contoh', 600, w]), [9, 'Bank Contoh', 40]].map((x, i) => row(x as Paid, i));
+            const p = plan(rows, MONTHS, 12, (payee, inn) => payee === 'Bank Contoh' ? NOT_CLASSIFIED : inn ? 'Sales' : 'Supplies', own);
+            expect(p.oneOffs, `${words[0]} first, ${own || 'same'} ids`).toEqual([{ category: NOT_REPEATED, direction: 'IN', total: '600.00', months: [MONTHS[5]] }]);
+        }
+    });
+
     it('keeps the suppliers of a workshop, whose names all sound like equipment', () => {
         const parts = MONTHS.flatMap((_, m): Paid[] => [[m, 'Customer', 50000], ...Array.from({ length: 3 }, (_, i): Paid => [m, `Kedai ${(m * 3 + i) % 18} Motor Parts`, -10000])]);
         const p = plan(parts.map(row), MONTHS, 1);

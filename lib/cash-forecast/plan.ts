@@ -90,13 +90,16 @@ export function categorySeries(k: CashClassification, historyRows: SourceRow[], 
     };
     const current = new Set(k.current.months);
     const whole = { IN: new Map<string, bigint>(), OUT: new Map<string, bigint>() }, side = (signed: bigint) => signed < 0n ? 'OUT' : 'IN';
-    // The bank's words of a statement record, found by what it is: the history may number its records in its own way.
-    const same = (r: { period: string; counterparty: string }, signed: bigint) => `${r.period} ${signed} ${r.counterparty}`, told = new Map(historyRows.filter(r => current.has(r.period)).map(r => [same(r, toCents(r.signedAmount)), r.description]));
+    // The bank's words of a statement record: by its ID, or by what it is where the history numbers its records in its own way.
+    // Each record of the history speaks for one record of the statement only.
+    const same = (r: { period: string; counterparty: string }, signed: bigint) => `${r.period} ${signed} ${r.counterparty}`, told = new Map<string, SourceRow[]>();
+    for (const r of historyRows) if (current.has(r.period)) { const key = same(r, toCents(r.signedAmount)); told.set(key, [...(told.get(key) ?? []), r]); }
+    const words = (r: { rowId: string; period: string; counterparty: string }, signed: bigint) => { const list = told.get(same(r, signed)) ?? [], i = list.findIndex(x => x.rowId === r.rowId); return list.splice(Math.max(0, i), 1)[0]?.description ?? ''; };
     const without: { counterparty: string; description: string; signed: bigint; period: string }[] = [];
     const month = (signed: bigint, period: string) => { if (index.has(period)) whole[side(signed)].set(period, (whole[side(signed)].get(period) ?? 0n) + abs(signed)); };
     for (const r of k.rows) {
         const signed = BigInt(r.signedCents); month(signed, r.period);
-        if (r.category === NOT_CLASSIFIED) without.push({ counterparty: r.counterparty, description: told.get(same(r, signed)) ?? '', signed, period: r.period }); else add(r.category, r.activity, signed, r.period);
+        if (r.category === NOT_CLASSIFIED) without.push({ counterparty: r.counterparty, description: words(r, signed), signed, period: r.period }); else add(r.category, r.activity, signed, r.period);
     }
     for (const r of historyRows) {
         if (current.has(r.period)) continue;
