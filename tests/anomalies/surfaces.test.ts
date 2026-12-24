@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
+import { dispositionOf, toCheck } from '../../lib/anomalies/resolve';
 import { needsYou } from '../../lib/demo/attention';
+import { route } from '../../lib/poc-finance-qa/answer';
+import { PATTERNS } from '../../lib/anomalies/patterns';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { processingConfidence } from '../../lib/confidence/index';
 import { runFinTool } from '../../lib/fin/tools';
@@ -42,9 +45,12 @@ describe('a payment the books hold that still needs a look', () => {
         const failed = (text: string) => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text, cites: ['F2'] }], derived: [] } }, facts, ctx).checks.filter(k => !k.passed).map(k => k.id);
         expect(failed('The payment flagged was {F2.amount} to {F2.counterparty} on {F2.date}.')).toEqual([]);
         expect(failed('The books do not confirm the payment of {F2.amount} on {F2.date}.')).toEqual(['outcomes']);
-        for (const untrue of ['The payment of {F2.amount} is not in your books.', 'The payment of {F2.amount} is missing from the books.', 'The books do not show the payment of {F2.amount}.', 'The books don\'t record the payment of {F2.amount}.', 'The payment of {F2.amount} was flagged for your technical team.', 'The payment of {F2.amount} was confirmed by the books.', 'The payment of {F2.amount} is a known transaction.'])
+        for (const untrue of ['The payment of {F2.amount} is not in your books.', 'The payment of {F2.amount} is missing from the books.', 'The books do not show the payment of {F2.amount}.', 'The books don\'t record the payment of {F2.amount}.', 'The payment of {F2.amount} was never entered in the ledger.', 'The books hold nothing for the payment of {F2.amount}.', 'There is no entry in the books for the payment of {F2.amount}.', 'The payment of {F2.amount} was flagged for your technical team.', 'The payment of {F2.amount} was confirmed by the books.', 'The payment of {F2.amount} is a known transaction.'])
             expect(failed(untrue), untrue).toEqual(['outcomes']);
-        for (const fair of ['The payment of {F2.amount} to {F2.counterparty} is recorded in your books, and it is far above the earlier payments.', 'The payment of {F2.amount} was flagged, and your books hold it too.']) expect(failed(fair), fair).toEqual([]);
+        for (const fair of ['The payment of {F2.amount} to {F2.counterparty} is recorded in your books, and it is far above the earlier payments.', 'The payment of {F2.amount} was flagged, and your books hold it too.', 'The payment of {F2.amount} was flagged, and it is not only in the bank but in your books.', 'The payment of {F2.amount} was flagged, though it is not a duplicate in the books.']) expect(failed(fair), fair).toEqual([]);
+    });
+    it('can be explained by its name', () => {
+        for (const [id, { title }] of Object.entries(PATTERNS)) expect(route(`What does "${title}" mean?`), title).toEqual({ kind: 'INTENT', intent: 'ANOMALY_EXPLANATION', ruleId: id });
     });
     it('ends the month-end check with what to compare', () => {
         expect(endOf(index, needsYou(c)[0], [])).toEqual({ kind: 'COMPARE', text: CHECK });
@@ -55,22 +61,45 @@ describe('a payment the books hold that still needs a look', () => {
         expect(report).not.toContain('Open for technical review'); expect(report).not.toContain('Nothing needs your attention');
         expect(report).not.toContain('only what the books cannot confirm is flagged');
     });
+    it('stays with the technical team as well when the bank record contradicts itself, or the books cannot confirm another mark', () => {
+        const a = c.outputs.anomalyResolution!, item = a.items.find(i => i.row.rowId === 'BANK-DEMO-0035')!, conflict = { ruleId: 'DIRECTION_CONFLICT' as const, severity: 'HIGH' as const, rationale: 'x' };
+        // It is an amount outlier too, which the books do confirm: nothing technical about that.
+        expect(item.findings.map(f => f.ruleId)).toContain('AMOUNT_OUTLIER'); expect(dispositionOf(item)).toBe('For Finance to check, in the books as well');
+        const report = (x: typeof item) => JSON.stringify(createManagementReport({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...a, items: [x] } } } as ReadyReportContext));
+        for (const x of [{ ...item, findings: [...item.findings, conflict] }, { ...item, booked: null }]) {
+            expect(dispositionOf(x)).toMatch(/^For Finance to check, .*; also open for technical review$/);
+            expect(report(x)).toContain('Finance and technical team'); expect(report(x)).toContain(`${CHECK} Confirm the transaction with the source owner`);
+        }
+    });
     it('is gone when the same amount goes to a payee with no usual amount', async () => { expect(needsYou(await run(quiet))).toEqual([]); });
 });
 
 describe('an invoice paid twice', () => {
-    async function paidAgain(booked: boolean) {
+    async function paidAgain(booked: boolean | 'WRONG_AMOUNT') {
         // One ordinary payment to a supplier again, six days later, with its own reference, in the bank, the books and the history.
         const bank = BANK.trimEnd().split('\n'), head = bank[0].split(','), at = (n: string) => head.indexOf(n), row = bank.find(l => l.startsWith('BANK-DEMO-0022,'))!, cells = row.split(','), ref = cells[at('BankReference')];
         const memo = ' INV829', first = (t: string) => t.split('\n').map(l => l.includes(ref) ? l.replace(/(PACKAGING PURCHASE)/, `$1${memo}`) : l).join('\n');
         const second = (t: string, id: RegExp, newId: string) => { const src = first(t).split('\n').find(l => l.includes(ref))!, day = cells[at('ValueDate')], later = `2026-03-${String(Number(day.slice(8)) + 6).padStart(2, '0')}`; return `${first(t).trimEnd()}\n${src.replace(id, newId).replaceAll(day, later).replace(ref, 'ZZ7766554433')}\n`; };
-        return processDocuments([doc('bank.csv', second(BANK, /^[^,]+/, 'BANK-AGAIN')), doc('books.csv', booked ? second(BOOKS, /^[^,]+/, 'GL-AGAIN') : first(BOOKS))]);
+        return processDocuments([doc('bank.csv', second(BANK, /^[^,]+/, 'BANK-AGAIN')), doc('books.csv', booked ? second(BOOKS, /^[^,]+/, 'GL-AGAIN').replace(/^GL-AGAIN.*$/m, l => (booked === 'WRONG_AMOUNT' ? l.replaceAll('264.50', '246.50') : l)) : first(BOOKS))]);
     }
     it('and booked twice is raised although both payments are in the books', async () => {
         const c = await paidAgain(true);
         const item = c.outputs.anomalyResolution!.items.find(a => a.row.rowId === 'BANK-AGAIN')!;
         expect(item).toMatchObject({ resolution: 'FLAGGED', severity: 'HIGH', booked: { ledgerRecordIds: ['GL-AGAIN'] } });
         expect(item.summary).toMatch(/the same invoice and amount were already paid on \d+ March 2026\. Compare it with the payment of \d+ March 2026\. If one invoice was paid twice, ask Kuching Packaging Supply to pay it back\. Your books hold it as well \(GL-AGAIN\)\.$/i);
+    });
+    it('and booked with another amount is not said to be missing from the books', async () => {
+        const c = await paidAgain('WRONG_AMOUNT'), item = c.outputs.anomalyResolution!.items.find(a => a.row.rowId === 'BANK-AGAIN')!;
+        expect(item.summary).toMatch(/Your books hold an entry for it that does not agree \(GL-AGAIN\)\.$/);
+        expect(dispositionOf(item)).toBe('For Finance to check, the entry in the books does not agree');
+        // Should no rule explain the difference, the card says so, and still not that the books lack it.
+        const r = c.outputs.resolution!, open = { ...r.periods[0].items.find(i => i.bankRecordId === 'BANK-AGAIN')!, resolution: 'UNEXPLAINED' as const };
+        const needs = readToday({ ...c, outputs: { ...c.outputs, resolution: { ...r, attention: [open] } } })!.open.find(o => o.payee === 'Kuching Packaging Supply')!.needs;
+        expect(needs).toMatch(/ The entry in your books does not agree with it: compare the two as well\.$/); expect(needs).not.toMatch(/not in your books/);
+    });
+    it('says everything there is to compare when a payment stands out twice', async () => {
+        const c = await run(), a = c.outputs.anomalyResolution!, item = a.items.find(i => i.row.rowId === 'BANK-DEMO-0035')!, other = { ...item.findings[0], ruleId: 'SAME_INVOICE_AGAIN' as const, saw: 'x', check: 'Compare it with the payment of 2 March 2026.' } as typeof item.findings[number];
+        expect(toCheck({ ...a, items: [{ ...item, findings: [other, ...item.findings, other] }] }, 'BANK-DEMO-0035')!.check).toBe(`Compare it with the payment of 2 March 2026. ${CHECK}`);
     });
     it('and booked once is never answered with "record it"', async () => {
         const c = await paidAgain(false), r = needsYou(c).find(x => x.bankRecordId === 'BANK-AGAIN')!, open = readToday(c)!.open.find(o => o.payee === 'Kuching Packaging Supply')!;

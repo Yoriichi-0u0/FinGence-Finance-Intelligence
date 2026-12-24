@@ -1,4 +1,4 @@
-import { ANOMALY_RULES, patternsOf, type AnomalyCandidate, type AnomalyRuleId } from './rules';
+import { ANOMALY_RULES, isPattern, patternsOf, type AnomalyCandidate, type AnomalyRuleId } from './rules';
 import { namesCounterparty } from '../poc-anomalies/source';
 import type { ReconciliationResult } from '../reconciliation/reconcile';
 
@@ -14,7 +14,7 @@ import type { ReconciliationResult } from '../reconciliation/reconcile';
 export const ANOMALY_RESOLUTION_VERSION = 'fingence-anomaly-resolution-v1' as const;
 export type AnomalyResolution = 'CORROBORATED_BY_BOOKS' | 'FLAGGED';
 export type BookedAs = { ledgerRecordIds: string[]; how: 'MATCHED' | 'MATCHED_LATE' | 'MATCHED_BY_AMOUNT' | 'TIMING_CLEARED' };
-export type ResolvedAnomaly = AnomalyCandidate & { resolution: AnomalyResolution; rule: string; summary: string; booked: BookedAs | null };
+export type ResolvedAnomaly = AnomalyCandidate & { resolution: AnomalyResolution; rule: string; summary: string; booked: BookedAs | null; /** Entries the books hold for it with another amount, side or number of copies. */ disputed?: string[] };
 export type AnomalyOutcome = { version: typeof ANOMALY_RESOLUTION_VERSION; items: ResolvedAnomaly[]; corroborated: number; flagged: number; summary: string; rules: string[] };
 
 /** A finding the books cannot settle: the bank record contradicts itself, whatever the ledger says. */
@@ -23,6 +23,8 @@ const HOW: Record<BookedAs['how'], string> = { MATCHED: 'matched', MATCHED_LATE:
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const amount = (currency: string, signed: string) => `${currency} ${Number(signed.replace('-', '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** Everything to compare, each thing once. */
+const checksOf = (patterns: { check: string }[]) => [...new Set(patterns.map(p => p.check))].join(' ');
 /** Where each bank record went in the reconciliation: booked (and how), or not in the books. */
 function bookings(layer: ReconciliationResult) {
     const booked = new Map<string, BookedAs>();
@@ -45,6 +47,7 @@ function bookings(layer: ReconciliationResult) {
 /** `heldBack`: bank lines held back (#191). They were never checked, so the summary does not say nothing needs attention. */
 export function resolveAnomalies(candidates: AnomalyCandidate[], layer: ReconciliationResult | null, options: { heldBack?: number } = {}): AnomalyOutcome {
     const booked = layer ? bookings(layer) : new Map<string, BookedAs>();
+    const disputed = new Map((layer?.periods ?? []).flatMap(p => p.items).flatMap(i => (i.bankRecordId && i.ledgerRecordIds.length && !booked.has(i.bankRecordId) ? [[i.bankRecordId, i.ledgerRecordIds] as const] : [])));
     const reconciledMonths = new Set(layer?.scope.months ?? []);
     const items = candidates.map((c): ResolvedAnomaly => {
         const r = c.row, what = `${r.direction === 'Credit' ? 'Receipt' : 'Payment'} of ${amount(r.currency, r.signedAmount)} ${namesCounterparty(r) ? `${r.direction === 'Credit' ? 'from' : 'to'} ${r.counterparty}` : 'with no payee stated'} on ${longDate(r.date)}`;
@@ -53,8 +56,8 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
         const b = booked.get(r.rowId) ?? null;
         const patterns = patternsOf(c);
         if (patterns.length) {
-            const covered = reconciledMonths.has(r.period), books = b ? `Your books hold it as well (${b.ledgerRecordIds.join(', ')}).` : covered ? 'Your books do not record it.' : 'No ledger covers that month.';
-            return { ...c, resolution: 'FLAGGED', booked: b, rule: 'Compared with what the same payee was paid before. The books cannot settle that: a payment that should not have gone out is often booked as well.', summary: `${what}: ${patterns.map(p => p.saw).join('; and ')}.${contradiction ? ' The bank record also contradicts itself.' : ''} ${patterns[0].check} ${books}` };
+            const covered = reconciledMonths.has(r.period), entries = disputed.get(r.rowId), books = b ? `Your books hold it as well (${b.ledgerRecordIds.join(', ')}).` : entries ? `Your books hold an entry for it that does not agree (${entries.join(', ')}).` : covered ? 'Your books do not record it.' : 'No ledger covers that month.';
+            return { ...c, resolution: 'FLAGGED', booked: b, ...(entries ? { disputed: entries } : {}), rule: 'Compared with what the same payee was paid before. The books cannot settle that: a payment that should not have gone out is often booked as well.', summary: `${what}: ${patterns.map(p => p.saw).join('; and ')}.${contradiction ? ' The bank record also contradicts itself.' : ''} ${checksOf(patterns)} ${books}` };
         }
         if (contradiction) return { ...c, resolution: 'FLAGGED', booked: b, rule: 'The bank record contradicts itself (direction conflict); the books cannot settle that.', summary: `${what}: the bank record contradicts itself (${why}). Flagged for your technical team.` };
         if (b) return { ...c, resolution: 'CORROBORATED_BY_BOOKS', booked: b, rule: b.ledgerRecordIds.length > 1 ? `Recorded in the cash-account ledger as ${b.ledgerRecordIds.length} entries that add up to the same signed amount (${b.ledgerRecordIds.join(', ')}).` : `Recorded in the cash-account ledger with the same signed amount (${HOW[b.how]}: ${b.ledgerRecordIds.join(', ')}).`, summary: `${what} looked unusual (${why}), but your books record it (${b.ledgerRecordIds.join(', ')}), so it is a known transaction. No action needed.` };
@@ -76,17 +79,19 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
     };
 }
 
+/** A payment pattern beside a mark the books do not answer: a bank record that contradicts itself, or another mark on a record they do not hold. */
+export const alsoTechnical = (a: ResolvedAnomaly) => a.findings.some(f => SELF_CONTRADICTION.includes(f.ruleId)) || (!a.booked && a.findings.some(f => !isPattern(f)));
 /** What is to happen with a record, in the words every report uses. */
 export function dispositionOf(a: ResolvedAnomaly): string {
     if (a.resolution === 'CORROBORATED_BY_BOOKS') return 'Confirmed by books';
-    return patternsOf(a).length ? `For Finance to check, ${a.booked ? 'in the books as well' : 'not in the books'}` : 'Open for technical review';
+    return patternsOf(a).length ? `For Finance to check, ${a.booked ? 'in the books as well' : a.disputed ? 'the entry in the books does not agree' : 'not in the books'}${alsoTechnical(a) ? '; also open for technical review' : ''}` : 'Open for technical review';
 }
 /** How a flagged record stands, for the assistant and its checks. It always starts with "Flagged". */
 export const flaggedOutcome = (a: ResolvedAnomaly) => (a.booked ? 'Flagged: the books hold it too, which does not settle it' : 'Flagged: the books do not confirm it');
 /** What a person does about a payment pattern, in full sentences without a record ID; null for any other record. */
 export function toCheck(o: AnomalyOutcome | null, bankRecordId: string | null): { saw: string; check: string } | null {
     const found = o?.items.find(a => a.row.rowId === bankRecordId && a.resolution === 'FLAGGED'), all = found ? patternsOf(found) : [];
-    return all.length ? { saw: all.map(p => p.saw).join('; and '), check: all[0].check } : null;
+    return all.length ? { saw: all.map(p => p.saw).join('; and '), check: checksOf(all) } : null;
 }
 /** Whether a flag puts the record itself in doubt. A payment the books hold, flagged only for its pattern, is read and matched: the payment needs a look, not the figure. */
 export const doubtsTheRecord = (a: ResolvedAnomaly) => a.resolution === 'FLAGGED' && (!a.booked || a.findings.some(f => SELF_CONTRADICTION.includes(f.ruleId)));

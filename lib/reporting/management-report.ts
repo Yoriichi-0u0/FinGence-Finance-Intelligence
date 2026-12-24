@@ -1,7 +1,7 @@
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
-import { dispositionOf, toCheck } from '../anomalies/resolve';
+import { alsoTechnical, dispositionOf, toCheck } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
@@ -277,7 +277,8 @@ function managementActions(context: ReadyReportContext): ReportSection {
     for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance and technical team', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
     for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) {
         const pattern = toCheck(anomalyOutcome ?? null, item.row.rowId);
-        actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, pattern ? 'Finance' : 'Finance and technical team', pattern ? pattern.check : 'Confirm the transaction with the source owner and supporting documentation.']);
+        const technical = !pattern || alsoTechnical(item);
+        actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, technical ? 'Finance and technical team' : 'Finance', [...(pattern ? [pattern.check] : []), ...(technical ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
     }
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
     const timingOpen = resolution?.totals.resolutions.TIMING_OPEN ?? 0;

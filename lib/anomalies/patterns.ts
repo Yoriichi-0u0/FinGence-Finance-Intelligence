@@ -88,6 +88,8 @@ function numbersIn(description: string, reference: string) {
     return { invoices, others, naming: naming || invoices.size > 0 };
 }
 const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>) => { for (const x of a) if (b.has(x)) return true; return false; };
+/** The last few payments of a list that did not come back, in order. Looks no further than it must. */
+function lastLive(list: Paid[], most: number) { const out: Paid[] = []; for (let i = list.length - 1; i >= 0 && out.length < most; i--) if (!list[i].back) out.push(list[i]); return out.reverse(); }
 /** The two name different invoices, or different months: then they are two payments. */
 const apart = (a: Paid, b: Paid) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
 const near = (a: Paid, b: Paid) => { const [low, high] = a.cents < b.cents ? [a.cents, b.cents] : [b.cents, a.cents]; return low * 100n >= high * BigInt(100 - PATTERN_LIMITS.togetherSpread); };
@@ -141,13 +143,13 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         const x: Payee = payees.get(p.payee) ?? { paid: [], most: null, byText: new Map(), byCents: new Map(), byNumber: new Map(), runs: [], ranBefore: false, pairs: new Set(), supplier: false };
         const same = x.byCents.get(p.cents) ?? [], alike = p.text ? x.byText.get(p.text) ?? [] : [];
 
-        const listed = (n: string) => (x.byNumber.get(n) ?? []).filter(b => !b.back), pays = (b: Paid) => b.cents === p.cents && !PART.test(b.row.description);
+        const listed = (n: string) => x.byNumber.get(n) ?? [], pays = (b: Paid) => b.cents === p.cents && !PART.test(b.row.description);
         let again: Paid | undefined, sure = false;
         if (!PART.test(p.row.description)) {
-            for (const n of p.invoices) { const b = listed(n).findLast(pays); if (b && (!again || b.day > again.day)) { again = b; sure = true; } }
-            if (!again) for (const n of p.others) { const before = listed(n); if (before.length === 1 && pays(before[0]) && p.day - before[0].day < L.numberDays && !apart(before[0], p)) again = before[0]; }
+            for (const n of p.invoices) { const b = listed(n).findLast(q => !q.back && pays(q)); if (b && (!again || b.day > again.day)) { again = b; sure = true; } }
+            if (!again) for (const n of p.others) { const before = lastLive(listed(n), 2); if (before.length === 1 && pays(before[0]) && p.day - before[0].day < L.numberDays && !apart(before[0], p)) again = before[0]; }
         }
-        const live = alike.filter(b => !b.back).slice(-1 - L.regularSeen), last = live.at(-1), gaps = live.slice(1).map((b, i) => b.day - live[i].day);
+        const live = lastLive(alike, 1 + L.regularSeen), last = live.at(-1), gaps = live.slice(1).map((b, i) => b.day - live[i].day);
         const twice = !again && last && last.cents === p.cents && p.day - last.day < L.regularGap && !apart(last, p) && gaps.length === L.regularSeen && gaps.every(g => g >= L.regularGap) && gaps.at(-1)! <= L.regularMissed ? last : undefined;
         const before = same.at(-1), pair = !again && !twice && !p.routine && before && !before.back && same.length < L.fixedPrice && !x.pairs.has(p.cents) && p.day - before.day <= L.sameAmountDays && !apart(before, p) && p.cents % 1000n !== 0n && p.cents >= typical ? before : undefined;
 

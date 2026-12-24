@@ -1,5 +1,6 @@
 import { groupDigits } from '../poc-anomalies/format';
 import { toCents } from '../poc-anomalies/source';
+import { PATTERNS, type PatternId } from '../anomalies/patterns';
 import { ANOMALY_RULES, type AnomalyRuleId } from '../anomalies/rules';
 import type { Severity } from '../poc-anomalies/detector';
 import { RECONCILIATION_STATUSES, type ReconciliationStatus, type ReconciliationView } from '../poc-anomalies/reconciliation';
@@ -118,6 +119,8 @@ export function route(question: string): Route {
         ['AMOUNT_OUTLIER', /\bamount\s+outlier\b/],
         ['UNVERIFIED_COUNTERPARTY', /\bunverified\s+counterparty\b/],
         ['DESCRIPTION_COUNTERPARTY_MISMATCH', /\b(description\s+mismatch|counterparty\s+mismatch)\b/],
+        // The payment patterns are asked about by the name the pages give them.
+        ...(Object.keys(PATTERNS) as PatternId[]).map((id): [AnomalyRuleId, RegExp] => [id, new RegExp(`\\b${normalize(PATTERNS[id].title).trim().split(/\s+/).join('\\s+')}\\b`)]),
     ];
     const rule = ruleMentions.find(([, pattern]) => pattern.test(q))?.[0];
     if (rule && /\b(flag|flagged|mean|means|explain\w*|what\s+does)\b/.test(q)) return { kind: 'INTENT', intent: 'ANOMALY_EXPLANATION', ruleId: rule };

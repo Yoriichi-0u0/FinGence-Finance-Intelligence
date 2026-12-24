@@ -65,7 +65,7 @@ export function periodName(months: string[]): string {
 
 /** What stands out about a payment pattern, then what to do about it. */
 const whyAndWhat = (p: ReturnType<typeof toCheck>) => p ? `${p.saw[0].toUpperCase()}${p.saw.slice(1)}. ${p.check}` : undefined;
-const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check}${r.reconciliation ? ' It is not in your books either: do not record it before you know.' : ''}`
+const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check}${r.reconciliation === 'UNIDENTIFIED' ? ' It is not in your books either: do not record it before you know.' : r.reconciliation === 'UNEXPLAINED' ? ' The entry in your books does not agree with it: compare the two as well.' : ''}`
     : r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for, record it, then process again.'
     : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers, correct your books, then process again.'
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
