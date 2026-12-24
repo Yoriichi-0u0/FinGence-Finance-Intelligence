@@ -26,8 +26,13 @@ Examples for the Full-year sample: `public/demo/full-year/demo-budget-2025-fy-my
 
 - **It changes nothing else.** No total, match, warning or forecast uses these figures (`tests/monthly-figures/figures.test.ts`).
 - **All or nothing.** One row that cannot be read sets the whole file aside with the line and the reason, because a budget with
-  holes misleads. So do another currency or business, a month stated twice, or figures for none of the months. The run goes on.
-- **Same months on both sides.** Only the statement months that the figures cover are compared, and the page names them.
+  holes misleads. So do another currency or business, a month stated twice, a total among the rows, a file for none of the
+  months, a side that the books contradict, and books without categories. The run goes on.
+- **Same months on both sides.** Only the statement months that the figures cover are compared, and the page names them. A
+  category with money in a compared month that the file leaves out sets the file aside: a missing row is not a planned zero.
+- **The total is for what was budgeted.** Money in categories that the budget does not name stands in a row of its own.
+- **A name the books do not use** is said to be one, and called neither a saving nor an overrun: nothing spent and a name spelled
+  another way look alike.
 - **Actual is cash**, on the day the bank had it, by the books' own categories. Money the books do not show stands in its
   own line and is never spread over the others.
 - **Better or worse is about cash:** more in or less out is better.

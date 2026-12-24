@@ -86,7 +86,7 @@ describe('a cash plan with the books of one month', () => {
         it('takes no growth from customers whom the year before does not name', () => {
             // Flat years, twice as much from July on: 30,000.00 from a regular customer and 20,000.00 from others who come once.
             const who = (m: number): Who[] => [['Regular', x => 30000 * late(x)], ...once(m, 4, 'Walk-in', x => 5000 * late(x))];
-            for (const n of [24, 27, 30, 36]) for (const books of [1, 6, 12]) if (n - books >= 15 || books === 12) near(next(n, books, who).projection.map(x => x.receipts), sums(n, who, 1), n === 24 || books < 12 ? .35 : .05, `${n} months, ${books} of books`);
+            for (const n of [24, 27, 30, 36]) for (const books of [1, 6, 12]) if (n - books >= 15 || books === 12) near(next(n, books, who).projection.map(x => x.receipts), sums(n, who, 1), .02, `${n} months, ${books} of books`);
             for (const n of [24, 36]) near(next(n, 12, who).projection.map(x => x.receipts), sums(n, who, 1), .02, `${n} months, a year of books`);
         });
         it('leaves the trend of a category alone whose payees were all known before', () => {

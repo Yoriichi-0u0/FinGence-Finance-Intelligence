@@ -1,5 +1,5 @@
 import { spendingOf } from '../anomalies/spending';
-import { variance } from '../monthly-figures';
+import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
@@ -182,14 +182,14 @@ function comparisonSection(context: ReadyReportContext): ReportSection | null {
 function figuresSection(context: ReadyReportContext): ReportSection | null {
     const f = context.outputs.figures, cur = context.scope.currency;
     if (!f) return null;
-    const show = (cents: string | null) => cents === null ? 'Not stated' : money(cur, fromCents(BigInt(cents))), side = (d: 'IN' | 'OUT') => d === 'IN' ? 'Money in' : 'Money out', months = (list: string[]) => periodLabel(list.length > 1 ? `${list[0]}/${list.at(-1)}` : list[0]);
-    const row = (name: string, l: Parameters<typeof variance>[0], stated: string | null) => { const v = variance(l, stated); return [name, side(l.direction), show(stated), show(l.actualCents), v ? money(cur, fromCents(v.cents)) : 'Not stated', v?.percent == null ? 'n/a' : `${v.percent.toFixed(1)}%`, !v ? '' : v.favorable === null ? 'As stated' : v.favorable ? 'Better for cash' : 'Worse for cash']; };
+    const show = (cents: string | null) => cents === null ? 'Not stated' : money(cur, fromCents(BigInt(cents))), side = (d: 'IN' | 'OUT') => d === 'IN' ? 'Money in' : 'Money out';
+    const row = (name: string, l: Parameters<typeof variance>[0] & { named?: boolean }, stated: string | null) => { const v = variance(l, stated); return [name, side(l.direction), show(stated), show(l.actualCents), v ? money(cur, fromCents(v.cents)) : 'Not stated', v?.percent == null ? 'n/a' : `${v.percent.toFixed(1)}%`, !v ? 'Not in the budget' : l.named === false ? 'No such category in the books' : v.favorable === null ? 'As stated' : v.favorable ? 'Better for cash' : 'Worse for cash']; };
     return {
         title: 'Budget and Reported Figures Against Verified Cash',
         paragraphs: [`From ${f.files.join(' and ')}. Actual is verified bank cash by the books' own categories, on the day the bank had it. These figures are compared only; no other figure in this report uses them.`],
         tables: [
-            ...(f.budgetMonths.length ? [{ title: `Budget against actual, ${months(f.budgetMonths)}`, columns: ['Category', 'Side', 'Budget', 'Actual', 'Difference', 'Percent', 'Effect'], rows: [...f.lines.map(l => row(l.category, l, l.budgetCents)), ...f.totals.filter(t => t.budgetCents !== null).map(t => row('Total', t, t.budgetCents))] }] : []),
-            ...(f.reportedMonths.length ? [{ title: `Management report against verified cash, ${months(f.reportedMonths)}`, columns: ['Category', 'Side', 'Reported', 'Verified', 'Difference'], rows: f.lines.filter(l => l.reportedCents !== null).map(l => row(l.category, l, l.reportedCents).slice(0, 5)) }] : []),
+            ...(f.budgetMonths.length ? [{ title: `Budget against actual, ${monthsWords(f.budgetMonths)}`, columns: ['Category', 'Side', 'Budget', 'Actual', 'Difference', 'Percent', 'Effect'], rows: [...f.lines.map(l => row(l.category, l, l.budgetCents)), ...f.totals.filter(t => t.budgetCents !== null).flatMap(t => [row('All that was budgeted', t, t.budgetCents), ...(t.unbudgetedCents === '0' ? [] : [['Not in the budget', side(t.direction), 'Not stated', show(t.unbudgetedCents), 'Not stated', 'n/a', '']])])] }] : []),
+            ...(f.reportedMonths.length ? [{ title: `Management report against verified cash, ${monthsWords(f.reportedMonths)}`, columns: ['Category', 'Side', 'Reported', 'Verified', 'Difference'], rows: f.lines.filter(l => l.reportedCents !== null).map(l => row(l.category, l, l.reportedCents).slice(0, 5)) }] : []),
         ],
     };
 }

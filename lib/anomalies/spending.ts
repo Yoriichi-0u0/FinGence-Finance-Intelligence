@@ -28,6 +28,8 @@ export function risingSpending(k: CashClassification | null, historyRows: Source
         if (!s.category || s.category === NOT_CLASSIFIED || !k.rows.some(r => r.category === s.category && r.basis === 'BOOKS') || own.filter(v => v !== 0n).length < L.before) return [];
         const year = n >= 12 + L.recent ? sum(s.values.slice(n - 12 - L.recent, n - 12)) + sum(none.slice(n - 12 - L.recent, n - 12)) : 0n;
         if (recent.some(v => v <= usual) || much * 100n < usual * L.percent || (much - usual) * L.share < all || (year && sum(recent) * 100n < year * L.season)) return [];
-        return [{ category: s.category, months: last, monthlyCents: much.toString(), usualCents: usual.toString(), percent: Number((much * 1000n / usual - 1000n)) / 10, beforeMonths: Number(count) }];
+        // The rise is judged with the unnamed money counted in; what is said is what this category itself used to cost.
+        const was = sum(own) / count;
+        return [{ category: s.category, months: last, monthlyCents: much.toString(), usualCents: was.toString(), percent: Number((much * 1000n / was - 1000n)) / 10, beforeMonths: Number(count) }];
     }).sort((a, b) => Number(BigInt(b.monthlyCents) - BigInt(b.usualCents) - BigInt(a.monthlyCents) + BigInt(a.usualCents)));
 }

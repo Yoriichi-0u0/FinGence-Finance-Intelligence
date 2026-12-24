@@ -31,7 +31,7 @@ describe('spending that runs high', () => {
     });
     it('stands only if it would with all earlier money that has no category', () => {
         expect(look(12, 1, m => m < 9 ? 2000 : 4500, m => m < 9 ? 1500 : 0)).toEqual([]);
-        expect(look(12, 1, m => m < 9 ? 2000 : 4500, m => m < 9 ? 500 : 0)).toHaveLength(1);
+        expect(look(12, 1, m => m < 9 ? 2000 : 4500, m => m < 9 ? 500 : 0)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
     });
     it('says nothing without categories in the books', () => { expect(risingSpending(null, [], [])).toEqual([]); });
 });

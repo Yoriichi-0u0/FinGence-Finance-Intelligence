@@ -60,14 +60,14 @@ export type CashForecastPlan =
         accuracy: { tests: number; receiptsWape: string | null; paymentsWape: string | null; netMiss: string; baseline: { receiptsWape: string | null; paymentsWape: string | null; netMiss: string } } | null;
         balanceSource: string | null;
         /** Revenue on its own, planned and tested as the rest is; null when the books name no category that counts. */
-        revenue: { categories: string[]; months: { period: string; amount: string }[]; history: { period: string; amount: string }[]; accuracy: { tests: number; wape: string | null; baseline: string | null } | null } | null;
+        revenue: { categories: string[]; /** Whether earlier receipts without a category are counted in. */ unnamed: boolean; months: { period: string; amount: string }[]; history: { period: string; amount: string }[]; accuracy: { tests: number; wape: string | null; baseline: string | null } | null } | null;
     }
     | { version: typeof CASH_FORECAST_VERSION; status: 'UNAVAILABLE'; reason: string };
 
 const NO_REVENUE = /\b(interest|refunds?|rebates?|deposits?|grants?|tax(?:es)?|insurance|claims?|transfers?|other income)\b/i;
 /** Money received that counts as revenue: operating money in, less what is not from customers. Earlier receipts without a category count too. */
 export const isRevenue = (s: { category: string; activity: Activity; direction: 'IN' | 'OUT' }) => s.direction === 'IN' && s.activity === 'OPERATING' && !UNEXPLAINED.has(s.category) && !NO_REVENUE.test(s.category);
-export const REVENUE_RULE = 'Revenue here is money received from customers, on the day the bank had it: operating receipts without interest, refunds, deposits, grants, tax, insurance, transfers and other income. Sales that are not paid yet are not in it.';
+export const REVENUE_RULE = 'Revenue here is money received from customers, on the day the bank had it: operating receipts without interest, refunds, deposits, grants, tax, insurance, transfers and other income. Earlier receipts without a category count as such money too. Sales that are not paid yet are not in it.';
 const abs = (v: bigint) => v < 0n ? -v : v;
 const sum = (v: bigint[]) => v.reduce((t, x) => t + x, 0n);
 /** Integer mean rounded half away from zero. */
@@ -288,7 +288,7 @@ export function planCash(input: { classification: CashClassification; historyRow
         accuracy: tests ? { tests, receiptsWape: wape(eIn, aIn), paymentsWape: wape(eOut, aOut), netMiss: fromCents(eNet / BigInt(tests)), baseline: { receiptsWape: wape(bIn, aIn), paymentsWape: wape(bOut, aOut), netMiss: fromCents(bNet / BigInt(tests)) } } : null,
         balanceSource: opening === null ? null : input.balanceSource ?? null,
         revenue: customers.some(s => s.category !== NOT_CLASSIFIED) ? {
-            categories: customers.map(s => s.category), months: projection.map((p, i) => ({ period: p.period, amount: fromCents(fromCustomers(plans, i)) })), history: months.map((period, i) => ({ period, amount: fromCents(earned[i]) })),
+            categories: customers.map(s => s.category).filter(c => c !== NOT_CLASSIFIED), unnamed: customers.some(s => s.category === NOT_CLASSIFIED), months: projection.map((p, i) => ({ period: p.period, amount: fromCents(fromCustomers(plans, i)) })), history: months.map((period, i) => ({ period, amount: fromCents(earned[i]) })),
             accuracy: tests ? { tests, wape: wape(eRev, aRev), baseline: wape(bRev, aRev) } : null,
         } : null,
     };
