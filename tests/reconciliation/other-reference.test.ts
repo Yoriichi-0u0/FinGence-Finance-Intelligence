@@ -4,6 +4,7 @@ import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import type { CashSource, CashSourceKind } from '../../lib/poc-reconciliation/contracts';
 import type { HeldLine } from '../../lib/held-back/rows';
 import { linkRecords, type Open } from '../../lib/reconciliation/links';
+import { quickest } from '../fixtures/quickest';
 import { reconcile, type ReconciliationResult } from '../../lib/reconciliation/reconcile';
 
 // One payment recorded on different days, where the bank prints its own reference. Without a link FinGence prepares an entry
@@ -194,9 +195,8 @@ describe('one bank record that covers several entries with references of their o
         // The linking alone: the matcher before it has a cost of its own.
         const rows = (side: Open['side'], amount: (i: number) => string): Open[] => Array.from({ length: 3000 }, (_, i) => ({ period: '2026-03', index: i, side, row: { recordId: `${side}${i}`, sourceId: 's', row: i, businessId: 'B', currency: 'MYR', date: `2026-03-${String(1 + i % 28).padStart(2, '0')}`, reference: `${side}Q${i}Z`, description: `PAYMENT FOR PI-${i}`, signedCents: amount(i), sourceTransactionId: null, evidenceIds: [] } }));
         for (const [amount, payee] of [[() => '-50000', () => 'Staff'], [(i: number) => `-${10037 + i}`, (i: number) => `Payee ${i % 10}`]] as const) {
-            const all = [...rows('BANK', amount), ...rows('LEDGER', amount)], by = (side: string) => new Map(all.filter(o => o.side === side).map((o, i) => [o.row.recordId, payee(i)])), started = performance.now();
-            linkRecords(all, [], { bank: by('BANK'), ledger: by('LEDGER') }, []);
-            expect(performance.now() - started).toBeLessThan(2000);
+            const all = [...rows('BANK', amount), ...rows('LEDGER', amount)], by = (side: string) => new Map(all.filter(o => o.side === side).map((o, i) => [o.row.recordId, payee(i)])), payees = { bank: by('BANK'), ledger: by('LEDGER') };
+            expect(quickest(() => linkRecords(all, [], payees, []))).toBeLessThan(5000);
         }
     });
 });

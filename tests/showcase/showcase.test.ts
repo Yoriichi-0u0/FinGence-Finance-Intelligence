@@ -74,13 +74,13 @@ describe('what the sample check shows', async () => {
         const pdf = JSON.stringify(createManagementReport(context as ReadyReportContext)); expect(pdf).toContain('26 of 26 figure-producing checks');
         // The page's plan and the PDF a visitor takes away give one figure for April.
         expect(pdf).toContain('35,230.80'); expect(pdf).not.toContain('35,446.45');
-        expect([s.unusual.total, s.unusual.explained, s.unusual.items[0]]).toEqual([6, 6, { id: 'BANK-DEMO-0013', day: '7 Mar', who: 'Staff Payroll', amount: '9,405.37', explained: true }]);
+        expect([s.unusual.total, s.unusual.explained, s.unusual.items[0]]).toEqual([6, 5, { id: 'BANK-DEMO-0013', day: '7 Mar', who: 'Staff Payroll', amount: '9,405.37', explained: true }]);
         expect(s.spending.map(x => [x.name, x.amount, x.share])).toEqual([['Payroll', '18,548.18', 100], ['Ingredients', '15,379.61', 82], ['Rent', '4,200.00', 22], ['Packaging', '1,547.37', 8], ['Utilities', '700.30', 3]]);
         expect(s.plan).toMatchObject({ month: 'April 2026', net: '+35,230.80', range: '3,788.68' }); expect(s.plan!.line.observed).toHaveLength(12); expect(s.plan!.line.planned).toHaveLength(6);
     });
     it('answers by fixed rules, refuses what a bank statement cannot say, and names the month, not a code', () => {
         expect(s.answers.map(a => [a.question, a.answered])).toEqual([['Which transactions require review?', true], ['What is net profit?', false], ['How much cash movement was recorded?', true]]);
-        expect(s.answers[2].headline).toContain('MYR 28,232.01'); expect(s.answers[0].headline).toBe('Nothing needs you in March 2026.');
+        expect(s.answers[2].headline).toContain('MYR 28,232.01'); expect(s.answers[0].headline).toBe('1 record needs you in March 2026.');
         expect(JSON.stringify(s.answers)).not.toMatch(/DEMO-001|2026-03|SHA|upload/i); expect(s.answers[1].headline).toBe('Not answerable from the bank statement.');
     });
     it('the report a visitor takes away says what is true here: nothing is uploaded or kept', () => {

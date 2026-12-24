@@ -1,6 +1,8 @@
 import { groupDigits } from '../poc-anomalies/format';
 import { toCents } from '../poc-anomalies/source';
-import { RULES, type RuleId, type Severity } from '../poc-anomalies/detector';
+import { PATTERNS, type PatternId } from '../anomalies/patterns';
+import { ANOMALY_RULES, type AnomalyRuleId } from '../anomalies/rules';
+import type { Severity } from '../poc-anomalies/detector';
 import { RECONCILIATION_STATUSES, type ReconciliationStatus, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import type { NextMonth } from '../cash-forecast/next';
 import { MIN_MONTHS, nextPeriod, type BusinessForecast, type Metric, type MetricBacktest } from '../poc-forecast/forecast';
@@ -31,7 +33,7 @@ export type RefusalCode = 'UNSUPPORTED_METRIC' | 'ADVICE_OR_ALLEGATION' | 'CAUSE
 export type UnavailableCode = 'ABSENT_PERIOD' | 'RECONCILIATION_UNAVAILABLE' | 'FORECAST_UNAVAILABLE';
 
 export type QaSelection = { sourceId: string; fileName: string; sha256: string; businessId: string; businessName: string; period: string; currency: string };
-export type QaCandidate = { rowId: string; severity: Severity; rules: RuleId[]; review: 'OPEN' | 'EXPLAINED' | 'ESCALATED'; findingDetails?: { ruleId: RuleId; rationale: string }[] };
+export type QaCandidate = { rowId: string; severity: Severity; rules: AnomalyRuleId[]; review: 'OPEN' | 'EXPLAINED' | 'ESCALATED'; findingDetails?: { ruleId: AnomalyRuleId; rationale: string }[] };
 /** Everything an answer may quote, computed server-side for one selection. */
 export type QaFacts = {
     selection: QaSelection;
@@ -101,7 +103,7 @@ const REFUSALS: Record<WordingRefusal, [headline: string, interpretation: string
     CAUSE_NOT_ESTABLISHED: ['Causes are not established by the source data.', 'Reconciliation categories and anomaly rules show which records differ or stand out, not why. Open the linked records and ask the people responsible for them.'],
     UNSUPPORTED_QUESTION: ['This question is not supported.', 'Only fixed, source-computed questions are answered: records and totals, cash movement, reconciliation difference and matches, records to review, anomaly candidates, monthly history and the next-month cash baseline. Try a suggested question.'],
 };
-export type Route = { kind: 'INTENT'; intent: Intent; ruleId?: RuleId } | { kind: 'REFUSED'; code: WordingRefusal };
+export type Route = { kind: 'INTENT'; intent: Intent; ruleId?: AnomalyRuleId } | { kind: 'REFUSED'; code: WordingRefusal };
 /** Pure routing on wording only; scope checks against the selection happen in answerQuestion. */
 export function route(question: string): Route {
     const q = normalize(question);
@@ -109,7 +111,7 @@ export function route(question: string): Route {
     if (ADVICE.test(q)) return { kind: 'REFUSED', code: 'ADVICE_OR_ALLEGATION' };
     // A specific request to understand a detector flag is answerable from the rules themselves.
     // Check it before the general cause refusal so "explain this flag" is not rejected.
-    const ruleMentions: [RuleId, RegExp][] = [
+    const ruleMentions: [AnomalyRuleId, RegExp][] = [
         ['DUPLICATE_REFERENCE', /\bduplicate\s+reference\b/],
         ['REFERENCE_FORMAT_IRREGULAR', /\b(irregular\s+reference|reference\s+format)\b/],
         ['DIRECTION_CONFLICT', /\bdirection\s+conflict\b/],
@@ -117,6 +119,8 @@ export function route(question: string): Route {
         ['AMOUNT_OUTLIER', /\bamount\s+outlier\b/],
         ['UNVERIFIED_COUNTERPARTY', /\bunverified\s+counterparty\b/],
         ['DESCRIPTION_COUNTERPARTY_MISMATCH', /\b(description\s+mismatch|counterparty\s+mismatch)\b/],
+        // The payment patterns are asked about by the name the pages give them.
+        ...(Object.keys(PATTERNS) as PatternId[]).map((id): [AnomalyRuleId, RegExp] => [id, new RegExp(`\\b${normalize(PATTERNS[id].title).trim().split(/\s+/).join('\\s+')}\\b`)]),
     ];
     const rule = ruleMentions.find(([, pattern]) => pattern.test(q))?.[0];
     if (rule && /\b(flag|flagged|mean|means|explain\w*|what\s+does)\b/.test(q)) return { kind: 'INTENT', intent: 'ANOMALY_EXPLANATION', ruleId: rule };
@@ -178,7 +182,7 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
 
     const t = facts.totals, scope = `${s.businessId} · ${s.period}`;
     if (intent === 'ANOMALY_EXPLANATION' && ruleId) {
-        const rule = RULES[ruleId], affected = facts.candidates.filter(candidate => candidate.rules.includes(ruleId));
+        const rule = ANOMALY_RULES[ruleId], affected = facts.candidates.filter(candidate => candidate.rules.includes(ruleId));
         const severity = affected[0]?.severity ?? (ruleId === 'DUPLICATE_REFERENCE' || ruleId === 'DIRECTION_CONFLICT' ? 'HIGH' : 'MEDIUM');
         const detectedDetails = affected.flatMap(candidate => candidate.findingDetails?.filter(finding => finding.ruleId === ruleId).map(finding => finding.rationale) ?? []);
         const detail = affected.length
@@ -204,8 +208,8 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
         [link.transactions, link.report]);
     if (intent === 'ANOMALY_COUNT' || (intent === 'REVIEW_ITEMS' && facts.reconciliation.status !== 'AVAILABLE')) {
         const all = facts.candidates, open = all.filter(x => x.review === 'OPEN'), high = all.filter(x => x.severity === 'HIGH').length;
-        const byRule = (Object.keys(RULES) as RuleId[]).map(r => [r, all.filter(x => x.rules.includes(r)).length] as const).filter(([, n]) => n > 0);
-        const ruleFacts: Fact[] = byRule.map(([r, n]) => ({ id: `rule.${r}`, label: RULES[r].title, value: String(n), unit: 'COUNT' }));
+        const byRule = (Object.keys(ANOMALY_RULES) as AnomalyRuleId[]).map(r => [r, all.filter(x => x.rules.includes(r)).length] as const).filter(([, n]) => n > 0);
+        const ruleFacts: Fact[] = byRule.map(([r, n]) => ({ id: `rule.${r}`, label: ANOMALY_RULES[r].title, value: String(n), unit: 'COUNT' }));
         const records = [{ label: 'Open anomaly review candidates', detail: 'Deterministic rule findings; open each row on Anomaly review', recordIds: open.map(x => x.rowId) }].filter(g => g.recordIds.length);
         if (intent === 'REVIEW_ITEMS') return answered(intent,
             `${plural(open.length, 'open anomaly review candidate')} for ${scope}; no reconciliation is available for this source.`,
@@ -214,7 +218,7 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
             [link.anomalies, link.reconciliation], records);
         return answered(intent,
             `${all.length} of ${plural(t.rows, 'source record')} for ${scope} ${all.length === 1 ? 'is an anomaly review candidate' : 'are anomaly review candidates'} (${high} high, ${all.length - high} medium severity).`,
-            `${byRule.length ? `Rule hits: ${byRule.map(([r, n]) => `${RULES[r].title.toLowerCase()} ${n}`).join(', ')}; one row can hit several rules. ` : ''}The rules compare each row with every ${s.businessId} ${c} row in this file, so another file can give a different count. A candidate is a reason to look, not a fraud finding.`,
+            `${byRule.length ? `Rule hits: ${byRule.map(([r, n]) => `${ANOMALY_RULES[r].title.toLowerCase()} ${n}`).join(', ')}; one row can hit several rules. ` : ''}The rules compare each row with the other ${s.businessId} ${c} rows, and payments with earlier ones to the same payee, so other documents can give a different count. A candidate is a reason to look, not a fraud finding.`,
             [{ id: 'candidates', label: 'Review candidates', value: String(all.length), unit: 'COUNT' }, { id: 'rows', label: 'Source records (denominator)', value: String(t.rows), unit: 'COUNT' }, { id: 'high', label: 'High severity', value: String(high), unit: 'COUNT' }, { id: 'medium', label: 'Medium severity', value: String(all.length - high), unit: 'COUNT' },
                 { id: 'open', label: 'Still open', value: String(open.length), unit: 'COUNT' }, ...ruleFacts],
             [link.anomalies, link.report], records);
@@ -274,7 +278,7 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
         [{ id: 'matched', label: 'Matched bank records', value: String(matchedBank), unit: 'COUNT' }, { id: 'bankRecords', label: 'Bank records', value: String(bankRecords), unit: 'COUNT' }, ...categoryFacts, ...hashFacts],
         evidence);
     if (facts.needsYou) {
-        const groups = ([['flagged', 'Flagged as unusual', 'The books could not settle it'], ['unexplained', 'Not explained', 'No stated rule explains the difference'], ['unidentified', 'No known purpose', 'The books do not show it and nothing says what it was for']] as const)
+        const groups = ([['flagged', 'Flagged as unusual', 'It stands out, and the books do not settle it'], ['unexplained', 'Not explained', 'No stated rule explains the difference'], ['unidentified', 'No known purpose', 'The books do not show it and nothing says what it was for']] as const)
             .map(([id, label, detail]) => ({ id, label, detail, recordIds: facts.needsYou![id] }));
         const total = groups.reduce((n, g) => n + g.recordIds.length, 0);
         return answered(intent, total ? `${plural(total, 'record needs', 'records need')} you in ${scope}.` : `Nothing needs you in ${scope}.`,

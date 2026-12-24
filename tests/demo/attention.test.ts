@@ -24,9 +24,11 @@ describe('what needs a person, counted once for every page, the navigation badge
         expect(attentionCounts(null)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0, rows: 0 });
         expect(needsYou(null)).toEqual([]);
     });
-    it('finds nothing in March, and one payment in the quarter and in the full year', () => {
-        expect(attentionCounts(march)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0, rows: 0 });
-        expect(attentionCounts(quarter)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0, rows: 0 });
+    it('finds one payment in March and in the full year, and two in the quarter', () => {
+        // March and the quarter each hold one payment far above anything that payee was paid before. The books hold it, and it still needs a look.
+        expect(attentionCounts(march)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0, rows: 0 });
+        expect(needsYou(march)).toEqual([{ reason: 'FLAGGED', bankRecordId: 'BANK-DEMO-0035', ledgerRecordIds: [], cents: 685000n, reconciliation: null }]);
+        expect(attentionCounts(quarter)).toEqual({ anomalies: 2, reconciliation: 0, documents: 0, rows: 0 });
         expect(attentionCounts(year)).toEqual({ anomalies: 1, reconciliation: 0, documents: 0, rows: 0 });
     });
     it('counts a payment once when it is both flagged and missing from the books', () => {
@@ -51,7 +53,7 @@ describe('what needs a person, counted once for every page, the navigation badge
     });
     it('counts documents that were set aside', () => {
         const c: ProcessingContext = { ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] };
-        expect(attentionCounts(c)).toEqual({ anomalies: 0, reconciliation: 0, documents: 1, rows: 0 });
+        expect(attentionCounts(c)).toEqual({ anomalies: 1, reconciliation: 0, documents: 1, rows: 0 });
     });
     it('is also what the rule-based answer to "What still needs my review?" counts', () => {
         const ask = (c: ProcessingContext) => answerQuestion(qaFacts(c)!, 'What still needs my review?');
@@ -59,6 +61,7 @@ describe('what needs a person, counted once for every page, the navigation badge
         expect(ask(unflagged(year))).toMatchObject({ headline: '1 record needs you in DEMO-003 · 2025-01/2025-12.', records: [{ label: 'No known purpose', recordIds: ['BANK-FY-0496'] }] });
         // A month only one document covers is never compared, so the answer speaks only of the reconciled months.
         expect(ask(year).interpretation).toContain('Every other record in the reconciled months was matched or explained by a stated rule.');
-        expect(ask(march)).toMatchObject({ status: 'ANSWERED', headline: 'Nothing needs you in DEMO-001 · 2026-03.', records: [] });
+        expect(ask(march)).toMatchObject({ status: 'ANSWERED', headline: '1 record needs you in DEMO-001 · 2026-03.', records: [{ label: 'Flagged as unusual', recordIds: ['BANK-DEMO-0035'] }] });
+        expect(ask(unflagged(march))).toMatchObject({ status: 'ANSWERED', headline: 'Nothing needs you in DEMO-001 · 2026-03.', records: [] });
     });
 });

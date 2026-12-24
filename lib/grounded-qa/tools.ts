@@ -4,7 +4,8 @@
  */
 import { nextMonth } from '../cash-forecast/next';
 import type { ProcessingContext } from '../demo/pipeline';
-import { RULES } from '../poc-anomalies/detector';
+import { flaggedOutcome } from '../anomalies/resolve';
+import { ANOMALY_RULES } from '../anomalies/rules';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 import { toCents, type SourceRow } from '../poc-anomalies/source';
 import { rankPayees, type PayeeTotal } from '../payees';
@@ -69,7 +70,7 @@ type Draft = Omit<Fact, 'id' | 'query'>;
 function outcomeField(o: ProcessingContext['outputs'], rowId: string): Record<string, Value> {
     const r = o.anomalyResolution?.items.find(i => i.row.rowId === rowId);
     if (!r) return {};
-    return { outcome: text(r.resolution === 'CORROBORATED_BY_BOOKS' ? `Confirmed by the books (${r.booked!.ledgerRecordIds.join(', ')}); no action needed` : 'Flagged for the technical team: the books do not confirm it') };
+    return { outcome: text(r.resolution === 'CORROBORATED_BY_BOOKS' ? `Confirmed by the books (${r.booked!.ledgerRecordIds.join(', ')}); no action needed` : flaggedOutcome(r)) };
 }
 function run(index: GroundingIndex, q: ToolCall): Draft[] {
     const { currency } = index, o = index.context.outputs;
@@ -139,7 +140,7 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
                 { label: `Anomaly review candidates (${q.severity === 'ANY' ? 'all severities' : q.severity})`, primary: 'candidates', fields: { candidates: count(items.length), ...(o.anomalyResolution ? { flagged: count(flagged), confirmedByBooks: count(items.length - flagged) } : {}), note: text('A candidate is a reason to review, never a finding of error or fraud.') }, sources: items.map(a => ({ kind: 'ANOMALY', id: a.row.rowId })) },
                 ...items.slice(0, 8).map((a): Draft => ({
                     label: !o.anomalyResolution ? `Review candidate #${++nc}` : flaggedIds.has(a.row.rowId) ? `Flagged anomaly #${++nf}` : `Anomaly confirmed by the books #${++nc}`, primary: 'amount',
-                    fields: { ...rowFields(a.row, currency), severity: text(a.severity), rules: text(a.findings.map(f => RULES[f.ruleId].title).join('; ')), rationale: text(a.findings.map(f => f.rationale).join(' ')), ...outcomeField(o, a.row.rowId) },
+                    fields: { ...rowFields(a.row, currency), severity: text(a.severity), rules: text(a.findings.map(f => ANOMALY_RULES[f.ruleId].title).join('; ')), rationale: text(a.findings.map(f => f.rationale).join(' ')), ...outcomeField(o, a.row.rowId) },
                     sources: [{ kind: 'ANOMALY', id: a.row.rowId }, rowRef(a.row)],
                 })),
             ];

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
+import { quiet as quietMonth } from '../fixtures/quiet';
 import { join } from 'node:path';
 import Papa from 'papaparse';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
@@ -17,7 +18,7 @@ import { pdfText } from '../poc-anomalies/support';
 // The case that matters most: BANK-DEMO-0057 (line 58) held back with its amount still readable, so nothing else is
 // flagged. Without these readers looking at held rows, the run would read "every payment is explained" at High.
 const BANK = 'demo-bank-statement-2026-03.csv', LEDGER = 'demo-general-ledger-2026-03.csv', HISTORY = 'demo-bank-history-2025-04-to-2026-03.csv';
-const text = (name: string) => readFileSync(join('public/demo', name), 'utf8');
+const text = (name: string) => quietMonth(readFileSync(join('public/demo', name), 'utf8'));
 const doc = (name: string, body = text(name)): DocumentInput => ({ name, bytes: new TextEncoder().encode(body), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 function edit(name: string, change: (rows: Record<string, string>[]) => void) {
     const parsed = Papa.parse<Record<string, string>>(text(name), { header: true, skipEmptyLines: 'greedy' }), rows = parsed.data.map(r => ({ ...r }));

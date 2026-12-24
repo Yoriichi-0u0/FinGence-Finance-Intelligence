@@ -18,7 +18,7 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { gatewayQaModel, qaGatewayStatus, type GroundedRun, type QaGatewayStatus } from '@/lib/grounded-qa/client';
 import type { Segment } from '@/lib/grounded-qa/gates';
 import { groundingIndex } from '@/lib/grounded-qa/tools';
-import { RULES } from '@/lib/poc-anomalies/detector';
+import { ANOMALY_RULES } from '@/lib/anomalies/rules';
 import { reportDocument, type ReportDocument } from '@/lib/ai-report/document';
 import { heldBackNote } from '@/lib/reporting/management-report';
 import { NO_PAYEE, rankPayees, type PayeeRanking } from '@/lib/payees';
@@ -204,7 +204,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         summary: `In ${periodLabel(s.period)}, cash in was ${money(cur, rep.cash.credits)} and cash out ${outflow(cur, rep.cash.debits)}, a net movement of ${money(cur, rep.cash.net)}. ${matched} of ${r.results.length} records matched the books directly${o.resolution ? `; FinGence's stated rules resolved ${Math.max(0, resolvedByRule)} of the ${exceptions} exceptions and ${unexplained} remain${unexplained === 1 ? 's' : ''} unexplained` : `, with ${exceptions} exceptions`}. ${flagged} bank record${flagged === 1 ? ' is' : 's are'} marked for a second look.${forecast.status === 'AVAILABLE' ? ` The ${forecast.from === 'CASH_PLAN' ? 'cash plan for next month' : 'next-month baseline'} is a net ${money(cur, forecast.net)}.` : ''}`,
         cash: cashSentence(c),
         reconciliation: `Bank movement of ${money(cur, r.cashMovement.bank)} against ledger movement of ${money(cur, r.cashMovement.ledger)} leaves a difference of ${money(cur, r.cashMovement.signedDifference)}. ${matched} records matched directly and the matcher raised ${exceptions} exceptions${o.resolution ? `; after FinGence's stated rules, ${unexplained} remain${unexplained === 1 ? 's' : ''} unexplained. ${o.resolution.summary}` : '.'}`,
-        review: resolution ? `${resolution.items.length} bank record${resolution.items.length === 1 ? ' was' : 's were'} marked by a rule: the books confirm ${confirmed}, and ${flagged} remain${flagged === 1 ? 's' : ''} open for a second look. A mark is a reason to review, not a finding.` : `${o.anomalies.length} bank record${o.anomalies.length === 1 ? ' is' : 's are'} marked for a second look. A mark is a reason to review, not a finding.`,
+        review: resolution ? `${resolution.items.length} bank record${resolution.items.length === 1 ? ' was' : 's were'} marked by a rule: the books settle ${confirmed}, and ${flagged} remain${flagged === 1 ? 's' : ''} open for a second look${resolution.items.some(i => i.resolution === 'FLAGGED' && i.booked) ? ', booked or not' : ''}. A mark is a reason to review, not a finding.` : `${o.anomalies.length} bank record${o.anomalies.length === 1 ? ' is' : 's are'} marked for a second look. A mark is a reason to review, not a finding.`,
         outlook: plan ? `For ${periodLabel(plan.projection[0].period)}, FinGence plans cash in of ${money(cur, plan.projection[0].receipts)} and cash out of ${outflow(cur, plan.projection[0].payments)}, a net ${money(cur, plan.projection[0].net)}${plan.projection[0].range ? `, typically within ± ${money(cur, plan.projection[0].range)}` : ''}.${plan.projection.at(-1)!.balance ? ` Cash and bank balances are planned at ${money(cur, plan.projection.at(-1)!.balance!)} by the end of ${periodLabel(plan.projection.at(-1)!.period)}.` : ''} The plan is built from recent months, category by category; it is not a promise.`
             : forecast.status === 'AVAILABLE' ? `For ${periodLabel(forecast.period)}, the baseline is cash in ${money(cur, forecast.credits)} and cash out ${outflow(cur, forecast.debits)}, a net ${money(cur, forecast.net)}. It is an average of recent months, not a prediction.` : `No baseline is available: ${forecast.detail}`,
     };
@@ -339,7 +339,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                     <p className="mt-2 text-sm print:hidden"><Link href="/reconciliation" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">See every record on Reconciliation</Link></p>
                 </Section>
                 <Section {...sectionProps('review', 'B4')}>
-                    {flaggedItems.length ? <Table caption="Bank records still open for a second look" stack={false} numeric={[2]} columns={['Date', 'Counterparty', 'Amount', 'Why it was marked']} rows={flaggedItems.slice(0, 5).map(i => [i.row.date, i.row.counterparty, money(cur, i.row.amount), i.findings.map(f => RULES[f.ruleId].title).join('; ')])} />
+                    {flaggedItems.length ? <Table caption="Bank records still open for a second look" stack={false} numeric={[2]} columns={['Date', 'Counterparty', 'Amount', 'Why it was marked']} rows={flaggedItems.slice(0, 5).map(i => [i.row.date, i.row.counterparty, money(cur, i.row.amount), i.findings.map(f => ANOMALY_RULES[f.ruleId].title).join('; ')])} />
                         : <p className="text-sm text-[var(--muted-strong)]">No bank record is still open for a second look.</p>}
                 </Section>
                 <Section {...sectionProps('outlook', 'B5')}>

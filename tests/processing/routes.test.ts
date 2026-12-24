@@ -62,7 +62,7 @@ describe('server processing routes', () => {
         const { jobId } = await res.json() as { jobId: string };
         await Promise.all(pending);
         const job = await (await r.job.GET(request(`/api/processing/jobs/${jobId}`), params(jobId))).json();
-        expect(job).toEqual(expect.objectContaining({ id: jobId, status: 'COMPLETED', outcome: 'COMPLETED', flaggedCount: 0 }));
+        expect(job).toEqual(expect.objectContaining({ id: jobId, status: 'COMPLETED', outcome: 'COMPLETED_WITH_EXCEPTIONS', flaggedCount: 1 }));
         expect(job.results).toBeUndefined();
         const detail = await (await r.management.GET(request(`/api/management?job=${jobId}`))).json();
         expect(detail.results.documents.map((d: { decision: string }) => d.decision)).toEqual(['AUTO_ACCEPTED', 'AUTO_ACCEPTED']);

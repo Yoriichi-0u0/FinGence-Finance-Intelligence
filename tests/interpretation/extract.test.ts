@@ -117,7 +117,7 @@ describe('OCR of a scanned ledger', () => {
         const scan = await processDocuments([file(DIR, BANK_SCAN), file(DIR, LEDGER_SCAN), file('public/demo', HISTORY)], undefined, undefined, { interpreter: recorded });
         expect(scan.documents.slice(0, 2).map(d => [d.decision, d.source?.kind])).toEqual([['AUTO_ACCEPTED', 'OCR'], ['AUTO_ACCEPTED', 'OCR']]);
         expect(outcome(scan)).toEqual(outcome(pdf));
-        expect(outcome(scan)).toMatchObject({ unexplained: '0.00', attention: 0, needsYou: 1, records: 59 });
+        expect(outcome(scan)).toMatchObject({ unexplained: '0.00', attention: 0, needsYou: 2, records: 59 });
         expect(scan.outputs.resolution!.entries.find(e => e.category === 'LEDGER_AMOUNT_ERROR' && e.date === '2026-03-03')).toMatchObject({ description: 'Correct GL-DEMO-0004 to the bank amount (MYR 239.54)', cashEffect: '-3.60' });
         // The choice is never silent: it is one of the run's checks.
         expect(scan.stages.find(s => s.id === 'RECONCILE')!.checks.find(k => k.id === 'ocr-references')).toMatchObject({

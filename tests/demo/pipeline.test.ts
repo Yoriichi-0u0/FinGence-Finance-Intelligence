@@ -17,8 +17,8 @@ const replaceCell = (body: string, row: number, column: string, value: string) =
 describe('one-action processing of the public synthetic documents', () => {
     it('identifies roles, verifies independently and produces one consistent context', async () => {
         const c = await processDocuments(sample());
-        // Every reconciliation exception and every anomaly candidate is resolved by a stated rule: nothing is left open.
-        expect(c.status).toBe('COMPLETED');
+        // Every reconciliation exception is resolved by a stated rule. One payment is far too large for its payee: that needs a person.
+        expect(c.status).toBe('COMPLETED_WITH_EXCEPTIONS');
         expect(c.documents.map(d => [d.role, d.decision])).toEqual([['BANK_STATEMENT', 'AUTO_ACCEPTED'], ['GENERAL_LEDGER', 'AUTO_ACCEPTED'], ['BANK_HISTORY', 'AUTO_ACCEPTED']]);
         expect(c.stages.map(s => `${s.id}:${s.decision}`)).toEqual(['IDENTIFY:AUTO_ACCEPTED', 'EXTRACT:AUTO_ACCEPTED', 'INTERPRET:AUTO_ACCEPTED', 'VERIFY:AUTO_ACCEPTED', 'RECONCILE:AUTO_ACCEPTED', 'ANALYZE:AUTO_ACCEPTED', 'FORECAST:AUTO_ACCEPTED', 'REPORT:AUTO_ACCEPTED']);
         expect(c.stages.flatMap(s => s.checks).every(k => k.passed)).toBe(true);
@@ -29,7 +29,7 @@ describe('one-action processing of the public synthetic documents', () => {
         expect(c.outputs.anomalies).toHaveLength(6);
         expect(c.outputs.history.months).toHaveLength(12);
         expect(c.outputs.forecast!.forecast).toMatchObject({ status: 'AVAILABLE', period: '2026-04', credits: '67274.28', debits: '31827.83', net: '35446.45', tests: 6 });
-        expect(c.outputs.report).toMatchObject({ processingId: c.processingId, anomalyCandidates: 6, anomaliesFlagged: 0, forecast: { status: 'AVAILABLE', period: '2026-04' } });
+        expect(c.outputs.report).toMatchObject({ processingId: c.processingId, anomalyCandidates: 6, anomaliesFlagged: 1, forecast: { status: 'AVAILABLE', period: '2026-04' } });
         expect(c.outputs.report!.sources.map(s => s.sha256)).toEqual(c.documents.map(d => d.sha256));
     });
     it('is deterministic and order independent; a different document set is a different processing', async () => {
@@ -53,10 +53,11 @@ describe('one-action processing of the public synthetic documents', () => {
         expect(c.stages.find(s => s.id === 'RECONCILE')!.summary).toBe('50 outcomes matched automatically; 9 exceptions resolved by stated rules (6 correcting entries prepared); 0 unexplained.');
         const ambiguous = snapshot.results.find(r => r.status === 'AMBIGUOUS_DUPLICATE_LEDGER')!;
         expect(ambiguous.ledgerRecordIds).toHaveLength(2);
-        // The six anomaly candidates are all recorded in the books with the same amounts, so none is flagged.
-        expect(c.outputs.anomalyResolution).toMatchObject({ corroborated: 6, flagged: 0 });
+        // The six anomaly candidates are all recorded in the books with the same amounts. That settles five; an amount far above all others does not become usual by being booked.
+        expect(c.outputs.anomalyResolution).toMatchObject({ corroborated: 5, flagged: 1, summary: '6 unusual bank records checked against your books: 5 confirmed as known transactions, 1 payment for you to check.' });
+        expect(c.outputs.anomalyResolution!.items.find(a => a.resolution === 'FLAGGED')).toMatchObject({ row: { rowId: 'BANK-DEMO-0035' }, severity: 'HIGH', summary: 'Payment of MYR 6,850.00 to Borneo Fresh Supplies on 18 March 2026: it is 7.9 times the most FinGence has seen paid to Borneo Fresh Supplies before (MYR 865.11). Check the amount against the invoice from Borneo Fresh Supplies. Your books hold it as well (GL-DEMO-0035).' });
         expect(c.outputs.anomalyResolution!.items.map(a => [a.row.rowId, a.booked!.ledgerRecordIds])).toEqual([['BANK-DEMO-0013', ['GL-DEMO-0014']], ['BANK-DEMO-0025', ['GL-DEMO-0026']], ['BANK-DEMO-0035', ['GL-DEMO-0035']], ['BANK-DEMO-0041', ['GL-DEMO-0041']], ['BANK-DEMO-0044', ['GL-DEMO-0044']], ['BANK-DEMO-0050', ['GL-DEMO-0050']]]);
-        expect(c.quarantine).toEqual([]);
+        expect(c.quarantine.map(q => [q.kind, q.reference])).toEqual([['ANOMALY_CANDIDATE', 'BANK-DEMO-0035']]);
     });
     it('quarantines missing, duplicated, evaluation-only and inconsistent documents instead of guessing', async () => {
         const missing = await processDocuments([doc(BANK)]);

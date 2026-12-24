@@ -232,12 +232,28 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const NEGATED_FLAG = /(\bnot|\bnever|n't|\bno longer)\s+(been\s+|be\s+)?flag\w*/i;
     const CONFIRMED_WORDS = /\b(confirm(ed|s)?|corroborat\w*|known transactions?|recorded in (your|the) books|no action needed)\b/i;
     const outcomeOf = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' ? (v.text.startsWith('Flagged') ? 'FLAGGED' : 'CONFIRMED') : null; };
+    // A flagged payment can be in the books, such as an invoice paid twice: then "the books do not confirm it" is untrue.
+    // Only a claim that the books lack the record: "not only in your books" and "not a duplicate in the books" claim no such thing.
+    const BOOKS = String.raw`(?:(?:the|your|our)\s+)?(?:books|ledger)\b`, DENY = String.raw`(?:not|never|n['’]t)`;
+    const MISSING = new RegExp([
+        String.raw`\b(?:is|are|was|were|be|been|appears?|does|do|did)\s*${DENY}\s+(?:yet\s+|been\s+|be\s+)?(?:(?:recorded|booked|entered|found|shown|listed|held|appear|present)\s+)?(?:in|on)\s+${BOOKS}`,
+        String.raw`\b(?:missing|absent)\s+(?:from|in)\s+${BOOKS}`, String.raw`\b(?:no|nothing|without an?)\s+(?:(?:matching\s+)?(?:entry|entries|record|records)\s+)?(?:for it\s+)?in\s+${BOOKS}`,
+        String.raw`\b(?:books|ledger)\s+(?:do|does|did)\s*${DENY}\s+(?:yet\s+)?(?:show|record|hold|have|contain|list|explain|include)\b`, String.raw`\b(?:books|ledger)\s+(?:never\s+\w+|(?:hold|have|show|contain)s?\s+(?:no|nothing)\b)`,
+    ].join('|'), 'i');
+    // A payment that only Finance is to check is not with the technical team.
+    const TECHNICAL = /\btechnical\s+(?:team|review)\b/i, financeOnly = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && /^Flagged(?:: the books hold it| for Finance)/.test(v.text) && !/technical/.test(v.text); };
+    const inTheBooks = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && v.text.startsWith('Flagged: the books hold it'); };
     const outcomes = answer.sentences.flatMap((s, i) => {
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);
         // "was not flagged" says the record was NOT flagged: a negated flag is a confirmed claim, never a flagged one.
         const t = free[i], unnegated = t.replace(new RegExp(NEGATED_FLAG.source, 'gi'), ' ');
         const says = FLAGGED_WORDS.test(unnegated) || BOOKS_DO_NOT.test(t) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t.replace(new RegExp(NOT_CONFIRM, 'gi'), ' ')) ? 'CONFIRMED' : null;
-        return says ? cited.filter(([, o]) => o !== says).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
+        // "It is recorded in your books" is true of such a payment, and does not call it settled.
+        const onlyBooked = says === 'CONFIRMED' && !NEGATED_FLAG.test(t) && !/\b(confirm(ed|s)?|corroborat\w*|known transactions?|no action needed)\b/i.test(t);
+        const denied = BOOKS_DO_NOT.test(t) || MISSING.test(t) ? cited.filter(([id]) => inTheBooks(id)).map(([id]) => `sentence ${i + 1}: says that the books do not confirm ${byId.get(id)!.label}, but they hold it`) : [];
+        if (TECHNICAL.test(t)) denied.push(...cited.filter(([id]) => financeOnly(id)).map(([id]) => `sentence ${i + 1}: says that ${byId.get(id)!.label} is with the technical team, but Finance is to check it`));
+        const ordinary = says ? cited.filter(([id, o]) => o !== says && !(onlyBooked && inTheBooks(id))).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
+        return [...new Set([...denied, ...ordinary])];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');
 

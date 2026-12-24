@@ -1,7 +1,8 @@
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
-import { RULES } from '../poc-anomalies/detector';
+import { alsoTechnical, dispositionOf, toCheck } from '../anomalies/resolve';
+import { ANOMALY_RULES } from '../anomalies/rules';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
@@ -261,7 +262,7 @@ function anomalySection(context: ReadyReportContext): ReportSection {
         tables: [{
             title: 'Every unusual record and its disposition',
             columns: ['Date', 'Record ID', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition', 'Evidence'],
-            rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), item.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by books' : 'Open for technical review', item.rule]),
+            rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${ANOMALY_RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), dispositionOf(item), item.rule]),
         }],
     };
 }
@@ -274,7 +275,11 @@ function managementActions(context: ReadyReportContext): ReportSection {
     const unnamed = new Set(needsYou(context).filter(record => record.reason === 'UNIDENTIFIED').map(record => record.bankRecordId));
     for (const item of unidentifiedItems(resolution).filter(candidate => unnamed.has(candidate.bankRecordId))) actions.push(['High', 'Reconciliation', item.summary, 'Finance', 'Find the invoice or receipt, or ask who made the transaction, and enter it under the right account.']);
     for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance and technical team', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
-    for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) actions.push(['High', 'Unusual record', item.summary, 'Finance and technical team', 'Confirm the transaction with the source owner and supporting documentation.']);
+    for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) {
+        const pattern = toCheck(anomalyOutcome ?? null, item.row.rowId);
+        const technical = !pattern || alsoTechnical(item);
+        actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, technical ? 'Finance and technical team' : 'Finance', [...(pattern ? [pattern.check] : []), ...(technical ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
+    }
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
     const timingOpen = resolution?.totals.resolutions.TIMING_OPEN ?? 0;
     if (timingOpen) actions.push(['Monitor', 'Timing items', `${timingOpen} timing item${timingOpen === 1 ? ' remains' : 's remain'} expected on a later statement.`, 'Finance', 'Confirm that each item clears on the next relevant bank statement.']);

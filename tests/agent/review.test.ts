@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { quiet } from '../fixtures/quiet';
 vi.mock('server-only', () => ({}));
 import type { PGlite } from '@electric-sql/pglite';
 import { setAiCallSink, type AiCall, type AiCaller } from '../../lib/ai-calls/index';
@@ -27,7 +28,7 @@ const post = (path: string, cookie: string | undefined, body: unknown) => new Re
 const hdeps = () => ({ store, transport, attempts: async () => true });
 const redeem = async (code: string) => (await h.join(post('/api/workspace/join', undefined, { code, password: 'correct horse battery' }), hdeps())).headers.get('set-cookie')!.split(';')[0];
 const invite = async (by: string, email: string, role: string) => (await (await h.teamChange(post('/api/workspace/team', by, { action: 'invite', email, role }), hdeps())).json()).code as string;
-const doc = (name: string, edit: (text: string) => string = t => t): DocumentInput => ({ name, bytes: new TextEncoder().encode(edit(readFileSync(join('public/demo', name), 'utf8'))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+const doc = (name: string, edit: (text: string) => string = t => t): DocumentInput => ({ name, bytes: new TextEncoder().encode(edit(quiet(readFileSync(join('public/demo', name), 'utf8')))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 const MARCH = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
 
 beforeAll(async () => {
