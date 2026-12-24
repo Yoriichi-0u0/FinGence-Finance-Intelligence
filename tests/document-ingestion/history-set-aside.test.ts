@@ -27,3 +27,16 @@ describe('why a bank history was set aside', () => {
     });
     it('it holds no transactions', async () => { expect((await reason(file(HISTORY, t => rows(t, () => null)))).why).toBe('It holds no transactions.'); });
 });
+
+describe('a CSV whose text cannot be read', () => {
+    it('says so, and how to save it, instead of calling its layout unknown', async () => {
+        // Excel's plain "CSV" on Windows writes letters such as é in one byte, which is not UTF-8.
+        const [bank, ledger] = MARCH, text = new TextDecoder().decode(bank.bytes).replace('Rimba', 'Caf\u00e9'), old = { ...bank, bytes: Uint8Array.from(text, ch => ch.charCodeAt(0)) };
+        const c = await processDocuments([old, ledger]), d = c.documents.find(x => x.name === bank.name)!;
+        expect(d.decision).toBe('QUARANTINED');
+        expect(setAside(d)).toMatchObject({ why: 'Its text could not be read, which often means that it was not saved as UTF-8.', next: 'Save it again as "CSV UTF-8" or as an Excel workbook, and process again.' });
+    });
+    it('is not said of an empty file, which holds nothing to read', async () => {
+        const c = await processDocuments([{ ...MARCH[0], bytes: new Uint8Array() }, MARCH[1]]); expect(setAside(c.documents.find(x => x.name === MARCH[0].name)!)!.why).toBe('It is empty.');
+    });
+});

@@ -42,7 +42,7 @@ const CURRENCY: SetAside = { why: 'Everything in it could be read, but it never 
 const BUSY = new Set(['RATE_LIMITED', 'CLIENT_RATE_LIMITED', 'BUDGET_RATE_LIMITED']);
 
 /** Null when the document was accepted. */
-export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'>): SetAside | null {
+export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'> & Partial<Pick<ProcessedDocument, 'bytes'>>): SetAside | null {
     if (d.decision === 'AUTO_ACCEPTED') return null;
     const i = d.interpretation;
     if (i?.needs === 'CURRENCY') return CURRENCY;
@@ -51,6 +51,8 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     const check = i?.checks.find(k => !k.passed);
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
     if (/^(?:Not read|Workbook not read)/.test(d.reason)) return says('FinGence could not read any text or table in this file.', 'Check that it opens and is not locked with a password. If it is a scan, try a clearer one.');
+    if (d.bytes === 0) return says('It is empty.', 'Export it again, then process again.');
+    if (/^Not a UTF-8 CSV/.test(d.reason)) return says('Its text could not be read, which often means that it was not saved as UTF-8.', 'Save it again as "CSV UTF-8" or as an Excel workbook, and process again.');
     if (/evaluation or ground-truth/.test(d.reason)) return says('It holds columns with the answers of a test set, which are never used as a source.', 'Upload the original document instead.');
     if (/^More than one bank history/.test(d.reason)) return says('There is more than one bank history, and FinGence does not choose between them.', 'Keep the one that covers the most months, and process again.');
     // A bank history is recognised first and compared with the statement after, so its layout is never what was wrong (lib/demo/pipeline.ts).
