@@ -13,12 +13,13 @@ It runs **autonomously**, following the owner's decision that FinGence processes
 `lib/reconciliation/reconcile.ts`
 
 ```ts
-reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope }): ReconciliationResult
+reconcile(bank: CashSource, ledger: CashSource, options: { organizationId: string; scope?: CashSourceScope; heldBack?: HeldLine[]; payees?: Payees }): ReconciliationResult
 outcomeOf(result): ReconciliationOutcome   // the same result without each month's echoed snapshot and statement
 entriesCsv(entries): string                // correcting entries as CSV; formula-like cells neutralised
 ```
 
 - **Inputs:** two verified cash sources (`lib/poc-reconciliation/contracts.ts`). `normalizeCashSourceBytes(bytes, kind, filename, sha256, scope)` reads them from a supported or AI-canonical table.
+- **`payees`:** who each record names, by record ID, from both documents. Without it nothing is linked by payee.
 - **`scope`:**
   - `RECONCILIATION_SCOPE` (`{ months: 'MANY', currencies: 'ANY' }`, the default) accepts several months and any one ISO currency per business.
   - `PHASE1_CASH_SCOPE` (one month, MYR) is what the Phase 1 pipeline passes.
@@ -40,16 +41,22 @@ entriesCsv(entries): string                // correcting entries as CSV; formula
 
 1. **Each month goes through the unchanged matcher.** A match needs a unique reference, currency and signed amount within two days. `buildStatement` then classifies the open exceptions (deposit in transit, unpresented cheque, bank charge, missing receipt or payment, amount error, duplicate, reference-only).
    - **A reference the bank shows more than once.** The matcher never clears any of those bank records and gives each the same ledger candidates. When there is one ledger entry and every bank copy has its amount, it is one transaction the bank shows more than once: the copy dated closest to the ledger entry, then the lowest ID, is its match (`DUPLICATE_BANK_MATCHED`), and each other copy is a duplicate the ledger lacks (`DUPLICATE_BANK_PAYMENT` or `DUPLICATE_BANK_RECEIPT`). In any other shared case, the ledger records go on the first bank record's item and every item stays unexplained. Either way, each ledger record is listed and counted once.
-2. **Exceptions are linked across days and months.** Two single open records, one on each side, are linked when they have the same non-empty reference and signed cents, fall inside the clearing window, and each is the other's only candidate.
-   - Clearing windows: receipts within 7 days, payments within 45 days, and ledger bookings within 7 days after the bank.
+2. **Exceptions are linked across days and months.** Two single open records, one on each side, are linked when each is the other's only candidate. Three passes (`lib/reconciliation/links.ts`), each for what the one before left open:
+   - **By reference:** the same non-empty reference and signed cents, for money in up to 27 days and for payments up to 45 days after it was booked (`SAME_REFERENCE_DAYS`), or booked within 7 days after the bank. 27 days is less than any month: some references return with every monthly receipt.
+   - **By payee:** a bank often prints a reference of its own. The same signed cents and the same payee, named in both documents, at most 6 days apart (`SAME_PAYEE_DAYS`): less than a week, so that this week's wages are never taken for next week's. Capitals and spacing do not count; any other difference in the name does, so a look-alike supplier stays open. "N/A", "Cash", "Sundry" and the like are nobody's name.
+     - Two records that name different document numbers of one series are never linked this way: INV829 and INV830, "Invoice 829" and "INV#830", cheques 100123 and 100124.
+     - Nor is a record that a held-back line could be the partner of.
+   - **Several entries for one bank record:** two to five open entries of the bank record's payee, in its month, in its direction and within 6 days, when they add up to it exactly. Not when another set of up to five would, also from the month before or after; when a single open entry of that payee has the amount; when two bank records could cover one entry; or when a held-back line of the books could belong to it. Entries under the bank record's own reference are settled the same way when they add up to it, unless a held-back line could be the partner of the bank record or of one of them.
+   - What the files cannot tell apart: the same payee and the same amount again within days, with one booking and one bank record missing. Those two are then linked to each other.
+   - A record is still *expected* on the other side within a shorter time (`CLEARING_DAYS`: receipts 7 days, payments 45). When no statement shows it by then, it is unexplained.
    - Every candidate pair is found before any is used, so record order cannot create a link.
    - A record in a later month that only the bank (or only the ledger) covers can serve as clearing evidence. For example, next month's bank statement can clear this month's deposit in transit even if the ledger stops at month end.
 3. **Each exception gets one resolution:**
 
 | Resolution | Rule | Statement category |
 | --- | --- | --- |
-| `MATCHED_LATE` | Linked within the same month, more than two days apart | `LATE_MATCH` (no effect) |
-| `MATCHED_BY_AMOUNT` | Same date and amount, unique on both sides, references differ; or the bank copy matched to a ledger entry the bank shows more than once | `REFERENCE_ONLY` or `DUPLICATE_BANK_MATCHED` (no effect) |
+| `MATCHED_LATE` | Linked within the same month, days apart or under another reference | `LATE_MATCH` (no effect) |
+| `MATCHED_BY_AMOUNT` | Same date and amount, unique on both sides, references differ; the bank copy matched to a ledger entry the bank shows more than once; or several ledger entries that add up to one bank record | `REFERENCE_ONLY`, `DUPLICATE_BANK_MATCHED` or `ENTRIES_ADD_UP` (no effect) |
 | `TIMING_CLEARED` | Linked across months | Earlier month: `DEPOSIT_IN_TRANSIT`, `UNPRESENTED_CHEQUE`, `PAYMENT_IN_TRANSIT` or `LEDGER_POSTED_LATE`. Later month: `CLEARED_PRIOR_PERIOD_ITEM` |
 | `TIMING_OPEN` | Deposit in transit or unpresented cheque whose clearing window runs past the last bank statement supplied | Unchanged |
 | `ENTRY_PREPARED` | Bank charge, receipt or payment missing from the ledger, a ledger amount error, a duplicate ledger posting, or a duplicate bank payment or receipt | Unchanged; balanced correcting entries are prepared |
@@ -112,6 +119,7 @@ Not covered yet:
 
 ## Limits
 
+- **Rules changed on 24 December 2026, the version name did not:** `RECONCILIATION_LAYER_VERSION` stays `fingence-reconciliation-layer-v1`, because the approval checks in the database read that name. A result a server job stored before then follows the older linking rules. A run opened from History is reconciled again.
 - **Multi-month documents on `/data`:** supported since 5 November 2026. Every stage handles several months and any one currency ([multi-period processing v1](multi-period-processing-v1.md)).
 - **Persistence:** a server job stores its reconciliation results ([server processing v1](server-processing-v1.md)). A saved run is reconciled again when it is opened.
 - **Unexplained items** are on Today and Reconciliation, where a person can take one (`lib/workspace/work.ts`).

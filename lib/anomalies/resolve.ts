@@ -16,7 +16,7 @@ export type AnomalyOutcome = { version: typeof ANOMALY_RESOLUTION_VERSION; items
 
 /** A finding the books cannot settle: the bank record contradicts itself, whatever the ledger says. */
 const SELF_CONTRADICTION: RuleId[] = ['DIRECTION_CONFLICT'];
-const HOW: Record<BookedAs['how'], string> = { MATCHED: 'matched', MATCHED_LATE: 'matched a few days apart', MATCHED_BY_AMOUNT: 'matched by amount and date', TIMING_CLEARED: 'recorded in another month as a timing difference' };
+const HOW: Record<BookedAs['how'], string> = { MATCHED: 'matched', MATCHED_LATE: 'matched days apart or under another reference', MATCHED_BY_AMOUNT: 'matched by amount', TIMING_CLEARED: 'recorded in another month as a timing difference' };
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const amount = (currency: string, signed: string) => `${currency} ${Number(signed.replace('-', '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -49,7 +49,7 @@ export function resolveAnomalies(candidates: Candidate[], layer: ReconciliationR
         const contradiction = c.findings.find(f => SELF_CONTRADICTION.includes(f.ruleId));
         const b = booked.get(r.rowId) ?? null;
         if (contradiction) return { ...c, resolution: 'FLAGGED', booked: b, rule: 'The bank record contradicts itself (direction conflict); the books cannot settle that.', summary: `${what}: the bank record contradicts itself (${why}). Flagged for your technical team.` };
-        if (b) return { ...c, resolution: 'CORROBORATED_BY_BOOKS', booked: b, rule: `Recorded in the cash-account ledger with the same signed amount (${HOW[b.how]}: ${b.ledgerRecordIds.join(', ')}).`, summary: `${what} looked unusual (${why}), but your books record it (${b.ledgerRecordIds.join(', ')}), so it is a known transaction. No action needed.` };
+        if (b) return { ...c, resolution: 'CORROBORATED_BY_BOOKS', booked: b, rule: b.ledgerRecordIds.length > 1 ? `Recorded in the cash-account ledger as ${b.ledgerRecordIds.length} entries that add up to the same signed amount (${b.ledgerRecordIds.join(', ')}).` : `Recorded in the cash-account ledger with the same signed amount (${HOW[b.how]}: ${b.ledgerRecordIds.join(', ')}).`, summary: `${what} looked unusual (${why}), but your books record it (${b.ledgerRecordIds.join(', ')}), so it is a known transaction. No action needed.` };
         const noLedger = !reconciledMonths.has(r.period);
         return { ...c, resolution: 'FLAGGED', booked: null, rule: noLedger ? 'No ledger was supplied for this month, so the books cannot confirm the record.' : 'The books do not record this transaction, so nothing confirms it.', summary: `${what} looked unusual (${why}) and ${noLedger ? 'no ledger covers that month' : 'your books do not record it'}. Flagged for your technical team.` };
     });

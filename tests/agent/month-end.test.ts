@@ -27,13 +27,15 @@ const read = (name: string) => readFileSync(`public/demo/${name}`, 'utf8');
 const BANK = read('demo-bank-statement-2026-03.csv'), BOOKS = read('demo-general-ledger-2026-03.csv'), HISTORY = read('demo-bank-history-2025-04-to-2026-03.csv');
 const RENT = BOOKS.split('\n').find(l => /JALAN DEMO PROPERTIES/i.test(l))!, REF = RENT.split(',')[5];
 const doc = (name: string, text: string): DocumentInput => ({ name, bytes: new TextEncoder().encode(text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+/** The rent under another reference and another name: with the same name the rules link it by themselves (tests/reconciliation/other-reference.test.ts). */
+const elsewhere = (line: string) => line.replace(REF, 'ZZ9988776655').replace(/JALAN DEMO PROPERTIES/gi, 'JD Lettings');
 /** The March rent, MYR 4,200.00 on 14 March, gone wrong in five ways, and how FinGence must end each of its open items. */
 const PLANTED: Record<string, { books: string; ends: RegExp[] }> = {
     'missing from the books': { books: BOOKS.split('\n').filter(l => l !== RENT).join('\n'), ends: [/^The invoice or receipt for MYR 4,200\.00, paid to Jalan Demo Properties on 14 March 2026\.$/] },
     'typed with two digits swapped': { books: BOOKS.replace(RENT, RENT.replaceAll('4200.00', '4020.00')), ends: [/^Your books show MYR 4,020\.00 under the same reference, on 14 March 2026\. Check which is right/] },
     'booked twice': { books: BOOKS.replace(RENT, `${RENT}\n${RENT.replace(/^[^,]+/, 'GL-TWICE-1')}`), ends: [/^Your books show it 2 times under the same reference, on 14 March 2026\. Keep one/] },
     'booked as money in': { books: BOOKS.replace(RENT, RENT.replace('0.00,4200.00,-4200.00', '4200.00,0.00,4200.00')), ends: [/^Your books show MYR 4,200\.00 as money in under the same reference/] },
-    'booked five days late under another reference': { books: BOOKS.replace(RENT, RENT.replace('2026-03-14', '2026-03-19').replace(REF, 'ZZ9988776655')), ends: [/^Your books show the same amount on 19 March 2026, under another reference/, /^The bank shows the same amount on 14 March 2026, under another reference/] },
+    'booked five days late under another reference': { books: BOOKS.replace(RENT, elsewhere(RENT.replace('2026-03-14', '2026-03-19'))), ends: [/^Your books show the same amount on 19 March 2026, under another reference/, /^The bank shows the same amount on 14 March 2026, under another reference/] },
 };
 type Saved = { run: string; processingId: string; c: ProcessingContext };
 let db: PGlite, transport: typeof fetch, finance: string, teammate: string, clean: Saved, planted: Record<string, Saved>, log: AiCall[] = [];
@@ -152,7 +154,10 @@ describe('it never says more than the records do', () => {
         const two = (a: string, b: string) => BOOKS.replace(RENT, [a, b].map((v, i) => RENT.replace(/^[^,]+/, `GL-PART-${i}`).replaceAll('4200.00', v)).join('\n'));
         const ends = async (a: string, b: string) => { const c = await processDocuments([doc('bank.csv', BANK), doc('books.csv', two(a, b)), doc('history.csv', HISTORY)]), index = groundingIndex(c)!; return needsYou(c).map(r => endOf(index, r, []).text); };
         expect((await ends('4200.00', '4200.00')).join()).toMatch(/it 2 times/);
-        const split = await ends('4000.00', '200.00'), wrong = await ends('4000.00', '150.00');
+        // Entries that add up to the bank's amount exactly are settled by the rules; asked about anyway, the words still fit.
+        const exact = await processDocuments([doc('bank.csv', BANK), doc('books.csv', two('4000.00', '200.00')), doc('history.csv', HISTORY)]), rent = exact.outputs.resolution!.periods[0].items.find(i => i.category === 'ENTRIES_ADD_UP')!;
+        expect(needsYou(exact)).toEqual([]);
+        const split = [endOf(groundingIndex(exact)!, { reason: 'UNEXPLAINED', bankRecordId: rent.bankRecordId, ledgerRecordIds: [], cents: 420000n, reconciliation: 'UNEXPLAINED' }, []).text], wrong = await ends('4000.00', '150.00');
         expect(split.join()).not.toMatch(/2 times|Keep one/); expect(wrong.join()).not.toMatch(/2 times|Keep one/);
         expect(split.join()).toMatch(/2 entries under the same reference that add up to the same amount/); expect(wrong.join()).toMatch(/2 entries under the same reference that add up to MYR 4,150\.00/);
     });
@@ -207,7 +212,7 @@ describe('what the live runs of 20 December 2026 taught', () => {
         // A regular supplier: the rules know its account, so the bank payment needs nobody and only the entry in the books is open.
         const cells = BOOKS.split('\n').map(l => l.split(',')), ends: string[] = [];
         for (const c of cells.filter(x => /Selangor Hardware|Kuching Packaging/i.test(x[7] ?? '') && x[2] > '2026-03-05' && x[2] < '2026-03-20')) {
-            const moved = [...c]; moved[5] = 'ZZ1234509876'; moved[2] = `2026-03-${Number(c[2].slice(8)) + 6}`;
+            const moved = [...c]; moved[5] = 'ZZ1234509876'; moved[7] = `${c[7]} (branch)`; moved[2] = `2026-03-${Number(c[2].slice(8)) + 6}`;
             const run = await processDocuments([doc('bank.csv', BANK), doc('books.csv', BOOKS.replace(c.join(','), moved.join(','))), doc('history.csv', HISTORY)]), open = needsYou(run), r = open.find(x => x.ledgerRecordIds.includes(c[0]) && !x.bankRecordId);
             // Only where the bank holds exactly this amount: one of the sample's payments differs by a few cents, and that is another story.
             if (r && open.length === 1 && run.outputs.reconciliation!.rows.bank.some(x => x.signedCents === String(Math.round(Number(c[10]) * 100)))) ends.push(endOf(groundingIndex(run)!, r, []).text);

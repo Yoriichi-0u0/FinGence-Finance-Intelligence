@@ -371,7 +371,9 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     // A reference the two OCR passes read differently takes the other reading only when the other document carries
     // exactly that reference and the matcher pairs neither record as read (lib/reconciliation/ocr-references.ts).
     // References only, never amounts or dates; disclosed below.
-    const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE, heldBack: heldLines };
+    // Who each record names, for payments that carry another reference at the bank than in the books.
+    const payees = { bank: new Map(bankRows.map(r => [r.rowId, r.counterparty])), ledger: new Map(ledgerRaw.map(r => [r.LedgerEntryID, r.Counterparty ?? ''])) };
+    const reconciliation = { organizationId: DEMO_ORGANIZATION, scope: RECONCILIATION_SCOPE, heldBack: heldLines, payees };
     const asRead = reconcile(bank, ledger, reconciliation);
     const pairs = asRead.periods.flatMap(p => p.snapshot.results).filter(r => r.bankRecordId && r.ledgerRecordIds.length);
     /** The other readings of one side: every file's, each record under the name of the file it is in. */
