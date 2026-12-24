@@ -3,8 +3,9 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
-import { isRevenue, type CashForecastPlan } from '../../lib/cash-forecast/plan';
-import { toCents } from '../../lib/poc-anomalies/source';
+import { addMonths, isRevenue, planCash, type CashForecastPlan } from '../../lib/cash-forecast/plan';
+import type { CashClassification } from '../../lib/cash-classification/classify';
+import { toCents, type SourceRow } from '../../lib/poc-anomalies/source';
 
 const doc = (name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(join('public/demo/full-year', name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 describe('revenue in the cash plan', () => {
@@ -20,6 +21,13 @@ describe('revenue in the cash plan', () => {
         expect(r.history.slice(-12).reduce((t, m) => t + toCents(m.amount), 0n)).toBe(year);
         expect(r.accuracy!.tests).toBe(12);
         expect(Number(r.accuracy!.wape)).toBeLessThan(Number(r.accuracy!.baseline));
+    });
+    it('says when a few receipts carry the year, because one that comes late then moves the forecast', () => {
+        expect(plan.fewReceipts).toBeNull();
+        const months = Array.from({ length: 12 }, (_, i) => addMonths('2025-01', i)), make = (big: number) => months.flatMap((period, m) => [...(m < 10 ? [[`big-${m}`, big]] : []), ...Array.from({ length: 5 }, (_, i) => [`small-${m}-${i}`, 1000])].map(([rowId, amount]) => ({ rowId, period, date: `${period}-10`, counterparty: 'Customer', description: 'x', signedAmount: (amount as number).toFixed(2) })));
+        const look = (big: number) => { const rows = make(big), k = { booksHaveCategories: true, current: { months: months.slice(-1) }, payees: { 'Customer · in': 'Sales' }, rows: rows.filter(r => r.period === months[11]).map(r => ({ ...r, signedCents: r.signedAmount.replace('.', ''), category: 'Sales', activity: 'OPERATING', basis: 'BOOKS', ledgerRecordId: 'L' })) }; const p = planCash({ classification: k as unknown as CashClassification, historyRows: rows as unknown as SourceRow[], months, currency: 'MYR' }); return p.status === 'AVAILABLE' ? p.fewReceipts : undefined; };
+        // Ten of 6,000.00 beside sixty of 1,000.00: half of the year. Ten of 2,000.00 are a quarter.
+        expect(look(6000)).toEqual({ receipts: 10, share: 50 }); expect(look(2000)).toBeNull();
     });
     it('never holds more than the receipts, and leaves out what is not from customers', () => {
         plan.projection.forEach((p, i) => expect(toCents(plan.revenue!.months[i].amount)).toBeLessThanOrEqual(toCents(p.receipts)));

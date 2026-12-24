@@ -19,6 +19,7 @@ the new version and its date.
 
 - **Compare a budget or a management report with what really happened:** add a small table of month, category and amount to your documents. Analytics, the PDF report and Fin then show what was more or less than planned, and which reported figures do not match your bank and books. (#243)
 - **Revenue has its own forecast:** Forecasting and the PDF report now show how much of the planned money comes from customers, month by month, beside the same month a year earlier, and how close earlier plans came. Fin knows it too. (#243)
+- **FinGence says when a forecast hangs on a few large receipts:** if ten receipts make up 40% of a year's income or more, Forecasting and the PDF report warn that one coming late would change the picture. (#243)
 - **FinGence points out spending that runs high:** when a kind of spending, such as electricity, has cost clearly more for three months in a row, Anomalies and the PDF report say so. It is kept apart from payments to check, and takes last year's season into account. (#243)
 
 ### Changed

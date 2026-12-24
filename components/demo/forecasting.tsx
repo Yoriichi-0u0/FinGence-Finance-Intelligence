@@ -35,6 +35,8 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
             <Stat label="Tested accuracy" value={a?.receiptsWape ? `±${Number(a.receiptsWape).toFixed(1)}%` : 'Not yet tested'} detail={a ? `Receipts, over ${a.tests} months already known; a plain average missed by ${a.baseline.receiptsWape ? Number(a.baseline.receiptsWape).toFixed(1) : '—'}%` : 'Needs more months of history'} />
         </div>
 
+        {plan.fewReceipts ? <p role="note" className="mt-4 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed"><strong>A few receipts carry your year.</strong> The {plan.fewReceipts.receipts} largest were {plan.fewReceipts.share}% of all money received in the last twelve months. If one of that size comes a month early or late, the real figures will be far from this plan.</p> : null}
+
         <div className="mt-5"><Panel title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`Last 12 months observed · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
                 { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },

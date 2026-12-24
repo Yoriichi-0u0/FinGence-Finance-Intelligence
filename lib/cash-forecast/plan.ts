@@ -59,6 +59,8 @@ export type CashForecastPlan =
         commitments: { months: string[]; items: { category: string; amount: string; pattern: Pattern; everyMonths: number | null; months: string[] }[]; total: string };
         accuracy: { tests: number; receiptsWape: string | null; paymentsWape: string | null; netMiss: string; baseline: { receiptsWape: string | null; paymentsWape: string | null; netMiss: string } } | null;
         balanceSource: string | null;
+        /** Set when the ten largest receipts of the last twelve months are 40% of them or more: one that comes early or late then moves the plan a lot. */
+        fewReceipts: { receipts: number; share: number } | null;
         /** Revenue on its own, planned and tested as the rest is; null when the books name no category that counts. */
         revenue: { categories: string[]; /** Whether earlier receipts without a category are counted in. */ unnamed: boolean; months: { period: string; amount: string }[]; history: { period: string; amount: string }[]; accuracy: { tests: number; wape: string | null; baseline: string | null } | null } | null;
     }
@@ -229,6 +231,10 @@ function planAll(series: Series[], o: number, h: number, months: string[]): Cate
         return { ...own, pattern: own.pattern === 'REGULAR' ? 'REGULAR' : 'IRREGULAR', method: 'REST_OF_ALL', everyMonths: null, forecasts: forecasts.map(fromCents), committed: false };
     });
 }
+function fewReceipts(rows: SourceRow[], year: string[]) {
+    const inside = new Set(year), v = rows.filter(r => inside.has(r.period)).map(r => toCents(r.signedAmount)).filter(x => x > 0n).sort((a, b) => a > b ? -1 : a < b ? 1 : 0), all = sum(v), top = sum(v.slice(0, 10));
+    return v.length >= 20 && top * 100n >= all * 40n ? { receipts: 10, share: Number((top * 200n + all) / (2n * all)) } : null;
+}
 function totals(plans: CategoryPlan[], h: number) {
     return Array.from({ length: h }, (_, i) => {
         let inn = 0n, out = 0n;
@@ -287,6 +293,7 @@ export function planCash(input: { classification: CashClassification; historyRow
         commitments: { months: window, items: committed, total: fromCents(sum(committed.map(c => toCents(c.amount)))) },
         accuracy: tests ? { tests, receiptsWape: wape(eIn, aIn), paymentsWape: wape(eOut, aOut), netMiss: fromCents(eNet / BigInt(tests)), baseline: { receiptsWape: wape(bIn, aIn), paymentsWape: wape(bOut, aOut), netMiss: fromCents(bNet / BigInt(tests)) } } : null,
         balanceSource: opening === null ? null : input.balanceSource ?? null,
+        fewReceipts: fewReceipts(input.historyRows, months.slice(-12)),
         revenue: customers.some(s => s.category !== NOT_CLASSIFIED) ? {
             categories: customers.map(s => s.category).filter(c => c !== NOT_CLASSIFIED), unnamed: customers.some(s => s.category === NOT_CLASSIFIED), months: projection.map((p, i) => ({ period: p.period, amount: fromCents(fromCustomers(plans, i)) })), history: months.map((period, i) => ({ period, amount: fromCents(earned[i]) })),
             accuracy: tests ? { tests, wape: wape(eRev, aRev), baseline: wape(bRev, aRev) } : null,
