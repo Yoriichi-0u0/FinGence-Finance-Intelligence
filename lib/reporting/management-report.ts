@@ -1,3 +1,4 @@
+import { spendingOf } from '../anomalies/spending';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
@@ -254,7 +255,7 @@ function reconciliationStatements(context: ReadyReportContext): ReportSection[] 
 }
 
 function anomalySection(context: ReadyReportContext): ReportSection {
-    const outcome = context.outputs.anomalyResolution;
+    const outcome = context.outputs.anomalyResolution, rising = spendingOf(context.outputs), cur = context.scope.currency;
     const items = outcome?.items ?? [];
     return {
         title: `Schedule of All Screened Unusual Bank Records (${items.length})`,
@@ -263,7 +264,10 @@ function anomalySection(context: ReadyReportContext): ReportSection {
             title: 'Every unusual record and its disposition',
             columns: ['Date', 'Record ID', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition', 'Evidence'],
             rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${ANOMALY_RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), dispositionOf(item), item.rule]),
-        }],
+        }, ...(rising.length ? [{
+            title: `Spending that runs high (${rising.length})`, columns: ['Category', 'A month now', 'A usual month', 'More than usual', 'What to check'],
+            rows: rising.map(x => [x.category, money(cur, fromCents(BigInt(x.monthlyCents))), money(cur, fromCents(BigInt(x.usualCents))), `${x.percent.toFixed(0)}%`, 'Whether a price or the volume went up, or entries went to the wrong account.']),
+        }] : [])],
     };
 }
 
@@ -296,8 +300,9 @@ function forecastSection(context: ReadyReportContext): ReportSection {
             paragraphs: [`The cash plan for ${monthLabel(next.period)} is cash in ${money(cur, next.receipts)}, cash out ${outflowMoney(cur, next.payments)}, and net movement ${money(cur, next.net)}${next.range ? `. On months already known, its net was typically off by ${money(cur, next.range)}` : ''}. It is built category by category from the verified bank history. It is not a promise or an AI prediction.`],
             tables: [
                 { title: `Planned cash, ${plan.projection.length} months`, columns: ['Month', 'Cash in', 'Cash out', 'Net movement', 'Typically off by', 'Planned balance'], rows: plan.projection.map(p => [monthLabel(p.period), money(cur, p.receipts), outflowMoney(cur, p.payments), money(cur, p.net), p.range ? money(cur, p.range) : 'Not tested', p.balance ? money(cur, p.balance) : 'n/a']) },
+                ...(plan.revenue ? [{ title: 'Revenue received: money from customers', columns: ['Month', 'Planned revenue', 'A year earlier'], rows: plan.revenue.months.map(m => { const was = plan.revenue!.history.find(h => h.period === `${Number(m.period.slice(0, 4)) - 1}${m.period.slice(4)}`); return [monthLabel(m.period), money(cur, m.amount), was ? money(cur, was.amount) : 'Not known']; }) }] : []),
                 ...(tested ? [{ title: `How the plan did on ${tested.tests} months already known`, columns: ['Measure', 'This plan', 'Plain six-month average'], rows: [
-                    ['Cash in, average error', percent(tested.receiptsWape), percent(tested.baseline.receiptsWape)], ['Cash out, average error', percent(tested.paymentsWape), percent(tested.baseline.paymentsWape)],
+                    ['Cash in, average error', percent(tested.receiptsWape), percent(tested.baseline.receiptsWape)], ['Cash out, average error', percent(tested.paymentsWape), percent(tested.baseline.paymentsWape)], ...(plan.revenue?.accuracy ? [['Revenue received, average error', percent(plan.revenue.accuracy.wape), percent(plan.revenue.accuracy.baseline)]] : []),
                     ['Net movement, average miss', money(cur, tested.netMiss), money(cur, tested.baseline.netMiss)]] }] : []),
             ],
         };

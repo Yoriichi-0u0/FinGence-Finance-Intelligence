@@ -59,9 +59,15 @@ export type CashForecastPlan =
         commitments: { months: string[]; items: { category: string; amount: string; pattern: Pattern; everyMonths: number | null; months: string[] }[]; total: string };
         accuracy: { tests: number; receiptsWape: string | null; paymentsWape: string | null; netMiss: string; baseline: { receiptsWape: string | null; paymentsWape: string | null; netMiss: string } } | null;
         balanceSource: string | null;
+        /** Revenue on its own, planned and tested as the rest is; null when the books name no category that counts. */
+        revenue: { categories: string[]; months: { period: string; amount: string }[]; history: { period: string; amount: string }[]; accuracy: { tests: number; wape: string | null; baseline: string | null } | null } | null;
     }
     | { version: typeof CASH_FORECAST_VERSION; status: 'UNAVAILABLE'; reason: string };
 
+const NO_REVENUE = /\b(interest|refunds?|rebates?|deposits?|grants?|tax(?:es)?|insurance|claims?|transfers?|other income)\b/i;
+/** Money received that counts as revenue: operating money in, less what is not from customers. Earlier receipts without a category count too. */
+export const isRevenue = (s: { category: string; activity: Activity; direction: 'IN' | 'OUT' }) => s.direction === 'IN' && s.activity === 'OPERATING' && !UNEXPLAINED.has(s.category) && !NO_REVENUE.test(s.category);
+export const REVENUE_RULE = 'Revenue here is money received from customers, on the day the bank had it: operating receipts without interest, refunds, deposits, grants, tax, insurance, transfers and other income. Sales that are not paid yet are not in it.';
 const abs = (v: bigint) => v < 0n ? -v : v;
 const sum = (v: bigint[]) => v.reduce((t, x) => t + x, 0n);
 /** Integer mean rounded half away from zero. */
@@ -247,14 +253,16 @@ export function planCash(input: { classification: CashClassification; historyRow
 
     // Test the whole plan on months already known: each origin plans only from the months before it.
     const firstOrigin = Math.max(7, n - 12), missByH = Array.from({ length: HORIZON }, () => [] as bigint[]);
-    let eIn = 0n, eOut = 0n, aIn = 0n, aOut = 0n, eNet = 0n, bIn = 0n, bOut = 0n, bNet = 0n, tests = 0;
+    let eIn = 0n, eOut = 0n, aIn = 0n, aOut = 0n, eNet = 0n, bIn = 0n, bOut = 0n, bNet = 0n, tests = 0, eRev = 0n, aRev = 0n, bRev = 0n;
+    const customers = series.filter(isRevenue), earned = months.map((_, i) => sum(customers.map(s => s.values[i]))), fromCustomers = (plans: CategoryPlan[], i: number) => sum(plans.filter(isRevenue).map(p => toCents(p.forecasts[i])));
     for (let o = firstOrigin; o < n; o++) {
-        const h = Math.min(HORIZON, n - o), t = totals(planAll(series, o, h, months), h);
+        const h = Math.min(HORIZON, n - o), tried = planAll(series, o, h, months), t = totals(tried, h);
         let cumulative = 0n;
         for (let j = 0; j < h; j++) { cumulative += actual[o + j].net - t[j].net; missByH[j].push(abs(cumulative)); }
         const a = actual[o], f = t[0], bi = mean(actual.slice(o - 6, o).map(x => x.receipts)), bo = mean(actual.slice(o - 6, o).map(x => x.payments));
         eIn += abs(a.receipts - f.receipts); eOut += abs(a.payments - f.payments); eNet += abs(a.net - f.net); aIn += a.receipts; aOut += abs(a.payments);
         bIn += abs(a.receipts - bi); bOut += abs(a.payments - bo); bNet += abs(a.net - (bi + bo)); tests++;
+        eRev += abs(earned[o] - fromCustomers(tried, 0)); aRev += earned[o]; bRev += abs(earned[o] - mean(earned.slice(o - 6, o)));
     }
     const range = missByH.map(list => list.length >= 3 ? mean(list) : null);
 
@@ -279,6 +287,10 @@ export function planCash(input: { classification: CashClassification; historyRow
         commitments: { months: window, items: committed, total: fromCents(sum(committed.map(c => toCents(c.amount)))) },
         accuracy: tests ? { tests, receiptsWape: wape(eIn, aIn), paymentsWape: wape(eOut, aOut), netMiss: fromCents(eNet / BigInt(tests)), baseline: { receiptsWape: wape(bIn, aIn), paymentsWape: wape(bOut, aOut), netMiss: fromCents(bNet / BigInt(tests)) } } : null,
         balanceSource: opening === null ? null : input.balanceSource ?? null,
+        revenue: customers.some(s => s.category !== NOT_CLASSIFIED) ? {
+            categories: customers.map(s => s.category), months: projection.map((p, i) => ({ period: p.period, amount: fromCents(fromCustomers(plans, i)) })), history: months.map((period, i) => ({ period, amount: fromCents(earned[i]) })),
+            accuracy: tests ? { tests, wape: wape(eRev, aRev), baseline: wape(bRev, aRev) } : null,
+        } : null,
     };
 }
 

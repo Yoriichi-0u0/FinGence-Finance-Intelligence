@@ -3,7 +3,7 @@ import { Fold } from '@/components/fold';
 import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { toCents } from '@/lib/poc-anomalies/source';
-import { HORIZON, METHOD_LABEL, PATTERN_LABEL, type CashForecastPlan } from '@/lib/cash-forecast/plan';
+import { HORIZON, METHOD_LABEL, PATTERN_LABEL, REVENUE_RULE, type CashForecastPlan } from '@/lib/cash-forecast/plan';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { SourceStrip, Stat, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
 
@@ -44,13 +44,17 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
         </Panel></div>
 
         <div className="mt-5"><Panel title="Month by month" eyebrow="Planned receipts, payments and cash">
-            <Table caption="Planned months" phone={{ title: 0, value: 4 }} numeric={[1, 2, 3, 4]} columns={['Month', 'Receipts', 'Payments', 'Net', hasBalance ? 'Cash at month end' : 'Change since today']} rows={p.map(x => [
-                short(x.period), money(currency, x.receipts), outflow(currency, x.payments), <span key="n" className="font-semibold">{signed(currency, x.net)}</span>,
+            <Table caption="Planned months" phone={{ title: 0, value: 4 }} numeric={[1, 2, 3, 4]} columns={['Month', 'Receipts', 'Payments', 'Net', hasBalance ? 'Cash at month end' : 'Change since today']} rows={p.map((x, i) => [
+                short(x.period), plan.revenue ? <span key="r" className="grid justify-items-end"><span>{money(currency, x.receipts)}</span><span className="text-xs text-[var(--muted)]">{money(currency, plan.revenue.months[i].amount)} from customers</span></span> : money(currency, x.receipts), outflow(currency, x.payments), <span key="n" className="font-semibold">{signed(currency, x.net)}</span>,
                 <span key="b" className="grid justify-items-end"><span className="font-semibold">{hasBalance ? money(currency, x.balance!) : signed(currency, x.cumulativeNet)}</span>{x.range ? <span className="text-xs text-[var(--muted)]">± {money(currency, x.range)}</span> : <span className="text-xs text-[var(--muted)]">range not yet tested</span>}</span>,
             ])} />
         </Panel></div>
 
         <div className="mt-5 space-y-3">
+            {plan.revenue ? <Fold title="Revenue received" about="Money from customers, on the day the bank had it" say={`${money(currency, cents(total(plan.revenue.months.map(m => m.amount))))} in the next ${HORIZON} months`}>
+                <Table caption="Revenue received, planned against the same month a year earlier" phone={{ title: 0, value: 1 }} numeric={[1, 2]} columns={['Month', 'Planned revenue', 'A year earlier']} rows={plan.revenue.months.map(m => { const was = plan.revenue!.history.find(h => h.period === `${Number(m.period.slice(0, 4)) - 1}${m.period.slice(4)}`); return [short(m.period), money(currency, m.amount), was ? money(currency, was.amount) : 'Not known']; })} />
+                <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">{plan.revenue.accuracy?.wape ? `On ${plan.revenue.accuracy.tests} months already known, planned revenue missed by ${plan.revenue.accuracy.wape}% on average${plan.revenue.accuracy.baseline ? `; a plain six-month average missed by ${plan.revenue.accuracy.baseline}%` : ''}. ` : ''}From {plan.revenue.categories.join(', ')}. {REVENUE_RULE}</p>
+            </Fold> : null}
             <Fold title="What the plan assumes" say={`${regular.length} ${regular.length === 1 ? 'category' : 'categories'}, each read from your history`}>
                 <Table caption="Category assumptions" phone={{ title: 0, sub: 1, value: 3 }} numeric={[2, 3]} columns={['Category', 'How it behaves', `${short(next.period)}`, `Next ${HORIZON} months`]} rows={regular.map(x => [
                     <span key="c" className="grid"><span className="font-medium">{x.category}</span><span className="text-xs text-[var(--muted)]">{METHOD_LABEL[x.method]}</span></span>,

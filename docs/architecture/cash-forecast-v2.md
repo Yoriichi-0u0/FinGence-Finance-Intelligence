@@ -71,6 +71,13 @@ is clever. The line also holds what the categories' own plans leave short of the
 total, so it can be larger than such money usually is in a month. The cap was chosen on these sets, among four. A one-off that the bank words like any sale, and that is within the
 swing of the other months, is planned as if it came again.
 
+## Revenue received
+
+`plan.revenue` is the part of the plan that comes from customers: operating receipts whose category is not interest, a
+refund, deposit, grant, tax, insurance, transfer or other income (`isRevenue`), with earlier receipts that have no category
+yet. It is planned with the categories, never on its own, so it cannot exceed the planned receipts, and it is tested on the
+same months. It is money on the day the bank had it: a sale that is not paid yet is not in it.
+
 ## Balance, range and accuracy
 
 - **Opening balance:** the history's month-end running balance. It is used only when every running balance in the
