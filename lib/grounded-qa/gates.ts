@@ -241,7 +241,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         String.raw`\b(?:books|ledger)\s+(?:do|does|did)\s*${DENY}\s+(?:yet\s+)?(?:show|record|hold|have|contain|list|explain|include)\b`, String.raw`\b(?:books|ledger)\s+(?:never\s+\w+|(?:hold|have|show|contain)s?\s+(?:no|nothing)\b)`,
     ].join('|'), 'i');
     // A payment that only Finance is to check is not with the technical team.
-    const TECHNICAL = /\btechnical\s+(?:team|review)\b/i, financeOnly = (id: string) => { const v = byId.get(id)?.fields.outcome; return inTheBooks(id) && v?.kind === 'TEXT' && !/technical/.test(v.text); };
+    const TECHNICAL = /\btechnical\s+(?:team|review)\b/i, financeOnly = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && /^Flagged(?:: the books hold it| for Finance)/.test(v.text) && !/technical/.test(v.text); };
     const inTheBooks = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && v.text.startsWith('Flagged: the books hold it'); };
     const outcomes = answer.sentences.flatMap((s, i) => {
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);

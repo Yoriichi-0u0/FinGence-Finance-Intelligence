@@ -6,8 +6,8 @@ import { NOTHING_OPEN, outcomeOf, reconcile, RECONCILIATION_SCOPE, type Reconcil
 import { identifyEntries } from '../reconciliation/identify';
 import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
 import { paymentPatterns } from '../anomalies/patterns';
-import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
-import { joinCandidates, type AnomalyCandidate } from '../anomalies/rules';
+import { dispositionOf, resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
+import { joinCandidates, patternsOf, type AnomalyCandidate } from '../anomalies/rules';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { readLedgerIndependently } from '../held-back/ledger';
 import { accountedByHeldRows, fileLines, heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
@@ -424,7 +424,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
     // Money the books do not show is named where the books or the bank's own wording prove what it was for.
     outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
-    for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
+    for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${patternsOf(a).length ? `${dispositionOf(a)}. ` : ''}${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
     const ar = outputs.anomalyResolution;
     // The books agree, and a payment is still to be checked: then "nothing needs your attention" is not the last word.
     if (ar.flagged && outputs.resolution.summary.endsWith(NOTHING_OPEN)) outputs.resolution = { ...outputs.resolution, summary: outputs.resolution.summary.slice(0, -NOTHING_OPEN.length).trimEnd() };

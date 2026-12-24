@@ -53,7 +53,7 @@ export function ManagementConsole() {
 
     return <>
         <PageHeader eyebrow="Technical team · Management" title="Management" description="For your technical team: every server processing job, the items FinGence could not resolve or wants a person to check, and the switch that pauses processing." actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
-        <p role="note" className="mb-6 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed">FinGence processes every document on its own; nothing here waits for approval. Flagged items are what its rules could not settle, for you to investigate. This console has no sign-in yet and is only switched on locally (or where the owner opened it) until the workspace roles are turned on.</p>
+        <p role="note" className="mb-6 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed">FinGence processes every document on its own; nothing here waits for approval. Flagged items are what its rules could not settle, for you to investigate. Those that begin with “For Finance to check” are payments that Finance looks into. This console has no sign-in yet and is only switched on locally (or where the owner opened it) until the workspace roles are turned on.</p>
         {error ? <p role="alert" className="mb-5 rounded-2xl border border-[var(--bad-line)] bg-[var(--bad-soft)] px-4 py-3 text-sm text-[var(--bad-ink)]">{error}</p> : null}
         {data && p ? <div className="space-y-5">
             <Panel title="Processing" eyebrow={p.paused ? 'Paused' : 'Running'}>
@@ -77,7 +77,7 @@ export function ManagementConsole() {
                 <Stat tone={data.counts.failed ? 'bad' : undefined} label="Failed" value={String(data.counts.failed)} detail="Stopped before storing a result" />
                 <Stat tone={data.flagged.length ? 'warn' : undefined} label="Flagged items" value={String(data.flagged.length)} detail="Latest run of each processing" />
             </div>
-            <Panel title="Flagged items" eyebrow="Needs investigation">
+            <Panel title="Flagged items" eyebrow="For a person">
                 {data.flagged.length ? <Table caption="Flagged items" columns={['What', 'Kind', 'Amount', 'Business and period', 'Why', 'Job']} rows={data.flagged.map(f => [
                     <span key="t" className="grid gap-0.5"><span>{f.title}</span><code className="text-xs text-[var(--muted)]">{f.reference}</code></span>,
                     KIND[f.kind] ?? f.kind,

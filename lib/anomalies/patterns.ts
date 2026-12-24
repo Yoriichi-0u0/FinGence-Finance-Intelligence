@@ -122,8 +122,10 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
         if (cents < 0n) { events.push({ back: true, payee, cents: -cents, day, note: CREDIT_NOTE.test(row.description) }); continue; }
-        const said = `${row.description} ; ${books.get(row.rowId) ?? ''}`, about = row.description;
-        const paid: Paid = { row, cents, day, payee, text: plainText(row.description), months: monthsIn(row.description), ...numbersIn(said, row.reference), routine: STAFF.test(about) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null };
+        // Without the payee's own name, which may hold a month ("Mac Hardware") and says nothing about what was paid for.
+        const name = row.counterparty.trim().toLowerCase(), at = name ? row.description.toLowerCase().indexOf(name) : -1, what = at < 0 ? row.description : `${row.description.slice(0, at)} ${row.description.slice(at + name.length)}`;
+        const said = `${what} ; ${books.get(row.rowId) ?? ''}`, about = row.description;
+        const paid: Paid = { row, cents, day, payee, text: plainText(what), months: monthsIn(what), ...numbersIn(said, row.reference), routine: STAFF.test(about) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null };
         const last = latest.get(payee); if (last) last.next = paid;
         latest.set(payee, paid); events.push(paid);
     }
@@ -136,7 +138,14 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     // returns come first, so that a payment sent again that day is not a second one; what finds nothing waits for that day's payments.
     type Return = Exclude<(typeof events)[number], Paid>;
     let waiting: Return[] = [];
-    const cancel = (r: Return) => { const paid = payees.get(r.payee)?.byCents.get(r.cents)?.findLast(p => !p.back && r.day - p.day <= L.returnDays); if (paid) paid.back = true; return !!paid; };
+    const cancel = (r: Return) => {
+        const x = payees.get(r.payee), paid = x?.byCents.get(r.cents)?.findLast(p => !p.back && r.day - p.day <= L.returnDays);
+        if (!x || !paid) return false;
+        paid.back = true;
+        // What came back is no measure of what this payee is usually paid.
+        if (x.most === paid) x.most = x.paid.reduce<Paid | null>((m, p) => (!p.back && (!m || p.cents > m.cents) ? p : m), null);
+        return true;
+    };
     for (const e of events) {
         if (waiting.length && e.day > waiting[0].day) { waiting.forEach(cancel); waiting = []; }
         if (!('row' in e)) { knownIn.add(e.payee); if (!e.note && !cancel(e)) waiting.push(e); continue; }

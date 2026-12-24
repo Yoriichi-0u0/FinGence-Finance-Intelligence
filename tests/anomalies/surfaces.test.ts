@@ -13,6 +13,7 @@ import { verifyAnswer } from '../../lib/grounded-qa/gates';
 import { catalogue, groundingIndex, runQueries, type GroundingIndex } from '../../lib/grounded-qa/tools';
 import { endOf } from '../../lib/server/agent/month-end';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
+import { flaggedItems } from '../../lib/processing/job-result';
 import { readToday } from '../../lib/today/index';
 import { quiet } from '../fixtures/quiet';
 
@@ -54,6 +55,9 @@ describe('a payment the books hold that still needs a look', () => {
     });
     it('ends the month-end check with what to compare', () => {
         expect(endOf(index, needsYou(c)[0], [])).toEqual({ kind: 'COMPARE', text: CHECK });
+    });
+    it('is labeled for Finance in the list the technical team reads', () => {
+        expect(flaggedItems(c).map(f => [f.reference, f.reason.split('. ')[0]])).toEqual([['BANK-DEMO-0035', 'For Finance to check, in the books as well']]);
     });
     it('stands in the reports as something for Finance to check, not for a technical team', () => {
         const report = JSON.stringify(createManagementReport(c as ReadyReportContext));
@@ -110,6 +114,9 @@ describe('an invoice paid twice', () => {
     it('and booked once is never answered with "record it"', async () => {
         const c = await paidAgain(false), r = needsYou(c).find(x => x.bankRecordId === 'BANK-AGAIN')!, open = readToday(c)!.open.find(o => o.payee === 'Kuching Packaging Supply')!;
         expect(r).toMatchObject({ reason: 'FLAGGED', reconciliation: 'UNIDENTIFIED' });
+        const index = groundingIndex(c)!, facts = runQueries(index, [{ tool: 'anomalies', severity: 'ANY' }]), fact = facts.find(f => (f.fields.id as { text?: string } | undefined)?.text === 'BANK-AGAIN')!, check = (text: string) => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text, cites: [fact.id] }], derived: [] } }, facts, { question: 'Which payment was flagged?', catalogue: catalogue(index) }).checks.filter(k => !k.passed).map(k => k.id);
+        expect(check(`The payment of {${fact.id}.amount} was flagged for your technical team.`)).toEqual(['outcomes']);
+        expect(check(`The payment of {${fact.id}.amount} was flagged, and the books do not confirm it.`)).toEqual([]);
         expect(open.needs).toMatch(/^The same invoice and amount were already paid on 12 March 2026\. Compare it with the payment of 12 March 2026\. .* It is not in your books either: do not record it before you know\.$/);
         expect(endOf(groundingIndex(c)!, r, []).text).toMatch(/^Compare it with the payment of 12 March 2026\./);
     });

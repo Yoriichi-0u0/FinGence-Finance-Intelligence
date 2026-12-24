@@ -73,6 +73,9 @@ describe('payments the books cannot settle', () => {
         // February's rent paid late and March's on time are two months, whether the text says so or a month is missing before them.
         expect(flags(twice('SEWA FEB 2026', 'SEWA MAC 2026'), rent(i => `SEWA ${M[i]} 2025`))).toEqual([]);
         expect(flags(twice('OFFICE RENTAL', 'OFFICE RENTAL'), YEAR.filter(r => !(r[2] === 'Landlord' && r[1] >= '2026-02')))).toEqual([]);
+        // A month's name inside the payee's own name is no month.
+        const mac = (name: string): Row[] => YEAR.filter(r => r[2] === 'Landlord').map(r => [r[0], r[1], 'Mac Hardware', r[3], name]);
+        expect(flags([['1', '2026-03-02', 'Mac Hardware', '-3000.00', 'MAC HARDWARE RENT FEB'], ['2', '2026-03-05', 'Mac Hardware', '-3000.00', 'RENT FEB']], mac('MAC HARDWARE RENT'))).toEqual([['2', 'REGULAR_PAYMENT_TWICE']]);
         // Wages every week are regular, and not once a month.
         const weekly: Row[] = Array.from({ length: 12 }, (_, i) => [`w${i}`, new Date(Date.UTC(2026, 0, 2 + i * 7)).toISOString().slice(0, 10), 'Crew', '-700.00', 'WAGES']);
         expect(flags(weekly.filter(r => r[1] >= '2026-03'), weekly.filter(r => r[1] < '2026-03'))).toEqual([]);
@@ -81,6 +84,8 @@ describe('payments the books cannot settle', () => {
     it('a payment far above anything this payee was paid before', () => {
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5600.00', 'PAYMENT FOR INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL']]);
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5599.99', 'PAYMENT FOR INV-901']], YEAR)).toEqual([]);
+        // What came back in full was never paid, and is no measure.
+        expect(flags([['1', '2026-03-02', 'Alpha Supplies Sdn Bhd', '-60000.00', 'INV-900'], ['1r', '2026-03-04', 'Alpha Supplies Sdn Bhd', '60000.00', 'RETURNED'], ['2', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-6000.00', 'INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL'], ['2', 'FAR_ABOVE_USUAL']]);
         // Five times very little is no reason to look.
         expect(flags([['1', '2026-03-10', 'Kiosk', '-60.00']], [...YEAR, ['k1', '2025-10-01', 'Kiosk', '-9.00'], ['k2', '2025-11-01', 'Kiosk', '-9.00'], ['k3', '2025-12-01', 'Kiosk', '-9.00']])).toEqual([]);
         // Three trial orders within a month say too little about what is usual, and so do bank charges about a loan from the same bank.
