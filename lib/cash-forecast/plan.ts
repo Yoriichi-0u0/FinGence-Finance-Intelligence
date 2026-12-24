@@ -8,7 +8,12 @@
  * - PERIODIC: a fixed gap of 2, 3, 4, 6 or 12 months between occurrences. It is forecast in the months it falls due, at
  *   the average of its last three amounts.
  * - IRREGULAR: present sometimes, with no fixed gap. It is forecast at its monthly average over the last twelve months.
- * - ONE_OFF: seen once or twice, or not explained by the books. It is listed and left out of the forecast.
+ * - ONE_OFF: seen once or twice, or missing from the books. It is listed and left out of the forecast.
+ *
+ * Earlier money to or from a payee that this period's books do not name has no category, yet most of it comes again: with
+ * one month of books it can be half of everything. It is planned as one line each way: all the money that goes this way,
+ * planned together, less what the categories plan. Two things in it are one-offs: a loan or shares by payee, and equipment as a whole, seen in one or two months; and a payee seen in
+ * one or two months, each time further above the largest other month that way than that one is above the smallest.
  *
  * The whole plan is then tested the same way on months already known (rolling origin), which gives its accuracy and
  * the range shown around each month: the average size of its past misses at that distance ahead.
@@ -17,19 +22,21 @@
  */
 import { DUPLICATE_BANK, NOT_CLASSIFIED, NOT_IN_BOOKS, activityOf, payeeKey, type Activity, type CashClassification } from '../cash-classification/classify';
 import type { SourceRow } from '../poc-anomalies/source';
-import { fromCents, toCents } from '../poc-anomalies/source';
+import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 
 export const CASH_FORECAST_VERSION = 'fingence-cash-forecast-v2';
 export const MIN_HISTORY = 12;
 export const HORIZON = 6;
 export type Pattern = 'REGULAR' | 'PERIODIC' | 'IRREGULAR' | 'ONE_OFF';
-export type Method = 'SIX_MONTH_AVERAGE' | 'SAME_MONTH_LAST_YEAR' | 'WHEN_DUE' | 'TWELVE_MONTH_AVERAGE' | 'LEFT_OUT';
+export type Method = 'SIX_MONTH_AVERAGE' | 'SAME_MONTH_LAST_YEAR' | 'WHEN_DUE' | 'TWELVE_MONTH_AVERAGE' | 'REST_OF_ALL' | 'LEFT_OUT';
 export const METHOD_LABEL: Record<Method, string> = {
     SIX_MONTH_AVERAGE: 'Average of the last six months', SAME_MONTH_LAST_YEAR: 'Same month last year, adjusted for the recent trend',
-    WHEN_DUE: 'Average of its last three amounts, in the months it falls due', TWELVE_MONTH_AVERAGE: 'Monthly average of the last twelve months', LEFT_OUT: 'Not expected to recur; left out',
+    WHEN_DUE: 'Average of its last three amounts, in the months it falls due', TWELVE_MONTH_AVERAGE: 'Monthly average of the last twelve months', REST_OF_ALL: 'All the money planned together, less the categories', LEFT_OUT: 'Not expected to recur; left out',
 };
 export const PATTERN_LABEL: Record<Pattern, string> = { REGULAR: 'Every month', PERIODIC: 'At fixed intervals', IRREGULAR: 'Now and then', ONE_OFF: 'One-off' };
-const UNEXPLAINED = new Set([NOT_IN_BOOKS, NOT_CLASSIFIED, DUPLICATE_BANK]);
+/** Earlier money without a category that is not expected again. */
+export const NOT_REPEATED = 'Not classified, not expected again';
+const UNEXPLAINED = new Set([NOT_IN_BOOKS, NOT_REPEATED, DUPLICATE_BANK]);
 
 export type Series = { key: string; category: string; activity: Activity; direction: 'IN' | 'OUT'; values: bigint[] };
 export type CategoryPlan = {
@@ -82,11 +89,41 @@ export function categorySeries(k: CashClassification, historyRows: SourceRow[], 
         s.values[i] += signed; map.set(key, s);
     };
     const current = new Set(k.current.months);
-    for (const r of k.rows) add(r.category, r.activity, BigInt(r.signedCents), r.period);
+    const whole = { IN: new Map<string, bigint>(), OUT: new Map<string, bigint>() }, side = (signed: bigint) => signed < 0n ? 'OUT' : 'IN';
+    // The bank's words of a statement record, found by what it is: the history may number its records in its own way.
+    const same = (r: { period: string; counterparty: string }, signed: bigint) => `${r.period} ${signed} ${r.counterparty}`, told = new Map(historyRows.filter(r => current.has(r.period)).map(r => [same(r, toCents(r.signedAmount)), r.description]));
+    const without: { counterparty: string; description: string; signed: bigint; period: string }[] = [];
+    const month = (signed: bigint, period: string) => { if (index.has(period)) whole[side(signed)].set(period, (whole[side(signed)].get(period) ?? 0n) + abs(signed)); };
+    for (const r of k.rows) {
+        const signed = BigInt(r.signedCents); month(signed, r.period);
+        if (r.category === NOT_CLASSIFIED) without.push({ counterparty: r.counterparty, description: told.get(same(r, signed)) ?? '', signed, period: r.period }); else add(r.category, r.activity, signed, r.period);
+    }
     for (const r of historyRows) {
         if (current.has(r.period)) continue;
-        const signed = toCents(r.signedAmount), category = k.payees[payeeKey(r.counterparty, signed)] ?? NOT_CLASSIFIED;
-        add(category, category === NOT_CLASSIFIED ? 'OPERATING' : activityOf(category), signed, r.period);
+        const signed = toCents(r.signedAmount), category = k.payees[payeeKey(r.counterparty, signed)]; month(signed, r.period);
+        if (category) add(category, activityOf(category), signed, r.period); else without.push({ counterparty: r.counterparty, description: r.description, signed, period: r.period });
+    }
+    // What has no category: by payee, or by the bank's words where no payee is named, each with its amount a month.
+    const seen = new Map<string, Map<string, bigint>>();
+    const items = without.filter(x => index.has(x.period)).map(x => {
+        const named = namesCounterparty(x), who = payeeKey(named ? x.counterparty : x.description.replace(/[\d\s]+/g, ' '), x.signed), said = activityOf(`${x.description} ; ${x.counterparty}`);
+        // Equipment counts all together, as a category would: one machine is a one-off, a workshop's parts suppliers are not.
+        // Money received is no equipment: a customer's name says nothing about what it paid for.
+        const kind = said === 'FINANCING' ? `loan or shares · ${who}` : said === 'INVESTING' && x.signed < 0n ? 'equipment' : null;
+        // Without a payee, the size sets an owner's transfer apart from sales that the bank words the same way.
+        const size = named ? who : `${who} · ${abs(x.signed).toString().length} digits`;
+        for (const key of new Set([kind, `size · ${size}`])) if (key) { const m = seen.get(key) ?? new Map<string, bigint>(); m.set(x.period, (m.get(x.period) ?? 0n) + abs(x.signed)); seen.set(key, m); }
+        return { ...x, kind, size: `size · ${size}`, activity: kind ? said : 'OPERATING' as Activity };
+    });
+    /** Seen in one or two months, each time further above the largest other month that way than that one is above the smallest. */
+    const outweighs = (x: typeof items[number]) => {
+        const own = seen.get(x.size)!; if (own.size > 2) return false;
+        const others = months.map(m => (whole[side(x.signed)].get(m) ?? 0n) - (own.get(m) ?? 0n)), most = others.reduce((a, b) => a > b ? a : b), least = others.reduce((a, b) => a < b ? a : b);
+        return [...own.values()].every(v => v - most > most - least);
+    };
+    for (const x of items) {
+        const once = (x.kind !== null && seen.get(x.kind)!.size <= 2) || outweighs(x);
+        add(once ? NOT_REPEATED : NOT_CLASSIFIED, once ? x.activity : 'OPERATING', x.signed, x.period);
     }
     return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
@@ -138,6 +175,23 @@ function planSeries(s: Series, o: number, h: number, months: string[]): Category
     return { ...base, pattern: 'IRREGULAR', method: 'TWELVE_MONTH_AVERAGE', everyMonths: null, forecasts: Array(h).fill(fromCents(avg12)), typical: fromCents(mean(window.filter(x => x !== 0n))), committed: false };
 }
 
+/**
+ * Plans every series. Money without a category is what is left when all the money that goes one way is planned together, by the
+ * same rules, less what the categories already plan: never below zero, and never above its own largest month of the last
+ * twelve. So nothing counts twice, whether the books cover one month or twelve.
+ */
+function planAll(series: Series[], o: number, h: number, months: string[]): CategoryPlan[] {
+    const named = series.filter(s => s.category !== NOT_CLASSIFIED).map(s => ({ s, plan: planSeries(s, o, h, months) }));
+    return series.map(s => {
+        if (s.category !== NOT_CLASSIFIED) return named.find(n => n.s === s)!.plan;
+        const own = planSeries(s, o, h, months); if (own.occurrences <= 2) return { ...own, pattern: 'ONE_OFF', method: 'LEFT_OUT', everyMonths: null, forecasts: Array(h).fill('0.00'), committed: false };
+        // What falls due at fixed intervals, and what is left out, is no part of what comes and goes.
+        const rest = named.filter(n => n.s.direction === s.direction && (n.plan.pattern === 'REGULAR' || n.plan.pattern === 'IRREGULAR')), all = planSeries({ ...s, values: s.values.map((v, i) => rest.reduce((t, n) => t + n.s.values[i], v)) }, o, h, months);
+        const most = s.values.slice(Math.max(0, o - 12), o).map(abs).reduce((a, b) => a > b ? a : b);
+        const forecasts = all.forecasts.map((f, i) => { const left = rest.reduce((t, n) => t - toCents(n.plan.forecasts[i]), toCents(f)); return (s.direction === 'IN' ? left > 0n : left < 0n) ? abs(left) > most ? (left < 0n ? -most : most) : left : 0n; });
+        return { ...own, pattern: own.pattern === 'REGULAR' ? 'REGULAR' : 'IRREGULAR', method: 'REST_OF_ALL', everyMonths: null, forecasts: forecasts.map(fromCents), committed: false };
+    });
+}
 function totals(plans: CategoryPlan[], h: number) {
     return Array.from({ length: h }, (_, i) => {
         let inn = 0n, out = 0n;
@@ -164,7 +218,7 @@ export function planCash(input: { classification: CashClassification; historyRow
     const firstOrigin = Math.max(7, n - 12), missByH = Array.from({ length: HORIZON }, () => [] as bigint[]);
     let eIn = 0n, eOut = 0n, aIn = 0n, aOut = 0n, eNet = 0n, bIn = 0n, bOut = 0n, bNet = 0n, tests = 0;
     for (let o = firstOrigin; o < n; o++) {
-        const h = Math.min(HORIZON, n - o), t = totals(series.map(s => planSeries(s, o, h, months)), h);
+        const h = Math.min(HORIZON, n - o), t = totals(planAll(series, o, h, months), h);
         let cumulative = 0n;
         for (let j = 0; j < h; j++) { cumulative += actual[o + j].net - t[j].net; missByH[j].push(abs(cumulative)); }
         const a = actual[o], f = t[0], bi = mean(actual.slice(o - 6, o).map(x => x.receipts)), bo = mean(actual.slice(o - 6, o).map(x => x.payments));
@@ -173,7 +227,7 @@ export function planCash(input: { classification: CashClassification; historyRow
     }
     const range = missByH.map(list => list.length >= 3 ? mean(list) : null);
 
-    const plans = series.map(s => planSeries(s, n, HORIZON, months)), projected = totals(plans, HORIZON), last = months[n - 1];
+    const plans = planAll(series, n, HORIZON, months), projected = totals(plans, HORIZON), last = months[n - 1];
     const opening = input.closing?.[last] ?? null;
     let cumulative = 0n;
     const projection: ProjectionMonth[] = projected.map((p, i) => {
