@@ -175,7 +175,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                 const link: LinkedRecord = { period: other.period, side: other.side, recordId: other.row.recordId, date: other.row.date };
                 const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment', byReference = sameReference(self, other);
                 const same = byReference ? 'the same reference and amount' : 'the same payee and amount, under another reference,', apart = Math.abs(day(other.row.date) - day(self.row.date)), differs = byReference ? '' : ' The payee and the amount are the same, under another reference.';
-                const on = [self, other].sort(a => (a.side === 'BANK' ? -1 : 1)).map(o => longDate(o.row.date));
+                const on = (self.side === 'BANK' ? [self, other] : [other, self]).map(o => longDate(o.row.date));
                 if (other.period === period) return resolved({ category: 'LATE_MATCH', side: 'NONE', adjustment: '0.00', rule: byReference ? `Same reference and amount on both sides, recorded ${apart} days apart (beyond the matcher's two-day window).` : `Same payee and amount on both sides under different references, recorded ${apart} day${apart === 1 ? '' : 's'} apart (within ${SAME_PAYEE_DAYS}), and neither has another candidate.`, note: null },
                     'MATCHED_LATE', `Found in both the bank statement and your books, recorded on ${[...new Set(on)].join(' and ')}.${differs}`, link);
                 const selfFirst = other.period > period;

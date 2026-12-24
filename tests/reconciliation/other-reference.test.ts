@@ -48,6 +48,7 @@ describe('the bank prints its own reference', () => {
         ['the payee differs by one letter', [['B1', '2026-03-09', 'BANK-1', '-75.10', 'Alpha Suppiies']], [['L1', '2026-03-05', 'PV-1', '-75.10', 'Alpha Supplies']]],
         ['the bank names no payee', [['B1', '2026-03-09', 'BANK-1', '-75.10', 'Not stated in source']], [['L1', '2026-03-05', 'PV-1', '-75.10', 'Not stated in source']]],
         ['the amount differs by one cent', [['B1', '2026-03-09', 'BANK-1', '-75.10', 'Alpha']], [['L1', '2026-03-05', 'PV-1', '-75.11', 'Alpha']]],
+        ['there is no amount', [['B1', '2026-03-09', 'BANK-1', '0.00', 'Alpha']], [['L1', '2026-03-05', 'PV-1', '0.00', 'Alpha']]],
         ['the money goes the other way', [['B1', '2026-03-09', 'BANK-1', '-75.10', 'Alpha']], [['L1', '2026-03-05', 'PV-1', '75.10', 'Alpha']]],
         ['a week lies between them: it may be next week\'s wages', [['B1', '2026-03-12', 'BANK-1', '-75.10', 'Alpha']], [['L1', '2026-03-05', 'PV-1', '-75.10', 'Alpha']]],
         ['their references are two numbers of one series', [['B1', '2026-03-09', 'INV829', '75.10', 'Alpha']], [['L1', '2026-03-08', 'INV830', '75.10', 'Alpha']]],
@@ -63,7 +64,7 @@ describe('the bank prints its own reference', () => {
         expect(allPassed(r)).toBe(true);
     });
     it.each<[string, string, string]>([
-        ['the same invoice, written another way', 'SETTLEMENT-INV829', 'inv 829'], ['the same number with zeros in front', 'INV0829', 'Invoice no. 829'], ['one of the invoices the bank lists', 'FOR SI-202602-00012, SI-202602-00015', 'SI-202602-00015'], ['numbers of different kinds', 'TRF 558201', 'PV-2026-014'],
+        ['the same invoice, written another way', 'SETTLEMENT-INV829', 'inv 829'], ['the same number with zeros in front', 'INV0829', 'Invoice no. 829'], ['one of the invoices the bank lists', 'FOR SI-202602-00012, SI-202602-00015', 'SI-202602-00015'], ['one of the invoices the books list', 'INV829', 'INV829 and INV830'], ['numbers of different kinds', 'TRF 558201', 'PV-2026-014'],
     ])('links it when the texts name %s', (_, bank, books) => {
         expect(outcome(run([['B1', '2026-03-09', 'BANK-1', '-75.10', 'Alpha', bank]], [['L1', '2026-03-05', 'PV-1', '-75.10', 'Alpha', books]]))).toEqual({ B1: 'MATCHED_LATE L1', L1: 'MATCHED_LATE B1' });
     });

@@ -100,7 +100,7 @@ export function linkRecords(open: Open[], evidence: Open[], payees: Payees | und
 
     const near = (a: Open, b: Open) => Math.abs(days.get(a)! - days.get(b)!) <= SAME_PAYEE_DAYS && !contradict(a, b);
     // A line nobody could read may be the real partner. A shared reference outweighs that; a payee and an amount do not.
-    link(o => { const name = payeeOf(o, payees); return name && `${o.row.signedCents} ${name}`; }, near, o => !heldBack.some(h => couldPartner(o.row, o.side, h)));
+    link(o => { const name = o.row.signedCents === '0' ? null : payeeOf(o, payees); return name && `${o.row.signedCents} ${name}`; }, near, o => !heldBack.some(h => couldPartner(o.row, o.side, h)));
 
     const free = pool.filter(o => !partner.has(o) && o.row.signedCents !== '0'), way = (o: Open) => { const name = payeeOf(o, payees); return name && `${o.row.signedCents.startsWith('-') ? 'out' : 'in'} ${name}`; };
     const entries = group(free.filter(o => o.side === 'LEDGER'), way), sums: { bank: Open; set: Open[] }[] = [], used = new Map<Open, number>();
