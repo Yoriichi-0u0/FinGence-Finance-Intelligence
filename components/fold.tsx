@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 /**
@@ -40,4 +40,22 @@ export function PrintFolds() {
         return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
     }, []);
     return null;
+}
+
+/** The part of the page one is on that a link names, or null when it leads elsewhere. */
+export function partOf(to: string, here: string): string | null { const a = new URL(to), b = new URL(here); return a.origin === b.origin && a.pathname === b.pathname && a.hash.length > 1 ? a.hash.slice(1) : null; }
+
+/** A link to a part of the page that waits behind its line opens it, also the second time it is tapped. `shown` turns true when the page gets its parts, so an address that names one leads there then too. */
+export function useOpenedByLink(shown = true) {
+    const before = useRef(shown);
+    useEffect(() => {
+        const open = (to: string) => { const id = partOf(to, location.href), part = id ? document.getElementById(id) : null, fold = part?.matches('details[data-fold]') ? part as HTMLDetailsElement : part?.querySelector<HTMLDetailsElement>('details[data-fold]'); if (fold) fold.open = true; };
+        const tapped = (e: MouseEvent) => { const to = (e.target as Element).closest?.<HTMLAnchorElement>('a[href*="#"]')?.href; if (to) open(to); }, moved = () => open(location.href);
+        moved();
+        // The browser looked for the part when the page loaded, before it was there. Someone who has scrolled since stays where they are.
+        if (shown && !before.current && location.hash && scrollY === 0) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        before.current = shown;
+        document.addEventListener('click', tapped); window.addEventListener('hashchange', moved);
+        return () => { document.removeEventListener('click', tapped); window.removeEventListener('hashchange', moved); };
+    }, [shown]);
 }
