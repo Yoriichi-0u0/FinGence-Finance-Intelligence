@@ -38,7 +38,8 @@ export const PATTERN_LABEL: Record<Pattern, string> = { REGULAR: 'Every month', 
 export const NOT_REPEATED = 'Not classified, not expected again';
 const UNEXPLAINED = new Set([NOT_IN_BOOKS, NOT_REPEATED, DUPLICATE_BANK]);
 
-export type Series = { key: string; category: string; activity: Activity; direction: 'IN' | 'OUT'; values: bigint[] };
+/** `full`: the values with the category's likely share of earlier money that has no category; what it is planned from. */
+export type Series = { key: string; category: string; activity: Activity; direction: 'IN' | 'OUT'; values: bigint[]; full?: bigint[] };
 export type CategoryPlan = {
     category: string; activity: Activity; direction: 'IN' | 'OUT'; pattern: Pattern; method: Method; everyMonths: number | null;
     /** Signed cents per forecast month. */
@@ -128,7 +129,34 @@ export function categorySeries(k: CashClassification, historyRows: SourceRow[], 
         const once = (x.kind !== null && seen.get(x.kind)!.size <= 2) || outweighs(x);
         add(once ? NOT_REPEATED : NOT_CLASSIFIED, once ? x.activity : 'OPERATING', x.signed, x.period);
     }
-    return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+    const list = [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+    complete(list, k, historyRows, months);
+    return list;
+}
+
+/**
+ * The books name more payees in their own months than in earlier ones, so a category whose payees come and go seems to grow where it
+ * only became known. What such a category gets in the months of the books from payees that no earlier month names, it is taken to have
+ * got before as well, out of the earlier money without a category and never more than there is. Categories whose payees were all known
+ * before stay as they are, and so does everything when the books cover the whole history.
+ */
+function complete(series: Series[], k: CashClassification, historyRows: SourceRow[], months: string[]) {
+    const current = new Set(k.current.months), from = months.findIndex(m => current.has(m)), books = months.filter(m => current.has(m)).length;
+    if (from < 1) return;
+    const before = new Set(historyRows.filter(r => !current.has(r.period)).map(r => payeeKey(r.counterparty, toCents(r.signedAmount))));
+    const fresh = new Map<string, bigint>();
+    for (const r of k.rows) {
+        const signed = BigInt(r.signedCents), who = payeeKey(r.counterparty, signed);
+        if (!k.payees[who] || !before.has(who)) { const key = `${r.category} · ${signed < 0n ? 'OUT' : 'IN'}`; fresh.set(key, (fresh.get(key) ?? 0n) + abs(signed)); }
+    }
+    for (const none of series.filter(s => s.category === NOT_CLASSIFIED)) {
+        // A category seen once or twice is a one-off, whoever was paid.
+        const due = series.filter(s => s.direction === none.direction && s !== none && !UNEXPLAINED.has(s.category) && fresh.has(s.key) && s.values.filter(v => v !== 0n).length > 2);
+        const year = none.values.slice(Math.max(0, from - 12), from), usual = sum(year.map(abs)) * BigInt(books), wanted = sum(due.map(s => fresh.get(s.key)!)) * BigInt(year.length);
+        if (!usual || !wanted) continue;
+        const whole = wanted > usual ? wanted : usual;
+        for (const s of due) s.full = s.values.map((v, i) => i < from ? v + none.values[i] * fresh.get(s.key)! * BigInt(year.length) / whole : v);
+    }
 }
 
 /** The gap between occurrences when it is always the same allowed interval. */
@@ -152,7 +180,7 @@ function seasonal(v: bigint[], o: number, h: number): bigint | null {
 
 /** Plans one series from its first `o` months: pattern, method and the next `h` months. */
 function planSeries(s: Series, o: number, h: number, months: string[]): CategoryPlan {
-    const v = s.values.slice(0, o), window = v.slice(-12), occ = window.filter(x => x !== 0n).length, all = v.filter(x => x !== 0n).length;
+    const own = s.values.slice(0, o), v = own.filter(x => x !== 0n).length > 2 ? (s.full ?? s.values).slice(0, o) : own, window = v.slice(-12), occ = window.filter(x => x !== 0n).length, all = v.filter(x => x !== 0n).length;
     const base = { category: s.category, activity: s.activity, direction: s.direction, occurrences: all, lastSeen: (() => { const i = v.findLastIndex(x => x !== 0n); return i < 0 ? null : months[i]; })() };
     const leaveOut = (pattern: Pattern): CategoryPlan => ({ ...base, pattern, method: 'LEFT_OUT', everyMonths: null, forecasts: Array(h).fill('0.00'), typical: fromCents(mean(v.filter(x => x !== 0n))), committed: false });
     if (UNEXPLAINED.has(s.category) || all === 0) return leaveOut('ONE_OFF');

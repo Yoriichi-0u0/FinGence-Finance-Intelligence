@@ -33,6 +33,11 @@ low. Most of that money comes again, from customers and suppliers who were not p
   cover one month or twelve. A plan of the line on its own would: the books months hold next to nothing without a category,
   because the categories hold it.
 - Categories that fall due at fixed intervals, and what is left out, are no part of that total.
+- **Known only in part.** The books name more payees in their own months than in earlier ones, so a category whose payees
+  come and go would seem to grow where it only became known: three flat years with one-time customers gave a forecast 67%
+  too high. What a category gets in the books' months from payees that no earlier month names, it is taken to have got
+  before too, out of the money without a category and never more than there is (`complete`). A category whose payees were
+  all known keeps its own trend, and nothing changes when the books cover the whole history.
 - It is never listed under regular and scheduled payments.
 - Two things in it are one-offs, listed as *Not classified, not expected again*:
   - a loan or shares of one payee, or equipment as a whole, by the bank's words or the payee's name (`activityOf`), seen in
@@ -53,6 +58,12 @@ three companies, so six figures a row. `tests/cash-forecast/one-month.test.ts` h
 | Six months | 5 of 6 | 6 of 6 | 6.2% |
 | Nine months | not measured | 6 of 6 | 9.4% |
 | Twelve months | 6 of 6 | 6 of 6 | 7.9% |
+
+**How often the target is met.** On 36 made-up companies that the plan was not built on (27 from the generator of the practice
+sets and nine food businesses), each with five kinds of growth from 12% down to 20% up a year, 91% of the yearly figures were within
+10%: 95% where a year's payments are much like the last, and 86% where their number varies freely. There, a forecast that
+knew every true average would reach about 90% to 93%. Following each company's growth was tried as well, in four forms: it moved these
+shares by one or two points at most, so it is not in the plan.
 
 Limits: single months still miss by much more for companies paid in a few large amounts, whatever the method. A plain
 twelve-month average also passes the yearly test on these sets, so this shows that the target is met, not that the method
