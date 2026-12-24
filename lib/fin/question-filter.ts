@@ -22,7 +22,7 @@ const WHAT_TO_CHECK = /\b(what|which|where)\b.*?\bshould (i|we) ((check|review|l
 const INVESTING_HEADING = /\binvesting activities\b/g;
 const INVESTING_DECISION = /\b(can|could|would|may|might|must|want|need|how to|ought|let s|lets)\b.*\b(do|start|put|move|spend|increase|grow|expand|cut|reduce|stop|fund)\b.*\binvesting activities\b/;
 const ANSWERED_BY_A_TOOL = /\bcash flow statements?\b|\bcash ratios?\b|\binvestigat\w*|\b(over|under)?budget(s|ed)?\b/g;
-/** Revenue ahead is in the cash plan, as money from customers. Revenue that was earned is not in bank and cash records. */
+/** Revenue ahead, or what customers will pay, is in the cash plan as money from customers. Revenue that was earned is not in bank and cash records. */
 const REVENUE_AHEAD = /\b(expect\w*|forecast\w*|plan(s|ned)?|predict\w*|next|coming|upcoming)\b/;
 /** Borrowing is a decision; a loan the books already record is a category. */
 const BORROWING = /\b(can|could|would|may|might|must|to|want|need)\b.*\b(get|take|afford|apply|qualify|borrow|refinance)\b.*\bloans?\b/;
@@ -44,7 +44,7 @@ export function openCheck(question: string, counterparties: string[], categories
     if (BORROWING.test(rest)) return 'ADVICE';
     if (WHAT_TO_CHECK.test(rest)) rest = rest.replace(/\bshould (i|we)\b/, ' ');
     if (INVESTING_DECISION.test(rest)) return 'ADVICE';
-    if (REVENUE_AHEAD.test(rest)) rest = rest.replace(/\brevenues?\b/g, ' ');
+    if (REVENUE_AHEAD.test(rest)) rest = rest.replace(/\b(revenues?|customers?)\b/g, ' ');
     rest = rest.replace(ANSWERED_BY_A_TOOL, ' ').replace(INVESTING_HEADING, ' ');
     // A category's whole name, when it is more than one word: "supplier payments" is a category, "supplier" is a role.
     const left = words(rest), stems = left.map(stem), names = categories.map(c => words(c).map(stem));

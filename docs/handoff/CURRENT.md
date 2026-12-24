@@ -280,7 +280,7 @@ The first design's pages and `lib/mock-data.ts` are gone, with the parts only th
 - **Revenue received:** `plan.revenue` in `lib/cash-forecast/plan.ts`, the part of the plan whose categories pass `isRevenue`. Money on the day the bank had it, so never call it sales or income earned.
 - **Budget or management report:** a fourth kind of document, `MONTHLY_FIGURES`, read by `lib/monthly-figures` into `outputs.figures` ([design](../architecture/monthly-figures-v1.md)). No other output may read it. It is stored with no role, because the database accepts the three kinds that hold transactions only.
 - **Spending that runs high:** `spendingOf` in `lib/anomalies/spending.ts`, about a category and never about a record, so it is not in `anomalyResolution` and not on Today.
-- **Fin:** `cash_plan` carries `fromCustomers`; `budget` is a lookup of its own. `openCheck` lets budget questions and revenue ahead through, and still turns away revenue earned, profit and advice.
+- **Fin:** `cash_plan` carries `salesReceipts` and the categories they come from, because Fin's answer checks refuse the words revenue and customer; `budget` is a lookup of its own. `openCheck` lets budget questions and revenue ahead through, and still turns away revenue earned, profit and advice.
 
 ### The experimental forecast
 

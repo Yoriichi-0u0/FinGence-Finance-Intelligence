@@ -68,12 +68,12 @@ describe('monthly figures in a run', () => {
         expect(section.tables!.map(t => t.title)).toEqual(['Budget against actual, January 2025 to December 2025', 'Management report against verified cash, January 2025 to December 2025']);
         expect(createManagementReport(plain as ReadyReportContext).sections.map(s => s.title)).not.toContain(section.title);
         const look = (c: ProcessingContext) => runFinTool(groundingIndex(c)!, { name: 'budget', arguments: {} }, []);
-        expect(JSON.stringify(look(both), (_, v) => typeof v === 'bigint' ? v.toString() : v)).toMatch(/Budget against actual: all categories, money out/);
+        expect(JSON.stringify(look(both), (_, v) => typeof v === 'bigint' ? v.toString() : v)).toMatch(/Budget against actual: all categories, money out.*Not in the budget at all: Equipment, money out/s);
         expect(JSON.stringify(look(plain), (_, v) => typeof v === 'bigint' ? v.toString() : v)).toMatch(/No budget or reported figures were given/);
     });
     it('open the questions that they answer to Fin, and no others', () => {
         const ask = (q: string) => openCheck(q, ['Tenaga'], ['Utilities', 'Payroll']);
-        for (const q of ['How did we do against the budget?', 'Did we overspend on utilities compared with budget?', 'Were we over budget in May?', 'What revenue do you expect next month?', 'Does the management report match the bank?']) expect(ask(q), q).toBeNull();
+        for (const q of ['How did we do against the budget?', 'Did we overspend on utilities compared with budget?', 'Were we over budget in May?', 'What revenue do you expect next month?', 'How much do you expect customers to pay us next month?', 'Does the management report match the bank?']) expect(ask(q), q).toBeNull();
         expect([ask('Should we cut the budget?'), ask('How should we invest our budget?'), ask('What was our revenue?'), ask('What is our profit margin against the budget?')]).toEqual(['ADVICE', 'ADVICE', 'UNSUPPORTED_MEASURE', 'UNSUPPORTED_MEASURE']);
     });
     it('are stored without a role, which the database would refuse', () => {
