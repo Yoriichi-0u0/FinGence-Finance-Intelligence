@@ -160,7 +160,8 @@ describe('AI report page', async () => {
         expect(text).toContain('Cash by month');
         const unexplained = quarter.outputs.resolution!.totals.resolutions.UNEXPLAINED;
         expect(text).toContain(`${unexplained} unexplained after rules`);
-        expect(text).not.toMatch(/\d+ remain open/);
+        // Only the flagged payments are said to be open: the one the books do not show, and the one far too large.
+        expect(text.match(/\d+ remains? open/g)).toEqual([`${quarter.outputs.anomalyResolution!.flagged} remain open`]);
     });
     it('renders the standard report as a complete deterministic evidence pack', () => {
         const text = render(quarter, 'reports');

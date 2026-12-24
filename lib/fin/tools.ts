@@ -14,7 +14,8 @@ import { RECONCILIATION_FILTERS, toolCallSchema, type ToolCall } from '../ground
 import { count, money, text, type Fact, type SourceRef, type Value } from '../grounded-qa/facts';
 import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
-import { RULES } from '../poc-anomalies/detector';
+import { flaggedOutcome, toCheck, type AnomalyOutcome } from '../anomalies/resolve';
+import { ANOMALY_RULES } from '../anomalies/rules';
 import { biggestChanges, cashFlowStatement, notCompared } from '../cash-classification/insights';
 import { summarizeMonths } from '../cash-classification/classify';
 import { addMonths } from '../cash-forecast/plan';
@@ -217,10 +218,13 @@ export const saysWhatIsOpen = (f: Fact) => saysWhatNeedsYou(f) || f.label.starts
 export const listIsEmpty = (f: Fact) => f.label === NEEDS_A_PERSON && [f.fields.needYou, f.fields.documentsSetAside].every(v => v?.kind === 'COUNT' && v.n === 0);
 const OPEN_IN_THE_BOOKS = { UNEXPLAINED: 'no stated rule explains the difference', UNIDENTIFIED: 'the books do not show it, and nothing says what it was for' } as const;
 /** A clause, not a sentence, so it can stand inside one: "It needs a person: it looks unusual, and…". */
-function because(r: NeedsYouRecord, checked: boolean): string {
+function because(r: NeedsYouRecord, outcome: AnomalyOutcome | null): string {
     if (r.reason !== 'FLAGGED') return OPEN_IN_THE_BOOKS[r.reason];
+    const pattern = toCheck(outcome, r.bankRecordId), checked = !!outcome;
+    if (pattern) return `${pattern.saw}${r.reconciliation ? `, and ${OPEN_IN_THE_BOOKS[r.reconciliation]}` : ''}`;
     return `it looks unusual, and ${r.reconciliation ? OPEN_IN_THE_BOOKS[r.reconciliation] : checked ? 'the books do not confirm it' : 'it was not checked against the books'}`;
 }
+const outcomeOf = (o: AnomalyOutcome, id: string | null) => { const a = o.items.find(x => x.row.rowId === id); return a ? flaggedOutcome(a) : 'Flagged: the books do not confirm it'; };
 function needsAPerson(index: GroundingIndex): Ran {
     const { context, currency } = index, o = context.outputs;
     // Without a reconciliation nothing was compared, so an empty list would read as "nothing is open".
@@ -236,10 +240,10 @@ function needsAPerson(index: GroundingIndex): Ran {
                 return {
                     label: `Needs a person #${n + 1}`, primary: 'amount',
                     fields: {
-                        recordId: text(r.bankRecordId ?? r.ledgerRecordIds.join(', ')), needsYouBecause: text(because(r, !!o.anomalyResolution)), amount: money(r.cents, currency),
+                        recordId: text(r.bankRecordId ?? r.ledgerRecordIds.join(', ')), needsYouBecause: text(because(r, o.anomalyResolution)), amount: money(r.cents, currency),
                         ...(signed === null ? {} : { direction: text(signed < 0n ? 'Money out' : 'Money in') }), ...(date ? { date: { kind: 'DATE' as const, iso: date } } : {}), ...(row ? { counterparty: text(row.counterparty) } : {}),
                         // Only a flagged record has an outcome: the answer check reads any other outcome as "confirmed".
-                        ...(r.reason === 'FLAGGED' && o.anomalyResolution ? { outcome: text('Flagged: the books do not confirm it') } : {}),
+                        ...(r.reason === 'FLAGGED' && o.anomalyResolution ? { outcome: text(outcomeOf(o.anomalyResolution, r.bankRecordId)) } : {}),
                     },
                     sources: sourcesOf(r),
                 };
@@ -271,8 +275,8 @@ function anomalyDetail(index: GroundingIndex, args: { rowId: string }): Ran {
             fields: {
                 id: text(a.row.rowId), amount: money(abs(cents), currency), direction: text(cents < 0n ? 'Money out' : 'Money in'), date: { kind: 'DATE', iso: a.row.date },
                 counterparty: text(a.row.counterparty), description: text(a.row.description), reference: text(a.row.reference), severity: text(a.severity),
-                rules: text(a.findings.map(f => RULES[f.ruleId].title).join('; ')), rationale: text(a.findings.map(f => f.rationale).join(' ')),
-                outcome: text(!r ? 'Not checked against the books' : r.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by the books' : 'Flagged: the books do not confirm it'),
+                rules: text(a.findings.map(f => ANOMALY_RULES[f.ruleId].title).join('; ')), rationale: text(a.findings.map(f => f.rationale).join(' ')),
+                outcome: text(!r ? 'Not checked against the books' : r.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by the books' : flaggedOutcome(r)),
                 bookedAs: plain(r?.booked?.ledgerRecordIds.join(', ')),
             },
             sources: [{ kind: 'ANOMALY', id: a.row.rowId }, { kind: 'BANK_ROW', id: a.row.rowId }, ...(r?.booked?.ledgerRecordIds ?? []).map(id => ({ kind: 'LEDGER_ROW' as const, id }))],

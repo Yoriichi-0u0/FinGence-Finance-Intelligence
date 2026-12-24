@@ -232,12 +232,18 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const NEGATED_FLAG = /(\bnot|\bnever|n't|\bno longer)\s+(been\s+|be\s+)?flag\w*/i;
     const CONFIRMED_WORDS = /\b(confirm(ed|s)?|corroborat\w*|known transactions?|recorded in (your|the) books|no action needed)\b/i;
     const outcomeOf = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' ? (v.text.startsWith('Flagged') ? 'FLAGGED' : 'CONFIRMED') : null; };
+    // A flagged payment can be in the books, such as an invoice paid twice: then "the books do not confirm it" is untrue.
+    const MISSING = /\b(?:(?:not|never|nothing|missing|absent)\b[^.,;:]{0,30}\b(?:books|ledger)|(?:books|ledger)\b[^.,;:]{0,20}\b(?:(?:do|does|did)(?: not|n['’]t)|never)\s+(?:show|record|hold|have|contain|list|explain|include)|for (?:your|the) technical team)\b/i;
+    const inTheBooks = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && v.text.startsWith('Flagged: the books hold it'); };
     const outcomes = answer.sentences.flatMap((s, i) => {
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);
         // "was not flagged" says the record was NOT flagged: a negated flag is a confirmed claim, never a flagged one.
         const t = free[i], unnegated = t.replace(new RegExp(NEGATED_FLAG.source, 'gi'), ' ');
         const says = FLAGGED_WORDS.test(unnegated) || BOOKS_DO_NOT.test(t) ? 'FLAGGED' : NEGATED_FLAG.test(t) || CONFIRMED_WORDS.test(t.replace(new RegExp(NOT_CONFIRM, 'gi'), ' ')) ? 'CONFIRMED' : null;
-        return says ? cited.filter(([, o]) => o !== says).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
+        // "It is recorded in your books" is true of such a payment, and does not call it settled.
+        const onlyBooked = says === 'CONFIRMED' && !NEGATED_FLAG.test(t) && !/\b(confirm(ed|s)?|corroborat\w*|known transactions?|no action needed)\b/i.test(t);
+        const denied = BOOKS_DO_NOT.test(t) || MISSING.test(t) ? cited.filter(([id]) => inTheBooks(id)).map(([id]) => `sentence ${i + 1}: says that the books do not confirm ${byId.get(id)!.label}, but they hold it`) : [];
+        return denied.length ? denied : says ? cited.filter(([id, o]) => o !== says && !(onlyBooked && inTheBooks(id))).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');
 

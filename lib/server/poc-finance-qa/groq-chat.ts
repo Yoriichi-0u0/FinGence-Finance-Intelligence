@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { preCheck } from '../../grounded-qa/gates';
 import { route as questionRoute, MAX_QUESTION, type QaFacts } from '../../poc-finance-qa/answer';
 import type { QaSelectionInput } from './service';
-import { RULES, type RuleId } from '../../poc-anomalies/detector';
+import { ANOMALY_RULES as RULES, type AnomalyRuleId as RuleId } from '../../anomalies/rules';
 import { admit, budgetStore, clientAddress, type Admission } from '../ai/budget';
 import { GROQ_MODELS, groqConfiguredFor, portableJsonSchema, structuredCompletion, worstCaseCompletionUsd, type GroqTransport } from '../ai/groq';
 /** The Finance chatbot runs on its own Groq key (GROQ_API_KEY4); see DEDICATED_GROQ_KEYS in lib/server/ai/groq.ts. */

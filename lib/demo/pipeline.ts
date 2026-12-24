@@ -2,18 +2,20 @@ import Papa from 'papaparse';
 import { normalizeCashSourceLenient, periodRange } from '../poc-reconciliation/engine';
 import type { CashSource, FinancePoCReconciliationV1 } from '../poc-reconciliation/contracts';
 import type { ReconciliationStatement } from '../poc-reconciliation/statement';
-import { outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
+import { NOTHING_OPEN, outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
 import { identifyEntries } from '../reconciliation/identify';
 import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
+import { paymentPatterns } from '../anomalies/patterns';
 import { resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
+import { joinCandidates, type AnomalyCandidate } from '../anomalies/rules';
 import { COUNTERPARTY_NOT_STATED, namesCounterparty, parseSource, parseSourceLenient, SourceError, fromCents, toCents, type SourceRow } from '../poc-anomalies/source';
 import { readLedgerIndependently } from '../held-back/ledger';
 import { accountedByHeldRows, fileLines, heldLinesAgree, tooManyHeld, type HeldLine, type HeldRow } from '../held-back/rows';
-import { detectAnomalies, DETECTOR_VERSION, type Candidate } from '../poc-anomalies/detector';
+import { detectAnomalies, DETECTOR_VERSION } from '../poc-anomalies/detector';
 import { readReconciliation, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { forecastBusiness, FORECAST_VERSION, type BusinessForecast } from '../poc-forecast/forecast';
-import { classifyCash, booksEntries, ledgerCategories, type CashClassification } from '../cash-classification/classify';
+import { bankToLedger, classifyCash, booksEntries, ledgerCategories, type CashClassification } from '../cash-classification/classify';
 import { nextMonth, type NextMonth } from '../cash-forecast/next';
 import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cash-forecast/plan';
 import type { LayoutInterpreter } from '../interpretation/contracts';
@@ -70,7 +72,7 @@ export type ProcessingContext = {
         notReconciled: ReconciliationResult['notReconciled'];
         /** Reconciliation layer outcome: every exception resolved by a stated rule, correcting entries, items flagged for attention. */
         resolution: ReconciliationOutcome | null;
-        totals: BankTotals | null; anomalies: Candidate[];
+        totals: BankTotals | null; anomalies: AnomalyCandidate[];
         /** Every anomaly candidate resolved against the books; only what they cannot confirm is flagged. */
         anomalyResolution: AnomalyOutcome | null;
         history: { accepted: boolean; rows: SourceRow[]; months: string[] };
@@ -111,7 +113,7 @@ function limitations(models: string[], job: boolean) {
             ? `Layouts of unfamiliar documents were proposed by a language model (${models.join(', ')} on Groq) and accepted only after deterministic checks on every row of the original document; the model never supplied an amount. Other documents were recognised by exact schema signatures.`
             : 'Document roles and column meanings come from exact schema signatures and configured cash conventions, not from a language model.',
         'Every reconciliation exception is resolved automatically by a stated rule: a late match, a timing difference or a correcting entry prepared for the books (not posted to any accounting system). Only an exception no rule explains is flagged.',
-        'Unusual bank records found by the anomaly rules are checked against the books: a record the ledger also shows is a known transaction; only what the books cannot confirm is flagged. Findings are never fraud conclusions.',
+        'Unusual bank records found by the anomaly rules are checked against the books: a record the ledger also shows is a known transaction. Payments are also compared with earlier ones to the same payee, and one that stands out there is flagged whether or not the books hold it. Findings are never fraud conclusions.',
         'Amounts stay in the documents\' own currency; nothing is converted.',
     ];
 }
@@ -415,13 +417,17 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
 
     // 6. Analytics and anomaly candidates from the same verified bank records; each candidate is checked against the books.
     outputs.totals = cashTotals(bankRows);
-    outputs.anomalies = detectAnomalies(bankRows);
+    // What the books say about each payment, for the invoice number that many banks leave out.
+    const memos = new Map(ledger.rows.map(r => [r.recordId, r.description])), booksSay = new Map([...bankToLedger(layer.periods)].map(([id, entries]) => [id, entries.map(e => memos.get(e) ?? '').join(' ; ')]));
+    outputs.anomalies = joinCandidates(detectAnomalies(bankRows), paymentPatterns(bankRows, outputs.history.accepted ? outputs.history.rows : [], booksSay));
     outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer, { heldBack: heldBank.length });
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
     // Money the books do not show is named where the books or the bank's own wording prove what it was for.
     outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
     for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
     const ar = outputs.anomalyResolution;
+    // The books agree, and a payment is still to be checked: then "nothing needs your attention" is not the last word.
+    if (ar.flagged && outputs.resolution.summary.endsWith(NOTHING_OPEN)) outputs.resolution = { ...outputs.resolution, summary: outputs.resolution.summary.slice(0, -NOTHING_OPEN.length).trimEnd() };
     await emit('ANALYZE', 'AUTO_ACCEPTED', `Exact cent arithmetic; ${DETECTOR_VERSION}; ${ar.version}`, `Net signed bank movement ${scope.currency} ${outputs.totals.net}; ${outputs.anomalies.length} anomaly candidate${outputs.anomalies.length === 1 ? '' : 's'}: ${ar.corroborated} confirmed by the books, ${ar.flagged} flagged.`, [
         check('consistency', 'Analytics total equals the verified bank movement', toCents(outputs.totals.net) === bankNormalized, `${outputs.totals.net}${bankOutside ? ` (${snapshot.cashMovement.bank} reconciled + ${fromCents(bankOutside)} in months without a ledger)` : ''}`),
         check('anomalies-resolved', 'Every anomaly candidate has exactly one resolution', ar.items.length === outputs.anomalies.length && ar.corroborated + ar.flagged === ar.items.length, `${ar.corroborated} confirmed by the books, ${ar.flagged} flagged`),

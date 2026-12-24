@@ -16,6 +16,7 @@ import { saveRun } from '../../lib/server/history/save';
 import * as h from '../../lib/server/workspace/handlers';
 import { newSecret, secretHash, type Store } from '../../lib/server/workspace/store';
 import { rpcTransport, workspaceDatabase } from '../workspace/db';
+import { quiet } from '../fixtures/quiet';
 import { scriptedClaude, type Sent, type Step } from './claude-script';
 
 /**
@@ -23,7 +24,7 @@ import { scriptedClaude, type Sent, type Step } from './claude-script';
  * totals are never touched, and what was found is kept for the team and checked again before it is shown. Only Claude is scripted.
  */
 const ORIGIN = 'http://localhost:3000', store: Store = { url: 'https://example-project.supabase.co', key: 'sb_secret_not_real' }, files = memoryFiles();
-const read = (name: string) => readFileSync(`public/demo/${name}`, 'utf8');
+const read = (name: string) => quiet(readFileSync(`public/demo/${name}`, 'utf8'));
 const BANK = read('demo-bank-statement-2026-03.csv'), BOOKS = read('demo-general-ledger-2026-03.csv'), HISTORY = read('demo-bank-history-2025-04-to-2026-03.csv');
 const RENT = BOOKS.split('\n').find(l => /JALAN DEMO PROPERTIES/i.test(l))!, REF = RENT.split(',')[5];
 const doc = (name: string, text: string): DocumentInput => ({ name, bytes: new TextEncoder().encode(text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { quietBytes } from '../fixtures/quiet';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { needsYou, openTotal } from '../../lib/demo/attention';
@@ -11,7 +12,7 @@ import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/ground
 import { QUESTIONS } from '../grounded-qa/eval-set';
 
 /** Three faults the live pilot of 17 December 2026 found, each pinned on the sample it was found in. */
-const doc = (path: string): DocumentInput => ({ name: path.split('/').at(-1)!, bytes: new Uint8Array(readFileSync(join('public/demo', path))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+const doc = (path: string): DocumentInput => ({ name: path.split('/').at(-1)!, bytes: quietBytes(readFileSync(join('public/demo', path))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 const SAMPLES = {
     month: ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'],
     quarter: ['bank-statement-2026-q1-sgd', 'general-ledger-2026-q1-sgd', 'bank-history-2025-04-to-2026-03-sgd'].map(n => `quarter/demo-${n}.csv`),

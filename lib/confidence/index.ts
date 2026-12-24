@@ -1,3 +1,4 @@
+import { doubtsTheRecord } from '../anomalies/resolve';
 import { toCents } from '../poc-anomalies/source';
 import type { ProcessedDocument, ProcessingContext } from '../demo/pipeline';
 
@@ -95,7 +96,7 @@ export function processingConfidence(c: ProcessingContext): Confidence {
         // (as lib/anomalies/resolve.ts reads it): the bank record is explained too.
         if (i.resolution !== 'UNEXPLAINED' && i.link?.side === 'BANK') resolved.add(i.link.recordId);
     }
-    const flagged = new Set((o.anomalyResolution?.items ?? []).filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId));
+    const flagged = new Set((o.anomalyResolution?.items ?? []).filter(doubtsTheRecord).map(a => a.row.rowId));
 
     let total = 0n, counted = 0n, readShort = 0n, explainShort = 0n, readRecords = 0, explainRecords = 0, countedRecords = 0, notMatched = 0n, notMatchedRecords = 0, flaggedCents = 0n;
     const readReasons = new Set<string>();

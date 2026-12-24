@@ -5,6 +5,7 @@ import { periodCategories } from '../../fin/question-filter';
 import { MAX_ROWS, underSameReference } from '../../fin/tools';
 import { formatValue, money, type Fact } from '../../grounded-qa/facts';
 import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
+import { toCheck } from '../../anomalies/resolve';
 import { namesCounterparty, toCents } from '../../poc-anomalies/source';
 import { itemOf } from '../../workspace/work';
 import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
@@ -37,7 +38,8 @@ THEN WRITE one part for each item, in order, with two or three short sentences, 
   Then never say that the books do not show the payment.
 - For a payment like the ones before it, give the latest earlier one with its amount and date. That helps more than a total.
 - Write as you would speak to a colleague. Leave out the fields outcome, rules, severity, bookedAs and needsYouBecause, and the words
-  flagged and outlier: say "the books do not confirm it" yourself. Give the document and line only when you think something was misread.
+  flagged and outlier: say "the books do not confirm it" yourself. When its outcome says that the books hold it, never say that: say that the
+  books hold it too, and what stands out beside the earlier payments. Give the document and line only when you think something was misread.
   No number words either, not even one, two, first or second. Before a count, use words that fit one and many, as in "Earlier payments to this payee: {F9.matching}".
 - Do not ask for a paper and do not say what to do: FinGence adds that under each item.
 - Never say that an item is settled, matched, explained or resolved. A pair that passed check_match is "a record in the books that passes every test".
@@ -99,6 +101,9 @@ const idsOf = (r: NeedsYouRecord) => [...(r.bankRecordId ? [r.bankRecordId] : []
 export function endOf(index: GroundingIndex, r: NeedsYouRecord, facts: Fact[], open = needsYou(index.context)): ItemEnd {
     const a = aboutOf(index, r), rows = index.context.outputs.reconciliation?.rows, bank = rows?.bank ?? [], ledger = rows?.ledger ?? [], ask: ItemEnd = { kind: 'ASK', text: askFor(a, r) };
     const inBank = !!r.bankRecordId, own = (inBank ? bank : ledger).find(x => x.recordId === idsOf(r)[0]), other = inBank ? ledger : bank, where = inBank ? 'Your books show' : 'The bank shows';
+    // A payment pattern: the books cannot settle it, and what to compare follows from the pattern itself.
+    const pattern = toCheck(index.context.outputs.anomalyResolution, r.bankRecordId);
+    if (pattern) return { kind: 'COMPARE', text: pattern.check };
     if (!own) return ask;
     const amount = (x: { signedCents: string }) => { const v = BigInt(x.signedCents); return formatValue(money(v < 0n ? -v : v, index.currency)); }, on = (x: { date: string }) => formatValue({ kind: 'DATE', iso: x.date });
     const ids = new Set(idsOf(r)), tested = new Set(facts.filter(f => passed(f) && f.sources.some(s => ids.has(s.id))).flatMap(f => f.sources.filter(s => !ids.has(s.id)).map(s => s.id)));

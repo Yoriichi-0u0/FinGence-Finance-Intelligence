@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { quietBytes } from '../fixtures/quiet';
 import { join } from 'node:path';
 vi.mock('server-only', () => ({}));
 import type { PGlite } from '@electric-sql/pglite';
@@ -13,7 +14,7 @@ import type { ProcessingStore } from '../../lib/server/processing/store';
 import { layoutPdf, reader } from '../document-ingestion/monthly-layouts';
 import { processingDatabase, rpcTransport } from './db';
 
-const doc = (dir: string, name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
+const doc = (dir: string, name: string): DocumentInput => ({ name, bytes: quietBytes(readFileSync(join(dir, name))), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
 const quarter = () => ['demo-bank-statement-2026-q1-sgd.csv', 'demo-general-ledger-2026-q1-sgd.csv', 'demo-bank-history-2025-04-to-2026-03-sgd.csv'].map(n => doc('public/demo/quarter', n));
 const march = () => ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'].map(n => doc('public/demo', n));
 const store: ProcessingStore = { url: 'http://127.0.0.1:54329', key: null, local: true };

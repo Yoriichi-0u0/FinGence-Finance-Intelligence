@@ -52,7 +52,7 @@ export function ManagementConsole() {
     const p = data?.processing;
 
     return <>
-        <PageHeader eyebrow="Technical team · Management" title="Management" description="For your technical team: every server processing job, the items FinGence could not resolve, and the switch that pauses processing." actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
+        <PageHeader eyebrow="Technical team · Management" title="Management" description="For your technical team: every server processing job, the items FinGence could not resolve or wants a person to check, and the switch that pauses processing." actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
         <p role="note" className="mb-6 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed">FinGence processes every document on its own; nothing here waits for approval. Flagged items are what its rules could not settle, for you to investigate. This console has no sign-in yet and is only switched on locally (or where the owner opened it) until the workspace roles are turned on.</p>
         {error ? <p role="alert" className="mb-5 rounded-2xl border border-[var(--bad-line)] bg-[var(--bad-soft)] px-4 py-3 text-sm text-[var(--bad-ink)]">{error}</p> : null}
         {data && p ? <div className="space-y-5">

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { quietBytes } from '../fixtures/quiet';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
@@ -22,7 +23,7 @@ let context: ReadyReportContext;
 beforeAll(async () => {
     context = ready(await processDocuments(names.map(name => ({
         name,
-        bytes: new Uint8Array(readFileSync(join('public/demo/quarter', name))),
+        bytes: quietBytes(readFileSync(join('public/demo/quarter', name))),
         provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const,
     }))));
 });

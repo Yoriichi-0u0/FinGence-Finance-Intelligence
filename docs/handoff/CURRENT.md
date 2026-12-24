@@ -118,11 +118,19 @@ Separate monthly bank statements and ledgers, chosen together or already in Hist
 `/data` now processes several months and any one stated currency through every stage (checkpoint 9, #78). The contract is [docs/architecture/multi-period-processing-v1.md](../architecture/multi-period-processing-v1.md).
 
 - **Scope:** `scope.period` is a month or a `YYYY-MM/YYYY-MM` range, and `scope.months` lists the statement months.
+- **Payments the books cannot settle** (24 December, `lib/anomalies/patterns.ts`, `paymentPatterns`): an invoice paid twice is usually booked twice, so the books are no answer. Each payment is compared with what the same payee was paid before, from the bank history and the statement:
+  - the same invoice again; a once-a-month payment made twice; the same uneven amount twice within a week; a first payment to a name one letter away from a known supplier; five times the most seen paid to that payee (the owner's choice); a first payment among the largest tenth that names no invoice; three or more near-equal payments within days.
+  - What does not count: money that came back, parts of an invoice, account, telephone and voucher numbers, two people with names alike, salaries, taxes and insurance where no invoice is sent. A bare word such as "tax" or "commission" silences nothing.
+  - What it cannot see: the same round amount twice without an invoice number, an unnumbered repeat after more than a week, a slipped decimal on a payee that once got a large sum, and a stranger where neither the bank nor the books ever name an invoice.
+  - `tests/anomalies/business.ts` simulates a food business full of ordinary oddities, ten times over. About one false alarm in ten months, nearly always a large first payment without an invoice. So with one bad payment a month nine warnings in ten are right, and with two a year about six in ten. The limits were set with its help, so it guards against going back and proves nothing about a real company.
+  - They are `FLAGGED` whether booked or not. `resolveAnomalies` says which, and `flaggedOutcome` and `toCheck` give every page and the assistant the same words. The confidence figure only falls when the record itself is in doubt (`doubtsTheRecord`).
+  - `ANOMALY_RULES` (`lib/anomalies/rules.ts`) holds the names of all rules. `RULES` in the detector stays the local PoC's own list.
+  - Tests that need a month with nothing open use `tests/fixtures/quiet.ts`.
 - **Reconciliation:** every month both documents cover is reconciled (`outputs.periods`), with a combined whole-run snapshot (`outputs.reconciliation`). Months only one side covers are reported (`outputs.notReconciled`).
 - **Anomalies:** every anomaly candidate is checked against the books (`lib/anomalies/resolve.ts`). A record the ledger also shows is confirmed; only one the books cannot confirm is flagged to the technical team.
 - **Samples:**
-  - The March MYR sample keeps its figures and now completes with nothing flagged.
-  - A new quarter sample (DEMO-002, January–March 2026, SGD; `scripts/generate-quarter-documents.mjs`) shows timing differences clearing across months and one flagged payment.
+  - The March MYR sample keeps its figures. One payment is flagged since 24 December: it is in the books, and 7.9 times the most ever paid to that payee.
+  - A new quarter sample (DEMO-002, January–March 2026, SGD; `scripts/generate-quarter-documents.mjs`) shows timing differences clearing across months and two flagged payments.
 
 ## Bank against books
 

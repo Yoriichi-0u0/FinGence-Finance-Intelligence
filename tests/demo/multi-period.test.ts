@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { quietBytes } from '../fixtures/quiet';
 import { join } from 'node:path';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { toCents } from '../../lib/poc-anomalies/source';
@@ -41,17 +42,18 @@ describe('several months and another currency, end to end', () => {
         expect(c.conventions).toContain('Currency SGD, as the documents state it; one currency per processing and no foreign-exchange conversion.');
         expect(c.outputs.forecast!.forecast).toMatchObject({ status: 'AVAILABLE', period: '2026-04' });
     });
-    it('confirms unusual records against the books and flags only the one they do not show', async () => {
+    it('confirms unusual records against the books and flags the one they do not show and the one far too large', async () => {
         const c = await processDocuments(sample()), a = c.outputs.anomalyResolution!;
-        expect(a).toMatchObject({ corroborated: 8, flagged: 1 });
+        expect(a).toMatchObject({ corroborated: 7, flagged: 2 });
         const flagged = a.items.filter(i => i.resolution === 'FLAGGED');
-        expect(flagged.map(i => i.row.rowId)).toEqual(['BANK-Q1-0101']);
-        expect(flagged[0].summary).toBe('Payment of SGD 1,299.00 to Lucky Star Trading on 19 March 2026 looked unusual (unverified counterparty, amount outlier) and your books do not record it. Flagged for your technical team.');
+        expect(flagged.map(i => [i.row.rowId, i.row.counterparty, !!i.booked])).toEqual([['BANK-Q1-0059', 'Tiong Flour Mills', true], ['BANK-Q1-0101', 'Lucky Star Trading', false]]);
+        expect(flagged[0].summary).toBe('Payment of SGD 4,860.00 to Tiong Flour Mills on 16 February 2026: it is 7.3 times the most FinGence has seen paid to Tiong Flour Mills before (SGD 658.19). Check the amount against the invoice from Tiong Flour Mills. Your books hold it as well (GL-Q1-0058).');
+        expect(flagged[1].summary).toBe('Payment of SGD 1,299.00 to Lucky Star Trading on 19 March 2026 looked unusual (unverified counterparty, amount outlier) and your books do not record it. Flagged for your technical team.');
         // A record cleared across months is still confirmed by the books (the February deposit booked in January).
         expect(a.items.find(i => i.row.rowId === 'BANK-Q1-0038')).toMatchObject({ resolution: 'CORROBORATED_BY_BOOKS', booked: { how: 'TIMING_CLEARED' } });
-        expect(c.quarantine.map(q => [q.kind, q.reference])).toEqual([['ANOMALY_CANDIDATE', 'BANK-Q1-0101']]);
+        expect(c.quarantine.map(q => [q.kind, q.reference])).toEqual([['ANOMALY_CANDIDATE', 'BANK-Q1-0059'], ['ANOMALY_CANDIDATE', 'BANK-Q1-0101']]);
         expect(c.status).toBe('COMPLETED_WITH_EXCEPTIONS');
-        expect(c.outputs.report).toMatchObject({ anomalyCandidates: 9, anomaliesFlagged: 1 });
+        expect(c.outputs.report).toMatchObject({ anomalyCandidates: 9, anomaliesFlagged: 2 });
     });
     it('reports a month only the bank covers instead of reconciling it against nothing', async () => {
         const c = await processDocuments([doc(BANK), doc(LEDGER, without(text(LEDGER), '2026-03')), doc(HISTORY)]);
@@ -135,7 +137,7 @@ describe('several months and another currency, end to end', () => {
     });
 
     it('answers which payment was flagged from the flagged record, and withholds a confirmed one called flagged', async () => {
-        const c = await processDocuments(sample()), index = groundingIndex(c)!, cat = catalogue(index), ctx = { question: 'Which payment was flagged and how much was it?', catalogue: cat };
+        const c = await processDocuments(sample().map(d => ({ ...d, bytes: quietBytes(d.bytes) }))), index = groundingIndex(c)!, cat = catalogue(index), ctx = { question: 'Which payment was flagged and how much was it?', catalogue: cat };
         const facts = runQueries(index, [{ tool: 'anomalies', severity: 'ANY' }]);
         // The one flagged candidate is listed first and named by its outcome, even with more than eight candidates.
         expect(facts[0].fields).toEqual(expect.objectContaining({ candidates: { kind: 'COUNT', n: 9 }, flagged: { kind: 'COUNT', n: 1 }, confirmedByBooks: { kind: 'COUNT', n: 8 } }));

@@ -55,8 +55,10 @@ export function couldPartner(record: CashSourceRow, side: Side, held: HeldLine) 
 
 /** What documents write where they name nobody in particular. Two of these are not one payee. */
 const NOBODY = /^(not stated( in source)?|n\.?\/?a\.?|nil|none|unknown|unspecified|cash|tb[ac]|various|misc(ellaneous)?|others?|sundry|sundries)( (payee|payer|supplier|customer|creditor|debtor|vendor)s?)?( \(.*\))?$/;
-function payeeOf(o: Open, payees: Payees): string | null {
-    const name = comparableName((o.side === 'BANK' ? payees.bank : payees.ledger).get(o.row.recordId) ?? '');
+const payeeOf = (o: Open, payees: Payees) => payeeKeyOf((o.side === 'BANK' ? payees.bank : payees.ledger).get(o.row.recordId) ?? '');
+/** The name to compare a payee by, or null when the text names nobody in particular. */
+export function payeeKeyOf(text: string): string | null {
+    const name = comparableName(text);
     return /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(name) && !NOBODY.test(name) ? name : null;
 }
 
@@ -64,7 +66,7 @@ const SERIES: Record<string, string> = { INVOICE: 'INV', INVOIS: 'INV', CHEQUE: 
 /** "INV829", "PI-202602-00041", "INV#830"; and with a space only after a word for a document: "Invoice no. 830", "Cheque 000124". */
 const NUMBERED = [/\b([A-Z]{2,})[-/#.:]?(\d[\d/-]*)([A-Z]?)\b/g, /\b(INVOICE|INVOIS|INV|BILL|CHEQUE|CHECK|CHQ|CEK|PV|PO|CN|DN)S?\s*(?:NO|NUM|NUMBER)?\s*[.:#]*\s*(\d[\d/-]*)([A-Z]?)\b/g];
 /** The document numbers a record names, by series. A reference of digits only is a number in the series of its length, like a cheque. */
-function documentNumbers(row: CashSourceRow) {
+export function documentNumbers(row: Pick<CashSourceRow, 'reference' | 'description'>) {
     const found = new Map<string, Set<string>>(), add = (series: string, number: string) => found.set(series, (found.get(series) ?? new Set()).add(number));
     const text = `${row.reference} ${row.description}`.toUpperCase(), digits = row.reference.trim();
     for (const pattern of NUMBERED) for (const [, word, number, letter] of text.matchAll(pattern)) add(SERIES[word] ?? word, number.replace(/\D/g, '').replace(/^0+(?=\d)/, '') + letter);

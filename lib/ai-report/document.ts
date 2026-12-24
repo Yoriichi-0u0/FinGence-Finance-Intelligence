@@ -5,7 +5,7 @@
  */
 import { ACTIVITIES, amountNotKnown, NOT_IN_BOOKS, summarizeMonths, type Activity, type CashClassification, type PeriodSummary } from '../cash-classification/classify';
 import type { ProcessingContext } from '../demo/pipeline';
-import { RULES } from '../poc-anomalies/detector';
+import { ANOMALY_RULES } from '../anomalies/rules';
 import { toCents } from '../poc-anomalies/source';
 
 export type ReportKind = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'PERIOD';
@@ -111,11 +111,11 @@ export function reportDocument(c: ProcessingContext): ReportDocument | null {
         const amount = k.rows.filter(r => r.period === m && r.category === o.category && (BigInt(r.signedCents) < 0n) === (o.direction === 'OUT')).reduce((t, r) => t + BigInt(r.signedCents), 0n);
         if (amount !== 0n) unusual.push({ when: monthName(m), label: o.category, amount, why: 'Not a recurring item: seen once or twice in the verified history.' });
     }
-    const rule = (id: string) => flagged.get(id)!.findings.map(f => RULES[f.ruleId].title.toLowerCase()).join('; ');
+    const rule = (id: string) => flagged.get(id)!.findings.map(f => ANOMALY_RULES[f.ruleId].title.toLowerCase()).join('; ');
     for (const r of k.rows) if (r.category === NOT_IN_BOOKS && months.includes(r.period)) unusual.push({ when: r.date, label: r.counterparty, amount: BigInt(r.signedCents), why: flagged.has(r.rowId) ? `Not recorded in the books and still flagged: ${rule(r.rowId)}.` : 'Not recorded in the books; a correcting entry has been prepared.' });
     // By record, not by payee and date: two on one day, above all two that name no payee, are two records (#191).
     const listed = new Set(k.rows.filter(r => r.category === NOT_IN_BOOKS && months.includes(r.period)).map(r => r.rowId));
-    for (const [id, a] of flagged) if (!listed.has(id)) unusual.push({ when: a.row.date, label: a.row.counterparty, amount: toCents(a.row.signedAmount), why: `Still flagged after checking the books: ${rule(id)}.` });
+    for (const [id, a] of flagged) if (!listed.has(id)) unusual.push({ when: a.row.date, label: a.row.counterparty, amount: toCents(a.row.signedAmount), why: `${a.booked ? 'In the books, and still to be checked' : 'Still flagged after checking the books'}: ${rule(id)}.` });
 
     const periods = c.outputs.resolution?.periods ?? [];
     return {

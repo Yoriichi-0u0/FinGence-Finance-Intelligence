@@ -72,7 +72,7 @@ describe('it never says everything is explained when something was not checked',
         expect(t.confidence).toBe('No figure');
     });
     it('advises a check between the two', () => {
-        // One large payment the books hold is flagged: enough to leave the top band.
+        // Large payments the books do not confirm: enough to leave the top band.
         const big = [...year.outputs.bankRows].sort((a, b) => (toCents(a.signedAmount) < toCents(b.signedAmount) ? -1 : 1)).slice(0, 2).map(r => r.rowId), t = today(flagging(year, big));
         expect(t.notes.map(n => n.title)).toEqual(['Check advised']); expect(t.headline).toBe('Three payments in 2025 need you');
     });

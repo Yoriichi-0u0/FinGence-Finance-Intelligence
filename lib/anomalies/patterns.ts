@@ -1,0 +1,196 @@
+/**
+ * Payments the books cannot settle. The other rules ask whether a bank record looks odd, and the books answer: a record they
+ * hold is known. That is no answer here. An invoice paid twice, or a payment to a look-alike supplier, is usually booked as
+ * well, so it is compared with what the same payee was paid before, from the bank history and the statement.
+ *
+ * Each payment is judged by the ones before it, never by a later one, so a month and a whole year give the same answer. Money out to a named payee only. A finding is a reason to look, never a conclusion.
+ * Pure and deterministic: integer cents, no I/O, no model.
+ */
+import type { SourceRow } from '../poc-anomalies/source';
+import { fromCents, toCents } from '../poc-anomalies/source';
+import { groupDigits } from '../poc-anomalies/format';
+import { dayOf, documentNumbers, payeeKeyOf } from '../reconciliation/links';
+
+export const PATTERNS = {
+    SAME_INVOICE_AGAIN: { title: 'Same invoice paid again', basis: 'The same payee, amount and invoice number as an earlier payment that did not come back.' },
+    REGULAR_PAYMENT_TWICE: { title: 'Regular payment made twice', basis: 'A payment that goes out about once a month went out again within 20 days, for the same amount.' },
+    SAME_AMOUNT_AGAIN: { title: 'Same amount again within a week', basis: 'The same payee got exactly the same uneven amount within seven days, an amount it was not paid twice so before, and no invoice number tells the two apart.' },
+    NAME_CLOSE_TO_ANOTHER: { title: 'Name close to a known supplier', basis: 'The first payment to a name one letter away from a supplier paid at least three times before. Not for the names of people, which are often alike.' },
+    FAR_ABOVE_USUAL: { title: 'Far above the usual amount', basis: 'At least five times the most this payee was paid before, over three months or six payments, and not a small amount for this business. A slipped decimal point makes a payment ten times too large.' },
+    FIRST_PAYMENT_NO_INVOICE: { title: 'First payment, no invoice named', basis: 'A payee never seen in at least half a year of history, an amount among the largest tenth of this business, and no invoice number in the bank text or the books, where most suppliers have one. Not for salaries, taxes, loans and the like.' },
+    SEVERAL_AT_ONCE: { title: 'Several payments at once', basis: 'Three or more payments to one payee within four days, each within 10% of the one before and at least 80% of what this payee usually gets, together at least double its largest payment, which never happened before.' },
+} as const;
+export type PatternId = keyof typeof PATTERNS;
+/** Set on made-up practice data, the public samples and a simulated business, 24 December 2026. `times`: the owner's choice of that day, whether or not the books hold the payment. */
+export const PATTERN_LIMITS = { regularSeen: 3, regularGap: 20, regularMissed: 45, numberDays: 25, returnDays: 14, sameAmountDays: 7, fixedPrice: 4, knownPayments: 3, times: 5, baselineDays: 90, baselinePayments: 6, historyDays: 180, historyPayments: 20, largeShare: .9, together: 3, togetherDays: 4, togetherSpread: 10 } as const;
+
+export type PatternFinding = {
+    ruleId: PatternId; severity: 'HIGH' | 'MEDIUM';
+    /** The records it rests on, for the technical view. */
+    rationale: string;
+    /** A clause: what stands out. No record ID. */
+    saw: string;
+    /** What a person does next, in full sentences. No record ID. */
+    check: string;
+};
+export type PatternCandidate = { row: SourceRow; severity: 'HIGH' | 'MEDIUM'; findings: PatternFinding[] };
+
+
+type Paid = {
+    row: SourceRow; cents: bigint; day: number; payee: string; text: string; months: ReadonlySet<string>;
+    /** Numbers of invoices, and other numbers that may be anything: an account, a contract, a supplier's own numbering. */
+    invoices: ReadonlySet<string>; others: ReadonlySet<string>; naming: boolean;
+    /** Goes out together or for the same sum as a matter of course; and: nobody sends an invoice for it. */
+    routine: boolean; noInvoice: boolean;
+    back: boolean; next: Paid | null;
+};
+type Payee = { paid: Paid[]; most: Paid | null; byText: Map<string, Paid[]>; byCents: Map<bigint, Paid[]>; byNumber: Map<string, Paid[]>; runs: Paid[][]; ranBefore: boolean; pairs: Set<bigint>; supplier: boolean };
+
+const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** Where a value belongs in an ascending list. */
+function placeOf(list: bigint[], value: bigint) { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < value) lo = mid + 1; else hi = mid; } return lo; }
+
+/** One of several agreed parts of one invoice: equal amounts under one number are then expected. */
+const PART = /\b(part|partial|instal?lment|deposit|progress|ansuran)\b/i;
+/** Pay: no invoice is ever sent, and it goes out together. `STAFF` holds what a stranger can write as well, so it never silences the checks on who is paid. */
+const PAY = /\b(salar(?:y|ies)|payroll|wages?|gaji)\b/i;
+const STAFF = /\b(salar(?:y|ies)|payroll|wages?|gaji|upah|elaun|allowances?|bonus|claims?|tuntutan|commissions?|komisen|reload|top ?-?up)\b/i;
+/** Authorities and insurers by their name, and payments by their own official names. Never a bare word such as "tax": every tax invoice says it. */
+const AUTHORITY = /\b(lhdn|hasil dalam negeri|kwsp|epf|perkeso|socso|(?:tax|sst) authority|kastam|customs|ssm|suruhanjaya syarikat|jabatan|jpj|puspakom|hrd ?corp|majlis (?:bandaraya|perbandaran|daerah)|dewan bandaraya|zakat|takaful|insurance|insurans|assurance)\b/i;
+const OFFICIAL = /\b(pcb|cp ?(?:204|500)|sst ?-?02|epf|kwsp|socso|perkeso|eis|cukai (?:pintu|tanah|taksiran)|road ?tax|hire purchase|hp agreement|own account|transfer to savings|fixed deposit|simpanan tetap)\b/i;
+const CREDIT_NOTE = /\b(rebate|credit note|cn|discount|diskaun)\b/i;
+const COMPANY = /\b(sdn|bhd|berhad|plt|llp|ltd|enterprises?|trading|traders?|supplies|supply|suppliers?|services?|perkhidmatan|industr(?:y|ies)|holdings?|syarikat|perniagaan|stores?|kedai|works|solutions?|systems?|marketing|\w*mart|hardware|logisti\w+|transport|propert(?:y|ies)|realty|hartanah|resources|group|global|dealers?|seafood|foods?|poultry|farms?|motors?|electrical|printing|packaging|engineering|construction|consult\w+|agenc(?:y|ies)|clinic|klinik|pharmacy|farmasi|& (?:co|sons))\b/i;
+/** A person: named as one, or two to five plain words without anything a firm calls itself. Two people often have names alike. */
+const PERSON = /\b(bin|binti|bt|bte|anak|ak|a\/[lp])\b/i;
+const isPerson = (name: string) => PERSON.test(name) || (!COMPANY.test(name) && /^\p{L}+(?: \p{L}+){1,4}$/u.test(name.trim()));
+/** Series that number invoices. Any other number may be an account or a contract that every payment carries. */
+const INVOICE_SERIES = new Set(['INV', 'IV', 'PI', 'SI', 'TI', 'PINV', 'SINV', 'TAXINV']);
+/** These number invoices too when they are short; a long number after them is a customer's account. */
+const SHORT_SERIES = new Set(['BILL', 'CS', 'DO']);
+/** Numbers of the payment itself, which name nothing that was bought. */
+const PAYMENT_SERIES = new Set(['CHQ', 'PV', 'JV', 'TRF', 'IBG', 'FPX', 'REF', 'ACC', 'AC']);
+const MONTHS: Record<string, string> = Object.fromEntries([['jan', 'january januari'], ['feb', 'february februari'], ['mar', 'march mac'], ['apr', 'april'], ['may', 'mei'], ['jun', 'june'], ['jul', 'july julai'], ['aug', 'august ogo ogos'], ['sep', 'sept september'], ['oct', 'october okt oktober'], ['nov', 'november'], ['dec', 'december dis disember']].flatMap(([key, words]) => [key, ...words.split(' ')].map(w => [w, key])));
+const MONTH = new RegExp(`\\b(${Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|')})[-/ ]?(?:20)?\\d{0,2}\\b`, 'gi');
+
+/** The months a text names, and the text without them and without any word that holds a digit, so one month's text reads like the next one's. */
+const monthsIn = (text: string) => new Set([...text.matchAll(MONTH)].map(m => MONTHS[m[1].toLowerCase()]));
+const plainText = (description: string) => description.toLowerCase().replace(/^\[(debit|credit)\]\s*/, '').replace(MONTH, ' ').replace(/\S*\d\S*/g, ' ').replace(/[^\p{L}]+/gu, ' ').trim();
+function numbersIn(description: string, reference: string) {
+    const invoices = new Set<string>(), others = new Set<string>(); let naming = false;
+    for (const [series, numbers] of documentNumbers({ reference: '', description: description.replace(MONTH, ' ') })) for (const n of numbers) {
+        const long = n.replace(/\D/g, '').length;
+        if (INVOICE_SERIES.has(series) || (SHORT_SERIES.has(series) && long <= 6)) invoices.add(n);
+        // Nine digits and more are a telephone, a card or an account.
+        else if (long < 9) { others.add(`${series} ${n}`); if (!PAYMENT_SERIES.has(series)) naming = true; }
+    }
+    // A bank's reference column is mostly its own numbering. Only an invoice number in it says something.
+    for (const [series, numbers] of documentNumbers({ reference, description: '' })) if (INVOICE_SERIES.has(series)) for (const n of numbers) invoices.add(n);
+    return { invoices, others, naming: naming || invoices.size > 0 };
+}
+const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>) => { for (const x of a) if (b.has(x)) return true; return false; };
+/** The two name different invoices, or different months: then they are two payments. */
+const apart = (a: Paid, b: Paid) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
+const near = (a: Paid, b: Paid) => { const [low, high] = a.cents < b.cents ? [a.cents, b.cents] : [b.cents, a.cents]; return low * 100n >= high * BigInt(100 - PATTERN_LIMITS.togetherSpread); };
+
+/**
+ * One letter changed, added, left out, or swapped with its neighbor. A digit in place of a letter counts, a digit in place of a
+ * digit does not ("Branch 1", "Branch 2"), nor does a name that a bank cut short.
+ */
+export function oneLetterApart(a: string, b: string): boolean {
+    if (a === b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 5 || a.startsWith(b) || b.startsWith(a)) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    const sign = (c: string) => /[\p{L}\p{N}]/u.test(c), digits = (x: string, y: string) => /\d/.test(x) && /\d/.test(y);
+    if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) ? sign(a[i]) && sign(b[i]) && !digits(a[i], b[i]) : a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2) && !digits(a[i], b[i]);
+    const [long, short] = a.length > b.length ? [a, b] : [b, a];
+    return long.slice(i + 1) === short.slice(i) && /\p{L}/u.test(long[i]);
+}
+/** The name and every form of it with one sign left out: two names one letter apart share one of these. */
+const forms = (name: string) => [name, ...Array.from(name, (_, i) => name.slice(0, i) + name.slice(i + 1))];
+
+/**
+ * `rows` are the verified bank records to judge; `history` the verified bank history, whose own copy of the same months is left
+ * out; `books` what the ledger entries of a record say, by record ID: many banks never print an invoice number, and the books do.
+ */
+export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: ReadonlyMap<string, string> = new Map()): PatternCandidate[] {
+    if (!rows.length) return [];
+    const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows);
+    const all = [...history.filter(r => !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || a.row.rowId.localeCompare(b.row.rowId));
+    const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; payee: string; cents: bigint; day: number; note: boolean })[] = [];
+    for (const { row, day, cents, payee } of all) {
+        if (!payee || cents === 0n) continue;
+        if (cents < 0n) { events.push({ back: true, payee, cents: -cents, day, note: CREDIT_NOTE.test(row.description) }); continue; }
+        const said = `${row.description} ; ${books.get(row.rowId) ?? ''}`, about = row.description;
+        const paid: Paid = { row, cents, day, payee, text: plainText(row.description), months: monthsIn(row.description), ...numbersIn(said, row.reference), routine: STAFF.test(about) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null };
+        const last = latest.get(payee); if (last) last.next = paid;
+        latest.set(payee, paid); events.push(paid);
+    }
+    const first = events.find((e): e is Paid => 'row' in e)?.day ?? 0, sizes: bigint[] = [] /* smallest first */, out: PatternCandidate[] = [];
+    // Of the payees paid more than once that could send an invoice, how many had one: only where most do, a missing one says something.
+    let could = 0, had = 0, count = 0;
+    const money = (p: Paid, cents = p.cents) => `${p.row.currency} ${groupDigits(fromCents(cents))}`;
+
+    for (const e of events) {
+        if (!('row' in e)) {
+            knownIn.add(e.payee);
+            // The latest payment of this amount came back: it was not a payment after all. One return, one payment.
+            const paid = e.note ? undefined : payees.get(e.payee)?.byCents.get(e.cents)?.findLast(p => !p.back && e.day - p.day <= L.returnDays);
+            if (paid) paid.back = true;
+            continue;
+        }
+        const p = e, who = p.row.counterparty.trim(), typical = sizes[(sizes.length - 1) >> 1] ?? 0n;
+        const x: Payee = payees.get(p.payee) ?? { paid: [], most: null, byText: new Map(), byCents: new Map(), byNumber: new Map(), runs: [], ranBefore: false, pairs: new Set(), supplier: false };
+        const same = x.byCents.get(p.cents) ?? [], alike = p.text ? x.byText.get(p.text) ?? [] : [];
+
+        const listed = (n: string) => (x.byNumber.get(n) ?? []).filter(b => !b.back), pays = (b: Paid) => b.cents === p.cents && !PART.test(b.row.description);
+        let again: Paid | undefined, sure = false;
+        if (!PART.test(p.row.description)) {
+            for (const n of p.invoices) { const b = listed(n).findLast(pays); if (b && (!again || b.day > again.day)) { again = b; sure = true; } }
+            if (!again) for (const n of p.others) { const before = listed(n); if (before.length === 1 && pays(before[0]) && p.day - before[0].day < L.numberDays && !apart(before[0], p)) again = before[0]; }
+        }
+        const live = alike.filter(b => !b.back).slice(-1 - L.regularSeen), last = live.at(-1), gaps = live.slice(1).map((b, i) => b.day - live[i].day);
+        const twice = !again && last && last.cents === p.cents && p.day - last.day < L.regularGap && !apart(last, p) && gaps.length === L.regularSeen && gaps.every(g => g >= L.regularGap) && gaps.at(-1)! <= L.regularMissed ? last : undefined;
+        const before = same.at(-1), pair = !again && !twice && !p.routine && before && !before.back && same.length < L.fixedPrice && !x.pairs.has(p.cents) && p.day - before.day <= L.sameAmountDays && !apart(before, p) && p.cents % 1000n !== 0n && p.cents >= typical ? before : undefined;
+
+        // A run: payments of about one size, each within four days of the one before. Several can go on side by side.
+        for (const run of x.runs) if (run.length >= L.together && p.day - run.at(-1)!.day > L.togetherDays) x.ranBefore = true;
+        x.runs = x.runs.filter(run => p.day - run.at(-1)!.day <= L.togetherDays);
+        let run = x.runs.find(r => near(r.at(-1)!, p)); if (run) run.push(p); else x.runs.push(run = [p]);
+
+        if (judged.has(p.row)) {
+            const findings: PatternFinding[] = [];
+            const add = (ruleId: PatternId, severity: 'HIGH' | 'MEDIUM', rest: Paid[], saw: string, check: string) => findings.push({ ruleId, severity, saw, check, rationale: `${PATTERNS[ruleId].basis} Compared with ${rest.length ? rest.slice(-5).map(b => `${b.row.rowId} (${b.row.date}, ${money(b)})`).join(', ') : `${count} earlier payments, none to this payee`}.` });
+            const compare = (b: Paid, or: string) => `Compare it with the payment of ${longDate(b.row.date)}. ${or}, ask ${who} to pay it back.`;
+            if (again) add('SAME_INVOICE_AGAIN', sure ? 'HIGH' : 'MEDIUM', [again], `the same ${sure ? 'invoice' : 'number'} and amount were already paid on ${longDate(again.row.date)}`, compare(again, 'If one invoice was paid twice'));
+            if (twice) add('REGULAR_PAYMENT_TWICE', 'HIGH', [twice], `this payment goes out about once a month, and the same amount already went out on ${longDate(twice.row.date)}`, compare(twice, 'If it went out twice'));
+            if (pair) add('SAME_AMOUNT_AGAIN', 'MEDIUM', [pair], `exactly the same amount already went to ${who} on ${longDate(pair.row.date)}`, compare(pair, 'If it is one purchase'));
+
+            const close = !x.paid.length && !PAY.test(p.row.description) ? [...new Set(forms(p.payee).flatMap(f => known.get(f) ?? []))].filter(n => oneLetterApart(n, p.payee)).sort()[0] : undefined;
+            if (close) { const list = payees.get(close)!.paid, name = list.at(-1)!.row.counterparty.trim(); add('NAME_CLOSE_TO_ANOTHER', 'MEDIUM', list, `the name is one letter away from ${name}, paid ${list.length} times before`, `Check that this is ${name}, and that the money went to its usual bank account, before you pay again.`); }
+
+            const base = x.paid.length >= L.baselinePayments || (x.paid.length >= L.knownPayments && p.day - x.paid[0].day >= L.baselineDays);
+            // A payee known for a few ringgit of charges says nothing about a loan from the same bank.
+            if (x.most && base && p.cents >= x.most.cents * BigInt(L.times) && p.cents >= typical && x.most.cents * 20n >= typical) add('FAR_ABOVE_USUAL', 'MEDIUM', [x.most], `it is ${(Number(p.cents * 10n / x.most.cents) / 10).toFixed(1)} times the most FinGence has seen paid to ${who} before (${money(x.most)})`, `Check the amount against the invoice from ${who}.`);
+
+            if (!close && !x.paid.length && !knownIn.has(p.payee) && !p.naming && !p.noInvoice && count >= L.historyPayments && p.day - first >= L.historyDays && p.cents >= (sizes[Math.floor((sizes.length - 1) * L.largeShare)] ?? 0n) && could > 0 && had * 2 >= could) add('FIRST_PAYMENT_NO_INVOICE', 'MEDIUM', [], `it is the first payment FinGence has seen to ${who}, and nothing names an invoice for it`, `Find the invoice or the order, and who asked for the payment. Check the bank account before you pay ${who} again.`);
+
+            if (run.length >= L.together && p.day - run.at(-L.together)!.day <= L.togetherDays && !x.ranBefore && !p.routine && p.cents >= typical) {
+                let next = p.next; while (next && next.day - p.day <= L.togetherDays && !near(p, next)) next = next.next;
+                // Said once, on the last of them, so that one purchase is one thing to look at.
+                const more = next !== null && next.day - p.day <= L.togetherDays, days = p.day - run[0].day + 1;
+                const total = run.reduce((t, b) => t + b.cents, 0n), large = () => { const old = x.paid.filter(b => b.day < run[0].day).map(b => b.cents).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); return !old.length || (p.cents * 10n >= old[(old.length - 1) >> 1] * 8n && total >= old.at(-1)! * 2n); };
+                if (!more && large()) add('SEVERAL_AT_ONCE', 'MEDIUM', run.slice(0, -1), `it is payment number ${run.length} of about the same amount to ${who} ${days === 1 ? 'on one day' : `within ${days} days`}, ${money(p, total)} together`, `Look at the ${run.length} payments together. If they are for one purchase, check that the whole amount was approved.`);
+            }
+            if (findings.length) out.push({ row: p.row, severity: findings.some(f => f.severity === 'HIGH') ? 'HIGH' : 'MEDIUM', findings });
+        }
+
+        if (before && p.day - before.day <= L.sameAmountDays) x.pairs.add(p.cents);
+        const wasCounted = x.paid.length > 1, hadOne = x.supplier && wasCounted, push = <K>(map: Map<K, Paid[]>, key: K) => { const list = map.get(key); if (list) list.push(p); else map.set(key, [p]); };
+        x.paid.push(p); push(x.byText, p.text); push(x.byCents, p.cents); for (const n of p.invoices) push(x.byNumber, n); for (const n of p.others) push(x.byNumber, n);
+        if (!x.most || p.cents > x.most.cents) x.most = p;
+        if (p.invoices.size) x.supplier = true;
+        if (!p.routine && x.paid.length > 1) { if (!wasCounted) could++; if (x.supplier && !hadOne) had++; }
+        if (x.paid.length >= L.knownPayments && (x.supplier || !isPerson(p.row.counterparty)) && !known.get(p.payee)?.includes(p.payee)) for (const f of forms(p.payee)) known.set(f, [...known.get(f) ?? [], p.payee]);
+        payees.set(p.payee, x); sizes.splice(placeOf(sizes, p.cents), 0, p.cents); count++;
+    }
+    return out;
+}

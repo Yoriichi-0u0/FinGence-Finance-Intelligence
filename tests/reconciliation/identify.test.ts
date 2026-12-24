@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { quietBytes } from '../fixtures/quiet';
 import { join } from 'node:path';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { COUNTERPARTY_NOT_STATED } from '../../lib/interpretation/gates';
@@ -144,8 +145,11 @@ describe('naming the account of money the books do not show', () => {
         expect(interest('Interest income')).toEqual(new Set(['Interest income']));
     });
 
-    it('tells the reader what is still open instead of "nothing needs your attention"', () => {
-        expect(march.outputs.resolution!.summary).toMatch(/With these entries your books agree with the bank\. Nothing needs your attention\.$/);
+    it('tells the reader what is still open instead of "nothing needs your attention"', async () => {
+        const calm = await processDocuments(['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv'].map(f => ({ ...doc(f), bytes: quietBytes(doc(f).bytes) })));
+        expect(calm.outputs.resolution!.summary).toMatch(/With these entries your books agree with the bank\. Nothing needs your attention\.$/);
+        // March as it is holds one payment to check: the books agree, and that is all it says.
+        expect(march.outputs.resolution!.summary).toMatch(/With these entries your books agree with the bank\.$/);
         expect(quarter.outputs.resolution!.summary).toMatch(/With these entries your books agree with the bank\. 1 payment of SGD 1,299\.00 still needs you: nothing in your books says what it was for\.$/);
         expect(year.outputs.resolution!.summary).toMatch(/1 payment of MYR 7,450\.00 still needs you: nothing in your books says what it was for\.$/);
         expect(year.outputs.resolution!.summary).not.toContain('Nothing needs your attention');

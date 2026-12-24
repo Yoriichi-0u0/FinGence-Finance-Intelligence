@@ -10,6 +10,7 @@
  */
 import { nextMonth } from '../cash-forecast/next';
 import { ocrChecks, processingConfidence } from '../confidence';
+import { toCheck } from '../anomalies/resolve';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
@@ -62,7 +63,10 @@ export function periodName(months: string[]): string {
     return first.endsWith('-01') && last.endsWith('-12') ? first.slice(0, 4) : `${monthName(first, false)} to ${monthName(last)}`;
 }
 
-const needs = (r: NeedsYouRecord) => r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for, record it, then process again.'
+/** What stands out about a payment pattern, then what to do about it. */
+const whyAndWhat = (p: ReturnType<typeof toCheck>) => p ? `${p.saw[0].toUpperCase()}${p.saw.slice(1)}. ${p.check}` : undefined;
+const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check}${r.reconciliation ? ' It is not in your books either: do not record it before you know.' : ''}`
+    : r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for, record it, then process again.'
     : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers, correct your books, then process again.'
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
 
@@ -140,7 +144,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
     const records = needsYou(c), hung = records.flatMap(r => { const stitch = stitchOf.get(r.bankRecordId ? `b${r.bankRecordId}` : `l${r.ledgerRecordIds[0]}`); return stitch ? [{ r, stitch }] : []; });
     const open = hung.map(({ r, stitch }): Open => ({
         id: stitch.id, item: itemOf(r), date: format(dateOf(stitch), { day: 'numeric', month: 'long', ...(oneYear(s.months) ? {} : { year: 'numeric' }) }), payee: stitch.payee, amount: signed(fromCents(centsOf(stitch))),
-        needs: needs(r), href: r.reason === 'FLAGGED' ? '/anomalies' : '/reconciliation',
+        needs: needs(r, whyAndWhat(toCheck(o.anomalyResolution, r.bankRecordId))), href: r.reason === 'FLAGGED' ? '/anomalies' : '/reconciliation',
     }));
 
     const alone = o.notReconciled, { documents, rows: heldRows } = attentionCounts(c), one = alone.length === 1 ? alone[0] : null, side = (x: 'BANK' | 'LEDGER') => (x === 'BANK' ? 'bank statement' : 'books');
