@@ -180,6 +180,11 @@ describe('payments the books cannot settle', () => {
         expect(c.findings[0].check).toBe('Compare it with the payment of 3 March 2026. If one invoice was paid twice, ask Alpha to pay it back.');
         expect(c.findings[0].rationale).toContain('BANK-1');
     });
+    it('is not moved by a history that runs on after the statement', () => {
+        const end: Row[] = ['27', '30', '31'].map((d, i): Row => [`${i + 1}`, `2026-03-${d}`, 'Beta Trading', '-1480.00', `INV-90${i}`]), later: Row[] = [['x', '2026-04-02', 'Beta Trading', '-1480.00', 'INV-99'], ['y', '2026-04-03', 'Alpha Supplies Sdn Bhd', '-99000.00', 'INV-98']];
+        expect(flags(end, YEAR)).toEqual([['3', 'SEVERAL_AT_ONCE']]);
+        expect(flags(end, [...YEAR, ...later])).toEqual([['3', 'SEVERAL_AT_ONCE']]);
+    });
     it('stays quick with twenty thousand payments, to one payee or to as many', () => {
         const day = (i: number) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10), many = (row: (i: number) => Row) => rows(Array.from({ length: 20_000 }, (_, i) => row(i)));
         for (const list of [many(i => [`${i}`, day(Math.floor(i / 10)), 'Alpha Supplies', '-500.00', 'PAYMENT LEASE-4471']), many(i => [`${i}`, day(Math.floor(i / 20)), `Payee ${i.toString(36)} Trading`, `-${1000 + i % 977}.00`, 'PAYMENT'])]) {

@@ -3,7 +3,8 @@
  * hold is known. That is no answer here. An invoice paid twice, or a payment to a look-alike supplier, is usually booked as
  * well, so it is compared with what the same payee was paid before, from the bank history and the statement.
  *
- * Each payment is judged by the ones before it, never by a later one, so a month and a whole year give the same answer. Money out to a named payee only. A finding is a reason to look, never a conclusion.
+ * Each payment is judged by the ones before it, never by a later one, so a month and a whole year give the same answer.
+ * One thing looks ahead, within the statement only: several payments at once are said on the last of them. Money out to a named payee only. A finding is a reason to look, never a conclusion.
  * Pure and deterministic: integer cents, no I/O, no model.
  */
 import type { SourceRow } from '../poc-anomalies/source';
@@ -115,8 +116,8 @@ const forms = (name: string) => [name, ...Array.from(name, (_, i) => name.slice(
  */
 export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: ReadonlyMap<string, string> = new Map()): PatternCandidate[] {
     if (!rows.length) return [];
-    const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows);
-    const all = [...history.filter(r => !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || Number(a.cents > 0n) - Number(b.cents > 0n) || a.row.rowId.localeCompare(b.row.rowId));
+    const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows), end = [...statement].sort().at(-1)!;
+    const all = [...history.filter(r => r.period < end && !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || Number(a.cents > 0n) - Number(b.cents > 0n) || a.row.rowId.localeCompare(b.row.rowId));
     const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; payee: string; cents: bigint; day: number; note: boolean })[] = [];
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
