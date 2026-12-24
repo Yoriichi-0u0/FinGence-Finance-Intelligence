@@ -9,14 +9,14 @@
  * concluded and links to where the detail is.
  */
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
 import { CashLine } from '@/components/woven/cash-line';
-import { Fold } from '@/components/fold';
+import { Fold, useOpenedByLink } from '@/components/fold';
 import { Cloth } from '@/components/woven/cloth';
 import { PageThread } from '@/components/woven/page-thread';
 import { Stitch } from '@/components/woven/stitch';
@@ -40,25 +40,14 @@ const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-s
 const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2 sm:px-5';
 
-/** A link to a part of this page that waits behind its line opens it, also the second time it is tapped. */
-function useOpenedByLink() {
-    const page = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const open = (hash: string) => { const part = hash.length > 1 ? document.getElementById(hash.slice(1)) : null, fold = part && page.current?.contains(part) ? part.querySelector<HTMLDetailsElement>('details[data-fold]') : null; if (fold) fold.open = true; };
-        const tapped = (e: MouseEvent) => { const to = (e.target as Element).closest?.('a[href^="#"]')?.getAttribute('href'); if (to) open(to); }, moved = () => open(location.hash);
-        moved(); document.addEventListener('click', tapped); window.addEventListener('hashchange', moved);
-        return () => { document.removeEventListener('click', tapped); window.removeEventListener('hashchange', moved); };
-    }, []);
-    return page;
-}
-
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), page = useOpenedByLink(), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
     const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
     useEffect(() => { woven.add(c); }, [c]);
-    return <div ref={page}><PageThread className="@container">
+    useOpenedByLink();
+    return <PageThread className="@container">
         <header className="wide-ground selvedge dyed pb-6 pt-2 [--ground:var(--place)] @[46rem]:pb-8">
             {/* The top bar says this on a screen. */}
             <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
@@ -127,7 +116,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.</p>
             <SourceStrip context={c} />
         </footer>
-    </PageThread></div>;
+    </PageThread>;
 }
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;

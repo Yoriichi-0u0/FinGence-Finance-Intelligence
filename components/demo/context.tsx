@@ -47,6 +47,8 @@ export const DemoContext = createContext<Value | null>(null);
 
 const toBase64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+/** Whether this tab keeps a run that is being read again, so a page need not ask for documents meanwhile. */
+export const keepsRun = () => { try { return sessionStorage.getItem(STORAGE_KEY) !== null; } catch { return false; } };
 function readStored(): Stored | null {
     try { const raw = sessionStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) as Stored : null; } catch { return null; }
 }

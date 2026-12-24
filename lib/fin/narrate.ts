@@ -50,6 +50,12 @@ export function traceOf(stages: Stage[], processing: boolean): TraceLine[] {
 }
 
 /**
+ * Whether something in the run fell short, so its steps stand open: a step set aside, or a check that failed in a step that
+ * ran. A step that only had too little to go on, such as a plan without history, counts its checks as not passed and is neither.
+ */
+export const fellShort = (lines: TraceLine[]) => lines.some(l => l.state === 'set-aside' || (l.state !== 'not-run' && !!l.checks && l.checks.passed < l.checks.total));
+
+/**
  * The closing line once the run has ended: how many stages ran and how many checks passed, all counted from the stages.
  * It says "Done" only when every stage reported and the run did not fail; a run that stopped early says where.
  */

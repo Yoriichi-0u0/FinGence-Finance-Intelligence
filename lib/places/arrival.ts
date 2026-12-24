@@ -36,3 +36,13 @@ export function land(id: string | null, view: View): () => void {
     const stop = () => { unwatch(); quiet(); }, unwatch = view.watch(() => { if (place()) stop(); }), quiet = view.onAct(stop);
     return stop;
 }
+
+/**
+ * For an address that names a part of a page that gets its parts later. By then the browser may have moved the page to a part
+ * that is gone, so where it stands says nothing: only what the person did since does, and then they stay where they are. Once for a page.
+ */
+export function landLater(view: View): { land: (id: string) => void; stop: () => void } {
+    let over = false;
+    const stop = view.onAct(() => { over = true; });
+    return { stop, land: id => { stop(); if (!over && view.find(id)) land(id, view); over = true; } };
+}

@@ -95,7 +95,7 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
 
 ### The document beside what was read
 
-On the Documents page, each processed document can be shown side by side with what FinGence read from it. See [docs/architecture/document-evidence-view-v1.md](../architecture/document-evidence-view-v1.md).
+On the Documents page, each processed document is shown side by side with what FinGence read from it, open at once. See [docs/architecture/document-evidence-view-v1.md](../architecture/document-evidence-view-v1.md).
 - **Left:** the PDF pages, photo or table, with every read cell coloured by its field.
 - **Right:** the verified records, each linked to its source line.
 - The lines the AI model was shown are marked, and so are the cells where the OCR passes disagreed.
@@ -200,11 +200,22 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 
 A results page opens on what needs a person, the result, and one chart at most. The rest waits behind a line that names its result.
 
-- **`Fold`** (`components/fold.tsx`) is that line: a title, what it says (`say`: a count, a total, a verdict) and the part inside. `More` does the same for a long list inside a section. Never put something that needs a person in either; `BookedTwice` stays outside, beside the entries.
+- **`Fold`** (`components/fold.tsx`) is that line: a title, what it says (`say`: a count, a total, a verdict) and the part inside. `More` does the same for a long list inside a section. A page with links to folded parts calls `useOpenedByLink`, from the same file, which opens the part a link names. When the page gets its parts after it loads, it also lands on the one the address names, unless the person did something first (`landLater` in `lib/places/arrival.ts`). Never put something that needs a person in either; `BookedTwice` stays outside, beside the entries.
 - **Paper is complete.** `PrintFolds`, in the shell, opens every `details[data-fold]` while the browser prints and closes the same ones after.
 - **Tables on a phone** become cards, or one line a row when the caller passes `phone` (name, an optional second word, main figure). It is opt-in, so other callers keep their cards.
 - **Entries in groups:** `lib/reconciliation/entry-groups.ts` gives Today and Reconciliation the same groups, counts and exact totals.
 - **Tests:** `tests/demo/nothing-lost.test.ts` holds that every entry, record, reason and check is still on its page. `tests/demo/shorter-pages.test.ts` holds what stands open and how many words that is.
+
+### Documents, before and after a run
+
+`components/demo/data-workspace.tsx` is one page with two orders.
+
+- **Before a run, while it works, and when it fails:** choose, process, and what will be here, one after the other.
+- **Once there is a result:** the band says the same headline as Today (`readToday`), with **See what needs you** and **Choose new files**. Then whatever needs a person, the confidence and the main figures, and what FinGence read, open at once. The files joined, the steps, the chooser and Getting started are a line each at the end.
+- **Never behind a line:** a document set aside, the question about the currency, rows held back, files not joined, processing paused, a problem with saving, and the offer to join months. A tab that keeps a run reads it again after a reload; when that takes more than 4 seconds, the chooser comes back meanwhile. The steps stand open when one fell short (`fellShort` in `lib/fin/narrate.ts`) or there are no figures. Wherever files can be chosen, the notice about sample and test files stands with the chooser.
+- **From working to done** (`components/demo/turn.ts`): the page turns to the result only when no finger or button is down on it, and takes no tap for 400 ms after, so nobody presses what was not there. It then starts at the top, through `arriveAt`.
+- **Links:** `#results`, `#process`, `#choose`, `#held-back` and `#joined-files` lead to their part, and open it when it is folded.
+- **Tests:** `tests/demo/documents-nothing-lost.test.ts` holds every fact, link and action for eight kinds of run and both roles. `tests/demo/documents-shorter.test.ts` holds the order and what stands open. `tests/demo/documents-turn.test.ts` holds what counts as a finger or button that is down, and which links name a part of the page.
 
 ### Today, the first page
 
@@ -214,7 +225,7 @@ A results page opens on what needs a person, the result, and one chart at most. 
 - **Headline:** it says that everything is explained only when nothing is open, every month was compared, no document was set aside and confidence is high. The order of the other headlines is in the same file, and `tests/today/today.test.ts` covers each.
 - **Order:** the headline, what to check first, the open payments, the cloth, Fin's cards, what was settled, the entries, the cash, the months, how it was checked. It is one order for every width and for a screen reader, so on a phone the headline and the first open payment, with its amount and its actions, are on the first screen.
 - **Page:** `components/demo/today.tsx`. Up to three open records (two on a phone) stand on tags over the cloth (`components/woven/cloth.tsx`) and link to Anomalies or Reconciliation. `hang` in `lib/woven/layout.ts` places them: a string goes sideways only in the gap over the month names, then falls straight to its stitch, so two never cross. Nothing on the page can be approved, signed or undone.
-- **What waits behind a line:** the entries and how it was checked. What is still open in them does not: the entry that waits for its account stands under its line, months that are not settled are yellow with their word in sight, and the check stands open when confidence is not high, a step was set aside, or a check failed in a step that ran. A step that only had too little to go on, such as a plan without history, is named on the line instead. A link to a folded part opens it (`useOpenedByLink`).
+- **What waits behind a line:** the entries and how it was checked. What is still open in them does not: the entry that waits for its account stands under its line, months that are not settled are yellow with their word in sight, and the check stands open when confidence is not high, a step was set aside, or a check failed in a step that ran. A step that only had too little to go on, such as a plan without history, is named on the line instead. A link to a folded part opens it.
 - **Cash line:** month-end balances and the six-month plan, or the running movement by day when there is no plan. Amounts stay exact cents and become plain numbers only to draw.
 - **Adding to it:** give a new part its own `Part`, or a `Line` when its heading says the result, in `components/demo/today.tsx`, with its facts in `lib/today`. Put nothing above the open payments. `tests/today/nothing-lost.test.ts` holds every fact, count and link for ten kinds of run, and `tests/today/shorter.test.ts` the order and what stands open. Text written by AI must say so, and must keep its own gate.
 
@@ -236,7 +247,7 @@ A results page opens on what needs a person, the result, and one chart at most. 
 - **One source.** `lib/help/content.ts` holds the meanings, what is kept (`STORED`) and what AI is sent (`AI_SHARING`). The pages, confidence bands and definition, and known limits come from where the app already keeps them.
 - **Keep it true.** `tests/help/help.test.ts` checks the notice against the SQL and the code that builds AI requests. A change to what is stored, who sees it, how long it stays or what a model is sent changes `lib/help/content.ts` in the same pull request.
 - **What deleting a run leaves.** History deletes the saved run and its unused documents. The verified records (`fingence_ingestion`) and a server job's results (`fingence_processing`) stay, with no automatic deletion. The notice says so. A retention rule is still to be agreed with SAIC (#110).
-- **Getting started.** `components/help/getting-started.tsx` shows on Documents and on an empty Today. Hiding it is remembered for each person in that browser (`localStorage`, keyed by a short fingerprint of the email), so it needs no migration and comes back on another device. Today shows its own three steps only once the card is hidden.
+- **Getting started.** `components/help/getting-started.tsx` shows on Documents and on an empty Today; once Documents has a result, it is a line at the end. Hiding it is remembered for each person in that browser (`localStorage`, keyed by a short fingerprint of the email), so it needs no migration and comes back on another device. Today shows its own three steps only once the card is hidden.
 - **Not in the notice because they never run on the hosted app:** the ingestion experiments and finance chat PoC (`localAccessAllowed`), the Obsidian demo, and the local forecast model. Opening one there means adding it to `AI_SHARING`.
 
 ### No example pages

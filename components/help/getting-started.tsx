@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 import { useDemoProcessing } from '@/components/demo/context';
 import { usesOwnDocuments } from '@/components/demo/shared';
+import { Fold } from '@/components/fold';
 import { useWorkspace } from '@/components/workspace/context';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 
@@ -32,21 +33,21 @@ export function stepsDone(context: ProcessingContext | null) {
 }
 
 /** The first steps, on Documents and on an empty Today, until the person hides them. Nothing shows before that choice is known. */
-export function GettingStarted() {
+export function GettingStarted({ line = false }: { line?: boolean }) {
     const { session } = useWorkspace(), { context } = useDemoProcessing(), { key, shown } = useGettingStarted();
     if (!shown) return null;
     const done = stepsDone(context);
-    return <GettingStartedCard signedIn={!!session} sampleDone={done.sample} ownDone={done.own} onHide={() => hide(key)} />;
+    return <GettingStartedCard line={line} signedIn={!!session} sampleDone={done.sample} ownDone={done.own} onHide={() => hide(key)} />;
 }
 
-export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide }: { signedIn: boolean; sampleDone: boolean; ownDone: boolean; onHide: () => void }) {
+/** `line`: behind one line that says how far the person is, on a page that has something more important to show. */
+export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide, line = false }: { line?: boolean; signedIn: boolean; sampleDone: boolean; ownDone: boolean; onHide: () => void }) {
     const steps = [
         { title: 'Process a sample', detail: 'Fictional documents, ready to try.', href: '/data#choose', done: sampleDone },
         { title: 'Try your own documents', detail: 'Fictional or anonymised ones only.', href: '/data#choose', done: ownDone },
         ...(signedIn ? [{ title: 'Find it again in History', detail: 'Every run is saved there, for the whole team.', href: '/history', done: false }] : []),
     ];
-    return <section aria-labelledby="getting-started" className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl bg-[var(--brand-soft)] px-4 py-2 text-[15px]">
-        <h2 id="getting-started" className="font-semibold">Getting started</h2>
+    const inside = <>
         <ol className="flex flex-wrap gap-x-5">{steps.map((s, i) => <li key={s.title}>
             <Link href={s.href} title={s.detail} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
                 <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
@@ -54,5 +55,7 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide }: { 
             </Link></li>)}</ol>
         <Link href="/help" className="inline-flex min-h-11 items-center font-medium text-[var(--brand-ink)] underline underline-offset-4">Read the guide</Link>
         <button type="button" onClick={onHide} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[14px] font-medium hover:bg-[var(--surface)]"><X aria-hidden="true" size={16} />Hide<span className="sr-only"> getting started</span></button>
-    </section>;
+    </>, row = 'flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 text-[15px]';
+    return line ? <Fold title="Getting started" say={`${steps.filter(s => s.done).length} of ${steps.length} done`}><div className={row}>{inside}</div></Fold>
+        : <section aria-labelledby="getting-started" className={`mb-5 rounded-2xl bg-[var(--brand-soft)] ${row}`}><h2 id="getting-started" className="font-semibold">Getting started</h2>{inside}</section>;
 }

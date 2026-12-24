@@ -1,16 +1,21 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, FileText, Fingerprint, HardDrive, LoaderCircle, Play, RotateCcw, Server, ShieldAlert, Sparkles, Upload } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ArrowUp, Check, ChevronRight, FileText, Fingerprint, HardDrive, LoaderCircle, Play, RotateCcw, Server, ShieldAlert, Sparkles, Upload } from 'lucide-react';
+import { arriveAt } from '@/components/arrive';
+import { Fold, useOpenedByLink } from '@/components/fold';
 import { PageHeader, Panel } from '@/components/ui';
+import { Waiting } from '@/components/waiting';
 import { GettingStarted } from '@/components/help/getting-started';
 import { needsYou } from '@/lib/demo/attention';
 import { MAX_RUN_DOCUMENTS, onceEach, tooManyFiles } from '@/lib/document-ingestion/limits';
 import { JoinedFilesPanel, NotJoinedPanel } from './joined-files';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
 import { settledDifferences } from '@/lib/reconciliation/identify';
-import { nextNet } from '@/lib/today';
-import { useDemoProcessing } from './context';
+import { nextNet, readToday } from '@/lib/today';
+import { fellShort, traceOf } from '@/lib/fin/narrate';
+import { keepsRun, useDemoProcessing } from './context';
+import { useTurn } from './turn';
 import { AlreadyDone } from '@/components/workspace/already-done';
 import { JoinFromHere } from '@/components/workspace/join-months';
 import { DocumentEvidenceEntry } from './document-evidence';
@@ -20,9 +25,8 @@ import { InterpretationPanel } from './interpretation-panel';
 import { SetAsideDocuments } from './set-aside';
 import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
-import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, periodLabel, primaryButton } from './shared';
+import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, primaryButton, resultsEyebrow } from './shared';
 import { RunTrace } from '@/components/fin/run-trace';
-import { scrollBehavior } from '@/lib/motion';
 
 const SAMPLE = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
 /** A second fictional business: one quarter (January to March 2026) in SGD, with timing differences that clear across months. */
@@ -39,7 +43,13 @@ const FORMATS = [
     { label: 'Scanned (OCR)', paths: ['unfamiliar/bank-statement-march-2026-scan.pdf', 'unfamiliar/general-ledger-cash-march-2026-scan.jpg', 'demo-bank-history-2025-04-to-2026-03.csv'] },
 ];
 const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger (cash account)', BANK_HISTORY: 'Bank transaction history' };
+/** After this long, a page that is still reading its kept run gives the chooser back. */
+const SLOW_MS = 4000;
+const never = () => () => undefined, inBand = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 whitespace-nowrap';
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
+
+/** A result starts at its headline. The address may still name the part the person came from, which would open again. */
+function startAtTop() { if (location.hash) history.replaceState(history.state, '', location.pathname + location.search); arriveAt('/data'); }
 
 async function hex(bytes: Uint8Array) {
     const copy = new Uint8Array(bytes.byteLength); copy.set(bytes);
@@ -87,22 +97,37 @@ export default function DemoDataWorkspace() {
     // The assistant narrates the run (RunTrace); the full stage list with every check folds away unless asked for. A
     // quarantined run keeps it open to show exactly why.
     const [showStages, setShowStages] = useState(false), listOpen = quarantinedRun || showStages;
-    const current: Step = status === 'ready' && context ? 3 : selected.length || status === 'processing' ? 2 : 1;
-    // When a run finishes here, bring its results into view (they sit below the fold, especially on a phone).
-    const previous = useRef(status);
-    useEffect(() => {
-        if (previous.current === 'processing' && status === 'ready') document.getElementById('results')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-        previous.current = status;
-    }, [status]);
+    // The tab keeps a run and reads it again: until then it is not a page without one. Scans can take long, and then other files can be chosen meanwhile.
+    const restoring = useSyncExternalStore(never, keepsRun, () => false) && status === 'loading', [slow, setSlow] = useState(false), waiting = restoring && !slow, worked = useRef(false);
+    useEffect(() => { if (!restoring) return; const timer = setTimeout(() => setSlow(true), SLOW_MS); return () => { clearTimeout(timer); setSlow(false); }; }, [restoring]);
+    useEffect(() => { if (status !== 'ready') worked.current = status === 'processing'; }, [status]);
+    const finished = status === 'ready' && !!context, { running, settling } = useTurn(status === 'processing' || (status === 'loading' && !waiting), finished, () => {
+        if (worked.current) { startAtTop(); return; }
+        // A kept run came late, while files were being chosen: the person stays with those.
+        if (selected.length) history.replaceState(history.state, '', '#choose');
+        arriveAt(`/data${location.hash}`);
+    }), done = finished && !running;
+    const current: Step = finished ? 3 : selected.length || status === 'processing' ? 2 : 1;
+    // Asked to process again from the end of a result, the page gets short: the steps that are running come into view.
+    const wasDone = useRef(done);
+    useLayoutEffect(() => {
+        if (wasDone.current && running && status === 'processing') document.getElementById('process')?.scrollIntoView({ behavior: 'instant', block: 'start' });
+        wasDone.current = done;
+    }, [running, done, status]);
+    // While the steps and the preview under them grow, the browser would hold what is lower still and push the steps off the screen.
+    useLayoutEffect(() => {
+        if (!running) return;
+        const page = [document.documentElement.style, document.body.style];
+        for (const x of page) x.overflowAnchor = 'none';
+        return () => { for (const x of page) x.overflowAnchor = ''; };
+    }, [running]);
+    useOpenedByLink(done);
     /** Something is chosen, running or done: before that, the page is only the question of which documents. */
     const begun = !!selected.length || status === 'processing' || ended;
     const checks = liveStages.flatMap(x => x.checks), passed = checks.filter(c => c.passed).length;
+    const steps = traceOf(liveStages, false), notRun = steps.filter(l => l.state === 'not-run').length, short = fellShort(steps);
 
-    return <>
-        <PageHeader eyebrow="Documents" title="Process documents" description="Choose your bank statements and general ledgers, one file each or one for every month. Process them once, and every page shows the checked results." />
-        <GettingStarted />
-        <Steps current={current} reach={context ? 3 : begun ? 2 : 1} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
-        <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="mb-6 text-[14px] leading-relaxed">
+    const handled = <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="text-[14px] leading-relaxed">
             <div className="flex gap-2.5">
                 <ShieldAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--warn)]" />
                 {workspace.session || workspace.enabled
@@ -127,11 +152,8 @@ export default function DemoDataWorkspace() {
                     <p><Link href="/help#privacy" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">See everything that is kept, for how long, and what AI sees</Link></p>
                 </div>
             </details>
-        </section>
-        {paused ? <Callout role="alert" tone="bad" className="mb-6" title="Processing is paused by your administrator.">You can still look at earlier results; new documents cannot be processed until they resume it.{paused.reason ? ` Their note: ${paused.reason}` : ''}</Callout> : null}
-        <div className={`grid min-w-0 items-start gap-5 ${begun ? 'xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}`}>
-            <Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">
-                <div className="space-y-4 p-4 sm:p-5">
+        </section>;
+    const chooser = <div className="space-y-4 p-4 sm:p-5">
                     <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-4 text-center text-sm transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
                         <span className="inline-flex items-center gap-2 text-[17px] font-semibold text-[var(--brand-ink)]"><Upload aria-hidden="true" size={19} />Choose files</span>
                         <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · up to {MAX_RUN_DOCUMENTS} files · no labels needed</span>
@@ -152,17 +174,16 @@ export default function DemoDataWorkspace() {
                     {notice ? <Callout role="alert" tone="bad">{notice}</Callout> : null}
                     {counted ? <Callout role="status">{counted}</Callout> : null}
                     {selected.length ? <div>
-                        <p className="mb-2 text-[14px] font-semibold">{selected.length} {selected.length === 1 ? 'document' : 'documents'} chosen</p>
+                        <p className="mb-2 text-[14px] font-semibold">{selected.length} {selected.length === 1 ? 'document' : 'documents'} {finished && sameDocuments(selected, inputs) ? 'in the result now' : 'chosen'}</p>
                         <ul aria-label="Selected documents" className="space-y-1.5">{selected.map(d => <li key={d.name} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-sm"><FileText aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)]" /><span className="min-w-0 flex-1 break-all">{d.name}</span><span className="shrink-0 text-xs text-[var(--muted)]">{kb(d.bytes.byteLength)} · {d.provenance === 'PUBLIC_SYNTHETIC_SAMPLE' ? 'sample' : 'yours'}</span></li>)}</ul>
                     </div> : null}
                     {workspace.session && selected.length && !sameDocuments(selected, inputs) ? <AlreadyDone documents={selected} /> : null}
                     {begun ? <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4 sm:flex-row">
                         <button type="button" className={`${primaryButton} sm:flex-1`} disabled={busy || !selected.length || !!paused} onClick={() => void process(selected)}>{status === 'processing' ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Play aria-hidden="true" size={16} />}Process Financial Documents</button>
-                        <button type="button" className={button} disabled={busy || (status !== 'ready' && status !== 'failed')} onClick={() => { clear(); setSelected([]); }}><RotateCcw aria-hidden="true" size={16} />Clear results</button>
+                        <button type="button" className={button} disabled={busy || (status !== 'ready' && status !== 'failed')} onClick={() => { clear(); setSelected([]); startAtTop(); }}><RotateCcw aria-hidden="true" size={16} />Clear results</button>
                     </div> : null}
-                </div>
-            </Panel>
-            {begun ? <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>
+                </div>;
+    const processed = <>
                 <div className="border-b border-[var(--border)] px-4 py-3 sm:px-5">
                     <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold text-[var(--ink)]">{status === 'processing' ? `Stage ${Math.min(stageDone + 1, stages.length)} of ${stages.length}: ${stages[stageDone]?.title ?? 'finishing'}` : stageDone ? `${stageDone} of ${stages.length} stages · ${passed} of ${checks.length} checks passed` : 'Not started'}</span>{stageDone ? <button type="button" className="min-h-9 shrink-0 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2" aria-expanded={listOpen} onClick={() => setShowStages(v => !v)}>{listOpen ? 'Hide every check' : 'Show every check'}</button> : null}</div>
                     <div role="progressbar" aria-label="Processing progress" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={stageDone} className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><span className={`block h-full rounded-full transition-[width] duration-500 ${quarantinedRun ? 'bg-[var(--warn)]' : status === 'ready' ? 'bg-[var(--good)]' : 'bg-[var(--brand)]'}`} style={{ width: `${(stageDone / stages.length) * 100}%` }} /></div>
@@ -193,27 +214,41 @@ export default function DemoDataWorkspace() {
                 </ol> : stageDone || status === 'processing' ? null : <p className="px-4 py-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">Press <strong className="text-[var(--ink)]">Process Financial Documents</strong>. FinGence identifies them, checks every record in {stages.length} stages and reconciles the bank against the ledger. It takes a few seconds.</p>}
                 {aiWait && status === 'processing' ? <Callout role="status" tone="warn" className="m-4"><span className="inline-flex items-center gap-2"><LoaderCircle aria-hidden="true" className="shrink-0 animate-spin" size={16} />Waiting about {aiWait} s for the AI provider&apos;s per-minute limit before interpreting the next document.</span></Callout> : null}
                 {error ? <Callout role="alert" tone="bad" className="m-4">{error}</Callout> : null}
-            </Panel> : null}
+    </>;
+    /** The documents as chosen, until they have been processed (then the side-by-side view shows them). */
+    const preview = selected.length && !(finished && sameDocuments(selected, inputs)) ? <DocumentPreview documents={selected} /> : null;
+    const pausedNotice = paused ? <Callout role="alert" tone="bad" title="Processing is paused by your administrator.">You can still look at earlier results; new documents cannot be processed until they resume it.{paused.reason ? ` Their note: ${paused.reason}` : ''}</Callout> : null;
+    if (waiting) return <><PageHeader eyebrow="Documents" title="Documents" />{pausedNotice ? <div className="mb-6">{pausedNotice}</div> : null}<Waiting what="Loading your results" shape="cards" /></>;
+    if (!done) return <>
+        <PageHeader eyebrow="Documents" title="Process documents" description={`Choose your bank statements and general ledgers, one file each or one for every month. Process them once, and every page shows the checked results.`} />
+        {restoring ? <Waiting className="mb-6" what="Loading your results. You can choose other files meanwhile" shape="none" /> : null}
+        <GettingStarted />
+        <Steps current={current} reach={context ? 3 : begun ? 2 : 1} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
+        <div className="mb-6">{handled}</div>
+        {pausedNotice ? <div className="mb-6">{pausedNotice}</div> : null}
+        <div className={`grid min-w-0 items-start gap-5 ${begun ? 'xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}`}>
+            <Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">{chooser}</Panel>
+            {begun ? <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>{processed}</Panel> : null}
         </div>
-        {/* Step 1's preview: the documents as chosen, until they have been processed (then the side-by-side view shows them). */}
-        {selected.length && !(context && status === 'ready' && sameDocuments(selected, inputs)) ? <DocumentPreview documents={selected} /> : null}
-        {context ? <div className="mt-6 space-y-5">
-            {scope && out?.reconciliation && out.totals ? <Panel className="scroll-mt-20" id="results" title="Verified outputs" eyebrow={`Step 3 · Results · ${scope.businessName} · ${periodLabel(scope.period)} · ${scope.currency}`}>
-                <ConfidenceCard context={context} className="mx-4 mt-4 sm:mx-5 sm:mt-5" />
-                <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4">
-                    <Stat label="Net movement" value={money(scope.currency, out.totals.net)} detail={`${out.totals.rows} bank records`} />
-                    <Stat label="Bank − ledger difference" value={money(scope.currency, out.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(scope.currency, out.reconciliation.cashMovement.ledger)}`} />
-                    <Stat label="Matched automatically" value={`${out.reconciliation.counts.MATCH_EXACT + out.reconciliation.counts.MATCH_DATE_SHIFT} of ${out.reconciliation.results.length}`} detail={out.resolution ? `${settledDifferences(out.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
-                    <Stat label="Next month, expected net" value={next ? money(scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
-                </div>
-                <nav aria-label="Connected results" className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[var(--border)] p-4 sm:px-5">
-                    <Link href="/" className={`${primaryButton} mr-1`}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link>
-                    {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
-                </nav>
-                {context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}
-            </Panel> : out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : <Panel className="scroll-mt-20" id="results" title="Outputs" eyebrow="Step 3 · Results"><p className="p-5 text-sm">No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under Process and check above.</p></Panel>}
-            {scope && serverJobs && workspace.session ? <JoinFromHere processingId={context.processingId} /> : null}
-            {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
+        {preview}
+    </>;
+
+    // Done: how it went and the way on, then what needs a person, the figures and the documents. The finished steps are a line each.
+    const figures = scope && out?.reconciliation && out.totals ? { ...out, scope, totals: out.totals, reconciliation: out.reconciliation } : null, said = `${stageDone} of ${stages.length} stages, ${passed} of ${checks.length} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`, read = context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').length;
+    const checked = <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
+    const again = <div className="space-y-1 pt-1">
+        <p className="px-4 pt-3 text-[15px] leading-relaxed text-[var(--muted-strong)] sm:px-5">Bank statements and general ledgers, one file each or one for every month.{figures ? ' The result above stays until you process them.' : ''}</p>
+        <div className="px-4 pt-3 sm:px-5">{handled}</div>{chooser}{preview ? <div className="px-4 pb-4 sm:px-5 sm:pb-5 [&>*]:mt-0">{preview}</div> : null}
+    </div>;
+    return <div className={settling ? 'pointer-events-none' : undefined}>
+        <section id={out?.notJoined ? undefined : 'results'} className="scroll-mt-20">
+            <PageHeader eyebrow={scope ? `Documents · ${resultsEyebrow(scope)}` : 'Documents'} title={figures ? readToday(context)?.headline ?? 'Your documents are checked' : 'No result from these files'}
+                description={figures ? <><strong className="font-semibold text-[var(--ink)]">{figures.scope.businessName}.</strong> FinGence read {read} {read === 1 ? 'document' : 'documents'} with {figures.totals.rows} bank records. <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>.</>
+                    : out?.notJoined ? <>The files do not fit together, so nothing was processed. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</> : <>No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</>}
+                actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={primaryButton}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
+            <div className="-mt-3 space-y-5 sm:-mt-2">
+                {pausedNotice}
+                {out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : null}
             <SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
             {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
@@ -222,8 +257,35 @@ export default function DemoDataWorkspace() {
                     <span key="d" className="break-all">{h.document}</span>, h.line, h.reason, h.recordId ?? 'Unreadable', h.date ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(scope?.currency ?? '', h.signedAmount),
                 ])} /></div>
             </Panel> : null}
+                {figures ? <div>
+                    <h2 className="sr-only">Verified outputs</h2>
+                    <div className="space-y-3">
+                        <ConfidenceCard context={context} />
+                        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    <Stat label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
+                    <Stat label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
+                    <Stat label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
+                    <Stat label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
+                        </div>
+                    </div>
+                    <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">
+                    {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
+                    </nav>
+                    <div className="mt-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
+                </div> : null}
+            </div>
+        </section>
+        <div className="mt-5 space-y-5">
+            {scope && serverJobs && workspace.session ? <JoinFromHere processingId={context.processingId} /> : null}
+            {figures ? short ? checked : null : <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">{checked}<Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Try again">{again}</Panel></div>}
             {/* What FinGence read, next to each document as supplied: open at once, as SAIC asked. */}
             <DocumentEvidenceEntry context={context} inputs={inputs} defaultOpen />
+            <div className="space-y-3">
+                {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
+                {figures && !short ? <Fold id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
+                {figures ? <Fold id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
+                <GettingStarted line />
+            </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}
             {technical ? <details className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-panel)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />Technical details<span className="ml-auto text-xs font-normal text-[var(--muted)]">Admins and Superadmins</span></summary>
@@ -240,8 +302,9 @@ export default function DemoDataWorkspace() {
                     <InterpretationPanel context={context} />
                 </div>
             </details> : null}
-        </div> : null}
-    </>;
+            <p><a href="#results" className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 print:hidden"><ArrowUp aria-hidden="true" size={16} />Back to the result</a></p>
+        </div>
+    </div>;
 }
 
 type Step = 1 | 2 | 3;

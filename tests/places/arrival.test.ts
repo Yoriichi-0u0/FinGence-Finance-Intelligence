@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { arrival, land, stepOf } from '../../lib/places/arrival';
+import { arrival, land, landLater, stepOf } from '../../lib/places/arrival';
 
 /**
  * Opening or closing a period starts at the top of the page it leads to. Next moves the scroll only when the page itself
@@ -18,7 +18,7 @@ const page = (start: { h1?: Fake; ids?: Record<string, Fake> }) => {
         scrollTo: (o: unknown) => { scrolls.push(o); }, find: (id: string | null) => ((id ? now.ids?.[id] : now.h1) ?? null) as unknown as HTMLElement | null,
         watch: (tell: () => void) => { changed = tell; return () => { changed = null; }; }, onAct: (tell: () => void) => { events.set('act', tell); return () => { events.delete('act'); }; },
     };
-    return { view, scrolls, appear: (more: { h1?: Fake; ids?: Record<string, Fake> }) => { Object.assign(now, more); changed?.(); }, act: () => events.get('act')?.(), watching: () => !!changed };
+    return { view, scrolls, appear: (more: { h1?: Fake; ids?: Record<string, Fake> }) => { Object.assign(now, more); changed?.(); }, act: () => events.get('act')?.(), watching: () => !!changed, acting: () => events.has('act') };
 };
 
 describe('when a person has arrived', () => {
@@ -66,4 +66,27 @@ describe('every way in', () => {
         expect(source('places')).toMatch(/title="Open another run" onNavigate=\{\(\) => arriveAt\('\/history'\)\}/);
     });
     it('and the shell, which stays while pages change, does the landing', () => { expect(source('app-shell')).toContain('<Arrive />'); });
+});
+
+/**
+ * A tab that keeps a run shows the page without it first. The browser goes to the part of that page the address names, or as
+ * near as it gets, so where the page stands does not say whether a person scrolled.
+ */
+describe('an address that names a part of a page that gets its parts later', () => {
+    it('leads to the part once it is there, wherever the browser had put the page', () => {
+        const early = element('the first chooser'), chooser = element('the chooser', element('its heading')), p = page({ ids: { choose: early } }), later = landLater(p.view);
+        expect(early.scrolled).toEqual([]); p.appear({ ids: { choose: chooser } }); later.land('choose');
+        expect(early.scrolled).toEqual([]); expect(chooser.scrolled).toEqual([{ block: 'start', behavior: 'instant' }]); expect(p.scrolls).toEqual([]);
+    });
+    it('leaves a person who did something meanwhile where they are', () => {
+        const chooser = element('the chooser'), p = page({ ids: { choose: chooser } }), later = landLater(p.view);
+        p.act(); later.land('choose'); expect(chooser.scrolled).toEqual([]); expect(chooser.focused).toEqual([]);
+    });
+    it('does so once: a later run in the same tab says itself where the person lands', () => {
+        const chooser = element('the chooser'), p = page({ ids: { choose: chooser } }), later = landLater(p.view); later.land('choose'); later.land('choose'); expect(chooser.scrolled).toHaveLength(1);
+    });
+    it('goes nowhere for a part the page does not have, and listens no more once it is done or called off', () => {
+        const p = page({}), later = landLater(p.view); later.land('gone'); expect(p.scrolls).toEqual([]); expect(p.watching()).toBe(false); expect(p.acting()).toBe(false);
+        const q = page({}); landLater(q.view).stop(); expect(q.acting()).toBe(false);
+    });
 });

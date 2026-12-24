@@ -31,11 +31,18 @@ const BY_CHECK: Record<GateId, SetAside> = {
     scope: says('It does not clearly say whose account it is, which currency it is in, or which period it covers.', 'Include the first page, with the account number, the currency and the statement period.'),
     account: says('It is not clear that this ledger covers one bank or cash account.', 'Export the ledger of one bank or cash account, with the account named at the top.'),
 };
+const HISTORY: [RegExp, SetAside][] = [
+    [/^History does not agree with/, says('Its transactions do not match the bank statement for the same months.', 'Export the history again from the same account as the statement, covering all of its months, and process again.')],
+    [/^History does not cover/, says('It is of another business, or in another currency, than the bank statement.', 'Choose the history of the same account, and process again.')],
+    [/^(?:INVALID_ROWS|UNREADABLE)/, says('Some of its rows could not be read, and a bank history is used whole or not at all.', 'Correct those rows or export it again, then process again.')],
+    [/^EMPTY/, says('It holds no transactions.', 'Export it again for the months you need, then process again.')],
+    [/^TOO_MANY_ROWS/, says('It holds more transactions than FinGence reads in one history.', 'Export fewer months, then process again.')],
+];
 const CURRENCY: SetAside = { why: 'Everything in it could be read, but it never says which currency it is in.', next: 'Choose the currency, and FinGence checks it again.', asks: 'CURRENCY' };
 const BUSY = new Set(['RATE_LIMITED', 'CLIENT_RATE_LIMITED', 'BUDGET_RATE_LIMITED']);
 
 /** Null when the document was accepted. */
-export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'>): SetAside | null {
+export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'> & Partial<Pick<ProcessedDocument, 'bytes'>>): SetAside | null {
     if (d.decision === 'AUTO_ACCEPTED') return null;
     const i = d.interpretation;
     if (i?.needs === 'CURRENCY') return CURRENCY;
@@ -44,8 +51,13 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     const check = i?.checks.find(k => !k.passed);
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
     if (/^(?:Not read|Workbook not read)/.test(d.reason)) return says('FinGence could not read any text or table in this file.', 'Check that it opens and is not locked with a password. If it is a scan, try a clearer one.');
+    if (d.bytes === 0) return says('It is empty.', 'Export it again, then process again.');
+    if (/^Not a UTF-8 CSV/.test(d.reason)) return says('Its text could not be read, which often means that it was not saved as UTF-8.', 'Save it again as "CSV UTF-8" or as an Excel workbook, and process again.');
     if (/evaluation or ground-truth/.test(d.reason)) return says('It holds columns with the answers of a test set, which are never used as a source.', 'Upload the original document instead.');
     if (/^More than one bank history/.test(d.reason)) return says('There is more than one bank history, and FinGence does not choose between them.', 'Keep the one that covers the most months, and process again.');
+    // A bank history is recognised first and compared with the statement after, so its layout is never what was wrong (lib/demo/pipeline.ts).
+    const history = HISTORY.find(([reason]) => reason.test(d.reason));
+    if (history) return history[1];
     if (/^Larger than/.test(d.reason)) return says('It is too large for FinGence to read.', 'Split it into shorter periods.');
     return says('Its columns are not in a layout FinGence knows, and the AI that reads new layouts is not on here.', 'Use one of the sample layouts, or ask an Admin to turn the AI on.');
 }

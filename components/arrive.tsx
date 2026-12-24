@@ -11,7 +11,7 @@ const subscribe = (tell: () => void) => { listeners.add(tell); return () => { li
 export const arriveAt = (to: string) => put(arrival(to, location.pathname));
 
 const ACTS = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
-const VIEW: View = {
+export const VIEW: View = {
     scrollTo: to => window.scrollTo(to), find: id => (id ? document.getElementById(id) : document.querySelector<HTMLElement>('main h1')),
     watch: tell => { const seen = new MutationObserver(tell); seen.observe(document.querySelector('main') ?? document.body, { childList: true, subtree: true }); return () => seen.disconnect(); },
     onAct: tell => { for (const act of ACTS) window.addEventListener(act, tell, { passive: true }); return () => { for (const act of ACTS) window.removeEventListener(act, tell); }; },
