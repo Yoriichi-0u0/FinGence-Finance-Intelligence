@@ -200,7 +200,7 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 
 A results page opens on what needs a person, the result, and one chart at most. The rest waits behind a line that names its result.
 
-- **`Fold`** (`components/fold.tsx`) is that line: a title, what it says (`say`: a count, a total, a verdict) and the part inside. `More` does the same for a long list inside a section. A page with links to folded parts calls `useOpenedByLink`, from the same file, which opens the part a link names. Never put something that needs a person in either; `BookedTwice` stays outside, beside the entries.
+- **`Fold`** (`components/fold.tsx`) is that line: a title, what it says (`say`: a count, a total, a verdict) and the part inside. `More` does the same for a long list inside a section. A page with links to folded parts calls `useOpenedByLink`, from the same file, which opens the part a link names. When the page gets its parts after it loads, it also lands on the one the address names, unless the person did something first (`landLater` in `lib/places/arrival.ts`). Never put something that needs a person in either; `BookedTwice` stays outside, beside the entries.
 - **Paper is complete.** `PrintFolds`, in the shell, opens every `details[data-fold]` while the browser prints and closes the same ones after.
 - **Tables on a phone** become cards, or one line a row when the caller passes `phone` (name, an optional second word, main figure). It is opt-in, so other callers keep their cards.
 - **Entries in groups:** `lib/reconciliation/entry-groups.ts` gives Today and Reconciliation the same groups, counts and exact totals.
