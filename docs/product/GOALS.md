@@ -9,6 +9,8 @@
 - **Right or silent.** No wrong amount is ever shown. When FinGence cannot check something, it says so.
 - **Quick.** A page answers a tap within 1 second. Fin answers a simple question within 5 seconds, and shows what it is doing from the first second.
 
+**On the live site, 26 December 2026:** a tap on a page in the menu starts to show it in 0.2 to 0.35 s, but the first opening of Documents took 2.7 s. Three simple questions to Fin took 2.6, 4.6 and 4.6 s, all right, but its first step arrived after 1.8 to 3.4 s. Those two miss the goal. Each was timed once or twice, on one computer.
+
 "Today" is what has been measured. "Not measured" is a gap to close, not a pass.
 
 ## Fin, the assistant
@@ -61,7 +63,7 @@
 | --- | --- | --- | --- |
 | Makes a PDF report | Copying figures into a report | Ready within 5 s, with the same figures as the pages | The figures match, held by tests; time on the live site not measured |
 | Writes an AI report | Writing the commentary | All five parts pass their checks; ready within 25 s | All five parts; 26 to 29 s with fast mode (43 to 63 s before) |
-| Keeps the team's history | Finding last month's file and who made it | Any saved month opens within 3 s with the same figures | The figures match; time not measured |
+| Keeps the team's history | Finding last month's file and who made it | Any saved month opens within 3 s with the same figures | The figures match; a full year opened in 2.0 s on the live site, timed once |
 
 ## Team and safety
 
@@ -76,6 +78,6 @@
 
 ## What this says about the order of work
 
-1. **Quicker.** With fast mode and the move to Singapore, Fin meets its goal and the AI report nearly does. The pages are measured again once that is live.
+1. **Quicker.** With fast mode and the move to Singapore, Fin answers within its goal and the AI report nearly does. Two waits are left: the first opening of Documents, and the time before Fin shows its first step.
 2. **More work taken away.** Fin still waits to be asked for most things, and a person still looks into each open item.
 3. **Not measured.** Six features have no figure at all yet, and Fin's own review has none for what it misses.
