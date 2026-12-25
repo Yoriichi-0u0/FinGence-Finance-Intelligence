@@ -37,6 +37,11 @@ export const choseInside = () => chosenModel() === GB10_ID;
 let usual: string | null = null;
 /** Qwen4 does the work, on a machine other people use too, so nothing starts there without a click. */
 export const onSharedMachine = () => (chosenModel() ?? usual) === GB10_ID;
+let gb10Here = false;
+/** What the server said: a GB10 is set up on its computer. */
+export const noteGb10 = (here: boolean) => { gb10Here = here; };
+/** While the list cannot be read, whether Qwen4 could be the one that works. Where it cannot, as on the live site, everything goes on as without a list. */
+export const insideIsPossible = () => choseInside() || gb10Here;
 /** The chosen model in the words of a note: "Claude took too long…". */
 export const chosenName = () => onSharedMachine() ? 'Qwen4' : 'Claude';
 

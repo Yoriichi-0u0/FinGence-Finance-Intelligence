@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { agentField, chooseModel, chosenModel, chosenName, CLAUDE_ID, GB10_ID, groqField, loadModels } from '../../lib/ai-models/choice';
+import { agentField, insideIsPossible, chooseModel, chosenModel, chosenName, CLAUDE_ID, GB10_ID, groqField, loadModels } from '../../lib/ai-models/choice';
 import { writeWithClaude } from '../../lib/ai-report/agent-writer';
 import { agentAvailable, askAgentTurn, taskAvailable } from '../../lib/fin/agent-client';
 import { runTaskStore } from '../../lib/fin/run-task';
@@ -64,6 +64,12 @@ describe('each request follows it', () => {
         answer = () => Response.json({ available: false, inside: true });
         expect([await taskAvailable('report'), await agentAvailable()]).toEqual([false, false]); chooseModel(GB10_ID); expect([await taskAvailable('report'), await agentAvailable()]).toEqual([true, true]);
         answer = () => Response.json({ available: false }); expect(await taskAvailable('report')).toBe(false);
+    });
+    it('while the list cannot be read, only a person or a computer with Qwen4 has to wait for it', async () => {
+        answer = () => Response.json({ available: true }); await agentAvailable(); expect(insideIsPossible()).toBe(false);
+        chooseModel(GB10_ID); expect(insideIsPossible()).toBe(true); chooseModel(null);
+        answer = () => Response.json({ available: true, inside: true }); await agentAvailable(); expect(insideIsPossible()).toBe(true);
+        answer = () => Response.json({ available: true }); await agentAvailable(); expect(insideIsPossible()).toBe(false);
     });
     it('gives the server\'s own reason when there is one', async () => {
         chooseModel(GB10_ID); answer = () => Response.json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, { status: 409 });

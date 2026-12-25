@@ -3,12 +3,12 @@
  * happens when Claude gives no answer. Only an unavailable Claude goes on to the assistant's other AI; a refusal, a limit
  * or an answer that failed its checks ends at FinGence's own rules, so no other model is asked until one says yes.
  */
-import { agentField, choseGroq, choseInside, chosenName, onSharedMachine } from '../ai-models/choice';
+import { agentField, choseGroq, choseInside, chosenName, noteGb10, onSharedMachine } from '../ai-models/choice';
 import type { ProcessingContext } from '../demo/pipeline';
 import { AGENT_VERSION, type AgentReply, type AgentRequestBody } from './agent-wire';
 
 /** Qwen4 can do what Claude is not turned on for here, but only for someone who chose it. Ask again when the choice changes. */
-const forThisPerson = (s: { available?: unknown; inside?: unknown }) => s.available === true || (s.inside === true && choseInside());
+const forThisPerson = (s: { available?: unknown; inside?: unknown }) => { noteGb10(s.inside === true); return s.available === true || (s.inside === true && choseInside()); };
 export async function agentAvailable(): Promise<boolean> {
     try { const r = await fetch('/api/ai/agent', { cache: 'no-store' }); return r.ok && forThisPerson(await r.json()); }
     catch { return false; }

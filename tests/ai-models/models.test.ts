@@ -35,6 +35,15 @@ describe('the models a person can choose', () => {
         const once = groq(); await modelList({ fetch: once.fetch }); await modelList({ fetch: once.fetch }); expect(once.asked).toBe(1);
         forgetModels(); expect((await modelList({ fetch: groq({}, 500).fetch })).models.map(m => m.id)).toEqual([CLAUDE_ID, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
     });
+    it('keeps the last list while Groq is down, and does not make every question wait for it', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            await modelList({ fetch: groq().fetch }); vi.setSystemTime(Date.now() + 11 * 60_000);
+            const down = groq({}, 503); expect((await modelList({ fetch: down.fetch })).models.map(m => m.id)).toContain('new-lab/brand-new-90b');
+            await groqChoice('qwen/qwen3.8-27b', { fetch: down.fetch }); await modelList({ fetch: down.fetch }); expect(down.asked).toBe(1);
+            vi.setSystemTime(Date.now() + 61_000); await modelList({ fetch: down.fetch }); expect(down.asked).toBe(2);
+        } finally { vi.useRealTimers(); }
+    });
     it('offers Qwen4 only where a GB10 is set up on this computer, and says when it does not answer', async () => {
         withGb10();
         const up = (await modelList({ fetch: (async (u: string) => String(u).includes('groq') ? Response.json({ data: GROQ }) : Response.json({ data: [] })) as typeof fetch })).models.find(m => m.id === GB10_ID);

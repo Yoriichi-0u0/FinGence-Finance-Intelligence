@@ -11,7 +11,7 @@ import { useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
-import { chosenModel, chosenName, choseInside, groqField, onSharedMachine } from '@/lib/ai-models/choice';
+import { chosenModel, chosenName, choseInside, groqField, insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { agentAvailable, aiHere, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
 import { NEXT_STEPS } from '@/lib/fin/answer';
 import { agentContext, stepWords, type AgentReply } from '@/lib/fin/agent-wire';
@@ -224,8 +224,8 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
                 else set({ pending: false, model: undefined, note: `${name} answers once a period is open. Here is the short version meanwhile.`, text: whereToStart(finPage(pathname)), links: ['/data'] });
                 return;
             }
-            // Nobody can say which model works here, so nothing is sent to one that may not be it.
-            if (mayAsk && !models) {
+            // Nobody can say whether Qwen4 works here, so nothing is sent to another company.
+            if (mayAsk && !models && insideIsPossible()) {
                 setIssue('UNREACHABLE');
                 if (facts) set({ pending: false, text: FIN_FALLBACK.unavailable, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)) });
                 else set({ pending: false, text: offlineGuide(finPage(pathname)), links: ['/data'] });

@@ -9,7 +9,7 @@ import { useDemoProcessing } from '@/components/demo/context';
 import { Table, button, money, outflow, periodLabel, primaryButton, resultsEyebrow, usesOwnDocuments } from '@/components/demo/shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, AI_REPORT_VERSION, precedingMonths, waitableLimit, writeReportSection, type AiReportSectionId } from '@/lib/ai-report/sections';
-import { chosenModel, chosenName, onSharedMachine } from '@/lib/ai-models/choice';
+import { chosenModel, chosenName, insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { modelsNow, useModels } from '@/components/fin/models';
 import { writeWithClaude } from '@/lib/ai-report/agent-writer';
 import { taskAvailable } from '@/lib/fin/agent-client';
@@ -228,14 +228,14 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             setStudying(null);
             if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
             // What a model inside SAIC was asked for never goes to another one.
-            if (inside || !known) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+            if (inside || (!known && insideIsPossible())) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
             // The other writer's own check may still be on its way: ask again before doing without it.
             const other = status.available ? status : gateway ? await qaGatewayStatus('ai-report') : status;
             if (!mounted.current) return;
             setStatus(other); setWriter(called(other));
             if (!other.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         }
-        if (inside || !known) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+        if (inside || (!known && insideIsPossible())) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         // A Groq model that was chosen is named as the writer, unless another was chosen halfway. One that stood in is not.
         const wrote = model?.does === 'ANSWERS' && model.id === chosen ? model.name : null, same = () => chosenModel() === chosen ? wrote : null;
         let done = 0;

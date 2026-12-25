@@ -13,7 +13,7 @@ import { aiGatewayEnabled } from './groq-interpreter';
 type Listed = { id: string; name?: string; active?: boolean; context_window?: number; input_modalities?: string[]; output_modalities?: string[]; supported_features?: string[] };
 type Deps = { fetch?: typeof fetch };
 /** One question with its records needs about 8,000 tokens in and out; the smallest model that holds that easily. */
-const MIN_CONTEXT = 32_000, KEEP_MS = 600_000;
+const MIN_CONTEXT = 32_000, KEEP_MS = 600_000, AGAIN_MS = 60_000;
 const NAMES: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT OSS 120B', 'openai/gpt-oss-20b': 'GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B' };
 /** What FinGence's own test on 25 December 2026 showed: 12 questions each, on the public samples. */
 const TRIED: Record<string, string> = {
@@ -32,19 +32,17 @@ function whyNot(m: Listed): string | null {
     return null;
 }
 
-let kept: { at: number; models: Listed[] } | null = null;
+/** `until`: when Groq is asked again. After a failure that is a minute, and the last list stays meanwhile, so no question waits for Groq each time. */
+let kept: { until: number; models: Listed[] | null } | null = null;
 export const forgetModels = () => { kept = null; };
 /** Null when Groq cannot say, and then the models FinGence already knows are offered. */
 async function groqModels(deps: Deps): Promise<Listed[] | null> {
-    if (kept && Date.now() - kept.at < KEEP_MS) return kept.models;
+    if (kept && Date.now() < kept.until) return kept.models;
     const key = groqKeys()[0];
     if (!key) return null;
-    try {
-        const models = ((await listGroqModels(key, deps.fetch)) as Listed[] | undefined)?.filter(m => typeof m?.id === 'string' && m.active !== false);
-        if (!models?.length) return null;
-        kept = { at: Date.now(), models };
-        return models;
-    } catch { return null; }
+    const models = ((await listGroqModels(key, deps.fetch).catch(() => undefined)) as Listed[] | undefined)?.filter(m => typeof m?.id === 'string' && m.active !== false);
+    kept = models?.length ? { until: Date.now() + KEEP_MS, models } : { until: Date.now() + AGAIN_MS, models: kept?.models ?? null };
+    return kept.models;
 }
 
 type GroqChoice = { id: string; name: string; /** It cannot be held to the format, so the format is told in words. */ loose: boolean };
