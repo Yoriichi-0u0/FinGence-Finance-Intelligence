@@ -35,6 +35,10 @@ describe('the models a person can choose', () => {
         const once = groq(); await modelList({ fetch: once.fetch }); await modelList({ fetch: once.fetch }); expect(once.asked).toBe(1);
         forgetModels(); expect((await modelList({ fetch: groq({}, 500).fetch })).models.map(m => m.id)).toEqual([CLAUDE_ID, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
     });
+    it('still offers the models it knows when Groq lists only their names', async () => {
+        const list = await modelList({ fetch: groq({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'qwen/qwen3.8-27b' }, { id: 'new-lab/unknown' }] }).fetch });
+        expect(list.models.map(m => m.id)).toEqual([CLAUDE_ID, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b']); expect(list.left).toEqual([{ id: 'new-lab/unknown', name: 'unknown', why: expect.stringMatching(/does not say/) }]);
+    });
     it('keeps the last list while Groq is down, and does not make every question wait for it', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         try {

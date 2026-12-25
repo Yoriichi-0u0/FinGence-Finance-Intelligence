@@ -14,7 +14,7 @@ import type { Found as FoundBefore } from '@/lib/fin/run-task';
 import { whoDid } from '@/lib/history/team';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
-import { onSharedMachine } from '@/lib/ai-models/choice';
+import { insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { beginsNow, useModels, useWorker } from './models';
 
 /**
@@ -30,8 +30,8 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed, chosen]);
     useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
-    // On a machine that others use too, a review waits for a click; until the list is read, nobody knows whether this is one.
-    useEffect(() => { if (list && !onSharedMachine() && here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
+    // On a machine that others use too, a review waits for a click; where Qwen4 could be the one that works, nobody knows that until the list is read.
+    useEffect(() => { if ((list || !insideIsPossible()) && !onSharedMachine() && here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
     // The month-end check looks into every open item, so one offer is enough while both are still only offers. A review that would have

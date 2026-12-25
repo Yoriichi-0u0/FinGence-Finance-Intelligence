@@ -24,7 +24,9 @@ const TRIED: Record<string, string> = {
 const nameOf = (m: Listed) => NAMES[m.id] ?? (m.name ?? m.id).replace(/^[^/\s]+\//, '').slice(0, 60);
 
 function whyNot(m: Listed): string | null {
-    const to = m.output_modalities ?? [], from = m.input_modalities ?? [];
+    const to = m.output_modalities, from = m.input_modalities;
+    // Listed by name only: the ones FinGence knows are known to do the work, and of any other nobody can say.
+    if (!to || !from) return GROQ_MODELS.includes(m.id) ? null : 'Groq does not say what it can do.';
     if (!from.includes('text') || !to.includes('text')) return 'It is made for speech, not for text.';
     if (/guard/i.test(m.id)) return 'It is made for safety checks, not for answers.';
     if ((m.context_window ?? 0) < MIN_CONTEXT) return 'It can read too little at once.';
