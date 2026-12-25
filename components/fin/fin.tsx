@@ -6,10 +6,12 @@ import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
 import { ClaudeAnswer } from './claude-answer';
+import { goesTo, inUse, ModelPicker, nameOf, offered, readModels, useModels } from './models';
 import { useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
+import { chosenModel, GB10_ID, groqField } from '@/lib/ai-models/choice';
 import { agentAvailable, aiHere, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
 import { NEXT_STEPS } from '@/lib/fin/answer';
 import { agentContext, stepWords, type AgentReply } from '@/lib/fin/agent-wire';
@@ -33,7 +35,9 @@ export type FinMessage =
     | { id: number; role: 'user'; text: string }
     | { id: number; role: 'fin'; text: string; links: FinPage[]; pending?: boolean; grounded?: GroundedRun | 'PENDING'; rule?: QaAnswer; run?: { id: string; label: string };
         /** Claude's answer, the lookup it is on while it works, and why something else answered instead. */
-        claude?: AgentReply; step?: string; note?: string };
+        claude?: AgentReply; step?: string; note?: string;
+        /** The model that is working on it, where there are several to choose from. */
+        model?: string };
 
 const STORE = 'fingence-fin-v1', KEEP = 30;
 /** The conversation saved in this tab. It may be from an earlier version of the app, so its links are checked again. */
@@ -91,17 +95,20 @@ function rememberHop(runId: string) {
 
 /** Without the model, Fin still says what the current page is for, and where to start. */
 function offlineGuide(page: FinPage | null) {
-    const here = page && page !== '/chatbot' ? ` You're on ${FIN_PAGES[page].label}, which shows ${FIN_PAGES[page].about}.` : '';
-    return `I can't reach my AI right now, so here's the short version.${here} To get started, process a sample or your own documents on Documents, and I can answer questions about the figures.`;
+    return `I can't reach my AI right now, so here's the short version. ${whereToStart(page)}`;
+}
+function whereToStart(page: FinPage | null) {
+    const here = page && page !== '/chatbot' ? `You're on ${FIN_PAGES[page].label}, which shows ${FIN_PAGES[page].about}. ` : '';
+    return `${here}To get started, process a sample or your own documents on Documents, and I can answer questions about the figures.`;
 }
 
 async function finAvailable() {
     try { const r = await fetch('/api/ai/fin', { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
     catch { return false; }
 }
-async function askFin(req: FinRequest): Promise<{ content: unknown } | { code: string }> {
+export async function askFin(req: FinRequest): Promise<{ content: unknown } | { code: string }> {
     try {
-        const r = await fetch('/api/ai/fin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
+        const r = await fetch('/api/ai/fin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...req, ...groqField() }) });
         const body = await r.json().catch(() => null) as { content?: unknown; code?: string } | null;
         return r.ok && body && 'content' in body ? { content: body.content } : { code: body?.code ?? `HTTP_${r.status}` };
     } catch { return { code: 'UNREACHABLE' }; }
@@ -133,6 +140,10 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         setMessages(list);
     }, []);
     useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); agentAvailable().then(a => { if (live) setClaude(a); }); return () => { live = false; }; }, []);
+    // The models this person can choose from. Someone who may not use AI here is not asked about.
+    const mayAsk = !workspace.loading && (!workspace.enabled || (!!workspace.session?.ai.enabled && !workspace.session.processing.paused));
+    useEffect(() => { if (mayAsk) void readModels(true); }, [mayAsk, workspace.session?.email]);
+    const { list: models } = useModels();
     // The choices follow the person: from the workspace when signed in, from this browser when the workspace is off.
     const email = workspace.session?.email ?? null;
     useEffect(() => {
@@ -180,7 +191,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         // The words sent are the conversation so far plus this message (Fin's figures-free replies and the user's own text).
         // A verified answer's names travel with Fin's turn so "them" or "that payee" can be resolved; its figures do not.
         const turns: FinTurn[] = [...latest.current.map(m => ({ role: m.role, text: (m.role === 'fin' ? [m.text, verifiedContext(m.grounded), agentContext(m.claude)].filter(Boolean).join(' ') : m.text).slice(0, MAX_MESSAGE) })).filter(t => t.text), { role: 'user' as const, text }].slice(-MAX_TURNS);
-        update(list => [...list, { id: userId, role: 'user', text }, { id: finId, role: 'fin', text: '', links: [], pending: true }]);
+        update(list => [...list, { id: userId, role: 'user', text }, { id: finId, role: 'fin', text: '', links: [], pending: true, model: offered(models) ? nameOf(models, chosenModel()) : undefined }]);
         const set = (patch: Partial<Extract<FinMessage, { role: 'fin' }>>) => update(list => list.map(m => m.id === finId && m.role === 'fin' ? { ...m, ...patch } : m));
         setBusy(true);
         try {
@@ -194,12 +205,20 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
                     return;
                 }
                 // With no backup AI here either, the reply below already says that the AI cannot be reached.
-                set({ note: !ai && turn.note === BACKUP_ANSWERS ? undefined : turn.note, step: undefined });
+                // A model that was chosen for this is no stand-in, and needs no word about it.
+                set({ note: !turn.note || (!ai && turn.note === BACKUP_ANSWERS) ? undefined : turn.note, step: undefined, ...(turn.code === 'CHOSEN' ? {} : { model: undefined }) });
                 if (turn.go === 'RULES') {
                     setIssue(turn.code.startsWith('CHECK_') || turn.code === 'FORMAT' ? 'WITHHELD' : turn.code === 'AI_OFF' ? 'OFF' : null);
                     set({ pending: false, rule: facts ? answerQuestion(facts, text.slice(0, MAX_QUESTION)) : undefined });
                     return;
                 }
+            }
+            // What a person asks a model inside SAIC never goes to another one: the fixed rules answer instead.
+            if (inUse(models, chosenModel())?.id === GB10_ID || chosenModel() === GB10_ID) {
+                const inside = nameOf(models, GB10_ID);
+                if (facts) set({ pending: false, note: `${inside} cannot be reached right now, so here is FinGence's fixed-rule answer.`, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)) });
+                else set({ pending: false, note: `${inside} answers once a period is open. Here is the short version meanwhile.`, text: whereToStart(finPage(pathname)), links: ['/data'] });
+                return;
             }
             // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Documents first.
             if (!ai) {
@@ -237,7 +256,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             else if (grounded.status === 'UNAVAILABLE') setIssue(issueOf(grounded.error ?? 'UNREACHABLE'));
             set({ grounded, rule: grounded.status === 'ANSWERED' || !facts ? undefined : answerQuestion(facts, reply.financeQuestion) });
         } finally { setBusy(false); }
-    }, [ai, busy, claude, context, facts, index, name, pathname, prefs.tone, savedRun, update]);
+    }, [ai, busy, claude, context, facts, index, models, name, pathname, prefs.tone, savedRun, update]);
 
     const reset = useCallback(() => update(() => []), [update]);
     // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it. Fin can stay open beside the page, so Escape meant for
@@ -320,7 +339,7 @@ function suggestionsFor(page: FinPage | null, hasRun: boolean) {
 
 /** The conversation itself: used by the side panel and by the full-page /chatbot. */
 export function FinConversation({ compact = false }: { compact?: boolean }) {
-    const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing();
+    const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing(), { list: models, current } = useModels();
     const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), talk = useRef<HTMLDivElement>(null);
     const messages = fin?.messages, open = fin?.open;
     // Only the conversation scrolls, and focus follows it there: the page beside it stays where the person left it.
@@ -338,7 +357,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                 : <div key={m.id} className="flex gap-2.5"><Avatar mood={m.pending || m.grounded === 'PENDING' ? 'thinking' : typeof m.grounded === 'object' && m.grounded.status === 'WITHHELD' ? 'unsure' : 'idle'} />
                     <div className="min-w-0 flex-1 space-y-2">
                         {m.note ? <p className="text-xs leading-snug text-[var(--muted)]">{m.note}</p> : null}
-                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}</span></p>
+                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}{m.model ? <span className="block text-xs">{m.model}</span> : null}</span></p>
                             : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>
                                 {m.claude ? <ClaudeAnswer reply={m.claude} busy={fin.busy} onAsk={q => void fin.send(q)} onNavigate={href => { if (compact && pathname !== href) stepAside(fin); }} earlier={m.run && m.run.id !== demo.context?.processingId ? m.run.label : null} /> : <p className="whitespace-pre-wrap">{m.text}</p>}
                                 {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => { if (compact && pathname !== href) stepAside(fin); }} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
@@ -350,7 +369,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                 </div>)}
             {fin.messages.length === 0 ? <div className="flex flex-wrap gap-2 pl-[42px]" aria-label="Suggestions">{suggestionsFor(finPage(pathname), hasRun).map(q => <button key={q} type="button" disabled={fin.busy} onClick={() => void fin.send(q)} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-[13px] font-medium text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)]">{q}</button>)}</div> : null}
         </div>
-        <form className={`border-t border-[var(--border)] ${compact ? 'p-3' : 'pt-3'}`} onSubmit={e => { e.preventDefault(); submit(); }}>
+        <form className={`relative border-t border-[var(--border)] ${compact ? 'p-3' : 'pt-3'}`} onSubmit={e => { e.preventDefault(); submit(); }}>
             <div className="flex items-end gap-2">
                 <label htmlFor={compact ? 'fin-input-panel' : 'fin-input-page'} className="sr-only">Message {fin.name}</label>
                 <textarea id={compact ? 'fin-input-panel' : 'fin-input-page'} ref={input} rows={1} maxLength={MAX_MESSAGE} value={draft} onChange={e => setDraft(e.target.value)}
@@ -358,7 +377,8 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                     placeholder={`Message ${fin.name}`} className={`${field} max-h-32 min-h-11 resize-none py-2.5 leading-snug`} />
                 <button type="submit" className={`${primaryButton} size-11 shrink-0 px-0`} disabled={!draft.trim() || fin.busy} aria-label="Send">{fin.busy ? <LoaderCircle aria-hidden="true" size={17} className="animate-spin" /> : <Send aria-hidden="true" size={17} />}</button>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-[var(--muted)]">{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{fin.claude ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
+            <ModelPicker assistant={fin.name} compact={compact} />
+            <p className={`${offered(models) ? '' : 'mt-2 '}text-[11px] leading-snug text-[var(--muted)]`}>{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{current ? `${goesTo(current)} ` : fin.claude ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
         </form>
     </div>;
 }

@@ -308,6 +308,16 @@ It runs only where `FINGENCE_CLAUDE_TASKS` names `assistant`. Production has sin
 - **What needs a person:** the `needs_you` tool gives the same list as Today (`needsYou` in `lib/demo/attention.ts`). An answer about what is open must cite it, or the check `CHECK_OPEN_ITEMS` stops it.
 - **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.
 
+### Choosing the AI model, on screen
+
+`components/fin/models.tsx` is all of it. What a request carries and who answers is `lib/ai-models` and is not decided here.
+
+- **Picker:** `ModelPicker` stands under the message box, in the panel and on `/chatbot`. With one model or none, or no list, it is not there. `ModelChoices` is the list by itself, drawn from the list and the choice alone. A model with `ready: false` can be read and not chosen.
+- **One list for the page:** `readModels` reads it when the app opens, for a person who may use AI, and again whenever the picker opens. `useModels` gives the list, the model that answers (`current`) and the one for Fin's review and the month-end check (`reviewer`), which is the usual one when the choice only answers.
+- **Names:** any text that names the working model takes it from there. A check keeps the name it began with (`beginsNow`, `useWorker`), so a choice made meanwhile does not rename it. `goesTo` says where a question is sent, before it is.
+- **Qwen4 stays inside SAIC:** when it is the model in use and cannot answer, or no period is open, Fin and the AI report give FinGence's own words and never ask Groq. Choosing it is always stored by name, never as "the usual one".
+- **Tests:** `tests/ai-models/picker.test.ts`.
+
 ### Fin reviews a run by itself
 
 Step 7 of the agent plan, first part. After a run is processed, Claude decides what to look into, follows up with the read-only tools, and Today shows one to three findings. It runs only where `FINGENCE_CLAUDE_TASKS` names `review`; Production does since 19 December 2026.

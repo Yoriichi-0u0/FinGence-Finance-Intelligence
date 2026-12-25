@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+### Added
+- **Choose your own AI model:** under the message box in Fin, the name of the model opens a list of the ones you can use here, grouped by where they run, with one line on what each is for. Groq's models that cannot do this work stand in a closed line, with the reason. Your choice is kept in your browser and is yours alone. FinGence names the model that is working and says where your question goes. Fin's own review and the month-end check stay with the usual model when the one you chose only answers questions. (#NNN)
+
 ## [2.3.0] - 2026-12-25
 
 ### Added
