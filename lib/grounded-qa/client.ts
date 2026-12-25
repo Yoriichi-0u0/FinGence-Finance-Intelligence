@@ -3,6 +3,7 @@
  * ANSWER call → answer gate. The model is an injected `QaModel` (the gateway, or a recorded double in tests).
  * Every outcome other than ACCEPTED leaves the user with the rule-based answer, never with model text.
  */
+import { choseInside, groqField } from '../ai-models/choice';
 import { InterpreterUnavailable, type ModelReceipt } from '../interpretation/contracts';
 import { modelView, type Fact } from './facts';
 import { preCheck, verifyAnswer, verifyPlan, type AnswerVerdict, type GateCheck } from './gates';
@@ -52,8 +53,9 @@ export async function qaGatewayStatus(purpose: 'qa' | 'ai-report' = 'qa'): Promi
 }
 
 async function post(req: AskRequest) {
+    if (choseInside()) throw new InterpreterUnavailable('MODEL_INSIDE_ONLY');
     let response: Response;
-    try { response = await fetch('/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) }); }
+    try { response = await fetch('/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...req, ...groqField() }) }); }
     catch { throw new InterpreterUnavailable('GATEWAY_UNREACHABLE'); }
     const body = await response.json().catch(() => null) as { content?: unknown; receipt?: ModelReceipt; code?: string; retryAfterSeconds?: number } | null;
     if (!response.ok || !body?.receipt) throw new InterpreterUnavailable(body?.code ?? `GATEWAY_HTTP_${response.status}`, response.status === 429 ? body?.retryAfterSeconds : undefined);

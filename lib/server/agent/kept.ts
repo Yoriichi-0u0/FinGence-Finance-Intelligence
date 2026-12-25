@@ -18,7 +18,7 @@ import { agentEnv, runAgentTool, type AgentEnv } from './tools';
  */
 export type KeptKind = 'REVIEW' | 'MONTH_END';
 /** Raise it when the checks on an answer's words become stricter: what passed the older ones is then not shown again. */
-const VERSION = 'fingence-kept-v1';
+const VERSION = 'fingence-kept-v2';
 /** These look at the team's other runs, which change whenever someone processes something. They count only when cited. */
 const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary']);
 const contentSchema = z.object({

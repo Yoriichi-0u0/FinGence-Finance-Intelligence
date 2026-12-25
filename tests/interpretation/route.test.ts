@@ -47,7 +47,7 @@ describe('AI interpretation gateway', () => {
         expect((await r.POST(post({ evidence }, { 'x-vercel-forwarded-for': '198.51.100.20' }))).status).toBe(200);
         expect([...counters.keys()].join(' ')).not.toContain('198.51.100.20');
         const day = [...counters.entries()].find(([k]) => k.startsWith('fg:ai:usd:'))![1];
-        expect(day).toBe(Math.ceil((3300 * 0.15 + 1200 * 0.6))); // settled to the measured cost, in micro-dollars
+        expect(day).toBe(Math.ceil((3300 * 0.33 + 1200 * 0.71))); // settled to the measured cost, in micro-dollars
         storeUp = false; fetch.mockClear();
         const down = await r.POST(post({ evidence }, { 'x-vercel-forwarded-for': '198.51.100.20' }));
         expect(down.status).toBe(503);
@@ -66,7 +66,7 @@ describe('AI interpretation gateway', () => {
         const body = await response.json();
         expect(body.proposal).toEqual(wire(CORRECT[NAME]));
         expect(body.receipt).toMatchObject({ provider: 'GROQ', model: 'openai/gpt-oss-120b', inputTokens: 3300, outputTokens: 1200, mode: 'LIVE' });
-        expect(body.receipt.estimatedUsd).toBeCloseTo((3300 * 0.15 + 1200 * 0.6) / 1e6, 9);
+        expect(body.receipt.estimatedUsd).toBeCloseTo((3300 * 0.33 + 1200 * 0.71) / 1e6, 9);
         expect(fetch).toHaveBeenCalledTimes(1);
         const sent = JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
         expect(sent.response_format.json_schema.strict).toBe(true);
@@ -149,7 +149,7 @@ describe('AI interpretation gateway', () => {
         const r = await route(), statuses: number[] = [];
         for (let i = 0; i < 6; i++) statuses.push((await r.POST(post({ evidence }, { 'x-forwarded-for': `192.0.2.${i}` }))).status);
         expect(statuses.filter(s => s === 200).length).toBe(fetch.mock.calls.length);
-        expect(fetch.mock.calls.length * (3300 * 0.15 + 1200 * 0.6) / 1e6).toBeLessThanOrEqual(0.006);
+        expect(fetch.mock.calls.length * (3300 * 0.33 + 1200 * 0.71) / 1e6).toBeLessThanOrEqual(0.006);
         const refused = await r.POST(post({ evidence }, { 'x-forwarded-for': '192.0.2.99' }));
         expect(await refused.json()).toMatchObject({ code: 'DAILY_BUDGET_EXHAUSTED' });
     });

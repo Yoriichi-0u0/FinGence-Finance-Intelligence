@@ -47,7 +47,7 @@ export function GroundedAnswer({ run, heading, fallback = 'The rule-based answer
             : <p className="text-sm text-[var(--muted-strong)]">{run.status === 'REFUSED' && run.refusal ? `${REFUSAL[run.refusal.reason]} ${run.refusal.by === 'PRE_CHECK' ? 'Refused before any model call.' : 'The model declined to plan an answer.'}`
                 : run.status === 'INSUFFICIENT' ? `The verified facts do not answer this${v?.missing ? `: ${v.missing}` : '.'}`
                     : run.status === 'WITHHELD' ? `The model's answer did not pass the checks below, so it is not shown.`
-                        : `The AI service did not answer (${run.error ?? 'unavailable'}).`} {fallback}</p>}
+                        : run.error === 'MODEL_INSIDE_ONLY' ? 'Only Groq writes this part, and you chose Qwen4, so nothing was sent.' : `The AI service did not answer (${run.error ?? 'unavailable'}).`} {fallback}</p>}
         {sources.length ? <div className="text-xs">
             <p className="font-semibold">Every highlighted figure was filled in by FinGence from these verified facts:</p>
             <ul className="mt-1 space-y-0.5 text-[var(--muted)]">{sources.map(s => <li key={s.ref}><strong className="text-[var(--muted-strong)]">{s.value}</strong> — {s.label}; source: {s.sources.slice(0, 4).map(x => x.id).join(', ')}{s.sources.length > 4 ? ` and ${s.sources.length - 4} more` : ''}</li>)}</ul>

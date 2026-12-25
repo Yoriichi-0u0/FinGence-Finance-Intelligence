@@ -65,13 +65,41 @@ export function groqConfiguredFor(feature: AiFeature) {
 export function groqKeys(): string[] {
     return [process.env.GROQ_API_KEY, process.env.GROQ_API_KEY2].filter((k): k is string => !!k);
 }
+/** What Groq offers this key. No model is called and nothing of a person's is sent, so it is not an AI call. */
+export async function listGroqModels(key: string, ask: typeof fetch = fetch): Promise<unknown[] | undefined> {
+    const r = await ask('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${key}` }, redirect: 'error', signal: AbortSignal.timeout(5_000) });
+    return r.ok ? ((await r.json()) as { data?: unknown[] }).data : undefined;
+}
 let rotation = 0;
+
+type Schema = { type?: string; anyOf?: Schema[]; properties?: Record<string, Schema>; items?: Schema };
+const fits = (schema: Schema, value: unknown) => { try { return z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]).safeParse(value).success; } catch { return false; } };
+/** An unknown field that says nothing: empty, or the schema's own word "type" copied into the answer. Any other may matter, so it stays and the answer is refused. */
+const idle = (k: string, v: unknown) => v === null || v === '' || (Array.isArray(v) && !v.length) || (k === 'type' && typeof v === 'string' && /^(object|array|string|number|integer|boolean|null)$/.test(v));
+/** The value without the idle fields its schema does not know. Nothing is added or changed. */
+function known(schema: Schema, value: unknown): unknown {
+    if (schema.anyOf) { for (const one of schema.anyOf) { const v = known(one, value); if (fits(one, v)) return v; } return value; }
+    if (Array.isArray(value)) return schema.items ? value.map(v => known(schema.items!, v)) : value;
+    if (!value || typeof value !== 'object' || !schema.properties) return value;
+    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => k in schema.properties! ? [[k, known(schema.properties![k], v)]] : idle(k, v) ? [] : [[k, v]]));
+}
+/**
+ * Groq turns down a whole reply for one field too many, such as `"period": null` on a lookup that has no period, and sends back what
+ * was written. When it fits the schema exactly without such fields, it is used: untrusted, like every reply, until the gates pass.
+ */
+function turnedDown(json: unknown, schema: Record<string, unknown>): unknown {
+    const e = (json as { error?: { code?: unknown; failed_generation?: unknown } } | null)?.error;
+    if (e?.code !== 'json_validate_failed' || typeof e.failed_generation !== 'string' || e.failed_generation.length > 32_000) return undefined;
+    try { const v = known(schema as Schema, JSON.parse(e.failed_generation)); return fits(schema as Schema, v) ? v : undefined; } catch { return undefined; }
+}
 
 export type StructuredRequest = {
     /** Which feature is calling, for the Technical log (lib/ai-calls/features.ts). */
     feature: AiFeature;
     model: string; system: string; user: string; schemaName: string; schema: Record<string, unknown>;
     maxCompletionTokens: number; reasoningEffort: 'low' | 'medium' | 'high'; transport?: GroqTransport;
+    /** The model cannot be held to a schema, so it is told the schema in words. What comes back is untrusted either way. */
+    looseFormat?: boolean;
 };
 /** Every call goes through the AI-call door, so it appears on the Technical log with its key, tokens and outcome. */
 export function structuredCompletion(req: StructuredRequest): Promise<{ content: unknown; receipt: ModelReceipt }> {
@@ -85,9 +113,10 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
     if (!keys.length && (dedicated || !req.transport)) throw new InterpreterUnavailable('NOT_CONFIGURED');
     const body: Record<string, unknown> = {
         model: req.model, temperature: 0, max_completion_tokens: req.maxCompletionTokens,
-        messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.user }],
-        response_format: { type: 'json_schema', json_schema: { name: req.schemaName, strict: true, schema: req.schema } },
-        ...(req.model.startsWith('openai/') ? { reasoning_effort: req.reasoningEffort } : { reasoning_effort: 'none' }),
+        messages: [{ role: 'system', content: req.looseFormat ? `${req.system}\n\nReply only with a JSON object that follows this schema:\n${JSON.stringify(req.schema)}` : req.system }, { role: 'user', content: req.user }],
+        response_format: req.looseFormat ? { type: 'json_object' } : { type: 'json_schema', json_schema: { name: req.schemaName, strict: true, schema: req.schema } },
+        // Each maker has its own settings, and one a model does not know is refused.
+        ...(req.model.startsWith('openai/') ? { reasoning_effort: req.reasoningEffort } : req.model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
     };
     const started = Date.now();
     let reply: Awaited<ReturnType<GroqTransport>>;
@@ -104,9 +133,12 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
         }
     } catch { throw new InterpreterUnavailable('PROVIDER_UNREACHABLE'); }
     if (reply.status === 429) throw new InterpreterUnavailable('RATE_LIMITED', reply.retryAfterSeconds);
+    const written = reply.status === 400 ? turnedDown(reply.json, req.schema) : undefined;
+    // Groq gives no token count with it, so the cost stays unknown and the amount reserved for the call stays spent.
+    if (written !== undefined) return { content: written, receipt: { provider: 'GROQ', model: req.model, requestId: null, latencyMs: Date.now() - started, mode: 'LIVE', inputTokens: null, outputTokens: null, estimatedUsd: null } };
     if (reply.status !== 200) {
         // Keep only the provider's machine code (e.g. json_validate_failed when strict decoding could not satisfy the
-        // schema); its message and any failed generation are untrusted text and are not surfaced.
+        // schema); its message and any other failed generation are untrusted text and are not surfaced.
         const code = (reply.json as { error?: { code?: unknown } } | null)?.error?.code;
         throw new InterpreterUnavailable(`PROVIDER_HTTP_${reply.status}${typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? `_${code.toUpperCase()}` : ''}`);
     }
@@ -115,13 +147,13 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
     const r = parsed.data, text = r.choices[0].message.content;
     let content: unknown = null;
     if (text && text.length <= 32_000) { try { content = JSON.parse(text); } catch { content = null; } }
-    const [inPrice, outPrice] = GROQ_PRICES[r.model] ?? GROQ_PRICES[req.model];
+    const price = GROQ_PRICES[r.model] ?? GROQ_PRICES[req.model];
     return {
         content,
         receipt: {
             provider: 'GROQ', model: r.model, requestId: r.id ?? null, latencyMs: Date.now() - started, mode: 'LIVE',
             inputTokens: r.usage?.prompt_tokens ?? null, outputTokens: r.usage?.completion_tokens ?? null,
-            estimatedUsd: r.usage ? (r.usage.prompt_tokens * inPrice + r.usage.completion_tokens * outPrice) / 1_000_000 : null,
+            estimatedUsd: r.usage && price ? (r.usage.prompt_tokens * price[0] + r.usage.completion_tokens * price[1]) / 1_000_000 : null,
         },
     };
 }

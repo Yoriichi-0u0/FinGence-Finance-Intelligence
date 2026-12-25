@@ -8,6 +8,7 @@
  * Both are untrusted until the gates pass; nothing here establishes correctness.
  */
 import { z } from 'zod';
+import { modelIdSchema } from '../ai-models/index';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 
 export const QA_VERSION = 'fingence-grounded-qa-v1';
@@ -79,11 +80,13 @@ export function answerSchema(factIds: string[]) {
 }
 export type Answer = z.infer<ReturnType<typeof answerSchema>>;
 
+/** The Groq model this person chose; the usual one when absent. */
+const model = modelIdSchema.optional();
 /** Gateway request bodies (validated server-side before any provider call). */
 export const askRequestSchema = z.union([
-    z.strictObject({ stage: z.literal('plan'), question: z.string().min(1).max(MAX_QUESTION), catalogue: catalogueSchema }),
+    z.strictObject({ stage: z.literal('plan'), question: z.string().min(1).max(MAX_QUESTION), catalogue: catalogueSchema, model }),
     z.strictObject({
-        stage: z.literal('answer'), question: z.string().min(1).max(MAX_QUESTION), scope: catalogueSchema.shape.scope,
+        model, stage: z.literal('answer'), question: z.string().min(1).max(MAX_QUESTION), scope: catalogueSchema.shape.scope,
         facts: z.array(z.strictObject({ id: z.string().regex(/^F\d{1,2}$/), label: z.string().max(160), primary: z.string().max(24), fields: z.record(z.string().max(24), z.string().max(400)) })).min(1).max(MAX_FACTS),
     }),
 ]);

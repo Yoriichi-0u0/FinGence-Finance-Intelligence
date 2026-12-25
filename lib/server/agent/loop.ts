@@ -41,7 +41,7 @@ export type AgentRequest = {
 const finTools = (env: AgentEnv): Toolset => ({ system: AGENT_SYSTEM, tools: AGENT_TOOLS, run: (call, facts) => runAgentTool(env, call, facts) });
 
 export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promise<AgentOutcome> {
-    const task = new ClaudeTask(req.limits), facts: Fact[] = [], calls: Call[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
+    const task = new ClaudeTask(req.limits ?? deps.engine?.limits), facts: Fact[] = [], calls: Call[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
     const messages: ClaudeMessage[] = [{ role: 'user', content: JSON.stringify(req.first) }];
     let model: string | null = null, switched = false, corrected = 0;
     try {
@@ -61,7 +61,7 @@ export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promis
             const verdict = (check as AnswerCheck | null) ?? checkAnswer(turn.texts, facts, req.answer);
             if (verdict.ok) return { status: 'ANSWERED', answer: verdict.answer, model, switched, facts, calls, task };
             for (const part of verdict.passed) kept.set(part.about, part);
-            if (corrected++ >= (req.corrections ?? 1)) throw new ClaudeStopped('CHECK_FAILED', verdict.code);
+            if (corrected++ >= (req.corrections ?? 1) + (deps.engine?.moreCorrections ?? 0)) throw new ClaudeStopped('CHECK_FAILED', verdict.code);
             messages.push({ role: 'user', content: `FinGence's check did not pass this answer. ${verdict.problem}. Write the whole answer again with this corrected, in the same format.` });
         }
     } catch (error) {

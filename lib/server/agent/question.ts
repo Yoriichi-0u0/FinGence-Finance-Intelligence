@@ -38,5 +38,6 @@ export async function askAgent(env: AgentEnv, q: Question, deps: ClaudeDeps & { 
     }
     const run = await runAgent({ feature: 'fin-assistant', env, first: questionMessage(env, q), answer: { question: q.question, catalogue: c, categories, topics: ['question'] }, onStep: deps.onStep, limits: deps.limits }, deps);
     if (run.status === 'ANSWERED') return { status: 'ANSWERED', answer: run.answer, run };
-    return { status: 'FALL_BACK', next: afterClaude('assistant', run.reason) as 'GROQ' | 'RULES', reason: run.reason, code: run.code, run };
+    // A model inside SAIC was chosen so that nothing leaves it, so no other provider takes over.
+    return { status: 'FALL_BACK', next: deps.engine ? 'RULES' : afterClaude('assistant', run.reason) as 'GROQ' | 'RULES', reason: run.reason, code: run.code, run };
 }

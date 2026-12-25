@@ -20,7 +20,7 @@ describe('the AI-call door', () => {
         expect(reply).toBe(completion);
         expect(calls).toHaveLength(1);
         expect(calls[0].call).toMatchObject({ feature: 'recon-suggest', provider: 'GROQ', model: 'openai/gpt-oss-120b', keyLabel: 'celester-groq', requestId: 'chatcmpl-abc123', status: 'OK', inputTokens: 1000, outputTokens: 200 });
-        expect(calls[0].call.estimatedUsd).toBeCloseTo((1000 * 0.15 + 200 * 0.6) / 1e6, 10);
+        expect(calls[0].call.estimatedUsd).toBeCloseTo((1000 * 0.33 + 200 * 0.71) / 1e6, 10);
     });
     it('never records what the model was sent or answered', async () => {
         const calls = capture();

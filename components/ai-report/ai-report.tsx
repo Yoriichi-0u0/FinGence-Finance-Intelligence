@@ -9,6 +9,8 @@ import { useDemoProcessing } from '@/components/demo/context';
 import { Table, button, money, outflow, periodLabel, primaryButton, resultsEyebrow, usesOwnDocuments } from '@/components/demo/shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, AI_REPORT_VERSION, precedingMonths, waitableLimit, writeReportSection, type AiReportSectionId } from '@/lib/ai-report/sections';
+import { chosenModel, chosenName, insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
+import { modelsNow, useModels } from '@/components/fin/models';
 import { writeWithClaude } from '@/lib/ai-report/agent-writer';
 import { taskAvailable } from '@/lib/fin/agent-client';
 import { stepWords } from '@/lib/fin/agent-wire';
@@ -171,10 +173,11 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
     const [status, setStatus] = useState<QaGatewayStatus>({ available: false });
     const [runs, setRuns] = useState<Runs>({});
     const [writing, setWriting] = useState<Writing | null>(null);
-    // Claude writes all five sections in one task, where it is switched on; the other writer does them one by one.
-    const [claude, setClaude] = useState(false), [studying, setStudying] = useState<string[] | null>(null), [by, setBy] = useState<string | null>(null);
+    // Claude and Qwen4 write all five sections in one task; a Groq model does them one by one.
+    const [claude, setClaude] = useState(false), [studying, setStudying] = useState<string[] | null>(null), [by, setBy] = useState<string | null>(null), [writer, setWriter] = useState('');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused, busy = !!writing || !!studying;
-    useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed]);
+    const { list: models, chosen, current: model } = useModels(), called = (s: QaGatewayStatus) => s.available ? models?.models.find(m => m.id === s.model)?.name ?? s.model : 'The backup AI', agent = claude && allowed && model?.does !== 'ANSWERS', name = agent ? model?.name ?? chosenName() : model?.does === 'ANSWERS' ? model.name : status.available ? called(status) : 'the model';
+    useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed, chosen]);
     // Clearing or replacing the results unmounts this page: a report still being written must not save itself back.
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -213,18 +216,28 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         if (!index || busy) return;
         const next: Runs = {};
         setRuns({}); setBy(null); saveRuns(c.processingId, {}, null);
-        if (claude && allowed) {
-            setStudying([]);
+        // The one that is asked now, also when another is chosen meanwhile.
+        setWriter(name);
+        if (agent) setStudying([]);
+        // Which model works decides where the records may go, so it is known before anything is sent.
+        const known = await modelsNow(), inside = onSharedMachine();
+        if (!mounted.current) return;
+        if (agent) {
             const report = await writeWithClaude(c.processingId, savedRun, tools => { if (mounted.current) setStudying(tools); }).catch(() => null);
             if (!mounted.current) return;
             setStudying(null);
             if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
+            // What a model inside SAIC was asked for never goes to another one.
+            if (inside || (!known && insideIsPossible())) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
             // The other writer's own check may still be on its way: ask again before doing without it.
             const other = status.available ? status : gateway ? await qaGatewayStatus('ai-report') : status;
             if (!mounted.current) return;
-            setStatus(other);
+            setStatus(other); setWriter(called(other));
             if (!other.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         }
+        if (inside || (!known && insideIsPossible())) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+        // A Groq model that was chosen is named as the writer, unless another was chosen halfway. One that stood in is not.
+        const wrote = model?.does === 'ANSWERS' && model.id === chosen ? model.name : null, same = () => chosenModel() === chosen ? wrote : null;
         let done = 0;
         // One section at a time: each is one bounded call, admitted against the shared budget.
         for (const section of AI_REPORT_SECTIONS) {
@@ -241,13 +254,13 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             }
             next[section.id] = run;
             done++;
-            setRuns({ ...next }); saveRuns(c.processingId, next, null);
+            setRuns({ ...next }); saveRuns(c.processingId, next, same());
         }
-        setWriting(null);
+        setBy(same()); setWriting(null);
     }
 
     const written = AI_REPORT_SECTIONS.filter(x => runs[x.id]?.status === 'ANSWERED').length, attempted = Object.keys(runs).length;
-    const canWrite = (status.available || (claude && allowed)) && !!index;
+    const canWrite = (agent || (status.available && !onSharedMachine())) && !!index;
 
     const sectionProps = (id: AiReportSectionId, code: string) => ({ id, code, title: AI_REPORT_SECTIONS.find(x => x.id === id)!.title, run: runs[id], writing: !!studying || writing?.section === id, fallback: fallback[id] });
     const running = `${s.businessName} · ${title} ${periodEnded(s.months)}`.replace(/["\\]/g, '');
@@ -259,14 +272,15 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             on screen: page styles apply to the whole document, so a hidden AI report must not set the verified report's header. */}
         {active ? <style>{`@media print { @page { size: A4; margin: 16mm 14mm 18mm; @top-left { content: "${running}"; font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, system-ui, sans-serif; color: #6b7280; } } @page :first { @top-left { content: none; } @bottom-right { content: none; } } .report-doc { font-size: 10.5pt; } .report-break { break-before: page; } .report-note, .report-doc tr, .report-keep { break-inside: avoid; } .report-cover { min-height: 245mm; } }`}</style> : null}
         <div className="print:hidden"><PageHeader eyebrow={resultsEyebrow(s)} title="AI report" description="A report laid out like a Bursa-listed company’s quarterly or annual report: statements and notes computed by FinGence from your verified records, with commentary written by AI and every figure checked." actions={<div className="flex flex-wrap gap-2 print:hidden">
-            {canWrite ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void write()}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{studying ? 'Claude is writing…' : writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
+            {canWrite ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void write()}>{busy ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Sparkles aria-hidden="true" size={16} />}{studying ? `${writer} is writing…` : writing ? writing.waiting ? 'Waiting for the AI service…' : `Writing ${writing.done + 1} of ${AI_REPORT_SECTIONS.length}…` : attempted ? 'Write again' : 'Write with AI'}</button> : null}
             <button type="button" className={canWrite ? button : primaryButton} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print or save PDF</button>
         </div>} /></div>
         {navigation}
 
         {!canWrite ? <p role="note" className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm text-[var(--muted-strong)] print:hidden">AI writing is not switched on here, so each section shows FinGence&apos;s own summary. The figures are the same either way.</p>
-            : studying ? <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><LoaderCircle aria-hidden="true" className="mt-0.5 shrink-0 animate-spin" size={16} />{studying.length ? `${stepWords(studying.slice(-4))}…` : 'Claude is reading the verified records…'} It writes all {AI_REPORT_SECTIONS.length} sections together, which takes about a minute.</p>
-            : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {claude && allowed ? 'Claude' : status.available ? status.model : 'the model'} write the commentary in Part B. {claude && allowed ? 'It first looks up what it needs in this period’s checked records, and' : 'It sees only the verified facts for each note, never your full records, and'} any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>
+            : studying ? <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><LoaderCircle aria-hidden="true" className="mt-0.5 shrink-0 animate-spin" size={16} />{studying.length ? `${stepWords(studying.slice(-4))}…` : `${writer} is reading the verified records…`} {studying.length ? writer : 'It'} writes all {AI_REPORT_SECTIONS.length} sections together{writer.startsWith('Claude') ? ', which takes about a minute' : ''}.</p>
+            : writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{writer} writes the {AI_REPORT_SECTIONS.length} sections one by one.</p>
+            : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {name} write the commentary in Part B. {agent ? 'It first looks up what it needs in this period’s checked records, and' : 'It sees only the verified facts for each note, never your full records, and'} any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>
             : attempted && !writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{written} of {AI_REPORT_SECTIONS.length} sections written by {by ?? 'AI'}{written < attempted ? '; the rest show FinGence’s own summary' : ''}.</p> : null}
 
         <article aria-label={`${title} for ${s.businessName}, ${periodLabel(s.period)}`} className="report-doc panel-shadow rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none [&_.report-h2]:text-[14px] [&_.report-h2]:font-bold [&_.report-h2]:uppercase [&_.report-h2]:tracking-[0.06em] [&_.report-h3]:text-[13px] [&_.report-h3]:font-semibold [&_.report-h3]:uppercase [&_.report-h3]:tracking-[0.05em] [&_.report-h3]:text-[var(--brand-ink)]">

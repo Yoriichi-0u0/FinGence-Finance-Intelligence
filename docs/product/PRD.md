@@ -31,6 +31,7 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 | FR-23 | Point out spending that runs high | A category that cost clearly more in each of the last three months is named, apart from payments to check. A season that last year had too is not | `tests/anomalies/spending.test.ts` |
 | FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users, and make a reset code for one who forgot their password. Each code is shown once | `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | `tests/ai-calls/guard.test.ts` |
+| FR-24 | Let each person choose the AI model | The models that can do the work here are offered with a line on each. The chosen one answers, and is named. The amounts and checks do not change, and a model inside SAIC is never replaced by an outside one | `tests/ai-models/models.test.ts`, `tests/ai-models/choice.test.ts` |
 | FR-17 | Explain itself | Help says what each page is for, what the words mean, what is kept and for how long, and what AI is sent. New users get first steps on Documents and Today | `tests/help/help.test.ts` |
 | FR-18 | Introduce itself to outsiders | Without an account, a person sees what FinGence does and follows a fictional month in their own browser, from the documents to a PDF report. Nothing else opens without signing in | `tests/showcase/showcase.test.ts` |
 

@@ -99,7 +99,12 @@ export type ClaudeTurn = {
     /** The model that answered, and whether it was not the one asked. */
     servedBy: string; switched: boolean;
 };
-export type ClaudeDeps = { client?: Anthropic; sleep?: (ms: number) => Promise<void> };
+/**
+ * Another model in Claude's place, with the same rules, tools, format and checks (lib/server/ai/gb10.ts). `limits` and
+ * `moreCorrections` are what one task gets beyond Claude's.
+ */
+export type Engine = { model: string; provider: string; keyLabel: string; client: Anthropic; moreCorrections: number; limits: { ms: number; requests: number } };
+export type ClaudeDeps = { client?: Anthropic; engine?: Engine; sleep?: (ms: number) => Promise<void> };
 
 /** Why one request failed. `status` is the HTTP status (or its equal for an error that arrived in mid-answer). */
 class RequestFailed extends Error {
@@ -110,11 +115,11 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 
 /** One turn: sends the conversation and returns Claude's complete reply, or throws ClaudeStopped. */
 export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: ClaudeDeps = {}): Promise<ClaudeTurn> {
-    const client = deps.client ?? liveClient();
+    const client = deps.engine?.client ?? deps.client ?? liveClient();
     let retried = false, maxTokens = MAX_TOKENS;
     for (;;) {
         task.begin();
-        try { return await request(client, req, task, maxTokens); }
+        try { return await request(client, req, task, maxTokens, deps.engine); }
         catch (error) {
             if (!(error instanceof RequestFailed)) throw error;
             switch (error.kind) {
@@ -137,16 +142,17 @@ export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: Clau
     }
 }
 
-function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTokens: number): Promise<ClaudeTurn> {
+function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTokens: number, engine?: Engine): Promise<ClaudeTurn> {
     const run = async (note: AiCallNote): Promise<ClaudeTurn> => {
         const signal = AbortSignal.timeout(task.remainingMs());
         const count = (reply: Reply) => {
-            const used = claudeUsage(reply);
+            // A model on SAIC's own machine is not paid for by the request.
+            const used = { ...claudeUsage(reply), ...(engine ? { estimatedUsd: 0 } : {}) };
             task.spent(used);
             Object.assign(note, used, { model: servedBy(reply) });
         };
         const stream = client.beta.messages.stream({
-            model: CLAUDE_MODEL, max_tokens: maxTokens, system: req.system, messages: req.messages, ...(req.tools?.length ? { tools: req.tools } : {}),
+            model: engine?.model ?? CLAUDE_MODEL, max_tokens: maxTokens, system: req.system, messages: req.messages, ...(req.tools?.length ? { tools: req.tools } : {}),
             output_config: { effort: 'high', ...(req.answerSchema ? { format: { type: 'json_schema', schema: req.answerSchema } } : {}) },
             // Caches the conversation so far, so each turn pays in full only for what is new.
             cache_control: { type: 'ephemeral' },
@@ -159,7 +165,8 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             // What a broken answer had used by then. Its output is undercounted, because the final count never arrived.
             note.requestId = stream.request_id ?? (error instanceof APIError ? error.requestID : null) ?? null;
             if (partial) count(partial);
-            throw signal.aborted ? new RequestFailed('LIMIT', 'TIME_LIMIT') : asFailure(error);
+            // An engine has a limit of its own on one request. Sent again, it would only take as long once more.
+            throw signal.aborted || (engine && error instanceof Error && error.name === 'TimeoutError') ? new RequestFailed('LIMIT', 'TIME_LIMIT') : asFailure(error);
         }
         note.requestId = stream.request_id ?? reply.id;
         count(reply);
@@ -172,7 +179,7 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             default: throw new RequestFailed('GIVE_UP', `STOP_${reply.stop_reason.toUpperCase()}`);
         }
     };
-    return withAiCall({ feature: req.feature, model: CLAUDE_MODEL, provider: 'ANTHROPIC', keyLabel: 'claude' }, run, req.judge);
+    return withAiCall({ feature: req.feature, model: engine?.model ?? CLAUDE_MODEL, provider: engine?.provider ?? 'ANTHROPIC', keyLabel: engine?.keyLabel ?? 'claude' }, run, req.judge);
 }
 
 /** An error that arrives after the answer has started has no HTTP status, only a type. */

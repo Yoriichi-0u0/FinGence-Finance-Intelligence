@@ -72,11 +72,11 @@ export function worstCaseQaUsd(req: AskRequest, model = qaModel()) {
     return worstCaseCompletionUsd(s.system.length + s.user.length + JSON.stringify(s.schema).length, s.maxCompletionTokens, model);
 }
 
-/** One bounded call for one stage; the content is untrusted until the browser's gates pass. */
-export async function askModel(req: AskRequest, options: { model?: string; reasoningEffort?: 'low' | 'medium' | 'high'; transport?: GroqTransport } = {}): Promise<{ content: unknown; receipt: ModelReceipt; stage: AskRequest['stage'] }> {
-    const model = options.model && GROQ_MODELS.includes(options.model) ? options.model : qaModel(), s = stage(req);
+/** One bounded call for one stage; the content is untrusted until the browser's gates pass. `model` is one groqChoice allowed. */
+export async function askModel(req: AskRequest, options: { model?: string; looseFormat?: boolean; reasoningEffort?: 'low' | 'medium' | 'high'; transport?: GroqTransport } = {}): Promise<{ content: unknown; receipt: ModelReceipt; stage: AskRequest['stage'] }> {
+    const model = options.model ?? qaModel(), s = stage(req);
     // The report commentary and the AI report are the same grounded call with fixed questions; the log tells them apart.
     const feature = groundedFeature(req.question);
-    const { content, receipt } = await structuredCompletion({ feature, model, ...s, reasoningEffort: options.reasoningEffort ?? reasoningEffort(), transport: options.transport });
+    const { content, receipt } = await structuredCompletion({ feature, model, looseFormat: options.looseFormat, ...s, reasoningEffort: options.reasoningEffort ?? reasoningEffort(), transport: options.transport });
     return { content, receipt, stage: req.stage };
 }

@@ -4,6 +4,7 @@ import { admit, clientAddress } from '@/lib/server/ai/budget';
 import { finModel, worstCaseFinUsd } from '@/lib/server/ai/fin';
 import { qaModel } from '@/lib/server/ai/grounded-qa';
 import { aiGatewayEnabled } from '@/lib/server/ai/groq-interpreter';
+import { groqChoice } from '@/lib/server/ai/models';
 import { boundedJson, noStoreJson as json } from '@/lib/server/ai/request';
 import { aiCaller, processingGate } from '@/lib/server/workspace/session';
 import { runAsCaller } from '@/lib/ai-calls';
@@ -36,10 +37,13 @@ export async function POST(request: Request) {
 async function reply(request: Request, body: unknown) {
     const parsed = finRequestSchema.safeParse(body);
     if (!parsed.success) return json({ code: 'INVALID_REQUEST' }, 400);
-    const admission = await admit({ client: clientAddress(request.headers), worstCaseUsd: worstCaseFinUsd(parsed.data) });
+    // A model the person chose is used only if it is offered here; it never becomes another one quietly.
+    const chosen = parsed.data.model ? await groqChoice(parsed.data.model) : undefined;
+    if (chosen === null) return json({ code: 'MODEL_NOT_AVAILABLE' }, 400);
+    const admission = await admit({ client: clientAddress(request.headers), worstCaseUsd: worstCaseFinUsd(parsed.data, chosen?.id) });
     if (!admission.admitted) return json({ code: admission.code, ...(admission.retryAfterSeconds ? { retryAfterSeconds: admission.retryAfterSeconds } : {}) }, admission.status);
     try {
-        const result = await finModel(parsed.data);
+        const result = await finModel(parsed.data, chosen && { model: chosen.id, looseFormat: chosen.loose });
         await admission.settle(result.receipt.estimatedUsd);
         return json(result);
     } catch (error) {

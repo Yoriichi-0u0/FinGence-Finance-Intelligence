@@ -41,6 +41,19 @@ local evidence and protected recovery objects private. Published Git history is 
 source backup; it does not replace private evidence or protected recovery objects.
 Never commit credentials, local quota state, recovery metadata or private datasets.
 
+## Qwen4 on the GB10
+
+Optional. It lets FinGence on this computer use the Qwen4 model on SAIC's GB10 in Claude's place, so the assistant's work goes to no outside AI company. It works only through a link on the same computer (an SSH tunnel you are allowed to open), never from Vercel.
+
+1. Open the link, so that an OpenAI-style address answers on this computer.
+2. Set in `.env.local`:
+   - `FINGENCE_GB10_URL`: that address, such as `http://127.0.0.1:18435/v1`. Any other computer's address is ignored.
+   - `FINGENCE_GB10_TOKEN_FILE`: the path of the file with the link's token, when it needs one. `FINGENCE_GB10_TOKEN` takes the token itself.
+   - `FINGENCE_GB10_MODEL`: the model's name there. `qwen4-1m` when unset.
+3. Start FinGence with sign-in, process a period and choose **Qwen4** beside the assistant.
+
+The GB10 is shared: a question takes 10 to 50 seconds and a report up to three minutes, and other work on it waits meanwhile. Agree with the people who use it first. Reading a layout that is new to FinGence still uses Groq.
+
 ## Offline AI demonstration and tests
 
 CSV/XLSX use the existing TypeScript readers. PDF (digital/scanned), PNG and JPEG require

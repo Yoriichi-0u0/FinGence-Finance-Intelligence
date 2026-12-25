@@ -300,13 +300,30 @@ It runs only where `FINGENCE_CLAUDE_TASKS` names `assistant`. Production has sin
 
 - **Saved periods on the server:** `lib/server/agent/saved-period.ts` rebuilds a saved run from its stored documents, with the reader's own permissions. Tests compare every tool's result with what the browser gives.
 - **Client:** `askClaude` in `lib/server/ai/claude.ts`. See [ai-calls.md](../ai-integration/ai-calls.md).
-- **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 23 read-only tools, at most 12 requests or 240 seconds.
+- **Task loop:** `runAgent` and `askAgent` in `lib/server/agent/`, with 24 read-only tools, at most 12 requests or 240 seconds.
 - **Fin:** `/api/ai/agent` (`lib/server/agent/http.ts`) takes a saved run's ID and the question, rebuilds the period and streams the lookups, then the checked answer. `lib/fin/agent-client.ts` decides who answers when Claude does not: the Groq path only when Claude is unavailable or cannot read the run, otherwise the fixed rules. With the setting off, Fin works exactly as before.
 - **Needs:** the workspace on, a signed-in member, and a run saved to History with its documents. One question at a time for each person.
 - **The two local chats** (`finance-chat`) use the same loop and checks, each with one lookup of its own: the finance chatbot (`pnpm poc:groq`) reads totals and counts from its open source (`lib/server/poc-finance-qa/claude-chat.ts`), and the notes chat (`pnpm demo:groq`) quotes whole lines of the local notes (`lib/server/obsidian-demo/claude-chat.ts`). Their Groq path keeps its review before sending, and takes over only when Claude is unavailable. A hosted finance chat was planned and not built: Fin took its place.
 - **Question filter:** `openCheck` in `lib/fin/question-filter.ts` lets through what a tool can answer, including the categories a period's books use. `preCheck` is unchanged and still guards the Groq path.
 - **What needs a person:** the `needs_you` tool gives the same list as Today (`needsYou` in `lib/demo/attention.ts`). An answer about what is open must cite it, or the check `CHECK_OPEN_ITEMS` stops it.
 - **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.
+
+### Choosing the AI model
+
+Each person can choose which model works for them. The choice stays in their browser and goes with each request; no database holds it.
+
+- **What is offered:** `modelList` in `lib/server/ai/models.ts`, at `GET /api/ai/models`. Claude where `FINGENCE_CLAUDE_TASKS` names `assistant`, Qwen4 where a GB10 is set up, and every Groq model that can do the work, from Groq's own list (asked again after ten minutes). A new Groq model appears by itself. Those that cannot are listed with the reason.
+- **Two ways to work.** Claude and Qwen4 look things up themselves (`runAgent`), so they do everything. Groq's models take the smaller path (`/api/ai/fin`, `/api/ai/ask`): on the free plan each allows 8,000 tokens a minute, and one agent request alone has 5,000 tokens of rules and tools. They answer questions and write the AI report; Fin's own review and the month-end check stay with the usual model.
+- **Qwen4 on the GB10:** `lib/server/ai/gb10.ts` gives `askClaude` another `Engine`. Same rules, tools, format and checks, one more correction and more time. It exists only where `FINGENCE_GB10_URL` is a link on the same computer, never on Vercel ([setup](../local/workspace.md#qwen4-on-the-gb10)).
+- **Nobody else steps in quietly.** When Qwen4 fails, the fixed rules answer and no other provider is asked, because it was chosen so that nothing leaves SAIC. That also holds on `/ask` and for the commentary on Reports, which only Groq can write: there FinGence's own words stand. A choice is never cleared by itself, and a model that is not offered is refused with `MODEL_NOT_AVAILABLE`. Only Claude, as the usual model, still has Groq behind it.
+- **Setting up a GB10 changes nothing by itself.** Where Claude is on for any task, Qwen4 works only for someone who chose it. The machine is shared, so nothing starts there without a click (`onSharedMachine`), and one person has one task at a time for its ten minutes.
+- **Reading new layouts and matching suggestions** do not follow the choice, also with Qwen4 chosen. They stay on the Groq model they were evaluated with.
+- **Browser:** `lib/ai-models/choice.ts`. A new call to an AI route adds `agentField()` or `groqField()` to its body.
+- **On screen:** `components/fin/models.tsx`, and nothing there decides who answers.
+    - `ModelPicker` stands under the message box, in the panel and on `/chatbot`. With one model or none, or no list, it is not there. `ModelChoices` is the list by itself. A model with `ready: false` can be read and not chosen; one that was chosen and is gone stays the current one, marked.
+    - `readModels` reads the list when the app opens, for a person who may use AI, and again whenever the picker opens. `useModels` gives the list, the model that answers (`current`) and the one for Fin's review and the month-end check (`reviewer`). Text that names the working model takes the name from there, and a check keeps the name it began with (`beginsNow`, `useWorker`).
+    - `goesTo` says where the next question goes, before it is sent: it depends on the model, on whether a period is open, and on whether Groq stands behind Claude.
+    - Fin sends nothing to Groq while Qwen4 does the work, nor before the list says which model does. `tests/ai-models/picker.test.ts`.
 
 ### Fin reviews a run by itself
 

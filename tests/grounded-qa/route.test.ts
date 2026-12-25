@@ -31,6 +31,16 @@ describe('grounded Q&A gateway', () => {
         r = await route();
         expect([(await r.GET()).status, (await r.POST(post(plan))).status]).toEqual([404, 404]);
     });
+    it('uses the Groq model the person chose, and refuses one that is not offered before anything is sent', async () => {
+        const { plan } = await bodies(), LIST = { data: [{ id: 'qwen/qwen3.8-27b', active: true, context_window: 131_072, input_modalities: ['text'], output_modalities: ['text'], supported_features: ['json_mode'] }, { id: 'allam-2-7b', active: true, context_window: 4096, input_modalities: ['text'], output_modalities: ['text'], supported_features: ['json_mode'] }] };
+        const calls: Record<string, unknown>[] = [];
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => { if (String(url).endsWith('/models')) return Response.json(LIST); calls.push(JSON.parse(String(init!.body)) as Record<string, unknown>); return Response.json(completion(PLAN)); }));
+        const r = await route();
+        expect((await r.POST(post({ ...plan, model: 'qwen/qwen3.8-27b' }))).status).toBe(200);
+        expect([calls[0].model, JSON.stringify(calls[0].messages).includes('qwen')]).toEqual(['qwen/qwen3.8-27b', false]);
+        for (const model of ['allam-2-7b', 'gb10/qwen4', 'someone/else']) { const no = await r.POST(post({ ...plan, model })); expect([no.status, (await no.json() as { code: string }).code], model).toEqual([400, 'MODEL_NOT_AVAILABLE']); }
+        expect((await r.POST(post({ ...plan, model: 'a b' }))).status).toBe(400); expect(calls).toHaveLength(1);
+    });
     it('plan stage: sends the question and a value-free catalogue once, with catalogue-bound enums in the strict schema', async () => {
         const { plan, cat } = await bodies(), fetch = groq(200, completion(PLAN)); vi.stubGlobal('fetch', fetch);
         const res = await (await route()).POST(post(plan));

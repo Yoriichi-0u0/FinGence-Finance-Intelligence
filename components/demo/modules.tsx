@@ -20,6 +20,8 @@ import { reconciliationStatuses, type ReconciliationStatus } from '@/lib/poc-rec
 import { answerQuestion, suggestions, MAX_QUESTION, type QaAnswer } from '@/lib/poc-finance-qa/answer';
 import { qaFacts } from '@/lib/demo/questions';
 import { askGrounded, gatewayQaModel, qaGatewayStatus, type GroundedRun, type QaGatewayStatus } from '@/lib/grounded-qa/client';
+import { GB10_ID } from '@/lib/ai-models';
+import { useModels } from '@/components/fin/models';
 import { groundingIndex } from '@/lib/grounded-qa/tools';
 import { renderedText } from '@/lib/grounded-qa/commentary';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
@@ -398,8 +400,9 @@ function Ask({ c }: { c: Ready }) {
     // Probe the Q&A route only when the layout gateway already answered (same switch); otherwise nothing is requested.
     const gateway = useDemoProcessing().ai?.available ?? false;
     useEffect(() => { let live = true; if (gateway) qaGatewayStatus().then(s => { if (live) setAi(s); }); return () => { live = false; }; }, [gateway]);
+    const { current, chosen } = useModels(), inside = current?.id === GB10_ID || chosen === GB10_ID;
     if (!facts) return <Unavailable title="Questions unavailable" detail="The processing context has no verified facts." />;
-    const aiMode = mode === 'AI' && ai.available && !!index;
+    const aiMode = mode === 'AI' && ai.available && !inside && !!index;
     const ask = async (q: string) => {
         if (!q.trim() || q.length > MAX_QUESTION || busy) return;
         const key = next.current++; setQuestion('');
@@ -413,12 +416,12 @@ function Ask({ c }: { c: Ready }) {
     const href = (h: string) => h.includes('#management-report') ? '/reports' : DEMO_LINK[h.split(/[?#]/)[0]] ?? '/data';
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Finance Q&A" description={aiMode ? 'Ask about these figures. Every number comes from the records; an answer that fails the checks is withheld.' : 'Ask about these figures. A question the records cannot answer is refused, never guessed.'} />
-        {aiMode ? <p className="mb-5 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm leading-relaxed"><strong>AI-assisted ({ai.available ? ai.model : ''} on Groq), verified by deterministic checks.</strong> The model chooses which verified queries to run and words the answer; it never types an amount, date or reference. FinGence fills every figure from the records and withholds any answer that fails a check. Sent: {ai.available ? ai.sends : ''}</p>
-            : <p className="mb-5 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm leading-relaxed"><strong>Rule-based source assistant, not live AI.</strong> A fixed set of question types is answered with figures copied from this processing; profit, ratio, advice, fraud and cause questions are refused.</p>}
+        {aiMode ? <p className="mb-5 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm leading-relaxed"><strong>AI-assisted ({current?.does === 'ANSWERS' ? current.name : ai.available ? ai.model : ''} on Groq), verified by deterministic checks.</strong> The model chooses which verified queries to run and words the answer; it never types an amount, date or reference. FinGence fills every figure from the records and withholds any answer that fails a check. Sent: {ai.available ? ai.sends : ''}</p>
+            : <p className="mb-5 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm leading-relaxed"><strong>Rule-based source assistant, not live AI.</strong> A fixed set of question types is answered with figures copied from this processing; profit, ratio, advice, fraud and cause questions are refused.{inside && ai.available ? ' Only Groq can answer here with AI, and Qwen4 works for you, so nothing is sent.' : ''}</p>}
         <SourceStrip context={c} />
         <Panel>
             <div className="space-y-3 p-4 sm:p-5">
-                {ai.available && index ? <div role="group" aria-label="Answer mode" className="flex flex-wrap gap-2">
+                {ai.available && !inside && index ? <div role="group" aria-label="Answer mode" className="flex flex-wrap gap-2">
                     <button type="button" aria-pressed={mode === 'RULES'} className={chip(mode === 'RULES')} onClick={() => setMode('RULES')}>Rule-based</button>
                     <button type="button" aria-pressed={mode === 'AI'} className={chip(mode === 'AI')} onClick={() => setMode('AI')}><Sparkles aria-hidden="true" size={14} />AI-assisted (verified)</button>
                 </div> : null}
