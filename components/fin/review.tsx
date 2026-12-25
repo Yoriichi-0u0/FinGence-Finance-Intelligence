@@ -14,7 +14,8 @@ import type { Found as FoundBefore } from '@/lib/fin/run-task';
 import { whoDid } from '@/lib/history/team';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
-import { beginsNow, useWorker } from './models';
+import { onSharedMachine } from '@/lib/ai-models/choice';
+import { beginsNow, useModels, useWorker } from './models';
 
 /**
  * Fin's own review of the run on screen: what the AI decided to look into and the few things it found. A run processed
@@ -28,11 +29,14 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed]);
     useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
-    useEffect(() => { if (here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [here, allowed, status, savedRun, id]);
+    // On a machine that others use too, a review waits for a click; until the list is read, nobody knows whether this is one.
+    const { list, chosen } = useModels();
+    useEffect(() => { if (list && !onSharedMachine() && here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
-    // The month-end check looks into every open item, so one offer is enough while both are still only offers.
-    if (state.status === 'IDLE' && closing && open) return null;
+    // The month-end check looks into every open item, so one offer is enough while both are still only offers. A review that would have
+    // started by itself, and waits only because the machine is shared, is offered all the same.
+    if (state.status === 'IDLE' && closing && open && (savedRun || !onSharedMachine())) return null;
     return <ReviewCard state={state} name={name} model={model} onStart={here && allowed ? () => { beginsNow(`review ${id}`); void startReview(id, savedRun); } : null} />;
 }
 
@@ -52,7 +56,7 @@ export function ReviewCard({ state, name, model = 'Claude', onStart }: { state: 
             <p className="mt-1 text-[14px] text-[var(--muted)]">{model} is working{model.startsWith('Claude') ? ', which takes about half a minute' : ''}. You can read on, or open another page.</p>
         </div> : null}
         {state.status === 'IDLE' || state.status === 'ENDED' ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note.replace('Claude', model)} Everything else on this page is FinGence's own check and is complete.` : `${name} decides what to check, follows up on what stands out and tells you what matters. It uses ${model}, changes nothing, and every figure is checked by FinGence.`}</p>
+            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${name} decides what to check, follows up on what stands out and tells you what matters. It uses ${model}, changes nothing, and every figure is checked by FinGence.`}</p>
             {onStart ? <button type="button" onClick={onStart} className={state.status === 'ENDED' ? button : primaryButton}>{state.status === 'ENDED' ? 'Try again' : 'Look into this run'}</button> : null}
         </div> : null}
         {state.status === 'DONE' ? <Found reply={state.reply} kept={state.kept} name={name} /> : null}

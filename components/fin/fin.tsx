@@ -6,12 +6,12 @@ import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
 import { ClaudeAnswer } from './claude-answer';
-import { goesTo, inUse, ModelPicker, nameOf, offered, readModels, useModels } from './models';
+import { answers, forgetModels, goesTo, inUse, ModelPicker, modelsNow, offered, readModels, useModels } from './models';
 import { useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
-import { chosenModel, GB10_ID, groqField } from '@/lib/ai-models/choice';
+import { chosenModel, chosenName, choseInside, groqField, onSharedMachine } from '@/lib/ai-models/choice';
 import { agentAvailable, aiHere, askAgentTurn, BACKUP_ANSWERS, savedRunId } from '@/lib/fin/agent-client';
 import { NEXT_STEPS } from '@/lib/fin/answer';
 import { agentContext, stepWords, type AgentReply } from '@/lib/fin/agent-wire';
@@ -142,8 +142,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
     useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); agentAvailable().then(a => { if (live) setClaude(a); }); return () => { live = false; }; }, []);
     // The models this person can choose from. Someone who may not use AI here is not asked about.
     const mayAsk = !workspace.loading && (!workspace.enabled || (!!workspace.session?.ai.enabled && !workspace.session.processing.paused));
-    useEffect(() => { if (mayAsk) void readModels(true); }, [mayAsk, workspace.session?.email]);
-    const { list: models } = useModels();
+    useEffect(() => { forgetModels(); if (mayAsk) void readModels(); }, [mayAsk, workspace.session?.email]);
     // The choices follow the person: from the workspace when signed in, from this browser when the workspace is off.
     const email = workspace.session?.email ?? null;
     useEffect(() => {
@@ -191,10 +190,13 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         // The words sent are the conversation so far plus this message (Fin's figures-free replies and the user's own text).
         // A verified answer's names travel with Fin's turn so "them" or "that payee" can be resolved; its figures do not.
         const turns: FinTurn[] = [...latest.current.map(m => ({ role: m.role, text: (m.role === 'fin' ? [m.text, verifiedContext(m.grounded), agentContext(m.claude)].filter(Boolean).join(' ') : m.text).slice(0, MAX_MESSAGE) })).filter(t => t.text), { role: 'user' as const, text }].slice(-MAX_TURNS);
-        update(list => [...list, { id: userId, role: 'user', text }, { id: finId, role: 'fin', text: '', links: [], pending: true, model: offered(models) ? nameOf(models, chosenModel()) : undefined }]);
+        update(list => [...list, { id: userId, role: 'user', text }, { id: finId, role: 'fin', text: '', links: [], pending: true }]);
         const set = (patch: Partial<Extract<FinMessage, { role: 'fin' }>>) => update(list => list.map(m => m.id === finId && m.role === 'fin' ? { ...m, ...patch } : m));
         setBusy(true);
         try {
+            // Which model works decides where the words may go, so it is known before anything is sent, and holds for this question.
+            const models = mayAsk ? await modelsNow() : null, inside = onSharedMachine(), model = inUse(models, chosenModel());
+            if (offered(models) && model && ((claude && index && context) || model.does === 'ANSWERS')) set({ model: model.name });
             const source = index ? { id: context?.processingId ?? '', label: `${index.scope.businessName} · ${index.scope.period} · ${index.scope.currency}` } : undefined;
             if (claude && index && context) {
                 const turn = await askAgentTurn(await savedRunId(context, savedRun), { processingId: context.processingId, name, tone: prefs.tone, page: finPage(pathname), turns }, tools => set({ step: stepWords(tools) }));
@@ -213,11 +215,18 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
                     return;
                 }
             }
-            // What a person asks a model inside SAIC never goes to another one: the fixed rules answer instead.
-            if (inUse(models, chosenModel())?.id === GB10_ID || chosenModel() === GB10_ID) {
-                const inside = nameOf(models, GB10_ID);
-                if (facts) set({ pending: false, note: `${inside} cannot be reached right now, so here is FinGence's fixed-rule answer.`, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)) });
-                else set({ pending: false, note: `${inside} answers once a period is open. Here is the short version meanwhile.`, text: whereToStart(finPage(pathname)), links: ['/data'] });
+            // What a person asks a model inside SAIC never goes to another company: FinGence's own words answer instead.
+            if (inside || choseInside()) {
+                const name = inside ? chosenName() : 'Qwen4';
+                if (facts) set({ pending: false, model: undefined, note: inside ? `${name} cannot be reached right now, so here is FinGence's fixed-rule answer.` : `You chose ${name} meanwhile, so no other AI was asked. Here is FinGence's fixed-rule answer.`, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)) });
+                else set({ pending: false, model: undefined, note: `${name} answers once a period is open. Here is the short version meanwhile.`, text: whereToStart(finPage(pathname)), links: ['/data'] });
+                return;
+            }
+            // Nobody can say which model works here, so nothing is sent to one that may not be it.
+            if (mayAsk && !models) {
+                setIssue('UNREACHABLE');
+                if (facts) set({ pending: false, text: FIN_FALLBACK.unavailable, rule: answerQuestion(facts, text.slice(0, MAX_QUESTION)) });
+                else set({ pending: false, text: offlineGuide(finPage(pathname)), links: ['/data'] });
                 return;
             }
             // Without the AI, Fin still answers money questions with FinGence's fixed rules, and points to Documents first.
@@ -256,7 +265,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             else if (grounded.status === 'UNAVAILABLE') setIssue(issueOf(grounded.error ?? 'UNREACHABLE'));
             set({ grounded, rule: grounded.status === 'ANSWERED' || !facts ? undefined : answerQuestion(facts, reply.financeQuestion) });
         } finally { setBusy(false); }
-    }, [ai, busy, claude, context, facts, index, models, name, pathname, prefs.tone, savedRun, update]);
+    }, [ai, busy, claude, context, facts, index, mayAsk, name, pathname, prefs.tone, savedRun, update]);
 
     const reset = useCallback(() => update(() => []), [update]);
     // Ctrl/⌘ K opens and closes Fin from anywhere; Escape closes it. Fin can stay open beside the page, so Escape meant for
@@ -339,7 +348,7 @@ function suggestionsFor(page: FinPage | null, hasRun: boolean) {
 
 /** The conversation itself: used by the side panel and by the full-page /chatbot. */
 export function FinConversation({ compact = false }: { compact?: boolean }) {
-    const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing(), { list: models, current } = useModels();
+    const fin = useFin(), pathname = usePathname(), demo = useDemoProcessing(), { list: models, chosen } = useModels(), current = answers(models, chosen);
     const [draft, setDraft] = useState(''), input = useRef<HTMLTextAreaElement>(null), talk = useRef<HTMLDivElement>(null);
     const messages = fin?.messages, open = fin?.open;
     // Only the conversation scrolls, and focus follows it there: the page beside it stays where the person left it.
@@ -378,7 +387,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                 <button type="submit" className={`${primaryButton} size-11 shrink-0 px-0`} disabled={!draft.trim() || fin.busy} aria-label="Send">{fin.busy ? <LoaderCircle aria-hidden="true" size={17} className="animate-spin" /> : <Send aria-hidden="true" size={17} />}</button>
             </div>
             <ModelPicker assistant={fin.name} compact={compact} />
-            <p className={`${offered(models) ? '' : 'mt-2 '}text-[11px] leading-snug text-[var(--muted)]`}>{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{current ? `${goesTo(current)} ` : fin.claude ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
+            <p className={`${offered(models) ? '' : 'mt-2 '}text-[11px] leading-snug text-[var(--muted)]`}>{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{current ? `${goesTo(current, { period: hasRun, agent: fin.claude, backup: fin.ai === true })} ` : fin.claude && hasRun ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
         </form>
     </div>;
 }
@@ -425,7 +434,7 @@ export function FinPanel() {
     }, [open, covers]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
-    return <dialog ref={dialog} id="fin" data-fin="" style={{ viewTransitionName: 'fin-panel' }} aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { if (settings) { e.preventDefault(); setSettings(false); } else fin.setOpen(false); }}
+    return <dialog ref={dialog} id="fin" data-fin="" style={{ viewTransitionName: 'fin-panel' }} aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { const models = dialog.current?.querySelector<HTMLElement>('[data-models][aria-expanded=true]'); if (settings || models) { e.preventDefault(); setSettings(false); models?.click(); } else fin.setOpen(false); }}
         className="fixed inset-0 z-50 m-0 h-auto max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain border-0 p-0 text-[var(--ink)] open:flex backdrop:bg-transparent bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
         <header className="flex items-center gap-3 px-4 pb-2 pt-3">
             <Avatar size={42} mood={face} />

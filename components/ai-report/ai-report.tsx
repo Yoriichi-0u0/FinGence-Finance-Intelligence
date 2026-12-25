@@ -9,8 +9,8 @@ import { useDemoProcessing } from '@/components/demo/context';
 import { Table, button, money, outflow, periodLabel, primaryButton, resultsEyebrow, usesOwnDocuments } from '@/components/demo/shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, AI_REPORT_VERSION, precedingMonths, waitableLimit, writeReportSection, type AiReportSectionId } from '@/lib/ai-report/sections';
-import { chosenModel, chosenName, GB10_ID } from '@/lib/ai-models/choice';
-import { useModels } from '@/components/fin/models';
+import { chosenModel, chosenName, onSharedMachine } from '@/lib/ai-models/choice';
+import { modelsNow, useModels } from '@/components/fin/models';
 import { writeWithClaude } from '@/lib/ai-report/agent-writer';
 import { taskAvailable } from '@/lib/fin/agent-client';
 import { stepWords } from '@/lib/fin/agent-wire';
@@ -176,7 +176,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
     // Claude and Qwen4 write all five sections in one task; a Groq model does them one by one.
     const [claude, setClaude] = useState(false), [studying, setStudying] = useState<string[] | null>(null), [by, setBy] = useState<string | null>(null), [writer, setWriter] = useState('');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused, busy = !!writing || !!studying;
-    const { list: models, chosen, current: model } = useModels(), called = (s: QaGatewayStatus) => s.available ? models?.models.find(m => m.id === s.model)?.name ?? s.model : 'The backup AI', agent = claude && allowed && model?.does !== 'ANSWERS', inside = model?.id === GB10_ID, name = model?.name ?? (agent ? chosenName() : status.available ? called(status) : 'the model');
+    const { list: models, chosen, current: model } = useModels(), called = (s: QaGatewayStatus) => s.available ? models?.models.find(m => m.id === s.model)?.name ?? s.model : 'The backup AI', agent = claude && allowed && model?.does !== 'ANSWERS', name = agent ? model?.name ?? chosenName() : model?.does === 'ANSWERS' ? model.name : status.available ? called(status) : 'the model';
     useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed]);
     // Clearing or replacing the results unmounts this page: a report still being written must not save itself back.
     const mounted = useRef(true);
@@ -218,20 +218,24 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         setRuns({}); setBy(null); saveRuns(c.processingId, {}, null);
         // The one that is asked now, also when another is chosen meanwhile.
         setWriter(name);
+        if (agent) setStudying([]);
+        // Which model works decides where the records may go, so it is known before anything is sent.
+        const known = await modelsNow(), inside = onSharedMachine();
+        if (!mounted.current) return;
         if (agent) {
-            setStudying([]);
             const report = await writeWithClaude(c.processingId, savedRun, tools => { if (mounted.current) setStudying(tools); }).catch(() => null);
             if (!mounted.current) return;
             setStudying(null);
             if (report) { setRuns(report.runs); setBy(report.by); saveRuns(c.processingId, report.runs, report.by); return; }
             // What a model inside SAIC was asked for never goes to another one.
-            if (inside) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
+            if (inside || !known) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
             // The other writer's own check may still be on its way: ask again before doing without it.
             const other = status.available ? status : gateway ? await qaGatewayStatus('ai-report') : status;
             if (!mounted.current) return;
             setStatus(other); setWriter(called(other));
             if (!other.available) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         }
+        if (inside || !known) { setRuns(Object.fromEntries(AI_REPORT_SECTIONS.map(x => [x.id, UNREACHED])) as Runs); return; }
         // A Groq model that was chosen is named as the writer, unless another was chosen halfway. One that stood in is not.
         const wrote = model?.does === 'ANSWERS' && model.id === chosen ? model.name : null, same = () => chosenModel() === chosen ? wrote : null;
         let done = 0;
@@ -256,7 +260,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
     }
 
     const written = AI_REPORT_SECTIONS.filter(x => runs[x.id]?.status === 'ANSWERED').length, attempted = Object.keys(runs).length;
-    const canWrite = (agent || (status.available && !inside)) && !!index;
+    const canWrite = (agent || (status.available && !onSharedMachine())) && !!index;
 
     const sectionProps = (id: AiReportSectionId, code: string) => ({ id, code, title: AI_REPORT_SECTIONS.find(x => x.id === id)!.title, run: runs[id], writing: !!studying || writing?.section === id, fallback: fallback[id] });
     const running = `${s.businessName} · ${title} ${periodEnded(s.months)}`.replace(/["\\]/g, '');
