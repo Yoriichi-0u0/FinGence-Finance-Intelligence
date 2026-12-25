@@ -14,7 +14,9 @@ export function estimateUsd(model: string, inputTokens: number | null, outputTok
     return (inputTokens * price[0] + outputTokens * price[1]) / 1_000_000;
 }
 
-/** Claude prices, USD per million tokens, as of 3 Nov 2026. A cache write is the five-minute kind, the only one FinGence uses. */
+/** In fast mode every kind of token of this model costs twice as much. A model that takes over after a refusal has no fast mode. */
+const FAST = { model: 'claude-opus-5-5', times: 2 };
+/** Claude prices, USD per million tokens, as of 26 Dec 2026. A cache write is the five-minute kind, the only one FinGence uses. */
 const CLAUDE_PRICES: Record<string, { input: number; cacheWrite: number; cacheRead: number; output: number }> = {
     'claude-opus-5-5': { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
     // The models a declined Opus 5.5 request can move to.
@@ -30,7 +32,7 @@ type ClaudeTokens = { input_tokens: number; output_tokens: number; cache_creatio
 /** The parts of a Claude reply that decide its cost. */
 export type ClaudeReply = {
     model: string; stop_reason?: string | null; stop_details?: { category?: string | null } | null; content?: readonly { type: string; trigger?: unknown }[];
-    usage: ClaudeTokens & { iterations?: readonly (Partial<ClaudeTokens> & { type: string; model?: string | null })[] | null };
+    usage: ClaudeTokens & { /** The speed it really ran at. */ speed?: string | null; iterations?: readonly (Partial<ClaudeTokens> & { type: string; model?: string | null })[] | null };
 };
 /** A model that declined before writing anything is billed only for these categories. */
 const BILLED_REFUSALS = new Set(['bio', 'frontier_llm', 'reasoning_extraction']);
@@ -51,8 +53,8 @@ export function claudeUsage(reply: ClaudeReply): { inputTokens: number; outputTo
         const last = i === tries.length - 1;
         const category = last && reply.stop_reason === 'refusal' ? reply.stop_details?.category ?? null : !last && i < declined.length ? declined[i] : undefined;
         if (category !== undefined && output === 0 && !BILLED_REFUSALS.has(category ?? '')) return;
-        const price = CLAUDE_PRICES[t.model ?? reply.model];
-        estimatedUsd = price && estimatedUsd !== null ? estimatedUsd + (input * price.input + write * price.cacheWrite + read * price.cacheRead + output * price.output) / 1_000_000 : null;
+        const model = t.model ?? reply.model, price = CLAUDE_PRICES[model], times = reply.usage.speed === 'fast' && model === FAST.model ? FAST.times : 1;
+        estimatedUsd = price && estimatedUsd !== null ? estimatedUsd + times * (input * price.input + write * price.cacheWrite + read * price.cacheRead + output * price.output) / 1_000_000 : null;
     });
     return { inputTokens, outputTokens, estimatedUsd };
 }

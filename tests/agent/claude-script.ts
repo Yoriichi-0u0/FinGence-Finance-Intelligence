@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
  * Scripted Claude replies for tests. The real SDK runs, with its own streaming and error handling; only `fetch` is
  * replaced, so nothing here can reach the network or spend anything.
  */
-type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number };
+type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; speed?: 'fast' | 'standard' };
 type Iteration = Usage & { type: 'message' | 'fallback_message'; model: string };
 export type Reply = {
     model?: string; content: Record<string, unknown>[]; stop?: string | null; category?: string | null;

@@ -7,7 +7,8 @@ const { setAiCallSink } = await import('../../lib/ai-calls');
 const { afterClaude, askClaude, CLAUDE_MODEL, claudeDoes, ClaudeStopped, ClaudeTask, FALLBACK_BETA } = await import('../../lib/server/ai/claude');
 
 let log: AiCall[] = [];
-beforeEach(() => { log = []; setAiCallSink(async call => { log.push(call); }); });
+/** Outages, retries and waits are told at normal speed; fast mode has its own part, which turns it on. */
+beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); log = []; setAiCallSink(async call => { log.push(call); }); });
 afterEach(() => { setAiCallSink(null); vi.unstubAllEnvs(); });
 
 const answer = { type: 'text', text: '{"kind":"ANSWER"}' }, ok: Step = { content: [answer], usage: { input_tokens: 100, output_tokens: 20 } };
@@ -40,6 +41,31 @@ describe('what is sent to Claude', () => {
         expect(log[0]).toMatchObject({ provider: 'ANTHROPIC', model: 'claude-opus-5-5', keyLabel: 'claude', requestId: 'req_1', status: 'OK', inputTokens: 12_100, outputTokens: 50 });
         expect(log[0].estimatedUsd).toBeCloseTo((100 * 4 + 2_000 * 5 + 10_000 * 0.2 + 50 * 20) / 1e6, 12);
         expect(JSON.stringify(log)).not.toMatch(/ANSWER|Hello|Rules/);
+    });
+});
+
+describe('fast mode', () => {
+    beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', ''); });
+    const speeds = (sent: { body: Record<string, unknown> }[]) => sent.map(s => s.body.speed ?? 'normal'), fast: Step = { content: [answer], usage: { input_tokens: 100, output_tokens: 20, speed: 'fast' } };
+    it('is asked for on every request, and costs twice as much on the log', async () => {
+        const { sent } = await ask([fast]); expect(speeds(sent)).toEqual(['fast']);
+        expect(log[0].estimatedUsd).toBeCloseTo(2 * (100 * 4 + 20 * 20) / 1e6, 12);
+    });
+    it('is only billed as fast when it was: a full fast limit can end at normal speed', async () => { await ask([ok]); expect(log[0].estimatedUsd).toBeCloseTo((100 * 4 + 20 * 20) / 1e6, 12); });
+    it('goes on at normal speed at once when fast mode is full, not available or overloaded, and stays there for the task', async () => {
+        for (const status of [429, 529, 400]) {
+            const task = new ClaudeTask(), first = await ask([{ status, headers: { 'retry-after': '15' } }, ok], task), later = await ask([ok], task);
+            expect([speeds(first.sent), first.waits, first.stopped, speeds(later.sent)], String(status)).toEqual([['fast', 'normal'], [], null, ['normal']]);
+        }
+    });
+    it('leaves the one retry for a real outage, and never tries again after a wrong key', async () => {
+        const both = await ask([{ status: 429 }, { status: 500 }, ok]); expect([speeds(both.sent), both.stopped]).toEqual([['fast', 'normal', 'normal'], null]);
+        const key = await ask([{ status: 401 }]); expect([speeds(key.sent), key.stopped?.reason]).toEqual([['fast'], 'UNAVAILABLE']);
+    });
+    it('can be turned off', async () => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); expect(speeds((await ask([ok])).sent)).toEqual(['normal']); });
+    it('is twice the price for the model that ran fast, and not for one that took over after a refusal', async () => {
+        await ask([{ content: [switchTo('claude-opus-4-8', 'bio'), answer], usage: { input_tokens: 400, output_tokens: 100, speed: 'fast' }, iterations: [{ type: 'message', model: 'claude-opus-5-5', input_tokens: 500 }, { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 400, output_tokens: 100 }] }]);
+        expect(log[0].estimatedUsd).toBeCloseTo((2 * 500 * 4 + 400 * 5 + 100 * 25) / 1e6, 12);
     });
 });
 
