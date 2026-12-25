@@ -17,6 +17,8 @@ import { rpc } from './store';
 type Page = { rows: Record<string, unknown>[]; next: number | null; key: string; fingerprint: string };
 /** Documents read at the same time: one after another, 38 of them took a minute. */
 const AT_ONCE = 6;
+/** Why a backup cannot go on: the only message that may be logged. The store hands on what the database answers, so anything but a code becomes one. */
+class Stopped extends Error { constructor(code: string) { super(/^[A-Z][A-Z0-9_]*$/.test(code) ? code : 'STORE_ERROR'); } }
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
@@ -34,29 +36,36 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
             const keys: unknown[] = []; counts[table] = 0;
             for (let offset: number | null = 0; offset !== null;) {
                 const got: typeof first = table === BACKUP_TABLES[0] && offset === 0 ? first : await page(table, offset);
-                if (!got.ok) throw new Error(got.error);
+                if (!got.ok) throw new Stopped(got.error);
                 for (const row of got.value.rows) { counts[table]++; keys.push(row[got.value.key]); yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
                 offset = got.value.next;
                 // Rows written meanwhile come last and are read too. Any other change can hide a row between two pages: no ending, and the person tries again.
-                if (offset === null && createHash('md5').update(keys.join(',')).digest('hex') !== got.value.fingerprint) throw new Error('CHANGED_WHILE_READ');
+                if (offset === null && createHash('md5').update(keys.join(',')).digest('hex') !== got.value.fingerprint) throw new Stopped('CHANGED_WHILE_READ');
             }
         }
         let documents = 0;
         for (let i = 0; i < stored.length; i += AT_ONCE) {
             const group = stored.slice(i, i + AT_ONCE), read = await Promise.all(group.map(f => files?.read(objectPath(f.organization_id, f.sha256, f.object_key)) ?? null));
             for (const [n, bytes] of read.entries()) {
-                if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
+                if (!bytes) throw new Stopped('DOCUMENT_UNREADABLE');
                 documents++; yield { document: group[n].sha256, base64: Buffer.from(bytes).toString('base64') };
             }
         }
         const done = await rpc('fingence_workspace_backup_done', { p_token_hash: tokenHash }, deps.store, deps.transport);
-        if (!done.ok) throw new Error(done.error);
+        if (!done.ok) throw new Stopped(done.error);
         yield { end: { ...counts, documents } };
     }
     const encoder = new TextEncoder(), from = lines();
     const body = new ReadableStream<Uint8Array>({
         // An error ends the stream with no ending line, which the browser reports and the check refuses.
-        async pull(controller) { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); },
+        async pull(controller) {
+            try { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); }
+            catch (error) {
+                // Half a file is on its way, so the browser learns only that it broke. The log keeps the reason: our own code, or the kind of any other error.
+                console.error('Backup stopped:', error instanceof Stopped ? error.message : error instanceof Error ? error.name : 'UNKNOWN');
+                throw error;
+            }
+        },
         async cancel() { await from.return(undefined); },
     });
     return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="fingence-backup-${now.toISOString().slice(0, 10)}.ndjson"` } });

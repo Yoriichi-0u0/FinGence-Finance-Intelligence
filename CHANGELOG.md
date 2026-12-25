@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-25
+
 ### Added
 - **Today shows the team's work your way:** before you open a period, choose tiles, a list or a calendar. Sort by date processed, period, company, person or confidence, and group by company or person. The calendar puts every company on one timeline, so a missing month shows as a gap. This browser remembers your choice. (#233)
 - **Separate monthly files become one period:** choose all your monthly bank statements and ledgers at once, in any order, and FinGence joins them. A payment in one month then finds its entry in the next, so fewer items are left open for no reason. FinGence first checks that the files are the same account, with no month missing and no days twice. If they do not fit, it says which file and why, and processes nothing (#227).
@@ -39,6 +41,7 @@ the new version and its date.
 - **Dropdowns are easy to tap in Safari:** on a Mac, Safari drew them at half their height. FinGence now draws them itself, the same in every browser (#234).
 - **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).
 - **"Not joined" means nothing was joined:** when the ledgers did not fit together, the page still listed the bank statements as joined. It now shows only the reason (#228).
+- **A backup that stops now leaves its reason in the server's log:** the page can only say that the connection broke. The log holds a code, never a name or a record. (#245)
 - **Known faults in outside packages are closed:** the packages FinGence is built with are updated, and the audit now finds none with a known fault (8 before). On the live site only one small package changes (`semver`, which compares version numbers). Nothing looks or works differently (#226).
 
 ## [2.2.0] - 2026-12-22
@@ -209,7 +212,8 @@ Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026
 - Next.js patched to 16.4.1 (#3).
 - Local scoped backend reads, and private machine-local artefacts kept out of the repository (#11, #12).
 
-[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.2.0...main
+[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.3.0...main
+[2.3.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/fingence-saic-demo-2026-10-16...v2.0.0
