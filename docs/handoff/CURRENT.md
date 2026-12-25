@@ -308,6 +308,14 @@ It runs only where `FINGENCE_CLAUDE_TASKS` names `assistant`. Production has sin
 - **What needs a person:** the `needs_you` tool gives the same list as Today (`needsYou` in `lib/demo/attention.ts`). An answer about what is open must cite it, or the check `CHECK_OPEN_ITEMS` stops it.
 - **Answer check:** `checkAnswer` in `lib/fin/answer.ts`. Code fills in every figure.
 
+### Speed
+
+Measured on 26 December 2026, with the same questions at the same moment.
+
+- **Where it runs:** `vercel.json` puts every server function in Singapore (`sin1`), beside the database (`ap-southeast-1`). Before, each database question crossed to Washington and back. Move both or neither.
+- **Fast mode:** `askClaude` asks for it on every request (`fastMode` in `lib/server/ai/claude.ts`). Half of 38 questions were answered within 4 s instead of 8, with 75 of 76 right against 75 of 76. Fast mode has a limit of its own: a task that meets it goes on at normal speed (`normalSpeed`), at once and without using its one retry. `claudeUsage` prices it at twice the rate, only when the reply says it ran fast.
+- **Tried and left out:** less thinking (`medium`, `low`) alone saved nothing; doing the likely lookups before asking saved about half a second.
+
 ### Choosing the AI model
 
 Each person can choose which model works for them. The choice stays in their browser and goes with each request; no database holds it.

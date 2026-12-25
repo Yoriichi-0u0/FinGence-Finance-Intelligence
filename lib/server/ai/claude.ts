@@ -14,6 +14,12 @@ export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Thinking counts towards these. The second is for the one retry after an answer was cut off. */
 const MAX_TOKENS = 16_000, MAX_TOKENS_RETRY = 32_000;
 const LONGEST_WAIT_MS = 20_000;
+/**
+ * Fast mode: the same model writes about twice as fast, for twice the price (26 Dec 2026: half the wait, with as many right
+ * answers). It has a limit of its own, and an account may not have it, so a request it turns down goes on at normal speed at once.
+ */
+const fastMode = () => process.env.FINGENCE_CLAUDE_SPEED !== 'normal';
+const NO_FAST_MODE = new Set([400, 429, 529]);
 
 export type ClaudeMessage = Anthropic.Beta.BetaMessageParam;
 export type ClaudeTool = Anthropic.Beta.BetaTool;
@@ -54,6 +60,8 @@ export function afterClaude(part: ClaudePart, reason: ClaudeStopReason): 'GROQ' 
 /** One task's requests, time and spend. The limits stop a loop that goes nowhere; the spend is only counted, never blocked. */
 export class ClaudeTask {
     requests = 0; inputTokens = 0; outputTokens = 0; usd = 0;
+    /** Fast mode turned this task down once. It stays at normal speed, because each speed has a cache of its own. */
+    normalSpeed = false;
     /** Requests whose cost is unknown, so `usd` is at least this much short of complete. */
     unpriced = 0;
     private readonly maxRequests: number;
@@ -119,9 +127,11 @@ export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: Clau
     let retried = false, maxTokens = MAX_TOKENS;
     for (;;) {
         task.begin();
-        try { return await request(client, req, task, maxTokens, deps.engine); }
+        const fast = fastMode() && !task.normalSpeed && !deps.engine;
+        try { return await request(client, req, task, maxTokens, fast, deps.engine); }
         catch (error) {
             if (!(error instanceof RequestFailed)) throw error;
+            if (fast && error.status !== undefined && NO_FAST_MODE.has(error.status)) { task.normalSpeed = true; continue; }
             switch (error.kind) {
                 case 'REFUSED': throw new ClaudeStopped('REFUSED', error.label);
                 case 'LIMIT': throw new ClaudeStopped('LIMIT', error.label);
@@ -142,7 +152,7 @@ export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: Clau
     }
 }
 
-function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTokens: number, engine?: Engine): Promise<ClaudeTurn> {
+function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTokens: number, fast: boolean, engine?: Engine): Promise<ClaudeTurn> {
     const run = async (note: AiCallNote): Promise<ClaudeTurn> => {
         const signal = AbortSignal.timeout(task.remainingMs());
         const count = (reply: Reply) => {
@@ -156,6 +166,7 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             output_config: { effort: 'high', ...(req.answerSchema ? { format: { type: 'json_schema', schema: req.answerSchema } } : {}) },
             // Caches the conversation so far, so each turn pays in full only for what is new.
             cache_control: { type: 'ephemeral' },
+            ...(fast ? { speed: 'fast' as const } : {}),
             fallbacks: 'default', betas: [FALLBACK_BETA],
         }, { signal, maxRetries: 0 });
         let reply: Reply, partial: Reply | null = null;
