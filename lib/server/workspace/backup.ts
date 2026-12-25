@@ -17,8 +17,8 @@ import { rpc } from './store';
 type Page = { rows: Record<string, unknown>[]; next: number | null; key: string; fingerprint: string };
 /** Documents read at the same time: one after another, 38 of them took a minute. */
 const AT_ONCE = 6;
-/** Why a backup cannot go on, as one of FinGence's own codes: the only message that may be logged. */
-class Stopped extends Error {}
+/** Why a backup cannot go on: the only message that may be logged. The store hands on what the database answers, so anything but a code becomes one. */
+class Stopped extends Error { constructor(code: string) { super(/^[A-Z][A-Z0-9_]*$/.test(code) ? code : 'STORE_ERROR'); } }
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);

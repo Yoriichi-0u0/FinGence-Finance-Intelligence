@@ -122,6 +122,10 @@ describe('a backup', () => {
         const down: typeof fetch = async (url, init) => String(url).endsWith('fingence_workspace_backup') && JSON.parse(String(init!.body)).p_table === 'members' ? new Response('', { status: 503 }) : transport(url, init);
         await (await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: down, files })).text().catch(() => '');
         expect(log.mock.lastCall).toEqual(['Backup stopped:', 'STORE_HTTP_503']);
+        // The store hands on what the database answers, so its words are only written down when they are a code.
+        const wordy: typeof fetch = async (url, init) => String(url).endsWith('fingence_workspace_backup') && JSON.parse(String(init!.body)).p_table === 'members' ? Response.json({ error: 'Key (email)=(ana@example.invalid) already exists' }) : transport(url, init);
+        await (await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: wordy, files })).text().catch(() => '');
+        expect(log.mock.lastCall).toEqual(['Backup stopped:', 'STORE_ERROR']);
         // Even a message that looks like a code may be a name, so it is not written down.
         for (const thrown of [new TypeError('could not read Ana\'s file'), new TypeError('ANA')]) {
             const broken = { ...files, read: async () => { throw thrown; } }; await (await backup(superadmin, undefined, broken)).text().catch(() => '');
