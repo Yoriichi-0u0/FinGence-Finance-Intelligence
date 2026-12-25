@@ -43,7 +43,7 @@ Never commit credentials, local quota state, recovery metadata or private datase
 
 ## Qwen4 on the GB10
 
-Optional. It lets FinGence on this computer use the Qwen4 model on SAIC's GB10 in Claude's place, so what the AI reads goes to no outside AI company. It works only through a link on the same computer (an SSH tunnel you are allowed to open), never from Vercel.
+Optional. It lets FinGence on this computer use the Qwen4 model on SAIC's GB10 in Claude's place, so the assistant's work goes to no outside AI company. It works only through a link on the same computer (an SSH tunnel you are allowed to open), never from Vercel.
 
 1. Open the link, so that an OpenAI-style address answers on this computer.
 2. Set in `.env.local`:

@@ -74,12 +74,14 @@ let rotation = 0;
 
 type Schema = { type?: string; anyOf?: Schema[]; properties?: Record<string, Schema>; items?: Schema };
 const fits = (schema: Schema, value: unknown) => { try { return z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]).safeParse(value).success; } catch { return false; } };
-/** The value without the fields its schema does not know. Nothing is added or changed. */
+/** An unknown field that says nothing: empty, or the schema's own word "type" copied into the answer. Any other may matter, so it stays and the answer is refused. */
+const idle = (k: string, v: unknown) => v === null || v === '' || (Array.isArray(v) && !v.length) || (k === 'type' && typeof v === 'string' && /^(object|array|string|number|integer|boolean|null)$/.test(v));
+/** The value without the idle fields its schema does not know. Nothing is added or changed. */
 function known(schema: Schema, value: unknown): unknown {
     if (schema.anyOf) { for (const one of schema.anyOf) { const v = known(one, value); if (fits(one, v)) return v; } return value; }
     if (Array.isArray(value)) return schema.items ? value.map(v => known(schema.items!, v)) : value;
     if (!value || typeof value !== 'object' || !schema.properties) return value;
-    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => k in schema.properties! ? [[k, known(schema.properties![k], v)]] : []));
+    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => k in schema.properties! ? [[k, known(schema.properties![k], v)]] : idle(k, v) ? [] : [[k, v]]));
 }
 /**
  * Groq turns down a whole reply for one field too many, such as `"period": null` on a lookup that has no period, and sends back what

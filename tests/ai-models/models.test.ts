@@ -81,6 +81,9 @@ describe('Qwen4 in Claude\'s place', () => {
         expect([c.sent.length, c.sent[0].body.response_format, !!c.sent[1].body.response_format, c.sent[1].body.tools]).toEqual([2, undefined, true, undefined]);
         expect(log).toHaveLength(1); expect(log[0].inputTokens).toBe(100);
     });
+    it('one request that takes too long ends the task, and is not sent a second time to a shared machine', async () => {
+        let asked = 0; await expect(ask((async () => { asked++; throw new DOMException('timed out', 'TimeoutError'); }) as typeof fetch)).rejects.toMatchObject({ reason: 'LIMIT' }); expect(asked).toBe(1);
+    });
     it('a GB10 that cannot be reached is unavailable, not a wrong answer', async () => {
         await expect(ask((async () => { throw new TypeError('refused'); }) as typeof fetch)).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
         await expect(ask((async () => new Response('no', { status: 502 })) as typeof fetch)).rejects.toMatchObject({ reason: 'UNAVAILABLE' });
@@ -107,7 +110,7 @@ describe('an answer Groq turned down for one field too many', () => {
         for (const extra of [{ period: null }, { type: 'object' }]) expect((await ask({ plan: { queries: [{ tool: 'monthly_history', ...extra }] } })).content).toEqual({ plan: { queries: [{ tool: 'monthly_history' }] } });
     });
     it('stays refused when anything else is wrong, so nothing is ever made up for it', async () => {
-        for (const bad of [{ plan: { queries: [{ tool: 'transactions' }] } }, { plan: { queries: [{ tool: 'delete_everything' }] } }, { queries: [] }, '{"plan":', 'Sure! Here is the plan.', '']) await expect(ask(bad), JSON.stringify(bad)).rejects.toMatchObject({ code: 'PROVIDER_HTTP_400_JSON_VALIDATE_FAILED' });
+        for (const bad of [{ plan: { queries: [{ tool: 'transactions' }] } }, { plan: { queries: [{ tool: 'delete_everything' }] } }, { plan: { queries: [{ tool: 'monthly_history', period: '2026-01' }] } }, { plan: { queries: [{ tool: 'monthly_history', type: 'January' }] } }, { queries: [] }, '{"plan":', 'Sure! Here is the plan.', '']) await expect(ask(bad), JSON.stringify(bad)).rejects.toMatchObject({ code: 'PROVIDER_HTTP_400_JSON_VALIDATE_FAILED' });
         await expect(ask({ plan: { queries: [{ tool: 'monthly_history' }] } }, 'invalid_request')).rejects.toMatchObject({ code: 'PROVIDER_HTTP_400_INVALID_REQUEST' });
     });
     it('has no token count, because Groq gives none, and its cost is not guessed', async () => expect((await ask({ plan: { queries: [{ tool: 'monthly_history', period: null }] } })).receipt).toMatchObject({ model: 'openai/gpt-oss-120b', inputTokens: null, outputTokens: null, estimatedUsd: null }));

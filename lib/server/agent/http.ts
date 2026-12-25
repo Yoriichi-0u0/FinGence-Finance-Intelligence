@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { agentRequestSchema, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
 import { CLAUDE_ID, GB10_ID } from '../../ai-models/index';
-import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
+import { CLAUDE_TASKS, claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
 import { gb10Config, gb10Engine } from '../ai/gb10';
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
@@ -26,10 +26,12 @@ import { agentEnv } from './tools';
 export type AgentHttpDeps = HistoryDeps & ClaudeDeps & { keepMs?: number; gb10Fetch?: typeof fetch };
 const MAX_BODY_BYTES = 16_000;
 const notFound = () => new Response('Not found', { status: 404 });
-const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => (claudeDoes(task) || !!gb10Config()) && !!deps.store;
+/** With nothing chosen, Claude does what it is turned on for. A GB10 takes over by itself only where Claude is on for nothing, so setting one up changes nothing for anyone else. */
+const usualFor = (task: ClaudeTaskName) => claudeDoes(task) ? CLAUDE_ID : !CLAUDE_TASKS.some(claudeDoes) && gb10Config() ? GB10_ID : null;
+const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => !!usualFor(task) && !!deps.store, here = (task: ClaudeTaskName, deps: AgentHttpDeps) => (claudeDoes(task) || !!gb10Config()) && !!deps.store;
 /** What the chosen model needs: nothing more for Claude, its own engine for Qwen4, and null for one that is not here. With no choice, Claude where it is on. */
 function engineFor(task: ClaudeTaskName, model: string | undefined, deps: AgentHttpDeps): Pick<ClaudeDeps, 'engine'> | null {
-    const id = model ?? (claudeDoes(task) ? CLAUDE_ID : GB10_ID);
+    const id = model ?? usualFor(task);
     if (id === CLAUDE_ID) return claudeDoes(task) ? {} : null;
     const engine = id === GB10_ID ? gb10Engine(deps.gb10Fetch) : null;
     return engine ? { engine } : null;
@@ -48,15 +50,16 @@ type Turn = 'turn' | 'review' | 'report' | 'month-end';
 const WINDOW_MS = 300_000;
 /**
  * One question, one review and one report at a time for each person, across tabs and servers, so a double click cannot pay twice. A server that
- * stops halfway never gives its turn back, so turns are counted in five-minute windows: this one and the one before.
+ * stops halfway never gives its turn back, so turns are counted in five-minute windows: this one and the one before, and for a model that may take ten minutes the one before that too.
  */
-async function takeTurn(kind: Turn, member: string): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
+async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() => Promise<void>) | 'BUSY' | 'UNAVAILABLE'> {
     const budget = budgetStore();
     if (!budget) return 'UNAVAILABLE';
-    const window = Math.floor(Date.now() / WINDOW_MS), key = (w: number) => `fg:agent:${kind}:${member}:${w}`, ttl = 2 * WINDOW_MS / 1000;
+    const window = Math.floor(Date.now() / WINDOW_MS), key = (w: number) => `fg:agent:${kind}:${member}:${w}`, back = long ? [1, 2] : [1], ttl = (back.length + 1) * WINDOW_MS / 1000;
     const giveBack = async () => { await budget.store.add(key(window), -1, ttl).catch(() => undefined); };
     try {
-        if (await budget.store.add(key(window), 1, ttl) > 1 || await budget.store.add(key(window - 1), 0, ttl) > 0) { await giveBack(); return 'BUSY'; }
+        if (await budget.store.add(key(window), 1, ttl) > 1) { await giveBack(); return 'BUSY'; }
+        for (const n of back) if (await budget.store.add(key(window - n), 0, ttl) > 0) { await giveBack(); return 'BUSY'; }
         return giveBack;
     } catch { return 'UNAVAILABLE'; }
 }
@@ -65,7 +68,7 @@ type Ready = Extract<SavedPeriod, { ok: true }>;
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
 async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
-    if (!on(task.name, deps)) return notFound();
+    if (!here(task.name, deps)) return notFound();
     const read = await boundedJson(request, MAX_BODY_BYTES);
     if ('refusal' in read) return read.refusal;
     const gate = await processingGate(request.headers, { ai: true }, deps.store, deps.transport);
@@ -75,7 +78,7 @@ async function overRun<B extends { run: string; processingId: string; model?: st
     const engine = engineFor(task.name, parsed.data.model, deps);
     if (!engine) return json({ code: 'MODEL_NOT_AVAILABLE' }, 400);
     const chosen = { ...deps, ...engine };
-    const body = parsed.data, done = await takeTurn(task.turn, gate.principal!.memberId);
+    const body = parsed.data, done = await takeTurn(task.turn, gate.principal!.memberId, !!engine.engine);
     if (done === 'BUSY') return json({ code: 'BUSY' }, 409);
     if (done === 'UNAVAILABLE') return json({ code: 'BUDGET_UNAVAILABLE' }, 503);
     let streaming = false;

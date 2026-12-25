@@ -12,7 +12,7 @@ const tx = (id: string, label: string, iso: string, cents: string, who = 'Tiong 
 const facts = [
     tx('F1', 'Needs a person #1', '2026-02-16', '486000'), tx('F2', 'Latest #1 of money-out transactions', '2026-03-24', '36089'),
     tx('F3', 'Largest #1 of money-out transactions', '2026-02-16', '486000'), tx('F4', 'Largest #1 of money-out transactions', '2025-11-24', '65819'),
-    tx('F5', 'Latest #1 of money-out transactions', '2026-03-24', '900', 'Someone Else'),
+    tx('F6', 'Needs a person #2', '2026-03-24', '36089'), tx('F5', 'Latest #1 of money-out transactions', '2026-03-24', '900', 'Someone Else'),
 ];
 const byId = new Map(facts.map(f => [f.id, f]));
 const part = (said: string): CheckedPart => ({ about: 'item 1', cited: ['F1', ...new Set([...said.matchAll(/\{(F\d)/g)].map(m => m[1]))], sentences: [said.split(/(\{F\d(?:\.\w+)?\})/).filter(Boolean).map(s => {
@@ -21,17 +21,22 @@ const part = (said: string): CheckedPart => ({ about: 'item 1', cited: ['F1', ..
 })] }) as unknown as CheckedPart;
 
 describe('a payment called earlier came earlier', () => {
-    it('refuses the open payment itself, and one that came after it', () => {
-        expect(notEarlier(part('The latest before that day was {F4.amount}, and the largest earlier payment was {F3.amount}.'), byId)).toMatch(/not before/);
-        expect(notEarlier(part('Earlier payments run in the hundreds: the largest before it was {F4.amount} on {F4.date}, and the latest was {F2.amount} on {F2.date}.'), byId)).toMatch(/not before/);
-        expect(notEarlier(part('The most recent previous payment was {F2}.'), byId)).toMatch(/not before/);
+    it('refuses the open payment itself, and one that came after it, however it is put', () => {
+        for (const wrong of [
+            'The latest before that day was {F4.amount}, and the largest earlier payment was {F3.amount}.', 'Earlier payments run in the hundreds: the largest before it was {F4.amount} on {F4.date}, and the latest was {F2.amount} on {F2.date}.',
+            'The most recent previous payment was {F2}.', '{F3.amount} was the largest earlier payment.', 'The largest earlier payment came to {F2.amount}.', 'The largest earlier payment was only {F2.amount}.', 'The largest earlier payment, {F2.amount}, was on {F2.date}.',
+        ]) expect(notEarlier(part(wrong), byId), wrong).toMatch(/not before/);
     });
     it('leaves right sentences alone', () => {
         for (const right of [
-            'The largest earlier payment was {F4.amount} on {F4.date}.', '{F1.amount} is far above the largest earlier payment of {F4.amount}.',
-            'The latest payment to them was {F2.amount} on {F2.date}.', 'Earlier payments were far below {F1.amount}.',
-            'The largest earlier payment was {F4.amount}, and the latest to someone else was {F5.amount}.',
+            'The largest earlier payment was {F4.amount} on {F4.date}.', '{F1.amount} is far above the largest earlier payment of {F4.amount}.', '{F4.amount} was the largest earlier payment.',
+            'The latest payment to them was {F2.amount} on {F2.date}.', 'Earlier payments were far below {F1.amount}.', 'The largest earlier payment is far below {F1.amount}.',
+            'The largest earlier payment was {F4.amount}, and the latest to someone else was {F5.amount}.', 'Against earlier payments to this payee, this one is by far the largest at {F1.amount}.',
+            'Unlike in earlier months, the largest payment to them was {F1.amount} on {F1.date}.', 'The open payment of {F1.amount} came before the latest one of {F2.amount} on {F2.date}.',
         ]) expect(notEarlier(part(right), byId), right).toBeNull();
+    });
+    it('with two open payments to one payee, the first is earlier than the second', () => {
+        const two = part('For {F6.amount} on {F6.date}, the largest earlier payment was {F1.amount} on {F1.date}.'); expect(notEarlier({ ...two, cited: ['F1', 'F6'] }, byId)).toBeNull();
     });
     it('says nothing where no open payment is cited', () => expect(notEarlier({ ...part('The largest earlier payment was {F3.amount}.'), cited: ['F3'] }, byId)).toBeNull());
 });

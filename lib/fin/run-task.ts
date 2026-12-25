@@ -3,6 +3,7 @@
  * pages, so reading another page neither stops it nor starts (and pays for) a second one, and what it found is kept in this tab
  * with the run. Before anything is asked, the server is asked what the team already has for the same documents.
  */
+import { chosenName } from '../ai-models/choice';
 import { runTask, savedRunId, taskAvailable, type RunTaskName } from './agent-client';
 import type { KeptFinding } from './agent-wire';
 
@@ -17,10 +18,10 @@ const ENDED = {
     NOT_SAVED: 'This run is not in History with its documents yet, so it cannot be looked into.',
     BUSY: 'Another one is still running, perhaps in another tab.',
     SIGN_IN: 'Please sign in again.', OFF: 'AI is turned off or paused for your organization.',
-    UNAVAILABLE: 'Claude cannot be reached right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
+    UNAVAILABLE: 'Claude cannot be reached right now.', NOT_HERE: 'The AI model you chose is not offered here right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
     LIMIT: 'It took too long.', OTHER: 'It could not be finished.',
 } as const;
-const ANSWERS: Record<string, keyof typeof ENDED> = { BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
+const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
 function list<T>(key: string): T[] { try { const v = JSON.parse(sessionStorage.getItem(key) ?? '[]') as T[]; return Array.isArray(v) ? v : []; } catch { return []; } }
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -74,7 +75,7 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
     async function start(id: string, reopened: { id: string } | null, wait = pause): Promise<void> {
         if (of(id).status === 'RUNNING') return;
         put(id, { status: 'RUNNING', tools: [], steps: [] }); begun(id);
-        const end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'] });
+        const name = chosenName(), end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name) });
         const run = await saved(id, reopened, wait);
         if (!run) { put(id, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
         const had = (await team(run))?.kept;

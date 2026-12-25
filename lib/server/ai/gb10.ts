@@ -7,8 +7,8 @@ import type { Engine } from './claude';
 
 /**
  * Qwen4 on the GB10 at SAIC, in Claude's place: the same rules, tools, answer format and checks. This file only translates one
- * request into the words of an OpenAI-style server and its reply back. It is called by askClaude alone, inside withAiCall, so every
- * request is on the Technical log.
+ * request into the words of an OpenAI-style server and its reply back. It is called by askClaude alone, inside withAiCall: one line
+ * on the Technical log a turn, with the tokens of both requests when an answer had to be asked for in the format.
  *
  * It exists only where FINGENCE_GB10_URL names a link on this same computer (an SSH tunnel to the GB10), never on Vercel. The point
  * of choosing it is that nothing leaves SAIC, so when it fails, FinGence's fixed rules answer and no other provider is asked.
@@ -30,6 +30,9 @@ export async function gb10Answers(ask: typeof fetch = fetch): Promise<boolean> {
     if (!c) return false;
     try { return (await ask(`${c.url}/models`, { headers: headers(c), redirect: 'error', signal: AbortSignal.timeout(3_000) })).ok; } catch { return false; }
 }
+
+/** Node gives up on a reply that has not begun after 300 seconds, and says only that the connection broke. This ends it first, with the reason. */
+const ONE_REQUEST_MS = 280_000;
 
 type Params = Omit<Anthropic.Beta.MessageCreateParamsNonStreaming, 'stream'>;
 type Call = { id?: string; function: { name: string; arguments?: string } };
@@ -62,7 +65,7 @@ function input(raw: string | undefined): unknown { try { return JSON.parse(raw |
 function client(c: Config, ask: typeof fetch): Anthropic {
     const stream = (p: Params, options?: { signal?: AbortSignal }) => {
         const send = async (more: object): Promise<Reply> => {
-            const r = await ask(`${c.url}/chat/completions`, { method: 'POST', redirect: 'error', signal: options?.signal, headers: headers(c), body: JSON.stringify({ model: process.env.FINGENCE_GB10_MODEL || 'qwen4-1m', stream: false, max_tokens: p.max_tokens, reasoning_effort: 'high', messages: conversation(p), ...more }) });
+            const r = await ask(`${c.url}/chat/completions`, { method: 'POST', redirect: 'error', signal: AbortSignal.any([...(options?.signal ? [options.signal] : []), AbortSignal.timeout(ONE_REQUEST_MS)]), headers: headers(c), body: JSON.stringify({ model: process.env.FINGENCE_GB10_MODEL || 'qwen4-1m', stream: false, max_tokens: p.max_tokens, reasoning_effort: 'high', messages: conversation(p), ...more }) });
             if (!r.ok) throw new Error(`GB10_HTTP_${r.status}`);
             const j = await r.json() as Reply;
             if (!j?.choices?.[0]?.message) throw new Error('GB10_RESPONSE_INVALID');

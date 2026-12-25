@@ -19,13 +19,14 @@ afterEach(() => { chooseModel(null); vi.unstubAllGlobals(); });
 describe('the choice', () => {
     it('is nothing at first, is kept, and ignores what is not a model', () => {
         expect([chosenModel(), groqField(), agentField()]).toEqual([null, {}, {}]);
-        chooseModel(GB10_ID); expect([chosenModel(), groqField(), agentField(), chosenName()]).toEqual([GB10_ID, {}, { model: GB10_ID }, 'Qwen4']);
+        chooseModel(GB10_ID); expect([chosenModel(), agentField(), chosenName()]).toEqual([GB10_ID, { model: GB10_ID }, 'Qwen4']);
         chooseModel(GROQ); expect([groqField(), agentField(), chosenName()]).toEqual([{ model: GROQ }, {}, 'Claude']);
         localStorage.setItem('fingence-ai-model-v1', '<script>'); expect(chosenModel()).toBeNull();
     });
-    it('goes back to the usual one when the server no longer offers it', async () => {
-        chooseModel(GROQ); answer = () => Response.json({ usual: CLAUDE_ID, models: [{ id: CLAUDE_ID }], left: [] }); await loadModels(); expect(chosenModel()).toBeNull();
-        chooseModel(GROQ); answer = () => new Response('', { status: 500 }); expect(await loadModels()).toBeNull(); expect(chosenModel()).toBe(GROQ);
+    it('is never taken back by itself: one that is not offered now is shown as such, or the next question would go to another company', async () => {
+        answer = () => Response.json({ usual: CLAUDE_ID, models: [{ id: CLAUDE_ID, ready: true }], left: [] });
+        for (const id of [GB10_ID, GROQ]) { chooseModel(id); expect((await loadModels())!.models.at(-1)).toMatchObject({ id, ready: false }); expect(chosenModel()).toBe(id); }
+        answer = () => new Response('', { status: 500 }); expect(await loadModels()).toBeNull(); expect(chosenModel()).toBe(GROQ);
     });
 });
 describe('each request follows it', () => {
@@ -40,6 +41,24 @@ describe('each request follows it', () => {
         expect([sent[0].body.model, down.go]).toEqual([GB10_ID, 'RULES']); expect('note' in down && down.note).toMatch(/^Qwen4 cannot be reached/);
         expect((await askAgentTurn(null, body as never, () => undefined)).go).toBe('RULES');
         expect((await writeWithClaude('abcdef0123456789', { id: 'run' }, () => undefined))?.runs).toBeTruthy();
+    });
+    it('with Qwen4 chosen, the smaller path sends nothing at all, and names it where a page still asks', async () => {
+        chooseModel(GB10_ID); await expect(gatewayQaModel.call({ stage: 'plan' } as never)).rejects.toMatchObject({ code: 'MODEL_INSIDE_ONLY' }); expect(sent).toEqual([]);
+        expect(groqField()).toEqual({ model: GB10_ID });
+    });
+    it('a choice changed while Qwen4 writes the report does not hand the report to Groq', async () => {
+        chooseModel(GB10_ID); const writing = writeWithClaude('abcdef0123456789', { id: 'run' }, () => undefined); chooseModel(null);
+        expect(await writing).not.toBeNull(); expect(sent[0].body.model).toBe(GB10_ID);
+    });
+    it('nor does choosing Qwen4 while Claude writes it: that report stays with Claude, whose stand-in is Groq', async () => {
+        const writing = writeWithClaude('abcdef0123456789', { id: 'run' }, () => undefined); chooseModel(GB10_ID); await writing; expect(sent[0].body).not.toHaveProperty('model');
+    });
+    it('gives the server\'s own reason when there is one', async () => {
+        chooseModel(GB10_ID); answer = () => Response.json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, { status: 409 });
+        const r = await askAgentTurn('run', body as never, () => undefined); expect([r.go, 'note' in r && r.note]).toEqual(['RULES', expect.stringMatching(/not the period on screen, so Qwen4 did not read it/)]);
+    });
+    it('Claude chosen where it does not write reports still lets Groq write it, as before', async () => {
+        chooseModel(CLAUDE_ID); answer = () => Response.json({ code: 'MODEL_NOT_AVAILABLE' }, { status: 400 }); expect(await writeWithClaude('abcdef0123456789', { id: 'run' }, () => undefined)).toBeNull();
     });
     it('with nothing chosen it is as before: no model is named, and Groq stands in for Claude', async () => {
         expect((await askAgentTurn('run', body as never, () => undefined)).go).toBe('OTHER_AI'); expect(sent[0].body).not.toHaveProperty('model');
