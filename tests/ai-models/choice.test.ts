@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentField, chooseModel, chosenModel, chosenName, CLAUDE_ID, GB10_ID, groqField, loadModels } from '../../lib/ai-models/choice';
 import { writeWithClaude } from '../../lib/ai-report/agent-writer';
 import { askAgentTurn } from '../../lib/fin/agent-client';
+import { runTaskStore } from '../../lib/fin/run-task';
 import { gatewayQaModel } from '../../lib/grounded-qa/client';
 
 /** The choice in this browser, and that each request follows it. Only `fetch` and the storage are stand-ins. */
@@ -52,6 +53,12 @@ describe('each request follows it', () => {
     });
     it('nor does choosing Qwen4 while Claude writes it: that report stays with Claude, whose stand-in is Groq', async () => {
         const writing = writeWithClaude('abcdef0123456789', { id: 'run' }, () => undefined); chooseModel(GB10_ID); await writing; expect(sent[0].body).not.toHaveProperty('model');
+    });
+    it('a review or month-end check goes to the model that was chosen when it was started, however long the run takes to be saved', async () => {
+        vi.stubGlobal('sessionStorage', localStorage); chooseModel(GB10_ID);
+        const store = runTaskStore<{ status: string }, { status: string }>('month-end', 'v', (r): r is { status: string } => r.status === 'CHECKED'), started = store.start('fedcba9876543210', { id: 'run' });
+        chooseModel(null); await started;
+        expect(sent.filter(s => s.body.version === 'v').map(s => s.body.model)).toEqual([GB10_ID]);
     });
     it('gives the server\'s own reason when there is one', async () => {
         chooseModel(GB10_ID); answer = () => Response.json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, { status: 409 });

@@ -3,7 +3,7 @@
  * pages, so reading another page neither stops it nor starts (and pays for) a second one, and what it found is kept in this tab
  * with the run. Before anything is asked, the server is asked what the team already has for the same documents.
  */
-import { chosenName } from '../ai-models/choice';
+import { agentField, chosenName } from '../ai-models/choice';
 import { runTask, savedRunId, taskAvailable, type RunTaskName } from './agent-client';
 import type { KeptFinding } from './agent-wire';
 
@@ -75,13 +75,14 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
     async function start(id: string, reopened: { id: string } | null, wait = pause): Promise<void> {
         if (of(id).status === 'RUNNING') return;
         put(id, { status: 'RUNNING', tools: [], steps: [] }); begun(id);
-        const name = chosenName(), end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name) });
+        // Read once: saving the run can take twenty seconds, and a choice changed meanwhile is for the next task.
+        const name = chosenName(), { model } = agentField(), end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name) });
         const run = await saved(id, reopened, wait);
         if (!run) { put(id, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
         const had = (await team(run))?.kept;
         if (had && good(had.reply)) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
         const steps: string[][] = [];
-        const r = await runTask<R>(task, { version, run, processingId: id }, (tools, latest) => { steps.push(latest); put(id, { status: 'RUNNING', tools, steps: [...steps] }); });
+        const r = await runTask<R>(task, { version, run, processingId: id, model }, (tools, latest) => { steps.push(latest); put(id, { status: 'RUNNING', tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);
         else if (good(r.reply)) done(id, r.reply);
         else end('reason' in r.reply ? String(r.reply.reason) : 'OTHER');
