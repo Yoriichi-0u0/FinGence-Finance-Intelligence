@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from 'vitest';
+vi.mock('server-only', () => ({}));
+import { risingSpending } from '../../lib/anomalies/spending';
+import { NOT_CLASSIFIED, payeeKey, type CashClassification } from '../../lib/cash-classification/classify';
+import { addMonths } from '../../lib/cash-forecast/plan';
+import type { SourceRow } from '../../lib/poc-anomalies/source';
+
+type Of = (m: number) => number;
+/** Rent, wages and one more category, each from one payee; the books cover the last months. `unnamed` is earlier money of nobody the books know. */
+function look(months: number, books: number, power: Of, unnamed: Of = () => 0) {
+    const list = Array.from({ length: months }, (_, i) => addMonths('2024-01', i)), now = new Set(list.slice(-books));
+    const rows = list.flatMap((period, m) => ([['Landlord', 'Rent', 5000], ['Staff', 'Wages', 20000], ['Power', 'Electricity', power(m)], ['Somebody', NOT_CLASSIFIED, unnamed(m)]] as const).filter(x => x[2]).map(([counterparty, category, much], i) => ({ rowId: `${m}-${i}`, period, date: `${period}-10`, counterparty, description: 'x', signedAmount: (-much).toFixed(2), category })));
+    const cents = (r: { signedAmount: string }) => BigInt(r.signedAmount.replace('.', '')), stated = rows.filter(r => now.has(r.period) && r.category !== NOT_CLASSIFIED);
+    const k = { booksHaveCategories: true, current: { months: [...now] }, payees: Object.fromEntries(stated.map(r => [payeeKey(r.counterparty, cents(r)), r.category])), rows: stated.map(r => ({ rowId: r.rowId, period: r.period, date: r.date, counterparty: r.counterparty, signedCents: cents(r).toString(), category: r.category, activity: 'OPERATING', basis: 'BOOKS', ledgerRecordId: 'L' })) } as unknown as CashClassification;
+    return risingSpending(k, rows as unknown as SourceRow[], list).map(x => [x.category, x.monthlyCents, x.usualCents, x.percent, x.months.length]);
+}
+describe('spending that runs high', () => {
+    it('names the category, what it costs now and what it used to', () => {
+        for (const books of [1, 3, 12]) expect(look(12, books, m => m < 9 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
+    });
+    it('needs three months in a row, half as much again, and an amount that matters', () => {
+        expect(look(12, 3, m => [9, 10].includes(m) ? 9000 : 2000)).toEqual([]);
+        expect(look(12, 3, m => m < 9 ? 2000 : 2900)).toEqual([]);
+        expect(look(12, 3, m => m < 9 ? 100 : 400)).toEqual([]);
+        expect(look(8, 3, m => m < 5 ? 2000 : 4500)).toEqual([]);
+    });
+    it('is no season that last year had as well, but a season that is much dearer', () => {
+        const season = (m: number) => m % 12 > 8 ? 4500 : 2000;
+        expect(look(24, 12, season)).toEqual([]);
+        expect(look(24, 12, m => season(m) * (m > 20 ? 1.6 : 1))).toHaveLength(1);
+    });
+    it('stands only if it would with all earlier money that has no category', () => {
+        expect(look(12, 1, m => m < 9 ? 2000 : 4500, m => m < 9 ? 1500 : 0)).toEqual([]);
+        expect(look(12, 1, m => m < 9 ? 2000 : 4500, m => m < 9 ? 500 : 0)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
+    });
+    it('says nothing without categories in the books', () => { expect(risingSpending(null, [], [])).toEqual([]); });
+});

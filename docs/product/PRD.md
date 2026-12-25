@@ -4,7 +4,7 @@ What FinGence must do for a user, when each part counts as done, and what proves
 
 The last column names what proves each requirement. `tests/docs/product.test.ts` fails if a named file does not exist.
 
-**Status:** describes the product as it stands on 22 December 2026. Each teammate still has to review the rows for their own area.
+**Status:** describes the product as it stands on 25 December 2026. Each teammate still has to review the rows for their own area.
 
 ## What a user can do
 
@@ -26,6 +26,9 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 | FR-19 | Share the work on open items | One person at a time can take an open item, finish it with a note and give it back, and the whole team sees it. No figure changes | `tests/workspace/team-work.test.ts` |
 | FR-20 | Go through every open item at month end | Claude looks into each open item. Code decides how each one ends: what to compare, or the one paper to find. Nothing is settled or changed | `tests/agent/month-end.test.ts` |
 | FR-14 | Plan the coming months | With enough verified history, a six-month cash plan is shown with its tested range. Without it, FinGence says the plan is not available | `tests/cash-forecast/plan.test.ts` |
+| FR-21 | Show revenue ahead on its own | Forecasting shows how much of the planned cash in comes from customers, with how far earlier plans missed. It never exceeds the planned receipts | `tests/cash-forecast/revenue.test.ts` |
+| FR-22 | Compare a budget or a management report | A table of month, category and amount stands beside the verified cash on Analytics and in the PDF, with what is better or worse and which reported figures differ. It changes no other figure, and a table with a bad row is not used | `tests/monthly-figures/figures.test.ts` |
+| FR-23 | Point out spending that runs high | A category that cost clearly more in each of the last three months is named, apart from payments to check. A season that last year had too is not | `tests/anomalies/spending.test.ts` |
 | FR-15 | Let Admins look after people | An Admin can invite, turn off and sign out Finance users, and make a reset code for one who forgot their password. Each code is shown once | `tests/workspace/workspace.test.ts` |
 | FR-16 | Let Admins see how AI is used | Every AI call is listed with its feature, model, time and outcome, never its text or figures | `tests/ai-calls/guard.test.ts` |
 | FR-17 | Explain itself | Help says what each page is for, what the words mean, what is kept and for how long, and what AI is sent. New users get first steps on Documents and Today | `tests/help/help.test.ts` |
@@ -49,4 +52,5 @@ The last column names what proves each requirement. `tests/docs/product.test.ts`
 - **No AI matching suggestions when AI had to read the bank statement's layout,** whatever its file type: those rows have no transaction ID, and the check on candidates reads the empty ones as duplicates. A ledger that AI had to read makes no difference.
 - **Privacy:** fictional or anonymised documents only, recorded on 19 December 2026. This changes when SAIC approves real documents in writing, with a period for keeping them. Until then a saved run and its documents stay until the person deletes it on History. Its verified records, job results and log entries stay, with no automatic deletion. The notice on Help says the same.
 - **Security:** reviewed by Claude Code on 19 December 2026, with its findings fixed, except one the owner accepted: no daily limit on Claude tasks ([the review](../security/review-2026-12-19.md)). There has been no audit by an outside firm.
+- **SAIC's four criteria:** two are met on unseen made-up data, the forecast on 5 of 6 figures, and the report cycle still has to be timed with people ([results and test](../evaluation/success-criteria.md)).
 - **Manual checks of the evaluation:** a person comparing a sample of accepted records with their documents, and timing manual entry, are both still to be done.

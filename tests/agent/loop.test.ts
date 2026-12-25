@@ -98,7 +98,7 @@ describe('the conversation', () => {
         for (const index of [march, year]) for (const name of catalogue(index).counterparties) expect(one[0]).not.toContain(name);
     });
     it('no tool can change, send or post anything', () => {
-        expect(AGENT_TOOLS.map(t => t.name)).toHaveLength(23);
+        expect(AGENT_TOOLS.map(t => t.name)).toHaveLength(24);
         for (const { name } of AGENT_TOOLS) expect(name).not.toMatch(/apply|write|post|delete|propose|update|send|create|set_|save_/);
     });
 });

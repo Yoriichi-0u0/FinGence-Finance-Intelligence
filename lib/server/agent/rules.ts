@@ -71,6 +71,10 @@ TOOLS
   say how many the rules settled (settledByRules), never that they are still open.
 - "moneyOut" and "payments" have no minus, so use them after "paid" or "spent". A "net" or "change" below zero has one.
 - "cash_ratios" also says which ratios bank and cash records cannot give.
+- "cash_plan" gives "salesReceipts", the money expected in the categories that "salesCategories" names, on the day the bank has it.
+  Answer a question about revenue or customers ahead with it, and name the categories with {F1.salesCategories}. Do not write the
+  words revenue, income or customer, not even to say what it is not. Name the months by their fields and do not count them.
+- "budget" also lists what was paid or received without being in the budget. Look at those before you name the largest difference.
 - A fact with a "savedPeriod" field is from another period. Every sentence that cites it must say so with {F9.savedPeriod}.
 - A tool error tells you what was wrong. Correct the call, or answer without it.
 - No tool changes anything. Never say that you changed, posted, sent, matched or fixed something.

@@ -38,7 +38,8 @@ export const PATTERN_LABEL: Record<Pattern, string> = { REGULAR: 'Every month', 
 export const NOT_REPEATED = 'Not classified, not expected again';
 const UNEXPLAINED = new Set([NOT_IN_BOOKS, NOT_REPEATED, DUPLICATE_BANK]);
 
-export type Series = { key: string; category: string; activity: Activity; direction: 'IN' | 'OUT'; values: bigint[] };
+/** `full`: the values with the category's likely share of earlier money that has no category; what it is planned from. */
+export type Series = { key: string; category: string; activity: Activity; direction: 'IN' | 'OUT'; values: bigint[]; full?: bigint[] };
 export type CategoryPlan = {
     category: string; activity: Activity; direction: 'IN' | 'OUT'; pattern: Pattern; method: Method; everyMonths: number | null;
     /** Signed cents per forecast month. */
@@ -58,9 +59,17 @@ export type CashForecastPlan =
         commitments: { months: string[]; items: { category: string; amount: string; pattern: Pattern; everyMonths: number | null; months: string[] }[]; total: string };
         accuracy: { tests: number; receiptsWape: string | null; paymentsWape: string | null; netMiss: string; baseline: { receiptsWape: string | null; paymentsWape: string | null; netMiss: string } } | null;
         balanceSource: string | null;
+        /** Set when the ten largest receipts of the last twelve months are 40% of them or more: one that comes early or late then moves the plan a lot. */
+        fewReceipts: { receipts: number; share: number } | null;
+        /** Revenue on its own, planned and tested as the rest is; null when the books name no category that counts. */
+        revenue: { categories: string[]; /** Whether earlier receipts without a category are counted in. */ unnamed: boolean; months: { period: string; amount: string }[]; history: { period: string; amount: string }[]; accuracy: { tests: number; wape: string | null; baseline: string | null } | null } | null;
     }
     | { version: typeof CASH_FORECAST_VERSION; status: 'UNAVAILABLE'; reason: string };
 
+const NO_REVENUE = /\b(interest|refunds?|rebates?|deposits?|grants?|tax(?:es)?|insurance|claims?|transfers?|other income)\b/i;
+/** Money received that counts as revenue: operating money in, less what is not from customers. Earlier receipts without a category count too. */
+export const isRevenue = (s: { category: string; activity: Activity; direction: 'IN' | 'OUT' }) => s.direction === 'IN' && s.activity === 'OPERATING' && !UNEXPLAINED.has(s.category) && !NO_REVENUE.test(s.category);
+export const REVENUE_RULE = 'Revenue here is money received from customers, on the day the bank had it: operating receipts without interest, refunds, deposits, grants, tax, insurance, transfers and other income. Earlier receipts without a category count as such money too. Sales that are not paid yet are not in it.';
 const abs = (v: bigint) => v < 0n ? -v : v;
 const sum = (v: bigint[]) => v.reduce((t, x) => t + x, 0n);
 /** Integer mean rounded half away from zero. */
@@ -131,6 +140,38 @@ export function categorySeries(k: CashClassification, historyRows: SourceRow[], 
     return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
+/**
+ * The books name more payees in their own months than in earlier ones, so a category whose payees come and go seems to grow where it
+ * only became known. What such a category gets in the months of the books from payees that no earlier month names, it is taken to have
+ * got before as well, out of the earlier money without a category and never more than there is. Categories whose payees were all known
+ * before stay as they are, and so does everything when the books cover the whole history.
+ */
+function completer(k: CashClassification, historyRows: SourceRow[], months: string[]): (series: Series[], o: number) => Series[] {
+    const current = new Set(k.current.months), index = new Map(months.map((m, i) => [m, i])), from = months.findIndex(m => current.has(m));
+    if (from < 1) return series => series;
+    const before = new Set(historyRows.filter(r => !current.has(r.period)).map(r => payeeKey(r.counterparty, toCents(r.signedAmount))));
+    const fresh = k.rows.flatMap(r => {
+        const signed = BigInt(r.signedCents), who = payeeKey(r.counterparty, signed);
+        return !k.payees[who] || !before.has(who) ? [{ key: `${r.category} · ${signed < 0n ? 'OUT' : 'IN'}`, at: index.get(r.period) ?? months.length, much: abs(signed) }] : [];
+    });
+    // Seen from month `o`, only the books' months before it count: a test on the past must not know who paid later.
+    return (series, o) => {
+        const books = months.slice(0, o).filter(m => current.has(m)).length;
+        if (!books) return series;
+        const got = new Map<string, bigint>(), full = new Map<Series, bigint[]>();
+        for (const f of fresh) if (f.at < o) got.set(f.key, (got.get(f.key) ?? 0n) + f.much);
+        for (const none of series.filter(s => s.category === NOT_CLASSIFIED)) {
+            // A category seen once or twice is a one-off, whoever was paid.
+            const due = series.filter(s => s.direction === none.direction && s !== none && !UNEXPLAINED.has(s.category) && got.has(s.key) && s.values.slice(0, o).filter(v => v !== 0n).length > 2);
+            const year = none.values.slice(Math.max(0, from - 12), from), usual = sum(year.map(abs)) * BigInt(books), wanted = sum(due.map(s => got.get(s.key)!)) * BigInt(year.length);
+            if (!usual || !wanted) continue;
+            const whole = wanted > usual ? wanted : usual;
+            for (const s of due) full.set(s, s.values.map((v, i) => i < from ? v + none.values[i] * got.get(s.key)! * BigInt(year.length) / whole : v));
+        }
+        return full.size ? series.map(s => full.has(s) ? { ...s, full: full.get(s)! } : s) : series;
+    };
+}
+
 /** The gap between occurrences when it is always the same allowed interval. */
 function cycle(values: bigint[]): number | null {
     const at = values.map((v, i) => v !== 0n ? i : -1).filter(i => i >= 0);
@@ -152,7 +193,7 @@ function seasonal(v: bigint[], o: number, h: number): bigint | null {
 
 /** Plans one series from its first `o` months: pattern, method and the next `h` months. */
 function planSeries(s: Series, o: number, h: number, months: string[]): CategoryPlan {
-    const v = s.values.slice(0, o), window = v.slice(-12), occ = window.filter(x => x !== 0n).length, all = v.filter(x => x !== 0n).length;
+    const own = s.values.slice(0, o), v = own.filter(x => x !== 0n).length > 2 ? (s.full ?? s.values).slice(0, o) : own, window = v.slice(-12), occ = window.filter(x => x !== 0n).length, all = v.filter(x => x !== 0n).length;
     const base = { category: s.category, activity: s.activity, direction: s.direction, occurrences: all, lastSeen: (() => { const i = v.findLastIndex(x => x !== 0n); return i < 0 ? null : months[i]; })() };
     const leaveOut = (pattern: Pattern): CategoryPlan => ({ ...base, pattern, method: 'LEFT_OUT', everyMonths: null, forecasts: Array(h).fill('0.00'), typical: fromCents(mean(v.filter(x => x !== 0n))), committed: false });
     if (UNEXPLAINED.has(s.category) || all === 0) return leaveOut('ONE_OFF');
@@ -183,7 +224,8 @@ function planSeries(s: Series, o: number, h: number, months: string[]): Category
  * same rules, less what the categories already plan: never below zero, and never above its own largest month of the last
  * twelve. So nothing counts twice, whether the books cover one month or twelve.
  */
-function planAll(series: Series[], o: number, h: number, months: string[]): CategoryPlan[] {
+function planAll(known: Series[], o: number, h: number, months: string[], asOf: ReturnType<typeof completer>): CategoryPlan[] {
+    const series = asOf(known, o);
     const named = series.filter(s => s.category !== NOT_CLASSIFIED).map(s => ({ s, plan: planSeries(s, o, h, months) }));
     return series.map(s => {
         if (s.category !== NOT_CLASSIFIED) return named.find(n => n.s === s)!.plan;
@@ -194,6 +236,10 @@ function planAll(series: Series[], o: number, h: number, months: string[]): Cate
         const forecasts = all.forecasts.map((f, i) => { const left = rest.reduce((t, n) => t - toCents(n.plan.forecasts[i]), toCents(f)); return (s.direction === 'IN' ? left > 0n : left < 0n) ? abs(left) > most ? (left < 0n ? -most : most) : left : 0n; });
         return { ...own, pattern: own.pattern === 'REGULAR' ? 'REGULAR' : 'IRREGULAR', method: 'REST_OF_ALL', everyMonths: null, forecasts: forecasts.map(fromCents), committed: false };
     });
+}
+function fewReceipts(rows: SourceRow[], year: string[]) {
+    const inside = new Set(year), v = rows.filter(r => inside.has(r.period)).map(r => toCents(r.signedAmount)).filter(x => x > 0n).sort((a, b) => a > b ? -1 : a < b ? 1 : 0), all = sum(v), top = sum(v.slice(0, 10));
+    return v.length >= 20 && top * 100n >= all * 40n ? { receipts: 10, share: Number((top * 200n + all) / (2n * all)) } : null;
 }
 function totals(plans: CategoryPlan[], h: number) {
     return Array.from({ length: h }, (_, i) => {
@@ -214,23 +260,25 @@ export function planCash(input: { classification: CashClassification; historyRow
     // Without the books' categories every record is unexplained and left out, so a plan would be zeros (or bank charges
     // alone) that missed every month it was tested on. Say so instead.
     if (!input.classification.booksHaveCategories) return { version: CASH_FORECAST_VERSION, status: 'UNAVAILABLE', reason: "The cash plan is built category by category and needs your books' categories; none were read from the books for this run." };
-    const series = categorySeries(input.classification, input.historyRows, months);
+    const series = categorySeries(input.classification, input.historyRows, months), asOf = completer(input.classification, input.historyRows, months);
     const actual = months.map((_, i) => { let inn = 0n, out = 0n; for (const s of series) { const v = s.values[i]; if (v > 0n) inn += v; else out += v; } return { receipts: inn, payments: out, net: inn + out }; });
 
     // Test the whole plan on months already known: each origin plans only from the months before it.
     const firstOrigin = Math.max(7, n - 12), missByH = Array.from({ length: HORIZON }, () => [] as bigint[]);
-    let eIn = 0n, eOut = 0n, aIn = 0n, aOut = 0n, eNet = 0n, bIn = 0n, bOut = 0n, bNet = 0n, tests = 0;
+    let eIn = 0n, eOut = 0n, aIn = 0n, aOut = 0n, eNet = 0n, bIn = 0n, bOut = 0n, bNet = 0n, tests = 0, eRev = 0n, aRev = 0n, bRev = 0n;
+    const customers = series.filter(isRevenue), earned = months.map((_, i) => sum(customers.map(s => s.values[i]))), fromCustomers = (plans: CategoryPlan[], i: number) => sum(plans.filter(isRevenue).map(p => toCents(p.forecasts[i])));
     for (let o = firstOrigin; o < n; o++) {
-        const h = Math.min(HORIZON, n - o), t = totals(planAll(series, o, h, months), h);
+        const h = Math.min(HORIZON, n - o), tried = planAll(series, o, h, months, asOf), t = totals(tried, h);
         let cumulative = 0n;
         for (let j = 0; j < h; j++) { cumulative += actual[o + j].net - t[j].net; missByH[j].push(abs(cumulative)); }
         const a = actual[o], f = t[0], bi = mean(actual.slice(o - 6, o).map(x => x.receipts)), bo = mean(actual.slice(o - 6, o).map(x => x.payments));
         eIn += abs(a.receipts - f.receipts); eOut += abs(a.payments - f.payments); eNet += abs(a.net - f.net); aIn += a.receipts; aOut += abs(a.payments);
         bIn += abs(a.receipts - bi); bOut += abs(a.payments - bo); bNet += abs(a.net - (bi + bo)); tests++;
+        eRev += abs(earned[o] - fromCustomers(tried, 0)); aRev += earned[o]; bRev += abs(earned[o] - mean(earned.slice(o - 6, o)));
     }
     const range = missByH.map(list => list.length >= 3 ? mean(list) : null);
 
-    const plans = planAll(series, n, HORIZON, months), projected = totals(plans, HORIZON), last = months[n - 1];
+    const plans = planAll(series, n, HORIZON, months, asOf), projected = totals(plans, HORIZON), last = months[n - 1];
     const opening = input.closing?.[last] ?? null;
     let cumulative = 0n;
     const projection: ProjectionMonth[] = projected.map((p, i) => {
@@ -251,6 +299,11 @@ export function planCash(input: { classification: CashClassification; historyRow
         commitments: { months: window, items: committed, total: fromCents(sum(committed.map(c => toCents(c.amount)))) },
         accuracy: tests ? { tests, receiptsWape: wape(eIn, aIn), paymentsWape: wape(eOut, aOut), netMiss: fromCents(eNet / BigInt(tests)), baseline: { receiptsWape: wape(bIn, aIn), paymentsWape: wape(bOut, aOut), netMiss: fromCents(bNet / BigInt(tests)) } } : null,
         balanceSource: opening === null ? null : input.balanceSource ?? null,
+        fewReceipts: fewReceipts(input.historyRows, months.slice(-12)),
+        revenue: customers.some(s => s.category !== NOT_CLASSIFIED) ? {
+            categories: customers.map(s => s.category).filter(c => c !== NOT_CLASSIFIED), unnamed: customers.some(s => s.category === NOT_CLASSIFIED), months: projection.map((p, i) => ({ period: p.period, amount: fromCents(fromCustomers(plans, i)) })), history: months.map((period, i) => ({ period, amount: fromCents(earned[i]) })),
+            accuracy: tests ? { tests, wape: wape(eRev, aRev), baseline: wape(bRev, aRev) } : null,
+        } : null,
     };
 }
 

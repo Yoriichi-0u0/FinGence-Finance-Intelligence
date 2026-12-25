@@ -36,6 +36,7 @@ The `/data` pipeline (`lib/demo/pipeline.ts`) used to read one month in MYR. It 
 | `FLAGGED` | The books do not record it, no ledger covers its month, or the bank record contradicts itself (direction conflict). It is flagged to the technical team, not to Finance. |
 
 - Only `FLAGGED` candidates enter `quarantine`.
+- **Spending that runs high** (`lib/anomalies/spending.ts`) is about a category, not a record: each of the last three months costs more than a usual one, and together at least half as much again. It is shown apart, flags no record and never enters `quarantine`. On made-up companies it spoke up in 2% of ordinary looks and found 37% of the cases where a category doubled: careful, not complete.
 - The run is `COMPLETED` when nothing is flagged.
 - The detector's rules and thresholds are unchanged. A finding is still a reason to look, never a fraud conclusion.
 

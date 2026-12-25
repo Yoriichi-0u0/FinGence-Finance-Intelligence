@@ -74,6 +74,47 @@ describe('a cash plan with the books of one month', () => {
         }
     });
 
+    describe('with earlier months that are only partly known by category', () => {
+        const from = (n: number) => Array.from({ length: n }, (_, i) => addMonths('2023-01', i)), late = (m: number) => m % 12 > 5 ? 2 : 1;
+        type Who = [payee: string, amount: (m: number) => number];
+        const rowsOf = (months: string[], who: (m: number) => Who[]) => months.flatMap((p, m) => who(m).map(([payee, much], i) => ({ ...row([0, payee, much(m)], m * 40 + i), period: p, date: `${p}-10` })));
+        const once = (m: number, n: number, name: string, much: (m: number) => number): Who[] => Array.from({ length: n }, (_, i) => [`${name} ${m}-${i}`, much]);
+        const next = (n: number, books: number, who: (m: number) => Who[], account?: (payee: string, inn: boolean) => string) => plan(rowsOf(from(n), who), from(n), books, account);
+        const sums = (n: number, who: (m: number) => Who[], sign: 1 | -1) => Array.from({ length: 6 }, (_, h) => who(n + h).reduce((t, [, much]) => t + Math.max(0, sign * much(n + h)), 0));
+        const near = (got: string[], want: number[], share: number, what: string) => got.forEach((g, i) => expect(Math.abs(Math.abs(Number(g)) / want[i] - 1), `${what}, month ${i + 1}: ${g} for ${want[i]}`).toBeLessThan(share));
+
+        it('takes no growth from customers whom the year before does not name', () => {
+            // Flat years, twice as much from July on: 30,000.00 from a regular customer and 20,000.00 from others who come once.
+            const who = (m: number): Who[] => [['Regular', x => 30000 * late(x)], ...once(m, 4, 'Walk-in', x => 5000 * late(x))];
+            for (const n of [24, 27, 30, 36]) for (const books of [1, 6, 12]) if (n - books >= 15 || books === 12) near(next(n, books, who).projection.map(x => x.receipts), sums(n, who, 1), .02, `${n} months, ${books} of books`);
+            for (const n of [24, 36]) near(next(n, 12, who).projection.map(x => x.receipts), sums(n, who, 1), .02, `${n} months, a year of books`);
+        });
+        it('leaves the trend of a category alone whose payees were all known before', () => {
+            const grow = (rate: number) => (x: number) => rate ** (x / 12) * late(x), who = (m: number): Who[] => [['Customer A', x => 30000 * grow(1.3)(x)], ['Customer B', x => 30000 * grow(.7)(x)], ...once(m, 1, 'Walk-in', () => 1000)];
+            for (const [n, books] of [[36, 3], [30, 6]]) near(next(n, books, who, p => p === 'Customer B' ? 'Sales B' : 'Sales A').projection.map(x => x.receipts), sums(n, who, 1), .06, `${n} months, ${books} of books`);
+        });
+        it('keeps salaries apart from suppliers who come and go', () => {
+            const who = (m: number): Who[] => [['Payroll', x => -20000 * (x % 12 === 11 ? 2 : 1)], ['Big Supplier', x => -20000 * 1.4 ** (x / 12)], ...once(m, 4, 'Supplier', x => -5000 * 1.4 ** (x / 12))];
+            for (const [n, books] of [[36, 6], [30, 6], [36, 12]]) {
+                const p = next(n, books, who, x => x === 'Payroll' ? 'Salaries' : 'Suppliers'), pay = p.categories.find(c => c.category === 'Salaries')!.forecasts.map(Number);
+                expect(pay.map(Math.round), `${n} months, ${books} of books`).toEqual(Array.from({ length: 6 }, (_, h) => -20000 * ((n + h) % 12 === 11 ? 2 : 1)));
+                near(p.projection.map(x => x.payments), sums(n, who, -1), .12, `${n} months, ${books} of books`);
+            }
+        });
+        it('tests itself on what was known at the time, never on payees that only later books name', () => {
+            // The same money every month. Only who paid in the last one differs: all from the regular customer, or part from new ones. The
+            // regular one is steady and the others come mostly in the second half, so a share given to the category changes how it is planned.
+            const much = (x: number) => 4 * Math.round(5000 * (x % 12 > 5 ? 3 : 1) * 1.3 ** (x / 12)), who = (fresh: boolean) => (m: number): Who[] => m === 35 && !fresh ? [['Regular', x => 30000 + much(x)]] : [['Regular', () => 30000], ...once(m, 4, 'Walk-in', x => much(x) / 4)];
+            const tested = (books: number, fresh: boolean) => next(36, books, who(fresh)).accuracy;
+            for (const books of [1, 3]) expect(tested(books, true), `${books} months of books`).toEqual(tested(books, false));
+        });
+        it('changes nothing for a category once the books cover the whole history', () => {
+            const who = (): Who[] => [['Customer A', x => 30000 * 1.3 ** (x / 12) * late(x)], ['Payer', () => 2000]], of = (p: string) => p === 'Payer' ? NOT_CLASSIFIED : 'Sales A';
+            const a = next(36, 36, who, of).categories.find(c => c.category === 'Sales A')!, alone = next(36, 36, () => who().slice(0, 1), of).categories.find(c => c.category === 'Sales A')!;
+            expect(a).toEqual(alone);
+        });
+    });
+
     it('leaves out owner money that comes twice, or without a payee and with the same words as sales', () => {
         const small = MONTHS.flatMap((_, m): Paid[] => [[m, 'Regular', 50000], ...(m < 11 ? [[m, COUNTERPARTY_NOT_STATED, 1500, `IBG CREDIT 88${m}`], [m, COUNTERPARTY_NOT_STATED, 1500, `IBG CREDIT 99${m}`]] as Paid[] : [])]);
         const usual = plan(small.map(row), MONTHS, 1).projection[0].receipts;

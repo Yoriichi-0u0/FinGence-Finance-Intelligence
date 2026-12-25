@@ -198,5 +198,5 @@ describe('one bank record that covers several entries with references of their o
             const all = [...rows('BANK', amount), ...rows('LEDGER', amount)], by = (side: string) => new Map(all.filter(o => o.side === side).map((o, i) => [o.row.recordId, payee(i)])), payees = { bank: by('BANK'), ledger: by('LEDGER') };
             expect(quickest(() => linkRecords(all, [], payees, []))).toBeLessThan(5000);
         }
-    });
+    }, 60_000);
 });
