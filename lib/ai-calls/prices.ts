@@ -1,10 +1,10 @@
 /**
  * Published per-token prices, USD per million tokens [input, output], for the cost estimate on every logged call.
- * Groq prices as of 2 Nov 2026. A model missing here is logged with no estimate (never a guess): add it when you use it.
+ * Groq prices as of 25 Dec 2026, from Groq's own list of models. A model missing here is logged with no estimate (never a guess): add it when you use it.
  */
 export const MODEL_PRICES: Record<string, [number, number]> = {
-    'openai/gpt-oss-120b': [0.15, 0.6],
-    'openai/gpt-oss-20b': [0.075, 0.3],
+    'openai/gpt-oss-120b': [0.33, 0.71],
+    'openai/gpt-oss-20b': [0.17, 0.36],
     'qwen/qwen3.8-27b': [0.8, 4],
 };
 

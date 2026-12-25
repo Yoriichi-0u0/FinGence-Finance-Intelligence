@@ -5,6 +5,7 @@ import { admit, clientAddress } from '@/lib/server/ai/budget';
 import { askModel, qaModel, worstCaseQaUsd } from '@/lib/server/ai/grounded-qa';
 import { aiGatewayEnabled } from '@/lib/server/ai/groq-interpreter';
 import { groqConfiguredFor } from '@/lib/server/ai/groq';
+import { groqChoice } from '@/lib/server/ai/models';
 import { boundedJson, noStoreJson as json } from '@/lib/server/ai/request';
 import { aiCaller, processingGate } from '@/lib/server/workspace/session';
 import { recordAiRefusal, runAsCaller } from '@/lib/ai-calls';
@@ -50,10 +51,13 @@ async function answer(request: Request, body: unknown) {
         await recordAiRefusal({ feature: groundedFeature(parsed.data.question), model: qaModel() }, 'REFUSED_BEFORE_MODEL');
         return json({ code: 'REFUSED_BEFORE_MODEL', reason: refusal }, 422);
     }
-    const admission = await admit({ client: clientAddress(request.headers), worstCaseUsd: worstCaseQaUsd(parsed.data) });
+    // A model the person chose is used only if it is offered here; it never becomes another one quietly.
+    const chosen = parsed.data.model ? await groqChoice(parsed.data.model) : undefined;
+    if (chosen === null) return json({ code: 'MODEL_NOT_AVAILABLE' }, 400);
+    const admission = await admit({ client: clientAddress(request.headers), worstCaseUsd: worstCaseQaUsd(parsed.data, chosen?.id) });
     if (!admission.admitted) return json({ code: admission.code, ...(admission.retryAfterSeconds ? { retryAfterSeconds: admission.retryAfterSeconds } : {}) }, admission.status);
     try {
-        const result = await askModel(parsed.data);
+        const result = await askModel(parsed.data, chosen && { model: chosen.id, looseFormat: chosen.loose });
         await admission.settle(result.receipt.estimatedUsd);
         return json(result);
     } catch (error) {

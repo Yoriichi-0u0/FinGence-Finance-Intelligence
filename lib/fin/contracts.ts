@@ -10,6 +10,7 @@
  * workspace (supabase/sql/workspace-v9-assistant.sql) or, with the workspace off, in this browser.
  */
 import { z } from 'zod';
+import { modelIdSchema } from '../ai-models/index';
 import { MAX_QUESTION } from '../grounded-qa/contracts';
 import type { GroundedRun } from '../grounded-qa/client';
 
@@ -62,6 +63,8 @@ export const finRequestSchema = z.strictObject({
     page: z.enum(FIN_LINKS).nullable(),
     turns: z.array(turn).min(1).max(MAX_TURNS).refine(t => t.at(-1)?.role === 'user', 'The last turn must be the user\'s.'),
     run: z.strictObject({ businessName: z.string().max(120), period: z.string().max(17), currency: z.string().regex(/^[A-Z]{3}$/) }).nullable(),
+    /** The Groq model this person chose; the usual one when absent. It is not sent to the model. */
+    model: modelIdSchema.optional(),
 });
 export type FinRequest = z.infer<typeof finRequestSchema>;
 

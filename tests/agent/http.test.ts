@@ -125,3 +125,33 @@ describe('who may ask, and about what', () => {
         await first.body!.cancel();
     });
 });
+
+describe('another model in Claude\'s place', () => {
+    const chat = (...messages: object[]) => { let asked = 0; return { get asked() { return asked; }, fetch: (async () => { asked++; const m = messages.shift(); if (!m) throw new TypeError('refused'); return Response.json({ id: 'c1', choices: [{ finish_reason: 'stop', message: m }], usage: { prompt_tokens: 9, completion_tokens: 3 } }); }) as typeof fetch }; };
+    const with10 = (gb10: ReturnType<typeof chat>, b: object, script = scriptedClaude([])) => agentAnswer(post('/api/ai/agent', other, b), { store, transport, files, client: script.client, gb10Fetch: gb10.fetch, sleep: async () => undefined });
+    const LOOK = { content: '', tool_calls: [{ id: 't1', type: 'function', function: { name: 'cash_summary', arguments: '{}' } }] }, SAY = { content: JSON.stringify({ kind: 'ANSWER', parts: [{ about: 'question', sentences: [{ text: 'Net cash movement was {F1.net}.', cites: ['F1'] }] }], links: [], nextStep: null }) };
+    beforeEach(() => { vi.stubEnv('FINGENCE_GB10_URL', 'http://127.0.0.1:18435/v1'); });
+
+    it('Qwen4 answers over the same saved run, through the same tools and checks, and says so', async () => {
+        const reply = await replyOf(await with10(chat(LOOK, SAY), body(undefined, { model: 'gb10/qwen4' })));
+        expect(reply).toMatchObject({ status: 'ANSWERED', by: 'Qwen4 on the GB10', switched: false, tools: ['cash_summary'] });
+        expect(JSON.stringify(reply)).toContain('MYR 28,232.01');
+        const asker = (await db.query<{ id: string }>(`select id::text from fingence_workspace.members where email = 'other@example.invalid'`)).rows[0].id;
+        expect(log.map(l => [l.call.provider, l.call.model, l.caller?.memberId])).toEqual([['GB10', 'gb10/qwen4', asker], ['GB10', 'gb10/qwen4', asker]]);
+    });
+    it('when it cannot be reached, the fixed rules answer: neither Claude nor Groq is asked', async () => {
+        const script = scriptedClaude([look, good]), reply = await replyOf(await with10(chat(), body(undefined, { model: 'gb10/qwen4' }), script));
+        expect(reply).toMatchObject({ status: 'FALL_BACK', next: 'RULES', reason: 'UNAVAILABLE' }); expect(script.sent).toEqual([]);
+    });
+    it('Claude stays the usual one, and a model that is not here is refused before anything is asked', async () => {
+        const script = scriptedClaude([look, good]), gb10 = chat(LOOK, SAY);
+        expect(await replyOf(await with10(gb10, body(), script))).toMatchObject({ by: 'Claude Opus 5.5' }); expect(gb10.asked).toBe(0);
+        for (const model of ['openai/gpt-oss-120b', 'claude-opus-9']) { const r = await with10(gb10, body(undefined, { model })); expect([r.status, (await r.json() as { code: string }).code]).toEqual([400, 'MODEL_NOT_AVAILABLE']); }
+        vi.stubEnv('FINGENCE_GB10_URL', ''); expect((await with10(gb10, body(undefined, { model: 'gb10/qwen4' }))).status).toBe(400); expect(gb10.asked).toBe(0);
+    });
+    it('answers by itself where Claude is off and a GB10 is set up', async () => {
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', '');
+        expect(await (agentStatus({ store, transport, files })).json()).toEqual({ available: true });
+        expect(await replyOf(await with10(chat(LOOK, SAY), body()))).toMatchObject({ by: 'Qwen4 on the GB10' });
+    });
+});

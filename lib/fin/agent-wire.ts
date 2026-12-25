@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { SourceRef } from '../grounded-qa/facts';
 import type { Segment } from '../grounded-qa/gates';
 import type { CheckedAnswer, CheckedPart, NextStep } from './answer';
+import { GB10_ID, modelIdSchema } from '../ai-models/index';
 import { finRequestSchema, hidesFigures, VERIFIED_PREFIX, type FinPage } from './contracts';
 
 export const AGENT_VERSION = 'fingence-agent-v1';
@@ -16,6 +17,8 @@ export const agentRequestSchema = z.strictObject({
     /** The saved run, and the processing the person has on screen: the two must be the same period. */
     run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/),
     name, tone, page, turns,
+    /** The model this person chose; the usual one when absent. */
+    model: modelIdSchema.optional(),
 });
 export type AgentRequestBody = z.infer<typeof agentRequestSchema>;
 
@@ -32,7 +35,7 @@ export type AgentEvent = { type: 'step'; tools: string[] } | { type: 'done'; rep
 
 // ---- Fin's own review of a run, which nobody asked a question for ----
 export const REVIEW_VERSION = 'fingence-review-v1';
-export const reviewRequestSchema = z.strictObject({ version: z.literal(REVIEW_VERSION), run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/) });
+export const reviewRequestSchema = z.strictObject({ version: z.literal(REVIEW_VERSION), run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/), model: modelIdSchema.optional() });
 export type ReviewRequestBody = z.infer<typeof reviewRequestSchema>;
 export type ReviewFinding = { sentences: ShownSegment[][] };
 export type ReviewReply =
@@ -73,6 +76,7 @@ export function shownAnswer(a: CheckedAnswer): ShownAnswer {
 }
 /** "claude-opus-5-5" as "Claude Opus 5.5". */
 export function modelName(id: string): string {
+    if (id === GB10_ID) return 'Qwen4 on the GB10';
     const m = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
     return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : 'Claude';
 }

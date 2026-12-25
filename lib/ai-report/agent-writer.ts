@@ -2,6 +2,7 @@
  * The browser's side of the report's commentary when Claude writes it: one task over the saved run, and its sections in the
  * shape the report already draws. A section that did not pass its checks is marked so, and shows FinGence's own summary.
  */
+import { choseGroq, chosenName } from '../ai-models/choice';
 import { runTask, savedRunId } from '../fin/agent-client';
 import { REPORT_VERSION, type ReportReply, type ReportRequestBody } from '../fin/agent-wire';
 import type { GroundedRun } from '../grounded-qa/client';
@@ -22,10 +23,13 @@ type ReportSentences = Extract<ReportReply, { status: 'WRITTEN' }>['sections'][n
 
 /** Null when Claude was not asked. */
 export async function writeWithClaude(processingId: string, reopened: { id: string } | null, onTools: (tools: string[]) => void): Promise<WrittenReport | null> {
+    // The person chose a Groq model, so it writes the report.
+    if (choseGroq()) return null;
     const id = await savedRunId({ processingId }, reopened);
     const done = id ? await runTask<ReportReply>('report', { version: REPORT_VERSION, run: id, processingId } satisfies ReportRequestBody, onTools) : { code: 'NOT_SAVED' };
     const code = 'code' in done ? done.code : done.reply.status === 'STOPPED' ? done.reply.reason : null;
-    if (code && NOT_ASKED.test(code)) return null;
+    // Qwen4 was chosen so that nothing leaves SAIC: without it, FinGence's own summaries stand, and Groq is not asked.
+    if (code && NOT_ASKED.test(code) && chosenName() === 'Claude') return null;
     const reply = 'reply' in done && done.reply.status === 'WRITTEN' ? done.reply : null, written = new Map(reply?.sections.map(s => [s.id, s.sentences]));
     // "Did not pass its checks" is said only of a section that did not.
     const without = !code || code === 'CHECK_FAILED' ? 'WITHHELD' : 'UNAVAILABLE';

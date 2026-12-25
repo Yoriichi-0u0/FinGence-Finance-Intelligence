@@ -65,6 +65,11 @@ export function groqConfiguredFor(feature: AiFeature) {
 export function groqKeys(): string[] {
     return [process.env.GROQ_API_KEY, process.env.GROQ_API_KEY2].filter((k): k is string => !!k);
 }
+/** What Groq offers this key. No model is called and nothing of a person's is sent, so it is not an AI call. */
+export async function listGroqModels(key: string, ask: typeof fetch = fetch): Promise<unknown[] | undefined> {
+    const r = await ask('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${key}` }, redirect: 'error', signal: AbortSignal.timeout(5_000) });
+    return r.ok ? ((await r.json()) as { data?: unknown[] }).data : undefined;
+}
 let rotation = 0;
 
 export type StructuredRequest = {
@@ -72,6 +77,8 @@ export type StructuredRequest = {
     feature: AiFeature;
     model: string; system: string; user: string; schemaName: string; schema: Record<string, unknown>;
     maxCompletionTokens: number; reasoningEffort: 'low' | 'medium' | 'high'; transport?: GroqTransport;
+    /** The model cannot be held to a schema, so it is told the schema in words. What comes back is untrusted either way. */
+    looseFormat?: boolean;
 };
 /** Every call goes through the AI-call door, so it appears on the Technical log with its key, tokens and outcome. */
 export function structuredCompletion(req: StructuredRequest): Promise<{ content: unknown; receipt: ModelReceipt }> {
@@ -85,9 +92,10 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
     if (!keys.length && (dedicated || !req.transport)) throw new InterpreterUnavailable('NOT_CONFIGURED');
     const body: Record<string, unknown> = {
         model: req.model, temperature: 0, max_completion_tokens: req.maxCompletionTokens,
-        messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.user }],
-        response_format: { type: 'json_schema', json_schema: { name: req.schemaName, strict: true, schema: req.schema } },
-        ...(req.model.startsWith('openai/') ? { reasoning_effort: req.reasoningEffort } : { reasoning_effort: 'none' }),
+        messages: [{ role: 'system', content: req.looseFormat ? `${req.system}\n\nReply only with a JSON object that follows this schema:\n${JSON.stringify(req.schema)}` : req.system }, { role: 'user', content: req.user }],
+        response_format: req.looseFormat ? { type: 'json_object' } : { type: 'json_schema', json_schema: { name: req.schemaName, strict: true, schema: req.schema } },
+        // Each maker has its own settings, and one a model does not know is refused.
+        ...(req.model.startsWith('openai/') ? { reasoning_effort: req.reasoningEffort } : req.model.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
     };
     const started = Date.now();
     let reply: Awaited<ReturnType<GroqTransport>>;
@@ -115,13 +123,13 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
     const r = parsed.data, text = r.choices[0].message.content;
     let content: unknown = null;
     if (text && text.length <= 32_000) { try { content = JSON.parse(text); } catch { content = null; } }
-    const [inPrice, outPrice] = GROQ_PRICES[r.model] ?? GROQ_PRICES[req.model];
+    const price = GROQ_PRICES[r.model] ?? GROQ_PRICES[req.model];
     return {
         content,
         receipt: {
             provider: 'GROQ', model: r.model, requestId: r.id ?? null, latencyMs: Date.now() - started, mode: 'LIVE',
             inputTokens: r.usage?.prompt_tokens ?? null, outputTokens: r.usage?.completion_tokens ?? null,
-            estimatedUsd: r.usage ? (r.usage.prompt_tokens * inPrice + r.usage.completion_tokens * outPrice) / 1_000_000 : null,
+            estimatedUsd: r.usage && price ? (r.usage.prompt_tokens * price[0] + r.usage.completion_tokens * price[1]) / 1_000_000 : null,
         },
     };
 }

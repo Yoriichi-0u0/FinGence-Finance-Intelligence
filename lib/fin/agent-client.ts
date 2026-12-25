@@ -3,6 +3,7 @@
  * happens when Claude gives no answer. Only an unavailable Claude goes on to the assistant's other AI; a refusal, a limit
  * or an answer that failed its checks ends at FinGence's own rules, so no other model is asked until one says yes.
  */
+import { agentField, choseGroq, chosenName } from '../ai-models/choice';
 import type { ProcessingContext } from '../demo/pipeline';
 import { AGENT_VERSION, type AgentReply, type AgentRequestBody } from './agent-wire';
 
@@ -56,21 +57,27 @@ const STOPS: Record<string, string> = {
 };
 
 export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBody, 'version' | 'run'>, onStep: (tools: string[]) => void): Promise<AgentTurn> {
-    if (!run) return { go: 'OTHER_AI', note: NOT_SAVED, code: 'NOT_SAVED' };
+    // The person chose a Groq model: it answers from the start, and nothing went wrong that needs a note.
+    if (choseGroq()) return { go: 'OTHER_AI', note: '', code: 'CHOSEN' };
+    const name = chosenName(), inside = name !== 'Claude';
+    // Qwen4 was chosen so that nothing leaves SAIC: the fixed rules answer instead of it, never Groq.
+    const without = (note: string, code: string): AgentTurn => inside ? { go: 'RULES', note: code === 'NOT_SAVED' ? note.replace('Claude', name) : `${name} cannot be reached right now, so here is FinGence's fixed-rule answer.`, code } : { go: 'OTHER_AI', note, code };
+    if (!run) return without(NOT_SAVED, 'NOT_SAVED');
     let response: Response;
-    try { response = await fetch('/api/ai/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: AGENT_VERSION, run, ...body } satisfies AgentRequestBody) }); }
-    catch { return { go: 'OTHER_AI', note: ENDED.UNAVAILABLE, code: 'UNREACHABLE' }; }
+    try { response = await fetch('/api/ai/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: AGENT_VERSION, run, ...body, ...agentField() } satisfies AgentRequestBody) }); }
+    catch { return without(ENDED.UNAVAILABLE, 'UNREACHABLE'); }
     if (!response.ok || !response.body) {
         const { code = `HTTP_${response.status}`, reason } = await response.json().catch(() => ({})) as { code?: string; reason?: string };
         // A run deleted since it was found is looked up afresh for the next question.
         if (response.status === 404) for (const [id, saved] of found) if (saved === run) found.delete(id);
-        return STOPS[code] ? { go: 'RULES', note: STOPS[code], code } : { go: 'OTHER_AI', note: reason ?? ENDED.UNAVAILABLE, code };
+        return STOPS[code] ? { go: 'RULES', note: STOPS[code], code } : without(reason ?? ENDED.UNAVAILABLE, code);
     }
     const reply = await readReply(response.body, onStep);
     // A stream that broke may already have been paid for and may have been refused, so it is not asked of another AI.
     if (!reply) return { go: 'RULES', note: 'The connection broke before the answer arrived, so here is FinGence\'s fixed-rule answer.', code: 'STREAM_BROKEN' };
     if (reply.status !== 'FALL_BACK') return { go: 'SHOW', reply };
-    return { go: reply.next === 'GROQ' ? 'OTHER_AI' : 'RULES', note: ENDED[reply.reason], code: reply.code };
+    if (reply.reason === 'UNAVAILABLE') return reply.next === 'GROQ' ? without(ENDED.UNAVAILABLE, reply.code) : { go: 'RULES', note: `${name} cannot be reached right now, so here is FinGence's fixed-rule answer.`, code: reply.code };
+    return { go: reply.next === 'GROQ' ? 'OTHER_AI' : 'RULES', note: ENDED[reply.reason].replace('Claude', name), code: reply.code };
 }
 
 /** The tasks Claude does over a saved run, by the address each one has. */
@@ -83,7 +90,7 @@ export async function taskAvailable(task: RunTaskName): Promise<boolean> {
 /** One task over a saved run: its reply, or a code for why there is none. `onTools` is given every lookup so far, and the latest ones apart. */
 export async function runTask<R>(task: RunTaskName, body: object, onTools: (tools: string[], latest: string[]) => void): Promise<{ reply: R } | { code: string }> {
     try {
-        const response = await fetch(`/api/ai/agent/${task}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const response = await fetch(`/api/ai/agent/${task}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...agentField() }) });
         if (!response.ok || !response.body) return { code: (await response.json().catch(() => ({})) as { code?: string }).code ?? `HTTP_${response.status}` };
         const tools: string[] = [], reply = await readReply<R>(response.body, more => { tools.push(...more); onTools([...tools], more); });
         return reply ? { reply } : { code: 'STREAM_BROKEN' };
