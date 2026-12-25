@@ -60,7 +60,7 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
             try { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); }
             catch (error) {
                 // Half a file is on its way, so the browser learns only that it broke. The log keeps the reason: a code of ours, or the kind of error.
-                const why = error instanceof Error ? error : new Error('UNKNOWN'); console.error('Backup stopped:', /^[A-Z_]+$/.test(why.message) ? why.message : why.name);
+                const why = error instanceof Error ? error : new Error('UNKNOWN'); console.error('Backup stopped:', /^[A-Z][A-Z0-9_]*$/.test(why.message) ? why.message : why.name);
                 throw error;
             }
         },

@@ -41,6 +41,7 @@ the new version and its date.
 - **Dropdowns are easy to tap in Safari:** on a Mac, Safari drew them at half their height. FinGence now draws them itself, the same in every browser (#234).
 - **No file is left out without a word:** if you chose more than six files, FinGence kept the first six and said nothing. It now takes up to 30, and tells you when there are more. The stored record of a run also names every document, not only the first 20 (#225).
 - **"Not joined" means nothing was joined:** when the ledgers did not fit together, the page still listed the bank statements as joined. It now shows only the reason (#228).
+- **A backup that stops now leaves its reason in the server's log:** the page can only say that the connection broke. The log holds a code, never a name or a record. (#245)
 - **Known faults in outside packages are closed:** the packages FinGence is built with are updated, and the audit now finds none with a known fault (8 before). On the live site only one small package changes (`semver`, which compares version numbers). Nothing looks or works differently (#226).
 
 ## [2.2.0] - 2026-12-22

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { NextRequest } from 'next/server';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
@@ -44,6 +44,7 @@ beforeAll(async () => {
     await h.operationsChange(post('/api/workspace/operations', { action: 'pause', reason: 'Testing' }, admin), hdeps());
 }, 60_000);
 
+afterEach(() => { vi.restoreAllMocks(); });
 describe('a backup', () => {
     it('restores completely into an empty database, with every document as it was', async () => {
         const r = await backup(superadmin), text = await r.text();
@@ -116,11 +117,18 @@ describe('a backup', () => {
         expect((await verify(ending(['item_work', 'fin_findings']))).counts).toMatchObject({ saved_runs: 12, item_work: 0, fin_findings: 0 });
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
+    it('logs a code with digits as it is, and of anything else only its kind', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        for (const [thrown, said] of [[new Error('HTTP_500'), 'HTTP_500'], [new TypeError('could not read Ana\'s file'), 'TypeError']] as const) {
+            const broken = { ...files, read: async () => { throw thrown; } }; await (await backup(superadmin, undefined, broken)).text().catch(() => '');
+            expect(log.mock.lastCall).toEqual(['Backup stopped:', said]);
+        }
+    });
     it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => undefined), r = await backup(superadmin, undefined, memoryFiles());
         expect(await whole(await r.text().catch(() => ''))).toBe(false);
         // The page can only say that the connection broke, so the server's log says why: a code, never a name or a row.
-        expect(log.mock.calls).toEqual([['Backup stopped:', 'DOCUMENT_UNREADABLE']]); log.mockRestore();
+        expect(log.mock.calls).toEqual([['Backup stopped:', 'DOCUMENT_UNREADABLE']]);
     });
     it('has no ending when a run was deleted while it was read, even if a new one makes up the number', async () => {
         const meanwhile = (change: string): typeof fetch => async (url, init) => {
