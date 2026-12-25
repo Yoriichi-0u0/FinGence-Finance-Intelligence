@@ -9,7 +9,7 @@
 - **Right or silent.** No wrong amount is ever shown. When FinGence cannot check something, it says so.
 - **Quick.** A page answers a tap within 1 second. Fin answers a simple question within 5 seconds, and shows what it is doing from the first second.
 
-**On the live site, 26 December 2026:** a tap on a page in the menu starts to show it in 0.2 to 0.35 s, but the first opening of Documents took 2.7 s. Three simple questions to Fin took 2.6, 4.6 and 4.6 s, all right, but its first step arrived after 1.8 to 3.4 s. Those two miss the goal. Each was timed once or twice, on one computer.
+**On the live site, 26 December 2026 (UTC+8):** a tap on a page in the menu starts to show it in 0.2 to 0.35 s, but the first opening of Documents took 2.7 s. Three simple questions to Fin took 2.6, 4.6 and 4.6 s, all right, but its first step arrived after 1.8 to 3.4 s. Those two miss the goal. Each was timed once or twice, on one computer.
 
 "Today" is what has been measured. "Not measured" is a gap to close, not a pass.
 
