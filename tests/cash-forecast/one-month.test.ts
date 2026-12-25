@@ -101,6 +101,13 @@ describe('a cash plan with the books of one month', () => {
                 near(p.projection.map(x => x.payments), sums(n, who, -1), .12, `${n} months, ${books} of books`);
             }
         });
+        it('tests itself on what was known at the time, never on payees that only later books name', () => {
+            // The same money every month. Only who paid in the last one differs: all from the regular customer, or part from new ones. The
+            // regular one is steady and the others come mostly in the second half, so a share given to the category changes how it is planned.
+            const much = (x: number) => 4 * Math.round(5000 * (x % 12 > 5 ? 3 : 1) * 1.3 ** (x / 12)), who = (fresh: boolean) => (m: number): Who[] => m === 35 && !fresh ? [['Regular', x => 30000 + much(x)]] : [['Regular', () => 30000], ...once(m, 4, 'Walk-in', x => much(x) / 4)];
+            const tested = (books: number, fresh: boolean) => next(36, books, who(fresh)).accuracy;
+            for (const books of [1, 3]) expect(tested(books, true), `${books} months of books`).toEqual(tested(books, false));
+        });
         it('changes nothing for a category once the books cover the whole history', () => {
             const who = (): Who[] => [['Customer A', x => 30000 * 1.3 ** (x / 12) * late(x)], ['Payer', () => 2000]], of = (p: string) => p === 'Payer' ? NOT_CLASSIFIED : 'Sales A';
             const a = next(36, 36, who, of).categories.find(c => c.category === 'Sales A')!, alone = next(36, 36, () => who().slice(0, 1), of).categories.find(c => c.category === 'Sales A')!;

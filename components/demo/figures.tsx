@@ -38,8 +38,8 @@ export function FiguresView({ f, currency }: { f: MonthlyFigures; currency: stri
         </Panel></div> : null}
         {f.reportedMonths.length ? <div className="mt-5">{off.length
             // What differs needs a person, so it never waits behind a line.
-            ? <Panel title="Management report against verified cash" eyebrow={`${monthsWords(f.reportedMonths)} · ${off.length} of ${reported.length} figures differ`}>
-                <Table caption="Reported figures that differ from the verified cash" phone={{ title: 0, sub: 1, value: 3 }} numeric={[1, 2, 3]} columns={['Category', 'Reported', 'Verified', 'Difference']} rows={off.map(l => { const v = variance(l, l.reportedCents)!; return [`${l.category}, ${l.direction === 'IN' ? 'money in' : 'money out'}`, amount(currency, l.reportedCents), amount(currency, l.actualCents), <span key="d" className="font-semibold">{money(currency, fromCents(abs(v.cents)))} {v.cents < 0n ? 'too much reported' : 'too little reported'}</span>]; })} />
+            ? <Panel title="Management report against verified cash" eyebrow={`${monthsWords(f.reportedMonths)} · ${off.length} of ${reported.length} figures do not match`}>
+                <Table caption="Reported figures that differ from the verified cash" phone={{ title: 0, sub: 1, value: 3 }} numeric={[1, 2, 3]} columns={['Category', 'Reported', 'Verified', 'Difference']} rows={off.map(l => { const v = variance(l, l.reportedCents)!, name = `${l.category}, ${l.direction === 'IN' ? 'money in' : 'money out'}`; return l.named ? [name, amount(currency, l.reportedCents), amount(currency, l.actualCents), <span key="d" className="font-semibold">{money(currency, fromCents(abs(v.cents)))} {v.cents < 0n ? 'too much reported' : 'too little reported'}</span>] : [name, amount(currency, l.reportedCents), '—', <span key="d" className="text-[var(--muted)]">No such category in your books</span>]; })} />
                 {agree}
             </Panel>
             : <Fold title="Management report against verified cash" about={monthsWords(f.reportedMonths)} say={`All ${reported.length} figures agree`}>{agree}</Fold>}</div> : null}

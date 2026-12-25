@@ -118,6 +118,13 @@ describe('monthly figures in a run', () => {
         expect(f.totals.find(t => t.direction === 'OUT')).toMatchObject({ budgetCents: '950000', actualCents: '950000', unknownCents: '220000' });
         expect(page).toContain('Budgeted under names your books do not use, money out');
     });
+    it('do not say how far a reported figure is off when the books have no such category', async () => {
+        const c = await run(csv('Month,Category,Direction,Reported\n2025-03,Utility,Debit,2200\n2025-03,Rent,Debit,9000\n', 'report.csv')), f = c.outputs.figures!;
+        const page = renderToStaticMarkup(createElement(FiguresView, { f, currency: 'MYR' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        expect(page).toMatch(/Utility, money out MYR 2,200.00 — No such category in your books/); expect(page).toMatch(/MYR 500.00 too little reported/); expect(page).not.toContain('too much reported');
+        const table = createManagementReport(c as ReadyReportContext).sections.find(s => s.title.startsWith('Budget and Reported'))!.tables![0].rows;
+        expect(table.find(r => r[0] === 'Utility')).toEqual(['Utility', 'Money out', 'MYR 2,200.00', 'Not known', 'No such category in the books']);
+    });
     it('name the months they really compare', () => {
         expect(monthsWords(['2025-01', '2025-02', '2025-03'])).toBe('January 2025 to March 2025'); expect(monthsWords(['2025-01'])).toBe('January 2025');
         expect(monthsWords(['2025-01', '2025-12'])).toBe('January 2025 and December 2025'); expect(monthsWords(['2025-01', '2025-03', '2025-12'])).toBe('January 2025, March 2025 and December 2025');

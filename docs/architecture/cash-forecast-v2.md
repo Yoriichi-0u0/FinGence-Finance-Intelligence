@@ -36,7 +36,7 @@ low. Most of that money comes again, from customers and suppliers who were not p
 - **Known only in part.** The books name more payees in their own months than in earlier ones, so a category whose payees
   come and go would seem to grow where it only became known: three flat years with one-time customers gave a forecast 67%
   too high. What a category gets in the books' months from payees that no earlier month names, it is taken to have got
-  before too, out of the money without a category and never more than there is (`complete`). A category whose payees were
+  before too, out of the money without a category and never more than there is (`completer`; the plan's tests on past months use only the books before the month they plan). A category whose payees were
   all known keeps its own trend, and nothing changes when the books cover the whole history.
 - It is never listed under regular and scheduled payments.
 - Two things in it are one-offs, listed as *Not classified, not expected again*:
