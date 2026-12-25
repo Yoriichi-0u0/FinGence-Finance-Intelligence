@@ -1,3 +1,5 @@
+import { spendingOf } from '../anomalies/spending';
+import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
@@ -176,6 +178,22 @@ function comparisonSection(context: ReadyReportContext): ReportSection | null {
     };
 }
 
+/** A budget, or the figures of a management report, against the verified cash of the same months. */
+function figuresSection(context: ReadyReportContext): ReportSection | null {
+    const f = context.outputs.figures, cur = context.scope.currency;
+    if (!f) return null;
+    const show = (cents: string | null) => cents === null ? 'Not stated' : money(cur, fromCents(BigInt(cents))), side = (d: 'IN' | 'OUT') => d === 'IN' ? 'Money in' : 'Money out';
+    const row = (name: string, l: Parameters<typeof variance>[0] & { named?: boolean }, stated: string | null) => { const v = variance(l, stated); return [name, side(l.direction), show(stated), show(l.actualCents), v ? money(cur, fromCents(v.cents)) : 'Not stated', v?.percent == null ? 'n/a' : `${v.percent.toFixed(1)}%`, !v ? 'Not in the budget' : l.named === false ? 'No such category in the books' : v.favorable === null ? 'As stated' : v.favorable ? 'Better for cash' : 'Worse for cash']; };
+    return {
+        title: 'Budget and Reported Figures Against Verified Cash',
+        paragraphs: [`From ${f.files.join(' and ')}. Actual is verified bank cash by the books' own categories, on the day the bank had it. These figures are compared only; no other figure in this report uses them.`],
+        tables: [
+            ...(f.budgetMonths.length ? [{ title: `Budget against actual, ${monthsWords(f.budgetMonths)}`, columns: ['Category', 'Side', 'Budget', 'Actual', 'Difference', 'Percent', 'Effect'], rows: [...f.lines.map(l => row(l.category, l, l.budgetCents)), ...f.totals.filter(t => t.budgetCents !== null).flatMap(t => [row('All that was budgeted', t, t.budgetCents), ...(t.unbudgetedCents === '0' ? [] : [['Not in the budget', side(t.direction), 'Not stated', show(t.unbudgetedCents), 'Not stated', 'n/a', '']])]), ...f.totals.filter(t => t.unknownCents !== '0').map(t => ['Budgeted under names the books do not use', side(t.direction), show(t.unknownCents), 'Not known', 'Not stated', 'n/a', 'Not in the total'])] }] : []),
+            ...(f.reportedMonths.length ? [{ title: `Management report against verified cash, ${monthsWords(f.reportedMonths)}`, columns: ['Category', 'Side', 'Reported', 'Verified', 'Difference'], rows: f.lines.filter(l => l.reportedCents !== null).map(l => l.named ? row(l.category, l, l.reportedCents).slice(0, 5) : [l.category, side(l.direction), show(l.reportedCents), 'Not known', 'No such category in the books']) }] : []),
+        ],
+    };
+}
+
 function reconciliationSection(context: ReadyReportContext): ReportSection {
     const { scope, outputs } = context;
     const reconciliation = outputs.reconciliation;
@@ -254,7 +272,7 @@ function reconciliationStatements(context: ReadyReportContext): ReportSection[] 
 }
 
 function anomalySection(context: ReadyReportContext): ReportSection {
-    const outcome = context.outputs.anomalyResolution;
+    const outcome = context.outputs.anomalyResolution, rising = spendingOf(context.outputs), cur = context.scope.currency;
     const items = outcome?.items ?? [];
     return {
         title: `Schedule of All Screened Unusual Bank Records (${items.length})`,
@@ -263,7 +281,10 @@ function anomalySection(context: ReadyReportContext): ReportSection {
             title: 'Every unusual record and its disposition',
             columns: ['Date', 'Record ID', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition', 'Evidence'],
             rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${ANOMALY_RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), dispositionOf(item), item.rule]),
-        }],
+        }, ...(rising.length ? [{
+            title: `Spending that runs high (${rising.length})`, columns: ['Category', 'A month now', 'A usual month', 'More than usual', 'What to check'],
+            rows: rising.map(x => [x.category, money(cur, fromCents(BigInt(x.monthlyCents))), money(cur, fromCents(BigInt(x.usualCents))), `${x.percent.toFixed(0)}%`, 'Whether a price or the volume went up, or entries went to the wrong account.']),
+        }] : [])],
     };
 }
 
@@ -293,11 +314,12 @@ function forecastSection(context: ReadyReportContext): ReportSection {
         const next = plan.projection[0], tested = plan.accuracy, percent = (v: string | null) => (v === null ? 'n/a' : `${v}%`);
         return {
             title: 'Cash Outlook and How It Was Tested',
-            paragraphs: [`The cash plan for ${monthLabel(next.period)} is cash in ${money(cur, next.receipts)}, cash out ${outflowMoney(cur, next.payments)}, and net movement ${money(cur, next.net)}${next.range ? `. On months already known, its net was typically off by ${money(cur, next.range)}` : ''}. It is built category by category from the verified bank history. It is not a promise or an AI prediction.`],
+            paragraphs: [...(plan.fewReceipts ? [`A few receipts carry the year: the ${plan.fewReceipts.receipts} largest were ${plan.fewReceipts.share}% of all money received in the last twelve months. One of that size coming early or late would move the real figures far from this plan.`] : []), `The cash plan for ${monthLabel(next.period)} is cash in ${money(cur, next.receipts)}, cash out ${outflowMoney(cur, next.payments)}, and net movement ${money(cur, next.net)}${next.range ? `. On months already known, its net was typically off by ${money(cur, next.range)}` : ''}. It is built category by category from the verified bank history. It is not a promise or an AI prediction.`],
             tables: [
                 { title: `Planned cash, ${plan.projection.length} months`, columns: ['Month', 'Cash in', 'Cash out', 'Net movement', 'Typically off by', 'Planned balance'], rows: plan.projection.map(p => [monthLabel(p.period), money(cur, p.receipts), outflowMoney(cur, p.payments), money(cur, p.net), p.range ? money(cur, p.range) : 'Not tested', p.balance ? money(cur, p.balance) : 'n/a']) },
+                ...(plan.revenue ? [{ title: 'Revenue received: money from customers', columns: ['Month', 'Planned revenue', 'A year earlier'], rows: plan.revenue.months.map(m => { const was = plan.revenue!.history.find(h => h.period === `${Number(m.period.slice(0, 4)) - 1}${m.period.slice(4)}`); return [monthLabel(m.period), money(cur, m.amount), was ? money(cur, was.amount) : 'Not known']; }) }] : []),
                 ...(tested ? [{ title: `How the plan did on ${tested.tests} months already known`, columns: ['Measure', 'This plan', 'Plain six-month average'], rows: [
-                    ['Cash in, average error', percent(tested.receiptsWape), percent(tested.baseline.receiptsWape)], ['Cash out, average error', percent(tested.paymentsWape), percent(tested.baseline.paymentsWape)],
+                    ['Cash in, average error', percent(tested.receiptsWape), percent(tested.baseline.receiptsWape)], ['Cash out, average error', percent(tested.paymentsWape), percent(tested.baseline.paymentsWape)], ...(plan.revenue?.accuracy ? [['Revenue received, average error', percent(plan.revenue.accuracy.wape), percent(plan.revenue.accuracy.baseline)]] : []),
                     ['Net movement, average miss', money(cur, tested.netMiss), money(cur, tested.baseline.netMiss)]] }] : []),
             ],
         };
@@ -357,6 +379,7 @@ export function createManagementReport(context: ReadyReportContext, generatedAt 
         },
         monthlySection(context),
         comparisonSection(context),
+        figuresSection(context),
         reconciliationSection(context),
         ...reconciliationStatements(context),
         anomalySection(context),

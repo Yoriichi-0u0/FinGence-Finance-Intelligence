@@ -17,6 +17,7 @@ import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { forecastBusiness, FORECAST_VERSION, type BusinessForecast } from '../poc-forecast/forecast';
 import { bankToLedger, classifyCash, booksEntries, ledgerCategories, type CashClassification } from '../cash-classification/classify';
 import { nextMonth, type NextMonth } from '../cash-forecast/next';
+import { compareFigures, readFigures, type FigureRow, type MonthlyFigures } from '../monthly-figures';
 import { planCash, verifiedClosingBalances, type CashForecastPlan } from '../cash-forecast/plan';
 import type { LayoutInterpreter } from '../interpretation/contracts';
 import type { AccountFacts } from '../interpretation/account-facts';
@@ -81,6 +82,8 @@ export type ProcessingContext = {
         classification: CashClassification | null;
         /** Category-driven cash plan for the next months with its tested range (cash-forecast v2); null before classification. */
         cashPlan: CashForecastPlan | null;
+        /** A budget or a management report's figures held against the verified cash; null when none was given or it could not be used. */
+        figures: MonthlyFigures | null;
         /** Rows held back from the bank statement and the ledger, in document then line order (#191). */
         heldBack: HeldBackRow[];
         /** The sides made of several files (monthly statements or ledgers), with what was checked; empty for one file a side. */
@@ -147,7 +150,7 @@ async function processingIdentity(digest: Digest, parts: string[]) {
 export async function processDocuments(inputs: DocumentInput[], digest: Digest = sha256Hex, onStage?: (stage: Stage) => void | Promise<void>, options: ProcessingOptions = {}): Promise<ProcessingContext> {
     const stages: Stage[] = [], quarantine: Quarantined[] = [];
     const emit = async (id: StageId, decision: Decision, method: string, summary: string, checks: Check[]) => { const stage = { id, title: STAGE_TITLES[id], decision, method, summary, checks }; stages.push(stage); await onStage?.(stage); return stage; };
-    const outputs: ProcessingContext['outputs'] = { bank: null, ledger: null, bankRows: [], reconciliation: null, reconciliationView: { status: 'UNAVAILABLE', reason: 'Documents were not processed.' }, statement: null, periods: [], notReconciled: [], resolution: null, totals: null, anomalies: [], anomalyResolution: null, history: { accepted: false, rows: [], months: [] }, forecast: null, report: null, classification: null, cashPlan: null, heldBack: [], joined: [], notJoined: null };
+    const outputs: ProcessingContext['outputs'] = { bank: null, ledger: null, bankRows: [], reconciliation: null, reconciliationView: { status: 'UNAVAILABLE', reason: 'Documents were not processed.' }, statement: null, periods: [], notReconciled: [], resolution: null, totals: null, anomalies: [], anomalyResolution: null, history: { accepted: false, rows: [], months: [] }, forecast: null, report: null, classification: null, figures: null, cashPlan: null, heldBack: [], joined: [], notJoined: null };
     const conventions = ['Bank: Credit adds cash, Debit removes cash; SignedCashMovementMYR must equal the signed BankAmountMYR.', 'Ledger: cash account 1000-BANK; Debit adds cash, Credit removes cash; SignedCashMovementMYR must equal Debit − Credit.', 'One currency per processing, as the documents state it; no foreign-exchange conversion.'];
     const finish = async (status: ProcessingContext['status'], scope: ProcessingContext['scope']) => {
         // An AI-interpreted document is identified by its bytes AND the accepted mapping, so a different accepted reading is a different processing.
@@ -434,6 +437,20 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     ]);
 
     // 7. Forecast only from an accepted consecutive monthly history; otherwise the engine's own refusal is shown.
+    // A budget or reported figures are compared with what was verified, and go into no other figure.
+    const figureDocs = acceptedOf('MONTHLY_FIGURES');
+    if (figureDocs.length) {
+        const read = figureDocs.map(d => ({ d, name: d.name, got: readFigures(bytesOf(d)) })), bad = read.find(x => 'problem' in x.got);
+        const compared = bad ? { file: bad.name, problem: (bad.got as { problem: string }).problem } : compareFigures(read.map(x => ({ name: x.name, rows: (x.got as { rows: FigureRow[] }).rows })), outputs.classification, scope);
+        if ('figures' in compared) {
+            outputs.figures = compared.figures;
+            for (const { d, got } of read) { const rows = (got as { rows: FigureRow[] }).rows; Object.assign(d, { rows: rows.length, businessId: scope.businessId, currency: scope.currency, periods: [...new Set(rows.map(x => x.period))].sort() }); }
+        } else for (const d of figureDocs) {
+            // Not even the good one of two: figures that were meant to be read together say something else apart.
+            d.decision = 'QUARANTINED'; d.reason = d.name === compared.file ? `These monthly figures were not used. ${compared.problem}` : `These monthly figures were not used, because ${compared.file} could not be.`;
+            quarantine.push({ kind: 'DOCUMENT', reference: d.name, status: 'FIGURES_NOT_USED', reason: d.reason });
+        }
+    }
     outputs.forecast = forecastBusiness(outputs.history.accepted ? outputs.history.rows : bankRows);
     if (outputs.classification && outputs.classification.checks.every(k => k.passed)) {
         // Month-end balances only from a history whose running balances agree with every one of its records.

@@ -1,4 +1,5 @@
 'use client';
+import { SPENDING_RULE, spendingOf } from '@/lib/anomalies/spending';
 import { sourceWords } from '@/lib/document-ingestion/source-words';
 import GPTSuggestions from '@/components/reconciliation/gpt-suggestions';
 import Link from 'next/link';
@@ -177,6 +178,7 @@ function categoryOf(k: NonNullable<Ready['outputs']['classification']>, payee: s
 }
 
 function Anomalies({ c }: { c: Ready }) {
+    const rising = spendingOf(c.outputs);
     const list = c.outputs.anomalies, ids = Object.keys(ANOMALY_RULES) as AnomalyRuleId[], ar = c.outputs.anomalyResolution;
     const resolved = ar?.items ?? list.map(x => ({ ...x, resolution: 'FLAGGED' as const, summary: x.findings.map(f => f.rationale).join(' '), rule: '', booked: null }));
     const abs = (v: string) => { const n = toCents(v); return n < 0n ? -n : n; };
@@ -204,12 +206,18 @@ function Anomalies({ c }: { c: Ready }) {
                         {findings(x)}
                     </li>)}</ol>
                 </section> : <RoutineLine label="Nothing flagged" items={[ar ? ar.summary : 'No rule produced a candidate for these records.']} />}
+                {rising.length ? <Panel title="Spending that runs high" eyebrow={`Higher in each of the last three months, to ${periodLabel(rising[0].months.at(-1)!)}`}>
+                    <ul className="divide-y divide-[var(--border)]">{rising.map(x => <li key={x.category} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">
+                        <div className="min-w-0 flex-[1_1_14rem]"><p className="font-semibold">{x.category}</p><p className="text-sm text-[var(--muted-strong)]">Usually {money(c.scope.currency, fromCents(BigInt(x.usualCents)))} a month. Check whether a price or the volume went up, or entries went to the wrong account.</p></div>
+                        <p className="ml-auto text-right font-bold tabular-nums">{money(c.scope.currency, fromCents(BigInt(x.monthlyCents)))} a month<span className="block text-xs font-medium text-[var(--muted)]">{x.percent.toFixed(0)}% more than usual</span></p>
+                    </li>)}</ul>
+                </Panel> : null}
                 {resolved.length ? <RoutineLine label="Already settled" items={[`${list.length} of ${c.outputs.bankRows.length} records looked unusual`, `${cleared.length} confirmed by your books, no action needed`]} /> : null}
                 {cleared.length ? <details className="-mt-3 text-[14px]"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Show the {cleared.length} settled</summary>
                         <ul className="mb-2 divide-y divide-[var(--border)] rounded-xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]">{cleared.map(x => <li key={x.row.rowId} className="px-3 py-2.5"><p className="flex flex-wrap justify-between gap-2 text-[var(--ink)]"><span>{x.row.date} · {x.row.counterparty}</span><span className="tabular-nums">{money(x.row.currency, x.row.signedAmount)}</span></p><p className="text-[13px] text-[var(--muted)]">{x.summary}</p>{findings(x)}</li>)}</ul>
                     </details> : null}
             </div>
-            <Panel title="Rules" eyebrow="How candidates are found"><ul className="space-y-3 p-4 text-xs sm:p-5">{ids.map(id => <li key={id}><p className="font-semibold">{ANOMALY_RULES[id].title} · {list.filter(x => x.findings.some(f => f.ruleId === id)).length}</p><p className="text-[var(--muted)]">{ANOMALY_RULES[id].basis}</p></li>)}{ar ? <li className="border-t border-[var(--border)] pt-3"><p className="font-semibold">How a finding is resolved</p><ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--muted)]">{ar.rules.slice(1).map(r => <li key={r}>{r}</li>)}</ul></li> : null}</ul></Panel>
+            <Panel title="Rules" eyebrow="How candidates are found"><ul className="space-y-3 p-4 text-xs sm:p-5">{ids.map(id => <li key={id}><p className="font-semibold">{ANOMALY_RULES[id].title} · {list.filter(x => x.findings.some(f => f.ruleId === id)).length}</p><p className="text-[var(--muted)]">{ANOMALY_RULES[id].basis}</p></li>)}<li><p className="font-semibold">Spending that runs high · {rising.length}</p><p className="text-[var(--muted)]">{SPENDING_RULE} It is about a kind of spending, not about one payment.</p></li>{ar ? <li className="border-t border-[var(--border)] pt-3"><p className="font-semibold">How a finding is resolved</p><ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--muted)]">{ar.rules.slice(1).map(r => <li key={r}>{r}</li>)}</ul></li> : null}</ul></Panel>
         </div>
     </>;
 }

@@ -26,7 +26,8 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Explains every difference** | Bank against books, by stated rules. Correcting entries are prepared, never posted |
 | **Shows what needs you** | Today opens on the payments nobody can explain yet. One person can take each one, and the team sees who |
 | **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and goes through every open item at month end |
-| **Plans ahead** | A six-month cash plan with its tested range, when there is enough history |
+| **Plans ahead** | A six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
+| **Compares** | A budget or a management report beside the cash that really moved, when you add one |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
 | **Remembers for the team** | History shows which months are done, who did them, and which are missing. Saved months can be joined into one period |
 

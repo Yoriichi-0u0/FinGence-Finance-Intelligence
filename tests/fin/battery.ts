@@ -27,7 +27,7 @@ export function everyToolResult(index: GroundingIndex): { call: string; result: 
     run('exceptions', {}); run('needs_you', {});
     for (const { id } of o.resolution?.periods.flatMap(p => p.items) ?? []) { run('exception_detail', { id }); run('candidate_matches', { id, limit: 5 }); }
     for (const a of o.anomalies) run('anomaly_detail', { rowId: a.row.rowId });
-    run('categories', { limit: 19 }); run('cash_flow_statement', {}); run('biggest_changes', { limit: 6 }); run('cash_plan', {}); run('confidence', {}); run('cash_ratios', {});
+    run('categories', { limit: 19 }); run('cash_flow_statement', {}); run('biggest_changes', { limit: 6 }); run('cash_plan', {}); run('budget', {}); run('confidence', {}); run('cash_ratios', {});
     // Every month on its own, through each tool that takes months.
     for (const m of index.statementMonths) {
         const range = { from: m, to: m };

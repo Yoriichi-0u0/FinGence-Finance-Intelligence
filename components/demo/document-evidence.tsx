@@ -26,7 +26,7 @@ const FIELD: Record<string, { label: string; color: string; fill: string }> = {
 };
 const MONEY = new Set(['amount', 'unsignedAmount', 'moneyIn', 'moneyOut', 'debit', 'credit', 'direction']);
 const fieldKey = (f: string) => MONEY.has(f) ? 'amount' : FIELD[f] ? f : null;
-const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger', BANK_HISTORY: 'Bank history' };
+const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger', BANK_HISTORY: 'Bank history', MONTHLY_FIGURES: 'Monthly figures' };
 type Row = { id: string; line: number; date: string; text: string; reference: string; signed: string };
 
 /**
@@ -101,7 +101,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
             </div>
             <p className="text-sm leading-relaxed text-[var(--muted-strong)]">
                 {r.records.length ? <>FinGence read <strong>{read.size} records</strong> from {r.rows.length} lines of this document{r.aiLines.length ? <>; the AI model was shown <strong>{r.aiLines.length} lines</strong> (headings and samples) to propose the layout, and the code then read and checked every line</> : doc.interpretation?.reusedFrom ? <>, with the layout AI read in <span className="break-words">{doc.interpretation.reusedFrom}</span>; none of its lines were shown to the AI model, and the code checked every line</> : <>, by its exact column names (no AI)</>}.{heldLines.length ? <> <a href="#held-back" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">{heldLines.length === 1 ? `Line ${heldLines[0]} was` : `${heldLines.length} lines were`} held back</a> and {heldLines.length === 1 ? 'is' : 'are'} in no total.</> : null} Lines nothing was read from (headings, totals, page text) stay dim.</>
-                    : <>No records were taken from this document. {setAside(doc)?.why ?? doc.reason}</>}
+                    : doc.role === 'MONTHLY_FIGURES' && doc.decision === 'AUTO_ACCEPTED' ? <>These figures are compared with your cash on Analytics. They hold no bank or book records.</> : <>No records were taken from this document. {setAside(doc)?.why ?? doc.reason}</>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Legend">
                 {shown.map(f => <span key={f} className={`rounded-md px-1.5 py-0.5 font-medium ${FIELD[f].color}`}>{FIELD[f].label}</span>)}

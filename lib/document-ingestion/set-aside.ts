@@ -58,6 +58,7 @@ export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'int
     // A bank history is recognised first and compared with the statement after, so its layout is never what was wrong (lib/demo/pipeline.ts).
     const history = HISTORY.find(([reason]) => reason.test(d.reason));
     if (history) return history[1];
+    if (/^These monthly figures were not used/.test(d.reason)) return says(d.reason, 'Correct the file, and process it again together with the bank statement and the books.');
     if (/^Larger than/.test(d.reason)) return says('It is too large for FinGence to read.', 'Split it into shorter periods.');
     return says('Its columns are not in a layout FinGence knows, and the AI that reads new layouts is not on here.', 'Use one of the sample layouts, or ask an Admin to turn the AI on.');
 }

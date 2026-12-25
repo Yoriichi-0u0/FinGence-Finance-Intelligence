@@ -42,7 +42,7 @@ const FORMATS = [
     { label: 'PDF statements', paths: ['unfamiliar/bank-statement-march-2026.pdf', 'unfamiliar/general-ledger-cash-march-2026.pdf', 'demo-bank-history-2025-04-to-2026-03.csv'] },
     { label: 'Scanned (OCR)', paths: ['unfamiliar/bank-statement-march-2026-scan.pdf', 'unfamiliar/general-ledger-cash-march-2026-scan.jpg', 'demo-bank-history-2025-04-to-2026-03.csv'] },
 ];
-const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger (cash account)', BANK_HISTORY: 'Bank transaction history' };
+const ROLE: Record<string, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'General ledger (cash account)', BANK_HISTORY: 'Bank transaction history', MONTHLY_FIGURES: 'Budget or reported figures' };
 /** After this long, a page that is still reading its kept run gives the chooser back. */
 const SLOW_MS = 4000;
 const never = () => () => undefined, inBand = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 whitespace-nowrap';
@@ -163,6 +163,10 @@ export default function DemoDataWorkspace() {
                         <p className="mr-1 text-[14px] text-[var(--muted)]">Or try a fictional sample:</p>
                         {([['One month', 'March 2026, MYR', SAMPLE], ['A quarter', 'January to March 2026, SGD', QUARTER], ['A full year', '2025, MYR', FULL_YEAR]] as const).map(([label, detail, paths]) => <button key={label} type="button" title={detail} className={chip(false)} disabled={busy} onClick={() => void loadSample([...paths])}>{label}<span className="sr-only">: {detail}</span></button>)}
                     </div>
+                    <details className="text-[14px] text-[var(--muted)]">
+                        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium hover:text-[var(--ink)]"><ChevronRight aria-hidden="true" size={15} className="disclosure-chevron transition-transform" />Add a budget or a management report</summary>
+                        <p className="mt-1 leading-relaxed">Choose it together with your bank statement and books, as a CSV or Excel table with one row for each category and month: <strong>Month</strong> (2026-03), <strong>Category</strong> as your books name it, <strong>Direction</strong> (Credit or Debit), and <strong>Budget</strong>, <strong>Reported</strong>, or both. Analytics and the report then show it beside the cash that really moved. Examples for the full-year sample: <a download href="/demo/full-year/demo-budget-2025-fy-myr.csv" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">a budget</a> and <a download href="/demo/full-year/demo-management-report-2025-fy-myr.csv" className="font-semibold text-[var(--brand-ink)] underline underline-offset-2">a management report</a>.</p>
+                    </details>
                     {ai?.available ? <details className="text-[14px] text-[var(--muted)]">
                         <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium hover:text-[var(--ink)]"><ChevronRight aria-hidden="true" size={15} className="disclosure-chevron transition-transform" />The same sample in other formats, read with AI</summary>
                         <div role="group" aria-label="Samples in other formats (AI)" className="mt-1 flex flex-wrap gap-2">{FORMATS.map(f => <button key={f.label} type="button" className={chip(false)} disabled={busy} onClick={() => void loadSample(f.paths)}>{f.label}</button>)}</div>

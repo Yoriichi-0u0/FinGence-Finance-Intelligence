@@ -34,7 +34,7 @@ export type Showcase = {
     report: { month: string; currency: string; moneyIn: string; moneyOut: string; bank: string; books: string; difference: string };
 };
 
-const ROLE: Record<DocumentRole, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Cash ledger', BANK_HISTORY: 'Bank history' };
+const ROLE: Record<DocumentRole, string> = { BANK_STATEMENT: 'Bank statement', GENERAL_LEDGER: 'Cash ledger', BANK_HISTORY: 'Bank history', MONTHLY_FIGURES: 'Monthly figures' };
 const BAND = { HIGH: 'High', CHECK: 'Check advised', LOW: 'Low' };
 const QUESTIONS = ['Which transactions require review?', 'What is net profit?', 'How much cash movement was recorded?'];
 /** The kinds of payment shown; the rest of a longer list says little on an introduction. */
