@@ -17,6 +17,8 @@ import { rpc } from './store';
 type Page = { rows: Record<string, unknown>[]; next: number | null; key: string; fingerprint: string };
 /** Documents read at the same time: one after another, 38 of them took a minute. */
 const AT_ONCE = 6;
+/** Why a backup cannot go on, as one of FinGence's own codes: the only message that may be logged. */
+class Stopped extends Error {}
 export async function downloadBackup(request: Request, deps: HistoryDeps, now = new Date()): Promise<Response> {
     if (!deps.store) return new Response('Not found', { status: 404 });
     if (!sameOrigin(request.headers)) return json({ code: 'CROSS_ORIGIN' }, 403);
@@ -34,23 +36,23 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
             const keys: unknown[] = []; counts[table] = 0;
             for (let offset: number | null = 0; offset !== null;) {
                 const got: typeof first = table === BACKUP_TABLES[0] && offset === 0 ? first : await page(table, offset);
-                if (!got.ok) throw new Error(got.error);
+                if (!got.ok) throw new Stopped(got.error);
                 for (const row of got.value.rows) { counts[table]++; keys.push(row[got.value.key]); yield { table, row }; if (table === 'saved_files') stored.push(row as typeof stored[number]); }
                 offset = got.value.next;
                 // Rows written meanwhile come last and are read too. Any other change can hide a row between two pages: no ending, and the person tries again.
-                if (offset === null && createHash('md5').update(keys.join(',')).digest('hex') !== got.value.fingerprint) throw new Error('CHANGED_WHILE_READ');
+                if (offset === null && createHash('md5').update(keys.join(',')).digest('hex') !== got.value.fingerprint) throw new Stopped('CHANGED_WHILE_READ');
             }
         }
         let documents = 0;
         for (let i = 0; i < stored.length; i += AT_ONCE) {
             const group = stored.slice(i, i + AT_ONCE), read = await Promise.all(group.map(f => files?.read(objectPath(f.organization_id, f.sha256, f.object_key)) ?? null));
             for (const [n, bytes] of read.entries()) {
-                if (!bytes) throw new Error('DOCUMENT_UNREADABLE');
+                if (!bytes) throw new Stopped('DOCUMENT_UNREADABLE');
                 documents++; yield { document: group[n].sha256, base64: Buffer.from(bytes).toString('base64') };
             }
         }
         const done = await rpc('fingence_workspace_backup_done', { p_token_hash: tokenHash }, deps.store, deps.transport);
-        if (!done.ok) throw new Error(done.error);
+        if (!done.ok) throw new Stopped(done.error);
         yield { end: { ...counts, documents } };
     }
     const encoder = new TextEncoder(), from = lines();
@@ -59,8 +61,8 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
         async pull(controller) {
             try { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); }
             catch (error) {
-                // Half a file is on its way, so the browser learns only that it broke. The log keeps the reason: a code of ours, or the kind of error.
-                const why = error instanceof Error ? error : new Error('UNKNOWN'); console.error('Backup stopped:', /^[A-Z][A-Z0-9_]*$/.test(why.message) ? why.message : why.name);
+                // Half a file is on its way, so the browser learns only that it broke. The log keeps the reason: our own code, or the kind of any other error.
+                console.error('Backup stopped:', error instanceof Stopped ? error.message : error instanceof Error ? error.name : 'UNKNOWN');
                 throw error;
             }
         },

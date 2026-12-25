@@ -117,11 +117,15 @@ describe('a backup', () => {
         expect((await verify(ending(['item_work', 'fin_findings']))).counts).toMatchObject({ saved_runs: 12, item_work: 0, fin_findings: 0 });
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
-    it('logs a code with digits as it is, and of anything else only its kind', async () => {
+    it('logs the store\'s own code, and of any other error only its kind', async () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        for (const [thrown, said] of [[new Error('HTTP_500'), 'HTTP_500'], [new TypeError('could not read Ana\'s file'), 'TypeError']] as const) {
+        const down: typeof fetch = async (url, init) => String(url).endsWith('fingence_workspace_backup') && JSON.parse(String(init!.body)).p_table === 'members' ? new Response('', { status: 503 }) : transport(url, init);
+        await (await downloadBackup(post('/api/workspace/backup', {}, superadmin), { store, transport: down, files })).text().catch(() => '');
+        expect(log.mock.lastCall).toEqual(['Backup stopped:', 'STORE_HTTP_503']);
+        // Even a message that looks like a code may be a name, so it is not written down.
+        for (const thrown of [new TypeError('could not read Ana\'s file'), new TypeError('ANA')]) {
             const broken = { ...files, read: async () => { throw thrown; } }; await (await backup(superadmin, undefined, broken)).text().catch(() => '');
-            expect(log.mock.lastCall).toEqual(['Backup stopped:', said]);
+            expect(log.mock.lastCall).toEqual(['Backup stopped:', 'TypeError']);
         }
     });
     it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
