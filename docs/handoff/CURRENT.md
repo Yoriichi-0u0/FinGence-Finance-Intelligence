@@ -319,6 +319,11 @@ Each person can choose which model works for them. The choice stays in their bro
 - **Setting up a GB10 changes nothing by itself.** Where Claude is on for any task, Qwen4 works only for someone who chose it. The machine is shared, so nothing starts there without a click (`onSharedMachine`), and one person has one task at a time for its ten minutes.
 - **Reading new layouts and matching suggestions** do not follow the choice, also with Qwen4 chosen. They stay on the Groq model they were evaluated with.
 - **Browser:** `lib/ai-models/choice.ts`. A new call to an AI route adds `agentField()` or `groqField()` to its body.
+- **On screen:** `components/fin/models.tsx`, and nothing there decides who answers.
+    - `ModelPicker` stands under the message box, in the panel and on `/chatbot`. With one model or none, or no list, it is not there. `ModelChoices` is the list by itself. A model with `ready: false` can be read and not chosen; one that was chosen and is gone stays the current one, marked.
+    - `readModels` reads the list when the app opens, for a person who may use AI, and again whenever the picker opens. `useModels` gives the list, the model that answers (`current`) and the one for Fin's review and the month-end check (`reviewer`). Text that names the working model takes the name from there, and a check keeps the name it began with (`beginsNow`, `useWorker`).
+    - `goesTo` says where the next question goes, before it is sent: it depends on the model, on whether a period is open, and on whether Groq stands behind Claude.
+    - Fin sends nothing to Groq while Qwen4 does the work, nor before the list says which model does. `tests/ai-models/picker.test.ts`.
 
 ### Fin reviews a run by itself
 

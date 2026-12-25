@@ -27,6 +27,7 @@ export function HelpPage() {
                     <li>If you have a budget or a management report, add it as a small table of month, category and amount. Analytics then shows it beside the cash that really moved. <strong>Add a budget or a management report</strong> on Documents says how, with examples.</li>
                     <li>Choose <strong>Process Financial Documents</strong>. FinGence works out which file is which and checks every record.</li>
                     <li>Read the confidence figure, then open <Link href="/" className={link}>Today</Link> to see what needs you. To process other documents, press <strong>Choose new files</strong> at the top of Documents.</li>
+                    <li>Ask your assistant anything about the period. Where more than one AI model is available, the name under the message box lets you choose which one answers you.</li>
                     <li>Open <Link href="/reports" className={link}>Reports</Link> to download the report as a PDF.{signedIn ? <> Your run is saved in <Link href="/history" className={link}>History</Link>, where months that follow each other can be joined into one period.</> : null}</li>
                 </ol>
             </Panel>

@@ -14,43 +14,49 @@ import type { Found as FoundBefore } from '@/lib/fin/run-task';
 import { whoDid } from '@/lib/history/team';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
+import { onSharedMachine } from '@/lib/ai-models/choice';
+import { beginsNow, useModels, useWorker } from './models';
 
 /**
- * Fin's own review of the run on screen: what Claude decided to look into and the few things it found. A run processed
+ * Fin's own review of the run on screen: what the AI decided to look into and the few things it found. A run processed
  * here is reviewed by itself, once; one opened from History shows what the team already has, or waits for a click. Nothing on
  * the page depends on it.
  */
 export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const { savedRun, status } = useDemoProcessing(), workspace = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), [closing, setClosing] = useState(false), id = c.processingId;
     const state = useSyncExternalStore(onReview, () => reviewOf(id), () => null);
+    const model = useWorker(`review ${id}`, state?.status === 'RUNNING');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed]);
     useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
-    useEffect(() => { if (here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) void startReview(id, null); }, [here, allowed, status, savedRun, id]);
+    // On a machine that others use too, a review waits for a click; until the list is read, nobody knows whether this is one.
+    const { list, chosen } = useModels();
+    useEffect(() => { if (list && !onSharedMachine() && here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
-    // The month-end check looks into every open item, so one offer is enough while both are still only offers.
-    if (state.status === 'IDLE' && closing && open) return null;
-    return <ReviewCard state={state} name={name} onStart={here && allowed ? () => void startReview(id, savedRun) : null} />;
+    // The month-end check looks into every open item, so one offer is enough while both are still only offers. A review that would have
+    // started by itself, and waits only because the machine is shared, is offered all the same.
+    if (state.status === 'IDLE' && closing && open && (savedRun || !onSharedMachine())) return null;
+    return <ReviewCard state={state} name={name} model={model} onStart={here && allowed ? () => { beginsNow(`review ${id}`); void startReview(id, savedRun); } : null} />;
 }
 
 /** Where a finding the team already had comes from. */
 export function KeptWords({ kept }: { kept?: FoundBefore }) {
     if (!kept) return null;
-    return <>Found on {new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, asked for by {kept.mine ? 'you' : whoDid({ by: kept.by, mine: false })}. FinGence checked every figure in it again just now, without asking Claude. </>;
+    return <>Found on {new Date(kept.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, asked for by {kept.mine ? 'you' : whoDid({ by: kept.by, mine: false })}. FinGence checked every figure in it again just now, without asking an AI. </>;
 }
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 /** The card by itself, drawn from its state alone. */
-export function ReviewCard({ state, name, onStart }: { state: ReviewState; name: string; onStart: (() => void) | null }) {
+export function ReviewCard({ state, name, model = 'Claude', onStart }: { state: ReviewState; name: string; /** The model that works, or would. */ model?: string; onStart: (() => void) | null }) {
     const heading = useId();
     return <section aria-labelledby={heading} data-fin-review={state.status} className="mt-9 [.selvedge+&]:mt-11 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><ScanSearch aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{state.status === 'DONE' ? `What ${name} found` : state.status === 'RUNNING' ? `${name} is looking into this run` : `${name} can look into this run`}</h2>
         {state.status === 'RUNNING' ? <div className="mt-3" role="status">
             <p className={quiet}>{state.tools.length ? `${stepWords(state.tools.slice(-4))}…` : 'Reading the verified records…'}</p>
-            <p className="mt-1 text-[14px] text-[var(--muted)]">This takes about half a minute. You can read on, or open another page.</p>
+            <p className="mt-1 text-[14px] text-[var(--muted)]">{model} is working{model.startsWith('Claude') ? ', which takes about half a minute' : ''}. You can read on, or open another page.</p>
         </div> : null}
         {state.status === 'IDLE' || state.status === 'ENDED' ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${name} decides what to check, follows up on what stands out and tells you what matters. It uses Claude, changes nothing, and every figure is checked by FinGence.`}</p>
+            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${name} decides what to check, follows up on what stands out and tells you what matters. It uses ${model}, changes nothing, and every figure is checked by FinGence.`}</p>
             {onStart ? <button type="button" onClick={onStart} className={state.status === 'ENDED' ? button : primaryButton}>{state.status === 'ENDED' ? 'Try again' : 'Look into this run'}</button> : null}
         </div> : null}
         {state.status === 'DONE' ? <Found reply={state.reply} kept={state.kept} name={name} /> : null}
