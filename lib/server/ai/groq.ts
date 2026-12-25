@@ -72,6 +72,25 @@ export async function listGroqModels(key: string, ask: typeof fetch = fetch): Pr
 }
 let rotation = 0;
 
+type Schema = { type?: string; anyOf?: Schema[]; properties?: Record<string, Schema>; items?: Schema };
+const fits = (schema: Schema, value: unknown) => { try { return z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]).safeParse(value).success; } catch { return false; } };
+/** The value without the fields its schema does not know. Nothing is added or changed. */
+function known(schema: Schema, value: unknown): unknown {
+    if (schema.anyOf) { for (const one of schema.anyOf) { const v = known(one, value); if (fits(one, v)) return v; } return value; }
+    if (Array.isArray(value)) return schema.items ? value.map(v => known(schema.items!, v)) : value;
+    if (!value || typeof value !== 'object' || !schema.properties) return value;
+    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => k in schema.properties! ? [[k, known(schema.properties![k], v)]] : []));
+}
+/**
+ * Groq turns down a whole reply for one field too many, such as `"period": null` on a lookup that has no period, and sends back what
+ * was written. When it fits the schema exactly without such fields, it is used: untrusted, like every reply, until the gates pass.
+ */
+function turnedDown(json: unknown, schema: Record<string, unknown>): unknown {
+    const e = (json as { error?: { code?: unknown; failed_generation?: unknown } } | null)?.error;
+    if (e?.code !== 'json_validate_failed' || typeof e.failed_generation !== 'string' || e.failed_generation.length > 32_000) return undefined;
+    try { const v = known(schema as Schema, JSON.parse(e.failed_generation)); return fits(schema as Schema, v) ? v : undefined; } catch { return undefined; }
+}
+
 export type StructuredRequest = {
     /** Which feature is calling, for the Technical log (lib/ai-calls/features.ts). */
     feature: AiFeature;
@@ -112,9 +131,12 @@ async function completion(req: StructuredRequest, note: { keyLabel?: string | nu
         }
     } catch { throw new InterpreterUnavailable('PROVIDER_UNREACHABLE'); }
     if (reply.status === 429) throw new InterpreterUnavailable('RATE_LIMITED', reply.retryAfterSeconds);
+    const written = reply.status === 400 ? turnedDown(reply.json, req.schema) : undefined;
+    // Groq gives no token count with it, so the cost stays unknown and the amount reserved for the call stays spent.
+    if (written !== undefined) return { content: written, receipt: { provider: 'GROQ', model: req.model, requestId: null, latencyMs: Date.now() - started, mode: 'LIVE', inputTokens: null, outputTokens: null, estimatedUsd: null } };
     if (reply.status !== 200) {
         // Keep only the provider's machine code (e.g. json_validate_failed when strict decoding could not satisfy the
-        // schema); its message and any failed generation are untrusted text and are not surfaced.
+        // schema); its message and any other failed generation are untrusted text and are not surfaced.
         const code = (reply.json as { error?: { code?: unknown } } | null)?.error?.code;
         throw new InterpreterUnavailable(`PROVIDER_HTTP_${reply.status}${typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? `_${code.toUpperCase()}` : ''}`);
     }

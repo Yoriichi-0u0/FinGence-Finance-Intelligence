@@ -96,3 +96,19 @@ describe('a Groq model that cannot be held to a format', () => {
         expect(bodies[1].response_format).toMatchObject({ type: 'json_schema' }); expect(bodies[1].reasoning_effort).toBe('low');
     });
 });
+
+describe('an answer Groq turned down for one field too many', () => {
+    const schema = { type: 'object', additionalProperties: false, required: ['plan'], properties: { plan: { type: 'object', additionalProperties: false, required: ['queries'], properties: { queries: { type: 'array', items: { anyOf: [
+        { type: 'object', additionalProperties: false, required: ['tool', 'limit'], properties: { tool: { type: 'string', enum: ['transactions'] }, limit: { type: 'number' } } }, { type: 'object', additionalProperties: false, required: ['tool'], properties: { tool: { type: 'string', enum: ['monthly_history'] } } },
+    ] } } } } } };
+    const ask = (written: unknown, code = 'json_validate_failed') => structuredCompletion({ feature: 'finance-qa', model: 'openai/gpt-oss-120b', system: 's', user: 'u', schemaName: 'x', schema, maxCompletionTokens: 10, reasoningEffort: 'low',
+        transport: async () => ({ status: 400, json: { error: { code, message: 'Generated JSON does not match', failed_generation: typeof written === 'string' ? written : JSON.stringify(written) } } }) });
+    it('is used without that field: what the two models really wrote on 25 December', async () => {
+        for (const extra of [{ period: null }, { type: 'object' }]) expect((await ask({ plan: { queries: [{ tool: 'monthly_history', ...extra }] } })).content).toEqual({ plan: { queries: [{ tool: 'monthly_history' }] } });
+    });
+    it('stays refused when anything else is wrong, so nothing is ever made up for it', async () => {
+        for (const bad of [{ plan: { queries: [{ tool: 'transactions' }] } }, { plan: { queries: [{ tool: 'delete_everything' }] } }, { queries: [] }, '{"plan":', 'Sure! Here is the plan.', '']) await expect(ask(bad), JSON.stringify(bad)).rejects.toMatchObject({ code: 'PROVIDER_HTTP_400_JSON_VALIDATE_FAILED' });
+        await expect(ask({ plan: { queries: [{ tool: 'monthly_history' }] } }, 'invalid_request')).rejects.toMatchObject({ code: 'PROVIDER_HTTP_400_INVALID_REQUEST' });
+    });
+    it('has no token count, because Groq gives none, and its cost is not guessed', async () => expect((await ask({ plan: { queries: [{ tool: 'monthly_history', period: null }] } })).receipt).toMatchObject({ model: 'openai/gpt-oss-120b', inputTokens: null, outputTokens: null, estimatedUsd: null }));
+});
