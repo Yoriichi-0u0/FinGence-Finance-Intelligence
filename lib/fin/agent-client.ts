@@ -3,12 +3,14 @@
  * happens when Claude gives no answer. Only an unavailable Claude goes on to the assistant's other AI; a refusal, a limit
  * or an answer that failed its checks ends at FinGence's own rules, so no other model is asked until one says yes.
  */
-import { agentField, choseGroq, chosenName, onSharedMachine } from '../ai-models/choice';
+import { agentField, choseGroq, choseInside, chosenName, onSharedMachine } from '../ai-models/choice';
 import type { ProcessingContext } from '../demo/pipeline';
 import { AGENT_VERSION, type AgentReply, type AgentRequestBody } from './agent-wire';
 
+/** Qwen4 can do what Claude is not turned on for here, but only for someone who chose it. Ask again when the choice changes. */
+const forThisPerson = (s: { available?: unknown; inside?: unknown }) => s.available === true || (s.inside === true && choseInside());
 export async function agentAvailable(): Promise<boolean> {
-    try { const r = await fetch('/api/ai/agent', { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
+    try { const r = await fetch('/api/ai/agent', { cache: 'no-store' }); return r.ok && forThisPerson(await r.json()); }
     catch { return false; }
 }
 
@@ -85,7 +87,7 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
 export type RunTaskName = 'review' | 'report' | 'month-end';
 /** Whether Claude does this kind of work here. */
 export async function taskAvailable(task: RunTaskName): Promise<boolean> {
-    try { const r = await fetch(`/api/ai/agent/${task}`, { cache: 'no-store' }); return r.ok && (await r.json() as { available?: unknown }).available === true; }
+    try { const r = await fetch(`/api/ai/agent/${task}`, { cache: 'no-store' }); return r.ok && forThisPerson(await r.json()); }
     catch { return false; }
 }
 /** One task over a saved run: its reply, or a code for why there is none. `onTools` is given every lookup so far, and the latest ones apart. */

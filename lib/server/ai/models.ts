@@ -1,6 +1,6 @@
 import 'server-only';
 import { CLAUDE_ID, GB10_ID, type ModelList, type ModelOption } from '../../ai-models/index';
-import { claudeDoes } from './claude';
+import { CLAUDE_TASKS, claudeDoes, type ClaudeTaskName } from './claude';
 import { gb10Answers, gb10Config } from './gb10';
 import { GROQ_MODELS, groqKeys, listGroqModels } from './groq';
 import { aiGatewayEnabled } from './groq-interpreter';
@@ -64,10 +64,14 @@ export async function groqChoice(id: string, deps: Deps = {}): Promise<GroqChoic
     return (await groqChoices(deps)).can.find(m => m.id === id) ?? null;
 }
 
+/** With nothing chosen, Claude does what it is turned on for. A GB10 takes over by itself only where Claude is on for nothing, so setting one up changes nothing for anyone else. */
+export const usualFor = (task: ClaudeTaskName) => claudeDoes(task) ? CLAUDE_ID : !CLAUDE_TASKS.some(claudeDoes) && gb10Config() ? GB10_ID : null;
+
 export async function modelList(deps: Deps = {}): Promise<ModelList> {
     const [groq, gb10] = await Promise.all([groqChoices(deps), gb10Config() ? gb10Answers(deps.fetch) : null]), models: ModelOption[] = [];
     if (claudeDoes('assistant')) models.push({ id: CLAUDE_ID, name: 'Claude Opus 5.5', from: 'Anthropic', does: 'EVERYTHING', ready: true, note: 'Looks things up step by step. Right on 49 of 50 test questions.' });
     if (gb10 !== null) models.push({ id: GB10_ID, name: 'Qwen4 35B', from: 'GB10 at SAIC', does: 'EVERYTHING', ready: gb10, note: 'Runs inside SAIC: the assistant\'s work goes to no outside AI company. Slower. Right on 44 and 45 of 50 test questions.' });
     for (const m of groq.can) models.push({ id: m.id, name: m.name, from: 'Groq', does: 'ANSWERS', ready: true, note: TRIED[m.id] ?? 'Not tried in FinGence yet. Its answers are checked like any other.' });
-    return { usual: models[0]?.id ?? null, models, left: groq.left };
+    // The usual one stays the usual one while it does not answer: another taking over quietly could send the work outside SAIC.
+    return { usual: usualFor('assistant') ?? groq.can[0]?.id ?? null, models, left: groq.left };
 }

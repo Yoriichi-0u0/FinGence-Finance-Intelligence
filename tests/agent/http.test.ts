@@ -152,7 +152,7 @@ describe('another model in Claude\'s place', () => {
     });
     it('setting up a GB10 changes nothing for someone who chose nothing: no task starts on the shared machine', async () => {
         const deps = { store, transport, files };
-        expect([await reviewStatus(deps).json(), await reportStatus(deps).json(), await agentStatus(deps).json()]).toEqual([{ available: false }, { available: false }, { available: true }]);
+        expect([await reviewStatus(deps).json(), await reportStatus(deps).json(), await agentStatus(deps).json()]).toEqual([{ available: false, inside: true }, { available: false, inside: true }, { available: true, inside: true }]);
     });
     it('a second task waits for one that may still run after two five-minute windows', async () => {
         const window = Math.floor(Date.now() / 300_000), budget = budgetStore()!, who = (await db.query<{ id: string }>(`select id::text from fingence_workspace.members where email = 'other@example.invalid'`)).rows[0].id;
@@ -161,7 +161,7 @@ describe('another model in Claude\'s place', () => {
     });
     it('answers by itself where Claude is off and a GB10 is set up', async () => {
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', '');
-        expect(await (agentStatus({ store, transport, files })).json()).toEqual({ available: true });
+        expect(await (agentStatus({ store, transport, files })).json()).toEqual({ available: true, inside: true });
         expect(await replyOf(await with10(chat(LOOK, SAY), body()))).toMatchObject({ by: 'Qwen4 on the GB10' });
     });
 });

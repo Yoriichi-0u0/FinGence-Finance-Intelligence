@@ -165,7 +165,8 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             // What a broken answer had used by then. Its output is undercounted, because the final count never arrived.
             note.requestId = stream.request_id ?? (error instanceof APIError ? error.requestID : null) ?? null;
             if (partial) count(partial);
-            throw signal.aborted ? new RequestFailed('LIMIT', 'TIME_LIMIT') : asFailure(error);
+            // An engine has a limit of its own on one request. Sent again, it would only take as long once more.
+            throw signal.aborted || (engine && error instanceof Error && error.name === 'TimeoutError') ? new RequestFailed('LIMIT', 'TIME_LIMIT') : asFailure(error);
         }
         note.requestId = stream.request_id ?? reply.id;
         count(reply);
@@ -184,8 +185,6 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
 /** An error that arrives after the answer has started has no HTTP status, only a type. */
 const STATUS_OF: Record<string, number> = { invalid_request_error: 400, authentication_error: 401, billing_error: 402, permission_error: 403, not_found_error: 404, request_too_large: 413, rate_limit_error: 429, api_error: 500, timeout_error: 504, overloaded_error: 529 };
 function asFailure(error: unknown): RequestFailed {
-    // An engine's own limit on one request. Sent again, it would only take as long once more.
-    if (error instanceof Error && error.name === 'TimeoutError') return new RequestFailed('LIMIT', 'TIME_LIMIT');
     if (error instanceof APIConnectionError || !(error instanceof APIError)) {
         // No key and no sign-in: nothing was sent. Anything else here is a connection that broke or an unreadable reply.
         return error instanceof Error && error.name === 'CredentialsError' ? new RequestFailed('GIVE_UP', 'NOT_CONFIGURED') : new RequestFailed('RETRY', 'CONNECTION_DROPPED');

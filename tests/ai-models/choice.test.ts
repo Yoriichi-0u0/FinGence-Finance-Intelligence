@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentField, chooseModel, chosenModel, chosenName, CLAUDE_ID, GB10_ID, groqField, loadModels } from '../../lib/ai-models/choice';
 import { writeWithClaude } from '../../lib/ai-report/agent-writer';
-import { askAgentTurn } from '../../lib/fin/agent-client';
+import { agentAvailable, askAgentTurn, taskAvailable } from '../../lib/fin/agent-client';
 import { runTaskStore } from '../../lib/fin/run-task';
 import { gatewayQaModel } from '../../lib/grounded-qa/client';
 
@@ -59,6 +59,11 @@ describe('each request follows it', () => {
         const store = runTaskStore<{ status: string }, { status: string }>('month-end', 'v', (r): r is { status: string } => r.status === 'CHECKED'), started = store.start('fedcba9876543210', { id: 'run' });
         chooseModel(null); await started;
         expect(sent.filter(s => s.body.version === 'v').map(s => s.body.model)).toEqual([GB10_ID]);
+    });
+    it('Qwen4 can do a task that Claude is not turned on for, but only for someone who chose it', async () => {
+        answer = () => Response.json({ available: false, inside: true });
+        expect([await taskAvailable('report'), await agentAvailable()]).toEqual([false, false]); chooseModel(GB10_ID); expect([await taskAvailable('report'), await agentAvailable()]).toEqual([true, true]);
+        answer = () => Response.json({ available: false }); expect(await taskAvailable('report')).toBe(false);
     });
     it('gives the server\'s own reason when there is one', async () => {
         chooseModel(GB10_ID); answer = () => Response.json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, { status: 409 });

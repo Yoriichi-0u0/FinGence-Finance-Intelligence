@@ -4,8 +4,9 @@ import type { z } from 'zod';
 import { agentRequestSchema, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
 import { CLAUDE_ID, GB10_ID } from '../../ai-models/index';
-import { CLAUDE_TASKS, claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
+import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
 import { gb10Config, gb10Engine } from '../ai/gb10';
+import { usualFor } from '../ai/models';
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, processingGate } from '../workspace/session';
@@ -26,8 +27,6 @@ import { agentEnv } from './tools';
 export type AgentHttpDeps = HistoryDeps & ClaudeDeps & { keepMs?: number; gb10Fetch?: typeof fetch };
 const MAX_BODY_BYTES = 16_000;
 const notFound = () => new Response('Not found', { status: 404 });
-/** With nothing chosen, Claude does what it is turned on for. A GB10 takes over by itself only where Claude is on for nothing, so setting one up changes nothing for anyone else. */
-const usualFor = (task: ClaudeTaskName) => claudeDoes(task) ? CLAUDE_ID : !CLAUDE_TASKS.some(claudeDoes) && gb10Config() ? GB10_ID : null;
 const on = (task: ClaudeTaskName, deps: AgentHttpDeps) => !!usualFor(task) && !!deps.store, here = (task: ClaudeTaskName, deps: AgentHttpDeps) => (claudeDoes(task) || !!gb10Config()) && !!deps.store;
 /** What the chosen model needs: nothing more for Claude, its own engine for Qwen4, and null for one that is not here. With no choice, Claude where it is on. */
 function engineFor(task: ClaudeTaskName, model: string | undefined, deps: AgentHttpDeps): Pick<ClaudeDeps, 'engine'> | null {
@@ -37,14 +36,16 @@ function engineFor(task: ClaudeTaskName, model: string | undefined, deps: AgentH
     return engine ? { engine } : null;
 }
 
+/** `available`: with nothing chosen. `inside`: for someone who chose Qwen4, also where Claude is not turned on for the task. */
+const status = (task: ClaudeTaskName, deps: AgentHttpDeps) => json({ available: on(task, deps), ...(gb10Config() && deps.store ? { inside: true } : {}) });
 /** Asked on every page, so "no" is an answer and not an error in the browser's console. */
-export const agentStatus = (deps: AgentHttpDeps) => json({ available: on('assistant', deps) });
-export const reviewStatus = (deps: AgentHttpDeps) => json({ available: on('review', deps) });
-export const monthEndStatus = (deps: AgentHttpDeps) => json({ available: on('month-end', deps) });
+export const agentStatus = (deps: AgentHttpDeps) => status('assistant', deps);
+export const reviewStatus = (deps: AgentHttpDeps) => status('review', deps);
+export const monthEndStatus = (deps: AgentHttpDeps) => status('month-end', deps);
 /** With `?run=`, what the team already has for that run, checked again; without it, whether this task is on here. */
-const statusOr = (kind: 'REVIEW' | 'MONTH_END', status: (deps: AgentHttpDeps) => Response) => async (request: Request, deps: AgentHttpDeps) => { const run = new URL(request.url).searchParams.get('run'); return run === null ? status(deps) : deps.store ? keptReply(request, run, kind, deps) : notFound(); };
+const statusOr = (kind: 'REVIEW' | 'MONTH_END', shown: (deps: AgentHttpDeps) => Response) => async (request: Request, deps: AgentHttpDeps) => { const run = new URL(request.url).searchParams.get('run'); return run === null ? shown(deps) : deps.store ? keptReply(request, run, kind, deps) : notFound(); };
 export const reviewGet = statusOr('REVIEW', reviewStatus), monthEndGet = statusOr('MONTH_END', monthEndStatus);
-export const reportStatus = (deps: AgentHttpDeps) => json({ available: on('report', deps) });
+export const reportStatus = (deps: AgentHttpDeps) => status('report', deps);
 
 type Turn = 'turn' | 'review' | 'report' | 'month-end';
 const WINDOW_MS = 300_000;

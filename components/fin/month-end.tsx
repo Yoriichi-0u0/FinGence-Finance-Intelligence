@@ -9,7 +9,7 @@ import { stepWords } from '@/lib/fin/agent-wire';
 import { monthEnd, type MonthEndState } from '@/lib/fin/month-end-client';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
-import { beginsNow, useWorker } from './models';
+import { beginsNow, useModels, useWorker } from './models';
 import { KeptWords } from './review';
 
 /**
@@ -17,9 +17,9 @@ import { KeptWords } from './review';
  * with one exact thing to compare or to find, which FinGence worked out and the AI did not. It starts only by a click.
  */
 export function MonthEndCheck({ c, open }: { c: ProcessingContext; open: number }) {
-    const { savedRun, status } = useDemoProcessing(), { enabled, session } = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), id = c.processingId;
+    const { savedRun, status } = useDemoProcessing(), { enabled, session } = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), id = c.processingId, { chosen } = useModels();
     const state = useSyncExternalStore(monthEnd.on, () => monthEnd.of(id), () => null), allowed = enabled && !!session?.ai.enabled && !session.processing.paused;
-    useEffect(() => { let live = true; if (allowed) void monthEnd.available().then(yes => { if (live) setHere(yes); }); return () => { live = false; }; }, [allowed]);
+    useEffect(() => { let live = true; if (allowed) void monthEnd.available().then(yes => { if (live) setHere(yes); }); return () => { live = false; }; }, [allowed, chosen]);
     useEffect(() => { if (session && open && status === 'ready') void monthEnd.look(id, savedRun); }, [session, open, status, savedRun, id]);
     const model = useWorker(`month-end ${id}`, state?.status === 'RUNNING');
     // What was found stays readable when AI is turned off later. Starting one needs it on, and something to look into.

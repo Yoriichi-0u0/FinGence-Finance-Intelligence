@@ -139,7 +139,9 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser-only state after hydration
         setMessages(list);
     }, []);
-    useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); agentAvailable().then(a => { if (live) setClaude(a); }); return () => { live = false; }; }, []);
+    useEffect(() => { let live = true; finAvailable().then(a => { if (live) setAi(a); }); return () => { live = false; }; }, []);
+    const { chosen } = useModels();
+    useEffect(() => { let live = true; agentAvailable().then(a => { if (live) setClaude(a); }); return () => { live = false; }; }, [chosen]);
     // The models this person can choose from. Someone who may not use AI here is not asked about.
     const mayAsk = !workspace.loading && (!workspace.enabled || (!!workspace.session?.ai.enabled && !workspace.session.processing.paused));
     useEffect(() => { forgetModels(); if (mayAsk) void readModels(); }, [mayAsk, workspace.session?.email]);

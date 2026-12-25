@@ -24,13 +24,13 @@ import { beginsNow, useModels, useWorker } from './models';
  */
 export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const { savedRun, status } = useDemoProcessing(), workspace = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), [closing, setClosing] = useState(false), id = c.processingId;
+    const { list, chosen } = useModels();
     const state = useSyncExternalStore(onReview, () => reviewOf(id), () => null);
     const model = useWorker(`review ${id}`, state?.status === 'RUNNING');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
-    useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed]);
+    useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed, chosen]);
     useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
     // On a machine that others use too, a review waits for a click; until the list is read, nobody knows whether this is one.
-    const { list, chosen } = useModels();
     useEffect(() => { if (list && !onSharedMachine() && here && allowed && status === 'ready' && !savedRun && !wasStarted(id)) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;

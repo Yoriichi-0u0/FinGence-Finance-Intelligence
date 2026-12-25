@@ -41,6 +41,10 @@ describe('the models a person can choose', () => {
         expect([up?.does, up?.ready]).toEqual(['EVERYTHING', true]);
         forgetModels(); expect((await modelList({ fetch: (async (u: string) => { if (String(u).includes('groq')) return Response.json({ data: GROQ }); throw new TypeError('refused'); }) as typeof fetch })).models.find(m => m.id === GB10_ID)?.ready).toBe(false);
     });
+    it('names as usual what the server really asks when nothing is chosen', async () => {
+        withGb10(); const ask = (async (u: string) => Response.json({ data: String(u).includes('groq') ? GROQ : [] })) as typeof fetch, usual = async (tasks: string) => { vi.stubEnv('FINGENCE_CLAUDE_TASKS', tasks); return (await modelList({ fetch: ask })).usual; };
+        expect([await usual('assistant'), await usual('report'), await usual('')]).toEqual([CLAUDE_ID, 'openai/gpt-oss-120b', GB10_ID]);
+    });
     it('never sends anything to a GB10 address that is not this computer, nor from Vercel', () => {
         withGb10(); expect(gb10Config()).not.toBeNull();
         for (const url of ['http://192.168.1.5:18435/v1', 'https://example.com/v1', 'http://127.0.0.1.example.com/v1', 'not a url']) { vi.stubEnv('FINGENCE_GB10_URL', url); expect(gb10Config(), url).toBeNull(); }

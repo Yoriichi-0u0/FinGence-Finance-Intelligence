@@ -177,7 +177,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
     const [claude, setClaude] = useState(false), [studying, setStudying] = useState<string[] | null>(null), [by, setBy] = useState<string | null>(null), [writer, setWriter] = useState('');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused, busy = !!writing || !!studying;
     const { list: models, chosen, current: model } = useModels(), called = (s: QaGatewayStatus) => s.available ? models?.models.find(m => m.id === s.model)?.name ?? s.model : 'The backup AI', agent = claude && allowed && model?.does !== 'ANSWERS', name = agent ? model?.name ?? chosenName() : model?.does === 'ANSWERS' ? model.name : status.available ? called(status) : 'the model';
-    useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed]);
+    useEffect(() => { let live = true; if (allowed) void taskAvailable('report').then(yes => { if (live) setClaude(yes); }); return () => { live = false; }; }, [allowed, chosen]);
     // Clearing or replacing the results unmounts this page: a report still being written must not save itself back.
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
