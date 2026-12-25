@@ -117,8 +117,10 @@ describe('a backup', () => {
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
     it('has no ending when a document cannot be read, so it is never taken for a whole one', async () => {
-        const r = await backup(superadmin, undefined, memoryFiles());
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined), r = await backup(superadmin, undefined, memoryFiles());
         expect(await whole(await r.text().catch(() => ''))).toBe(false);
+        // The page can only say that the connection broke, so the server's log says why: a code, never a name or a row.
+        expect(log.mock.calls).toEqual([['Backup stopped:', 'DOCUMENT_UNREADABLE']]); log.mockRestore();
     });
     it('has no ending when a run was deleted while it was read, even if a new one makes up the number', async () => {
         const meanwhile = (change: string): typeof fetch => async (url, init) => {

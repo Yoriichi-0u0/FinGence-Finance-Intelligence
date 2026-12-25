@@ -56,7 +56,14 @@ export async function downloadBackup(request: Request, deps: HistoryDeps, now = 
     const encoder = new TextEncoder(), from = lines();
     const body = new ReadableStream<Uint8Array>({
         // An error ends the stream with no ending line, which the browser reports and the check refuses.
-        async pull(controller) { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); },
+        async pull(controller) {
+            try { const { done, value } = await from.next(); if (done) controller.close(); else controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`)); }
+            catch (error) {
+                // Half a file is on its way, so the browser learns only that it broke. The log keeps the reason: a code of ours, or the kind of error.
+                const why = error instanceof Error ? error : new Error('UNKNOWN'); console.error('Backup stopped:', /^[A-Z_]+$/.test(why.message) ? why.message : why.name);
+                throw error;
+            }
+        },
         async cancel() { await from.return(undefined); },
     });
     return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="fingence-backup-${now.toISOString().slice(0, 10)}.ndjson"` } });
