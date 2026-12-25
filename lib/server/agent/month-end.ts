@@ -11,7 +11,7 @@ import { itemOf } from '../../workspace/work';
 import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
 import { periodMessage } from './question';
-import { namesARecord } from './review';
+import { namesARecord, notEarlier } from './review';
 import type { AgentEnv } from './tools';
 
 /**
@@ -152,8 +152,8 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     const topics = here.map((_, n) => topic(n + 1)), byTopic = new Map(here.map((r, n) => [topic(n + 1), r]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
         const r = byTopic.get(part.about)!, label = `Needs a person #${topics.indexOf(part.about) + 1}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
-        const named = namesARecord(part, byId);
-        if (named) return named;
+        const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
+        if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
         if (!cited.some(f => f.label !== label)) return 'it cites only the list. Look into the record with another tool, and cite what that shows';
         const held = r.bankRecordId ? underSameReference(index, r.bankRecordId).length : 0;

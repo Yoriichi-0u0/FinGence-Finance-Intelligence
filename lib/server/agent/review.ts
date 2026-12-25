@@ -40,10 +40,30 @@ export function namesARecord(part: CheckedPart, byId: Map<string, Fact>): string
     return named ? `"${named.trim().slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
 }
 
+const EARLIER = /\b(?:earlier|previous|prior|preceding|before)\b/i, NAMED_AS = /\b(?:largest|biggest|highest|greatest|latest|last|most recent|smallest|lowest)\b[^.;#]{0,60}?\b(?:was|were|is|of|at)\s+(?:on\s+)?#(\d+)#/gi;
+/**
+ * "The largest earlier payment was …" names a payment from before the open one it is compared with. The figures of a wrong one are
+ * real, so no other check sees it: the open payment itself, or one that came after it.
+ */
+export function notEarlier(part: CheckedPart, byId: Map<string, Fact>): string | null {
+    const day = (f?: Fact) => f?.fields.date?.kind === 'DATE' ? f.fields.date.iso : null, who = (f?: Fact) => f?.fields.counterparty?.kind === 'TEXT' ? f.fields.counterparty.text : null;
+    const open = part.cited.map(id => byId.get(id)).filter(f => f?.label.startsWith('Needs a person #') && day(f) && who(f));
+    for (const s of part.sentences) {
+        const text = s.map((x, i) => 'text' in x ? x.text : `#${i}#`).join('');
+        for (const m of text.matchAll(NAMED_AS)) {
+            const x = s[Number(m[1])], f = 'ref' in x ? byId.get(x.ref.split('.')[0]) : undefined, at = day(f);
+            if (!at || !EARLIER.test(text.slice(0, m.index + m[0].length))) continue;
+            const than = open.find(o => who(o) === who(f) && at >= day(o)!);
+            if (than) return `it calls the payment of ${at} earlier, but that is not before the open payment of ${day(than)} to the same payee. Look for this payee's payments before that day (transactions with "to" set to an earlier month) and name one of those`;
+        }
+    }
+    return null;
+}
+
 /** What a finding must hold beyond the checks every answer passes. */
 export const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) => {
-    const named = namesARecord(part, byId);
-    if (named) return named;
+    const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
+    if (wrong) return wrong;
     if (part.about === FINDINGS[0]) return part.cited.some(id => { const f = byId.get(id); return !!f && saysWhatNeedsYou(f) && !f.fields.savedPeriod; }) ? null : 'it must rest on the needs_you list, so call that tool and cite its facts';
     const same = earlier.find(e => part.cited.every(id => e.cited.includes(id)));
     return same ? `it says nothing that ${same.about} does not already say, so leave it out` : null;
