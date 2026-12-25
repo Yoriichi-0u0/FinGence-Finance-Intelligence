@@ -40,7 +40,16 @@ export function namesARecord(part: CheckedPart, byId: Map<string, Fact>): string
     return named ? `"${named.trim().slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
 }
 
-const EARLIER = /\b(?:earlier|previous|prior|preceding|before)\b/i, NAMED_AS = /\b(?:largest|biggest|highest|greatest|latest|last|most recent|smallest|lowest)\b[^.;#]{0,60}?\b(?:was|were|is|of|at)\s+(?:on\s+)?#(\d+)#/gi;
+const TOP = '(?:largest|biggest|highest|greatest|latest|last|most recent|smallest|lowest)', OLD = '(?:earlier|previous|prior|preceding)', KIND = '(?: (?:payment|amount|one|sum)s?)?';
+/** What may stand between "the largest earlier payment" and its figure. "Is far below" is not there: that figure is another payment's. */
+const IS = '(?:[\\s,:(–—-]|was|is|were|of|at|on|only|just|came to|to them|to this payee|to the same payee|by date)*';
+const CALLED_EARLIER = [
+    new RegExp(`\\b(?:${TOP} ${OLD}|${OLD} ${TOP})${KIND}${IS}#(\\d+)#`, 'gi'),
+    new RegExp(`\\b${TOP}\\b[^.;#]{0,40}?\\bbefore (?:it|this|that|then)(?: (?:day|date|one|payment))?${IS}#(\\d+)#`, 'gi'),
+    new RegExp(`#(\\d+)#,? (?:was|is) (?:the|their|its) (?:${TOP} ${OLD}|${OLD} ${TOP})\\b`, 'gi'),
+];
+/** "… the largest before it was A on that day, and the latest was B": B is still about the earlier ones. */
+const GOES_ON = new RegExp(`^(?: on #\\d+#)?,? (?:and|while) the ${TOP}${KIND} (?:was|is) #(\\d+)#`, 'i');
 /**
  * "The largest earlier payment was …" names a payment from before the open one it is compared with. The figures of a wrong one are
  * real, so no other check sees it: the open payment itself, or one that came after it.
@@ -50,11 +59,11 @@ export function notEarlier(part: CheckedPart, byId: Map<string, Fact>): string |
     const open = part.cited.map(id => byId.get(id)).filter(f => f?.label.startsWith('Needs a person #') && day(f) && who(f));
     for (const s of part.sentences) {
         const text = s.map((x, i) => 'text' in x ? x.text : `#${i}#`).join('');
-        for (const m of text.matchAll(NAMED_AS)) {
-            const x = s[Number(m[1])], f = 'ref' in x ? byId.get(x.ref.split('.')[0]) : undefined, at = day(f);
-            if (!at || !EARLIER.test(text.slice(0, m.index + m[0].length))) continue;
-            const than = open.find(o => who(o) === who(f) && at >= day(o)!);
-            if (than) return `it calls the payment of ${at} earlier, but that is not before the open payment of ${day(than)} to the same payee. Look for this payee's payments before that day (transactions with "to" set to an earlier month) and name one of those`;
+        const named = CALLED_EARLIER.flatMap(p => [...text.matchAll(p)]).flatMap(m => { const more = GOES_ON.exec(text.slice(m.index + m[0].length)); return [m[1], ...(more ? [more[1]] : [])]; });
+        for (const n of named) {
+            const x = s[Number(n)], f = 'ref' in x ? byId.get(x.ref.split('.')[0]) : undefined, at = day(f), same = open.filter(o => who(o) === who(f));
+            // With two open payments to one payee, the first really is earlier than the second.
+            if (at && same.length && same.every(o => at >= day(o)!)) return `it calls the payment of ${at} earlier, but that is not before the open payment of ${day(same[0])} to the same payee. Look for this payee's payments before that day (transactions with "to" set to an earlier month) and name one of those`;
         }
     }
     return null;

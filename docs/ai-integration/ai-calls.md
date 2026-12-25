@@ -123,6 +123,9 @@ Use `askClaude` from `lib/server/ai/claude.ts`; do not build another Claude clie
 Each part uses Claude only when it is named in `FINGENCE_CLAUDE_TASKS` (`assistant`, `report`, `review`, `month-end`,
 `papers`, `proactive`, separated by commas). Empty or unset means none does. Four are read today. `assistant` lets Claude answer in Fin (`/api/ai/agent`) and in the two local chats. `review` lets Fin look into each processed run by itself (`/api/ai/agent/review`, logged as `fin-review`). `report` lets Claude write the AI report's commentary in one task (`/api/ai/agent/report`, logged as `report-explain`), with Groq as the backup. `month-end` lets Claude go through every open item of a run when someone presses the button (`/api/ai/agent/month-end`, logged as `fin-month-end`).
 
+**Another model in Claude's place** is an `Engine` (`lib/server/ai/claude.ts`), passed as `deps.engine`. Qwen4 on the GB10 is one: provider
+`GB10`, model `gb10/qwen4`, key label `gb10`, cost 0. An engine only translates; the door, the tools and the checks are the same.
+
 For a task that looks things up, use `runAgent` (`lib/server/agent/loop.ts`), or `askAgent` (`question.ts`) for one
 question. They send the fixed rules and tools, run the read-only tools, check the answer in code and allow one correction.
 A chat over a source of its own passes its own lookup as a `toolset` and calls `askSource` (`source-chat.ts`).

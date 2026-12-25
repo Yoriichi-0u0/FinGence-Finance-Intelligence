@@ -53,6 +53,7 @@ Features that are not ready stay off in Production through environment variables
 - `FINGENCE_WORKSPACE`: sign-in and roles.
 - `FINGENCE_AI_GATEWAY`: AI reading and answers.
 - `FINGENCE_CLAUDE_TASKS`: names the parts that Claude answers. Empty means none. Production has `assistant,review,report,month-end`.
+- `FINGENCE_GB10_URL`: Qwen4 inside SAIC. It is never used on Vercel ([setup](../local/workspace.md#qwen4-on-the-gb10)).
 - `FINGENCE_PROCESSING_JOBS`: processing on the server.
 - `FINGENCE_GPT_SUGGESTIONS`: AI matching suggestions.
 - `FINGENCE_ML_FORECAST`: the experimental forecast. It is never used on Vercel.

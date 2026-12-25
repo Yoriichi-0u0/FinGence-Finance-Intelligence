@@ -10,8 +10,10 @@ the new version and its date.
 
 ## [Unreleased]
 
-### Added
-- **Choose your own AI model:** under the message box in Fin, the name of the model opens a list of the ones you can use here, grouped by where they run, with one line on what each is for. Groq's models that cannot do this work stand in a closed line, with the reason. Your choice is kept in your browser and is yours alone. FinGence names the model that is working and says where your question goes. Fin's own review and the month-end check stay with the usual model when the one you chose only answers questions. (#NNN)
+- **Each person can choose the AI model:** Claude, which stays the usual one, or one of Groq's models for answers and the AI report. Where FinGence runs inside SAIC with a GB10, Qwen4 can do all of Claude's work there, and nothing the assistant reads goes to an outside AI company. The name under the message box in Fin opens the list, with what each model is good at, and FinGence says where your question goes and which model is working. The amounts and the checks are the same whichever model writes. (#246)
+- **"The largest earlier payment" is now really an earlier one:** AI text that named the open payment itself, or a later one, is sent back. (#246)
+- **The backup AI answers more questions:** Groq turned down a whole answer when its model added one meaningless field. FinGence now leaves that field out and checks the rest as always. (#246)
+- **Groq's cost on the Technical log is right again:** its prices had gone up. (#246)
 
 ## [2.3.0] - 2026-12-25
 

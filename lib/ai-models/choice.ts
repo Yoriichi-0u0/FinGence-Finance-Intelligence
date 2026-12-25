@@ -1,8 +1,9 @@
 /**
- * The model this person chose, kept in this browser. Nothing chosen, or a choice the server no longer offers, means the usual one.
+ * The model this person chose, kept in this browser. Nothing chosen means the usual one. A choice is never taken back by itself: someone
+ * who chose Qwen4 so that nothing leaves SAIC must not find the next question sent to another company.
  * Every request for an answer, a review or a report reads it here, so the pages need not pass it along.
  */
-import { CLAUDE_ID, GB10_ID, looksThingsUp, modelIdSchema, type ModelList } from './index';
+import { CLAUDE_ID, GB10_ID, looksThingsUp, modelIdSchema, type ModelList, type ModelOption } from './index';
 
 const KEY = 'fingence-ai-model-v1';
 const listeners = new Set<() => void>();
@@ -25,24 +26,30 @@ export function onModelChoice(tell: () => void) {
     return () => { listeners.delete(tell); if (typeof window !== 'undefined') window.removeEventListener('storage', other); };
 }
 
-/** The chosen Groq model, for the smaller path; nothing when another kind is chosen. */
-export const groqField = (): { model?: string } => { const id = chosenModel(); return id && !looksThingsUp(id) ? { model: id } : {}; };
+/** For the smaller path, which is Groq's: the chosen model. Qwen4 is named too, so that the server refuses instead of using its usual Groq model. */
+export const groqField = (): { model?: string } => { const id = chosenModel(); return id && id !== CLAUDE_ID ? { model: id } : {}; };
 /** The chosen model that looks things up itself, for the server's agent; nothing when the usual one should. */
 export const agentField = (): { model?: string } => { const id = chosenModel(); return id && looksThingsUp(id) ? { model: id } : {}; };
 /** A Groq model answers questions and writes the report, without the agent. */
-export const choseGroq = () => 'model' in groqField();
+export const choseGroq = () => { const id = chosenModel(); return !!id && !looksThingsUp(id); };
+/** Qwen4 was chosen: nothing may go to an outside AI company. */
+export const choseInside = () => chosenModel() === GB10_ID;
+let usual: string | null = null;
+/** Qwen4 does the work, on a machine other people use too, so nothing starts there without a click. */
+export const onSharedMachine = () => (chosenModel() ?? usual) === GB10_ID;
 /** The chosen model in the words of a note: "Claude took too long…". */
-export const chosenName = () => chosenModel() === GB10_ID ? 'Qwen4' : 'Claude';
+export const chosenName = () => onSharedMachine() ? 'Qwen4' : 'Claude';
 
 export async function loadModels(): Promise<ModelList | null> {
     try {
         const r = await fetch('/api/ai/models', { cache: 'no-store' });
         if (!r.ok) return null;
         const list = await r.json() as ModelList;
-        // One that is no longer offered would fail every question, so the usual one takes over.
+        usual = list.usual;
         const id = chosenModel();
-        if (id && !list.models.some(m => m.id === id)) chooseModel(null);
-        return list;
+        if (!id || list.models.some(m => m.id === id)) return list;
+        const gone: ModelOption = { id, name: list.left.find(l => l.id === id)?.name ?? (id === GB10_ID ? 'Qwen4 35B' : id), from: id === GB10_ID ? 'GB10 at SAIC' : id === CLAUDE_ID ? 'Anthropic' : 'Groq', does: looksThingsUp(id) ? 'EVERYTHING' : 'ANSWERS', ready: false, note: 'You chose this one, but it is not offered here right now. Until you choose another, FinGence\'s fixed rules answer.' };
+        return { ...list, models: [...list.models, gone] };
     } catch { return null; }
 }
 export { CLAUDE_ID, GB10_ID };

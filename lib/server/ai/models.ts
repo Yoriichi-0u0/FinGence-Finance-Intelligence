@@ -15,6 +15,12 @@ type Deps = { fetch?: typeof fetch };
 /** One question with its records needs about 8,000 tokens in and out; the smallest model that holds that easily. */
 const MIN_CONTEXT = 32_000, KEEP_MS = 600_000;
 const NAMES: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT OSS 120B', 'openai/gpt-oss-20b': 'GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B' };
+/** What FinGence's own test on 25 December 2026 showed: 12 questions each, on the public samples. */
+const TRIED: Record<string, string> = {
+    'openai/gpt-oss-120b': 'Fast. Right on 7 of 12 test questions, and gave no answer to most of the others.',
+    'qwen/qwen3.8-27b': 'Fast. Right on 6 of 12 test questions, and gave no answer to most of the others.',
+    'openai/gpt-oss-20b': 'Rarely gives an answer FinGence can use: 1 of 12 test questions.',
+};
 const nameOf = (m: Listed) => NAMES[m.id] ?? (m.name ?? m.id).replace(/^[^/\s]+\//, '').slice(0, 60);
 
 function whyNot(m: Listed): string | null {
@@ -60,8 +66,8 @@ export async function groqChoice(id: string, deps: Deps = {}): Promise<GroqChoic
 
 export async function modelList(deps: Deps = {}): Promise<ModelList> {
     const [groq, gb10] = await Promise.all([groqChoices(deps), gb10Config() ? gb10Answers(deps.fetch) : null]), models: ModelOption[] = [];
-    if (claudeDoes('assistant')) models.push({ id: CLAUDE_ID, name: 'Claude Opus 5.5', from: 'Anthropic', does: 'EVERYTHING', ready: true, note: 'Looks things up step by step. The most reliable in FinGence\'s own tests.' });
-    if (gb10 !== null) models.push({ id: GB10_ID, name: 'Qwen4 35B', from: 'GB10 at SAIC', does: 'EVERYTHING', ready: gb10, note: 'Runs inside SAIC, so what it reads goes to no outside AI company. Slower, and a little less reliable.' });
-    for (const m of groq.can) models.push({ id: m.id, name: m.name, from: 'Groq', does: 'ANSWERS', ready: true, note: 'For answers and the AI report. Fast, with a small daily allowance.' });
+    if (claudeDoes('assistant')) models.push({ id: CLAUDE_ID, name: 'Claude Opus 5.5', from: 'Anthropic', does: 'EVERYTHING', ready: true, note: 'Looks things up step by step. Right on 49 of 50 test questions.' });
+    if (gb10 !== null) models.push({ id: GB10_ID, name: 'Qwen4 35B', from: 'GB10 at SAIC', does: 'EVERYTHING', ready: gb10, note: 'Runs inside SAIC: the assistant\'s work goes to no outside AI company. Slower. Right on 44 and 45 of 50 test questions.' });
+    for (const m of groq.can) models.push({ id: m.id, name: m.name, from: 'Groq', does: 'ANSWERS', ready: true, note: TRIED[m.id] ?? 'Not tried in FinGence yet. Its answers are checked like any other.' });
     return { usual: models[0]?.id ?? null, models, left: groq.left };
 }
