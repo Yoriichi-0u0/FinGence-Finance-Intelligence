@@ -310,9 +310,9 @@ It runs only where `FINGENCE_CLAUDE_TASKS` names `assistant`. Production has sin
 
 ### Speed
 
-Measured on 26 December 2026, with the same questions at the same moment.
+Measured on 26 December 2026 (UTC+8), with the same questions at the same moment.
 
-- **Where it runs:** `vercel.json` puts every server function in Singapore (`sin1`), beside the database (`ap-southeast-1`). Before, each database question crossed to Washington and back. Move both or neither.
+- **Where it runs:** `vercel.json` puts every server function in Singapore (`sin1`), beside the database (`ap-southeast-1`). Before, each database question crossed to Washington and back. Move both or neither. The middle of six calls from one computer in Malaysia, before and after: `/api/health` 362 and 114 ms, `/api/workspace/session` 1,142 and 185, `/api/workspace/history` 1,415 and 220, `/api/workspace/work` 1,444 and 224, `/api/ai/models` 1,000 and 150. The first call after a quiet time can still take 0.5 to 1 s.
 - **Fast mode:** `askClaude` asks for it on every request (`fastMode` in `lib/server/ai/claude.ts`). Half of 38 questions were answered within 4 s instead of 8, with 75 of 76 right against 75 of 76. Fast mode has a limit of its own: a task that meets it goes on at normal speed (`normalSpeed`), at once and without using its one retry. `claudeUsage` prices it at twice the rate, only when the reply says it ran fast.
 - **Tried and left out:** less thinking (`medium`, `low`) alone saved nothing; doing the likely lookups before asking saved about half a second.
 
