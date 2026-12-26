@@ -15,8 +15,8 @@ export type TaskState<R> =
     | { status: 'RUNNING'; tools: string[]; steps: string[][]; part?: MonthEndPart; shown?: R }
     /** `note`: why going on from here did not work out. What was found before still holds. */
     | { status: 'DONE'; reply: R; kept?: Found; note?: string }
-    /** Nothing to show. `note` says why, in words; FinGence's own results on the page do not depend on it. */
-    | { status: 'ENDED'; note: string };
+    /** Nothing to show. `note` says why, in words; FinGence's own results on the page do not depend on it. `part`: what was asked for, so another try asks for no more. */
+    | { status: 'ENDED'; note: string; part?: MonthEndPart };
 const KEPT = 5;
 const ENDED = {
     NOT_SAVED: 'This run is not in History with its documents yet, so it cannot be looked into.',
@@ -82,7 +82,7 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         const works = { status: 'RUNNING' as const, ...(part ? { part } : {}), ...(before ? { shown: before.reply } : {}) };
         put(id, { ...works, tools: [], steps: [] }); begun(id);
         // Read once: saving the run can take twenty seconds, and a choice changed meanwhile is for the next task.
-        const name = chosenName(), { model } = agentField(), stop = (note: string) => put(id, before ? { ...before, note } : { status: 'ENDED', note }), end = (code: string) => stop(ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name));
+        const name = chosenName(), { model } = agentField(), stop = (note: string) => put(id, before ? { ...before, note } : { status: 'ENDED', note, ...(part ? { part } : {}) }), end = (code: string) => stop(ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name));
         const run = await saved(id, reopened, wait);
         if (!run) { stop(ENDED.NOT_SAVED); return; }
         const had = (await team(run))?.kept;

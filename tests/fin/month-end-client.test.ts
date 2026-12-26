@@ -9,8 +9,8 @@ const CHECKED: MonthEndReply = { status: 'CHECKED', left: 1, by: 'Claude Opus 5.
     { item: 'bank:A', title: 'MYR 4,200.00 to Jalan Demo Properties, 14 March 2026', sentences: [[{ text: 'It is open.' }]], end: { kind: 'ASK', text: 'The invoice or receipt for MYR 4,200.00.' } },
     { item: 'bank:B', title: 'MYR 25.00 to Demo Bank, 15 March 2026', sentences: [[{ text: 'It is open too.' }]], end: { kind: 'COMPARE', text: 'Your books show it 2 times.' } }] };
 const RUN = '11111111-1111-4111-8111-111111111111', now = async () => undefined;
-let bodies: { part?: string }[], answer: () => Response, store: Map<string, string>, posted: number, looked: string[], kept: object | null, stale: boolean, saved: boolean, client: typeof import('../../lib/fin/month-end-client').monthEnd;
-const load = async () => { vi.resetModules(); client = (await import('../../lib/fin/month-end-client')).monthEnd; };
+let bodies: { part?: string }[], answer: () => Response, store: Map<string, string>, posted: number, looked: string[], kept: object | null, stale: boolean, saved: boolean, client: typeof import('../../lib/fin/month-end-client').monthEnd, partOf: typeof import('../../lib/fin/month-end-client').partOnClick;
+const load = async () => { vi.resetModules(); ({ monthEnd: client, partOnClick: partOf } = await import('../../lib/fin/month-end-client')); };
 beforeEach(async () => {
     bodies = []; answer = () => new Response(`${JSON.stringify({ type: 'step', tools: ['needs_you'] })}\n${JSON.stringify({ type: 'step', tools: ['transactions'] })}\n${JSON.stringify({ type: 'done', reply: CHECKED })}\n`);
     store = new Map(); posted = 0; looked = []; kept = null; stale = false; saved = true;
@@ -81,6 +81,14 @@ describe('the month-end check in the browser', () => {
         await client.start('abc', null, now, 'REST');
         expect(client.of('abc')).toMatchObject({ status: 'DONE', reply: CHECKED, kept: { by: 'ana@example.invalid' }, note: expect.stringMatching(/cannot be reached/) });
         await load(); expect(client.of('abc')).toMatchObject({ status: 'DONE', reply: { left: 1 } }); expect(client.of('abc')).not.toHaveProperty('note');
+    });
+    it('trying again asks for no more than what failed: the first few stay the first few', async () => {
+        expect(partOf(client.of('abc'))).toBeUndefined();
+        answer = says({ status: 'STOPPED', reason: 'UNAVAILABLE', code: 'HTTP_402' });
+        await client.start('abc', null, now, 'FIRST'); expect([client.of('abc').status, partOf(client.of('abc'))]).toEqual(['ENDED', 'FIRST']);
+        answer = says(CHECKED); await client.start('abc', null, now, partOf(client.of('abc'))); expect(bodies.map(b => b.part)).toEqual(['FIRST', 'FIRST']); expect(partOf(client.of('abc'))).toBe('REST');
+        // A whole check that a person asked for is tried again as a whole.
+        store.clear(); await load(); answer = says({ status: 'STOPPED', reason: 'LIMIT', code: 'TIME_LIMIT' }); await client.start('abc', null, now); expect([client.of('abc').status, partOf(client.of('abc'))]).toEqual(['ENDED', undefined]);
     });
     it('looking starts nothing, and is done once for a run', async () => {
         await client.look('abc', null); await client.look('abc', null);

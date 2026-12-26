@@ -8,7 +8,7 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { needsYou } from '@/lib/demo/attention';
 import { FIRST_ITEMS, stepWords } from '@/lib/fin/agent-wire';
-import { monthEnd, type MonthEndDone, type MonthEndState } from '@/lib/fin/month-end-client';
+import { monthEnd, partOnClick, type MonthEndDone, type MonthEndState } from '@/lib/fin/month-end-client';
 import { startsItself } from '@/lib/fin/starts-itself';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
@@ -44,7 +44,7 @@ export function MonthEndCheck({ c, open }: { c: ProcessingContext; open: number 
     const model = useWorker(`month-end ${id}`, state?.status === 'RUNNING');
     // What was found stays readable when AI is turned off later. Starting one needs it on, and something to look into.
     if (!state || !open || (!(here && allowed) && state.status !== 'DONE')) return null;
-    return <MonthEndCard state={state} name={name} model={model} open={open} onStart={here && allowed ? () => { beginsNow(`month-end ${id}`); void monthEnd.start(id, savedRun, undefined, state.status === 'DONE' ? 'REST' : undefined); } : null} />;
+    return <MonthEndCard state={state} name={name} model={model} open={open} onStart={here && allowed ? () => { beginsNow(`month-end ${id}`); void monthEnd.start(id, savedRun, undefined, partOnClick(state)); } : null} />;
 }
 
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]', items = (n: number) => `${n} open item${n === 1 ? '' : 's'}`;
