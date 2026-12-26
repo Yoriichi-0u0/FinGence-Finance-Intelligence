@@ -12,7 +12,7 @@ There are three shelves. Start with the first.
 | --- | --- |
 | [Vision](product/VISION.md) | What FinGence is for, and what it will not do |
 | [Requirements](product/PRD.md) | What each part must do, what proves it, and the known gaps |
-| [Goals](product/GOALS.md) | One goal for every feature: the work it takes away, and how that is measured. A draft |
+| [Goals](product/GOALS.md) | One goal for every feature: the work it takes away, and how that is measured |
 | [How it works today](handoff/CURRENT.md) | The technical entrypoint, by topic |
 | [Release guide](product/RELEASE.md) | How a change goes live, database changes, switches, backups, costs, and undoing a release |
 | [Contributing](../CONTRIBUTING.md) | The rules for a pull request |

@@ -117,7 +117,7 @@ Processing never needs AI for a layout FinGence knows, and every figure comes fr
 | Reading an unfamiliar layout | Groq | Groq's daily limit | The document is set aside with the reason. Known layouts still work |
 | Matching suggestions | Groq | The same | No suggestion. The reconciliation is complete without it |
 
-- **Claude:** US$100 of credit a month from the owner's plan, on one key for Production only. It does not roll over, and nothing is billed beyond it while the account has no card. In fast mode, which costs twice as much, a question comes to about US$0.04 to US$0.08, a review to US$0.20, a report to US$0.40 and a month-end check of one open item to US$0.16. The Technical log adds up the estimates.
+- **Claude:** US$100 of credit a month from the owner's plan, on one key for Production only. It does not roll over, and nothing is billed beyond it while the account has no card. In fast mode, which costs twice as much, a question comes to about US$0.03 to US$0.13, a review to US$0.20, a report to US$0.40 and a month-end check of one open item to US$0.16. The Technical log adds up the estimates.
 - **Groq:** free, with a limit for each key each day. Five keys are used: two for reading and answers, the second taking over from the first, and one each for matching, the local chat and the report. Each network address may make 6 AI requests a minute and 30 a day, and everyone together 300 a day.
 - **Before a demonstration:** check the Claude balance in its Console, and process the samples you will show once.
 - **To stop all AI at once:** a Superadmin turns it off in Operations.
