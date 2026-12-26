@@ -9,7 +9,7 @@
 - **Right or silent.** No wrong amount is ever shown. When FinGence cannot check something, it says so.
 - **Quick.** A page answers a tap within 1 second. Fin answers a simple question within 5 seconds, and shows what it is doing from the first second.
 
-**On the live site, 26 December 2026 (UTC+8):** a tap on a page in the menu starts to show it in 0.2 to 0.35 s, but the first opening of Documents took 2.7 s. Three simple questions to Fin took 2.6, 4.6 and 4.6 s, all right, but its first step arrived after 1.8 to 3.4 s. Those two missed the goal, and both are changed since (#249): the menu's pages are fetched ahead, and Fin says at once that it is reading the records. They are timed again once that is live. Each was timed once or twice, on one computer.
+**On the live site, 26 December 2026 (UTC+8), on one computer:** a tap on a page in the menu shows it in 0.04 to 0.09 s (13 taps, the first opening of Documents included). Fin says what it is doing after 0.02 s. Six simple questions about the full-year sample were all answered rightly, in 2.6, 3.5, 4.6, 4.6, 6.6 and 8.2 s, so two of them took longer than the 5 s goal. Each step of an answer takes 1 to 2 s: the slowest needed four steps, and in the other FinGence's own check sent the first draft back.
 
 "Today" is what has been measured. "Not measured" is a gap to close, not a pass.
 
@@ -63,7 +63,7 @@
 | --- | --- | --- | --- |
 | Makes a PDF report | Copying figures into a report | Ready within 5 s, with the same figures as the pages | The figures match, held by tests; time on the live site not measured |
 | Writes an AI report | Writing the commentary | All five parts pass their checks; ready within 25 s | All five parts; 26 to 29 s with fast mode (43 to 63 s before) |
-| Keeps the team's history | Finding last month's file and who made it | Any saved month opens within 3 s with the same figures | The figures match; a full year opened in 2.0 s on the live site, timed once |
+| Keeps the team's history | Finding last month's file and who made it | Any saved month opens within 3 s with the same figures | The figures match; a full year opened in 1.8 and 2.0 s on the live site, timed twice |
 
 ## Team and safety
 
@@ -78,6 +78,6 @@
 
 ## What this says about the order of work
 
-1. **Quicker.** With fast mode and the move to Singapore, Fin answers within its goal and the AI report nearly does. The last two waits, the first opening of Documents and Fin's first step, are changed in #249 and still have to be timed on the live site.
+1. **Quicker.** With fast mode and the move to Singapore, Fin answers most simple questions within its goal and the AI report nearly does. The pages and Fin's first step meet their goals since #249. What is left is a question that needs several steps, and the 1 to 2 s before Claude is first asked.
 2. **More work taken away.** Fin still waits to be asked for most things, and a person still looks into each open item.
 3. **Not measured.** Six features have no figure at all yet, and Fin's own review has none for what it misses.
