@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | Answers questions | Searching through pages and files for a figure | 95 of 100 questions answered rightly, none with a wrong amount; simple within 5 s, medium within 10 s | 75 of 76 right, no wrong amount found; half within 4 s with fast mode (8 s before); 5 of 6 in time on the live site |
 | Reviews a run by itself | Reading the whole month to find what matters | Names every open item, and nothing already settled; ready within 20 s | 13 to 18 s with fast mode (32 to 34 s before); how often it misses something is not measured |
-| Checks the month end | Looking into each open item one by one | Fin starts it without being asked, and every open item ends with one clear next step; within 10 s an item | Yes, for a run just processed: up to five items by itself, the rest by one click. 6 s for one item and 9 s for five, timed once each on a developer's computer; not yet on the live site |
+| Checks the month end | Looking into each open item one by one | Fin starts it without being asked, and every open item ends with one clear next step; within 10 s an item | Yes, for a run just processed: up to five items by itself, the rest by one click. 6 s for one item, 9 and 14 s for five, on a developer's computer; not yet timed on the live site |
 
 ## Documents
 
