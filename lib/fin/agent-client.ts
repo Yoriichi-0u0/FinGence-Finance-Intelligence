@@ -66,6 +66,8 @@ export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBo
     const away = `${name} cannot be reached right now, so here is FinGence's fixed-rule answer.`;
     const without = (note: string, code: string): AgentTurn => inside ? { go: 'RULES', note: note === BACKUP_ANSWERS ? away : note.replace('Claude', name), code } : { go: 'OTHER_AI', note, code };
     if (!run) return without(NOT_SAVED, 'NOT_SAVED');
+    // What the server does first, before any lookup: it reads the saved documents again. Said at once, not after the wait.
+    onStep([]);
     let response: Response;
     try { response = await fetch('/api/ai/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: AGENT_VERSION, run, ...body, ...chosen } satisfies AgentRequestBody) }); }
     catch { return without(ENDED.UNAVAILABLE, 'UNREACHABLE'); }

@@ -25,10 +25,18 @@ describe('asking Claude', () => {
             serve(() => stream(...chunks));
             const { turn, steps } = await ask();
             expect(turn).toEqual({ go: 'SHOW', reply: answered });
-            expect(steps).toEqual([['counterparties']]);
+            expect(steps).toEqual([[], ['counterparties']]);
             expect(agentRequestSchema.safeParse(JSON.parse(calls[0].init!.body as string)).success).toBe(true);
         }
     });
+    it('says that it reads the records from the first moment, before the server has answered', async () => {
+        let answer!: (r: Response) => void;
+        serve(() => new Promise(ok => { answer = ok; }));
+        const steps: string[][] = [], turn = askAgentTurn(RUN, body, t => steps.push(t));
+        expect(steps.map(stepWords)).toEqual(['Reading the verified records']);
+        answer(stream(done(answered))); expect((await turn).go).toBe('SHOW');
+    });
+    it('says nothing of the sort when no saved run is read', async () => { serve(() => stream(done(answered))); expect((await ask(null)).steps).toEqual([]); expect(calls).toEqual([]); });
     it('is available only where the server says so', async () => {
         serve(() => Response.json({ available: false })); expect(await agentAvailable()).toBe(false);
         serve(() => new Response('Not found', { status: 404 })); expect(await agentAvailable()).toBe(false);

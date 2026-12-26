@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { AUTH_PAGES } from '@/lib/workspace/auth-pages';
+import { AUTH_PAGES, startsAfresh } from '@/lib/workspace/auth-pages';
 
 /** SAIC only, three stacked roles: each includes everything the one below it may do. */
 export type WorkspaceRole = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
@@ -78,6 +78,12 @@ export function WorkspaceProvider({ enabled, children }: { enabled: boolean; chi
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = '/sign-in';
     }, [enabled, signedOut, pathname]);
+    // A tap can get there first: the server then sends it to sign in, without the full load above.
+    useEffect(() => {
+        if (!enabled || !startsAfresh(pathname)) return;
+        try { sessionStorage.clear(); } catch { /* storage unavailable */ }
+        window.location.reload();
+    }, [enabled, pathname]);
     const signOut = useCallback(async () => {
         await fetch('/api/workspace/sign-out', { method: 'POST' }).catch(() => undefined);
         setSession(null); setEnded(false);

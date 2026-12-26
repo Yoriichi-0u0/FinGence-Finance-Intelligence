@@ -1,0 +1,27 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const seen = vi.hoisted(() => ({ links: [] as [string, unknown][], path: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => seen.path }));
+vi.mock('next/link', () => ({ default: ({ href, prefetch, children }: { href: string; prefetch?: unknown; children: ReactNode }) => { seen.links.push([href, prefetch]); return children; } }));
+const { PhoneTabs, PlaceNav, PlaceTabs } = await import('../../components/places');
+
+const none = { anomalies: 0, reconciliation: 0, documents: 0, rows: 0 };
+const linksOf = (path: string, Nav: typeof PlaceNav | typeof PlaceTabs) => { seen.links = []; seen.path = path; renderToStaticMarkup(createElement(Nav, { workspace: true, counts: none })); return Object.fromEntries(seen.links); };
+
+/**
+ * Every page is made by the server for each request, because the security policy needs a fresh nonce. Next.js fetches such
+ * a page ahead only when the link says so; otherwise each tap waits for the server, and the first one for it to wake up.
+ */
+describe('pages are fetched ahead, so a tap does not wait for the server', () => {
+    it.each([['the top bar', PlaceNav], ['the phone tabs', PhoneTabs]] as const)('for the five places in %s', (_, Nav) => {
+        expect(linksOf('/', Nav)).toEqual({ '/': true, '/data': true, '/reconciliation': true, '/forecasting': true, '/reports': true });
+    });
+    it('for the other pages of the place a person is in', () => {
+        expect(linksOf('/forecasting', PlaceTabs)).toEqual({ '/forecasting': true, '/analytics': true, '/anomalies': true });
+    });
+    it('but not History, where the server checks the person\'s role each time', () => {
+        expect(linksOf('/reports', PlaceTabs)).toEqual({ '/reports': true, '/history': undefined });
+    });
+});
