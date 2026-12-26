@@ -26,9 +26,10 @@ describe('pages are fetched ahead, so a tap does not wait for the server', () =>
     it('but not History, where the server checks the person\'s role each time', () => {
         expect(linksOf('/reports', PlaceTabs)).toEqual({ '/reports': true, '/history': undefined });
     });
-    it('and no page that looks at who is asking: a kept copy would skip that look', () => {
-        const checksWho = (href: string) => /requireRole|signedInMember|processingGate/.test(readFileSync(`app${href === '/' ? '' : href}/page.tsx`, 'utf8'));
+    it('and no page that takes more from the server than which mode it runs in: a kept copy would show old data, or skip a check of who is asking', () => {
+        const MODES = ['demo/mode', 'financial-m3/runtime', 'poc-reconciliation/runtime', 'tenant-admin-m5/flags'];
+        const more = (href: string) => [...readFileSync(`app${href === '/' ? '' : href}/page.tsx`, 'utf8').matchAll(/['"][^'"]*lib\/server\/([^'"]+)['"]|(\bfetch\()/g)].map(m => m[1] ?? 'fetch').filter(x => !MODES.includes(x));
         const kept = PLACES.flatMap(p => p.pages.map(x => x.href)).filter(href => linksOf(href, PlaceNav)[href] || linksOf(href, PlaceTabs)[href]);
-        expect(kept).toContain('/reports'); expect(kept.filter(checksWho)).toEqual([]); expect(checksWho('/history')).toBe(true);
+        expect(kept).toContain('/reports'); expect(kept.flatMap(more)).toEqual([]); expect(more('/history')).toEqual(['workspace/session', 'workspace/store']);
     });
 });

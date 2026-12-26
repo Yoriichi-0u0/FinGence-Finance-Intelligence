@@ -201,7 +201,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             if (offered(models) && model && ((claude && index && context) || model.does === 'ANSWERS')) set({ model: model.name });
             const source = index ? { id: context?.processingId ?? '', label: `${index.scope.businessName} · ${index.scope.period} · ${index.scope.currency}` } : undefined;
             if (claude && index && context) {
-                const turn = await askAgentTurn(await savedRunId(context, savedRun), { processingId: context.processingId, name, tone: prefs.tone, page: finPage(pathname), turns }, tools => set({ step: stepWords(tools) }));
+                const turn = await askAgentTurn(savedRunId(context, savedRun), { processingId: context.processingId, name, tone: prefs.tone, page: finPage(pathname), turns }, tools => set({ step: stepWords(tools) }));
                 if (turn.go === 'SHOW') {
                     const { reply } = turn, a = reply.status === 'ANSWERED' ? reply.answer : null;
                     setIssue(null);
