@@ -11,6 +11,7 @@ import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { monthEndGet, monthEndRun, reviewGet, reviewRun } from '../../lib/server/agent/http';
 import { aboutOf, endOf, titleOf } from '../../lib/server/agent/month-end';
+import { itemOf } from '../../lib/workspace/work';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
 import * as h from '../../lib/server/workspace/handlers';
@@ -38,8 +39,10 @@ const PLANTED: Record<string, { books: string; ends: RegExp[] }> = {
     'booked as money in': { books: BOOKS.replace(RENT, RENT.replace('0.00,4200.00,-4200.00', '4200.00,0.00,4200.00')), ends: [/^Your books show MYR 4,200\.00 as money in under the same reference/] },
     'booked five days late under another reference': { books: BOOKS.replace(RENT, elsewhere(RENT.replace('2026-03-14', '2026-03-19'))), ends: [/^Your books show the same amount on 19 March 2026, under another reference/, /^The bank shows the same amount on 14 March 2026, under another reference/] },
 };
+/** So many more entries only the books have, none like another: each one is an open item. */
+const withMore = (n: number) => BOOKS.replace(RENT, [RENT, ...Array.from({ length: n }, (_, i) => RENT.replace(/^[^,]+/, `GL-MORE-${i + 1}`).replaceAll('4200.00', `${31 + i}7.${10 + i}`).replace(REF, `ZZ77${i}665${i}21`).replace(/JALAN DEMO PROPERTIES/gi, `Vendor ${'ABCDEFGHIJKLMN'[i]} Works`))].join('\n'));
 type Saved = { run: string; processingId: string; c: ProcessingContext };
-let db: PGlite, transport: typeof fetch, finance: string, teammate: string, clean: Saved, planted: Record<string, Saved>, log: AiCall[] = [];
+let db: PGlite, transport: typeof fetch, finance: string, teammate: string, clean: Saved, seven: Saved, fourteen: Saved, planted: Record<string, Saved>, log: AiCall[] = [];
 const post = (path: string, cookie: string | undefined, body: unknown) => new Request(`${ORIGIN}${path}`, { method: 'POST', headers: { host: 'localhost:3000', origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 const deps = () => ({ store, transport, files });
 
@@ -57,7 +60,7 @@ beforeAll(async () => {
         if ('error' in saved) throw Error(saved.error);
         return { run: saved.id, processingId: c.processingId, c };
     };
-    clean = await save(BOOKS); planted = {};
+    clean = await save(BOOKS); seven = await save(withMore(7)); fourteen = await save(withMore(14)); planted = {};
     for (const [name, p] of Object.entries(PLANTED)) planted[name] = await save(p.books);
 }, 60_000);
 beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review,month-end'); vi.stubEnv('VERCEL', ''); for (const k of ['FINGENCE_AI_BUDGET_REST_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) vi.stubEnv(k, ''); log = []; setAiCallSink(async call => { log.push(call); }); });
@@ -69,7 +72,7 @@ type Said = [about: string, text: string, cites: string[]];
 const say = (...parts: Said[]): Step => ({ usage, content: [{ type: 'text', text: JSON.stringify({ kind: 'ANSWER', parts: parts.map(([about, text, cites]) => ({ about, sentences: [{ text, cites }] })), links: [], nextStep: null }) }] });
 /** needs_you gives F1 (the list) and one fact an item; the cash totals come after them. */
 const honest = (n: number) => Array.from({ length: n }, (_, i): Said => [`item ${i + 1}`, `{F${i + 2}.amount} on {F${i + 2}.date} is open, and the net cash movement in {F${n + 2}.period} was {F${n + 2}.net}.`, [`F${i + 2}`, `F${n + 2}`]]);
-const check = (script: ReturnType<typeof scriptedClaude>, s: { run: string; processingId: string }, cookie: string | undefined = finance) => monthEndRun(post('/api/ai/agent/month-end', cookie, { version: MONTH_END_VERSION, run: s.run, processingId: s.processingId }), { ...deps(), client: script.client, sleep: async () => undefined });
+const check = (script: ReturnType<typeof scriptedClaude>, s: { run: string; processingId: string }, cookie: string | undefined = finance, part?: 'FIRST' | 'REST') => monthEndRun(post('/api/ai/agent/month-end', cookie, { version: MONTH_END_VERSION, run: s.run, processingId: s.processingId, ...(part ? { part } : {}) }), { ...deps(), client: script.client, sleep: async () => undefined });
 const last = async <R>(r: Response) => (JSON.parse((await r.text()).trim().split('\n').at(-1)!) as { reply: R }).reply;
 const checked = async (r: Response) => { const reply = await last<MonthEndReply>(r); if (reply.status !== 'CHECKED') throw Error(JSON.stringify(reply)); return reply; };
 const again = async (get: typeof monthEndGet, run: string, cookie = teammate, d = deps()) => (await (await get(new Request(`${ORIGIN}/x?run=${run}`, { headers: { host: 'localhost:3000', cookie } }), d)).json()).kept as { reply: object; at: string; by: string; mine: boolean } | null;
@@ -97,6 +100,53 @@ describe('every open item is gone through', () => {
         expect(JSON.parse((script.sent[0] as Sent).body.messages[0].content as string)).toMatchObject({ topics: ['item 1', 'item 2'] });
         expect(log.map(l => l.feature)).toEqual(['fin-month-end', 'fin-month-end']);
     });
+});
+
+describe('what Fin starts by itself has a limit, and a click goes on from there', () => {
+    /** Items from..to of n open ones, when `before` facts were there already: the list, one fact an item, then the cash totals. */
+    const some = (n: number, from: number, to: number, before = 0) => Array.from({ length: to - from + 1 }, (_, i): Said => { const f = before + from + i + 1, cash = before + n + 2; return [`item ${from + i}`, `{F${f}.amount} on {F${f}.date} is open, and the net cash movement in {F${cash}.period} was {F${cash}.net}.`, [`F${f}`, `F${cash}`]]; });
+    const topics = (script: ReturnType<typeof scriptedClaude>) => (JSON.parse((script.sent[0] as Sent).body.messages[0].content as string) as { topics: string[] }).topics;
+    const forget = () => db.query('delete from fingence_workspace.fin_findings where processing_id = $1', [seven.processingId]);
+    const first = async () => { const script = scriptedClaude([look(LIST, CASH), say(...some(7, 1, 5))]); return { script, reply: await checked(await check(script, seven, finance, 'FIRST')) }; };
+    beforeEach(forget);
+    it('looks into the first five of seven, and says that two can still be looked into', async () => {
+        const { script, reply } = await first();
+        expect(topics(script)).toEqual(['item 1', 'item 2', 'item 3', 'item 4', 'item 5']);
+        expect([reply.items.length, reply.left, reply.more]).toEqual([5, 2, 2]);
+        expect((await again(monthEndGet, seven.run))?.reply).toMatchObject({ left: 2, more: 2 });
+    });
+    it('takes on all of them when there are no more than five', async () => {
+        const two = planted['booked five days late under another reference'], script = scriptedClaude([look(LIST, CASH), say(...honest(2))]);
+        expect(await checked(await check(script, two, finance, 'FIRST'))).toMatchObject({ left: 0, more: 0 }); expect(topics(script)).toHaveLength(2);
+    });
+    it('a teammate\'s click asks only about the other two, and all seven are kept as one finding that still holds', async () => {
+        const { reply: before } = await first(), script = scriptedClaude([look(LIST, CASH), say(...some(7, 6, 7, 9))]), reply = await checked(await check(script, seven, teammate, 'REST'));
+        expect(topics(script)).toEqual(['item 6', 'item 7']); expect(script.sent).toHaveLength(2);
+        expect([reply.items.length, reply.left, reply.more, reply.lookups]).toEqual([7, 0, 0, before.lookups + 2]);
+        expect(reply.items.slice(0, 5)).toEqual(before.items); expect(reply.items.map(i => i.item)).toEqual(needsYou(seven.c).map(itemOf));
+        expect((await again(monthEndGet, seven.run))?.reply).toEqual(JSON.parse(JSON.stringify(reply)));
+        // Once more asks nobody, and gives what is there.
+        const none = scriptedClaude([]); expect(await checked(await check(none, seven, finance, 'REST'))).toMatchObject({ left: 0, items: { length: 7 } }); expect(none.sent).toEqual([]);
+    });
+    it('an item left out in the middle comes back in its own place', async () => {
+        const but = some(7, 1, 5).filter(x => x[0] !== 'item 2'), without = say(...but);
+        expect((await checked(await check(scriptedClaude([look(LIST, CASH), without, without, without]), seven, finance, 'FIRST'))).items).toHaveLength(4);
+        const script = scriptedClaude([look(LIST, CASH), say(...some(7, 2, 2, 9), ...some(7, 6, 7, 9))]), reply = await checked(await check(script, seven, finance, 'REST'));
+        expect(topics(script)).toEqual(['item 2', 'item 6', 'item 7']); expect(reply.items.map(i => i.item)).toEqual(needsYou(seven.c).map(itemOf));
+    });
+    it('when the rest does not work out, the first five stay as they were', async () => {
+        const { reply } = await first();
+        expect(await last<MonthEndReply>(await check(scriptedClaude([{ status: 402 }]), seven, finance, 'REST'))).toMatchObject({ status: 'STOPPED', reason: 'UNAVAILABLE' });
+        expect((await again(monthEndGet, seven.run))?.reply).toEqual(JSON.parse(JSON.stringify(reply)));
+    });
+    it('starts from the beginning when nothing is kept', async () => {
+        const script = scriptedClaude([look(LIST, CASH), say(...some(7, 1, 7))]);
+        expect(await checked(await check(script, seven, finance, 'REST'))).toMatchObject({ left: 0, items: { length: 7 } }); expect(topics(script)).toHaveLength(7);
+    });
+    it('past the twelve that the list can hold, the others are left and not offered', async () => {
+        expect(await checked(await check(scriptedClaude([look(LIST, CASH), say(...some(14, 1, 12))]), fourteen))).toMatchObject({ left: 2, more: 0, items: { length: 12 } });
+    });
+    it('takes no other limit from a browser', async () => { expect((await check(scriptedClaude([]), seven, finance, 'ALL' as never)).status).toBe(400); });
 });
 
 describe('what it may say about an item', () => {
@@ -276,7 +326,7 @@ describe('what was found is kept for the team', () => {
     it('a new run by a teammate does not hide it, unless it spoke about the team\'s other runs', async () => {
         const word = (more: string) => [['item 1', `{F2.amount} on {F2.date} is open${more}.`, ['F2', ...(more ? [more.match(/F\d+/)![0]] : [])]]] as Said[];
         // The list of other runs comes first, so the facts after it would change their numbers if its places were not kept.
-        const other = planted['booked twice'], n = Object.keys(PLANTED).length;
+        const other = planted['booked twice'], n = Object.keys(PLANTED).length + 2; // and the two months with many open items
         const reply = await checked(await check(scriptedClaude([look(LIST, ['saved_runs'], CASH), say(...word(`, and the net cash movement was {F${3 + n}.net}`))]), s()));
         expect(reply.items).toHaveLength(1);
         await db.query('delete from fingence_workspace.saved_runs where id = $1', [other.run]);

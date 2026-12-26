@@ -48,13 +48,18 @@ export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: 
 
 // ---- The month-end check: every open item, one by one ----
 export const MONTH_END_VERSION = 'fingence-month-end-v1';
-export const monthEndRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(MONTH_END_VERSION) });
+/** How many open items Fin takes on without being asked: about US$0.16 for one and US$0.25 for five. A click goes on with the rest. */
+export const FIRST_ITEMS = 5;
+/** FIRST: the first few only. REST: what the team's kept finding does not cover yet. Absent: from the beginning, as far as the list goes. */
+export type MonthEndPart = 'FIRST' | 'REST';
+export const monthEndRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(MONTH_END_VERSION), part: z.enum(['FIRST', 'REST']).optional() });
 export type MonthEndRequestBody = z.infer<typeof monthEndRequestSchema>;
 /** `item` is the name the team takes it by (lib/workspace/work.ts). `end` is code's, never Claude's. */
 export type MonthEndItem = { item: string; title: string; sentences: ShownSegment[][]; end: { kind: 'COMPARE' | 'ASK'; text: string } };
 export type MonthEndReply =
     | { status: 'NOTHING_OPEN' }
-    | { status: 'CHECKED'; items: MonthEndItem[]; left: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
+    /** `left`: open items not covered. `more`: how many of those a click can still have looked into. */
+    | { status: 'CHECKED'; items: MonthEndItem[]; left: number; more?: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
     | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
 /** A finding the team already has, checked again before it was sent. */
 export type KeptFinding<R> = { reply: R; at: string; by: string | null; mine: boolean };

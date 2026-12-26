@@ -5,12 +5,16 @@
  */
 import { agentField, chosenName } from '../ai-models/choice';
 import { runTask, savedRunId, taskAvailable, type RunTaskName } from './agent-client';
-import type { KeptFinding } from './agent-wire';
+import type { KeptFinding, MonthEndPart } from './agent-wire';
 
 /** `kept`: the team already had it, from whom and when. The server checked every fact behind it again before sending it. */
 export type Found = { at: string; by: string | null; mine: boolean };
 export type TaskState<R> =
-    | { status: 'IDLE' } | { status: 'RUNNING'; tools: string[]; steps: string[][] } | { status: 'DONE'; reply: R; kept?: Found }
+    | { status: 'IDLE' }
+    /** `part`: how much of the work was asked for, when it was not all. `shown`: what an earlier part found, which stays on the page. */
+    | { status: 'RUNNING'; tools: string[]; steps: string[][]; part?: MonthEndPart; shown?: R }
+    /** `note`: why going on from here did not work out. What was found before still holds. */
+    | { status: 'DONE'; reply: R; kept?: Found; note?: string }
     /** Nothing to show. `note` says why, in words; FinGence's own results on the page do not depend on it. */
     | { status: 'ENDED'; note: string };
 const KEPT = 5;
@@ -25,8 +29,8 @@ const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_
 function list<T>(key: string): T[] { try { const v = JSON.parse(sessionStorage.getItem(key) ?? '[]') as T[]; return Array.isArray(v) ? v : []; } catch { return []; } }
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/** `good`: the reply statuses that are a result. Anything else says why there is none. */
-export function runTaskStore<R extends { status: string }, G extends R>(task: RunTaskName, version: string, good: (reply: R) => reply is G) {
+/** `good`: the reply statuses that are a result. Anything else says why there is none. `leftIn`: how much a result does not cover, for work done in parts. */
+export function runTaskStore<R extends { status: string }, G extends R>(task: RunTaskName, version: string, good: (reply: R) => reply is G, leftIn: (reply: G) => number = () => 0) {
     type State = TaskState<G>;
     const KEY = `fingence-fin-${task}-v1`, STARTED = `fingence-fin-${task}-started-v1`, IDLE: State = { status: 'IDLE' };
     /** This tab keeps what the last few found, and which runs were ever started: those never start again by themselves. */
@@ -71,18 +75,21 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId: id }, reopened); }
         return run;
     }
-    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. */
-    async function start(id: string, reopened: { id: string } | null, wait = pause): Promise<void> {
-        if (of(id).status === 'RUNNING') return;
-        put(id, { status: 'RUNNING', tools: [], steps: [] }); begun(id);
+    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. `part`: not all of the work. */
+    async function start(id: string, reopened: { id: string } | null, wait = pause, part?: MonthEndPart): Promise<void> {
+        const now = of(id), before = part === 'REST' && now.status === 'DONE' ? now : null;
+        if (now.status === 'RUNNING') return;
+        const works = { status: 'RUNNING' as const, ...(part ? { part } : {}), ...(before ? { shown: before.reply } : {}) };
+        put(id, { ...works, tools: [], steps: [] }); begun(id);
         // Read once: saving the run can take twenty seconds, and a choice changed meanwhile is for the next task.
-        const name = chosenName(), { model } = agentField(), end = (code: string) => put(id, { status: 'ENDED', note: ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name) });
+        const name = chosenName(), { model } = agentField(), stop = (note: string) => put(id, before ? { ...before, note } : { status: 'ENDED', note }), end = (code: string) => stop(ENDED[ANSWERS[code] ?? 'OTHER'].replace('Claude', name));
         const run = await saved(id, reopened, wait);
-        if (!run) { put(id, { status: 'ENDED', note: ENDED.NOT_SAVED }); return; }
+        if (!run) { stop(ENDED.NOT_SAVED); return; }
         const had = (await team(run))?.kept;
-        if (had && good(had.reply)) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
+        // Going on from a finding asks for what it leaves out, unless a teammate had more of it done meanwhile.
+        if (had && good(had.reply) && (part !== 'REST' || leftIn(had.reply) < (before ? leftIn(before.reply) : Infinity))) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
         const steps: string[][] = [];
-        const r = await runTask<R>(task, { version, run, processingId: id, model }, (tools, latest) => { steps.push(latest); put(id, { status: 'RUNNING', tools, steps: [...steps] }); });
+        const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);
         else if (good(r.reply)) done(id, r.reply);
         else end('reason' in r.reply ? String(r.reply.reason) : 'OTHER');

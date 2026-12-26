@@ -138,20 +138,28 @@ const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never
 const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did)(?: not|n't) (?:confirm|agree|match)\b/gi, '')));
 const MAX_SENTENCES = 3;
 
+/** How many open items a check does not cover, and how many of them it could still go on with. */
+export function notCovered(index: GroundingIndex, covered: string[]): { left: number; more: number } {
+    const rest = needsYou(index.context).map((r, n) => ({ item: itemOf(r), n })).filter(x => !covered.includes(x.item));
+    return { left: rest.length, more: rest.filter(x => x.n < MAX_ITEMS).length };
+}
+/** What an earlier part of the check covered, and every fact it was given. */
+export type CheckedBefore = { items: string[]; facts: Fact[] };
 /** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */
 export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[]): Record<string, unknown> | null {
     const open = needsYou(index.context), items = reply.items;
     if (!Array.isArray(items)) return null;
     const now = (items as { item?: unknown }[]).map(i => { const r = open.find(x => itemOf(x) === i.item); return r ? { ...i, title: titleOf(aboutOf(index, r), r), end: endOf(index, r, facts, open) } : null; });
-    return now.every(i => i) ? { ...reply, items: now, left: open.length - now.length } : null;
+    return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, (items as { item: string }[]).map(i => i.item)) } : null;
 }
 
-export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number } } = {}): Promise<MonthEndOutcome> {
-    const { index } = env, open = needsYou(index.context), here = open.slice(0, MAX_ITEMS);
+/** `atMost`: how many items to take on now. `before`: the items an earlier part covered, which are not gone through again. */
+export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; before?: CheckedBefore } = {}): Promise<MonthEndOutcome> {
+    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r))).slice(0, deps.atMost);
     if (!here.length) return { status: 'NOTHING_OPEN' };
-    const topics = here.map((_, n) => topic(n + 1)), byTopic = new Map(here.map((r, n) => [topic(n + 1), r]));
+    const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
-        const r = byTopic.get(part.about)!, label = `Needs a person #${topics.indexOf(part.about) + 1}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
+        const { r, n } = byTopic.get(part.about)!, label = `Needs a person #${n}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
         const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
         if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
@@ -163,13 +171,14 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     };
     let lookups = 0;
     const run = await runAgent({
-        feature: 'fin-month-end', env, corrections: 2, first: { task: TASK, topics, ...periodMessage(env) },
+        feature: 'fin-month-end', env, corrections: 2, before: deps.before?.facts,
+        first: { task: TASK, topics, ...(here.length < Math.min(open.length, MAX_ITEMS) ? { only: 'Go through the listed topics only. The other items of needs_you are not part of this task: look into none of them.' } : {}), ...periodMessage(env) },
         answer: { question: '', catalogue: catalogue(index), categories: periodCategories(index), topics, partCheck },
         onStep: tools => { lookups += tools.length; deps.onStep?.(tools); }, limits: deps.limits,
     }, deps);
     const parts = run.status === 'ANSWERED' ? run.answer.kind === 'ANSWER' ? run.answer.parts : [] : run.kept;
-    const items = here.flatMap((r, n): CheckedItem[] => { const part = parts.find(p => p.about === topic(n + 1)), a = aboutOf(index, r); return part ? [{ item: itemOf(r), title: titleOf(a, r), part, end: endOf(index, r, run.facts, open) }] : []; });
+    const items = here.flatMap(({ r, n }): CheckedItem[] => { const part = parts.find(p => p.about === topic(n)), a = aboutOf(index, r); return part ? [{ item: itemOf(r), title: titleOf(a, r), part, end: endOf(index, r, run.facts, open) }] : []; });
     // What passed for one item is true whatever happened to the others, and the page says how many are left.
-    if (items.length) return { status: 'CHECKED', items, left: open.length - items.length, lookups, run };
+    if (items.length) return { status: 'CHECKED', items, left: notCovered(index, [...(deps.before?.items ?? []), ...items.map(i => i.item)]).left, lookups, run };
     return run.status === 'STOPPED' ? { status: 'STOPPED', reason: run.reason, code: run.code, run } : { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'NO_ITEMS', run };
 }

@@ -1,17 +1,19 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
 import type { z } from 'zod';
-import { agentRequestSchema, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
+import { agentRequestSchema, FIRST_ITEMS, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type MonthEndPart, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
 import { CLAUDE_ID, GB10_ID } from '../../ai-models/index';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
 import { gb10Config, gb10Engine } from '../ai/gb10';
 import { usualFor } from '../ai/models';
 import { boundedJson, noStoreJson as json } from '../ai/request';
+import { needsYou } from '../../demo/attention';
+import { itemOf } from '../../workspace/work';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, processingGate } from '../workspace/session';
-import { keep, keptReply } from './kept';
-import { checkMonthEnd } from './month-end';
+import { keep, keptBefore, keptReply } from './kept';
+import { checkMonthEnd, notCovered } from './month-end';
 import { askAgent } from './question';
 import { writeReport } from './report';
 import { reviewPeriod } from './review';
@@ -104,7 +106,7 @@ export const reviewRun = (request: Request, deps: AgentHttpDeps): Promise<Respon
 /** Every open item of a run, one by one. With nothing open, Claude is not asked. */
 export const monthEndRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof monthEndRequestSchema>, MonthEndReply>(request, deps, {
     name: 'month-end', turn: 'month-end', body: monthEndRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
-    work: (period, body, send, deps) => monthEnd(period, body.run, request.headers, deps, send),
+    work: (period, body, send, deps) => monthEnd(period, body.run, body.part, request.headers, deps, send),
 });
 /** The report's commentary. The report's statements, notes and tables are FinGence's own and are not touched. */
 export const reportRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reportRequestSchema>, ReportReply>(request, deps, {
@@ -122,13 +124,21 @@ async function review(period: Ready, run: string, headers: Headers, deps: AgentH
     return reply;
 }
 
-async function monthEnd(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<MonthEndReply> {
-    const started = Date.now(), tools = new Set<string>();
-    const r = await checkMonthEnd(agentEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+type Checked = Extract<MonthEndReply, { status: 'CHECKED' }>;
+async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefined, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<MonthEndReply> {
+    const started = Date.now(), env = agentEnv(period, headers, deps);
+    // The rest goes on from what the team already paid for. When that no longer holds, it starts from the beginning.
+    const before = part === 'REST' ? await keptBefore(env, headers, run, 'MONTH_END', deps) : null, had = before ? before.reply as Checked : null, covered = had?.items.map(i => i.item) ?? [];
+    if (had && !notCovered(period.index, covered).more) return had;
+    const tools = new Set<string>(had?.tools);
+    const r = await checkMonthEnd(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); }, ...(part === 'FIRST' ? { atMost: FIRST_ITEMS } : {}), ...(before ? { before: { items: covered, facts: before.facts } } : {}) });
     if (r.status === 'NOTHING_OPEN') return r;
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
-    const reply: MonthEndReply = { status: 'CHECKED', items: r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), left: r.left, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
-    await keep(agentEnv(period, headers, deps), headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited));
+    const now = r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), model = modelName(r.run.model ?? '');
+    // In the order of the page, also when an item that was left out before comes in now.
+    const order = needsYou(period.index.context).map(itemOf), items = [...(had?.items ?? []), ...now].sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
+    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item)), by: had && had.by !== model ? `${had.by} and ${model}` : model, switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
+    await keep(env, headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited), before?.content);
     return reply;
 }
 

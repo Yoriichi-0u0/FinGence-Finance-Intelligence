@@ -28,7 +28,9 @@ const contentSchema = z.object({
 /** Everything a reader or a check can see of the facts, in a fixed order: labels, values and the records they come from. */
 const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(facts.map(f => [f.id, f.label, f.primary, Object.entries(f.fields).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)]), f.sources.map(s => [s.kind, s.id])]))).digest('hex');
 
-export const contentOf = (reply: object, calls: Call[], cited: string[]) => ({ version: VERSION, reply, cited: [...new Set(cited)], calls: calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) })) });
+type KeptContent = z.infer<typeof contentSchema>;
+/** `before`: a kept finding that this one goes on from. Its lookups come first, as they did when the facts were numbered. */
+export const contentOf = (reply: object, calls: Call[], cited: string[], before?: KeptContent) => ({ version: VERSION, reply, cited: [...new Set([...(before?.cited ?? []), ...cited])], calls: [...(before?.calls ?? []), ...calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) }))] });
 
 /** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
 export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
@@ -48,10 +50,16 @@ export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply:
 
 type Found = { content: unknown; at: string; by: string | null };
 const found = (tokenHash: string, run: string, kind: KeptKind, deps: HistoryDeps) => rpc<Found>('fingence_workspace_finding', { p_token_hash: tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
-/** The kept reply as it may be shown now, or null when it no longer holds. */
-async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<Record<string, unknown> | null> {
-    const same = await recheck(env, content);
-    return same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);
+/** The kept reply as it may be shown now, with the facts behind it, or null when it no longer holds. */
+async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
+    const same = await recheck(env, content), reply = same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);
+    return same && reply ? { reply, facts: same.facts } : null;
+}
+/** What the team has for this run, when it still holds: the reply as it may be shown now, the facts behind it, and what was stored. */
+export async function keptBefore(env: AgentEnv, headers: Headers, run: string, kind: KeptKind, deps: HistoryDeps): Promise<{ reply: Record<string, unknown>; facts: Fact[]; content: KeptContent } | null> {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, run, kind, deps);
+    const now = had?.ok ? await holds(env, kind, had.value.content) : null;
+    return now && had?.ok ? { ...now, content: contentSchema.parse(had.value.content) } : null;
 }
 /** How much a reply leaves out: items not gone through, or a finding that did not pass. */
 const leftOut = (reply: object) => { const r = reply as { left?: unknown; partial?: unknown }; return typeof r.left === 'number' ? r.left : r.partial === true ? 1 : 0; };
@@ -62,7 +70,7 @@ const KEEP_MS = 10_000;
  * Keeps a finding for the team. An incomplete one never replaces a fuller one that still holds. One that cannot be kept, or
  * not in time, is still shown to the person who asked for it.
  */
-export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & { keepMs?: number }, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[]): Promise<void> {
+export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & { keepMs?: number }, of: { run: string; organizationId: string; memberId: string }, kind: KeptKind, reply: object, calls: Call[], cited: string[], before?: KeptContent): Promise<void> {
     // Only a code, never what was found: without it, nobody would know that the team pays for the same run twice.
     const notKept = (reason: string) => console.error(JSON.stringify({ event: 'FIN_FINDING_NOT_KEPT', kind, reason }));
     /** For an incomplete one: the finding it may replace, by its time, so that one a teammate keeps in the meantime stays. */
@@ -71,10 +79,10 @@ export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & 
         if (leftOut(reply) > 0) {
             const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), had = 'refusal' in who ? null : await found(who.tokenHash, of.run, kind, deps);
             const fuller = had?.ok ? await holds(env, kind, had.value.content) : null;
-            if (fuller && leftOut(fuller) < leftOut(reply)) return;
+            if (fuller && leftOut(fuller.reply) < leftOut(reply)) return;
             over = had?.ok ? had.value.at : '-infinity';
         }
-        const saved = await rpc<{ kept?: boolean }>('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited), p_over: over }, deps.store, deps.transport);
+        const saved = await rpc<{ kept?: boolean }>('fingence_workspace_save_finding', { p_org: of.organizationId, p_member: of.memberId, p_processing: env.index.processingId, p_kind: kind, p_content: contentOf(reply, calls, cited, before), p_over: over }, deps.store, deps.transport);
         if (late) return;
         if (!saved.ok) notKept(saved.error); else if (saved.value.kept === false) notKept('NEWER_KEPT');
     };
@@ -93,6 +101,6 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     if (!had.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const reply = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
-    return reply ? json({ kept: { reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
+    const now = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
+    return now ? json({ kept: { reply: now.reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
 }

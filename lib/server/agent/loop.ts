@@ -33,6 +33,8 @@ export type AgentRequest = {
     first: Record<string, unknown>;
     answer: AnswerContext;
     limits?: { requests?: number; ms?: number };
+    /** Facts that an earlier part of the same work gave. New ones are numbered after them, so both can be kept as one. */
+    before?: Fact[];
     /** How often an answer that failed its check may be written again: once, unless the task says otherwise. The checks stay the same. */
     corrections?: number;
     /** Told which tools are about to run, by name only. */
@@ -41,7 +43,7 @@ export type AgentRequest = {
 const finTools = (env: AgentEnv): Toolset => ({ system: AGENT_SYSTEM, tools: AGENT_TOOLS, run: (call, facts) => runAgentTool(env, call, facts) });
 
 export async function runAgent(req: AgentRequest, deps: ClaudeDeps = {}): Promise<AgentOutcome> {
-    const task = new ClaudeTask(req.limits ?? deps.engine?.limits), facts: Fact[] = [], calls: Call[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
+    const task = new ClaudeTask(req.limits ?? deps.engine?.limits), facts: Fact[] = [...(req.before ?? [])], calls: Call[] = [], kept = new Map<string, CheckedPart>(), kit = 'env' in req ? finTools(req.env) : req.toolset;
     const messages: ClaudeMessage[] = [{ role: 'user', content: JSON.stringify(req.first) }];
     let model: string | null = null, switched = false, corrected = 0;
     try {
