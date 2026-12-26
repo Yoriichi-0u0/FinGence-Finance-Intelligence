@@ -79,6 +79,8 @@ export function shownAnswer(a: CheckedAnswer): ShownAnswer {
     const { links, nextStep } = a;
     return a.kind === 'ANSWER' ? { kind: 'ANSWER', links, nextStep, sentences: a.parts.flatMap(p => p.sentences.map(s => s.map(shown))) } : { kind: a.kind, links, nextStep, text: a.text };
 }
+/** Who wrote a finding that was made in parts: each model once, in the order they came in. */
+export const writtenBy = (before: string | undefined, now: string) => before?.split(' and ').includes(now) ? before : [before, now].filter(Boolean).join(' and ');
 /** "claude-opus-5-5" as "Claude Opus 5.5". */
 export function modelName(id: string): string {
     if (id === GB10_ID) return 'Qwen4 on the GB10';

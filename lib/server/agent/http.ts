@@ -1,7 +1,7 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
 import type { z } from 'zod';
-import { agentRequestSchema, FIRST_ITEMS, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, type AgentReply, type AgentRequestBody, type MonthEndPart, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
+import { agentRequestSchema, FIRST_ITEMS, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, writtenBy, type AgentReply, type AgentRequestBody, type MonthEndPart, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
 import { CLAUDE_ID, GB10_ID } from '../../ai-models/index';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps, type ClaudeTaskName } from '../ai/claude';
@@ -137,7 +137,7 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
     const now = r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), model = modelName(r.run.model ?? '');
     // In the order of the page, also when an item that was left out before comes in now.
     const order = needsYou(period.index.context).map(itemOf), items = [...(had?.items ?? []), ...now].sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
-    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item)), by: had && had.by !== model ? `${had.by} and ${model}` : model, switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
+    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item)), by: writtenBy(had?.by, model), switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
     await keep(env, headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited), before?.content);
     return reply;
 }

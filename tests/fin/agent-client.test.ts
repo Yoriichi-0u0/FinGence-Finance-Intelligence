@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentAvailable, aiHere, askAgentTurn, savedRunId } from '../../lib/fin/agent-client';
-import { agentContext, agentRequestSchema, modelName, stepWords, type AgentReply } from '../../lib/fin/agent-wire';
+import { agentContext, agentRequestSchema, modelName, stepWords, writtenBy, type AgentReply } from '../../lib/fin/agent-wire';
 import { AGENT_TOOL_NAMES } from './agent-tool-names';
 import { FIN_LINKS } from '../../lib/fin/contracts';
 import { assistantMood } from '../../lib/fin/mood';
@@ -47,6 +47,11 @@ describe('asking Claude', () => {
     });
 });
 
+it('work done in parts names each model that wrote some of it, once', () => {
+    const [claude, qwen] = ['Claude Opus 5.5', 'Qwen4 on the GB10'];
+    expect([writtenBy(undefined, claude), writtenBy(claude, claude), writtenBy(claude, qwen)]).toEqual([claude, claude, `${claude} and ${qwen}`]);
+    expect(writtenBy(writtenBy(claude, qwen), qwen)).toBe(`${claude} and ${qwen}`); expect(writtenBy(writtenBy(claude, qwen), claude)).toBe(`${claude} and ${qwen}`);
+});
 it('while either AI is still being checked for, the assistant is not shown as switched off', () => {
     expect([aiHere(false, null), aiHere(true, null), aiHere(true, false), aiHere(false, true), aiHere(false, false)]).toEqual([null, true, true, true, false]);
     expect(assistantMood({ processing: false, busy: false, ai: aiHere(false, null), issue: null, attention: null, confidence: null, period: null }).mood).toBe('resting');

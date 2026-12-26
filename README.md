@@ -25,7 +25,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Reads documents** | CSV, Excel, PDF, scans and photos, with no setup. Each figure points back to its line in the document |
 | **Explains every difference** | Bank against books, by stated rules. Correcting entries are prepared, never posted |
 | **Shows what needs you** | Today opens on the payments nobody can explain yet. One person can take each one, and the team sees who |
-| **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and goes through every open item at month end |
+| **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and looks into what is open at month end: up to five items by itself, the rest at a click |
 | **Plans ahead** | A six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
 | **Compares** | A budget or a management report beside the cash that really moved, when you add one |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
