@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PLACES } from '../../lib/places';
 
 const seen = vi.hoisted(() => ({ links: [] as [string, unknown][], path: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => seen.path }));
@@ -23,5 +25,10 @@ describe('pages are fetched ahead, so a tap does not wait for the server', () =>
     });
     it('but not History, where the server checks the person\'s role each time', () => {
         expect(linksOf('/reports', PlaceTabs)).toEqual({ '/reports': true, '/history': undefined });
+    });
+    it('and no page that looks at who is asking: a kept copy would skip that look', () => {
+        const checksWho = (href: string) => /requireRole|signedInMember|processingGate/.test(readFileSync(`app${href === '/' ? '' : href}/page.tsx`, 'utf8'));
+        const kept = PLACES.flatMap(p => p.pages.map(x => x.href)).filter(href => linksOf(href, PlaceNav)[href] || linksOf(href, PlaceTabs)[href]);
+        expect(kept).toContain('/reports'); expect(kept.filter(checksWho)).toEqual([]); expect(checksWho('/history')).toBe(true);
     });
 });
