@@ -5,8 +5,14 @@ import { BookOpenText, FileBarChart, Files, House, TrendingUp } from 'lucide-rea
 import { arriveAt } from '@/components/arrive';
 import type { attentionCounts } from '@/lib/demo/attention';
 import { periodName } from '@/lib/today';
-import { direction, isAt, needsAt, placeOf, placesFor, type Place } from '@/lib/places';
+import { direction, HISTORY, isAt, needsAt, placeOf, placesFor, type Place } from '@/lib/places';
 
+/**
+ * The server makes every page anew, because the security policy needs a fresh nonce, and Next.js does not fetch such a page ahead
+ * by itself: each tap would wait for the server. These pages hold no one's data, so their links ask for it. History checks the
+ * person's role on the server each time, so it is asked for only by the tap.
+ */
+const ahead = (href: string) => href === HISTORY.href ? undefined : true;
 type Counts = ReturnType<typeof attentionCounts>;
 type Props = { workspace: boolean; counts: Counts };
 const ICON: Record<Place['id'], typeof House> = { today: House, documents: Files, books: BookOpenText, outlook: TrendingUp, reports: FileBarChart };
@@ -44,7 +50,7 @@ export function Company({ scope, runs }: { scope: { businessName: string; months
 export function PlaceNav(props: Props) {
     const places = usePlaces(props);
     return <nav aria-label="Places" className="dyed hidden lg:block"><ul className="flex gap-0.5">
-        {places.map(p => <li key={p.id}><Link href={p.href} transitionTypes={p.turn} aria-current={p.current} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[15px] font-semibold transition-colors xl:px-3.5 ${p.current ? 'here bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}{p.needs()}</Link></li>)}
+        {places.map(p => <li key={p.id}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={p.turn} aria-current={p.current} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[15px] font-semibold transition-colors xl:px-3.5 ${p.current ? 'here bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}{p.needs()}</Link></li>)}
     </ul></nav>;
 }
 
@@ -54,7 +60,7 @@ export function PhoneTabs(props: Props) {
     return <nav aria-label="Places" style={{ viewTransitionName: 'phone-tabs' }} className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--border-strong)] bg-[var(--canvas)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-5">
         {places.map(p => {
             const Icon = ICON[p.id];
-            return <li key={p.id}><Link href={p.href} transitionTypes={p.turn} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] min-[360px]:text-xs ${p.current ? 'here font-semibold text-[var(--ink)]' : 'font-medium text-[var(--muted)]'}`}>
+            return <li key={p.id}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={p.turn} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] min-[360px]:text-xs ${p.current ? 'here font-semibold text-[var(--ink)]' : 'font-medium text-[var(--muted)]'}`}>
                 <span aria-hidden="true" className={`grid h-7 w-13 place-items-center rounded-full ${p.current ? 'dyed bg-[var(--place)]' : ''}`}><Icon size={21} strokeWidth={p.current ? 2.3 : 1.8} /></span>
                 <span className="relative">{p.label}{p.needs('absolute -top-[32px] left-1/2 ml-2.5')}</span>
             </Link></li>;
@@ -69,7 +75,7 @@ export function PlaceTabs({ workspace, counts }: Props) {
     return <nav aria-label={place.label} className="-mx-2 mb-4 min-[360px]:-mx-3 print:hidden"><ul className="flex gap-0.5">
         {place.pages.map(p => {
             const current = isAt(pathname, p.href);
-            return <li key={p.href}><Link href={p.href} transitionTypes={turn(pathname, p.href)} aria-current={current ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors min-[360px]:px-3 ${current ? 'here bg-[var(--surface-subtle)] shadow-[inset_0_0_0_1.5px_var(--border-strong)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}<Needs hrefs={[p.href]} counts={counts} /></Link></li>;
+            return <li key={p.href}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={turn(pathname, p.href)} aria-current={current ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors min-[360px]:px-3 ${current ? 'here bg-[var(--surface-subtle)] shadow-[inset_0_0_0_1.5px_var(--border-strong)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}<Needs hrefs={[p.href]} counts={counts} /></Link></li>;
         })}
     </ul></nav>;
 }

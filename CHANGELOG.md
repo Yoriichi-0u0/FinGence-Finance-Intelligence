@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Pages open at once:** the pages in the menu are fetched before you tap them, so a tap no longer waits for the server. (#249)
+- **Fin says what it is doing from the first moment:** "Reading the verified records" shows as soon as you ask, not after a few seconds. (#249)
+- **A tab left open starts afresh after your session ends:** signing in again no longer finds the last opened period, or a page that sends you back to sign in. (#249)
 - **FinGence answers a tap sooner:** the live site now runs in Singapore, beside its database, instead of in the United States. (#247)
 - **Fin answers in about half the time:** Claude now runs in its fast mode, with as many right answers. The AI report, Fin's review and the month-end check are about twice as fast too. It costs twice as much for each question, and goes on at normal speed by itself when fast mode is full. (#247)
 - **Each person can choose the AI model:** Claude, which stays the usual one, or one of Groq's models for answers and the AI report. Where FinGence runs inside SAIC with a GB10, Qwen4 can do all of Claude's work there, and nothing the assistant reads goes to an outside AI company. The name under the message box in Fin opens the list, with what each model is good at, and FinGence says where your question goes and which model is working. The amounts and the checks are the same whichever model writes. (#246)

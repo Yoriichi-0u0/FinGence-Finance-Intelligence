@@ -58,13 +58,16 @@ const STOPS: Record<string, string> = {
     SIGN_IN_REQUIRED: 'Please sign in again to use the AI. Here is FinGence\'s fixed-rule answer.', SESSION_ENDED: 'Please sign in again to use the AI. Here is FinGence\'s fixed-rule answer.',
 };
 
-export async function askAgentTurn(run: string | null, body: Omit<AgentRequestBody, 'version' | 'run'>, onStep: (tools: string[]) => void): Promise<AgentTurn> {
+export async function askAgentTurn(saved: string | null | Promise<string | null>, body: Omit<AgentRequestBody, 'version' | 'run'>, onStep: (tools: string[]) => void): Promise<AgentTurn> {
     // The person chose a Groq model: it answers from the start, and nothing went wrong that needs a note.
     if (choseGroq()) return { go: 'OTHER_AI', note: '', code: 'CHOSEN' };
     const name = chosenName(), inside = onSharedMachine(), chosen = agentField();
     // Qwen4 was chosen so that nothing leaves SAIC: the fixed rules answer instead of it, never Groq.
     const away = `${name} cannot be reached right now, so here is FinGence's fixed-rule answer.`;
     const without = (note: string, code: string): AgentTurn => inside ? { go: 'RULES', note: note === BACKUP_ANSWERS ? away : note.replace('Claude', name), code } : { go: 'OTHER_AI', note, code };
+    // What happens first, before any lookup: the saved run is found, and the server reads its documents again. Said at once, not after the wait.
+    onStep([]);
+    const run = await saved;
     if (!run) return without(NOT_SAVED, 'NOT_SAVED');
     let response: Response;
     try { response = await fetch('/api/ai/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: AGENT_VERSION, run, ...body, ...chosen } satisfies AgentRequestBody) }); }
