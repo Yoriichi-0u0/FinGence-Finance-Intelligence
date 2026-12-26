@@ -10,6 +10,7 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Fin starts the month-end check by itself:** right after you process documents, Fin looks into up to five open items and says what to compare or which paper to find. One click goes on with the rest. A run opened from History still waits for you. Nothing is settled or changed. (#251)
 - **Pages open at once:** the pages in the menu are fetched before you tap them, so a tap no longer waits for the server. (#249)
 - **Fin says what it is doing from the first moment:** "Reading the verified records" shows as soon as you ask, not after a few seconds. (#249)
 - **A tab left open starts afresh after your session ends:** signing in again no longer finds the last opened period, or a page that sends you back to sign in. (#249)

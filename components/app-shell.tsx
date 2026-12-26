@@ -10,6 +10,7 @@ import { LogIn, MessageSquareText } from "lucide-react";
 import { DemoProcessingProvider, useDemoProcessing } from "@/components/demo/context";
 import { DemoBanner } from "@/components/demo/banner";
 import { FinButton, FinPanel, FinProvider, useFinOpen } from "@/components/fin/fin";
+import { MonthEndStarts } from "@/components/fin/month-end";
 import { Company, PhoneTabs, PlaceNav, PlaceTabs } from "@/components/places";
 import { AccountMenu } from "@/components/workspace/account-menu";
 import { AuthLayout } from "@/components/workspace/access";
@@ -86,7 +87,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
             <div><ShellPage pathname={pathname}>{children}</ShellPage></div>
           </Turn>
         </div></main>
-        {flags.syntheticDemo ? <FinPanel /> : null}
+        {flags.syntheticDemo ? <><FinPanel /><MonthEndStarts /></> : null}
       </div>
 
       <PhoneTabs {...places} />

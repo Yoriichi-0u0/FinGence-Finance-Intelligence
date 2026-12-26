@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | Answers questions | Searching through pages and files for a figure | 95 of 100 questions answered rightly, none with a wrong amount; simple within 5 s, medium within 10 s | 75 of 76 right, no wrong amount found; half within 4 s with fast mode (8 s before); 5 of 6 in time on the live site |
 | Reviews a run by itself | Reading the whole month to find what matters | Names every open item, and nothing already settled; ready within 20 s | 13 to 18 s with fast mode (32 to 34 s before); how often it misses something is not measured |
-| Checks the month end | Looking into each open item one by one | Fin starts it without being asked, and every open item ends with one clear next step; within 10 s an item | A person still starts it; 7 s for one item, 18 s for two, with fast mode |
+| Checks the month end | Looking into each open item one by one | Fin starts it without being asked, and every open item ends with one clear next step; within 10 s an item | Yes, for a run just processed: up to five items by itself, the rest by one click. 6 s for one item, 9 and 14 s for five, on a developer's computer; not yet timed on the live site |
 
 ## Documents
 
@@ -80,6 +80,6 @@
 
 ## What is still short of its goal
 
-1. **Work Fin does not take over yet:** a person still starts the month-end check, and one bad row still stops an Excel file.
+1. **Work FinGence does not take over yet:** one bad row still stops an Excel file.
 2. **Below its goal:** unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
 3. **Never measured:** match suggestions, finding a record, categories, rising spending, the revenue forecast, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.
