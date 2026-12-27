@@ -14,7 +14,7 @@ import type { AccountFacts } from '../interpretation/account-facts';
 import { InterpreterUnavailable, retryKey, type InterpretationResult, type LayoutInterpreter, type ModelReceipt } from '../interpretation/contracts';
 import { buildEvidence, guessHeaderLine, readTable, type Table } from '../interpretation/evidence';
 import { reuseProposal } from '../interpretation/reuse';
-import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateOptions } from '../interpretation/gates';
+import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateCheck, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
 import { extractDocument, isExtractable, pagesToOcr, type ExtractedSource, type Extractor } from '../interpretation/extract';
 import { isMonthlyFigures } from '../monthly-figures';
@@ -49,7 +49,7 @@ export type DocumentReading = { rows: string[][]; records: { id: string; line: n
 /** A model's layout proposal and what the deterministic gates concluded about it. */
 export type InterpretationRecord = {
     method: 'AI_LAYOUT_PROPOSAL'; receipt: ModelReceipt | null; proposal: unknown; error: string | null;
-    decision: Decision; summary: string; checks: Check[]; mapping: FieldMapping[]; disclosures: string[];
+    decision: Decision; summary: string; checks: GateCheck[]; mapping: FieldMapping[]; disclosures: string[];
     canonicalSha256: string | null; canonicalNet: string | null; mappingHash: string | null;
     /** What only a person can add before the document can be used, and the currency they gave. */
     needs?: 'CURRENCY' | null; statedCurrency?: string;

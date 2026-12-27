@@ -94,6 +94,10 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
 - **Stored jobs.** In memory a held row is a quarantine item of kind `ROW`. A job stores it as `DOCUMENT` with status `ROW_HELD_BACK`, so the flagged table needs no migration.
 - **Not changed.** `PIPELINE_VERSION`: a bump would make every saved server run fail its re-check on reopening. The bank history is still read by the throwing reader.
 
+### Which row stops a file that AI read
+
+`badRows` in `lib/interpretation/bad-rows.ts` goes through the rows of a table under the layout AI proposed, and says for each bad one which check it fails and why. When one row in ten or fewer fail a check, the check carries the first of them (`GateCheck.row`), and the page names it (`rowStops` in `set-aside.ts`). With more, it is the layout, and the general sentence stays. `layout: true` marks a row that another known format does read: then the proposal may be wrong and not the row. PDFs and scans get no row number, because their rows were put together by FinGence.
+
 ### The document beside what was read
 
 On the Documents page, each processed document is shown side by side with what FinGence read from it, open at once. See [docs/architecture/document-evidence-view-v1.md](../architecture/document-evidence-view-v1.md).

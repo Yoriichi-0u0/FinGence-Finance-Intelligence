@@ -11,12 +11,16 @@ import { cashAccountAgreement, headingAgreement, roleAgreement, signedAgreement,
 import type { Table } from './evidence';
 import { accountFacts, accountName, type AccountFacts } from './account-facts';
 import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
+import { tooManyHeld } from '../held-back/rows';
+import { badRows, RECORD_ID as ID, type BadRow } from './bad-rows';
 export { COUNTERPARTY_NOT_STATED };
 
 /** Every check, in the order they run. Each has a plain explanation in lib/document-ingestion/set-aside.ts. */
 export const GATES = ['schema', 'role', 'structure', 'mapping', 'header', 'excluded', 'lines', 'dates', 'period', 'date-order', 'amounts', 'balance', 'number-format', 'date-sequence', 'anchor', 'direction', 'ids', 'text', 'role-evidence', 'scope', 'account'] as const;
 export type GateId = typeof GATES[number];
-export type GateCheck = { id: string; label: string; passed: boolean; detail: string };
+export type GateCheck = { id: string; label: string; passed: boolean; detail: string;
+    /** The first row that fails this check and how many others do, when it is single rows and not the layout as a whole. */
+    row?: { line: number; problem: string; more: number } };
 export type FieldMapping = { field: string; column: number; heading: string; agreement: Agreement | null };
 export type VerifiedInterpretation = {
     decision: 'AUTO_ACCEPTED' | 'QUARANTINED';
@@ -35,7 +39,6 @@ export type VerifiedInterpretation = {
     facts: AccountFacts | null;
 };
 
-const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** Headings that name a record identifier (not a reference or cheque number, which are separate fields). */
 const ID_HEADING = /^\s*(?:(?:txn|transaction|trans|entry|voucher|journal|jv|record|line|posting)(?:\s*(?:id|no\.?|number|#))?|id|id transaksi|no\.?\s*(?:baucar|rekod|transaksi|kemasukan))\s*$/i;
 const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account no\.?|kod akaun)\b/i;
@@ -132,7 +135,13 @@ const PHASE1_SCOPE: NonNullable<GateOptions['scope']> = { months: 'ONE', currenc
 export function verifyProposal(table: Table, raw: unknown, options: GateOptions = {}): VerifiedInterpretation {
     const scopeRule = options.scope ?? PHASE1_SCOPE;
     const checks: GateCheck[] = [], disclosures: string[] = [], mapping: FieldMapping[] = [];
-    const result = (summary: string): VerifiedInterpretation => ({ decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null, facts: null });
+    /** Rows that do not follow the layout, while they are few enough to be the rows' fault. */
+    let few: BadRow[] = [];
+    const result = (summary: string): VerifiedInterpretation => {
+        const failed = checks.find(k => !k.passed), rows = few.filter(r => r.check === failed?.id);
+        if (failed && rows.length) failed.row ??= { line: rows[0].line, problem: rows[0].problem, more: rows.length - 1 };
+        return { decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null, facts: null };
+    };
     const gate = (id: string, label: string, passed: boolean, detail: string) => { checks.push({ id, label, passed, detail }); return passed; };
 
     const parsed = parseProposal(raw);
@@ -177,6 +186,8 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const interleaved = body.filter(r => !isTxn(r));
     const excluded = [...candidates.slice(0, Math.max(first, 0)), ...(first < 0 ? [] : candidates.slice(last + 1))];
     if (excluded.length) disclosures.push(`${excluded.length} non-transaction line${excluded.length === 1 ? '' : 's'} excluded: ${excluded.slice(0, 3).map(r => `line ${r.line + 1} "${r.row.filter(Boolean).join(' ').slice(0, 50)}"`).join('; ')}`);
+    few = badRows(body, { columns: c, width, ledger, dateFormat, numberFormat, representation: rep!, inflow: p.directionTokens.inflow.map(t => t.trim().toUpperCase()), outflow: p.directionTokens.outflow.map(t => t.trim().toUpperCase()) });
+    if (tooManyHeld(few.length, body.length)) few = [];
     // An excluded line carrying both a date and an amount may be a malformed transaction: never drop it silently.
     const suspicious = excluded.find(({ row }) => row.some(v => parseDate(v, dateFormat)) && row.some(v => /\d/.test(v) && typeof parseAmount(v, numberFormat) === 'bigint' && !parseDate(v, dateFormat)) && !BALANCE_LINE.test(row.join(' ')));
     if (!gate('excluded', 'No transaction-like line is excluded', !suspicious, suspicious ? `line ${suspicious.line + 1} has a date and an amount but does not fit the table` : `${excluded.length} non-transaction lines`)) return result('A line that looks like a transaction does not fit the table.');
@@ -239,7 +250,11 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         balanceStatus = balances.length >= 3 && failedStep < 0 ? 'PASSED' : 'FAILED';
         balanceDetail = failedStep < 0 ? `${steps.length} of ${steps.length} consecutive balance changes equal the signed amounts` : `line ${body[failedStep + 1].line + 1}: balance change ≠ signed amount (${steps.filter(Boolean).length} of ${steps.length} agree)`;
         gate('balance', 'Running balance agrees with every signed amount', balanceStatus === 'PASSED', balanceDetail);
-        if (balanceStatus === 'FAILED') return result('The running balance contradicts the proposed amounts or directions.');
+        if (balanceStatus === 'FAILED') {
+            const wrong = steps.filter(s => !s).length;
+            if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
+            return result('The running balance contradicts the proposed amounts or directions.');
+        }
         const m = mapping.find(x => x.field === 'balance'); if (m) m.agreement = headingAgreement(m.heading, 'BALANCE');
     }
     if (!gate('number-format', 'Number format is unambiguous', !ambiguousFormats.length || balanceStatus === 'PASSED', ambiguousFormats.length ? `${ambiguousFormats.join(', ')} would also read every amount${balanceStatus === 'PASSED' ? '; resolved by the running balance' : ''}` : 'No other format reads these amounts')) return result('The number format is ambiguous.');
