@@ -110,7 +110,8 @@ export function readRow({ row, line }: TableLine, l: RowLayout): ReadRow {
 }
 
 /** What the balances say about the amounts nobody can read: one alone is worked out, several together have only a sum. */
-export type Followed = { broken: number | null; wrong: number; steps: number; workedOut: Map<number, { cents: bigint; from: string }>; together: { lines: number[]; sum: bigint; from: string }[];
+export type Followed = { broken: number | null; wrong: number; steps: number;
+    /** Steps that fail in a row are one place: a wrong balance fails the step into it and the step out of it. */ places: number; workedOut: Map<number, { cents: bigint; from: string }>; together: { lines: number[]; sum: bigint; from: string }[];
     /** Bad rows before the first balance or past the last one: a readable amount there is confirmed by nothing. */ unproven: Set<number> };
 /** The balances printed outside the table. `closingBelow`: under the last row, so the file was not cut off before it. */
 export type PrintedBalances = { opening: bigint | null; closing: bigint | null; closingBelow: boolean };
@@ -122,8 +123,9 @@ export type PrintedBalances = { opening: bigint | null; closing: bigint | null; 
  * only a closing balance under the table, or the amount the row itself shows, proves that the file goes no further.
  */
 export function followBalance(rows: (ReadRow & { held: boolean })[], printed: PrintedBalances): Followed {
-    const out: Followed = { broken: null, wrong: 0, steps: 0, workedOut: new Map(), together: [], unproven: new Set() };
-    const fail = (line: number) => { out.wrong++; out.broken ??= line; };
+    const out: Followed = { broken: null, wrong: 0, steps: 0, places: 0, workedOut: new Map(), together: [], unproven: new Set() };
+    let failedAt = -1;
+    const fail = (line: number) => { out.wrong++; out.broken ??= line; if (failedAt !== out.steps - 1) out.places++; failedAt = out.steps; };
     let last = printed.opening, from = 'the printed opening balance', pending: typeof rows = [];
     const settle = (balance: bigint, source: string, line: number, complete = true) => {
         const gap = pending.some(r => r.amount === null), unknown = gap ? pending.filter(r => r.held) : [];

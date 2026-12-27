@@ -329,11 +329,13 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         if (followed) balanceDetail = followed.broken === null ? `${followed.steps} balance changes agree with the signed amounts, over the ${few.length === 1 ? 'row' : 'rows'} held back too` : `line ${followed.broken}: balance change ≠ signed amounts (${followed.steps - followed.wrong} of ${followed.steps} agree)`;
         gate('balance', 'Running balance agrees with every signed amount', balanceStatus === 'PASSED', balanceDetail);
         if (balanceStatus === 'FAILED') {
+            // One wrong balance fails the step into it and the step out of it: steps that fail in a row are one place.
+            const places = followed ? followed.places : steps.filter((s, i) => !s && steps[i - 1] !== false).length;
             const wrong = followed ? followed.wrong : steps.filter(s => !s).length, line = followed ? followed.broken : failedStep >= 0 ? body[failedStep + 1].line + 1 : null;
             // A balance that cannot be read breaks the step after it too, so its own row is named.
             const unread = few.filter(r => body.some((b, i) => b.line + 1 === r.line && typeof balances[i] !== 'bigint'));
             if (unread.length) checks.at(-1)!.row = named(unread);
-            else if (line !== null && !tooManyHeld(wrong, followed ? followed.steps : steps.length)) checks.at(-1)!.row = { line, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
+            else if (line !== null && !tooManyHeld(wrong, followed ? followed.steps : steps.length)) checks.at(-1)!.row = { line, problem: 'the running balance does not follow from the row above', more: places - 1 };
             return result('The running balance contradicts the proposed amounts or directions.');
         }
         const m = mapping.find(x => x.field === 'balance'); if (m) m.agreement = headingAgreement(m.heading, 'BALANCE');

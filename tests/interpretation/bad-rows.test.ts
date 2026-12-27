@@ -50,6 +50,13 @@ describe('the person is told which row stops a file, and what is wrong with it',
         const first = rowsOf(BANK).findIndex(r => r[0] === 'Date') + 2, why = (n: number, v: string) => told(judge(BANK, row => { row(n)[7] = v; row(40)[3] = 'x'.repeat(301); })).why;
         for (const n of [first, 20]) { expect(why(n, '')).toBe(`Row ${n} stops it: it has no balance.`); expect(why(n, '57,4l6.82')).toBe(`Row ${n} stops it: the balance “57,4l6.82” cannot be read.`); }
     });
+    it('counts one changed balance as one row, though the step into it and the step out of it both fail', () => {
+        const why = (...rows: number[]) => told(judge(BANK, row => { for (const n of rows) row(n)[7] = '1.23'; })).why;
+        expect(why(20)).toBe('Row 20 stops it: the running balance does not follow from the row above.');
+        expect(why(20, 40)).toBe('Row 20 stops it: the running balance does not follow from the row above. 1 more row has a problem like it.');
+        // Also while another row could have been held back.
+        expect(told(judge(BANK, row => { row(20)[7] = '1.23'; row(30)[0] = '31 March?'; })).why).toBe('Row 20 stops it: the running balance does not follow from the row above.');
+    });
     it('names the first of several, and says how many more there are', () => {
         expect(told(stopped(LEDGER, row => { row(20)[0] = '31 March?'; row(25)[0] = 'x'; row(30)[0] = '?'; })).why).toBe('Row 20 stops it: the date “31 March?” cannot be read. 2 more rows have a problem like it.');
     });
