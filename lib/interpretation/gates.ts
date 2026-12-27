@@ -252,11 +252,12 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         balanceDetail = failedStep < 0 ? `${steps.length} of ${steps.length} consecutive balance changes equal the signed amounts` : `line ${body[failedStep + 1].line + 1}: balance change ≠ signed amount (${steps.filter(Boolean).length} of ${steps.length} agree)`;
         gate('balance', 'Running balance agrees with every signed amount', balanceStatus === 'PASSED', balanceDetail);
         if (balanceStatus === 'FAILED') {
-            const wrong = steps.filter(s => !s).length;
+            // One wrong balance fails the step into it and the step out of it: steps that fail in a row are one place.
+            const wrong = steps.filter(s => !s).length, places = steps.filter((s, i) => !s && steps[i - 1] !== false).length;
             // A balance that cannot be read breaks the step after it too, so its own row is named.
             const unread = few.filter(r => body.some((b, i) => b.line + 1 === r.line && typeof balances[i] !== 'bigint'));
             if (unread.length) checks.at(-1)!.row = named(unread);
-            else if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
+            else if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: places - 1 };
             return result('The running balance contradicts the proposed amounts or directions.');
         }
         const m = mapping.find(x => x.field === 'balance'); if (m) m.agreement = headingAgreement(m.heading, 'BALANCE');
