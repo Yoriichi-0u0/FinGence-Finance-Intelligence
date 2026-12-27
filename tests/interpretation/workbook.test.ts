@@ -90,14 +90,66 @@ describe('an Excel workbook gives exactly the Phase 1 results', () => {
         expect(figures(c)).toEqual(figures(baseline));
         expect(c.documents.every(d => d.interpretation === null)).toBe(true);
     });
-    it('a held-back row in a worksheet stops it: its line is not the worksheet row (#191)', async () => {
+    // Was: a held-back row stopped a worksheet. The owner decided on 26 December 2026 that Excel follows the same rule as CSV.
+    describe('a bad row in a worksheet is held back like one in a CSV, and named by its row in Excel (#191)', () => {
+        const text = (name: string) => readFileSync(join('public/demo', name), 'utf8'), badDate = (t: string) => t.replace(',2026-03-31,2026-03,XCF2297N2XYL,', ',2026-03-32,2026-03,XCF2297N2XYL,');
+        const book = (bank: string, ledger = text(LEDGER)) => input('books.xlsx', textWorkbook([['Bank', bank], ['Ledger', ledger]]));
+        const held = (c: ProcessingContext) => c.outputs.heldBack.map(h => [h.document, h.side, h.line, h.reason]);
+        it('gives the same result as the same rows in CSV files', async () => {
+            const csv = await processDocuments([input('bank.csv', new TextEncoder().encode(badDate(text(BANK)))), sample(LEDGER)]), c = await processDocuments([book(badDate(text(BANK)))]);
+            expect(csv.outputs.heldBack).toHaveLength(1); expect(figures(c)).toEqual(figures(csv));
+            expect(held(c)).toEqual([['books.xlsx › Bank', 'BANK', csv.outputs.heldBack[0].line, 'invalid date']]);
+            expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'ROW', status: 'ROW_HELD_BACK', reference: `books.xlsx › Bank line ${csv.outputs.heldBack[0].line}` }));
+        });
+        it('counts blank rows and a cell with several lines as Excel does', async () => {
+            const lines = badDate(text(BANK)).trimEnd().split('\n'), at = lines.findIndex(l => l.includes('2026-03-32'));
+            lines[1] = lines[1].replace('[credit] POS SALES SETTLEMENT DAILY POS SETTLEMENT', '"[credit] POS SALES\nDAILY POS SETTLEMENT"'); lines.splice(5, 0, '', '');
+            const c = await processDocuments([book(lines.join('\n'))]);
+            // The header is row 1, so entry `at` stood in row at + 1; two blank rows came in above it.
+            expect(held(c)).toEqual([['books.xlsx › Bank', 'BANK', at + 3, 'invalid date']]);
+            expect(c.documents[0].reading!.rows[at + 2].join()).toContain('2026-03-32');
+        });
+        it('continues with 5 bad rows of 57 and stops at 6, more than 10%', async () => {
+            const bad = (n: number) => text(BANK).split('\n').map((l, i) => i && i <= n ? l.replace(/,(Credit|Debit),/, ',Neither,') : l).join('\n');
+            expect((await processDocuments([book(bad(5))])).outputs.heldBack).toHaveLength(5);
+            const c = await processDocuments([book(bad(6))]); expect([c.status, c.quarantine[0].status]).toEqual(['QUARANTINED', 'TOO_MANY_BAD_ROWS']);
+        });
+        it('a file laid out by AI still stops: there, every row is what proves the reading', async () => {
+            const bytes = repack(workbook().bytes, p => { for (const k of Object.keys(p)) if (/sharedStrings|worksheets/.test(k)) p[k] = p[k].replaceAll('BANK-DEMO-0002', ''); });
+            expect((await processDocuments([input(WORKBOOK, bytes)], undefined, undefined, { interpreter: recorded })).status).toBe('QUARANTINED');
+        });
+    });
+    describe('FinGence\'s own columns with real Excel numbers and dates, as Excel saves them', () => {
         const text = (name: string) => readFileSync(join('public/demo', name), 'utf8');
-        const bank = text(BANK).replace(',2026-03-31,2026-03,XCF2297N2XYL,', ',2026-03-32,2026-03,XCF2297N2XYL,');
-        expect(bank).not.toBe(text(BANK));
-        const c = await processDocuments([input('books.xlsx', textWorkbook([['Bank', bank], ['Ledger', text(LEDGER)]]))]);
-        expect(c.status).toBe('QUARANTINED');
-        expect(c.stages.at(-1)).toMatchObject({ id: 'EXTRACT', decision: 'QUARANTINED' });
-        expect(c.quarantine).toContainEqual(expect.objectContaining({ kind: 'DOCUMENT', status: 'HELD_ROWS_IN_READ_DOCUMENT' }));
+        /** A day as the number that Excel stores for it. */
+        const serial = (iso: string) => String(Date.parse(`${iso}T00:00:00Z`) / 86_400_000 + 25_569);
+        /** The same workbook with amounts as numbers, days as dates, and "2026-03" as the first of March, which is what Excel makes of it. */
+        const saved = (sheets: [string, string][], change: (xml: string) => string = x => x) => input('saved.xlsx', repack(textWorkbook(sheets), p => {
+            p['xl/styles.xml'] = '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs></styleSheet>';
+            p['[Content_Types].xml'] = p['[Content_Types].xml'].replace('</Types>', '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+            p['xl/_rels/workbook.xml.rels'] = p['xl/_rels/workbook.xml.rels'].replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+            for (const k of Object.keys(p)) if (/worksheets/.test(k)) p[k] = change(p[k].replace(/ t="inlineStr"><is><t[^>]*>([^<]*)<\/t><\/is>/g, (all, v: string) => /^-?\d+\.\d\d$/.test(v) ? `><v>${Number(v)}</v>` : /^\d{4}-\d\d-\d\d$/.test(v) ? ` s="1"><v>${serial(v)}</v>` : /^\d{4}-\d\d$/.test(v) ? ` s="1"><v>${serial(`${v}-01`)}</v>` : all));
+        }));
+        const all = (bank = text(BANK)): [string, string][] => [['Bank', bank], ['Ledger', text(LEDGER)], ['History', text(HISTORY)]];
+        it('gives the same figures as the CSV files, history and forecast included', async () => {
+            const c = await processDocuments([saved(all())]);
+            expect(figures(c)).toEqual(figures(await processDocuments([sample(BANK), sample(LEDGER), sample(HISTORY)])));
+            expect(c.documents.every(d => d.interpretation === null)).toBe(true); expect(c.outputs.heldBack).toEqual([]);
+            expect((c.documents[1].source as WorksheetSource).notes.join(' ')).toMatch(/\d+ amounts stored without two decimals written with them/);
+        });
+        it('holds back only the row that is really wrong', async () => {
+            const c = await processDocuments([saved(all(text(BANK).replace(',2026-03-31,2026-03,XCF2297N2XYL,', ',31 March?,2026-03,XCF2297N2XYL,')))]);
+            expect(c.outputs.heldBack.map(h => h.reason)).toEqual(['invalid date']);
+        });
+        it('never rounds: an amount with a third decimal is held back, and so is a month that is not a whole month', async () => {
+            const third = await processDocuments([saved(all(), x => /BankTransactionID/.test(x) ? x.replace('<v>2615.15</v>', '<v>2615.155</v>') : x)]); expect(third.outputs.heldBack.map(h => h.reason)).toEqual(['invalid amount']);
+            const day = await processDocuments([saved(all(), x => /BankTransactionID/.test(x) ? x.replace(new RegExp(`(<c r="G2" s="1"><v>)${serial('2026-03-01')}`), `$1${serial('2026-03-05')}`) : x)]); expect(day.outputs.heldBack.map(h => h.reason)).toEqual(['invalid statement month']);
+        });
+        it('leaves an amount that is text, and any other layout, exactly as it is', async () => {
+            const typed = await processDocuments([saved(all(), x => /BankTransactionID/.test(x) ? x.replace(/<c r="K2"><v>[^<]*<\/v><\/c>/, '<c r="K2" t="inlineStr"><is><t>2615</t></is></c>') : x)]); expect(typed.outputs.heldBack.map(h => h.reason)).toEqual(['invalid amount']);
+            const r = await expandWorkbook('a.xlsx', repack(textWorkbook([['S', 'Date,Amount\n2026-03-01,x\n2026-03-02,y']]), p => { p['xl/worksheets/sheet1.xml'] = p['xl/worksheets/sheet1.xml'].replace(/ t="inlineStr"><is><t[^>]*>x<\/t><\/is>/, '><v>1250</v>'); }), 'x');
+            expect('error' in r ? r.error : new TextDecoder().decode(r.worksheets[0].bytes)).toBe('Date,Amount\n2026-03-01,1250\n2026-03-02,y\n');
+        });
     });
     // Was: any two statements were ambiguous. Sheets of different months are joined now (tests/document-ingestion/join.test.ts); a copy still stops the run.
     it('the same bank statement on two sheets stops the run, as two files would', async () => {

@@ -222,10 +222,11 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         return finish('QUARANTINED', null);
     }
     // More than 10% of a document's rows held back stops it. So does any held row in a document whose rows were rebuilt
-    // (read from a worksheet, a PDF or a scan, or laid out by AI): its line could not be pointed to in the original.
+    // (read from a PDF or a scan, or laid out by AI): its line could not be pointed to in the original, and there every row
+    // is part of what proves the reading. A worksheet keeps its rows, so there the line is the row in Excel.
     for (const { doc: d, read } of [...bankParts, ...ledgerParts]) {
         const stop = tooManyHeld(read.heldBack.length, read.rows) ? { status: 'TOO_MANY_BAD_ROWS', reason: `${read.heldBack.length} of its ${read.rows} rows could not be read, more than 10%, so the document is not processed.` }
-            : (d.interpretation || d.source) && read.heldBack.length ? { status: 'HELD_ROWS_IN_READ_DOCUMENT', reason: 'Some rows could not be read, and this document\'s rows were rebuilt from a worksheet, PDF, scan or AI layout, so they cannot be pointed to in the original.' } : null;
+            : (d.interpretation || (d.source && d.source.kind !== 'WORKSHEET')) && read.heldBack.length ? { status: 'HELD_ROWS_IN_READ_DOCUMENT', reason: 'Some rows could not be read, and this document\'s rows were rebuilt from a PDF, scan or AI layout, so they cannot be pointed to in the original.' } : null;
         if (!stop) continue;
         if (several) return notJoined('EXTRACT', { side: d.role === 'BANK_STATEMENT' ? 'BANK' : 'LEDGER', code: 'NOT_READ', why: `${d.name} could not be read, so the months were not joined.`, next: `Correct it and process again: ${read.heldBack.length} of its ${read.rows} rows could not be read.` });
         quarantine.push({ kind: 'DOCUMENT', reference: d.name, ...stop });

@@ -5,7 +5,7 @@
 export const MEANINGS: { term: string; meaning: string; todo: string; href: string; page: string }[] = [
     { term: 'Set aside', href: '/data', page: 'Documents', meaning: 'FinGence could not check a whole document, so it gives no figures from it instead of guessing.',
         todo: 'Open Documents and read the reason beside the document. Correct the file or export it again, then process it once more.' },
-    { term: 'Held back', href: '/data#held-back', page: 'Documents', meaning: 'One row of a CSV file could not be read. The rest was processed, and that row is in no total.',
+    { term: 'Held back', href: '/data#held-back', page: 'Documents', meaning: 'One row of a CSV or Excel file could not be read. The rest was processed, and that row is in no total.',
         todo: 'Documents lists the row with its line and the reason. Correct that line in your file, then process it again.' },
     { term: 'Needs you', href: '/', page: 'Today', meaning: 'A record looks unusual, has no explanation, or is missing from your books. It is a reason to look, never a finding of fraud.',
         todo: 'Compare it with the original papers, correct your books if they are wrong, then process again.' },

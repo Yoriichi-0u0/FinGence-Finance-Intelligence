@@ -81,8 +81,9 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
 - **When the whole file still stops.**
   - It cannot be read as one document (encoding, header, mixed business or currency).
   - More than 10% of its rows are held back (`tooManyHeld`).
-  - A row is held back in a document whose rows were rebuilt (a worksheet, a PDF, a scan or an AI layout), because its line is not the original's.
+  - A row is held back in a document whose rows were rebuilt (a PDF, a scan or an AI layout), because its line is not the original's, and with an AI layout every row is part of what proves the reading. This holds for a CSV and an Excel file too when AI had to read their layout.
   - The two readers of a document hold back different lines (`heldLinesAgree`, checked in Verify).
+- **Excel.** A worksheet with FinGence's own column names follows the CSV rule since 27 December 2026. `expandWorkbook` writes row n of the worksheet as line n, so the line shown is the row in Excel. Under those names only, it also writes an amount that Excel stores as 4200 as 4200.00, and the first of March in `StatementMonth` as 2026-03 (`asOwnColumn`). Before, such a file stopped completely. Nothing is rounded: a third decimal holds the row back. A formula or an error cell such as #REF! still stops the whole workbook, with its reason.
 - **Reconciliation.** `reconcile` receives the held lines. A record that a held line of the other document could be the partner of is unexplained, never "in transit", "not yet presented" or given a correcting entry. A readable amount must match, and a readable date must fall within the clearing windows. The reference never narrows it.
 - **Where it shows.**
   - `outputs.heldBack` holds the rows. Documents lists them (`#held-back`) and its badge counts them.
