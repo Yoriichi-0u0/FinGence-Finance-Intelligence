@@ -45,7 +45,7 @@ export type VerifiedInterpretation = {
 const ID_HEADING = /^\s*(?:(?:txn|transaction|trans|entry|voucher|journal|jv|record|line|posting)(?:\s*(?:id|no\.?|number|#))?|id|id transaksi|no\.?\s*(?:baucar|rekod|transaksi|kemasukan))\s*$/i;
 const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account no\.?|kod akaun)\b/i;
 /** Headings of a column that says whose money it is, or in which currency, for when the layout does not name that column. */
-const SCOPE_HEADING = /^\s*(currency|curr\.?|ccy|mata wang|mata uang|währung|devise|business|company|entity|entiti|syarikat|customer id)\b/i;
+const SCOPE_HEADING = /^\s*(?:(?:currency|curr\.?|ccy)(?: code)?|mata wang|mata uang|währung|devise|(?:business|entity) (?:id|code|no\.?)|(?:id|kod) entiti)\s*$/i;
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
 const OPENING_LINE = /\b(opening|brought forward|b\/f|baki awal|baki dibawa|saldo awal|anfangssaldo|alter saldo)\b/i;
 const BALANCE_LINE = /\b(opening|closing|brought forward|carried forward|b\/f|c\/f|baki awal|baki akhir|baki dibawa|saldo awal|saldo akhir|anfangssaldo|endsaldo|alter saldo|neuer saldo)\b/i;

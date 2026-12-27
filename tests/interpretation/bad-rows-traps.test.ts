@@ -87,8 +87,15 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
     });
     it('a currency or business column that the layout does not name counts too, by its heading', () => {
         const v = (heading: string, usual: string, value: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push(heading); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push(usual); }); rows[25][0] = '31 March?'; rows[25][7] = value; });
-        for (const [heading, usual, other] of [['Currency', 'MYR', 'USD'], ['Ccy', 'MYR', 'USD'], ['Mata Wang', 'MYR', 'USD'], ['Business ID', 'DEMO-001', 'DEMO-002'], ['Company', 'Rimba', 'Borneo']])
+        for (const [heading, usual, other] of [['Currency', 'MYR', 'USD'], ['Ccy', 'MYR', 'USD'], ['Mata Wang', 'MYR', 'USD'], ['Business ID', 'DEMO-001', 'DEMO-002'], ['Entity Code', 'E1', 'E2']])
             expect([heading, v(heading, usual, usual).decision, v(heading, usual, other).decision]).toEqual([heading, 'AUTO_ACCEPTED', 'QUARANTINED']);
+        // These can differ from row to row in one account: a payee, or an amount.
+        for (const heading of ['Company Name', 'Company', 'Customer ID', 'Entity Name', 'Currency Amount']) expect([heading, v(heading, 'Rimba', 'Borneo').decision]).toEqual([heading, 'AUTO_ACCEPTED']);
+    });
+    it('a printed total that includes an amount nobody can read stays a total, and changes nothing', () => {
+        const kept = (total: boolean) => judge(LEDGER, rows => { const r = rows[25]; r[r[5] ? 5 : 6] = 'see bank'; if (total) rows.push(['', '', '', 'Total debits', '', '68,633.32', ''], ['', '', '', 'Total credits', '', '', '40,401.31']); });
+        const [plain, totalled] = [kept(false), kept(true)];
+        expect([totalled.decision, held(totalled), totalled.canonical!.net]).toEqual(['AUTO_ACCEPTED', [[26, null]], plain.canonical!.net]);
     });
     it('money in and out taken for each other stops a ledger with a bad row, as it stops one without', () => {
         for (const spoiled of [false, true]) {
