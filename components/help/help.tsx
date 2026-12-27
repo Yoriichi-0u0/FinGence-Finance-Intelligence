@@ -67,7 +67,7 @@ export function HelpPage() {
             <Panel id="limits" className="scroll-mt-20" title="What FinGence does not do">
                 <ul className={`${body} list-disc pl-9 sm:pl-10`}>
                     {KNOWN_LIMITATIONS.map(([title, detail]) => <li key={title}><strong>{title}</strong> {detail}</li>)}
-                    <li><strong>One bad row stops an Excel, PDF or scanned file.</strong> Only a CSV file can have single rows held back.</li>
+                    <li><strong>One bad row stops a PDF, a scan, and a file whose layout AI had to read.</strong> A CSV or Excel file with FinGence&apos;s own column names can have up to one row in ten held back.</li>
                 </ul>
             </Panel>
             <Panel id="privacy" className="scroll-mt-20" title="Your data and privacy">

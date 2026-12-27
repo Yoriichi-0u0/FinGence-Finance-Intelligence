@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **One bad row no longer stops an Excel file:** as with a CSV, up to one row in ten is set aside, listed with its row in Excel, and left out of every total. This is for files with FinGence's own column names. (#253)
+- **Excel files saved from Excel itself can be read:** amounts such as 4200 and dates stored the Excel way used to stop a file with FinGence's own column names. (#253)
 - **Fin no longer says the same thing twice:** the month-end check goes through the open items, and "What Fin found" now tells you about the rest of the period, such as a large change or a payment to a new payee. (#252)
 - **No record IDs in what Fin writes:** the reason why the books confirm a payment could bring one in. It is now refused. (#252)
 - **Fin starts the month-end check by itself:** right after you process documents, Fin looks into up to five open items and says what to compare or which paper to find. One click goes on with the rest. A run opened from History still waits for you. Nothing is settled or changed. (#251)
