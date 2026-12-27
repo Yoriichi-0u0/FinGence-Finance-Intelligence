@@ -48,7 +48,7 @@ export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: 
 
 // ---- The month-end check: every open item, one by one ----
 export const MONTH_END_VERSION = 'fingence-month-end-v1';
-/** How many open items Fin takes on without being asked: about US$0.16 for one and US$0.25 for five. A click goes on with the rest. */
+/** How many open items Fin takes on without being asked: about US$0.16 for one and US$0.25 to US$0.42 for five. A click goes on with the rest. */
 export const FIRST_ITEMS = 5;
 /** FIRST: the first few only. REST: what the team's kept finding does not cover yet. Absent: from the beginning, as far as the list goes. */
 export type MonthEndPart = 'FIRST' | 'REST';

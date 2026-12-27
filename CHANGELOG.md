@@ -10,6 +10,7 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **FinGence says which row stops a file:** for a CSV or Excel file with its own headings, "Row 20 stops it: the date “31 March?” cannot be read", where it used to say only that some dates could not be read. (#254)
 - **One bad row no longer stops an Excel file:** as with a CSV, up to one row in ten is set aside, listed with its row in Excel, and left out of every total. This is for files with FinGence's own column names. (#253)
 - **Excel files saved from Excel itself can be read:** amounts such as 4200 and dates stored the Excel way used to stop a file with FinGence's own column names. (#253)
 - **Fin no longer says the same thing twice:** the month-end check goes through the open items, and "What Fin found" now tells you about the rest of the period, such as a large change or a payment to a new payee. (#252)

@@ -1,4 +1,4 @@
-import type { GateId } from '../interpretation/gates';
+import type { GateCheck, GateId } from '../interpretation/gates';
 import type { ProcessedDocument } from './ingest';
 
 /**
@@ -31,6 +31,14 @@ const BY_CHECK: Record<GateId, SetAside> = {
     scope: says('It does not clearly say whose account it is, which currency it is in, or which period it covers.', 'Include the first page, with the account number, the currency and the statement period.'),
     account: says('It is not clear that this ledger covers one bank or cash account.', 'Export the ledger of one bank or cash account, with the account named at the top.'),
 };
+/** One row stops the file. A PDF's or a scan's rows were put together by FinGence, so there the number would mislead. */
+function rowStops(check: { id: string; row: NonNullable<GateCheck['row']> }, rebuilt: boolean): SetAside {
+    const { row } = check;
+    const others = row.more ? ` ${row.more} more ${row.more === 1 ? 'row has' : 'rows have'} a problem like it.` : '';
+    return says(`${rebuilt ? 'One line' : `Row ${row.line}`} stops it: ${row.problem}.${others}`, check.id === 'balance' && /does not follow/.test(row.problem) ? BY_CHECK.balance.next : rebuilt ? `Check it in the original. ${EXPORT}`
+        : row.layout ? `Compare ${row.more ? 'those rows' : 'that row'} with the others in the original file. If ${row.more ? 'they differ from them, correct them' : 'it differs from them, correct it'} and process the file again. If ${row.more ? 'they are' : 'it is'} right, use another export of the file.`
+        : `Correct ${row.more ? 'those rows' : 'that row'} in the original file and process it again. Do not delete ${row.more ? 'them' : 'it'}: a missing row can go unnoticed.`);
+}
 const HISTORY: [RegExp, SetAside][] = [
     [/^History does not agree with/, says('Its transactions do not match the bank statement for the same months.', 'Export the history again from the same account as the statement, covering all of its months, and process again.')],
     [/^History does not cover/, says('It is of another business, or in another currency, than the bank statement.', 'Choose the history of the same account, and process again.')],
@@ -42,13 +50,14 @@ const CURRENCY: SetAside = { why: 'Everything in it could be read, but it never 
 const BUSY = new Set(['RATE_LIMITED', 'CLIENT_RATE_LIMITED', 'BUDGET_RATE_LIMITED']);
 
 /** Null when the document was accepted. */
-export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'> & Partial<Pick<ProcessedDocument, 'bytes'>>): SetAside | null {
+export function setAside(d: Pick<ProcessedDocument, 'decision' | 'reason' | 'interpretation'> & Partial<Pick<ProcessedDocument, 'bytes' | 'source'>>): SetAside | null {
     if (d.decision === 'AUTO_ACCEPTED') return null;
     const i = d.interpretation;
     if (i?.needs === 'CURRENCY') return CURRENCY;
     if (i?.error === 'READ_LIMIT') return says('Its layout is new to FinGence, and this run already asked AI about as many files as it can.', 'Process fewer files at once.');
     if (i?.error) return says('Its layout is new to FinGence, and the AI that reads new layouts could not be reached.', BUSY.has(i.error) ? 'Wait a minute, then process it again.' : 'Process it again later, or use a layout FinGence already knows.');
     const check = i?.checks.find(k => !k.passed);
+    if (check?.row) return rowStops({ id: check.id, row: check.row }, d.source?.kind === 'PDF_TEXT' || d.source?.kind === 'OCR');
     if (check) return BY_CHECK[check.id as GateId] ?? LAYOUT;
     if (/^(?:Not read|Workbook not read)/.test(d.reason)) return says('FinGence could not read any text or table in this file.', 'Check that it opens and is not locked with a password. If it is a scan, try a clearer one.');
     if (d.bytes === 0) return says('It is empty.', 'Export it again, then process again.');
