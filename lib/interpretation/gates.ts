@@ -44,6 +44,8 @@ export type VerifiedInterpretation = {
 /** Headings that name a record identifier (not a reference or cheque number, which are separate fields). */
 const ID_HEADING = /^\s*(?:(?:txn|transaction|trans|entry|voucher|journal|jv|record|line|posting)(?:\s*(?:id|no\.?|number|#))?|id|id transaksi|no\.?\s*(?:baucar|rekod|transaksi|kemasukan))\s*$/i;
 const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account no\.?|kod akaun)\b/i;
+/** Headings of a column that says whose money it is, or in which currency, for when the layout does not name that column. */
+const SCOPE_HEADING = /^\s*(currency|curr\.?|ccy|mata wang|mata uang|währung|devise|business|company|entity|entiti|syarikat|customer id)\b/i;
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
 const OPENING_LINE = /\b(opening|brought forward|b\/f|baki awal|baki dibawa|saldo awal|anfangssaldo|alter saldo)\b/i;
 const BALANCE_LINE = /\b(opening|closing|brought forward|carried forward|b\/f|c\/f|baki awal|baki akhir|baki dibawa|saldo awal|saldo akhir|anfangssaldo|endsaldo|alter saldo|neuer saldo)\b/i;
@@ -244,7 +246,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const ends = { ...stated, closingBelow: printedBalances(below, numberFormat).closing !== null };
     few = badRows(region, layout, ends.opening);
     // A bad row must belong to the same account, business and currency as the others, as far as it says so.
-    const scopeColumns = [c.currency, c.businessId, c.businessName, c.account, ...(ledger && c.account === null ? [header.findIndex((h, i) => !indices.includes(i) && ACCOUNT_HEADING.test(h))] : [])].filter((i): i is number => i !== null && i >= 0);
+    const scopeColumns = [...[c.currency, c.businessId, c.businessName, c.account].filter((i): i is number => i !== null), ...header.flatMap((h, i) => !indices.includes(i) && (SCOPE_HEADING.test(h) || ledger && ACCOUNT_HEADING.test(h)) ? [i] : [])];
     const oneScope = scopeColumns.every(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean)).size <= 1);
     // A file that ends inside its last row can have been cut off there, unless the closing balance is printed and followBalance reaches it.
     const cutOff = !!region.length && region.at(-1)!.row.length < width && !below.length && (c.balance === null || ends.closing === null);

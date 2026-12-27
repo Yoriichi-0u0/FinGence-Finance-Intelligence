@@ -10,7 +10,7 @@ the new version and its date.
 
 ## [Unreleased]
 
-- **One bad row no longer stops a ledger with its own headings either:** up to one row in ten is set aside and listed. Nothing in a ledger says what an unreadable amount was, so it is shown as unknown. (#256)
+- **One bad row no longer stops a ledger with its own headings either,** nor a bank statement without a running balance: up to one row in ten is set aside and listed. Nothing in such a file says what an unreadable amount was, so it is shown as unknown. (#256)
 - **One bad row no longer stops a bank statement with its own headings:** when the statement has a running balance, up to one row in ten is set aside. The balance also tells what an unreadable amount was, and the page shows it. (#255)
 - **A damaged first or last row is never left out unnoticed:** in a file with its own headings, such a row without a date, or cut off before its amount, used to be missing from the totals with only a small note. Now it is set aside and listed, or it stops the file. (#255)
 - **FinGence says which row stops a file:** for a CSV or Excel file with its own headings, "Row 20 stops it: the date “31 March?” cannot be read", where it used to say only that some dates could not be read. (#254)

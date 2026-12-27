@@ -85,6 +85,17 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
         const v = (account: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Account'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('1000 Bank'); }); rows[25][0] = '31 March?'; rows[25][7] = account; });
         expect(v('2000 Payables').decision).toBe('QUARANTINED');
     });
+    it('a currency or business column that the layout does not name counts too, by its heading', () => {
+        const v = (heading: string, usual: string, value: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push(heading); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push(usual); }); rows[25][0] = '31 March?'; rows[25][7] = value; });
+        for (const [heading, usual, other] of [['Currency', 'MYR', 'USD'], ['Ccy', 'MYR', 'USD'], ['Mata Wang', 'MYR', 'USD'], ['Business ID', 'DEMO-001', 'DEMO-002'], ['Company', 'Rimba', 'Borneo']])
+            expect([heading, v(heading, usual, usual).decision, v(heading, usual, other).decision]).toEqual([heading, 'AUTO_ACCEPTED', 'QUARANTINED']);
+    });
+    it('money in and out taken for each other stops a ledger with a bad row, as it stops one without', () => {
+        for (const spoiled of [false, true]) {
+            const v = judge(LEDGER, rows => { if (spoiled) rows[25][0] = '31 March?'; }, p => { [p.columns.debit, p.columns.credit] = [p.columns.credit, p.columns.debit]; });
+            expect([spoiled, v.decision]).toEqual([spoiled, 'QUARANTINED']);
+        }
+    });
     it('a second fault in the same row does not hide the first sign of a wrong layout', () => {
         const at = (r: Row) => r[5] ? 5 : 6;
         expect(judge(LEDGER, rows => { const r = rows[25]; r[0] = '31 March?'; r[at(r)] = '1.250,00'; }).decision).toBe('QUARANTINED');
