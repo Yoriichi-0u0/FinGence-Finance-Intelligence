@@ -81,7 +81,8 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
 - **When the whole file still stops.**
   - It cannot be read as one document (encoding, header, mixed business or currency).
   - More than 10% of its rows are held back (`tooManyHeld`).
-  - A row is held back in a document whose rows were rebuilt (a PDF, a scan or an AI layout), because its line is not the original's, and with an AI layout every row is part of what proves the reading. This holds for a CSV and an Excel file too when AI had to read their layout.
+  - A row is held back in a document whose rows were rebuilt (a PDF or a scan), because its line is not the original's and a bad row can mean a misread page.
+  - AI had to read the layout, and the running balance does not prove the rest (next section).
   - The two readers of a document hold back different lines (`heldLinesAgree`, checked in Verify).
 - **Excel.** A worksheet with FinGence's own column names follows the CSV rule since 27 December 2026. `expandWorkbook` writes row n of the worksheet as line n, so the line shown is the row in Excel. Under those names only, it also writes an amount that Excel stores as 4200 as 4200.00, and the first of March in `StatementMonth` as 2026-03 (`asOwnColumn`). Before, such a file stopped completely. Nothing is rounded: a third decimal holds the row back. A formula or an error cell such as #REF! still stops the whole workbook, with its reason.
 - **Reconciliation.** `reconcile` receives the held lines. A record that a held line of the other document could be the partner of is unexplained, never "in transit", "not yet presented" or given a correcting entry. A readable amount must match, and a readable date must fall within the clearing windows. The reference never narrows it.
@@ -97,6 +98,20 @@ A bank statement or ledger with a few unreadable rows is processed. Each such ro
 ### Which row stops a file that AI read
 
 `badRows` in `lib/interpretation/bad-rows.ts` goes through the rows of a table under the layout AI proposed, and says for each bad one which check it fails and why. When one row in ten or fewer fail a check, the check carries the first of them (`GateCheck.row`), and the page names it (`rowStops` in `set-aside.ts`). With more, it is the layout, and the general sentence stays. `layout: true` marks a row that another known format does read: then the proposal may be wrong and not the row. PDFs and scans get no row number, because their rows were put together by FinGence.
+
+### Rows held back in a file that AI read
+
+In a CSV or Excel bank statement with a running balance, `verifyProposal` leaves the bad rows out instead of stopping, and every other row passes every check it passed before.
+
+- **When.** At most one row in ten is bad, and no bad row shows a fault marked `layout: true`: something that can be read, so that the layout may be wrong and not the row. That is a cell written like a number or a date in another format, known or not; an unknown word for money in or out; a missing, repeated or unusable ID, reference or description; and a missing date in a row that shows a date in another column. A second fault in the same row counts too. The bad rows must also agree with the others on currency, business and account.
+- **The proof.** `followBalance` walks over all rows, the bad ones included, from the printed opening balance to the printed closing one. Where every amount is known, each balance must be reached exactly, or the file stops.
+- **What a bad row was worth.** One missing amount between two known balances is worked out. Next to it, a readable amount in another bad row proves nothing, so then only the sum is known, and the reason says so. A row whose cells have shifted must show the amount that is worked out for it, if it shows any.
+- **A file that was cut off.** When the file ends inside its last row, more rows may be missing, so it stops, unless a printed closing balance is reached. Past the last balance, a closing balance proves an amount only when it stands under the table, or when the row itself shows that amount.
+- **An amount that no balance confirms** (a bad first or last row, with no balance printed before or after it) is shown as unknown, also when it can be read. The balance it leads to is kept for joining months, so a wrong one still shows. When a bad row hides that balance, the files are not joined (`hidden` in `account-facts.ts`).
+- **A row without money** is a record only when its balance equals the one above it (for the first row, the printed opening balance). Otherwise its amount is missing.
+- **First and last rows.** A row there that lost its date, or was cut off, is a bad row, not a title or a footer (`damaged` in `gates.ts`). Subtotals and dated notes are left out as before. Until 27 December 2026 such a row was left out with only a note. Where it cannot be held back, it now stops the file.
+- **Where it goes.** `canonical.held`, then `InterpretationRecord.heldBack`, then `outputs.heldBack`, by its row in the file. The canonical form holds only the kept rows.
+- **The exam.** `tests/interpretation/bad-rows-exam.ts` spoils rows at random and compares every figure with the known answer, under right and wrong layouts, with two faults in a row, and with the file cut off. `bad-rows-traps.test.ts` holds the files a review got a wrong figure through with.
 
 ### The document beside what was read
 

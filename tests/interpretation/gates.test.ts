@@ -138,9 +138,18 @@ describe('adversarial documents', () => {
     });
     it('a malformed final transaction is never silently dropped', () => {
         const text = readFileSync(join('public/demo/unfamiliar', BANK), 'utf8').replace('DEMO BANK BERHAD MONTHLY ACCOUNT FEE,', 'DEMO BANK BERHAD, MONTHLY ACCOUNT FEE,');
-        const r = verifyProposal(readTable(new TextEncoder().encode(text))!, CORRECT[BANK]);
-        expect(r.decision).toBe('QUARANTINED');
-        expect(failed(r)).toContain('excluded');
+        const table = readTable(new TextEncoder().encode(text))!, line = text.split('\n').findIndex(l => l.includes('DEMO BANK BERHAD, MONTHLY')) + 1;
+        // It is held back by its row, with what the balances say it was worth, and the file says so.
+        const r = verifyProposal(table, CORRECT[BANK]), clean = verifyProposal(unfamiliar(BANK), CORRECT[BANK]).canonical!;
+        const cents = (v: string) => BigInt(v.replace('.', ''));
+        expect([r.decision, r.canonical!.rows, r.canonical!.held.map(h => h.line)]).toEqual(['AUTO_ACCEPTED', clean.rows - 1, [line]]);
+        expect(BigInt(r.canonical!.held[0].signedCents!)).toBe(cents(clean.net) - cents(r.canonical!.net));
+        expect(r.canonical!.held[0].reason).toContain('printed closing balance');
+        expect(r.disclosures.join(' ')).toContain(`row ${line}`);
+        // Rows that FinGence put together itself, from a PDF or a scan, are still never set aside.
+        const pdf = verifyProposal(table, CORRECT[BANK], { extracted: 'PDF_TEXT' });
+        expect(pdf.decision).toBe('QUARANTINED');
+        expect(failed(pdf)).toContain('excluded');
     });
     it('foreign currency is refused', () => {
         const p = edit(CORRECT[BANK], p => { p.scope.currency = { line: 5, literal: 'USD' }; });

@@ -14,6 +14,7 @@ import type { AccountFacts } from '../interpretation/account-facts';
 import { InterpreterUnavailable, retryKey, type InterpretationResult, type LayoutInterpreter, type ModelReceipt } from '../interpretation/contracts';
 import { buildEvidence, guessHeaderLine, readTable, type Table } from '../interpretation/evidence';
 import { reuseProposal } from '../interpretation/reuse';
+import type { HeldRow } from '../held-back/rows';
 import { verifyProposal, verifyWithDisputes, type FieldMapping, type GateCheck, type GateOptions } from '../interpretation/gates';
 import { expandWorkbook, isWorkbook, type WorksheetSource } from '../interpretation/workbook';
 import { extractDocument, isExtractable, pagesToOcr, type ExtractedSource, type Extractor } from '../interpretation/extract';
@@ -49,7 +50,7 @@ export type DocumentReading = { rows: string[][]; records: { id: string; line: n
 /** A model's layout proposal and what the deterministic gates concluded about it. */
 export type InterpretationRecord = {
     method: 'AI_LAYOUT_PROPOSAL'; receipt: ModelReceipt | null; proposal: unknown; error: string | null;
-    decision: Decision; summary: string; checks: GateCheck[]; mapping: FieldMapping[]; disclosures: string[];
+    decision: Decision; summary: string; /** Rows of an accepted file that could not be read, by their row in it. */ heldBack?: HeldRow[]; checks: GateCheck[]; mapping: FieldMapping[]; disclosures: string[];
     canonicalSha256: string | null; canonicalNet: string | null; mappingHash: string | null;
     /** What only a person can add before the document can be used, and the currency they gave. */
     needs?: 'CURRENCY' | null; statedCurrency?: string;
@@ -265,6 +266,7 @@ export async function ingestDocuments(inputs: DocumentInput[], options: Ingestio
                 if (record.firstAttempt) record.disclosures = [`The first AI proposal failed the "${record.firstAttempt.check}" check (${record.firstAttempt.detail}); the model was asked once more, and its second proposal went through every check again.`, ...record.disclosures];
                 if (verdict.canonical && verdict.mappingKey) {
                     bytes = verdict.canonical.bytes; lineage = { canonical: bytes, lines: verdict.canonical.lineage };
+                    if (verdict.canonical.held.length) record.heldBack = verdict.canonical.held;
                     record.canonicalSha256 = await digest(bytes); record.canonicalNet = verdict.canonical.net;
                     // Identity follows the verified canonical content, so equivalent proposals give the same processing ID.
                     record.mappingHash = record.canonicalSha256.slice(0, 16);

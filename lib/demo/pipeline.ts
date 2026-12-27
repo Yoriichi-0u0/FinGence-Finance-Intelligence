@@ -261,9 +261,13 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         const alike = [...bankDocs, ...ledgerDocs].filter(x => x.name === d.name).length > 1, kind = side === 'BANK' ? 'bank statement' : 'general ledger';
         return !alike ? d.name : several ? `${d.name} (${kind}, ${periodWords([...new Set(part.read.source.rows.map(r => r.date.slice(0, 7)))].sort())})` : `${d.name} (${kind})`;
     };
+    /** The lines that the readers of FinGence's own columns held back, for the check that both held back the same ones. */
+    const byReaders: Record<JoinSide, { line: number }[]> = { BANK: [], LEDGER: [] };
     outputs.heldBack = ([['BANK', bankParts], ['LEDGER', ledgerParts]] as const).flatMap(([side, parts]) => parts.flatMap((p, i) => {
-        const lines = p.read.heldBack.length ? linesOf(p.doc) : [], document = labelOf(p.doc, p, side);
-        return p.read.heldBack.map((h): HeldBackRow => ({ document, side, line: lines[h.line - 1] ?? h.line, reason: h.reason, recordId: h.recordId === null ? null : idIn(side, i, h.recordId, h.line), date: h.date, reference: h.reference, signedAmount: h.signedCents === null ? null : fromCents(BigInt(h.signedCents)) }));
+        // A file that AI read names its rows itself; what continues from it is the canonical form, which no longer has them.
+        const lines = p.read.heldBack.length ? linesOf(p.doc) : [], document = labelOf(p.doc, p, side), byLayout = p.doc.interpretation?.heldBack;
+        if (!byLayout) byReaders[side].push(...p.read.heldBack.map(h => ({ line: lines[h.line - 1] ?? h.line })));
+        return (byLayout ?? p.read.heldBack).map((h): HeldBackRow => ({ document, side, line: (byLayout ? undefined : lines[h.line - 1]) ?? h.line, reason: h.reason, recordId: h.recordId === null ? null : idIn(side, i, h.recordId, h.line), date: h.date, reference: h.reference, signedAmount: h.signedCents === null ? null : fromCents(BigInt(h.signedCents)) }));
     }));
     for (const h of outputs.heldBack) quarantine.push({ kind: 'ROW', reference: `${h.document} line ${h.line}`, status: 'ROW_HELD_BACK', reason: h.reason });
     const heldLines: HeldLine[] = outputs.heldBack.map(h => ({ side: h.side, document: h.document, line: h.line, reason: h.reason, recordId: h.recordId, date: h.date, reference: h.reference, signedCents: h.signedAmount === null ? null : toCents(h.signedAmount).toString() }));
@@ -317,6 +321,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const ledgerSeconds = ledgerParts.map(p => readLedgerIndependently(new TextDecoder().decode(p.bytes)));
     const ledgerRaw = ledgerSeconds.flatMap((x, i) => x.rows.map(r => names.LEDGER ? { ...r.raw, LedgerEntryID: idIn('LEDGER', i, r.raw.LedgerEntryID, r.line) } : r.raw));
     const heldIn = (list: ({ heldBack: HeldRow[] } | null)[]) => list.flatMap(x => x?.heldBack ?? []);
+    const layoutHeld = (parts: JoinPart[]) => parts.flatMap(p => p.doc.interpretation?.heldBack ?? []);
     const bankHeld = heldIn(bankParts.map(p => p.read)), ledgerHeld = heldIn(ledgerParts.map(p => p.read));
     const bankNormalized = bank.rows.reduce((n, r) => n + BigInt(r.signedCents), 0n), ledgerNormalized = ledger.rows.reduce((n, r) => n + BigInt(r.signedCents), 0n);
     const bankIndependent = bankRows.length ? sumCents(bankRows.map(r => r.signedAmount)) : null;
@@ -340,7 +345,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
         unmatched.push(...[...pool.values()].flat());
         return { m, ok: found === b.length, detail: `${m}: ${found} of the statement's ${b.length} accepted rows found in the history, which has ${extra} more row${extra === 1 ? '' : 's'}; ${possible} held-back line${possible === 1 ? '' : 's'} may fall in this month` };
     });
-    const extrasAccounted = accountedByHeldRows(unmatched.map(r => ({ date: r.date, reference: r.reference, signedCents: toCents(r.signedAmount).toString() })), bankHeld);
+    const extrasAccounted = accountedByHeldRows(unmatched.map(r => ({ date: r.date, reference: r.reference, signedCents: toCents(r.signedAmount).toString() })), [...bankHeld, ...layoutHeld(bankParts)]);
     const historyChecks = historyDoc && !historyProblem ? [check('history-period', bankMonths.length > 1 ? 'History months equal the verified statement' : 'History month equals the verified statement', monthAgreement.every(a => a.ok), monthAgreement.map(a => a.detail).join('; ')),
         ...(heldBank.length ? [check('history-held-lines', 'Every other history row is a held-back statement line', extrasAccounted, `${unmatched.length} history row${unmatched.length === 1 ? '' : 's'} beyond the accepted statement rows; ${extrasAccounted ? 'each is one held-back line by every field that was readable' : 'not every one can be identified as a held-back line'}`)] : [])] : [];
     // Both readers of each document must hold back the same lines and between them account for every row.
@@ -350,7 +355,7 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     const anyHeld = bankHeld.length + ledgerHeld.length + heldIn(bankSeconds).length + heldIn(ledgerSeconds).length > 0;
     const coreChecks = [
         ...(anyHeld ? [check('held-lines', 'Both readers of each document held back the same lines', bankAgree && ledgerAgree, bankAgree && ledgerAgree
-            ? `Both bank readers held back ${words(heldBank)}; the ledger readers held back ${words(outputs.heldBack.filter(h => h.side === 'LEDGER'))}.`
+            ? `Both bank readers held back ${words(byReaders.BANK)}; the ledger readers held back ${words(byReaders.LEDGER)}.`
             : `Counting no blank lines. Bank: normalizer ${words(bankHeld)}, second reader ${bankSeconds.every(x => x) ? words(heldIn(bankSeconds)) : 'unreadable'}. Ledger: normalizer ${words(ledgerHeld)}, second reader ${words(heldIn(ledgerSeconds))}.`)] : []),
         check('bank-parser', 'Second bank parser reads the same records', sameIds, `${bankRows.length} rows from the anomaly-source reader vs ${bank.rows.length} normalized`),
         check('bank-total', 'Bank signed total agrees across parsers', bankIndependent === bankNormalized, `${bankIndependent === null ? 'unavailable' : fromCents(bankIndependent)} vs ${fromCents(bankNormalized)}`),

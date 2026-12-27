@@ -9,10 +9,10 @@ import { parseProposal, type LayoutProposal } from './contracts';
 import { NUMBER_FORMAT_LIST, MALAY_MONTH_NAMES, MONTH_NAMES, SWAPPED, cents, parseAmount, parseDate, type DateFormat } from './formats';
 import { cashAccountAgreement, headingAgreement, roleAgreement, signedAgreement, tokenAgreement, type Agreement, type Meaning } from './lexicon';
 import type { Table } from './evidence';
-import { accountFacts, accountName, type AccountFacts } from './account-facts';
+import { accountFacts, accountName, printedBalances, type AccountFacts } from './account-facts';
 import { COUNTERPARTY_NOT_STATED } from '../poc-anomalies/source';
-import { tooManyHeld } from '../held-back/rows';
-import { badRows, RECORD_ID as ID, type BadRow } from './bad-rows';
+import { tooManyHeld, type HeldRow } from '../held-back/rows';
+import { badRows, followBalance, readRow, RECORD_ID as ID, type BadRow, type Followed, type PrintedBalances, type ReadRow, type RowLayout } from './bad-rows';
 export { COUNTERPARTY_NOT_STATED };
 
 /** Every check, in the order they run. Each has a plain explanation in lib/document-ingestion/set-aside.ts. */
@@ -30,7 +30,9 @@ export type VerifiedInterpretation = {
     mapping: FieldMapping[];
     disclosures: string[];
     /** Canonical CSV in the Phase 1 layout, with each canonical row's source line (0-based). */
-    canonical: { bytes: Uint8Array; rows: number; lineage: number[]; net: string; period: string; businessId: string } | null;
+    canonical: { bytes: Uint8Array; rows: number; lineage: number[]; net: string; period: string; businessId: string;
+        /** Rows left out because they cannot be read, each with the row of the file and what is known of it. */
+        held: HeldRow[] } | null;
     /** Stable description of the accepted semantics (rationale excluded), hashed into the processing ID. */
     mappingKey: string | null;
     /** The one thing only a person can add: every check passed up to the scope, and the document prints no currency. */
@@ -45,6 +47,10 @@ const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
 const OPENING_LINE = /\b(opening|brought forward|b\/f|baki awal|baki dibawa|saldo awal|anfangssaldo|alter saldo)\b/i;
 const BALANCE_LINE = /\b(opening|closing|brought forward|carried forward|b\/f|c\/f|baki awal|baki akhir|baki dibawa|saldo awal|saldo akhir|anfangssaldo|endsaldo|alter saldo|neuer saldo)\b/i;
+/** Words of a line that sums up, beside TOTAL_LINE and BALANCE_LINE. Only for a line without a date, an ID and a reference. */
+const SUM_LINE = /\b(sub-?totals?|sum|net|nett|balance|movement|bersih|baki)\b/i;
+/** Words of a dated line that is a note about the document. */
+const NOTE_LINE = /\b(end|page|printed|generated|report|statement|penyata|muka|tamat)\b/i;
 const csvCell = (v: string) => /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 const csv = (header: string[], rows: Record<string, string>[]) => [header.join(','), ...rows.map(r => header.map(h => csvCell(r[h] ?? '')).join(','))].join('\n') + '\n';
 export const CANONICAL_BANK_HEADER = ['BankTransactionID', 'BusinessID', 'BusinessName', 'AccountNumber', 'Currency', 'ValueDate', 'StatementMonth', 'BankReference', 'BankDescription', 'BankDirection', 'BankAmountMYR', 'SignedCashMovementMYR', 'Counterparty', 'SourceTransactionID'];
@@ -132,6 +138,18 @@ export type GateOptions = { extracted?: 'PDF_TEXT' | 'OCR'; scope?: { months: 'O
     /** The currency a person gave for a document that prints none. Never used when the document states or mentions another. */
     statedCurrency?: string };
 const PHASE1_SCOPE: NonNullable<GateOptions['scope']> = { months: 'ONE', currencies: ['MYR'] };
+/**
+ * The balances a file with bad rows opens and closes with: by its running balance, or by its amounts when every one is known. The
+ * amounts at the ends lead there, proven or not: when months are joined, the other month shows whether they were right.
+ */
+function balanceEnds(rows: ReadRow[], printed: PrintedBalances, running: boolean) {
+    const total = (list: ReadRow[]) => list.every(r => r.amount !== null) ? list.reduce((n, r) => n + r.amount!, 0n) : null;
+    const plus = (a: bigint | null, b: bigint | null) => a === null || b === null ? null : a + b;
+    if (!running) return { opening: printed.opening, closing: plus(printed.opening, total(rows)), running };
+    const first = rows.findIndex(r => r.balance !== null), last = rows.findLastIndex(r => r.balance !== null), before = total(rows.slice(0, first + 1));
+    return { opening: plus(rows[first]?.balance ?? null, before === null ? null : -before), closing: plus(rows[last]?.balance ?? null, total(rows.slice(last + 1))), running };
+}
+
 export function verifyProposal(table: Table, raw: unknown, options: GateOptions = {}): VerifiedInterpretation {
     const scopeRule = options.scope ?? PHASE1_SCOPE;
     const checks: GateCheck[] = [], disclosures: string[] = [], mapping: FieldMapping[] = [];
@@ -181,16 +199,67 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const isTxn = ({ row }: { row: string[] }) => row.length === width && !!cell(row, 'date') && !footerLike(row) && !(repFields.every(f => !cell(row, f as keyof typeof c)) && BALANCE_LINE.test(cell(row, 'description')));
     const first = candidates.findIndex(isTxn), last = candidates.findLastIndex(isTxn);
     const inside = first < 0 ? [] : candidates.slice(first, last + 1);
-    const forwarded = inside.filter(r => !isTxn(r) && footerLike(r.row)), body = inside.filter(r => !forwarded.includes(r));
+    const forwarded = inside.filter(r => !isTxn(r) && footerLike(r.row));
+    const layout: RowLayout = { columns: c, width, ledger, dateFormat, numberFormat, representation: rep!, inflow: p.directionTokens.inflow.map(t => t.trim().toUpperCase()), outflow: p.directionTokens.outflow.map(t => t.trim().toUpperCase()) };
+    // A bad row may be left out only where the file itself proves the rest (its running balance), and only when no format FinGence
+    // knows reads it: otherwise the layout may be wrong. A PDF's or a scan's rows were put together here, so there it never is.
+    const mayHold = !options.extracted && c.balance !== null;
+    const txns = inside.filter(isTxn).map(r => readRow(r, layout).amount ?? 0n), sums = [txns.filter(a => a > 0n), txns.filter(a => a < 0n), txns].map(s => s.reduce((a, b) => a + b, 0n)).map(s => s < 0n ? -s : s);
+    /**
+     * The first or last transaction that lost its date or some cells is no title or footer. One that shows an ID or reference as
+     * long as the others is known by it; where the others show one, a word and a number alone are no transaction. Another one without a date is a transaction when it shows money, unless its words or its
+     * amount say it is a sum. One cut down to its date is one too, unless it reads as a note, stands apart, or the balances already meet
+     * (`settled`).
+     */
+    const damaged = ({ row, line }: { row: string[]; line: number }) => {
+        const keys = (['recordId', 'reference'] as const).filter(f => cell(row, f)), own = keys.some(f => ofKind(f, cell(row, f)));
+        if (footerLike(row)) return false;
+        const full = row.filter(Boolean).length;
+        const sides = repFields.filter(f => f !== 'direction').map(f => cell(row, f as keyof typeof c));
+        if (row.length === width) return !cell(row, 'date') && (own || sides.some(v => /\d/.test(v)) && (!keyed || full > 2 && !settled) && (full > 3 || !SUM_LINE.test(row.join(' '))) && !sides.some(v => { const a = parseAmount(v, numberFormat); return typeof a === 'bigint' && sums.includes(a < 0n ? -a : a); }));
+        if (BALANCE_LINE.test(row.join(' '))) return false;
+        const money = row.some((v, i) => i !== c.date && /\d/.test(v) && typeof parseAmount(v, numberFormat) === 'bigint');
+        return parseDate(cell(row, 'date'), dateFormat) ? money || own || !keys.length && !NOTE_LINE.test(row.join(' ')) && !settled && !apart(line) : own;
+    };
+    /** Set apart from the table by more empty lines than its rows are: a print date, or a note. */
+    const gaps = Math.max(1, ...inside.slice(1).map((r, i) => r.line - inside[i].line)), apart = (line: number) => (line < candidates[from].line ? candidates[from].line - line : line - candidates[to].line) > gaps;
+    const keysOf = (f: 'recordId' | 'reference') => inside.filter(isTxn).map(r => cell(r.row, f)).filter(Boolean), seen = { recordId: keysOf('recordId'), reference: keysOf('reference') }, keyed = seen.recordId.length + seen.reference.length > 0;
+    /** Written like the IDs or references of the other rows: about as long, without small letters or spaces, and a number only where they are. */
+    const isNumber = (v: string) => typeof parseAmount(v, numberFormat) === 'bigint';
+    const ofKind = (f: 'recordId' | 'reference', v: string) => /^[^\sa-z]+$/.test(v) && seen[f].some(k => Math.abs(k.length - v.length) <= 1 && isNumber(k) === isNumber(v));
+    let from = first, to = last, settled = false;
+    if (mayHold && first >= 0) {
+        const edges = printedBalances([...table.rows.slice(0, p.headerLine), ...[...candidates.slice(0, first), ...candidates.slice(last + 1)].map(r => r.row)], numberFormat), [one, end] = [readRow(candidates[first], layout), readRow(candidates[last], layout)];
+        settled = edges.opening !== null && one.balance !== null && one.amount !== null && one.balance - one.amount === edges.opening;
+        while (from > 0 && damaged(candidates[from - 1])) from--;
+        settled = edges.closing !== null && end.balance === edges.closing;
+        while (to < candidates.length - 1 && damaged(candidates[to + 1])) to++;
+    }
+    const region = first < 0 ? [] : candidates.slice(from, to + 1).filter(r => !forwarded.includes(r));
+    const below = first < 0 ? [] : candidates.slice(to + 1).map(r => r.row), stated = printedBalances([...table.rows.slice(0, p.headerLine), ...(first < 0 ? [] : candidates.slice(0, from).map(r => r.row)), ...below], numberFormat);
+    const ends = { ...stated, closingBelow: printedBalances(below, numberFormat).closing !== null };
+    few = badRows(region, layout, ends.opening);
+    // A bad row must belong to the same account, business and currency as the others, as far as it says so.
+    const scopeColumns = [c.currency, c.businessId, c.businessName, c.account, ...(ledger && c.account === null ? [header.findIndex((h, i) => !indices.includes(i) && ACCOUNT_HEADING.test(h))] : [])].filter((i): i is number => i !== null && i >= 0);
+    const oneScope = scopeColumns.every(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean)).size <= 1);
+    // A file that ends inside its last row can have been cut off there, unless the closing balance is printed and followBalance reaches it.
+    const cutOff = !!region.length && region.at(-1)!.row.length < width && !below.length && (c.balance === null || ends.closing === null);
+    const hold = mayHold && few.length > 0 && !tooManyHeld(few.length, region.length) && !few.some(r => r.layout) && oneScope && !cutOff, heldLines = new Set(hold ? few.map(r => r.line - 1) : []);
+    if (tooManyHeld(few.length, region.length)) few = [];
+    const body = hold ? region.filter(r => !heldLines.has(r.line)) : inside.filter(r => !forwarded.includes(r));
     if (forwarded.length) disclosures.push(`${forwarded.length} balance or total line${forwarded.length === 1 ? '' : 's'} between transactions excluded: ${forwarded.slice(0, 2).map(r => `line ${r.line + 1} "${r.row.filter(Boolean).join(' ').slice(0, 50)}"`).join('; ')}`);
     const interleaved = body.filter(r => !isTxn(r));
-    const excluded = [...candidates.slice(0, Math.max(first, 0)), ...(first < 0 ? [] : candidates.slice(last + 1))];
+    const excluded = hold ? [...candidates.slice(0, from), ...candidates.slice(to + 1)] : [...candidates.slice(0, Math.max(first, 0)), ...(first < 0 ? [] : candidates.slice(last + 1))];
     if (excluded.length) disclosures.push(`${excluded.length} non-transaction line${excluded.length === 1 ? '' : 's'} excluded: ${excluded.slice(0, 3).map(r => `line ${r.line + 1} "${r.row.filter(Boolean).join(' ').slice(0, 50)}"`).join('; ')}`);
-    few = badRows(body, { columns: c, width, ledger, dateFormat, numberFormat, representation: rep!, inflow: p.directionTokens.inflow.map(t => t.trim().toUpperCase()), outflow: p.directionTokens.outflow.map(t => t.trim().toUpperCase()) });
-    if (tooManyHeld(few.length, body.length)) few = [];
     // An excluded line carrying both a date and an amount may be a malformed transaction: never drop it silently.
-    const suspicious = excluded.find(({ row }) => row.some(v => parseDate(v, dateFormat)) && row.some(v => /\d/.test(v) && typeof parseAmount(v, numberFormat) === 'bigint' && !parseDate(v, dateFormat)) && !BALANCE_LINE.test(row.join(' ')));
-    if (!gate('excluded', 'No transaction-like line is excluded', !suspicious, suspicious ? `line ${suspicious.line + 1} has a date and an amount but does not fit the table` : `${excluded.length} non-transaction lines`)) return result('A line that looks like a transaction does not fit the table.');
+    // So may the line right before the first row or after the last one, when all it lost is its date.
+    const lost = options.extracted || hold || first < 0 ? undefined : [candidates[first - 1], candidates[last + 1]].find(r => r && damaged(r));
+    const suspicious = lost ?? excluded.find(({ row }) => row.some(v => parseDate(v, dateFormat)) && row.some(v => /\d/.test(v) && typeof parseAmount(v, numberFormat) === 'bigint' && !parseDate(v, dateFormat)) && !BALANCE_LINE.test(row.join(' ')));
+    if (!gate('excluded', 'No transaction-like line is excluded', !suspicious, suspicious ? `line ${suspicious.line + 1} has ${lost ? 'an amount but no whole transaction around it' : 'a date and an amount but does not fit the table'}` : `${excluded.length} non-transaction lines`)) {
+        const [fault] = lost ? badRows([lost], layout) : [];
+        if (fault) checks.at(-1)!.row = { line: fault.line, problem: fault.problem, more: 0 };
+        return result('A line that looks like a transaction does not fit the table.');
+    }
     if (!gate('lines', 'Transaction lines form one contiguous table', body.length > 0 && !interleaved.length && body.length <= 5000, body.length ? `${body.length} transaction lines${interleaved.length ? `; ${interleaved.length} interleaved non-transaction lines (first: line ${interleaved[0].line + 1})` : ''}${excluded.length ? `; ${excluded.length} header/footer lines excluded` : ''}` : 'No dated rows under the header')) return result('Transaction lines could not be isolated.');
 
     // 4. Dates: every value parses, one month, and the alternative day/month reading is refuted.
@@ -229,7 +298,9 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
             const one = (a !== undefined && a !== 0n) !== (b !== undefined && b !== 0n);
             // A line with neither side (a failed or reversed instruction printed for the record) moves no cash; it is
             // admitted only when a running balance exists, whose unchanged value the balance gate then has to confirm.
-            const none = a === undefined && b === undefined && c.balance !== null && !!cell(row, 'balance');
+            // Before the first row, only the printed opening balance can say so: where it differs, the amount is missing.
+            const moved = line === region[0].line && ends.opening !== null && value('balance') !== ends.opening;
+            const none = a === undefined && b === undefined && c.balance !== null && !!cell(row, 'balance') && !moved;
             if (a === null || b === null || (a ?? 0n) < 0n || (b ?? 0n) < 0n || (!one && !none)) problems.push(`line ${line + 1}: "${cell(row, inField)}" / "${cell(row, outField)}" ${one ? 'not valid amounts' : 'must have exactly one non-zero side'}`);
             else { signed.push((a ?? 0n) - (b ?? 0n)); if (none) zeroLines.push(line + 1); }
         }
@@ -242,17 +313,22 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
 
     // 6. Running balance: an independent arithmetic witness for amounts and direction.
     let balanceStatus: 'ABSENT' | 'PASSED' | 'FAILED' = 'ABSENT', balanceDetail = 'No balance column';
-    let balances: (bigint | null | undefined)[] = [];
+    let balances: (bigint | null | undefined)[] = [], followed: Followed | null = null;
+    const amounts = new Map(body.map((r, i) => [r.line, signed[i]]));
+    /** Every row in the order of the file, the bad ones with what can still be read of them. */
+    const sequence = hold ? region.map(r => { const read: ReadRow = readRow(r, layout), own = amounts.get(r.line); return { ...read, amount: own ?? read.amount, held: own === undefined }; }) : [];
     if (c.balance !== null) {
         balances = body.map(r => parseAmount(cell(r.row, 'balance'), numberFormat));
         const steps = balances.slice(1).map((b, i) => typeof b === 'bigint' && typeof balances[i] === 'bigint' ? b - balances[i]! === signed[i + 1] : false);
         const failedStep = steps.indexOf(false);
-        balanceStatus = balances.length >= 3 && failedStep < 0 ? 'PASSED' : 'FAILED';
+        if (hold) followed = followBalance(sequence, ends);
+        balanceStatus = balances.length >= 3 && (followed ? followed.broken === null : failedStep < 0) ? 'PASSED' : 'FAILED';
         balanceDetail = failedStep < 0 ? `${steps.length} of ${steps.length} consecutive balance changes equal the signed amounts` : `line ${body[failedStep + 1].line + 1}: balance change ≠ signed amount (${steps.filter(Boolean).length} of ${steps.length} agree)`;
+        if (followed) balanceDetail = followed.broken === null ? `${followed.steps} balance changes agree with the signed amounts, over the ${few.length === 1 ? 'row' : 'rows'} held back too` : `line ${followed.broken}: balance change ≠ signed amounts (${followed.steps - followed.wrong} of ${followed.steps} agree)`;
         gate('balance', 'Running balance agrees with every signed amount', balanceStatus === 'PASSED', balanceDetail);
         if (balanceStatus === 'FAILED') {
-            const wrong = steps.filter(s => !s).length;
-            if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
+            const wrong = followed ? followed.wrong : steps.filter(s => !s).length, line = followed ? followed.broken : failedStep >= 0 ? body[failedStep + 1].line + 1 : null;
+            if (line !== null && !tooManyHeld(wrong, followed ? followed.steps : steps.length)) checks.at(-1)!.row = { line, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
             return result('The running balance contradicts the proposed amounts or directions.');
         }
         const m = mapping.find(x => x.field === 'balance'); if (m) m.agreement = headingAgreement(m.heading, 'BALANCE');
@@ -368,7 +444,7 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const ocrCurrency = strictCurrency === undefined && options.extracted === 'OCR' && c.currency === null ? ocrCurrencyCode(table, p.scope.currency) : null;
     if (ocrCurrency) disclosures.push(`Currency "${ocrCurrency.read}" on line ${ocrCurrency.line + 1} was read by OCR with a letter in the wrong case; taken as ${ocrCurrency.code}.`);
     // A currency the document does not print can only come from a person, and only when nothing printed contradicts it.
-    const given = strictCurrency === null ? options.statedCurrency : undefined, inBody = new Set(body.map(r => r.line));
+    const given = strictCurrency === null ? options.statedCurrency : undefined, inBody = new Set([...body.map(r => r.line), ...heldLines]);
     // Every cell of the document counts, a column nobody mapped included, except the words of a transaction: those may name another account's currency.
     const words = new Set([c.description, c.counterparty, c.reference]), figures = body.flatMap(({ row }) => row.filter((_, i) => !words.has(i)));
     const printed = given ? [...table.rows.filter((_, line) => !inBody.has(line)).map(r => r.join(' ')), ...figures].join(' \n ') : '';
@@ -410,12 +486,21 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
             : { BankTransactionID: ids[i], BusinessID: businessId!, BusinessName: (businessName ?? businessId!).slice(0, 120), AccountNumber: '', Currency: currency!, ValueDate: dates[i]!, StatementMonth: dates[i]!.slice(0, 7), BankReference: references[i], BankDescription: descriptions[i], BankDirection: s < 0n ? 'Debit' : 'Credit', BankAmountMYR: cents(abs), SignedCashMovementMYR: cents(s), Counterparty: counterparties[i] || COUNTERPARTY_NOT_STATED, SourceTransactionID: '' };
     });
     const bytes = new TextEncoder().encode(csv(ledger ? CANONICAL_LEDGER_HEADER : CANONICAL_BANK_HEADER, rows));
+    const held = hold ? few.map((f): HeldRow => {
+        const r = sequence.find(x => x.line === f.line)!, worked = followed?.workedOut.get(f.line), several = followed?.together.find(t => t.lines.includes(f.line));
+        const unproven = r.amount !== null && !!followed?.unproven.has(f.line), amount = several || unproven ? null : r.amount ?? worked?.cents ?? null;
+        const known = worked ? `; its amount is worked out from ${worked.from}` : several ? `; rows ${several.lines.slice(0, -1).join(', ')} and ${several.lines.at(-1)} come to ${cents(several.sum)} together, from ${several.from}` : unproven ? '; no balance confirms its amount' : '';
+        return { line: f.line, reason: `${f.problem}${known}`, recordId: r.recordId, date: r.date, reference: r.reference, signedCents: amount === null ? null : amount.toString() };
+    }) : [];
+    if (held.length) disclosures.push(`${held.length} row${held.length === 1 ? '' : 's'} could not be read and ${held.length === 1 ? 'was' : 'were'} held back, left out of every total: row${held.length === 1 ? '' : 's'} ${held.slice(0, 10).map(h => h.line).join(', ')}${held.length > 10 ? ` and ${held.length - 10} more` : ''}.`);
     const mappingKey = JSON.stringify({ role: p.role, headerLine: p.headerLine, columns: { ...c, recordId }, representation: rep, tokens: { inflow: [...tokens.inflow].sort(), outflow: [...tokens.outflow].sort() }, dateFormat, numberFormat, businessId, currency, period });
     return {
         decision: 'AUTO_ACCEPTED', role: p.role as 'BANK_STATEMENT' | 'GENERAL_LEDGER', checks, mapping, disclosures, mappingKey, needs: null,
         summary: `${ledger ? 'Cash-account ledger' : 'Bank statement'}: ${body.length} transactions, ${businessId} · ${period} · ${currency}, net ${cents(net)}; ${checks.length} independent checks passed.`,
-        facts: accountFacts({ above: table.rows.slice(0, p.headerLine), header, body: body.map(r => r.row), outside: [...table.rows.slice(0, p.headerLine), ...excluded.map(r => r.row)], signed, running: balanceStatus === 'PASSED' ? balances as bigint[] : null, format: numberFormat, cashAccount }),
-        canonical: { bytes, rows: body.length, lineage: body.map(r => r.line), net: cents(net), period, businessId: businessId! },
+        facts: accountFacts({ above: table.rows.slice(0, p.headerLine), header, body: body.map(r => r.row), outside: [...table.rows.slice(0, p.headerLine), ...excluded.map(r => r.row)], signed, running: balanceStatus === 'PASSED' ? balances as bigint[] : null, format: numberFormat, cashAccount,
+            // With a row held back, the net of the others no longer leads from one end to the other: only what stands at each end counts.
+            ends: hold ? balanceEnds(sequence, ends, c.balance !== null) : undefined }),
+        canonical: { bytes, rows: body.length, lineage: body.map(r => r.line), net: cents(net), period, businessId: businessId!, held },
     };
 }
 

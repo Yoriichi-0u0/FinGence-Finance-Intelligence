@@ -16,6 +16,8 @@ export type AccountFacts = {
     opening: bigint | null; closing: bigint | null;
     /** A stated balance that the file's own transactions do not reach. */
     conflict: { side: 'opening' | 'closing'; stated: bigint; reached: bigint } | null;
+    /** The file has a running balance, but a bad row at this end hides what it opens or closes with. Absent when nothing is hidden. */
+    hidden?: ('opening' | 'closing')[];
 };
 
 const WORD = String.raw`(?:account|acct\.?|a\/c|akaun|rekening)`, NUMBER = String.raw`(?:number|no\.?|#|num\.?|nombor|nomor)`;
@@ -68,17 +70,23 @@ function statedBalance(lines: string[][], label: RegExp, other: RegExp, format: 
     return new Set(amounts).size === 1 ? amounts[0] : null;
 }
 
+/** The balances printed before and after the transactions, each only when exactly one is. */
+export const printedBalances = (outside: string[][], format: NonNullable<LayoutProposal['numberFormat']>) => ({ opening: statedBalance(outside, OPENING, CLOSING, format), closing: statedBalance(outside, CLOSING, OPENING, format) });
+
 export function accountFacts(x: {
     above: string[][]; header: string[]; body: string[][]; /** The lines that are not transactions, above and below them. */ outside: string[][];
     signed: bigint[]; /** The running balance, when it agrees with every amount. */ running: bigint[] | null; format: NonNullable<LayoutProposal['numberFormat']>; cashAccount: string | null;
+    /** The balances before the first and after the last row, when rows were held back and the amounts do not add up from one to the other. */
+    ends?: { opening: bigint | null; closing: bigint | null; running: boolean };
 }): AccountFacts {
     const net = x.signed.reduce((a, b) => a + b, 0n);
-    const statedOpening = statedBalance(x.outside, OPENING, CLOSING, x.format), statedClosing = statedBalance(x.outside, CLOSING, OPENING, x.format);
-    const opening = x.running ? x.running[0] - x.signed[0] : statedOpening ?? (statedClosing === null ? null : statedClosing - net);
-    const closing = opening === null ? null : opening + net;
+    const { opening: statedOpening, closing: statedClosing } = printedBalances(x.outside, x.format);
+    const opening = x.ends ? x.ends.opening ?? statedOpening : x.running ? x.running[0] - x.signed[0] : statedOpening ?? (statedClosing === null ? null : statedClosing - net);
+    const closing = x.ends ? x.ends.closing ?? statedClosing : opening === null ? null : opening + net;
     const conflict = opening !== null && statedOpening !== null && statedOpening !== opening ? { side: 'opening' as const, stated: statedOpening, reached: opening }
         : closing !== null && statedClosing !== null && statedClosing !== closing ? { side: 'closing' as const, stated: statedClosing, reached: closing } : null;
-    return { accounts: printedAccounts(x.above, x.header, x.body), cashAccount: x.cashAccount, opening, closing, conflict };
+    const hidden = x.ends?.running ? ([['opening', opening], ['closing', closing]] as const).filter(([, v]) => v === null).map(([side]) => side) : [];
+    return { accounts: printedAccounts(x.above, x.header, x.body), cashAccount: x.cashAccount, opening, closing, conflict, ...(hidden.length ? { hidden } : {}) };
 }
 
 /** "Account 1000 Bank - Current Account" names the account "1000 Bank - Current Account". */
