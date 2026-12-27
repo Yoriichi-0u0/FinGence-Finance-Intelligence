@@ -27,6 +27,7 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     const { savedRun, status } = useDemoProcessing(), workspace = useWorkspace(), name = useFin()?.name ?? 'Fin', [here, setHere] = useState(false), [closing, setClosing] = useState(false), id = c.processingId;
     const { list, chosen } = useModels();
     const state = useSyncExternalStore(onReview, () => reviewOf(id), () => null);
+    const looked = useSyncExternalStore(monthEnd.on, () => monthEnd.of(id).status === 'DONE', () => false);
     const model = useWorker(`review ${id}`, state?.status === 'RUNNING');
     const allowed = workspace.enabled && !!workspace.session?.ai.enabled && !workspace.session.processing.paused;
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed, chosen]);
@@ -35,9 +36,9 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     useEffect(() => { if (startsItself({ here, allowed, ready: status === 'ready', reopened: !!savedRun, started: wasStarted(id), modelsKnown: !!list || !insideIsPossible(), shared: onSharedMachine() })) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
-    // The month-end check looks into every open item, so one offer is enough while both are still only offers. A review that would have
-    // started by itself, and waits only because the machine is shared, is offered all the same.
-    if (state.status === 'IDLE' && closing && open && (savedRun || !onSharedMachine())) return null;
+    // One offer at a time: the open items come first, and the review of everything else once they are looked into. A review that would
+    // have started by itself, and waits only because the machine is shared, is offered all the same.
+    if (state.status === 'IDLE' && closing && open && !looked && (savedRun || !onSharedMachine())) return null;
     return <ReviewCard state={state} name={name} model={model} onStart={here && allowed ? () => { beginsNow(`review ${id}`); void startReview(id, savedRun); } : null} />;
 }
 
