@@ -247,7 +247,9 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     few = badRows(region, layout, ends.opening);
     // A bad row must belong to the same account, business and currency as the others, as far as it says so.
     const scopeColumns = [...[c.currency, c.businessId, c.businessName, c.account].filter((i): i is number => i !== null), ...header.flatMap((h, i) => !indices.includes(i) && (SCOPE_HEADING.test(h) || ledger && ACCOUNT_HEADING.test(h)) ? [i] : [])];
-    const oneScope = scopeColumns.every(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean)).size <= 1);
+    const scopes = scopeColumns.map(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean))), currencies = scopes.flatMap(s => [...s]).filter(isCurrency);
+    // In a row whose cells have shifted, a currency code can still be recognised.
+    const oneScope = scopes.every(s => s.size <= 1) && (!currencies.length || region.every(r => r.row.length === width || r.row.every(v => !isCurrency(v.trim()) || currencies.includes(v.trim()))));
     // A file that ends inside its last row can have been cut off there, unless the closing balance is printed and followBalance reaches it.
     const cutOff = !!region.length && region.at(-1)!.row.length < width && !below.length && (c.balance === null || ends.closing === null);
     const hold = mayHold && few.length > 0 && !tooManyHeld(few.length, region.length) && !few.some(r => r.layout) && oneScope && !cutOff, heldLines = new Set(hold ? few.map(r => r.line - 1) : []);

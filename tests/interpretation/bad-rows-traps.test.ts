@@ -89,6 +89,9 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
         const v = (heading: string, usual: string, value: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push(heading); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push(usual); }); rows[25][0] = '31 March?'; rows[25][7] = value; });
         for (const [heading, usual, other] of [['Currency', 'MYR', 'USD'], ['Ccy', 'MYR', 'USD'], ['Mata Wang', 'MYR', 'USD'], ['Business ID', 'DEMO-001', 'DEMO-002'], ['Entity Code', 'E1', 'E2']])
             expect([heading, v(heading, usual, usual).decision, v(heading, usual, other).decision]).toEqual([heading, 'AUTO_ACCEPTED', 'QUARANTINED']);
+        // A row with cells missing still shows its currency, wherever that cell now stands.
+        const cut = (currency: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Currency'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('MYR'); }); rows[25][7] = currency; rows[25].splice(4, 1); });
+        expect([cut('MYR').decision, cut('USD').decision]).toEqual(['AUTO_ACCEPTED', 'QUARANTINED']);
         // These can differ from row to row in one account: a payee, or an amount.
         for (const heading of ['Company Name', 'Company', 'Customer ID', 'Entity Name', 'Currency Amount']) expect([heading, v(heading, 'Rimba', 'Borneo').decision]).toEqual([heading, 'AUTO_ACCEPTED']);
     });
