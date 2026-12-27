@@ -67,7 +67,7 @@ export function HelpPage() {
             <Panel id="limits" className="scroll-mt-20" title="What FinGence does not do">
                 <ul className={`${body} list-disc pl-9 sm:pl-10`}>
                     {KNOWN_LIMITATIONS.map(([title, detail]) => <li key={title}><strong>{title}</strong> {detail}</li>)}
-                    <li><strong>One bad row stops a PDF, a scan, and a ledger with headings of its own.</strong> Other CSV and Excel files can have up to one row in ten held back. A bank statement with headings of its own needs a running balance for that.</li>
+                    <li><strong>One bad row stops a PDF and a scan.</strong> A CSV or Excel file can have up to one row in ten held back. If its headings are not FinGence&apos;s own, a row that only lacks an ID, a reference or a description still stops it, because AI may have picked the wrong column.</li>
                 </ul>
             </Panel>
             <Panel id="privacy" className="scroll-mt-20" title="Your data and privacy">

@@ -46,9 +46,11 @@ describe('a line with no amount on either side', () => {
     it('is refused when the balance moves on that line', () => {
         expect(failed(verifyProposal(table(zeroLine(rows(), 20, '1.00')), wire(CORRECT[BANK])))).toEqual(['balance']);
     });
-    it('is refused without a running balance to confirm it', () => {
-        const v = verifyProposal(table(zeroLine(rows(), 20, '')), wire({ ...CORRECT[BANK], columns: { ...CORRECT[BANK].columns, balance: null } }));
-        expect(failed(v)[0]).toBe('amounts');
+    it('is held back without a running balance to confirm it, and never read as no cash movement', () => {
+        const p = wire({ ...CORRECT[BANK], columns: { ...CORRECT[BANK].columns, balance: null } }), v = verifyProposal(table(zeroLine(rows(), 20, '')), p);
+        expect([v.decision, v.canonical!.held.map(h => [h.line, h.reason, h.signedCents])]).toEqual(['AUTO_ACCEPTED', [[21, 'it has no amount', null]]]);
+        expect(v.canonical!.rows).toBe(verifyProposal(table(rows()), p).canonical!.rows);
+        expect(v.disclosures.join(' ')).not.toMatch(/no cash movement/);
     });
 });
 

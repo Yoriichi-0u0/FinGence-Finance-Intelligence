@@ -95,7 +95,7 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
     });
     it('another currency in a bad row stops the file, as in any other row', () => {
         const v = (currency: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Currency'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('MYR'); }); rows[25][0] = '31 March?'; rows[25][7] = currency; }, p => { p.columns.currency = 7; });
-        expect(v('USD').decision).toBe('QUARANTINED');
+        expect([v('MYR').decision, v('USD').decision]).toEqual(['AUTO_ACCEPTED', 'QUARANTINED']);
     });
 });
 
@@ -120,7 +120,7 @@ describe('the lines right above and below the transactions', () => {
             ['no date, amount unreadable', r => { r[0] = ''; r[r[5] ? 5 : 6] = '1,2OO.5O'; return r; }], ['no date, no amount', r => { r[0] = r[5] = r[6] = ''; return r; }],
             ['cut, date unreadable', r => { r[0] = '31 March?'; return r.slice(0, 6); }], ['no date, no description', r => { r[0] = r[3] = ''; return r; }],
         ];
-        for (const cells of [3, 4, 7]) for (const end of [0, -1]) { const v = judge(LEDGER, rows => { const at = rows.flatMap((r, i) => r.length === 7 && /^\d/.test(r[0]) ? [i] : []).at(end)!, r = rows[at]; r[0] = r[5] = r[6] = ''; rows[at] = r.slice(0, cells); }); expect([cells, end, v.decision]).toEqual([cells, end, 'QUARANTINED']); }
+        for (const cells of [3, 4, 7]) for (const end of [0, -1]) { const v = judge(LEDGER, rows => { const at = rows.flatMap((r, i) => r.length === 7 && /^\d/.test(r[0]) ? [i] : []).at(end)!, r = rows[at]; r[0] = r[5] = r[6] = ''; rows[at] = r.slice(0, cells); rows.push(['Prepared by', 'Ana']); }); expect([cells, end, v.decision, held(v)?.length]).toEqual([cells, end, 'AUTO_ACCEPTED', 1]); }
         const total = judge(BANK, () => undefined).canonical!.rows;
         for (const [what, spoil] of faults) for (const where of [firstOf, lastOf]) {
             const v = judge(BANK, rows => { const n = where(rows); rows[n] = spoil(rows[n]); });
@@ -129,8 +129,8 @@ describe('the lines right above and below the transactions', () => {
     });
     it('a last row cut down to its date is listed, and a dated note is not one', () => {
         for (const f of [BANK, LEDGER]) for (const cells of [1, 2]) {
-            const last = (rows: Row[]) => rows.findLastIndex(r => r.length >= 7 && /^\d/.test(r[0])), v = judge(f, rows => { rows[last(rows)] = rows[last(rows)].slice(0, cells); });
-            expect([f, cells, v.decision, held(v)?.length]).toEqual([f, cells, ...(f === BANK ? ['AUTO_ACCEPTED', 1] : ['QUARANTINED', undefined])]);
+            const last = (rows: Row[]) => rows.findLastIndex(r => r.length >= 7 && /^\d/.test(r[0])), v = judge(f, rows => { rows[last(rows)] = rows[last(rows)].slice(0, cells); rows.push(['Prepared by', 'Ana']); });
+            expect([f, cells, v.decision, held(v)?.length]).toEqual([f, cells, 'AUTO_ACCEPTED', 1]);
         }
         // A date on its own after an empty line is a print date: a file that is cut off has no empty line before its last row.
         expect(held(judge(LEDGER, rows => { while (!rows.at(-1)!.some(Boolean)) rows.pop(); rows.push([''], ['31-Mar-2026']); }))).toEqual([]);
@@ -141,7 +141,7 @@ describe('the lines right above and below the transactions', () => {
     it('two bad rows next to each other at an end are both listed', () => {
         for (const [a, b] of [[0, 1], [-1, -2]]) for (const f of [BANK, LEDGER]) {
             const v = judge(f, rows => { const at = rows.flatMap((r, i) => r.length >= 7 && /^\d/.test(r[0]) ? [i] : []); for (const k of [a, b]) rows[at.at(k)!] = [rows[at.at(k)!][0]]; rows.push(['Prepared by', 'Ana']); });
-            expect([f, a, v.decision, held(v)?.length]).toEqual([f, a, ...(f === BANK ? ['AUTO_ACCEPTED', 2] : ['QUARANTINED', undefined])]);
+            expect([f, a, v.decision, held(v)?.length]).toEqual([f, a, 'AUTO_ACCEPTED', 2]);
         }
     });
     it('a second row that moved no money stays a record when the first row is held back', () => {

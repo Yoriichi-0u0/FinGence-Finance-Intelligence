@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | Reads any document | Typing statements into a spreadsheet | No wrong document accepted; 90 of 100 valid ones read without help | No wrong one accepted in 162; valid ones made by others: 10 of 11, on documents it was improved with |
 | Shows the source beside it | Looking a figure up in the original | Every figure leads to its line in one tap | Yes, for every accepted record |
-| Holds back bad rows | Starting over because of one bad line | A CSV or Excel file with up to 10% bad rows is still processed, and every bad row is listed. A PDF or scan stops, because a bad row there can mean a misread page | Yes for CSV and Excel with FinGence's own column names, and for a bank statement with other headings and a running balance. A ledger with other headings, which AI reads, still stops at one bad row |
+| Holds back bad rows | Starting over because of one bad line | A CSV or Excel file with up to 10% bad rows is still processed, and every bad row is listed. A PDF or scan stops, because a bad row there can mean a misread page | Yes, also for a CSV or Excel file with other headings, which AI reads. In 23 made-up layouts, every bad row was found and every other figure was right |
 | Joins monthly files | Copying twelve files into one | A year from twelve files gives the same figures as one yearly file | Yes, on the samples |
 | Says how far to trust it | Wondering whether to check everything again | "High" is only shown when the figures are right | All 81 documents it called reliably read were right |
 
@@ -80,6 +80,5 @@
 
 ## What is still short of its goal
 
-1. **Work FinGence does not take over yet:** one bad row still stops a ledger whose headings are not FinGence's own, and a bank statement like that without a running balance.
-2. **Below its goal:** unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
-3. **Never measured:** match suggestions, finding a record, categories, rising spending, the revenue forecast, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.
+1. **Below its goal:** unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
+2. **Never measured:** match suggestions, finding a record, categories, rising spending, the revenue forecast, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.

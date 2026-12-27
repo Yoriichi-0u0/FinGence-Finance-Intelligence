@@ -201,9 +201,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const inside = first < 0 ? [] : candidates.slice(first, last + 1);
     const forwarded = inside.filter(r => !isTxn(r) && footerLike(r.row));
     const layout: RowLayout = { columns: c, width, ledger, dateFormat, numberFormat, representation: rep!, inflow: p.directionTokens.inflow.map(t => t.trim().toUpperCase()), outflow: p.directionTokens.outflow.map(t => t.trim().toUpperCase()) };
-    // A bad row may be left out only where the file itself proves the rest (its running balance), and only when no format FinGence
-    // knows reads it: otherwise the layout may be wrong. A PDF's or a scan's rows were put together here, so there it never is.
-    const mayHold = !options.extracted && c.balance !== null;
+    // A bad row is left out only when no format FinGence knows reads it: otherwise the layout may be wrong. With a running balance the
+    // file itself proves the rest and what is missing; without one, what is missing stays unknown. A PDF's or a scan's rows were put
+    // together here, so there it never is.
+    const mayHold = !options.extracted;
     const txns = inside.filter(isTxn).map(r => readRow(r, layout).amount ?? 0n), sums = [txns.filter(a => a > 0n), txns.filter(a => a < 0n), txns].map(s => s.reduce((a, b) => a + b, 0n)).map(s => s < 0n ? -s : s);
     /**
      * The first or last transaction that lost its date or some cells is no title or footer. One that shows an ID or reference as
