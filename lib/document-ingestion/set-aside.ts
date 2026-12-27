@@ -35,7 +35,8 @@ const BY_CHECK: Record<GateId, SetAside> = {
 function rowStops(check: { id: string; row: NonNullable<GateCheck['row']> }, rebuilt: boolean): SetAside {
     const { row } = check;
     const others = row.more ? ` ${row.more} more ${row.more === 1 ? 'row has' : 'rows have'} a problem like it.` : '';
-    return says(`${rebuilt ? 'One line' : `Row ${row.line}`} stops it: ${row.problem}.${others}`, check.id === 'balance' ? BY_CHECK.balance.next : rebuilt ? `Check it in the original. ${EXPORT}`
+    return says(`${rebuilt ? 'One line' : `Row ${row.line}`} stops it: ${row.problem}.${others}`, check.id === 'balance' && /does not follow/.test(row.problem) ? BY_CHECK.balance.next : rebuilt ? `Check it in the original. ${EXPORT}`
+        : row.layout ? `Compare ${row.more ? 'those rows' : 'that row'} with the others in the original file. If ${row.more ? 'they differ from them, correct them' : 'it differs from them, correct it'} and process the file again. If ${row.more ? 'they are' : 'it is'} right, use another export of the file.`
         : `Correct ${row.more ? 'those rows' : 'that row'} in the original file and process it again. Do not delete ${row.more ? 'them' : 'it'}: a missing row can go unnoticed.`);
 }
 const HISTORY: [RegExp, SetAside][] = [
