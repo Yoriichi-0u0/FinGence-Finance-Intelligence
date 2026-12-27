@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Fin no longer says the same thing twice:** the month-end check goes through the open items, and "What Fin found" now tells you about the rest of the period, such as a large change or a payment to a new payee. (#252)
+- **No record IDs in what Fin writes:** the reason why the books confirm a payment could bring one in. It is now refused. (#252)
 - **Fin starts the month-end check by itself:** right after you process documents, Fin looks into up to five open items and says what to compare or which paper to find. One click goes on with the rest. A run opened from History still waits for you. Nothing is settled or changed. (#251)
 - **Pages open at once:** the pages in the menu are fetched before you tap them, so a tap no longer waits for the server. (#249)
 - **Fin says what it is doing from the first moment:** "Reading the verified records" shows as soon as you ask, not after a few seconds. (#249)

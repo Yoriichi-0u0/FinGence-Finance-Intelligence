@@ -10,7 +10,7 @@ import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { interpretationsOf } from '../../lib/document-ingestion/ingest';
 import { REVIEW_VERSION, type ReviewEvent, type ReviewReply } from '../../lib/fin/agent-wire';
 import { savedRunPayload } from '../../lib/history/saved-run';
-import { agentAnswer, reviewRun, reviewStatus } from '../../lib/server/agent/http';
+import { agentAnswer, reviewGet, reviewRun, reviewStatus } from '../../lib/server/agent/http';
 import { findingCheck } from '../../lib/server/agent/review';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
@@ -115,6 +115,17 @@ describe('what a review must hold', () => {
         expect(words(reply)).toEqual(['1 record needs you: MYR 4,200.00 to Jalan Demo Properties on 14 March 2026.']);
         expect(correction(script, 2)).toMatch(/finding 1.*record's ID/);
     });
+    it('nor by the ID of the other side, inside a field that explains why the books confirm a payment', async () => {
+        // The flagged payment that the books hold: its outcome names the entry in the books, which is not among the fact's own records.
+        const books: Step = { usage, content: [{ type: 'tool_use', id: 'n', name: 'needs_you', input: {} }, { type: 'tool_use', id: 'a', name: 'anomalies', input: { severity: 'ANY' } }] };
+        const script = scriptedClaude([books, say(NOTHING, ['finding 2', 'The payment is not open: {F3.outcome}.', ['F3']]), say(NOTHING)]);
+        expect(JSON.stringify(await replyOf(await review(script)))).not.toMatch(/GL-/); expect(correction(script, 2)).toMatch(/finding 2.*record's ID/);
+    });
+    it('but what else an outcome says in brackets is no ID', () => {
+        const facts = (outcome: string) => new Map([['F1', { id: 'F1', query: 0, label: 'What needs a person', primary: 'needYou', fields: { needYou: { kind: 'COUNT' as const, n: 0 }, outcome: { kind: 'TEXT' as const, text: outcome } }, sources: [] }]]), part = (text: string) => ({ about: 'finding 1', sentences: [[{ text }]], cited: ['F1'] });
+        expect(findingCheck!(part('It came 3 days late.'), facts('Flagged: the books hold it too (3 days late)'), [])).toBeNull();
+        for (const id of ['GL-0041', 'RENT-MARCH', 'GL-1, GL-0041']) expect(findingCheck!(part(`The entry is ${id.split(', ').at(-1)}.`), facts(`Confirmed by the books (${id}); no action needed`), []), id).toMatch(/record's ID/);
+    });
     it('nor by an ID it typed itself, even one without digits', () => {
         const facts = new Map([['F1', { id: 'F1', query: 0, label: 'Needs a person #1', primary: 'needsYouBecause', fields: { needsYouBecause: { kind: 'TEXT' as const, text: 'it looks unusual' } }, sources: [{ kind: 'BANK_ROW' as const, id: 'RENT-MARCH' }] }]]);
         const part = (text: string) => ({ about: 'finding 1', sentences: [[{ text }]], cited: ['F1'] });
@@ -147,6 +158,43 @@ describe('what a review must hold', () => {
     it('a reply without findings is not a review', async () => {
         const guide: Step = { usage, content: [{ type: 'text', text: JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'finding 1', sentences: [{ text: 'Open Documents to start.', cites: [] }] }], links: [], nextStep: null }) }] };
         expect(await replyOf(await review(scriptedClaude([look('needs_you'), guide])))).toMatchObject({ status: 'STOPPED', reason: 'CHECK_FAILED' });
+    });
+});
+
+describe('where the month-end check goes through the open items, the review does not repeat them', () => {
+    /** One open record, the rent: F1 is the list, F2 the record, and the cash totals are F3. */
+    const TOTAL: Said = ['finding 1', '{F1.needYou} record in {F1.period} needs a person, {F1.total} in total.', ['F1']], RENT: Said = ['finding 1', '{F1.needYou} record needs a person: {F2.amount} to {F2.counterparty}.', ['F1', 'F2']], MONEY: Said = ['finding 2', 'Net cash movement was {F3.net}.', ['F3']];
+    const correction = (script: ReturnType<typeof scriptedClaude>) => JSON.stringify(script.sent[2].body.messages.at(-1)), taskOf = (script: ReturnType<typeof scriptedClaude>) => (JSON.parse((script.sent[0] as Sent).body.messages[0].content as string) as { task: string }).task;
+    beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review,month-end'); });
+    it('says how much is open, and nothing about a single item', async () => {
+        const script = scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY), say(TOTAL, MONEY)]), reply = await replyOf(await review(script, open));
+        expect(taskOf(script)).toMatch(/month-end check goes through every open item/); expect(correction(script)).toMatch(/finding 1.*one open item/);
+        expect(words(reply)).toEqual(['1 record in March 2026 needs a person, MYR 4,200.00 in total.', expect.stringMatching(/^Net cash movement/)]);
+    });
+    it('nor in another finding, from whatever lookup the record came', async () => {
+        const rent: Step = { usage, content: [{ type: 'tool_use', id: 'n', name: 'needs_you', input: {} }, { type: 'tool_use', id: 't', name: 'transactions', input: { counterparty: 'Jalan Demo Properties', direction: 'ANY', sort: 'LATEST', limit: 1 } }] };
+        const script = scriptedClaude([rent, say(TOTAL, ['finding 2', 'The latest payment was {F4.amount} on {F4.date}.', ['F4']]), say(TOTAL)]);
+        expect(words(await replyOf(await review(script, open)))).toHaveLength(1); expect(correction(script)).toMatch(/finding 2.*one open item/);
+    });
+    it('a total that the open item is part of may still be said', async () => {
+        const change: Step = { usage, content: [{ type: 'tool_use', id: 'n', name: 'needs_you', input: {} }, { type: 'tool_use', id: 'c', name: 'categories', input: { limit: 8 } }] };
+        expect(words(await replyOf(await review(scriptedClaude([change, say(TOTAL, ['finding 2', 'Money out under {F7.category} was {F7.moneyOut}.', ['F7']])]), open)))).toHaveLength(2);
+    });
+    it('with nothing open, or without the month-end check, the review is the whole one', async () => {
+        const none = scriptedClaude([look('needs_you', 'cash_summary'), say(NOTHING, CASH)]); await replyOf(await review(none)); expect(taskOf(none)).not.toMatch(/month-end check/);
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); const alone = scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]);
+        expect(words(await replyOf(await review(alone, open)))[0]).toMatch(/Jalan Demo Properties/); expect(taskOf(alone)).not.toMatch(/month-end check/);
+    });
+    it('a GB10 that could do the check does not count for someone whose review Claude writes', async () => {
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); vi.stubEnv('FINGENCE_GB10_URL', 'http://127.0.0.1:18435/v1');
+        const script = scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]);
+        expect(words(await replyOf(await review(script, open)))[0]).toMatch(/Jalan Demo Properties/); expect(taskOf(script)).not.toMatch(/month-end check/);
+    });
+    it('one that was kept from before and describes an item is not shown again', async () => {
+        const kept = async () => (await (await reviewGet(new Request(`${ORIGIN}/x?run=${open.run}`, { headers: { host: 'localhost:3000', cookie: other } }), { store, transport, files })).json()) as { kept: object | null; stale?: true };
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); await replyOf(await review(scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]), open)); expect((await kept()).kept).not.toBeNull();
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review,month-end'); expect(await kept()).toEqual({ kept: null, stale: true });
+        await replyOf(await review(scriptedClaude([look('needs_you', 'cash_summary'), say(TOTAL, MONEY)]), open)); expect((await kept()).kept).not.toBeNull();
     });
 });
 
