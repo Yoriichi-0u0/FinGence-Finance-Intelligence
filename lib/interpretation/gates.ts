@@ -218,10 +218,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         if (footerLike(row)) return false;
         const full = row.filter(Boolean).length;
         const sides = repFields.filter(f => f !== 'direction').map(f => cell(row, f as keyof typeof c));
-        if (row.length === width) return !cell(row, 'date') && (own || sides.some(v => /\d/.test(v)) && (!keyed || full > 2 && !settled) && (full > 3 || !SUM_LINE.test(row.join(' '))) && !sides.some(v => { const a = parseAmount(v, numberFormat); return typeof a === 'bigint' && sums.includes(a < 0n ? -a : a); }));
+        if (row.length === width) return !cell(row, 'date') && (own || sides.some(v => /\d/.test(v)) && (!keyed || full > 2 && !settled(line)) && (full > 3 || !SUM_LINE.test(row.join(' '))) && !sides.some(v => { const a = parseAmount(v, numberFormat); return typeof a === 'bigint' && sums.includes(a < 0n ? -a : a); }));
         if (BALANCE_LINE.test(row.join(' '))) return false;
         const money = row.some((v, i) => i !== c.date && /\d/.test(v) && typeof parseAmount(v, numberFormat) === 'bigint');
-        return parseDate(cell(row, 'date'), dateFormat) ? money || own || !keys.length && !NOTE_LINE.test(row.join(' ')) && !settled && !apart(line) : own;
+        return parseDate(cell(row, 'date'), dateFormat) ? money || own || !keys.length && !NOTE_LINE.test(row.join(' ')) && !settled(line) && !apart(line) : own;
     };
     /** Set apart from the table by more empty lines than its rows are: a print date, or a note. */
     const gaps = Math.max(1, ...inside.slice(1).map((r, i) => r.line - inside[i].line)), apart = (line: number) => (line < candidates[from].line ? candidates[from].line - line : line - candidates[to].line) > gaps;
@@ -229,12 +229,14 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     /** Written like the IDs or references of the other rows: about as long, without small letters or spaces, and a number only where they are. */
     const isNumber = (v: string) => typeof parseAmount(v, numberFormat) === 'bigint';
     const ofKind = (f: 'recordId' | 'reference', v: string) => /^[^\sa-z]+$/.test(v) && seen[f].some(k => Math.abs(k.length - v.length) <= 1 && isNumber(k) === isNumber(v));
-    let from = first, to = last, settled = false;
+    /** At each end by its own printed balance: nothing can have moved between it and the first or last whole row. */
+    const met = { opening: false, closing: false }, settled = (line: number) => line < inside[0].line ? met.opening : met.closing;
+    let from = first, to = last;
     if (mayHold && first >= 0) {
         const edges = printedBalances([...table.rows.slice(0, p.headerLine), ...[...candidates.slice(0, first), ...candidates.slice(last + 1)].map(r => r.row)], numberFormat), [one, end] = [readRow(candidates[first], layout), readRow(candidates[last], layout)];
-        settled = edges.opening !== null && one.balance !== null && one.amount !== null && one.balance - one.amount === edges.opening;
+        met.opening = edges.opening !== null && one.balance !== null && one.amount !== null && one.balance - one.amount === edges.opening;
+        met.closing = edges.closing !== null && end.balance === edges.closing;
         while (from > 0 && damaged(candidates[from - 1])) from--;
-        settled = edges.closing !== null && end.balance === edges.closing;
         while (to < candidates.length - 1 && damaged(candidates[to + 1])) to++;
     }
     const region = first < 0 ? [] : candidates.slice(from, to + 1).filter(r => !forwarded.includes(r));

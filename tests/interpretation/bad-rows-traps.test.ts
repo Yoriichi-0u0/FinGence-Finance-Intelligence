@@ -138,6 +138,11 @@ describe('the lines right above and below the transactions', () => {
         expect(held(judge(BANK, rows => { rows.splice(lastOf(rows) + 1, 0, ['31/03/2026', 'Thank you']); }))).toEqual([]);
         expect(held(judge(LEDGER, rows => { rows.push(['31/03/2026', 'End of report']); }))).toEqual([]);
     });
+    it('each end is settled by its own printed balance: a date above the first row, or one below the last', () => {
+        const only = (keep: 'Opening' | 'Closing', add: (rows: Row[]) => void) => judge(BANK, rows => { add(rows); const i = rows.findIndex(r => r[0] === `${keep === 'Opening' ? 'Closing' : 'Opening'} balance`); rows[i] = ['For our customer']; });
+        const above = only('Opening', rows => { rows.splice(firstOf(rows), 0, ['01/03/2026']); }), below = only('Closing', rows => { rows.splice(lastOf(rows) + 1, 0, ['31/03/2026']); });
+        for (const v of [above, below]) expect([v.decision, held(v), v.canonical?.rows]).toEqual(['AUTO_ACCEPTED', [], 57]);
+    });
     it('two bad rows next to each other at an end are both listed', () => {
         for (const [a, b] of [[0, 1], [-1, -2]]) for (const f of [BANK, LEDGER]) {
             const v = judge(f, rows => { const at = rows.flatMap((r, i) => r.length >= 7 && /^\d/.test(r[0]) ? [i] : []); for (const k of [a, b]) rows[at.at(k)!] = [rows[at.at(k)!][0]]; rows.push(['Prepared by', 'Ana']); });
