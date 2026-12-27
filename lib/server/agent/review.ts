@@ -62,8 +62,8 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 /** Record IDs are for Admins (the technical pages show them), and everyone reads what Fin writes by itself: no ID, filled in or typed. */
 export function namesARecord(part: CheckedPart, byId: Map<string, Fact>): string | null {
     const cited = part.cited.flatMap(id => byId.get(id) ?? []);
-    // "Confirmed by the books (GL-0041)": an outcome names the record of the other side, which is not among the fact's own.
-    const other = cited.flatMap(f => f.fields.outcome?.kind === 'TEXT' ? [...f.fields.outcome.text.matchAll(/\(([^()]*\d[^()]*)\)/g)].flatMap(m => m[1].split(/,\s*/)) : []);
+    // This one outcome (lib/grounded-qa/tools.ts) names the records of the other side, which are not among the fact's own.
+    const other = cited.flatMap(f => f.fields.outcome?.kind === 'TEXT' ? /^Confirmed by the books \((.+)\); no action needed$/.exec(f.fields.outcome.text)?.[1].split(', ') ?? [] : []);
     const ids = [...cited.flatMap(f => f.sources.map(x => x.id)), ...other].filter(id => id.length > 3), said = part.sentences.flat().map(s => 'text' in s ? s.text : s.value), named = said.find(t => ids.some(id => t.includes(id)));
     return named ? `"${named.trim().slice(0, 60)}" is or holds a record's ID. Name the record by its payee, date and amount instead` : null;
 }

@@ -121,6 +121,11 @@ describe('what a review must hold', () => {
         const script = scriptedClaude([books, say(NOTHING, ['finding 2', 'The payment is not open: {F3.outcome}.', ['F3']]), say(NOTHING)]);
         expect(JSON.stringify(await replyOf(await review(script)))).not.toMatch(/GL-/); expect(correction(script, 2)).toMatch(/finding 2.*record's ID/);
     });
+    it('but what else an outcome says in brackets is no ID', () => {
+        const facts = (outcome: string) => new Map([['F1', { id: 'F1', query: 0, label: 'What needs a person', primary: 'needYou', fields: { needYou: { kind: 'COUNT' as const, n: 0 }, outcome: { kind: 'TEXT' as const, text: outcome } }, sources: [] }]]), part = (text: string) => ({ about: 'finding 1', sentences: [[{ text }]], cited: ['F1'] });
+        expect(findingCheck!(part('It came 3 days late.'), facts('Flagged: the books hold it too (3 days late)'), [])).toBeNull();
+        for (const id of ['GL-0041', 'RENT-MARCH', 'GL-1, GL-0041']) expect(findingCheck!(part(`The entry is ${id.split(', ').at(-1)}.`), facts(`Confirmed by the books (${id}); no action needed`), []), id).toMatch(/record's ID/);
+    });
     it('nor by an ID it typed itself, even one without digits', () => {
         const facts = new Map([['F1', { id: 'F1', query: 0, label: 'Needs a person #1', primary: 'needsYouBecause', fields: { needsYouBecause: { kind: 'TEXT' as const, text: 'it looks unusual' } }, sources: [{ kind: 'BANK_ROW' as const, id: 'RENT-MARCH' }] }]]);
         const part = (text: string) => ({ about: 'finding 1', sentences: [[{ text }]], cited: ['F1'] });

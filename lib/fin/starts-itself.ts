@@ -8,3 +8,10 @@ export type Moment = {
     modelsKnown: boolean; shared: boolean;
 };
 export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared;
+
+/**
+ * Whether the review of the rest of the period is offered on the page. One offer at a time: the open items come first, so it waits until their
+ * check is done, or did not work out. One that would have started by itself, and waits only for a shared machine, is offered all the same.
+ */
+export const offersReview = (m: { open: number; /** The month-end check is turned on here. */ checkHere: boolean; check: 'IDLE' | 'RUNNING' | 'DONE' | 'ENDED'; waitsForShared: boolean }) =>
+    !m.open || !m.checkHere || m.waitsForShared || m.check === 'DONE' || m.check === 'ENDED';
