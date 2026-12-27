@@ -44,6 +44,8 @@ export type VerifiedInterpretation = {
 /** Headings that name a record identifier (not a reference or cheque number, which are separate fields). */
 const ID_HEADING = /^\s*(?:(?:txn|transaction|trans|entry|voucher|journal|jv|record|line|posting)(?:\s*(?:id|no\.?|number|#))?|id|id transaksi|no\.?\s*(?:baucar|rekod|transaksi|kemasukan))\s*$/i;
 const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account no\.?|kod akaun)\b/i;
+/** Headings of a column that says whose money it is, or in which currency, for when the layout does not name that column. */
+const SCOPE_HEADING = /^\s*(?:(?:currency|curr\.?|ccy)(?: code)?|mata wang|mata uang|währung|devise|(?:business|entity) (?:id|code|no\.?)|(?:id|kod) entiti)\s*$/i;
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
 const OPENING_LINE = /\b(opening|brought forward|b\/f|baki awal|baki dibawa|saldo awal|anfangssaldo|alter saldo)\b/i;
 const BALANCE_LINE = /\b(opening|closing|brought forward|carried forward|b\/f|c\/f|baki awal|baki akhir|baki dibawa|saldo awal|saldo akhir|anfangssaldo|endsaldo|alter saldo|neuer saldo)\b/i;
@@ -202,9 +204,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const inside = first < 0 ? [] : candidates.slice(first, last + 1);
     const forwarded = inside.filter(r => !isTxn(r) && footerLike(r.row));
     const layout: RowLayout = { columns: c, width, ledger, dateFormat, numberFormat, representation: rep!, inflow: p.directionTokens.inflow.map(t => t.trim().toUpperCase()), outflow: p.directionTokens.outflow.map(t => t.trim().toUpperCase()) };
-    // A bad row may be left out only where the file itself proves the rest (its running balance), and only when no format FinGence
-    // knows reads it: otherwise the layout may be wrong. A PDF's or a scan's rows were put together here, so there it never is.
-    const mayHold = !options.extracted && c.balance !== null;
+    // A bad row is left out only when no format FinGence knows reads it: otherwise the layout may be wrong. With a running balance the
+    // file itself proves the rest and what is missing; without one, what is missing stays unknown. A PDF's or a scan's rows were put
+    // together here, so there it never is.
+    const mayHold = !options.extracted;
     const txns = inside.filter(isTxn).map(r => readRow(r, layout).amount ?? 0n), sums = [txns.filter(a => a > 0n), txns.filter(a => a < 0n), txns].map(s => s.reduce((a, b) => a + b, 0n)).map(s => s < 0n ? -s : s);
     /**
      * The first or last transaction that lost its date or some cells is no title or footer. One that shows an ID or reference as
@@ -243,8 +246,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const ends = { ...stated, closingBelow: printedBalances(below, numberFormat).closing !== null };
     few = badRows(region, layout, ends.opening);
     // A bad row must belong to the same account, business and currency as the others, as far as it says so.
-    const scopeColumns = [c.currency, c.businessId, c.businessName, c.account, ...(ledger && c.account === null ? [header.findIndex((h, i) => !indices.includes(i) && ACCOUNT_HEADING.test(h))] : [])].filter((i): i is number => i !== null && i >= 0);
-    const oneScope = scopeColumns.every(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean)).size <= 1);
+    const scopeColumns = [...[c.currency, c.businessId, c.businessName, c.account].filter((i): i is number => i !== null), ...header.flatMap((h, i) => !indices.includes(i) && (SCOPE_HEADING.test(h) || ledger && ACCOUNT_HEADING.test(h)) ? [i] : [])];
+    const scopes = scopeColumns.map(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean))), currencies = scopes.flatMap(s => [...s]).filter(isCurrency);
+    // In a row whose cells have shifted, a currency code can still be recognised.
+    const oneScope = scopes.every(s => s.size <= 1) && (!currencies.length || region.every(r => r.row.length === width || r.row.every(v => !isCurrency(v.trim()) || currencies.includes(v.trim()))));
     // A file that ends inside its last row can have been cut off there, unless the closing balance is printed and followBalance reaches it.
     const cutOff = !!region.length && region.at(-1)!.row.length < width && !below.length && (c.balance === null || ends.closing === null);
     const hold = mayHold && few.length > 0 && !tooManyHeld(few.length, region.length) && !few.some(r => r.layout) && oneScope && !cutOff, heldLines = new Set(hold ? few.map(r => r.line - 1) : []);

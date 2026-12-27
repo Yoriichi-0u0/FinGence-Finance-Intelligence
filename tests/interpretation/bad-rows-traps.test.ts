@@ -85,6 +85,27 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
         const v = (account: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Account'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('1000 Bank'); }); rows[25][0] = '31 March?'; rows[25][7] = account; });
         expect(v('2000 Payables').decision).toBe('QUARANTINED');
     });
+    it('a currency or business column that the layout does not name counts too, by its heading', () => {
+        const v = (heading: string, usual: string, value: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push(heading); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push(usual); }); rows[25][0] = '31 March?'; rows[25][7] = value; });
+        for (const [heading, usual, other] of [['Currency', 'MYR', 'USD'], ['Ccy', 'MYR', 'USD'], ['Mata Wang', 'MYR', 'USD'], ['Business ID', 'DEMO-001', 'DEMO-002'], ['Entity Code', 'E1', 'E2']])
+            expect([heading, v(heading, usual, usual).decision, v(heading, usual, other).decision]).toEqual([heading, 'AUTO_ACCEPTED', 'QUARANTINED']);
+        // A row with cells missing still shows its currency, wherever that cell now stands.
+        const cut = (currency: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Currency'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('MYR'); }); rows[25][7] = currency; rows[25].splice(4, 1); });
+        expect([cut('MYR').decision, cut('USD').decision]).toEqual(['AUTO_ACCEPTED', 'QUARANTINED']);
+        // These can differ from row to row in one account: a payee, or an amount.
+        for (const heading of ['Company Name', 'Company', 'Customer ID', 'Entity Name', 'Currency Amount']) expect([heading, v(heading, 'Rimba', 'Borneo').decision]).toEqual([heading, 'AUTO_ACCEPTED']);
+    });
+    it('a printed total that includes an amount nobody can read stays a total, and changes nothing', () => {
+        const kept = (total: boolean) => judge(LEDGER, rows => { const r = rows[25]; r[r[5] ? 5 : 6] = 'see bank'; if (total) rows.push(['', '', '', 'Total debits', '', '68,633.32', ''], ['', '', '', 'Total credits', '', '', '40,401.31']); });
+        const [plain, totalled] = [kept(false), kept(true)];
+        expect([totalled.decision, held(totalled), totalled.canonical!.net]).toEqual(['AUTO_ACCEPTED', [[26, null]], plain.canonical!.net]);
+    });
+    it('money in and out taken for each other stops a ledger with a bad row, as it stops one without', () => {
+        for (const spoiled of [false, true]) {
+            const v = judge(LEDGER, rows => { if (spoiled) rows[25][0] = '31 March?'; }, p => { [p.columns.debit, p.columns.credit] = [p.columns.credit, p.columns.debit]; });
+            expect([spoiled, v.decision]).toEqual([spoiled, 'QUARANTINED']);
+        }
+    });
     it('a second fault in the same row does not hide the first sign of a wrong layout', () => {
         const at = (r: Row) => r[5] ? 5 : 6;
         expect(judge(LEDGER, rows => { const r = rows[25]; r[0] = '31 March?'; r[at(r)] = '1.250,00'; }).decision).toBe('QUARANTINED');
@@ -95,7 +116,7 @@ describe('a wrong layout whose contradictions fit in one row in ten', () => {
     });
     it('another currency in a bad row stops the file, as in any other row', () => {
         const v = (currency: string) => judge(LEDGER, rows => { rows.forEach((r, i) => { if (i === CORRECT[LEDGER].headerLine) r.push('Currency'); else if (i > CORRECT[LEDGER].headerLine && r.length === 7) r.push('MYR'); }); rows[25][0] = '31 March?'; rows[25][7] = currency; }, p => { p.columns.currency = 7; });
-        expect(v('USD').decision).toBe('QUARANTINED');
+        expect([v('MYR').decision, v('USD').decision]).toEqual(['AUTO_ACCEPTED', 'QUARANTINED']);
     });
 });
 
@@ -120,7 +141,7 @@ describe('the lines right above and below the transactions', () => {
             ['no date, amount unreadable', r => { r[0] = ''; r[r[5] ? 5 : 6] = '1,2OO.5O'; return r; }], ['no date, no amount', r => { r[0] = r[5] = r[6] = ''; return r; }],
             ['cut, date unreadable', r => { r[0] = '31 March?'; return r.slice(0, 6); }], ['no date, no description', r => { r[0] = r[3] = ''; return r; }],
         ];
-        for (const cells of [3, 4, 7]) for (const end of [0, -1]) { const v = judge(LEDGER, rows => { const at = rows.flatMap((r, i) => r.length === 7 && /^\d/.test(r[0]) ? [i] : []).at(end)!, r = rows[at]; r[0] = r[5] = r[6] = ''; rows[at] = r.slice(0, cells); }); expect([cells, end, v.decision]).toEqual([cells, end, 'QUARANTINED']); }
+        for (const cells of [3, 4, 7]) for (const end of [0, -1]) { const v = judge(LEDGER, rows => { const at = rows.flatMap((r, i) => r.length === 7 && /^\d/.test(r[0]) ? [i] : []).at(end)!, r = rows[at]; r[0] = r[5] = r[6] = ''; rows[at] = r.slice(0, cells); rows.push(['Prepared by', 'Ana']); }); expect([cells, end, v.decision, held(v)?.length]).toEqual([cells, end, 'AUTO_ACCEPTED', 1]); }
         const total = judge(BANK, () => undefined).canonical!.rows;
         for (const [what, spoil] of faults) for (const where of [firstOf, lastOf]) {
             const v = judge(BANK, rows => { const n = where(rows); rows[n] = spoil(rows[n]); });
@@ -129,8 +150,8 @@ describe('the lines right above and below the transactions', () => {
     });
     it('a last row cut down to its date is listed, and a dated note is not one', () => {
         for (const f of [BANK, LEDGER]) for (const cells of [1, 2]) {
-            const last = (rows: Row[]) => rows.findLastIndex(r => r.length >= 7 && /^\d/.test(r[0])), v = judge(f, rows => { rows[last(rows)] = rows[last(rows)].slice(0, cells); });
-            expect([f, cells, v.decision, held(v)?.length]).toEqual([f, cells, ...(f === BANK ? ['AUTO_ACCEPTED', 1] : ['QUARANTINED', undefined])]);
+            const last = (rows: Row[]) => rows.findLastIndex(r => r.length >= 7 && /^\d/.test(r[0])), v = judge(f, rows => { rows[last(rows)] = rows[last(rows)].slice(0, cells); rows.push(['Prepared by', 'Ana']); });
+            expect([f, cells, v.decision, held(v)?.length]).toEqual([f, cells, 'AUTO_ACCEPTED', 1]);
         }
         // A date on its own after an empty line is a print date: a file that is cut off has no empty line before its last row.
         expect(held(judge(LEDGER, rows => { while (!rows.at(-1)!.some(Boolean)) rows.pop(); rows.push([''], ['31-Mar-2026']); }))).toEqual([]);
@@ -146,7 +167,7 @@ describe('the lines right above and below the transactions', () => {
     it('two bad rows next to each other at an end are both listed', () => {
         for (const [a, b] of [[0, 1], [-1, -2]]) for (const f of [BANK, LEDGER]) {
             const v = judge(f, rows => { const at = rows.flatMap((r, i) => r.length >= 7 && /^\d/.test(r[0]) ? [i] : []); for (const k of [a, b]) rows[at.at(k)!] = [rows[at.at(k)!][0]]; rows.push(['Prepared by', 'Ana']); });
-            expect([f, a, v.decision, held(v)?.length]).toEqual([f, a, ...(f === BANK ? ['AUTO_ACCEPTED', 2] : ['QUARANTINED', undefined])]);
+            expect([f, a, v.decision, held(v)?.length]).toEqual([f, a, 'AUTO_ACCEPTED', 2]);
         }
     });
     it('a second row that moved no money stays a record when the first row is held back', () => {

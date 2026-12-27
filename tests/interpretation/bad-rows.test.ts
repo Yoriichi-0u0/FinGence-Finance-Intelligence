@@ -131,14 +131,17 @@ describe('a bank statement with a running balance keeps going, and the balance p
         for (const change of [(r: Row) => { r[0] = '2026-03-14'; }, (r: Row) => { r[7] = '1.234,56'; }]) expect(judge(BANK, row => change(row(20))).decision).toBe('QUARANTINED');
         expect(judge(TOKENS, row => { row(20)[at(TOKENS, 'direction')] = 'RV'; }).decision).toBe('QUARANTINED');
     });
-    it('a first or last row that lost its date is never left out in silence, where it cannot be held back', () => {
+    it('a first or last row that lost its date is never left out in silence', () => {
         const ends = (name: string) => { const rows = rowsOf(name), h = CORRECT[name].headerLine, d = CORRECT[name].columns.date!, dated = rows.flatMap((r, i) => i > h && /^\d/.test(r[d] ?? '') ? [i + 1] : []); return [dated[0], dated.at(-1)!]; };
         for (const name of [LEDGER, 'ledger-signed-march-2026.csv']) for (const n of ends(name)) {
             const v = judge(name, row => { row(n)[at(name, 'date')] = ''; });
-            expect([name, n, v.decision, v.checks.find(k => !k.passed)?.id, told(v).why]).toEqual([name, n, 'QUARANTINED', 'excluded', `Row ${n} stops it: it has no date.`]);
-            // Cut off before its amount, it has a date and no amount.
-            const cut = judge(name, (row, rows) => { const r = row(n); rows[n - 1] = r.slice(0, Math.min(...['amount', 'debit', 'credit'].map(f => at(name, f)).filter(c => c !== null))); });
-            expect([name, n, cut.decision, cut.checks.find(k => !k.passed)?.id]).toEqual([name, n, 'QUARANTINED', 'excluded']);
+            expect([name, v.decision, v.canonical?.held.map(h => [h.line, h.reason])]).toEqual([name, 'AUTO_ACCEPTED', [[n, 'it has no date']]]);
+            // Cut off before its amount, it has a date and no amount. The line under the table shows that the file goes on.
+            const cut = judge(name, (row, rows) => { const r = row(n); rows[n - 1] = r.slice(0, Math.min(...['amount', 'debit', 'credit'].map(f => at(name, f)).filter(c => c !== null))); rows.push(['Prepared by', 'Ana']); });
+            expect([name, cut.decision, cut.canonical?.held.map(h => [h.line, h.signedCents])]).toEqual([name, 'AUTO_ACCEPTED', [[n, null]]]);
+            // A file too short to hold a row back stops, and names it.
+            const brief = judge(name, (row, rows) => { row(n)[at(name, 'date')] = ''; const [first, last] = ends(name); rows.splice(...(n === first ? [n + 3, last - n - 3] : [first + 2, last - first - 5]) as [number, number]); });
+            expect([name, brief.decision, brief.checks.find(k => !k.passed)?.id, told(brief).why]).toEqual([name, 'QUARANTINED', 'excluded', expect.stringMatching(/^Row \d+ stops it: it has no date\.$/)]);
         }
         // A dated line that only prints a balance, or a note, is no transaction.
         const noted = judge(LEDGER, (_, rows) => { while (rows.at(-1)!.join('') === '') rows.pop(); rows.push(['31/03/2026', 'End of report'], ['31/03/2026', 'Closing balance', '73,232.01']); });
@@ -160,6 +163,31 @@ describe('a bank statement with a running balance keeps going, and the balance p
     it('without a bad row, nothing is different', () => { expect([clean.canonical!.held, clean.disclosures.some(d => /held back/.test(d))]).toEqual([[], false]); });
 });
 
+describe('a ledger, which has nothing that proves what is missing, holds a row back under stricter conditions', () => {
+    const SIGNED = 'ledger-signed-march-2026.csv', held = (v: VerifiedInterpretation) => v.canonical?.held.map(h => [h.line, h.reason, h.signedCents]);
+    const money = (name: string, row: Row) => full(row, ...['amount', 'debit', 'credit'].map(f => at(name, f)).filter(c => c !== null));
+    it.each([LEDGER, SIGNED])('%s: the amount of a bad row is known only when the row itself says it', name => {
+        const undated = judge(name, row => { row(20)[at(name, 'date')] = '31 March?'; }), unread = judge(name, row => { const r = row(20); r[money(name, r)] = '1,2OO.5O'; }), empty = judge(name, row => { const r = row(20); r[money(name, r)] = ''; });
+        expect(held(undated)).toEqual([[20, 'the date “31 March?” cannot be read', expect.stringMatching(/^-?\d+$/)]]);
+        expect([held(unread), held(empty)]).toEqual([[[20, 'the amount “1,2OO.5O” cannot be read', null]], [[20, 'it has no amount', null]]]);
+        // The balances it opens and closes with no longer follow from each other.
+        expect(undated.facts!.conflict).toBe(null);
+    });
+    it('money on both sides, or money in a column the layout does not name, is a question about the layout', () => {
+        const both = judge(LEDGER, row => { const r = row(20); r[at(LEDGER, 'debit')] = r[at(LEDGER, 'credit')] = '12.00'; });
+        expect([both.decision, told(both).why]).toEqual(['QUARANTINED', 'Row 20 stops it: it has money on both sides.']);
+        const elsewhere = judge(SIGNED, (row, rows) => { const h = CORRECT[SIGNED].headerLine; rows.forEach((r, i) => { if (i === h) r.push('Adjustment'); else if (i > h && r.length > 3) r.push(''); }); const r = row(20); r[r.length - 1] = r[at(SIGNED, 'amount')]; r[at(SIGNED, 'amount')] = ''; });
+        expect([elsewhere.decision, told(elsewhere).why]).toEqual(['QUARANTINED', 'Row 20 stops it: it has no amount.']);
+    });
+    it('a bank statement without a running balance follows the same rule', () => {
+        const strip = (rows: Row[]) => rows.forEach((r, i) => { if (i >= CORRECT[BANK].headerLine && r.length === 8) r.pop(); });
+        const layout = structuredClone(CORRECT[BANK]); layout.columns.balance = null;
+        const rows = rowsOf(BANK).map(r => [...r]); strip(rows); rows[19][0] = '31 March?';
+        const v = verifyProposal(readTable(new TextEncoder().encode(Papa.unparse(rows)))!, wire(layout), { scope: INGESTION_SCOPE });
+        expect([v.decision, held(v)?.map(h => h.slice(0, 2))]).toEqual(['AUTO_ACCEPTED', [[20, 'the date “31 March?” cannot be read']]]);
+    });
+});
+
 describe('the whole run with a held-back row in a file that AI read', async () => {
     const { processDocuments } = await import('../../lib/demo/pipeline');
     const interpreter = { async propose(e: { fileName: string }) { return { proposal: wire(CORRECT[e.fileName]), receipt: { provider: 'GROQ' as const, model: 'recorded-test', requestId: null, latencyMs: 0, inputTokens: null, outputTokens: null, estimatedUsd: null, mode: 'LIVE' as const } }; } };
@@ -174,6 +202,13 @@ describe('the whole run with a held-back row in a file that AI read', async () =
         const { processingConfidence } = await import('../../lib/confidence/index'); expect(processingConfidence(c)).toMatchObject({ band: 'CHECK' });
         expect(c.stages.find(s => s.id === 'VERIFY')!.checks.every(k => k.passed)).toBe(true);
     });
+    it('a ledger row whose amount nobody knows is listed so, and no bank line it could belong to is explained away', async () => {
+        const rows = rowsOf(LEDGER).map(r => [...r]), n = rows.findIndex(r => r[full(r, 5, 6)] && /^\d/.test(r[0])) + 6, r = rows[n - 1]; r[full(r, 5, 6)] = 'see bank';
+        const c = await processDocuments([input(BANK, rowsOf(BANK)), input(LEDGER, rows)], undefined, undefined, { interpreter });
+        expect(c.status).not.toBe('QUARANTINED'); expect(c.outputs.heldBack).toMatchObject([{ document: LEDGER, side: 'LEDGER', line: n, reason: 'the amount “see bank” cannot be read', signedAmount: null }]);
+        const { attention } = c.outputs.resolution!; expect(attention.some(i => i.bankRecordId && /held back/.test(JSON.stringify(i)))).toBe(true);
+        const { processingConfidence } = await import('../../lib/confidence/index'); expect(processingConfidence(c)).not.toMatchObject({ band: 'HIGH' });
+    });
     it('the entry in the books that belongs to it is not explained away', async () => {
         const c = await run(rows => { rows[19][0] = '31 March?'; }), amount = c.outputs.heldBack[0].signedAmount!;
         expect(c.outputs.resolution!.attention.some(i => !i.bankRecordId && i.ledgerRecordIds.length)).toBe(true); expect(amount).toMatch(/^-?\d+\.\d\d$/);
@@ -187,12 +222,11 @@ describe('rows spoiled at random, under right and wrong layouts, against known a
     it.each(papers.map(p => [p.name, p] as const))('%s: only the spoiled rows are held back, and no figure is ever wrong', (_, x) => {
         const roll = dice(253), marks = Object.keys(SPOILS).flatMap(way => Array.from({ length: 12 }, () => spoil(x, roll, way)).filter(s => s.size).map(s => sit(x, s)));
         expect(Object.keys(tally(marks)).filter(m => m.startsWith('WRONG'))).toEqual([]);
-        // Without a running balance the file still stops.
-        if (x.layout.columns.balance !== null) { expect(tally(marks).STOPPED ?? 0).toBe(0); expect(tally(marks).RIGHT).toBeGreaterThan(marks.length * 0.9); } else expect(tally(marks).RIGHT ?? 0).toBe(0);
+        expect(tally(marks).STOPPED ?? 0).toBe(0); expect(tally(marks).RIGHT).toBeGreaterThan(marks.length * 0.9);
     });
     it('with two faults in a row, money on the wrong side, or the file cut off, it is right or it stops', () => {
         const roll = dice(4), marks = papers.flatMap(x => [...Array.from({ length: 40 }, () => sitHard(x, spoilTwice(x, roll))), ...Array.from({ length: 12 }, () => { const y = cutOff(x, roll); return sitHard(y, new Map()); })]);
-        expect(Object.keys(tally(marks)).filter(m => m.startsWith('WRONG'))).toEqual([]); expect(tally(marks).RIGHT).toBeGreaterThan(20);
+        expect(Object.keys(tally(marks)).filter(m => m.startsWith('WRONG'))).toEqual([]); expect(tally(marks).RIGHT).toBeGreaterThan(50);
     });
     it('a wrong layout is never accepted with a wrong figure, on a clean file or a spoiled one', () => {
         const roll = dice(77), marks = papers.flatMap(x => wrongLayouts(x.layout).flatMap(([name, layout]) => [new Map(), ...Array.from({ length: 6 }, () => spoil(x, roll))].map(s => `${sit(x, s, layout)}${''.concat(name).slice(0, 0)}`)));
