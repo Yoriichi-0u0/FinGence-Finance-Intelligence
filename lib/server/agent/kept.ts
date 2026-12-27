@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Fact } from '../../grounded-qa/facts';
 import type { Call } from './loop';
+import { claudeDoes } from '../ai/claude';
 import { noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { requireRole } from '../workspace/session';
@@ -53,7 +54,7 @@ type Found = { content: unknown; at: string; by: string | null };
 const found = (tokenHash: string, run: string, kind: KeptKind, deps: HistoryDeps) => rpc<Found>('fingence_workspace_finding', { p_token_hash: tokenHash, p_run: run, p_kind: kind }, deps.store, deps.transport);
 /** The kept reply as it may be shown now, with the facts behind it, or null when it no longer holds. */
 async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
-    const same = await recheck(env, content), apart = kind === 'REVIEW' ? leftToTheCheck(env.index) : null;
+    const same = await recheck(env, content), apart = kind === 'REVIEW' ? leftToTheCheck(env.index, claudeDoes('month-end')) : null;
     // A review from before the month-end check took over the open items would say them twice.
     if (same && apart && contentSchema.parse(content).cited.some(id => same.facts.some(f => f.id === id && apart(f)))) return null;
     const reply = same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);

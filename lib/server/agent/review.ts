@@ -6,7 +6,6 @@ import { NEEDS_A_PERSON, saysWhatIsOpen, saysWhatNeedsYou } from '../../fin/tool
 import type { Fact } from '../../grounded-qa/facts';
 import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
 import { claudeDoes, type ClaudeDeps, type ClaudeStopReason } from '../ai/claude';
-import { gb10Config } from '../ai/gb10';
 import { runAgent, type AgentOutcome } from './loop';
 import { periodMessage } from './question';
 import type { AgentEnv } from './tools';
@@ -106,14 +105,12 @@ export const findingCheck: AnswerContext['partCheck'] = (part, byId, earlier) =>
     return same ? `it says nothing that ${same.about} does not already say, so leave it out` : null;
 };
 
-/** Whether the month-end check is there to go through the open items. */
-const checkedElsewhere = () => claudeDoes('month-end') || !!gb10Config();
 /**
  * Which facts are about one open item of this period, whatever lookup gave them, or null when the review itself has to tell of the
- * open items. A single record carries a date; a total that an open item is part of does not, and may be said.
+ * open items. `checked`: the month-end check is there for this person, to go through them. A single record carries a date; a total that an open item is part of does not, and may be said.
  */
-export function leftToTheCheck(index: GroundingIndex): ((f: Fact) => boolean) | null {
-    const open = checkedElsewhere() ? new Set(needsYou(index.context).flatMap(r => [...(r.bankRecordId ? [r.bankRecordId] : []), ...r.ledgerRecordIds])) : null;
+export function leftToTheCheck(index: GroundingIndex, checked: boolean): ((f: Fact) => boolean) | null {
+    const open = checked ? new Set(needsYou(index.context).flatMap(r => [...(r.bankRecordId ? [r.bankRecordId] : []), ...r.ledgerRecordIds])) : null;
     return open?.size ? f => !f.fields.savedPeriod && f.label !== NEEDS_A_PERSON && (saysWhatIsOpen(f) || (f.fields.date?.kind === 'DATE' && f.sources.some(s => open.has(s.id)))) : null;
 }
 
@@ -122,7 +119,9 @@ export type ReviewOutcome =
     | { status: 'STOPPED'; reason: ClaudeStopReason; code: string; run: AgentOutcome };
 
 export async function reviewPeriod(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number } } = {}): Promise<ReviewOutcome> {
-    const c = catalogue(env.index), categories = periodCategories(env.index), apart = leftToTheCheck(env.index);
+    const c = catalogue(env.index), categories = periodCategories(env.index),
+        // Another model in Claude's place does every task, the month-end check too.
+        apart = leftToTheCheck(env.index, !!deps.engine || claudeDoes('month-end'));
     const partCheck: AnswerContext['partCheck'] = (part, byId, earlier) => apart && part.cited.some(id => apart(byId.get(id)!))
         ? `it describes one open item, which the month-end check does. ${part.about === FINDINGS[0] ? 'Give only the number and the total, and cite only the first fact of needs_you' : 'Leave that item out, or the whole finding when it is about nothing else'}`
         : findingCheck!(part, byId, earlier);

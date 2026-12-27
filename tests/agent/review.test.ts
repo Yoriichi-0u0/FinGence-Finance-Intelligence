@@ -185,6 +185,11 @@ describe('where the month-end check goes through the open items, the review does
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); const alone = scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]);
         expect(words(await replyOf(await review(alone, open)))[0]).toMatch(/Jalan Demo Properties/); expect(taskOf(alone)).not.toMatch(/month-end check/);
     });
+    it('a GB10 that could do the check does not count for someone whose review Claude writes', async () => {
+        vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); vi.stubEnv('FINGENCE_GB10_URL', 'http://127.0.0.1:18435/v1');
+        const script = scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]);
+        expect(words(await replyOf(await review(script, open)))[0]).toMatch(/Jalan Demo Properties/); expect(taskOf(script)).not.toMatch(/month-end check/);
+    });
     it('one that was kept from before and describes an item is not shown again', async () => {
         const kept = async () => (await (await reviewGet(new Request(`${ORIGIN}/x?run=${open.run}`, { headers: { host: 'localhost:3000', cookie: other } }), { store, transport, files })).json()) as { kept: object | null; stale?: true };
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'review'); await replyOf(await review(scriptedClaude([look('needs_you', 'cash_summary'), say(RENT, MONEY)]), open)); expect((await kept()).kept).not.toBeNull();
