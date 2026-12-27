@@ -114,9 +114,12 @@ describe('an Excel workbook gives exactly the Phase 1 results', () => {
             expect((await processDocuments([book(bad(5))])).outputs.heldBack).toHaveLength(5);
             const c = await processDocuments([book(bad(6))]); expect([c.status, c.quarantine[0].status]).toEqual(['QUARANTINED', 'TOO_MANY_BAD_ROWS']);
         });
-        it('a file laid out by AI still stops: there, every row is what proves the reading', async () => {
-            const bytes = repack(workbook().bytes, p => { for (const k of Object.keys(p)) if (/sharedStrings|worksheets/.test(k)) p[k] = p[k].replaceAll('BANK-DEMO-0002', ''); });
-            expect((await processDocuments([input(WORKBOOK, bytes)], undefined, undefined, { interpreter: recorded })).status).toBe('QUARANTINED');
+        it('a sheet that AI laid out names the row in Excel too, where its running balance proves the rest', async () => {
+            const bytes = repack(workbook().bytes, p => { for (const k of Object.keys(p)) if (/sharedStrings|worksheets/.test(k)) p[k] = p[k].replace('<c r="F11" s="2"><v>778.57</v></c>', ''); });
+            const c = await processDocuments([input(WORKBOOK, bytes)], undefined, undefined, { interpreter: recorded });
+            // The headings stand in row 9 and BANK-DEMO-0001 in row 10.
+            expect(held(c)).toEqual([[`${WORKBOOK} › Bank statement`, 'BANK', 11, 'it has no amount; its amount is worked out from the running balance']]);
+            expect(c.outputs.heldBack[0].signedAmount).toBe('-778.57');
         });
     });
     describe('FinGence\'s own columns with real Excel numbers and dates, as Excel saves them', () => {

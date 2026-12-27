@@ -30,7 +30,7 @@ const listed = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).joi
 export const periodWords = (months: string[]) => months.length > 1 ? `${monthWords(months[0])} to ${monthWords(months.at(-1)!)}` : monthWords(months[0]);
 
 /** Every date the file shows, held-back rows included where their date could be read. */
-const datesOf = (p: JoinPart) => [...p.read.source.rows.map(r => r.date), ...p.read.heldBack.flatMap(h => h.date ?? [])].sort();
+const datesOf = (p: JoinPart) => [...p.read.source.rows.map(r => r.date), ...[...p.read.heldBack, ...p.doc.interpretation?.heldBack ?? []].flatMap(h => h.date ?? [])].sort();
 const spanOf = (p: JoinPart) => { const d = datesOf(p); return { from: d[0], to: d.at(-1)! }; };
 /** In date order; the fingerprint settles a tie, so the order the files were chosen in never matters. */
 export const inDateOrder = (parts: JoinPart[]) => [...parts].sort((a, b) => { const x = spanOf(a), y = spanOf(b); return x.from.localeCompare(y.from) || x.to.localeCompare(y.to) || a.doc.sha256.localeCompare(b.doc.sha256); });
@@ -133,6 +133,12 @@ export function whyNotJoined(side: JoinSide, parts: JoinPart[]): NotJoined | nul
     const CHECK = 'A transaction may be missing or read wrongly, or a file may belong to another account. Compare them with the originals and process again.';
     for (const p of parts) { const c = p.facts?.conflict; if (c) return no('BALANCE', c.side === 'opening' ? `${p.doc.name} prints an opening balance of ${amountWords(c.stated)}, but its transactions start from ${amountWords(c.reached)}.` : `${p.doc.name} prints a closing balance of ${amountWords(c.stated)}, but its transactions end at ${amountWords(c.reached)}.`, CHECK); }
     const changes = changesOf(parts), broken = changes.indexOf('BROKEN');
+    // Payments can be missing next to a bad row, and only the balance carried over would show it. So the check is never skipped for one.
+    const hides = (p: JoinPart, end: 'opening' | 'closing') => !!p.facts?.hidden?.includes(end), has = (p: JoinPart, end: 'opening' | 'closing') => hides(p, end) || (p.facts?.[end] ?? null) !== null;
+    for (const [i, b] of parts.slice(1).entries()) {
+        const a = parts[i], end = hides(a, 'closing') && has(b, 'opening');
+        if (end || hides(b, 'opening') && has(a, 'closing')) return no('BALANCE', `${(end ? a : b).doc.name} has a row at its ${end ? 'end' : 'start'} that cannot be read, so the balance it ${end ? 'closes' : 'opens'} with is not known.`, 'Correct that row in the original file and process again. Without the balance, nobody can see whether payments are missing between the files.');
+    }
     if (broken >= 0) return no('BALANCE', `${parts[broken].doc.name} closes at ${amountWords(parts[broken].facts!.closing!)}, but ${parts[broken + 1].doc.name} opens at ${amountWords(parts[broken + 1].facts!.opening!)}.`, CHECK);
     const alone = unprovenAccount(side, parts, changes);
     if (alone !== null) return no('ACCOUNT_NOT_PRINTED', `${parts[alone].doc.name} does not ${side === 'BANK' ? 'print its account number' : 'name its cash account'}, and ${changes[alone - 1] === 'EMPTY' || changes[alone] === 'EMPTY' ? 'a balance of zero does not show that it is the same account' : 'no balance carried over from another file shows that it is the same account'}.`,

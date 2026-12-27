@@ -274,3 +274,36 @@ describe('how much one run reads', () => {
         expect(refusalText('TOO_MANY_SCANS')).toMatch(/20 scanned pages in all/);
     });
 });
+
+describe('a month that was cut off is never joined as a whole one', () => {
+    const cut = (d: DocumentInput, cells: number): DocumentInput => { const lines = new TextDecoder().decode(d.bytes).trimEnd().split('\n'), at = lines.length - 15; return { ...d, bytes: new TextEncoder().encode([...lines.slice(0, at), lines[at].split(',').slice(0, cells).join(',')].join('\n')) }; };
+    it.each(['bank', 'ledger'] as const)('%s', async side => {
+        for (const cells of [1, 2, 3, 4]) { const list = [...csvs('bank', Q2), ...csvs('ledger', Q2)], i = side === 'bank' ? 0 : 2; list[i] = cut(list[i], cells); const c = await run(list); expect([cells, c.status, c.outputs.totals]).toEqual([cells, 'QUARANTINED', null]); }
+    });
+});
+
+describe('a bad row at the edge of a month never hides that payments are missing there', () => {
+    /** The month's transactions as cells, without any printed balance outside the table. */
+    const change = (d: DocumentInput, f: (rows: string[][]) => string[][]): DocumentInput => {
+        const lines = new TextDecoder().decode(d.bytes).split('\n').filter(l => !/^(Opening|Closing) balance/.test(l)), rows = lines.filter(l => /^\d\d\//.test(l)), at = lines.indexOf(rows[0]);
+        const cells = rows.map(l => [...l.matchAll(/("[^"]*"|[^",]*)(?:,|$)/g)].map(m => m[1]).slice(0, 8)); lines.splice(at, rows.length, ...f(cells).map(r => r.join(',')));
+        return { ...d, bytes: new TextEncoder().encode(lines.join('\n')) };
+    };
+    const joinedWith = async (first: (r: string[][]) => string[][], second: (r: string[][]) => string[][]) => { const [a, b] = csvs('bank', Q2), c = await run([change(a, first), change(b, second), ...csvs('ledger', Q2)]); return c; };
+    const same = (r: string[][]) => r, undated = (r: string[]) => ['31 March?', ...r.slice(1)], unread = (r: string[], balance: string) => { const x = [...r]; x[x[5] ? 5 : 6] = 'see slip'; x[7] = balance; return x; };
+    it('whole months with a bad row there still join', async () => {
+        for (const [first, second] of [[same, (r: string[][]) => [undated(r[0]), ...r.slice(1)]], [(r: string[][]) => [...r.slice(0, -1), undated(r.at(-1)!)], same]] as const) {
+            const c = await joinedWith(first, second); expect(c.status).not.toBe('QUARANTINED'); expect(c.outputs.joined[0].checks.map(k => k.label)).toContain('Balances carry over'); expect(c.outputs.heldBack).toHaveLength(1);
+        }
+    });
+    it('payments missing before the first row, or before the last one, are refused', async () => {
+        for (const [first, second] of [
+            [same, (r: string[][]) => [undated(r[3]), ...r.slice(4)]], [same, (r: string[][]) => [unread(r[3], r[3][7]), ...r.slice(4)]],
+            [(r: string[][]) => [...r.slice(0, -3), undated(r.at(-1)!)], same], [(r: string[][]) => [...r.slice(0, -3), unread(r.at(-1)!, '')], same],
+        ]) { const c = await joinedWith(first, second); expect([c.status, c.outputs.totals]).toEqual(['QUARANTINED', null]); }
+    });
+    it('says that the bad row hides the balance', async () => {
+        const c = await joinedWith(same, r => [unread(r[0], r[0][7]), ...r.slice(1)]);
+        expect(c.outputs.notJoined?.why).toBe('bank-2025-02.csv has a row at its start that cannot be read, so the balance it opens with is not known.');
+    });
+});
