@@ -20,7 +20,7 @@ export const GATES = ['schema', 'role', 'structure', 'mapping', 'header', 'exclu
 export type GateId = typeof GATES[number];
 export type GateCheck = { id: string; label: string; passed: boolean; detail: string;
     /** The first row that fails this check and how many others do, when it is single rows and not the layout as a whole. */
-    row?: { line: number; problem: string; more: number } };
+    row?: { line: number; problem: string; more: number; /** The row can be right and the reading wrong. */ layout?: true } };
 export type FieldMapping = { field: string; column: number; heading: string; agreement: Agreement | null };
 export type VerifiedInterpretation = {
     decision: 'AUTO_ACCEPTED' | 'QUARANTINED';
@@ -137,9 +137,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const checks: GateCheck[] = [], disclosures: string[] = [], mapping: FieldMapping[] = [];
     /** Rows that do not follow the layout, while they are few enough to be the rows' fault. */
     let few: BadRow[] = [];
+    const named = (rows: BadRow[]): NonNullable<GateCheck['row']> => ({ line: rows[0].line, problem: rows[0].problem, more: rows.length - 1, ...(rows.some(r => r.layout) ? { layout: true as const } : {}) });
     const result = (summary: string): VerifiedInterpretation => {
         const failed = checks.find(k => !k.passed), rows = few.filter(r => r.check === failed?.id);
-        if (failed && rows.length) failed.row ??= { line: rows[0].line, problem: rows[0].problem, more: rows.length - 1 };
+        if (failed && rows.length) failed.row ??= named(rows);
         return { decision: 'QUARANTINED', role: null, summary, checks, mapping, disclosures, canonical: null, mappingKey: null, needs: null, facts: null };
     };
     const gate = (id: string, label: string, passed: boolean, detail: string) => { checks.push({ id, label, passed, detail }); return passed; };
@@ -252,7 +253,10 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         gate('balance', 'Running balance agrees with every signed amount', balanceStatus === 'PASSED', balanceDetail);
         if (balanceStatus === 'FAILED') {
             const wrong = steps.filter(s => !s).length;
-            if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
+            // A balance that cannot be read breaks the step after it too, so its own row is named.
+            const unread = few.filter(r => body.some((b, i) => b.line + 1 === r.line && typeof balances[i] !== 'bigint'));
+            if (unread.length) checks.at(-1)!.row = named(unread);
+            else if (failedStep >= 0 && !tooManyHeld(wrong, steps.length)) checks.at(-1)!.row = { line: body[failedStep + 1].line + 1, problem: 'the running balance does not follow from the row above', more: wrong - 1 };
             return result('The running balance contradicts the proposed amounts or directions.');
         }
         const m = mapping.find(x => x.field === 'balance'); if (m) m.agreement = headingAgreement(m.heading, 'BALANCE');

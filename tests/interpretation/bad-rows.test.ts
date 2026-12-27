@@ -41,6 +41,14 @@ describe('the person is told which row stops a file, and what is wrong with it',
         // A balance that does not follow can mean that someone changed a figure, so there the bank is asked first.
         expect(told(judge(BANK, row => { const r = row(20); r[full(r, 5, 6)] = '1.23'; })).next).toMatch(/Check the original with the bank/);
     });
+    it('does not call a row wrong that another format can read: the file may be right and the reading wrong', () => {
+        const next = (r: string) => told(judge(LEDGER, row => { row(20)[0] = r; })).next;
+        expect(next('2026-03-14')).toBe('Compare that row with the others in the original file. If it differs from them, correct it and process the file again. If it is right, use another export of the file.');
+    });
+    it('names the row whose balance cannot be read, not the one below it', () => {
+        const first = rowsOf(BANK).findIndex(r => r[0] === 'Date') + 2, why = (n: number, v: string) => told(judge(BANK, row => { row(n)[7] = v; row(40)[3] = 'x'.repeat(301); })).why;
+        for (const n of [first, 20]) { expect(why(n, '')).toBe(`Row ${n} stops it: it has no balance.`); expect(why(n, '57,4l6.82')).toBe(`Row ${n} stops it: the balance “57,4l6.82” cannot be read.`); }
+    });
     it('names the first of several, and says how many more there are', () => {
         expect(told(judge(LEDGER, row => { row(20)[0] = '31 March?'; row(25)[0] = 'x'; row(30)[0] = '?'; })).why).toBe('Row 20 stops it: the date “31 March?” cannot be read. 2 more rows have a problem like it.');
     });
