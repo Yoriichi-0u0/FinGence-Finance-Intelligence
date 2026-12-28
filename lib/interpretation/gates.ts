@@ -44,8 +44,17 @@ export type VerifiedInterpretation = {
 /** Headings that name a record identifier (not a reference or cheque number, which are separate fields). */
 const ID_HEADING = /^\s*(?:(?:txn|transaction|trans|entry|voucher|journal|jv|record|line|posting)(?:\s*(?:id|no\.?|number|#))?|id|id transaksi|no\.?\s*(?:baucar|rekod|transaksi|kemasukan))\s*$/i;
 const ACCOUNT_HEADING = /^\s*(account|acct|akaun|gl account|account code|account no\.?|kod akaun)\b/i;
-/** Headings of a column that says whose money it is, or in which currency, for when the layout does not name that column. */
-const SCOPE_HEADING = /^\s*(?:(?:currency|curr\.?|ccy)(?: code)?|mata wang|mata uang|währung|devise|(?:business|entity) (?:id|code|no\.?)|(?:id|kod) entiti)\s*$/i;
+/**
+ * Headings of a column with the currency of the amounts, or with the business they belong to, for when the layout does not name that
+ * column. "Original Currency" and "Foreign Currency" are about a purchase abroad and not about the amount, so they are not among them.
+ */
+const CURRENCY_HEADING = /^\s*(?:(transaction|trans\.?|trx|txn|document|doc\.?)\s+|(?:account|acct\.?|a\/c|ledger|posting|statement)\s+)?(?:(?:currency|curr?\.?|ccy)(?:\s+code)?|(?:kod\s+)?mata\s?(?:wang|uang)|währung|devise)\s*$/i;
+const BUSINESS_HEADING = /^\s*(?:(?:business|entity)\s+(?:id|code|no\.?)|(?:id|kod)\s+entiti)\s*$/i;
+/** The columns with the currency of the amounts. A transaction currency beside a transaction amount belongs to that amount, not to the one that was read. */
+const currencyColumns = (header: string[], named: number[]) => {
+    const others = header.flatMap((h, i) => named.includes(i) ? [] : [{ i, h }]), itsOwnAmount = others.some(({ h }) => /\b(amount|amt)\b/i.test(h) && /\b(transaction|trans|trx|txn|document|doc|original|orig|foreign|fcy|fx)\b/i.test(h));
+    return others.filter(({ h }) => { const m = CURRENCY_HEADING.exec(h); return m && !(m[1] && itsOwnAmount); }).map(({ i }) => i);
+};
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
 const OPENING_LINE = /\b(opening|brought forward|b\/f|baki awal|baki dibawa|saldo awal|anfangssaldo|alter saldo)\b/i;
 const BALANCE_LINE = /\b(opening|closing|brought forward|carried forward|b\/f|c\/f|baki awal|baki akhir|baki dibawa|saldo awal|saldo akhir|anfangssaldo|endsaldo|alter saldo|neuer saldo)\b/i;
@@ -246,7 +255,8 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const ends = { ...stated, closingBelow: printedBalances(below, numberFormat).closing !== null };
     few = badRows(region, layout, ends.opening);
     // A bad row must belong to the same account, business and currency as the others, as far as it says so.
-    const scopeColumns = [...[c.currency, c.businessId, c.businessName, c.account].filter((i): i is number => i !== null), ...header.flatMap((h, i) => !indices.includes(i) && (SCOPE_HEADING.test(h) || ledger && ACCOUNT_HEADING.test(h)) ? [i] : [])];
+    const inCurrency = currencyColumns(header, indices), byBusiness = header.flatMap((h, i) => !indices.includes(i) && BUSINESS_HEADING.test(h) ? [i] : []);
+    const scopeColumns = [...[c.currency, c.businessId, c.businessName, c.account].filter((i): i is number => i !== null), ...inCurrency, ...byBusiness, ...header.flatMap((h, i) => !indices.includes(i) && ledger && ACCOUNT_HEADING.test(h) ? [i] : [])];
     const scopes = scopeColumns.map(i => new Set(region.filter(r => r.row.length === width).map(r => r.row[i].trim()).filter(Boolean))), currencies = scopes.flatMap(s => [...s]).filter(isCurrency);
     // In a row whose cells have shifted, a currency code can still be recognised.
     const oneScope = scopes.every(s => s.size <= 1) && (!currencies.length || region.every(r => r.row.length === width || r.row.every(v => !isCurrency(v.trim()) || currencies.includes(v.trim()))));
@@ -465,14 +475,37 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
     const answered = given && isCurrency(given) && !mentioned.length ? given : null;
     if (answered) disclosures.push(`The document does not print its currency; ${answered} was given by the person who processed it.`);
     const currency = ocrCurrency?.code ?? answered ?? strictCurrency;
+    // What the figures say about their currency must be the currency of the document, whether or not the layout mentions the column.
+    const others = (text: string) => currency ? [...currenciesIn(text).filter(code => code !== currency), ...(BARE_DOLLAR.test(text) && !DOLLARS.has(currency) ? ['$'] : [])] : [];
+    const money = [...repFields.filter(f => f !== 'direction'), 'balance'].map(f => c[f as keyof typeof c]).filter((i): i is number => i !== null);
+    const every = hold ? region : body, whole = every.filter(r => r.row.length === width), strays: { line: number; problem: string }[] = [];
+    for (const { row, line } of every) {
+        const cells = row.length === width ? money.map(i => row[i]) : row.filter(v => typeof parseAmount(v, numberFormat) === 'bigint'), code = row.length === width ? inCurrency.map(i => row[i].trim().toUpperCase()) : [];
+        const other = [...code.flatMap(v => isCurrency(v) && v !== currency ? [v] : others(v)), ...cells.flatMap(others)][0];
+        if (currency && other) strays.push({ line: line + 1, problem: `${other === '$' ? 'its amount has a dollar sign' : `it is in ${other}`}, and the file says ${currency}` });
+    }
+    const headed = money.flatMap(i => others(header[i]).map(code => `the heading "${header[i].trim()}" names ${code === '$' ? 'a dollar sign' : code}, and the document says ${currency}`))[0];
+    /** The rows whose value in a column is not the usual one: the most frequent, and of several equally frequent ones the first. */
+    const unusual = (column: number, say: (value: string, usual: string) => string) => {
+        const values = whole.map(r => r.row[column].trim()), counts = new Map<string, number>();
+        for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+        const usual = [...counts].reduce((a, b) => b[1] > a[1] ? b : a, ['', 0])[0];
+        whole.forEach((r, k) => { if (values[k] && values[k] !== usual) strays.push({ line: r.line + 1, problem: say(values[k], usual) }); });
+    };
+    if (c.currency !== null && currency === undefined) unusual(c.currency, (v, usual) => `it is in “${v}”, and the others in “${usual}”`);
+    if (!strays.length) for (const i of c.businessId !== null ? [c.businessId] : byBusiness) unusual(i, (v, usual) => `its business ID is “${v}”, and that of the others “${usual}”`);
     const periodEvidence = p.scope.statementPeriod, periodLiteral = fromEvidence(periodEvidence);
     const scopeProblems = [
         businessId === null ? 'business ID not stated' : businessId === undefined || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(businessId) ? 'business ID evidence not found verbatim or not an identifier' : '',
         currency === null ? (mentioned.length ? `${given} was given, but the document mentions ${mentioned.join(' and ')}` : 'currency not stated') : currency === undefined ? 'currency evidence not found verbatim' : scopeRule.currencies !== 'ANY' && !scopeRule.currencies.includes(currency) ? `currency ${currency} is not supported (${scopeRule.currencies.join(', ')} only)` : '',
         businessName === undefined ? 'business name evidence not found verbatim' : '',
         periodLiteral === undefined ? 'statement period evidence not found verbatim' : periodLiteral && !(periodMentioned(periodLiteral, months[0]) && periodMentioned(periodLiteral, months.at(-1)!)) ? `stated period "${periodLiteral}" does not match ${period}` : '',
+        strays.length ? `line ${strays[0].line}: ${strays[0].problem}${strays.length > 1 ? `, and ${strays.length - 1} more` : ''}` : headed ?? '',
     ].filter(Boolean);
-    if (!gate('scope', 'Business, currency and period come from the document', !scopeProblems.length, scopeProblems.length ? scopeProblems.join('; ') : `${businessId} · ${period} · ${currency}${periodLiteral ? ` · stated "${periodLiteral}"` : ''}`)) return { ...result(scopeProblems.length === 1 && currency === null ? 'The document does not say which currency it is in.' : 'Business, currency or period could not be established from the document.'), needs: scopeProblems.length === 1 && currency === null ? 'CURRENCY' : null };
+    if (!gate('scope', 'Business, currency and period come from the document', !scopeProblems.length, scopeProblems.length ? scopeProblems.join('; ') : `${businessId} · ${period} · ${currency}${periodLiteral ? ` · stated "${periodLiteral}"` : ''}`)) {
+        if (strays.length) checks.at(-1)!.row = { ...strays[0], more: strays.length - 1 };
+        return { ...result(scopeProblems.length === 1 && currency === null ? 'The document does not say which currency it is in.' : 'Business, currency or period could not be established from the document.'), needs: scopeProblems.length === 1 && currency === null ? 'CURRENCY' : null };
+    }
     // 11. Ledger account identity: one account, and the document names it as cash or bank. An account column the
     // model left unmapped still counts, and without one an "Account" line or the headings must name a cash account.
     let cashAccount: string | null = null;
