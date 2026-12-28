@@ -35,7 +35,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             </div>
             <p className="relative mt-10 hidden text-xs text-[var(--rail-muted)] lg:block">For SAIC users · by invitation only</p>
         </section>
-        <main className="flex justify-center px-4 py-8 sm:px-6 sm:py-12 lg:items-center">
+        {/* The band stays at the top on a phone, so whatever takes the focus stops below it, with its label. */}
+        <main className="flex justify-center px-4 py-8 sm:px-6 sm:py-12 lg:items-center max-lg:[&_:is(input,button,a)]:scroll-mt-32">
             <div className="w-full max-w-md">{children}</div>
         </main>
     </div>;

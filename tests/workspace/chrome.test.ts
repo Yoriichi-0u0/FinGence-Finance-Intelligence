@@ -110,6 +110,10 @@ describe('page chrome by role', async () => {
         expect(as('ADMIN', createElement(AccountMenu), 'FINANCE')).toContain('Viewing as Finance user');
         expect(as(null, createElement(AccountMenu))).toBe('');
     });
+    it('on a phone the band of the sign-in page stays at the top, and never over the box that takes the focus', () => {
+        const page = renderToStaticMarkup(createElement(AuthLayout, null, 'form')).replaceAll('&amp;', '&');
+        expect(page).toMatch(/<section class="[^"]*max-lg:sticky/); expect(page).toContain('max-lg:[&_:is(input,button,a)]:scroll-mt-32');
+    });
     it('the sign-in page is branded and makes no claim the system cannot keep', () => {
         const page = as(null, createElement(AuthLayout, null, createElement(SignIn)));
         expect(page).toContain('FinGence');
