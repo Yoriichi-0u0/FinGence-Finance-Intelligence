@@ -26,7 +26,7 @@ const rules: Rule[] = (() => {
         if (css[i] !== '}') continue;
         const tokens = Object.fromEntries([...css.slice(from, i).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
         const selector = open.pop()!;
-        if (Object.keys(tokens).length && /^(:root|\.|\[data-place)/.test(selector)) out.push({ media: open.join(' '), selector, tokens });
+        if (Object.keys(tokens).length && /^(:root|\.|:where\(\.on-dye|\[data-place)/.test(selector)) out.push({ media: open.join(' '), selector, tokens });
         from = i + 1;
     }
     return out;
@@ -202,6 +202,13 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
             for (const [ink, fill] of [['--on-brand', '--brand-solid'], ['--on-brand', '--brand-solid-hover'], ['--brand-ink', '--brand-soft'], ['--warn-ink', '--warn-soft'], ['--on-need', '--need']]) expect(contrast(value(dyed, ink), value(dyed, fill)), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
         });
     });
+    // The ground under the band. What stands on it is paper, where every token is the theme's own again (checked above).
+    describe.each(PLACE_IDS)('on the ground of %s', place => {
+        const ground = scoped(theme, '.on-dye', { '--dye': `var(--dye-${place})` }), on = (token: string) => contrast(value(ground, token), value(ground, '--canvas'));
+        it('words read easily, whatever they say', () => { for (const ink of [...BODY, '--brand', '--brand-ink', '--good', '--good-ink', '--warn-ink', '--bad', '--bad-ink', '--tick']) expect(on(ink), ink).toBeGreaterThanOrEqual(7); });
+        it('buttons and the focus ring stand out, and the words on a solid one read', () => { for (const edge of ['--press-line', '--border-strong', '--brand', '--brand-solid', '--need']) expect(on(edge), edge).toBeGreaterThanOrEqual(3); for (const fill of ['--brand-solid', '--brand-solid-hover']) expect(contrast(value(ground, '--on-brand'), value(ground, fill)), fill).toBeGreaterThanOrEqual(7); });
+        it('paper is told from it: by its fill in the light, by its edge in the dark', () => { expect(Math.max(contrast(value(theme, '--surface'), value(ground, '--canvas')), contrast(value(theme, '--border'), value(ground, '--canvas')))).toBeGreaterThanOrEqual(3); });
+    });
     it('no two places share a colour', () => { expect(new Set(PLACE_IDS.map(p => value(theme, `--place-${p}`))).size).toBe(PLACE_IDS.length); });
 
     const loom = scoped(theme, '.on-loom');
@@ -218,8 +225,8 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
     });
 });
 it('dyes screens only: paper and forced colours take the grounds away, and pale words and threads need them', () => {
-    const scopes = rules.filter(r => ['.dyed', '.on-loom'].includes(r.selector));
-    expect(scopes.length).toBeGreaterThanOrEqual(2);
+    const scopes = rules.filter(r => ['.dyed', '.on-loom', '.on-dye'].includes(r.selector));
+    expect(scopes.length).toBeGreaterThanOrEqual(3);
     for (const r of scopes) { expect(r.media, r.selector).toContain('screen'); expect(r.media, r.selector).toContain('(forced-colors: none)'); }
 });
 it('keeps the lines nothing was read from dimmer than the rest, and still readable', () => {
@@ -274,4 +281,9 @@ it('keeps every colour of the shared parts in the tokens, where these checks can
         const source = readFileSync(`components/${file}.tsx`, 'utf8');
         expect([...source.matchAll(/#[0-9a-f]{6}\b|\b(?:text|bg|border|ring)-(?:white|black|slate|blue|green|red|amber|teal)\b[-\d]*/gi)].map(m => m[0]), file).toEqual([]);
     }
+});
+
+it('gives paper back every token the ground changes, so nothing pale is left on white', () => {
+    const changed = Object.keys(merged(r => r.selector === '.on-dye')), back = rules.find(r => r.selector.startsWith(':where(.on-dye)'))!.tokens, kept = merged(r => r.selector === ':root');
+    expect(changed.length).toBeGreaterThan(25); for (const token of changed) { expect(back[token], token).toBe(`var(--p-${token.slice(2)})`); expect(kept[`--p-${token.slice(2)}`], token).toBe(`var(${token})`); }
 });
