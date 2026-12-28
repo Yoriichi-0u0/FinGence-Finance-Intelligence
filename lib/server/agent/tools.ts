@@ -13,7 +13,7 @@ import { savedPeriod, type SavedPeriod } from './saved-period';
  * None changes anything, so an instruction hidden in a document has nothing to trigger. Database reads are named functions,
  * never a query from the model, and the person comes from their session, never from an argument.
  */
-/** What the person told Fin. Kept in the database from the proactive step on; until then nobody has any. */
+/** What the team told Fin (lib/server/workspace/told.ts). */
 export type StandingInstructions = { goal: string | null; instructions: string[]; answers: { question: string; answer: string }[] };
 /** One task's view of the world: the open period, and what else the signed-in person may read. */
 export type AgentEnv = {

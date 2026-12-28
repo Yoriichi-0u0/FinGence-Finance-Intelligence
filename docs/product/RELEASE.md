@@ -43,6 +43,7 @@ Order for a new database:
 | 16 | `workspace-v14-team-memory.sql` | Who is handling which open item, and what Fin found |
 | 17 | `workspace-v15-password-reset.sql` | Reset codes for a forgotten password, the owner's code for a Superadmin, and the email check when joining |
 | 18 | `workspace-v16-monthly-files.sql` | Up to 30 documents in one run instead of 20 |
+| 19 | `workspace-v17-fin-told.sql` | What the team told Fin: a goal, rules and notes |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 

@@ -19,6 +19,7 @@
 | --- | --- | --- | --- |
 | Answers questions | Searching through pages and files for a figure | 95 of 100 questions answered rightly, none with a wrong amount; simple within 5 s, medium within 10 s | 75 of 76 right, no wrong amount found; half within 4 s with fast mode (8 s before); 5 of 6 in time on the live site |
 | Reviews a run by itself | Reading the whole month to find what matters | Says how much is open and what else matters in the period, without repeating the month-end check; ready within 20 s | 13 to 18 s with fast mode (32 to 34 s before); how often it misses something is not measured |
+| Watches what you ask for | Remembering what to look for every month | Every sentence is read as it was meant, or Fin says that it cannot check it; none is read wrongly | 24 of 24 on a private test of 28 December 2026, about 1 s and US$0.02 a sentence; what a rule finds is worked out by code and held by tests |
 | Checks the month end | Looking into each open item one by one | Fin starts it without being asked, and every open item ends with one clear next step; within 10 s an item | Yes, for a run just processed: up to five items by itself, the rest by one click. 6 s for one item on the live site and 8 s from the moment the run was done, timed once; 18 s for five on the live site |
 
 ## Documents
