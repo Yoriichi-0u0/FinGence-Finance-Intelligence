@@ -41,14 +41,25 @@ export function latest(v: InboxView): { now: MorningView | null; broke: boolean;
 /** What still stands of what Fin said: not settled, and not put away as of no use. */
 export const standing = (m: MorningView | null): Thing[] => (m?.things ?? []).filter(t => !t.settledOn && !t.notUseful);
 
+/** The mornings as the inbox lists them: what came of the newest papers, then the earlier ones, where quiet mornings in a row are one. A check that is going on is said above the list, and so is one that failed on the newest papers while the inbox is on (`failed`). */
+export function byMorning(v: InboxView): { newest: MorningView | null; failed: MorningView | null; earlier: MorningView[][] } {
+    const { now } = latest(v), failed = v.inbox ? v.mornings.find(m => m.status === 'FAILED' && m.through === v.due) ?? null : null, earlier: MorningView[][] = [];
+    for (const m of v.mornings) {
+        if (m === now || m === failed || m.status === 'RUNNING') continue;
+        const last = earlier.at(-1);
+        if (m.status === 'QUIET' && last?.[0].status === 'QUIET') last.push(m); else earlier.push([m]);
+    }
+    return { newest: now, failed, earlier };
+}
+
 /** Records that are open in the newest papers, said before or not. */
-export const openWords = (n: number) => `${n} record${n === 1 ? '' : 's'} in them ${n === 1 ? 'is' : 'are'} still open.`;
+export const openWords = (n: number, where = 'them') => `${n} record${n === 1 ? '' : 's'} in ${where} ${n === 1 ? 'is' : 'are'} still open.`;
 const things = (n: number) => `${n} new thing${n === 1 ? '' : 's'}`;
 /** What came of a morning, in one line. */
 export function morningWords(m: Pick<MorningView, 'status' | 'things' | 'more' | 'stillOpen'>): string {
     switch (m.status) {
         case 'FOUND': return `${things(m.things.length)}${m.more ? `, and ${m.more} more in the period` : ''}.`;
-        case 'QUIET': return m.stillOpen ? `Nothing new. ${openWords(m.stillOpen)}` : 'Nothing new, and nothing open.';
+        case 'QUIET': return m.stillOpen ? `Nothing new. ${openWords(m.stillOpen, 'the papers')}` : 'Nothing new, and nothing open.';
         case 'RUNNING': return 'Being looked at now.';
         case 'FAILED': return 'The papers could not be checked, so nothing is said about them.';
     }
