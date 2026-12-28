@@ -18,7 +18,10 @@ import { askAgent } from './question';
 import { writeReport } from './report';
 import { reviewPeriod } from './review';
 import { savedPeriod, type SavedPeriod } from './saved-period';
-import { instructionsFor } from '../workspace/told';
+import { groundingIndex } from '../../grounded-qa/tools';
+import { withExplained } from '../../anomalies/explained';
+import { explainedIn } from '../../workspace/comments';
+import { teamKnows } from '../workspace/told';
 import { agentEnv } from './tools';
 
 /**
@@ -69,8 +72,14 @@ async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() 
 }
 
 type Ready = Extract<SavedPeriod, { ok: true }>;
-/** The period with what the team told Fin. */
-const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps, period.index.context));
+/**
+ * The period with what the team told Fin and wrote beside a payment. `now`: also without what the team explained, as the pages show it, for
+ * an answer that is given once. What is kept for the team is checked against the records alone, so a later comment never makes it stale.
+ */
+async function knownEnv(period: Ready, headers: Headers, deps: AgentHttpDeps, now = false) {
+    const base = period.index.context, { instructions, comments } = await teamKnows(headers, deps, base), context = now ? withExplained(base, explainedIn(base, comments)) : base;
+    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context)! }, headers, deps, instructions);
+}
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
 async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; /** What to say when it broke off, and why it did. */ broken: (error: unknown) => R; /** Whether nobody clicked for it. Only then does the team's pause hold. */ byItself?: (body: B) => boolean; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
@@ -153,7 +162,7 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
 
 async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReportReply> {
     const started = Date.now(), tools = new Set<string>();
-    const r = await writeReport(await knownEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const r = await writeReport(await knownEnv(period, headers, deps, true), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     return { status: 'WRITTEN', sections: r.sections.map(p => ({ id: p.about, ...shownFinding(p) })), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
 }
@@ -161,7 +170,7 @@ async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send
 async function reply(period: Ready, body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
     const started = Date.now(), tools: string[] = [], question = body.turns.at(-1)!.text;
     const onStep = (names: string[]) => { tools.push(...names); send(names); };
-    const r = await askAgent(await knownEnv(period, headers, deps), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
+    const r = await askAgent(await knownEnv(period, headers, deps, true), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
     if (r.status === 'REFUSED') return { status: 'REFUSED', reply: r.reply, ask: r.ask };
     if (r.status === 'FALL_BACK') return { status: 'FALL_BACK', next: r.next, reason: r.reason, code: r.code };
     return { status: 'ANSWERED', answer: shownAnswer(r.answer), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...new Set(tools)], seconds: since(started) };

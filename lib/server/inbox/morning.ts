@@ -7,7 +7,9 @@ import { groundingIndex, type GroundingIndex } from '../../grounded-qa/tools';
 import { savedRunPayload } from '../../history/saved-run';
 import { addDays, COMPANY, papersThrough, workingDay } from '../../inbox/company';
 import { newsOf, type News, type Said } from '../../inbox/news';
+import { withExplained } from '../../anomalies/explained';
 import { readAnswers } from '../../workspace/answers';
+import { explainedIn } from '../../workspace/comments';
 import type { KeptContent } from '../../workspace/inbox';
 import { readTold } from '../../workspace/told';
 import { claudeDoes, type ClaudeDeps } from '../ai/claude';
@@ -17,6 +19,7 @@ import type { AgentEnv } from '../agent/tools';
 import { saveRun } from '../history/save';
 import type { HistoryDeps } from '../workspace/history';
 import { rpc, type Principal } from '../workspace/store';
+import { commentsFor } from '../workspace/comments';
 import { knownFrom } from '../workspace/told';
 
 /**
@@ -53,7 +56,7 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
         const documents = files.map((f): DocumentInput => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' })), context = await processDocuments(documents), index = groundingIndex(context);
         // Figures that did not pass are never news: the morning says that it could not look, and may be tried again.
         if (context.status === 'QUARANTINED' || !context.scope || !context.outputs.reconciliation || !index) return { status: 'FAILED', reason: 'PAPERS_SET_ASIDE' };
-        const told = readTold(begun.value.told), known = knownFrom(told, readAnswers(begun.value.answers), context), news = newsOf(context, begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS)), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
+        const told = readTold(begun.value.told), comments = await commentsFor({ organizationId }, COMPANY.id, deps), known = knownFrom(told, readAnswers(begun.value.answers), context, comments), news = newsOf(withExplained(context, explainedIn(context, comments)), begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS)), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
         if (!news.things.length) return { status: 'QUIET', ...same };
         // Everything code has to say stands before anything is saved or paid for, so a fault from here on loses neither.
         const things = news.things.map(t => ({ kind: t.kind, key: t.key, day: t.day, content: contentFor(t, index) })), payload = await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString());
