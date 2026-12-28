@@ -38,7 +38,9 @@ export async function deviceNow(): Promise<Here | null> {
     if (!given.ok) return given.status === 404 ? { state: 'none', others: 0 } : null;
     key = given.body?.key ?? null;
     if (!key) return { state: 'none', others: 0 };
-    if (!can()) return { state: isApplePhone(navigator) && !isApp() ? 'home-first' : 'cannot', others: 0 };
+    // Asked before anything else: a page in Safari may have the names of these functions, and still cannot use them.
+    if (isApplePhone(navigator) && !isApp()) return { state: 'home-first', others: 0 };
+    if (!can()) return { state: 'cannot', others: 0 };
     // Without the person's permission nothing can be on, so there is nothing to ask the browser.
     if (Notification.permission !== 'granted') return { state: Notification.permission === 'denied' ? 'blocked' : 'off', others: 0 };
     let sub: PushSubscription | null;

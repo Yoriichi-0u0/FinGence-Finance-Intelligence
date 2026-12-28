@@ -49,7 +49,7 @@ describe('what this device is', () => {
     it('is said by the browser and FinGence together', async () => {
         browser({ key: null }); expect(await deviceNow()).toEqual({ state: 'none', others: 0 }); browser({ supported: false }); expect((await deviceNow())!.state).toBe('cannot'); browser(); expect((await deviceNow())!.state).toBe('off');
         browser({ permission: 'denied' }); expect((await deviceNow())!.state).toBe('blocked'); browser({ permission: 'granted' }); expect((await deviceNow())!.state).toBe('off'); browser({ permission: 'granted', sub: {}, server: { on: true, others: 2 } }); expect(await deviceNow()).toEqual({ state: 'on', others: 2 });
-        const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X)'; browser({ supported: false, agent: phone }); expect((await deviceNow())!.state).toBe('home-first'); browser({ supported: false, agent: phone, standalone: true }); expect((await deviceNow())!.state).toBe('cannot');
+        const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X)'; browser({ supported: false, agent: phone }); expect((await deviceNow())!.state).toBe('home-first'); browser({ agent: phone }); expect((await deviceNow())!.state).toBe('home-first'); browser({ agent: phone, standalone: true }); expect((await deviceNow())!.state).toBe('off'); browser({ supported: false, agent: phone, standalone: true }); expect((await deviceNow())!.state).toBe('cannot');
         expect(isApplePhone({ userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true); expect(isApplePhone({ userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false);
     });
     it('is let go when it is someone else\'s, or was made for another key', async () => {
