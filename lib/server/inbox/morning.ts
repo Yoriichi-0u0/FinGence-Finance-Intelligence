@@ -8,7 +8,7 @@ import { savedRunPayload } from '../../history/saved-run';
 import { addDays, COMPANY, papersThrough, workingDay } from '../../inbox/company';
 import { newsOf, type News, type Said } from '../../inbox/news';
 import { readAnswers } from '../../workspace/answers';
-import { explainedItems } from '../../workspace/comments';
+import { explainedItems, recordNames } from '../../workspace/comments';
 import type { KeptContent } from '../../workspace/inbox';
 import { readTold } from '../../workspace/told';
 import { claudeDoes, type ClaudeDeps } from '../ai/claude';
@@ -58,7 +58,7 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
         const told = readTold(begun.value.told), comments = await commentsFor({ organizationId }, COMPANY.id, deps), known = knownFrom(told, readAnswers(begun.value.answers), context, comments), explained = explainedItems(context, comments), news = newsOf(context, begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS), explained), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
         if (!news.things.length) return { status: 'QUIET', ...same };
         // Everything code has to say stands before anything is saved or paid for, so a fault from here on loses neither.
-        const things = news.things.map(t => ({ kind: t.kind, key: t.key, day: t.day, content: contentFor(t, index) })), payload = await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString());
+        const payments = recordNames(context), things = news.things.map(t => ({ kind: t.kind, key: t.key, day: t.day, content: contentFor(t, index, payments) })), payload = await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString());
         const saved = await saveRun(organizationId, member?.memberId ?? null, payload, documents, deps), run = 'error' in saved ? null : saved.id;
         const items = things.flatMap(t => t.content.item ?? []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, index, items, known, explained, run, until, deps) : null;
         return { status: 'FOUND', ...same, run, things: things.map(t => { const w = written?.items.find(i => i.item === t.content.item); return w ? { ...t, content: { ...t.content, sentences: w.sentences, by: written!.by, end: w.end } } : t; }) };
@@ -78,9 +78,9 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
 
 type Checked = Extract<MonthEndReply, { status: 'CHECKED' }>;
 /** What stands on the card before any model is asked: which record it is, and what to compare or find. */
-function contentFor(t: News, index: GroundingIndex): KeptContent {
+function contentFor(t: News, index: GroundingIndex, payments: Map<string, string>): KeptContent {
     if (t.kind === 'WATCH') return { title: t.title, sentences: [[{ text: t.text }]], by: null, end: null, item: null, told: t.told };
-    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: [], by: null, end: endOf(index, t.record, []), item: t.item, told: null };
+    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: [], by: null, end: endOf(index, t.record, []), item: t.item, record: payments.get(t.item) ?? null, told: null };
 }
 
 /** Claude looks into the new records, by the same rules and checks as the month-end check, or null when it could not. */

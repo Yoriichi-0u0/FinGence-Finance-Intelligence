@@ -4,21 +4,22 @@ import { ChevronDown } from 'lucide-react';
 import { useFin } from '@/components/fin/fin';
 import { atLeast, useWorkspace } from '@/components/workspace/context';
 import { CommentBox, CommentList, Who } from './comments';
+import { aboutThing, type ThingContent } from '@/lib/workspace/inbox';
 import { removeComment, sayComment, useComments } from './store';
 
 /**
- * The comments on a payment that stands on a morning card, where its period is not open. They are found by the payment's words, which are the
- * same on the card and in what is kept. Whether it may be called normal is known only in the open period, so that choice is made there.
+ * The comments on a payment that stands on a morning card, where its period is not open. They are found by the payment's own name, or on an
+ * older card by its words (`aboutThing`). Whether it may be called normal is known only in the open period, so that choice is made there.
  *
  * A card is read in seconds, so it gives a comment one line, and nothing at all while there is none. `start` is the way to write one, for the
  * row of the card's other actions; `body` stands under that row.
  */
-export function useThingComments(at: { business: string; run: string; item: string } | null, title: string): { count: number; start: ReactNode; body: ReactNode } | null {
-    const all = useComments(at?.business ?? null), { viewRole } = useWorkspace(), name = useFin()?.name ?? 'Fin', words = useId(), [writing, setWriting] = useState(false), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
+export function useThingComments(at: { business: string; run: string; item: string } | null, about: Pick<ThingContent, 'title' | 'record'>): { count: number; start: ReactNode; body: ReactNode } | null {
+    const { title } = about, all = useComments(at?.business ?? null), { viewRole } = useWorkspace(), name = useFin()?.name ?? 'Fin', words = useId(), [writing, setWriting] = useState(false), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
     const begin = useRef<HTMLButtonElement>(null), back = useRef(false), done = () => { back.current = true; setWriting(false); };
     useEffect(() => { if (!writing && back.current) { back.current = false; begin.current?.focus({ preventScroll: true }); } }, [writing]);
     if (!at || !all) return null;
-    const list = all.filter(x => x.title === title).sort((a, b) => a.at.localeCompare(b.at)), last = list.at(-1), { business, run, item } = at;
+    const list = all.filter(x => aboutThing(about, x)).sort((a, b) => a.at.localeCompare(b.at)), last = list.at(-1), { business, run, item } = at;
     async function act(work: () => Promise<string | null>) { setBusy(true); setProblem(null); const bad = await work(); setBusy(false); setProblem(bad); return !bad; }
     return {
         count: list.length,
