@@ -60,14 +60,18 @@ export function FinStands({ at, className = '' }: { at: string; className?: stri
     return round?.now?.at === at && round.now.on === page ? <Standing key={round.now.key} round={round} className={className} /> : null;
 }
 const SIZE = 54;
+/** Into view, if it is not: the card and not only Fin, with the sentence that stands above it. */
+function bring(el: Element, calm: boolean) {
+    const fin = el.getBoundingClientRect(), top = Math.min(document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? Infinity, fin.top);
+    if (top < 90 || fin.bottom + 180 > window.innerHeight - 90) window.scrollTo({ top: Math.max(0, top + window.scrollY - 104), behavior: calm ? 'instant' : 'smooth' });
+}
 function Standing({ round, className }: { round: Round; className: string }) {
     const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), reads = useFace() === 'reading', [walks, setWalks] = useState(false);
     useLayoutEffect(() => {
         const el = me.current, card = el?.parentElement;
         if (!el || !card) return;
-        // The card, not only Fin, is what one should see. The sentence stands above it and is in view with it.
-        const says = document.querySelector('[data-fin-says]')?.getBoundingClientRect(), top = Math.min(says?.top ?? Infinity, el.getBoundingClientRect().top), bottom = el.getBoundingClientRect().bottom + 180, calm = still();
-        if (top < 90 || bottom > window.innerHeight - 90) window.scrollBy({ top: top - 104, behavior: calm ? 'instant' : 'smooth' });
+        const calm = still();
+        bring(el, calm);
         if (calm || !character) return;
         const stand = centre(el), edge = card.getBoundingClientRect(), button = document.getElementById('ask-fin');
         const from = last?.page === here.current ? { x: last.spot.x, y: last.spot.y - window.scrollY } : button ? centre(button) : null;
@@ -77,6 +81,12 @@ function Standing({ round, className }: { round: Round; className: string }) {
         setWalks(true); walk.onfinish = () => setWalks(false);
         return () => { walk.onfinish = null; walk.cancel(); };
     }, [character]);
+    // A page that has just opened is still finding its height, and starts at its top. So Fin looks again until it is still, unless the person moves it.
+    useEffect(() => {
+        const moves = ['wheel', 'touchmove', 'pointerdown', 'keydown'], again = [350, 900, 1500].map(ms => setTimeout(() => { if (me.current) bring(me.current, still()); }, ms)), stop = () => again.forEach(clearTimeout);
+        for (const m of moves) window.addEventListener(m, stop, { passive: true, once: true });
+        return () => { stop(); for (const m of moves) window.removeEventListener(m, stop); };
+    }, []);
     return <div ref={me} data-fin-here="" className={`pointer-events-none relative z-[4] -mb-[3px] w-fit print:hidden ${className}`}><Pet size={SIZE} mood={reads ? 'reading' : round.over ? 'happy' : round.taken ? 'petted' : 'idle'} walks={walks} /></div>;
 }
 
@@ -109,8 +119,8 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
 }
 
 /** A stop with nothing beside it: what Fin says, and Fin under it on the edge of what comes next in the page. */
-export function FinStop({ at, className = '' }: { at: string; className?: string }) {
-    return <><FinSays at={[at]} className={`mb-4 max-w-[44rem] ${className}`} /><FinStands at={at} className="ml-3" /></>;
+export function FinStop({ at, edge = true, className = '' }: { at: string; /** Whether a card with an edge comes next, or only words. */ edge?: boolean; className?: string }) {
+    return <><FinSays at={[at]} className={`mb-4 max-w-[44rem] ${className}`} /><FinStands at={at} className={edge ? 'ml-3' : 'ml-3 mb-2!'} /></>;
 }
 
 /** Where no card stands for the stop, Fin stands under the page's own heading: for a whole page, and for what the page does not show after all. */
