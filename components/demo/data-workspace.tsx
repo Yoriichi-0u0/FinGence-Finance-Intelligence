@@ -20,6 +20,7 @@ import { AlreadyDone } from '@/components/workspace/already-done';
 import { JoinFromHere } from '@/components/workspace/join-months';
 import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
+import { FilesDrawn } from '@/components/drawn/files';
 import { ConfidenceCard } from './confidence';
 import { InterpretationPanel } from './interpretation-panel';
 import { SetAsideDocuments } from './set-aside';
@@ -263,13 +264,14 @@ export default function DemoDataWorkspace() {
             </Panel> : null}
                 {figures ? <div>
                     <h2 className="sr-only">Verified outputs</h2>
-                    <div className="space-y-3">
+                    <div>
+                        <FilesDrawn context={context} />
                         <ConfidenceCard context={context} />
-                        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    <Stat label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
-                    <Stat label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
-                    <Stat label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
-                    <Stat label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
+                        <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--border-strong)] pt-4 xl:grid-cols-4">
+                    <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
+                    <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
+                    <Stat plain label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
+                    <Stat plain label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
                         </div>
                     </div>
                     <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">

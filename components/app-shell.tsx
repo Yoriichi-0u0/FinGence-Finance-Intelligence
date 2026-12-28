@@ -53,7 +53,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
   const pathname = usePathname(), { enabled: workspace, session } = useWorkspace(), { context } = useDemoProcessing(), fin = useFinOpen();
   const places = { workspace, counts: attentionCounts(context) };
   return (
-    <div data-place={placeOf(pathname)?.id ?? "none"} className="min-h-dvh bg-[var(--dye)] forced-colors:bg-[var(--canvas)] print:bg-transparent">
+    <div data-place={placeOf(pathname)?.id ?? "none"} className="min-h-dvh bg-[var(--canvas)]">
       <PrintFolds />
       <Arrive />
       <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 bg-[var(--place)] pt-[env(safe-area-inset-top)] print:hidden">
@@ -74,7 +74,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
 
       <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
         {/* The dyed band and the loom are as wide as this column, which cuts them off beside Fin. */}
-        <main className="on-dye min-w-0 overflow-x-clip"><div className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 xl:px-10">
+        <main className="min-w-0 overflow-x-clip"><div className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-28 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 xl:px-10">
           {/* The top of the band: it stays while the pages under it change. The page's own header continues it (components/ui.tsx). */}
           <div data-band="" className="wide-ground pb-1 pt-2 [--ground:var(--place)] lg:pt-3 print:pb-0">
             <div className="dyed">

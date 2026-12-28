@@ -49,13 +49,6 @@
   --place-outlook: #960157;
   --place-reports: #1a5c1f;
   --place-none: #00528c;
-  /* The ground under each band: the same dye, a shade deeper, and deep enough at night to sit in a dark room. */
-  --dye-today: #20279b;
-  --dye-documents: #024447;
-  --dye-books: #5f0084;
-  --dye-outlook: #760143;
-  --dye-reports: #124716;
-  --dye-none: #003f6e;
   /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
   --place: var(--place-none);
   /* Fin's own two blues. */
@@ -212,12 +205,6 @@
     --loom: #17171c;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
-    --dye-today: #181e7d;
-    --dye-documents: #013638;
-    --dye-books: #4c006a;
-    --dye-outlook: #5f0035;
-    --dye-reports: #0d3810;
-    --dye-none: #003258;
   }
 }
 @media screen {
@@ -285,12 +272,6 @@
     --loom: #17171c;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
-    --dye-today: #181e7d;
-    --dye-documents: #013638;
-    --dye-books: #4c006a;
-    --dye-outlook: #5f0035;
-    --dye-reports: #0d3810;
-    --dye-none: #003258;
   }
 }
 
@@ -330,184 +311,26 @@
 }
 
 /*
- * The dye runs through the whole page: under the band the ground is the same colour, a shade deeper, and what is read stands on
- * white paper. Words written straight on the ground are white (`.on-dye`). Paper is every solid light ground, whoever draws it:
- * there each token goes back to what it is in this theme, which :root keeps a copy of (`--p-…`).
- */
-:root {
-  --p-canvas: var(--canvas);
-  --p-surface-subtle: var(--surface-subtle);
-  --p-ink: var(--ink);
-  --p-muted: var(--muted);
-  --p-muted-strong: var(--muted-strong);
-  --p-border: var(--border);
-  --p-border-strong: var(--border-strong);
-  --p-routine: var(--routine);
-  --p-tick: var(--tick);
-  --p-brand: var(--brand);
-  --p-brand-strong: var(--brand-strong);
-  --p-brand-ink: var(--brand-ink);
-  --p-brand-line: var(--brand-line);
-  --p-brand-solid: var(--brand-solid);
-  --p-brand-solid-hover: var(--brand-solid-hover);
-  --p-on-brand: var(--on-brand);
-  --p-press: var(--press);
-  --p-press-hover: var(--press-hover);
-  --p-press-line: var(--press-line);
-  --p-good: var(--good);
-  --p-good-ink: var(--good-ink);
-  --p-good-line: var(--good-line);
-  --p-warn-ink: var(--warn-ink);
-  --p-bad: var(--bad);
-  --p-bad-ink: var(--bad-ink);
-  --p-in-ink: var(--in-ink);
-  --p-chart-grid: var(--chart-grid);
-  --p-need-edge: var(--need-edge);
-  --p-teal: var(--teal);
-  --p-teal-dark: var(--teal-dark);
-}
-@media screen and (forced-colors: none) {
-  .on-dye {
-    --canvas: var(--dye);
-    --surface-subtle: rgb(255 255 255 / 0.14);
-    --ink: #ffffff;
-    --muted: #e9e8f2;
-    --muted-strong: #ffffff;
-    --border: rgb(255 255 255 / 0.42);
-    --border-strong: #ffffff;
-    --routine: #e9e8f2;
-    --tick: #a9f5cf;
-    --brand: #ffffff;
-    --brand-strong: #ffffff;
-    --brand-ink: #ffffff;
-    --brand-line: #ffffff;
-    --brand-solid: #ffffff;
-    --brand-solid-hover: #e4e4ea;
-    --on-brand: #111116;
-    --press: transparent;
-    --press-hover: rgb(255 255 255 / 0.16);
-    --press-line: #ffffff;
-    --good: #a9f5cf;
-    --good-ink: #a9f5cf;
-    --good-line: #a9f5cf;
-    --warn-ink: #ffe97a;
-    --bad: #ffdad6;
-    --bad-ink: #ffdad6;
-    --in-ink: #b9ecff;
-    --chart-grid: rgb(255 255 255 / 0.3);
-    --need-edge: #111116;
-    --teal: #ffffff;
-    --teal-dark: #ffffff;
-  }
-  :where(.on-dye) :where(.paper, [class~="bg-[var(--surface)]"],
-    [class~="bg-[var(--surface-subtle)]"],
-    [class~="bg-[var(--surface-sunken)]"],
-    [class~="bg-[var(--surface-muted)]"],
-    [class~="bg-[var(--brand-soft)]"],
-    [class~="bg-[var(--warn-soft)]"],
-    [class~="bg-[var(--good-soft)]"],
-    [class~="bg-[var(--bad-soft)]"],
-    [class~="bg-[var(--teal-soft)]"],
-    [class~="bg-[var(--red-soft)]"],
-    [class~="bg-[var(--green-soft)]"],
-    [class~="bg-[var(--need)]"],
-    [class~="bg-white"],
-    [class~="bg-slate-50"],
-    [class~="bg-slate-100"],
-    [class~="bg-amber-50"],
-    [class~="bg-red-50"],
-    [class~="bg-teal-50"],
-    [class~="bg-emerald-50"],
-    [class~="bg-green-50"]):not(:where(.dyed, .dyed *)) {
-    --canvas: var(--p-canvas);
-    --surface-subtle: var(--p-surface-subtle);
-    --ink: var(--p-ink);
-    --muted: var(--p-muted);
-    --muted-strong: var(--p-muted-strong);
-    --border: var(--p-border);
-    --border-strong: var(--p-border-strong);
-    --routine: var(--p-routine);
-    --tick: var(--p-tick);
-    --brand: var(--p-brand);
-    --brand-strong: var(--p-brand-strong);
-    --brand-ink: var(--p-brand-ink);
-    --brand-line: var(--p-brand-line);
-    --brand-solid: var(--p-brand-solid);
-    --brand-solid-hover: var(--p-brand-solid-hover);
-    --on-brand: var(--p-on-brand);
-    --press: var(--p-press);
-    --press-hover: var(--p-press-hover);
-    --press-line: var(--p-press-line);
-    --good: var(--p-good);
-    --good-ink: var(--p-good-ink);
-    --good-line: var(--p-good-line);
-    --warn-ink: var(--p-warn-ink);
-    --bad: var(--p-bad);
-    --bad-ink: var(--p-bad-ink);
-    --in-ink: var(--p-in-ink);
-    --chart-grid: var(--p-chart-grid);
-    --need-edge: var(--p-need-edge);
-    --teal: var(--p-teal);
-    --teal-dark: var(--p-teal-dark);
-  }
-}
-@layer base {
-  @media screen and (forced-colors: none) {
-    .on-dye, .on-dye :is(.paper, [class~="bg-[var(--surface)]"],
-    [class~="bg-[var(--surface-subtle)]"],
-    [class~="bg-[var(--surface-sunken)]"],
-    [class~="bg-[var(--surface-muted)]"],
-    [class~="bg-[var(--brand-soft)]"],
-    [class~="bg-[var(--warn-soft)]"],
-    [class~="bg-[var(--good-soft)]"],
-    [class~="bg-[var(--bad-soft)]"],
-    [class~="bg-[var(--teal-soft)]"],
-    [class~="bg-[var(--red-soft)]"],
-    [class~="bg-[var(--green-soft)]"],
-    [class~="bg-[var(--need)]"],
-    [class~="bg-white"],
-    [class~="bg-slate-50"],
-    [class~="bg-slate-100"],
-    [class~="bg-amber-50"],
-    [class~="bg-red-50"],
-    [class~="bg-teal-50"],
-    [class~="bg-emerald-50"],
-    [class~="bg-green-50"]):not(:where(.dyed, .dyed *)) {
-      color: var(--ink);
-    }
-    .on-dye [class~="bg-[var(--need)]"][class] {
-      color: var(--on-need);
-    }
-  }
-}
-
-/*
  * The place a page is in dyes its top bar and band. components/app-shell.tsx sets data-place; everything written on the dye is
  * inside `.dyed`, where the same tokens mean what they must on a dark, coloured ground, so a button needs no second version.
  */
 [data-place] {
   --place: var(--place-none);
-  --dye: var(--dye-none);
 }
 [data-place="today"] {
   --place: var(--place-today);
-  --dye: var(--dye-today);
 }
 [data-place="documents"] {
   --place: var(--place-documents);
-  --dye: var(--dye-documents);
 }
 [data-place="books"] {
   --place: var(--place-books);
-  --dye: var(--dye-books);
 }
 [data-place="outlook"] {
   --place: var(--place-outlook);
-  --dye: var(--dye-outlook);
 }
 [data-place="reports"] {
   --place: var(--place-reports);
-  --dye: var(--dye-reports);
 }
 /* Screens only: a browser leaves backgrounds off paper, so there the words must keep the page's own dark ink. */
 @media screen and (forced-colors: none) {
@@ -577,12 +400,6 @@
 
 html {
   background: var(--canvas);
-}
-/* Pulled past its end, a page shows its own ground and not a white one. */
-@media screen and (forced-colors: none) {
-  html:has([data-place]) {
-    background: var(--place-none);
-  }
 }
 /* Smooth scrolling only for people who have not asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
@@ -890,6 +707,24 @@ details[open] > summary .disclosure-chevron {
 ::view-transition-new(fin-panel) {
   animation: none;
 }
+/* A drawing is made once, when it is first shown: a thread runs to where it leads, and a bar grows from its line. */
+@media (prefers-reduced-motion: no-preference) {
+  .thread-in {
+    animation: thread-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) 150ms both;
+  }
+  .grow-in {
+    transform-origin: bottom;
+    animation: grow-in 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+@keyframes thread-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes grow-in {
+  from { scale: 1 0; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* The new page starts to show while the old one is still there: with a gap between them, the dyed band would flash white. */
   ::view-transition-old(.nav-forward) {

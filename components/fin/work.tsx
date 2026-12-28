@@ -9,6 +9,7 @@ import { Waiting } from '@/components/waiting';
 import { useWorkspace } from '@/components/workspace/context';
 import { whoDid } from '@/lib/history/team';
 import { costWords, didWords, endWords, listed, timeWords, WORK_DAYS, type FinWork, type Total, type Work } from '@/lib/workspace/fin-work';
+import { FinDays } from './days';
 import { useFin, useFace } from './fin';
 import { AssistantFace } from './mascot';
 
@@ -77,7 +78,7 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
             {problem ? <p role="alert" className="mt-3 text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
         </section>
 
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t border-[var(--border)] pt-3.5"><Sum label="Started by itself" total={totals.byItself} /><Sum label="Asked for" total={totals.asked} /></dl></div><div>
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t border-[var(--border)] pt-3.5"><Sum label="Started by itself" total={totals.byItself} /><Sum label="Asked for" total={totals.asked} /></dl><FinDays works={data.works} since={data.since} cut={totals.byItself.works + totals.asked.works > data.works.length} name={name} /></div><div>
 
         <div role="group" aria-label="Show" className="mb-5 mt-7 flex flex-wrap gap-2 lg:mt-0">{([[false, 'Everything'], [true, 'Started by itself']] as const).map(([k, label]) => <button key={label} type="button" aria-pressed={only === k} className={`${chip(only === k)} min-h-11`} onClick={() => setOnly(k)}>{label}</button>)}</div>
         {days.length ? <>{days.slice(0, OPEN_DAYS).map(d => <section key={d.day} aria-label={d.day} className="mb-5"><h2 className="mb-2 text-[15px] font-bold text-[var(--muted)]">{d.day}</h2>

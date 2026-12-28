@@ -43,6 +43,8 @@ import { processingConfidence } from '@/lib/confidence';
 import { needsYou, openTotal } from '@/lib/demo/attention';
 import { itemOf } from '@/lib/workspace/work';
 import { PaymentComments } from '@/components/comments/comments';
+import { PastDrawn } from '@/components/drawn/past';
+import { pastOf } from '@/lib/drawn/flows';
 import { Handling } from '@/components/workspace/handling';
 import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport, heldBackNote } from '@/lib/reporting/management-report';
@@ -191,6 +193,7 @@ function Anomalies({ c }: { c: Ready }) {
     const settled = resolved.filter(x => x.resolution === 'CORROBORATED_BY_BOOKS'), byTeam = (x: (typeof settled)[number]) => 'explained' in x && !!x.explained, explained = settled.filter(byTeam), cleared = settled.filter(x => !byTeam(x));
     const atStake = flagged.reduce((t, x) => t + abs(x.row.signedAmount), 0n);
     const findings = (x: typeof resolved[number]) => <details className="mt-2 text-[13px] text-[var(--muted)]"><summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold text-[var(--brand-ink)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron transition-transform" />Rule findings</summary><p className="mt-1">{x.row.counterparty} · {x.row.description} · <span className="break-all">{x.row.rowId}</span></p><ul className="mt-1 space-y-1">{x.findings.map(f => <li key={f.ruleId}><strong>{ANOMALY_RULES[f.ruleId].title}:</strong> {f.rationale}</li>)}</ul>{x.rule ? <p className="mt-1">Resolution rule: {x.rule}</p> : null}</details>;
+    const past = (id: string) => { const p = pastOf(c, id); return p ? <PastDrawn past={p} currency={c.scope.currency} /> : null; };
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="Unusual bank records, checked against your books and against earlier payments. A finding is never a fraud conclusion."
             actions={flagged.length ? <div className="sm:text-right"><p className="text-[14px] font-semibold text-[var(--muted-strong)]">Money at stake</p><p className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--bad-ink)] tabular-nums sm:text-[34px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} />
@@ -205,7 +208,7 @@ function Anomalies({ c }: { c: Ready }) {
                             <div className="min-w-0 flex-[1_1_16rem]"><p className="text-[17px] font-bold leading-snug">{x.row.counterparty}</p><p className="text-[14px] text-[var(--muted-strong)]">{x.row.date}</p></div>
                             <p className="ml-auto text-[24px] font-extrabold tracking-[-0.03em] tabular-nums sm:text-[28px]">{money(x.row.currency, x.row.signedAmount)}</p>
                         </div>
-                        <p className="mt-2 text-[15px] leading-relaxed text-[var(--muted-strong)]">{x.summary}</p>
+                        <div className="mt-2 grid items-center gap-x-10 gap-y-4 lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1"><p className="text-[15px] leading-relaxed text-[var(--muted-strong)]">{x.summary}</p>{past(x.row.rowId)}</div>
                         <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} className="mt-2" />
                         {findings(x)}
                     </li>)}</ol>
