@@ -8,7 +8,7 @@ import type { Place } from './index';
 type Dyed = Place['id'] | 'none';
 const COLOR: Record<Dyed, [light: string, dark: string]> = {
     today: ['#2b34c4', '#2b34c4'], documents: ['#04585c', '#04585c'], books: ['#7900a7', '#7900a7'],
-    outlook: ['#960157', '#960157'], reports: ['#2c2c35', '#3d3d49'], none: ['#111116', '#202026'],
+    outlook: ['#960157', '#960157'], reports: ['#1a5c1f', '#1a5c1f'], none: ['#00528c', '#00528c'],
 };
 export const PLACE_IDS = Object.keys(COLOR) as Dyed[];
 export const placeViewport = (id: Dyed): Viewport => ({

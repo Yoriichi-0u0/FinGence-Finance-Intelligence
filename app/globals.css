@@ -47,15 +47,15 @@
   --place-documents: #04585c;
   --place-books: #7900a7;
   --place-outlook: #960157;
-  --place-reports: #2c2c35;
-  --place-none: #111116;
+  --place-reports: #1a5c1f;
+  --place-none: #00528c;
   /* The ground under each band: the same dye, a shade deeper, and deep enough at night to sit in a dark room. */
   --dye-today: #20279b;
   --dye-documents: #024447;
   --dye-books: #5f0084;
   --dye-outlook: #760143;
-  --dye-reports: #212128;
-  --dye-none: #0b0b0f;
+  --dye-reports: #124716;
+  --dye-none: #003f6e;
   /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
   --place: var(--place-none);
   /* Fin's own two blues. */
@@ -210,14 +210,14 @@
     --press-line: #a5a4b1;
     --in-ink: #52d8f2;
     --loom: #17171c;
-    --place-reports: #3d3d49;
-    --place-none: #202026;
+    --place-reports: #1a5c1f;
+    --place-none: #00528c;
     --dye-today: #090c46;
     --dye-documents: #001b1c;
     --dye-books: #28003a;
     --dye-outlook: #34001a;
-    --dye-reports: #101015;
-    --dye-none: #050507;
+    --dye-reports: #041c05;
+    --dye-none: #001830;
   }
 }
 @media screen {
@@ -283,14 +283,14 @@
     --press-line: #a5a4b1;
     --in-ink: #52d8f2;
     --loom: #17171c;
-    --place-reports: #3d3d49;
-    --place-none: #202026;
+    --place-reports: #1a5c1f;
+    --place-none: #00528c;
     --dye-today: #090c46;
     --dye-documents: #001b1c;
     --dye-books: #28003a;
     --dye-outlook: #34001a;
-    --dye-reports: #101015;
-    --dye-none: #050507;
+    --dye-reports: #041c05;
+    --dye-none: #001830;
   }
 }
 
@@ -577,6 +577,12 @@
 
 html {
   background: var(--canvas);
+}
+/* Pulled past its end, a page shows its own ground and not a white one. */
+@media screen and (forced-colors: none) {
+  html:has([data-place]) {
+    background: var(--place-none);
+  }
 }
 /* Smooth scrolling only for people who have not asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {

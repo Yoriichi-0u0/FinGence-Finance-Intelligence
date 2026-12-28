@@ -195,7 +195,7 @@ function Anomalies({ c }: { c: Ready }) {
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="Unusual bank records, checked against your books and against earlier payments. A finding is never a fraud conclusion."
             actions={flagged.length ? <div className="sm:text-right"><p className="text-[14px] font-semibold text-[var(--muted-strong)]">Money at stake</p><p className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--bad-ink)] tabular-nums sm:text-[34px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} />
         <SourceStrip context={c} />
-        <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-5">
             <div className="min-w-0 space-y-5">
                 {flagged.length ? <section aria-labelledby="anomalies-flagged">
                     <h2 id="anomalies-flagged" className="level-label mb-2.5 text-[var(--ink)]">Needs you · {flagged.length} flagged</h2>
@@ -224,7 +224,7 @@ function Anomalies({ c }: { c: Ready }) {
                         <ul className="mb-2 divide-y divide-[var(--border)] rounded-xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]">{cleared.map(x => <li key={x.row.rowId} className="px-3 py-2.5"><p className="flex flex-wrap justify-between gap-2 text-[var(--ink)]"><span>{x.row.date} · {x.row.counterparty}</span><span className="tabular-nums">{money(x.row.currency, x.row.signedAmount)}</span></p><p className="text-[13px] text-[var(--muted)]">{x.summary}</p>{findings(x)}</li>)}</ul>
                     </details> : null}
             </div>
-            <Panel title="Rules" eyebrow="How candidates are found"><ul className="space-y-3 p-4 text-xs sm:p-5">{ids.map(id => <li key={id}><p className="font-semibold">{ANOMALY_RULES[id].title} · {list.filter(x => x.findings.some(f => f.ruleId === id)).length}</p><p className="text-[var(--muted)]">{ANOMALY_RULES[id].basis}</p></li>)}<li><p className="font-semibold">Spending that runs high · {rising.length}</p><p className="text-[var(--muted)]">{SPENDING_RULE} It is about a kind of spending, not about one payment.</p></li>{ar ? <li className="border-t border-[var(--border)] pt-3"><p className="font-semibold">How a finding is resolved</p><ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--muted)]">{ar.rules.slice(1).map(r => <li key={r}>{r}</li>)}</ul></li> : null}</ul></Panel>
+            <Fold title="How unusual records are found" say={`${ids.length + 1} rules`}><ul className="gap-x-10 p-4 text-[13px] sm:columns-2 sm:p-5 xl:columns-3 [&>li]:mb-3 [&>li]:break-inside-avoid">{ids.map(id => <li key={id}><p className="font-semibold">{ANOMALY_RULES[id].title} · {list.filter(x => x.findings.some(f => f.ruleId === id)).length}</p><p className="text-[var(--muted)]">{ANOMALY_RULES[id].basis}</p></li>)}<li><p className="font-semibold">Spending that runs high · {rising.length}</p><p className="text-[var(--muted)]">{SPENDING_RULE} It is about a kind of spending, not about one payment.</p></li>{ar ? <li className="border-t border-[var(--border)] pt-3"><p className="font-semibold">How a finding is resolved</p><ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--muted)]">{ar.rules.slice(1).map(r => <li key={r}>{r}</li>)}</ul></li> : null}</ul></Fold>
         </div>
     </>;
 }
