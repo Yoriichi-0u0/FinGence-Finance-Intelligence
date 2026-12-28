@@ -28,3 +28,14 @@ export function wayTo(from: Spot, edge: Edge): Way | null {
     const up = { x: (from.x + land) / 2, y: Math.min(from.y, 0) - HIGH, at: (jump * 0.5) / ms }, down = { x: land, y: 0, at: jump / ms };
     return { frames: walk ? [start, up, down, stand] : [start, up, stand], ms };
 }
+
+/** Room that the top bar takes, and the phone's bar at the bottom. */
+const BAR = 90;
+/**
+ * How far to scroll so that Fin, its words and the start of the card are in sight; null when they are. `off`: how far above or below its place
+ * Fin is on its way there, because what counts is where it comes to stand. `says` is null where it says nothing.
+ */
+export function scrollFor(fin: { top: number; bottom: number }, off: number, says: number | null, high: number): number | null {
+    const top = Math.min(fin.top - off, says ?? Infinity);
+    return top < BAR || fin.bottom - off + 180 > high - BAR ? top - 104 : null;
+}

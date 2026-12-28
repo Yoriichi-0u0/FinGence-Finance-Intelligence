@@ -9,7 +9,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import type { Stop } from '@/lib/fin/guide';
-import { nextOf, placeOf, wayTo, type Spot } from '@/lib/fin/round';
+import { nextOf, placeOf, scrollFor, wayTo, type Spot } from '@/lib/fin/round';
 import { useFace, useFin } from './fin';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
@@ -62,8 +62,8 @@ export function FinStands({ at, className = '' }: { at: string; className?: stri
 const SIZE = 54;
 /** Into view, if it is not: the card and not only Fin, with the sentence that stands above it. */
 function bring(el: Element, calm: boolean) {
-    const fin = el.getBoundingClientRect(), top = Math.min(document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? Infinity, fin.top);
-    if (top < 90 || fin.bottom + 180 > window.innerHeight - 90) window.scrollTo({ top: Math.max(0, top + window.scrollY - 104), behavior: calm ? 'instant' : 'smooth' });
+    const by = scrollFor(el.getBoundingClientRect(), new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? null, window.innerHeight);
+    if (by !== null) window.scrollTo({ top: Math.max(0, window.scrollY + by), behavior: calm ? 'instant' : 'smooth' });
 }
 function Standing({ round, className }: { round: Round; className: string }) {
     const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), reads = useFace() === 'reading', [walks, setWalks] = useState(false);

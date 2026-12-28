@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stop } from '../../lib/fin/guide';
-import { nextOf, placeOf, wayTo } from '../../lib/fin/round';
+import { nextOf, placeOf, scrollFor, wayTo } from '../../lib/fin/round';
 
 const stops = ['a', 'b', 'c'].map(key => ({ key })) as Stop[];
 describe('the next stop', () => {
@@ -20,4 +20,9 @@ describe('the way there', () => {
         expect(wayTo({ x: 0, y: -200 }, edge)!.frames.at(-2)).toMatchObject({ x: 110, y: 0 }); expect(wayTo({ x: 0, y: -200 }, { left: 0, right: 0 })!.frames.at(-2)!.y).toBeLessThan(0);
     });
     it('only walks when it is on that edge already', () => { expect(wayTo({ x: 200, y: 0 }, edge)!.frames).toHaveLength(2); });
+});
+describe('what is in sight', () => {
+    const stands = { top: 463, bottom: 517 }, flying = (off: number) => ({ top: stands.top + off, bottom: stands.bottom + off });
+    it('is judged by where Fin comes to stand, wherever it is on its way: no page moves when all of it can be seen', () => { for (const off of [0, 121, -300, 900]) expect(scrollFor(flying(off), off, 585, 900), String(off)).toBeNull(); });
+    it('brings the higher of the two, Fin or its words, right under the bar', () => { expect(scrollFor({ top: 900, bottom: 954 }, 0, 700, 900)).toBe(700 - 104); expect(scrollFor({ top: 700, bottom: 754 }, 0, 900, 900)).toBe(700 - 104); expect(scrollFor({ top: -40, bottom: 14 }, 0, null, 900)).toBe(-144); });
 });
