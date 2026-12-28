@@ -44,6 +44,10 @@ beforeAll(async () => {
     // The pause points back at a member, which a restore has to put in after the members.
     await h.operationsChange(post('/api/workspace/operations', { action: 'pause', reason: 'Testing' }, admin), hdeps());
     await changeFinPause(post('/api/workspace/fin', { paused: true }, finance), { store, transport });
+    // The inbox, a morning over one of the saved runs, and something Fin said in it.
+    await db.exec(`insert into fingence_workspace.inboxes (organization_id, company, member_id) select organization_id, 'DEMO-004', id from fingence_workspace.members where role = 'ADMIN' limit 1;
+        insert into fingence_workspace.fin_mornings (organization_id, day, status, through, papers, run_id, by_itself, finished_at) select organization_id, '2027-01-05', 'FOUND', '2027-01-04', '["a.csv"]', id, true, now() from fingence_workspace.saved_runs limit 1;
+        insert into fingence_workspace.fin_things (organization_id, morning_id, place, kind, key, about_day, content) select organization_id, id, 1, 'OPEN', 'open:DEMO-004:bank:1', '2027-01-04', '{"title":"x"}' from fingence_workspace.fin_mornings`);
 }, 60_000);
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -106,8 +110,10 @@ describe('a backup', () => {
         const i = all.findIndex(l => l.startsWith('{"document"')), changed = [...all];
         changed[i] = JSON.stringify({ ...JSON.parse(all[i]), base64: Buffer.from('something else').toString('base64') });
         await expect(verify(changed.join('\n'))).rejects.toThrow(/not the one it was saved as/);
-        const run = all.findIndex(l => l.startsWith('{"table":"saved_runs"'));
-        await expect(verify(all.filter((_, n) => n !== run).join('\n'))).rejects.toThrow(/saved_runs: 11 restored, 12 expected/);
+        const morning = JSON.parse(all.find(l => l.startsWith('{"table":"fin_mornings"'))!).row.run_id as string, without = (one: boolean) => { const run = all.findIndex(l => l.startsWith('{"table":"saved_runs"') && l.includes(morning) === one); return all.filter((_, n) => n !== run).join('\n'); };
+        await expect(verify(without(false))).rejects.toThrow(/saved_runs: 11 restored, 12 expected/);
+        // A run that a morning was about is missed by the morning itself.
+        await expect(verify(without(true))).rejects.toThrow(/foreign key/);
         await expect(verify('{"hello":1}')).rejects.toThrow(/not a FinGence backup/);
         // An ending that leaves a table out, or names something that is no table, proves nothing.
         const ending = (change: (end: Record<string, number>) => void) => { const end = JSON.parse(all.at(-1)!).end as Record<string, number>; change(end); return [...all.slice(0, -1), JSON.stringify({ end })].join('\n'); };
@@ -115,13 +121,14 @@ describe('a backup', () => {
         await expect(verify(ending(e => { e['members; drop table x'] = 1; }))).rejects.toThrow(/ending does not name the tables/);
     }, 60_000);
     it('from before the team-memory tables still restores, and one that names only half of them does not', async () => {
-        const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), ending = (drop: string[]) => { const end = JSON.parse(all.at(-1)!).end as Record<string, number>; for (const t of drop) delete end[t]; return [...all.slice(0, -1), JSON.stringify({ end })].join('\n'); };
+        const all = (await (await backup(superadmin)).text()).trimEnd().split('\n'), ending = (drop: string[]) => { const end = JSON.parse(all.at(-1)!).end as Record<string, number>; for (const t of drop) delete end[t]; return [...all.slice(0, -1).filter(l => !drop.some(t => l.startsWith(`{"table":"${t}"`))), JSON.stringify({ end })].join('\n'); };
         expect((await verify(ending(['item_work', 'fin_findings']))).counts).toMatchObject({ saved_runs: 12, item_work: 0, fin_findings: 0 });
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
         // Each later version's tables on their own: a file from between v14 and v17 has the first two and not the third.
         expect((await verify(ending(['fin_told']))).counts).toMatchObject({ saved_runs: 12, fin_told: 0 });
-        expect((await verify(ending(['fin_answers']))).counts).toMatchObject({ saved_runs: 12, fin_answers: 0 });
-        expect((await verify(ending(['item_work', 'fin_findings', 'fin_told', 'fin_answers']))).counts).toMatchObject({ item_work: 0, fin_told: 0 });
+        expect((await verify(ending(['inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ saved_runs: 12, inboxes: 0, fin_things: 0 });
+        expect((await verify(ending(['fin_answers', 'inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ saved_runs: 12, fin_answers: 0 });
+        expect((await verify(ending(['item_work', 'fin_findings', 'fin_told', 'fin_answers', 'inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ item_work: 0, fin_told: 0 });
     }, 60_000);
     it('logs the store\'s own code, and of any other error only its kind', async () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

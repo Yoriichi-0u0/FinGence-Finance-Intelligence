@@ -5,12 +5,12 @@ import { fileStore, objectPath, type FileStore } from '../files/store';
 import { rpc, workspaceStore, type Store } from '../workspace/store';
 
 /**
- * Save a completed run to its person's History: the documents into private storage (each once per organization, and only
+ * Save a completed run to its person's History, or without a member as Fin's own: the documents into private storage (each once per organization, and only
  * while the organization is under its free-plan cap), then the run itself. Never throws; a run that could not be saved is
  * reported, and processing is unaffected.
  */
 export type SaveDeps = { store?: Store | null; transport?: typeof fetch; files?: FileStore | null };
-export async function saveRun(organization: string, member: string, described: SavedRunPayload, documents: DocumentInput[], deps: SaveDeps = {}): Promise<{ id: string; filesKept: boolean } | { error: string }> {
+export async function saveRun(organization: string, member: string | null, described: SavedRunPayload, documents: DocumentInput[], deps: SaveDeps = {}): Promise<{ id: string; filesKept: boolean } | { error: string }> {
     const store = deps.store === undefined ? workspaceStore() : deps.store, transport = deps.transport ?? fetch;
     if (!store) return { error: 'NOT_CONFIGURED' };
     const files = deps.files === undefined ? fileStore(store, transport) : deps.files;

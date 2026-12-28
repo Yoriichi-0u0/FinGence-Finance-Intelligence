@@ -46,6 +46,7 @@ Order for a new database:
 | 19 | `workspace-v17-fin-told.sql` | What the team told Fin: a goal, rules and notes |
 | 20 | `workspace-v18-fin-answers.sql` | What Fin asked the team, and the answers |
 | 21 | `workspace-v19-fin-work.sql` | What Fin did, and the pause for what it does by itself |
+| 22 | `workspace-v20-inbox.sql` | The company inbox, and what Fin said each morning |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 
@@ -59,6 +60,7 @@ Features that are not ready stay off in Production through environment variables
 - `FINGENCE_CLAUDE_SPEED`: `normal` turns off Claude's fast mode, which answers in half the time for twice the price. Unset means fast.
 - `FINGENCE_GB10_URL`: Qwen4 inside SAIC. It is never used on Vercel ([setup](../local/workspace.md#qwen4-on-the-gb10)).
 - `FINGENCE_PROCESSING_JOBS`: processing on the server.
+- `CRON_SECRET`: a long random text that Vercel sends with the daily call of the morning check (`vercel.json`, between 6 and 7 in the morning in Malaysia). Without it nobody can make that call, and Fin looks only when someone asks.
 - `FINGENCE_GPT_SUGGESTIONS`: AI matching suggestions.
 - `FINGENCE_ML_FORECAST`: the experimental forecast. It is never used on Vercel.
 

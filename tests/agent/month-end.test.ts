@@ -10,7 +10,7 @@ import { MONTH_END_VERSION, REVIEW_VERSION, type MonthEndReply, type ReviewReply
 import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { monthEndGet, monthEndRun, reviewGet, reviewRun } from '../../lib/server/agent/http';
-import { aboutOf, endOf, titleOf } from '../../lib/server/agent/month-end';
+import { aboutOf, checkMonthEnd, endOf, titleOf } from '../../lib/server/agent/month-end';
 import { itemOf } from '../../lib/workspace/work';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
@@ -88,6 +88,12 @@ describe('every open item is gone through', () => {
         // Nothing the check does reaches a figure, or what FinGence calls open.
         expect(JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v)).toBe(before);
         expect(JSON.stringify(reply.items.map(i => [i.title, i.sentences, i.end]))).not.toMatch(/BANK-|GL-/);
+    });
+    it('asked about one record alone, finds it also far down the list, and leaves the rest alone', async () => {
+        const index = groundingIndex(fourteen.c)!, open = needsYou(fourteen.c), n = open.length; expect(n).toBeGreaterThan(12); expect(n).toBeLessThan(20);
+        const env = { index, instructions: null, opened: new Set<string>(), otherRuns: async () => null, openRun: async () => ({ ok: false as const, status: 409, code: 'X', reason: 'x' }) };
+        const script = scriptedClaude([look(LIST, CASH), say([`item ${n}`, `{F${n + 1}.amount} is open, and net cash movement was {F${n + 2}.net}.`, [`F${n + 1}`, `F${n + 2}`]])]), r = await checkMonthEnd(env, { client: script.client, sleep: async () => undefined, only: [itemOf(open[n - 1])], feature: 'fin-morning' });
+        expect(JSON.parse(script.sent[0].body.messages[0].content as string)).toMatchObject({ topics: [`item ${n}`] }); expect(r).toMatchObject({ status: 'CHECKED', items: [{ item: itemOf(open[n - 1]) }] }); expect(log.map(c => c.feature)).toEqual(['fin-morning', 'fin-morning']);
     });
     it('asks Claude nothing when nothing is open', async () => {
         const script = scriptedClaude([]);

@@ -91,7 +91,8 @@ describe('the privacy notice says what the code does (#110)', () => {
         // Everyone sees the work (workspace v19), and a teammate's questions only an Admin.
         expect(sql('workspace-v19-fin-work.sql')).toMatch(/rank\(a\.role\) >= 2 or c\.member_id = a\.member_id or c\.feature not in \('fin-assistant', 'finance-qa', 'finance-chat'\)/); expect(row(/AI call/i).who).toMatch(/Everyone signed in.*question is only for you, Admins/);
         for (const kept of ['the run it was about', 'whether someone clicked']) expect(row(/AI call/i).what).toContain(kept);
-        for (const own of [/own review/, /month-end check/, /Matching/]) expect(AI_SHARING.find(a => own.test(a.feature))!.sent).toMatch(/starts by itself after a run.*unless your team paused/);
+        const morning = AI_SHARING.find(a => /morning check/.test(a.feature))!.sent; expect(morning).toMatch(/at most three new.*starts by itself every morning, unless your team paused.*without anything new sends nothing/); expect(row(/each morning/).kept).toMatch(/only an Admin can delete/);
+        for (const own of [/own review/, /^The month-end check/, /Matching/]) expect(AI_SHARING.find(a => own.test(a.feature))!.sent).toMatch(/starts by itself after a run.*unless your team paused/);
         expect(row(/AI call/i).kept).toMatch(/90 days.*next AI call/); expect(row(/AI call/i).what).toMatch(/never the question, the answer or an amount/);
     });
     it('tells how much of an unfamiliar document the AI sees, and never less than it does', () => {

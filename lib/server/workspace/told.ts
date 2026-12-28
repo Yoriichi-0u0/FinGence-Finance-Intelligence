@@ -1,7 +1,7 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
 import type { ProcessingContext } from '../../demo/pipeline';
-import { saidAbout } from '../../fin/asks';
+import { saidAbout, type TeamAnswer } from '../../fin/asks';
 import { needsYou } from '../../demo/attention';
 import { whoDid } from '../../history/team';
 import { readTold, tellSchema, TOLD_MAX, type Told } from '../../workspace/told';
@@ -78,6 +78,10 @@ export async function instructionsFor(headers: Headers, deps: HistoryDeps, conte
     if ('refusal' in who || !deps.store) return null;
     const [r, said] = await Promise.all([rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null), context.scope ? answersFor(who.tokenHash, context.scope.businessId, deps) : []]);
     let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { told = []; }
+    return knownFrom(told, said, context);
+}
+/** The same from what was read already, for work that has no session. */
+export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingContext): StandingInstructions | null {
     const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>();
     if (said.length) for (const r of [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId)))) for (const t of saidAbout(r, said))
         if (!about.has(t.id)) about.set(t.id, { about: t.subject.startsWith('payee:') ? r.counterparty.trim() : t.subject.slice('words:'.length), question: t.question, answer: t.answer, by: whoDid({ by: t.by, mine: false }), on: dayOf(t.at) });

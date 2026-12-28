@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { Hand, Pause as PauseIcon, Play, Sparkles } from 'lucide-react';
+import { Fold, More } from '@/components/fold';
 import { PageHeader, Panel } from '@/components/ui';
 import { button, chip, periodLabel, primaryButton } from '@/components/demo/shared';
 import { Waiting } from '@/components/waiting';
@@ -45,6 +46,14 @@ const when = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 
+/** The days that stand open. An older one waits behind its line. */
+const OPEN_DAYS = 2;
+/** One day in a line: how often, what it cost, and whether something did not end well. */
+function dayWords(works: Work[]) {
+    const known = works.filter(w => w.usd !== null), bad = works.filter(endWords).length;
+    return `${works.length} ${works.length === 1 ? 'time' : 'times'}, ${costWords(known.length ? known.reduce((n, w) => n + w.usd!, 0) : null, works.reduce((n, w) => n + w.unpriced, 0))}${bad ? `, ${bad} with a problem` : ''}`;
+}
+
 /** The page by itself, drawn from what the server said. */
 export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinWork; name: string; busy: boolean; problem: string | null; onPause: (paused: boolean) => void }) {
     const [only, setOnly] = useState(false), heading = useId(), { paused, totals } = data, all = totals.byItself.works + (only ? 0 : totals.asked.works), shown = listed(data, only);
@@ -57,7 +66,8 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
                 <div className="min-w-0 flex-1 basis-72">
                     <h2 id={heading} className="text-[20px] font-bold tracking-[-0.01em]">{paused ? `${name} is paused` : `${name} works by itself`}</h2>
                     <p role="status" className={`mt-1.5 max-w-[62ch] [overflow-wrap:anywhere] ${paused ? 'text-pretty text-[16px] leading-relaxed text-[var(--warn-ink)]' : quiet}`}>{paused ? `${byWhom} paused it on ${day(paused.at)} at ${when(paused.at)}. Nothing starts without a click, for the whole team. Your questions and every button still work.${paused.mayResume ? '' : ` ${byWhom} or an Admin can let ${name} go on.`}`
-                        : `After you process documents, ${name} looks into the open items and the period, and suggests matches where that is on. Pausing stops all of that for the whole team. Your questions and every button still work.`}</p>
+                        : `Pausing stops everything ${name} starts by itself, for the whole team. Your questions and every button still work.`}</p>
+                    {paused ? null : <More show={`What ${name} starts by itself`}><p className={`max-w-[62ch] pb-1 ${quiet}`}>After you process documents, {name} looks into the open items and the period, and suggests matches where that is on. Where the inbox is on, it also reads the papers every morning.</p></More>}
                 </div>
                 {!paused || paused.mayResume ? <button type="button" data-pause disabled={busy} onClick={() => onPause(!paused)} className={paused ? primaryButton : button}>{paused ? <Play aria-hidden="true" size={16} /> : <PauseIcon aria-hidden="true" size={16} />}{paused ? `Let ${name} go on` : `Pause ${name}`}</button> : null}
             </div>
@@ -66,9 +76,10 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
 
         <dl className="mt-5 grid grid-cols-2 gap-3"><Sum label="Started by itself" total={totals.byItself} /><Sum label="Asked for" total={totals.asked} /></dl>
 
-        <div role="group" aria-label="Show" className="mb-3 mt-7 flex flex-wrap gap-2">{([[false, 'Everything'], [true, 'Started by itself']] as const).map(([k, label]) => <button key={label} type="button" aria-pressed={only === k} className={chip(only === k)} onClick={() => setOnly(k)}>{label}</button>)}</div>
-        {days.length ? days.map(d => <section key={d.day} aria-label={d.day} className="mb-5"><h2 className="mb-2 text-[15px] font-bold text-[var(--muted)]">{d.day}</h2>
-            <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{d.works.map(w => <Line key={w.id} w={w} />)}</ul></section>)
+        <div role="group" aria-label="Show" className="mb-5 mt-7 flex flex-wrap gap-2">{([[false, 'Everything'], [true, 'Started by itself']] as const).map(([k, label]) => <button key={label} type="button" aria-pressed={only === k} className={`${chip(only === k)} min-h-11`} onClick={() => setOnly(k)}>{label}</button>)}</div>
+        {days.length ? <>{days.slice(0, OPEN_DAYS).map(d => <section key={d.day} aria-label={d.day} className="mb-5"><h2 className="mb-2 text-[15px] font-bold text-[var(--muted)]">{d.day}</h2>
+            <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{d.works.map(w => <Line key={w.id} w={w} />)}</ul></section>)}
+            {days.length > OPEN_DAYS ? <div className="space-y-2">{days.slice(OPEN_DAYS).map(d => <Fold key={d.day} title={d.day} say={dayWords(d.works)}><ul className="divide-y divide-[var(--border)]">{d.works.map(w => <Line key={w.id} w={w} />)}</ul></Fold>)}</div> : null}</>
             : <Panel><p className={`${quiet} p-5`}>{only ? `${name} started nothing by itself in this time.` : `Nothing yet. What ${name} does from now on is listed here.`}</p></Panel>}
         <p className="mt-4 max-w-[75ch] text-[14px] leading-relaxed text-[var(--muted)]">{all > shown.length ? `The list shows the latest ${shown.length} of ${all}; the totals count all of them. ` : ''}{data.everyone ? '' : 'Questions your teammates asked are not listed. '}Costs are estimates. The list holds no question, answer or amount of your books. <Link href="/help#privacy" className="underline underline-offset-4">What is kept</Link></p>
     </>;
@@ -83,7 +94,7 @@ function Line({ w }: { w: Work }) {
         <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-6">
             <div className="min-w-0"><h3 className="text-[16px] font-semibold leading-snug">{didWords(w.feature)}</h3>
                 {about ? <p className="text-[15px] leading-snug">{about}</p> : null}
-                <p className="mt-0.5 text-[14px] text-[var(--muted)] [overflow-wrap:anywhere]">{when(w.at)} · {w.byItself ? `By itself, after ${who === 'You' ? 'you' : who} processed it` : `${who} asked`}</p>
+                <p className="mt-0.5 text-[14px] text-[var(--muted)] [overflow-wrap:anywhere]">{when(w.at)} · {w.byItself ? w.feature === 'fin-morning' ? 'By itself, when the papers came in' : `By itself, after ${who === 'You' ? 'you' : who} processed it` : `${who} asked`}</p>
                 {ended ? <p className="mt-0.5 text-[14px] font-medium text-[var(--warn-ink)]">{ended}</p> : null}</div>
             <p className="mt-1 whitespace-nowrap text-[14px] tabular-nums text-[var(--muted)] sm:mt-0.5 sm:text-right">{timeWords(w.seconds)} · <b className="font-semibold text-[var(--ink)]">{costWords(w.usd, w.unpriced)}</b></p>
         </div>

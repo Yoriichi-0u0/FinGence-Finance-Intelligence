@@ -6,15 +6,17 @@ export type TeamRun = {
     id: string; at: string; by: string | null; mine: boolean; processingId: string; status: string; businessId: string | null; businessName: string | null; period: string | null; currency: string | null;
     documents: { name: string; bytes: number; stored: boolean; sha256: string }[];
     confidence: { status: 'MEASURED' | 'INCOMPLETE'; percent?: number; band?: 'HIGH' | 'CHECK' | 'LOW'; reason?: string }; filesKept: boolean;
+    /** Saved by the morning check of the company inbox (workspace v20), so it is nobody's. */ byFin?: boolean;
 };
-/** The same documents, however often they were processed. `run` is the one to open; `copies` are all of them, newest first. */
+/** The same documents, however often they were processed. `run` is the one to open; `copies` are all of them, newest first. What Fin saved of one period, a few times a month with later papers, is one piece too. */
 export type Piece = { run: TeamRun; copies: TeamRun[] };
 export type MonthState = 'done' | 'missing' | 'outside';
 export type BusinessWork = { key: string; name: string; currency: string | null; pieces: Piece[]; years: { year: string; months: MonthState[] }[]; missing: string[] };
 export type TeamWork = { businesses: BusinessWork[]; setAside: Piece[] };
 
 /** A person as their teammates know them: the name before the @, with a capital. The whole address stays available where it is needed. */
-export function whoDid(r: Pick<TeamRun, 'by' | 'mine'>) {
+export function whoDid(r: Pick<TeamRun, 'by' | 'mine' | 'byFin'>) {
+    if (r.byFin) return 'FinGence';
     const name = r.by?.split('@')[0];
     return r.mine ? 'You' : name ? name[0].toUpperCase() + name.slice(1) : 'A former member';
 }
@@ -38,7 +40,7 @@ const finished = (r: TeamRun) => r.status !== 'QUARANTINED' && !!r.businessName 
 
 function piecesOf(runs: TeamRun[]): Piece[] {
     const same = new Map<string, TeamRun[]>();
-    for (const r of [...runs].sort(newest)) same.set(r.processingId, [...(same.get(r.processingId) ?? []), r]);
+    for (const r of [...runs].sort(newest)) { const key = r.byFin && r.period ? `fin ${r.businessId} ${r.currency} ${r.period}` : r.processingId; same.set(key, [...(same.get(key) ?? []), r]); }
     return [...same.values()].map(copies => ({ run: copies.find(r => r.filesKept) ?? copies[0], copies }));
 }
 
@@ -46,7 +48,8 @@ export function teamWork(runs: TeamRun[]): TeamWork {
     const groups = new Map<string, TeamRun[]>();
     for (const r of [...runs].sort(newest)) if (finished(r)) { const key = `${r.businessId ?? r.businessName}|${r.currency ?? ''}`; groups.set(key, [...(groups.get(key) ?? []), r]); }
     const businesses = [...groups].map(([key, list]): BusinessWork => {
-        const done = new Set(list.flatMap(r => monthsOf(r.period))), sorted = [...done].sort(), span = between(sorted[0], sorted.at(-1)!), missing = span.filter(m => !done.has(m)), gaps = new Set(missing);
+        // Fin looks while a month is still going on, so the last month of its papers is not done yet.
+        const whole = list.flatMap(r => monthsOf(r.period).slice(0, r.byFin ? -1 : undefined)), done = new Set(whole.length ? whole : list.flatMap(r => monthsOf(r.period))), sorted = [...done].sort(), span = between(sorted[0], sorted.at(-1)!), missing = span.filter(m => !done.has(m)), gaps = new Set(missing);
         const years = [...new Set(span.map(m => m.slice(0, 4)))].map(year => ({ year, months: Array.from({ length: 12 }, (_, i): MonthState => { const m = `${year}-${String(i + 1).padStart(2, '0')}`; return done.has(m) ? 'done' : gaps.has(m) ? 'missing' : 'outside'; }) }));
         const last = (p: Piece) => p.run.period!.split('/').at(-1)!;
         return { key, name: list[0].businessName!, currency: list[0].currency, missing, years, pieces: piecesOf(list).sort((a, b) => last(b).localeCompare(last(a)) || newest(a.run, b.run)) };
