@@ -36,5 +36,5 @@ export async function agentWorld() {
     // The same month with the rent missing from the books: one payment no rule can explain.
     const open = await save([doc(MARCH[0]), doc(MARCH[1], t => t.split('\n').filter(l => !/JALAN DEMO PROPERTIES/i.test(l)).join('\n')), doc(MARCH[2])], '2026-12-17T04:00:00.000Z');
     const id = ({ run, processingId }: SavedRun): SavedRun => ({ run, processingId });
-    return { deps: { store, transport, files }, finance, other, march: id(march), open: id(open), needYou: { march: march.needYou, open: open.needYou } };
+    return { db, deps: { store, transport, files }, finance, other, march: id(march), open: id(open), needYou: { march: march.needYou, open: open.needYou } };
 }

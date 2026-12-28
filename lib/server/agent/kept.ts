@@ -8,6 +8,7 @@ import { noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { requireRole } from '../workspace/session';
 import { rpc } from '../workspace/store';
+import { instructionsFor } from '../workspace/told';
 import { endsAgain } from './month-end';
 import { leftToTheCheck } from './review';
 import { savedPeriod } from './saved-period';
@@ -21,8 +22,8 @@ import { agentEnv, runAgentTool, type AgentEnv } from './tools';
 export type KeptKind = 'REVIEW' | 'MONTH_END';
 /** Raise it when the checks on an answer's words become stricter: what passed the older ones is then not shown again. */
 const VERSION = 'fingence-kept-v2';
-/** These look at the team's other runs, which change whenever someone processes something. They count only when cited. */
-const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary']);
+/** These look at the team's other runs, or at what the team told Fin, which change at any time. They count only when cited. */
+const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary', 'standing_instructions']);
 const contentSchema = z.object({
     version: z.literal(VERSION), reply: z.record(z.string(), z.unknown()), cited: z.array(z.string()),
     calls: z.array(z.object({ name: z.string(), arguments: z.unknown(), facts: z.number().int().min(0).max(500), sum: z.string() })).max(200),
@@ -106,6 +107,6 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     if (!had.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const now = await holds(agentEnv(period, request.headers, deps), kind, had.value.content);
+    const now = await holds(agentEnv(period, request.headers, deps, await instructionsFor(request.headers, deps)), kind, had.value.content);
     return now ? json({ kept: { reply: now.reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
 }

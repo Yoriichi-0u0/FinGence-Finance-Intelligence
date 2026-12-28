@@ -18,6 +18,7 @@ import { askAgent } from './question';
 import { writeReport } from './report';
 import { reviewPeriod } from './review';
 import { savedPeriod, type SavedPeriod } from './saved-period';
+import { instructionsFor } from '../workspace/told';
 import { agentEnv } from './tools';
 
 /**
@@ -68,6 +69,8 @@ async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() 
 }
 
 type Ready = Extract<SavedPeriod, { ok: true }>;
+/** The period with what the team told Fin. */
+const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps));
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
 async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
@@ -117,16 +120,16 @@ const since = (started: number) => Math.round((Date.now() - started) / 100) / 10
 
 async function review(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
     const started = Date.now(), tools = new Set<string>();
-    const r = await reviewPeriod(agentEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const r = await reviewPeriod(await knownEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: ReviewReply = { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
-    await keep(agentEnv(period, headers, deps), headers, deps, { ...period, run }, 'REVIEW', reply, r.run.calls, r.findings.flatMap(f => f.cited));
+    await keep(await knownEnv(period, headers, deps), headers, deps, { ...period, run }, 'REVIEW', reply, r.run.calls, r.findings.flatMap(f => f.cited));
     return reply;
 }
 
 type Checked = Extract<MonthEndReply, { status: 'CHECKED' }>;
 async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefined, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<MonthEndReply> {
-    const started = Date.now(), env = agentEnv(period, headers, deps);
+    const started = Date.now(), env = await knownEnv(period, headers, deps);
     // The rest goes on from what the team already paid for. When that no longer holds, it starts from the beginning.
     const before = part === 'REST' ? await keptBefore(env, headers, run, 'MONTH_END', deps) : null, had = before ? before.reply as Checked : null, covered = had?.items.map(i => i.item) ?? [];
     if (had && !notCovered(period.index, covered).more) return had;
@@ -144,15 +147,15 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
 
 async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReportReply> {
     const started = Date.now(), tools = new Set<string>();
-    const r = await writeReport(agentEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const r = await writeReport(await knownEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     return { status: 'WRITTEN', sections: r.sections.map(p => ({ id: p.about, ...shownFinding(p) })), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
 }
 
-async function reply(period: Parameters<typeof agentEnv>[0], body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
+async function reply(period: Ready, body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
     const started = Date.now(), tools: string[] = [], question = body.turns.at(-1)!.text;
     const onStep = (names: string[]) => { tools.push(...names); send(names); };
-    const r = await askAgent(agentEnv(period, headers, deps), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
+    const r = await askAgent(await knownEnv(period, headers, deps), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
     if (r.status === 'REFUSED') return { status: 'REFUSED', reply: r.reply, ask: r.ask };
     if (r.status === 'FALL_BACK') return { status: 'FALL_BACK', next: r.next, reason: r.reason, code: r.code };
     return { status: 'ANSWERED', answer: shownAnswer(r.answer), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...new Set(tools)], seconds: since(started) };

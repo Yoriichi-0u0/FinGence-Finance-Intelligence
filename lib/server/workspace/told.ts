@@ -1,0 +1,72 @@
+import 'server-only';
+import { runAsCaller } from '../../ai-calls/index';
+import { readTold, tellSchema, type Told } from '../../workspace/told';
+import type { StandingInstructions } from '../agent/tools';
+import { savedPeriod } from '../agent/saved-period';
+import { readSentence } from '../agent/watch';
+import { claudeDoes, ClaudeStopped, type ClaudeDeps } from '../ai/claude';
+import { boundedJson, noStoreJson as json } from '../ai/request';
+import type { HistoryDeps } from './history';
+import { aiCaller, processingGate, requireRole } from './session';
+import { rpc } from './store';
+
+/**
+ * What the team told Fin (workspace v17): one goal, rules that code applies to every period, and notes. Everyone reads all of it. An AI model
+ * reads a new sentence once; the database never sees a rule that the server did not check.
+ */
+export type ToldDeps = HistoryDeps & ClaudeDeps;
+const STATUS: Record<string, number> = { FORBIDDEN: 403, NOT_FOUND: 404, INVALID_INPUT: 400, NOT_YOURS: 403, TOO_MANY: 429 };
+type Answer = { ok: true; value: { told: unknown } } | { ok: false; error: string };
+const refused = (error: string) => json({ code: STATUS[error] ? error : 'WORKSPACE_UNAVAILABLE' }, STATUS[error] ?? 503);
+const shown = (r: Answer, more: object = {}) => r.ok ? json({ told: readTold(r.value.told), ...more }) : refused(r.error);
+const off = () => new Response('Not found', { status: 404 });
+
+export async function listTold(request: Request, deps: ToldDeps) {
+    if (!deps.store) return off();
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    return shown(await rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport), { reads: claudeDoes('assistant') });
+}
+
+export async function tell(request: Request, deps: ToldDeps) {
+    if (!deps.store) return off();
+    const read = await boundedJson(request, 4_000);
+    if ('refusal' in read) return read.refusal;
+    const b = tellSchema.safeParse(read.body);
+    if (!b.success) return json({ code: 'INVALID_INPUT' }, 400);
+    const watch = b.data.kind === 'WATCH', who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    let rule: object | null = null;
+    if (watch) {
+        if (!claudeDoes('assistant')) return off();
+        // A full list is said before anything is paid for. The database decides again.
+        const had = await rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport);
+        if (!had.ok) return refused(had.error);
+        if (readTold(had.value.told).filter(t => t.kind !== 'GOAL').length >= 20) return refused('TOO_MANY');
+        const gate = await processingGate(request.headers, { ai: true }, deps.store, deps.transport);
+        if ('refusal' in gate) return json({ code: gate.refusal.code }, gate.refusal.status);
+        const period = await savedPeriod(request.headers, b.data.run!, deps);
+        if (!period.ok) return json({ code: period.code, reason: period.reason }, period.status);
+        try { rule = (await runAsCaller(aiCaller(gate.principal), () => readSentence(b.data.said, period.index.context, deps))).rule; }
+        // Nothing is kept: the person can send the sentence again.
+        catch (error) { if (error instanceof ClaudeStopped) return json({ code: 'NOT_READ' }, 503); throw error; }
+    }
+    return shown(await rpc<{ told: unknown }>('fingence_workspace_tell', { p_token_hash: who.tokenHash, p_kind: watch ? rule ? 'RULE' : 'NOTE' : 'GOAL', p_said: b.data.said, p_rule: rule }, deps.store, deps.transport));
+}
+
+export async function untell(request: Request, deps: ToldDeps) {
+    if (!deps.store) return off();
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport), id = new URL(request.url).searchParams.get('id') ?? '';
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    if (!/^[0-9a-f-]{36}$/.test(id)) return json({ code: 'INVALID_INPUT' }, 400);
+    return shown(await rpc<{ told: unknown }>('fingence_workspace_untell', { p_token_hash: who.tokenHash, p_id: id }, deps.store, deps.transport));
+}
+
+/** The same for Fin's own tasks. When it cannot be read, Fin works without it. */
+export async function instructionsFor(headers: Headers, deps: HistoryDeps): Promise<StandingInstructions | null> {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who || !deps.store) return null;
+    const r = await rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null);
+    let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { return null; }
+    return told.length ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [] } : null;
+}
