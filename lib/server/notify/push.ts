@@ -24,7 +24,7 @@ export function pushKey(secret = process.env.FINGENCE_PUSH_KEY): PushKey | null 
 }
 
 /** The push services of the browsers there are. The address comes from a browser, so without this list FinGence would call any address a person names. */
-const SERVICES = [/^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+const SERVICES = [/^fcm\.googleapis\.com$/, /* Google's own test service, for test builds of Chrome */ /^jmt17\.google\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*push\.apple\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
 export function knownService(endpoint: string): boolean {
     if (!URL.canParse(endpoint)) return false;
     const u = new URL(endpoint);
@@ -50,7 +50,8 @@ export function signedBy(key: PushKey, endpoint: string, now = Date.now()): stri
     return `vapid t=${text}.${key.sign(text)}, k=${key.publicKey}`;
 }
 
-/** Undelivered until the evening, it is no longer worth a buzz. A newer one takes the place of one that still waits (`Topic`). */
+/** Undelivered until the evening, it is no longer worth a buzz. A newer one takes the place of one that still waits (`Topic`). It is the only one of
+ *  the day, so a phone that saves its battery need not hold it back (`Urgency`). */
 const KEEP_SECONDS = 10 * 3_600, pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 export async function push(device: Device, message: object, key: PushKey, { transport = fetch, sleep = pause }: { transport?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {}): Promise<Sent> {
     if (!knownService(device.endpoint)) return 'GONE';
@@ -58,7 +59,7 @@ export async function push(device: Device, message: object, key: PushKey, { tran
     // Keys that are no keys: the device can never be reached with them.
     try { body = Buffer.from(encrypt(JSON.stringify(message), device)); } catch { return 'GONE'; }
     for (let left = 2; ; left--) {
-        const r = await transport(device.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), body, headers: { Authorization: signedBy(key, device.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(KEEP_SECONDS), Urgency: 'normal', Topic: 'fingence' } }).catch(() => null);
+        const r = await transport(device.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), body, headers: { Authorization: signedBy(key, device.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(KEEP_SECONDS), Urgency: 'high', Topic: 'fingence' } }).catch(() => null);
         if (r?.ok) return 'SENT';
         if (r?.status === 404 || r?.status === 410) return 'GONE';
         // A refusal stays one; a service that is busy or out of reach is asked twice more.

@@ -7,7 +7,7 @@
  */
 export type DeviceState = 'none' | 'cannot' | 'home-first' | 'blocked' | 'off' | 'on';
 export type Here = { state: DeviceState; /** On how many other devices this person has them on. */ others: number };
-export type Trouble = 'SAID_NO' | 'NOT_NOW' | 'TOO_SOON' | 'UNREACHED' | 'FAILED';
+export type Trouble = 'SAID_NO' | 'NOT_NOW' | 'TOO_SOON' | 'UNREACHED' | 'UNKNOWN' | 'FAILED';
 
 /** An iPad says it is a Mac, and only its touch screen tells. */
 export const isApplePhone = (nav: { userAgent: string; platform: string; maxTouchPoints: number }) => /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
@@ -16,6 +16,8 @@ export const isApp = () => window.matchMedia('(display-mode: standalone)').match
 export const bytesOf = (key: string) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export const textOf = (bytes: ArrayBuffer | null | undefined) => bytes ? btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : null;
 
+/** For which signing key it was made; null when the browser does not say. */
+const madeFor = (sub: PushSubscription) => textOf(sub.options?.applicationServerKey);
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const subscription = async () => await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription() ?? null;
 type Reply = { ok: boolean; status: number; body: { key?: string | null; on?: boolean; others?: number } | null };
@@ -37,7 +39,7 @@ export async function deviceNow(): Promise<Here | null> {
     const here = sub ? await ask({ action: 'HERE', endpoint: sub.endpoint }) : null;
     if (here && !here.ok) return null;
     // Someone else's on the same browser, one that was ended with its sign-in, or one made for another key: it can only mislead.
-    const mine = !!here?.body?.on && textOf(sub!.options.applicationServerKey) === key;
+    const mine = !!here?.body?.on && (madeFor(sub!) ?? key) === key;
     if (sub && !mine) { if (here?.body?.on) await ask({ action: 'OFF', endpoint: sub.endpoint }); await sub.unsubscribe().catch(() => false); }
     const others = here?.body?.others ?? 0;
     if (Notification.permission === 'denied') return { state: 'blocked', others };
@@ -56,11 +58,15 @@ export async function turnOn(): Promise<Here | Trouble> {
     if (said !== 'granted') return said === 'denied' ? 'SAID_NO' : 'NOT_NOW';
     try {
         await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
-        const worker = await navigator.serviceWorker.ready, sub = await worker.pushManager.getSubscription() ?? await within(worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) }));
+        const { pushManager } = await navigator.serviceWorker.ready, old = await pushManager.getSubscription();
+        if (old && (madeFor(old) ?? key) !== key) await old.unsubscribe();
+        // With one that is there already, a browser gives that same one back.
+        const sub = await within(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) }));
         if (!sub) return 'UNREACHED';
         const { p256dh, auth } = (sub.toJSON().keys ?? {}) as { p256dh?: string; auth?: string }, r = await ask({ action: 'ON', endpoint: sub.endpoint, p256dh, auth });
         if (r.ok && r.body?.on) return { state: 'on', others: r.body.others ?? 0 };
         await sub.unsubscribe().catch(() => false);
+        if (r.status === 400) return 'UNKNOWN';
     } catch { return 'UNREACHED'; }
     return 'FAILED';
 }

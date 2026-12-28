@@ -28,7 +28,7 @@ export function NoticesCard({ here, busy, problem, sent, onAct, onAgain, name = 
                 {state === 'on' ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--good-soft)] px-3 py-0.5 text-[13px] font-semibold text-[var(--good-ink)] ring-1 ring-inset ring-[var(--good-line)]"><BellRing aria-hidden="true" size={14} />On</span> : null}
             </div>
             {state === 'off' ? <>
-                <p>One a day at most, between 8 and 9 on a working morning, and only when {name} found something new.</p>
+                <p>At most one a day, sent between 8 and 9 on working mornings, and only when {name} found something new.</p>
                 <Shown />
                 <p className="text-[14px] text-[var(--muted)]">Anyone can read a locked screen, so it names no amount and no company.</p>
                 {act('ON', 'Turn on', 'Turning on', `${primaryButton} sm:self-start`)}
