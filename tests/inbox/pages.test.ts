@@ -44,6 +44,8 @@ describe('its runs in History', () => {
     const run = (id: string, more: Partial<TeamRun> = {}): TeamRun => ({ id, at: `2027-01-0${id}T00:00:00Z`, by: null, mine: false, byFin: true, processingId: `p${id}`, status: 'COMPLETED', businessId: 'DEMO-004', businessName: 'Bayu', period: '2026-12/2027-01', currency: 'MYR', documents: [], confidence: { status: 'INCOMPLETE' }, filesKept: true, ...more });
     it('are one piece for each period, the newest first, by FinGence and nobody else, and are not offered to be joined', () => {
         const work = teamWork([run('1'), run('3'), run('2'), run('4', { period: '2027-01/2027-02' }), run('5', { byFin: false, by: 'ana@example.invalid' })]).businesses[0]; expect(work.pieces.map(p => [p.run.id, p.copies.length])).toEqual([['4', 1], ['5', 1], ['3', 3]]); expect(whoDid(run('1'))).toBe('FinGence'); expect(joinableRanges(work)).toEqual([]);
+        // What was set aside is one list for every business, so there they stay apart by business, and without a period by their papers.
+        const aside = teamWork([run('6', { status: 'QUARANTINED' }), run('7', { status: 'QUARANTINED', businessId: 'OTHER' }), run('8', { status: 'QUARANTINED', period: null }), run('9', { status: 'QUARANTINED', period: null })]).setAside; expect(aside).toHaveLength(4);
     });
 });
 it('the day is Malaysia\'s, whatever the server\'s clock is set to', () => { expect([dayInMalaysia('2027-01-04T15:59:59Z'), dayInMalaysia('2027-01-04T16:00:00Z'), dayInMalaysia('2027-01-04T22:05:00Z')]).toEqual(['2027-01-04', '2027-01-05', '2027-01-05']); });

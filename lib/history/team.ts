@@ -40,7 +40,7 @@ const finished = (r: TeamRun) => r.status !== 'QUARANTINED' && !!r.businessName 
 
 function piecesOf(runs: TeamRun[]): Piece[] {
     const same = new Map<string, TeamRun[]>();
-    for (const r of [...runs].sort(newest)) { const key = r.byFin ? `fin ${r.period}` : r.processingId; same.set(key, [...(same.get(key) ?? []), r]); }
+    for (const r of [...runs].sort(newest)) { const key = r.byFin && r.period ? `fin ${r.businessId} ${r.currency} ${r.period}` : r.processingId; same.set(key, [...(same.get(key) ?? []), r]); }
     return [...same.values()].map(copies => ({ run: copies.find(r => r.filesKept) ?? copies[0], copies }));
 }
 

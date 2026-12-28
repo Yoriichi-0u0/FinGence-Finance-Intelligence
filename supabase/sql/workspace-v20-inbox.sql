@@ -176,7 +176,9 @@ begin
     update fingence_workspace.fin_mornings x set status = p_result->>'status', reason = p_result->>'reason', watch_since = (p_result->>'watchSince')::date, papers = coalesce(p_result->'papers', '[]'),
         still_open = (p_result->>'stillOpen')::int, more = coalesce((p_result->>'more')::int, 0) + greatest(jsonb_array_length(coalesce(p_result->'things', '[]')) - 3, 0), run_id = (select r.id from fingence_workspace.saved_runs r where r.id = (p_result->>'run')::uuid and r.organization_id = d.organization_id), finished_at = now() where x.id = d.id;
     insert into fingence_workspace.fin_things (organization_id, morning_id, place, kind, key, about_day, content)
-    select d.organization_id, d.id, n::int, t->>'kind', t->>'key', (t->>'day')::date, t->'content' from jsonb_array_elements(coalesce(p_result->'things', '[]')) with ordinality as x(t, n)
+    select d.organization_id, d.id, n::int, t->>'kind', t->>'key', (t->>'day')::date,
+        -- One card that is too long to keep loses its sentences, and never the whole morning.
+        case when pg_column_size(t->'content') < 19000 then t->'content' else (t->'content') || '{"sentences": [], "by": null}' end from jsonb_array_elements(coalesce(p_result->'things', '[]')) with ordinality as x(t, n)
     -- Three is the most a morning says. Any beyond that count as `more`, and are news again the next time.
     where n <= 3 on conflict (organization_id, key) do nothing;
     update fingence_workspace.fin_things t set settled_on = d.day where t.organization_id = d.organization_id and t.settled_on is null and t.key in (select jsonb_array_elements_text(coalesce(p_result->'settled', '[]')));
