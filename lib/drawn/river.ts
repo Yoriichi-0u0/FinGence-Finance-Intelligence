@@ -6,6 +6,12 @@ export type River = { from: Branch[]; to: Branch[]; total: bigint };
 const MOST = 7;
 const few = (list: Branch[]) => { const sorted = [...list].sort((a, b) => (b.cents > a.cents ? 1 : b.cents < a.cents ? -1 : a.name.localeCompare(b.name))); if (sorted.length <= MOST) return sorted; const rest = sorted.slice(MOST - 1); return [...sorted.slice(0, MOST - 1), { name: `${rest.length} smaller ones`, cents: rest.reduce((s, b) => s + b.cents, 0n), kind: 'rest' as const, of: rest.length }]; };
 
+/** A share in words, rounded to a tenth of a percent on the exact cents. */
+export function shareOf(cents: bigint, of: bigint): string {
+    const tenths = (cents * 2_000n + of) / (of * 2n);
+    return tenths || !cents ? `${tenths / 10n}.${tenths % 10n}%` : 'under 0.1%';
+}
+
 export function riverOf(k: CashClassification): River | null {
     const cats = k.current.categories, branch = (name: string, cents: bigint): Branch => ({ name, cents, kind: 'category', of: 1 });
     const from = cats.filter(c => BigInt(c.inCents) > 0n).map(c => branch(c.category, BigInt(c.inCents))), to = cats.filter(c => BigInt(c.outCents) < 0n).map(c => branch(c.category, -BigInt(c.outCents)));

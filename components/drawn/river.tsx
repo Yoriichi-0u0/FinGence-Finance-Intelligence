@@ -1,11 +1,10 @@
-import type { Branch, River } from '@/lib/drawn/river';
+import { shareOf, type Branch, type River } from '@/lib/drawn/river';
 import { fromCents } from '@/lib/poc-anomalies/source';
 import { money } from '@/components/demo/shared';
 
 /** A row's least height, the river's width where it is one, and the room between two branches. */
 const ROW = 46, WIDE = 190, GAP = 6;
 const COLOR = (b: Branch, side: 'from' | 'to') => b.kind === 'balance' ? 'var(--chart-net)' : side === 'from' ? 'var(--chart-in)' : 'var(--chart-out)';
-const share = (cents: bigint, of: bigint) => Number(cents * 1000n / of) / 10;
 
 /** Where each branch leaves the river and where it ends beside its name. */
 function laid(list: Branch[], total: bigint) {
@@ -18,7 +17,7 @@ function laid(list: Branch[], total: bigint) {
 export function RiverDrawn({ river, currency, className = '' }: { river: River; currency: string; className?: string }) {
     const from = laid(river.from, river.total), to = laid(river.to, river.total), high = Math.max(from.high, to.high, WIDE), middle = (high - WIDE) / 2;
     const names = (side: 'from' | 'to', l: typeof from) => <ul aria-label={side === 'from' ? 'Where cash came from' : 'Where cash went'} className="relative min-w-0" style={{ height: high }}>{l.branches.map(({ b, slot, room }) => <li key={b.name} data-branch={b.kind} className={`absolute inset-x-0 flex flex-col justify-center text-[13px] leading-tight sm:text-[15px] ${side === 'from' ? 'items-end text-right' : ''}`} style={{ top: slot + (high - l.high) / 2, height: room }}>
-        <span className="max-w-full truncate font-medium">{b.name}</span> <span className="max-w-full whitespace-nowrap tabular-nums"><b className="font-semibold">{money(currency, fromCents(b.cents))}</b> <span className="text-[var(--muted)] max-sm:hidden">{share(b.cents, river.total).toFixed(1)}%</span></span>
+        <span className="max-w-full truncate font-medium">{b.name}</span> <span className="max-w-full whitespace-nowrap tabular-nums"><b className="font-semibold">{money(currency, fromCents(b.cents))}</b> <span className="text-[var(--muted)] max-sm:hidden">{shareOf(b.cents, river.total)}</span></span>
     </li>)}</ul>;
     const flows = (side: 'from' | 'to', l: typeof from) => l.branches.map(({ b, thick, start, end }) => { const out = end + (high - l.high) / 2, inn = middle + start, [a, z, xa, xz] = side === 'from' ? [out, inn, 0, 49] : [inn, out, 51, 100], mid = (xa + xz) / 2; return <g key={b.name} fill={COLOR(b, side)}>
         <path fillOpacity="0.55" d={`M${xa} ${a}C${mid} ${a} ${mid} ${z} ${xz} ${z}V${z + thick}C${mid} ${z + thick} ${mid} ${a + thick} ${xa} ${a + thick}Z`} />

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
-import { riverOf } from '../../lib/drawn/river';
+import { riverOf, shareOf } from '../../lib/drawn/river';
 import { sidesOf } from '../../lib/drawn/sides';
 import { papersThrough } from '../../lib/inbox/company';
 import { unidentifiedItems } from '../../lib/reconciliation/identify';
@@ -27,6 +27,10 @@ describe('the river of money', () => {
         const k = c.outputs.classification!, r = riverOf(k)!, sum = (l: { cents: bigint }[]) => l.reduce((s, b) => s + b.cents, 0n), net = BigInt(k.current.netCents);
         expect(sum(r.from), name).toBe(sum(r.to)); expect(sum(r.from)).toBe(r.total); expect((net > 0n ? r.to : r.from).find(b => b.kind === 'balance')?.cents ?? 0n).toBe(net < 0n ? -net : net);
     }));
+    it('says each share rounded, not cut, and never calls a small one nothing', () => {
+        expect(shareOf(2_265_138n, 11_991_312n)).toBe('18.9%'); expect(shareOf(2_604_043n, 11_991_312n)).toBe('21.7%'); expect(shareOf(1n, 2n)).toBe('50.0%'); expect(shareOf(5n, 5n)).toBe('100.0%'); expect(shareOf(2_585n, 6_863_332n)).toBe('under 0.1%');
+        each((c, name) => { const r = riverOf(c.outputs.classification!)!; for (const side of [r.from, r.to]) for (const b of side) { const said = shareOf(b.cents, r.total), exact = Number(b.cents) / Number(r.total) * 100; if (said.startsWith('under')) expect(exact, name).toBeLessThan(0.05); else expect(Math.abs(Number(said.slice(0, -1)) - exact), `${name} ${b.name}`).toBeLessThanOrEqual(0.0501); } });
+    });
     it('puts the smallest together when there are many, and loses none of them', () => { const k = runs.year.outputs.classification!, out = k.current.categories.filter(c => BigInt(c.outCents) < 0n), r = riverOf(k)!; expect(r.to.filter(b => b.kind !== 'balance').reduce((n, b) => n + b.of, 0)).toBe(out.length); expect(r.to.length).toBeLessThanOrEqual(8); });
     it('takes from the balance what more went out than came in, and is not drawn when it does not add up', () => {
         const k = runs.march.outputs.classification!, cats = [{ ...k.current.categories[0], category: 'In', inCents: '100', outCents: '0' }, { ...k.current.categories[0], category: 'Out', inCents: '0', outCents: '-250' }];
