@@ -35,7 +35,7 @@ export function alsoIn(run: TeamRun, runs: TeamRun[]): { run: TeamRun; without: 
 
 /** The periods of one business that follow each other and could become one run, each stretch in date order, the newest stretch first. */
 export function joinableRanges(business: BusinessWork): Piece[][] {
-    const runs = business.pieces.flatMap(p => p.copies), kept = business.pieces.filter(p => p.run.filesKept);
+    const runs = business.pieces.flatMap(p => p.copies), kept = business.pieces.filter(p => p.run.filesKept && !p.run.byFin);
     // A longer run stops counting once one of its months was processed again with other files.
     const stale = (long: Piece) => kept.some(p => overlap(p.run, long.run) && firstMade(p.run, runs) > firstMade(long.run, runs) && !leftOut(p.run, long.run, runs) && !leftOut(long.run, p.run, runs));
     const current = kept.filter(p => !stale(p)), chosen: Piece[] = [];

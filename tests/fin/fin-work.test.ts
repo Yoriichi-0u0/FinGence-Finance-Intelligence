@@ -49,6 +49,10 @@ describe('the page', () => {
     it('a total with an unknown price says so too, and a change is said aloud', () => {
         expect(words(draw(page({ totals: { byItself: { works: 1, usd: null, unpriced: 1 }, asked: { works: 2, usd: 0.05, unpriced: 1 } } })))).toMatch(/1 time cost not known.*2 times at least US\$0\.05/); expect(draw(page())).toMatch(/<p role="status"/);
     });
+    it('older days wait behind a line that says how much, what it cost and whether something went wrong', () => {
+        const on = (d: number, more: object = {}) => work({ id: `w${d}`, at: `2026-12-${d}T04:00:00Z`, usd: 0.21, unpriced: 0, ...more }), html = draw(page({ works: [on(24), on(23), on(22), on(22, { id: 'x', status: 'FAILED', verdict: null })] }));
+        const lines = html.match(/<summary.*?<\/summary>/gs)!.map(words).filter(l => /December/.test(l)); expect(lines).toEqual([expect.stringMatching(/^Tuesday,? 22 December 2 times, US\$0\.42, 1 with a problem$/)]); expect(html.lastIndexOf('<details')).toBeGreaterThan(html.search(/Wednesday,? 23 December/));
+    });
     it('a problem is said aloud', () => { expect(draw(page(), { problem: 'It could not be paused.' })).toMatch(/role="alert"[^>]*>It could not be paused/); });
 });
 it('the offers on Today say that a pause is why they wait, also when it has ended since', () => {

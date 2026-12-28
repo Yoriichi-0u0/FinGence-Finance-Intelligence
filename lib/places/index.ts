@@ -9,16 +9,18 @@ export type Page = { href: string; label: string };
 export type Place = { id: 'today' | 'documents' | 'books' | 'outlook' | 'reports'; label: string; pages: Page[] };
 
 export const HISTORY: Page = { href: '/history', label: 'History' };
+/** Where a company's papers come in, and what Fin said about them each morning. */
+export const INBOX: Page = { href: '/inbox', label: 'Inbox' };
 export const PLACES: Place[] = [
     { id: 'today', label: 'Today', pages: [{ href: '/', label: 'Today' }] },
-    { id: 'documents', label: 'Documents', pages: [{ href: '/data', label: 'Documents' }] },
+    { id: 'documents', label: 'Documents', pages: [{ href: '/data', label: 'Documents' }, INBOX] },
     { id: 'books', label: 'Books', pages: [{ href: '/reconciliation', label: 'Reconciliation' }, { href: '/transactions', label: 'Transactions' }] },
     { id: 'outlook', label: 'Outlook', pages: [{ href: '/forecasting', label: 'Forecasting' }, { href: '/analytics', label: 'Analytics' }, { href: '/anomalies', label: 'Anomalies' }] },
     { id: 'reports', label: 'Reports', pages: [{ href: '/reports', label: 'Reports' }, HISTORY] },
 ];
 
-/** Runs are saved only for people who sign in, so without the workspace there is no History. */
-export const placesFor = (workspace: boolean): Place[] => workspace ? PLACES : PLACES.map(p => ({ ...p, pages: p.pages.filter(x => x !== HISTORY) }));
+/** Runs are saved, and papers come in, only for people who sign in: without the workspace there is no History and no Inbox. */
+export const placesFor = (workspace: boolean): Place[] => workspace ? PLACES : PLACES.map(p => ({ ...p, pages: p.pages.filter(x => x !== HISTORY && x !== INBOX) }));
 
 /** Whether an address is this page or one below it. */
 export const isAt = (pathname: string, href: string) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));

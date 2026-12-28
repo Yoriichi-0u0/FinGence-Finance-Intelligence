@@ -12,7 +12,7 @@ describe('the five places', () => {
     it('are Today, Documents, Books, Outlook and Reports, in that order', () => {
         expect(PLACES.map(p => p.label)).toEqual(['Today', 'Documents', 'Books', 'Outlook', 'Reports']);
         expect(Object.fromEntries(PLACES.map(p => [p.label, p.pages.map(x => x.href)]))).toEqual({
-            Today: ['/'], Documents: ['/data'], Books: ['/reconciliation', '/transactions'],
+            Today: ['/'], Documents: ['/data', '/inbox'], Books: ['/reconciliation', '/transactions'],
             Outlook: ['/forecasting', '/analytics', '/anomalies'], Reports: ['/reports', '/history'],
         });
     });

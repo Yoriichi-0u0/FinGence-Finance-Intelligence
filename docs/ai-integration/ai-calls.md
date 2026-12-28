@@ -161,7 +161,7 @@ Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is
   ```ts
   await runByItself(aiCaller(principal), byItselfRefusal(request.headers), () => yourTask(), { processingId });
   ```
-  Three things start this way today: Fin's review, the month-end check, and the matching suggestions after a server job. Give a new one its words in `didWords` (`lib/workspace/fin-work.ts`), for the page "What Fin did".
+  Four things start this way today: Fin's review, the month-end check, the matching suggestions after a server job, and the morning check of the inbox. That one has no session, so it asks `fingence_workspace_fin_may` instead. Give a new one its words in `didWords` (`lib/workspace/fin-work.ts`), for the page "What Fin did".
 - **Server processing jobs** are attributed automatically (`app/api/processing/jobs/route.ts`).
 
 ## What is recorded, and what never is
