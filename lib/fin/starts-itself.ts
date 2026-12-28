@@ -10,6 +10,8 @@ export type Moment = {
     paused: boolean;
 };
 export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared && !m.paused;
+/** Only the pause holds it back. It is then left for a click for good: ending a pause counts from then on, and starts nothing from before. */
+export const leftForAClick = (m: Moment) => m.paused && startsItself({ ...m, paused: false });
 
 /**
  * Whether the review of the rest of the period is offered on the page. One offer at a time: the open items come first, so it waits until their

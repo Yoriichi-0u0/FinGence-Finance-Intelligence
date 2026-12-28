@@ -9,13 +9,13 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { stepWords } from '@/lib/fin/agent-wire';
 import { NEXT_STEPS } from '@/lib/fin/answer';
 import { monthEnd } from '@/lib/fin/month-end-client';
-import { lookForReview, onReview, reviewAvailable, reviewOf, startReview, wasStarted, type ReviewState } from '@/lib/fin/review-client';
+import { leaveReview, lookForReview, onReview, reviewAvailable, reviewOf, startReview, wasStarted, type ReviewState } from '@/lib/fin/review-client';
 import type { Found as FoundBefore } from '@/lib/fin/run-task';
 import { whoDid } from '@/lib/history/team';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
 import { insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
-import { offersReview, startsItself } from '@/lib/fin/starts-itself';
+import { leftForAClick, offersReview, startsItself } from '@/lib/fin/starts-itself';
 import { beginsNow, useModels, useWorker } from './models';
 
 /**
@@ -33,7 +33,11 @@ export function FinReview({ c, open }: { c: ProcessingContext; open: number }) {
     useEffect(() => { let live = true; if (allowed) { void reviewAvailable().then(yes => { if (live) setHere(yes); }); void monthEnd.available().then(yes => { if (live) setClosing(yes); }); } return () => { live = false; }; }, [allowed, chosen]);
     useEffect(() => { if (workspace.session && status === 'ready' && (savedRun || wasStarted(id))) void lookForReview(id, savedRun); }, [workspace.session, status, savedRun, id]);
     // On a machine that others use too, a review waits for a click; where Qwen4 could be the one that works, nobody knows that until the list is read.
-    useEffect(() => { if (startsItself({ here, allowed, ready: status === 'ready', reopened: !!savedRun, started: wasStarted(id), modelsKnown: !!list || !insideIsPossible(), shared: onSharedMachine(), paused })) { beginsNow(`review ${id}`); void startReview(id, null); } }, [list, chosen, here, allowed, status, savedRun, id, paused]);
+    useEffect(() => {
+        const moment = { here, allowed, ready: status === 'ready', reopened: !!savedRun, started: wasStarted(id), modelsKnown: !!list || !insideIsPossible(), shared: onSharedMachine(), paused };
+        if (leftForAClick(moment)) leaveReview(id);
+        if (startsItself(moment)) { beginsNow(`review ${id}`); void startReview(id, null); }
+    }, [list, chosen, here, allowed, status, savedRun, id, paused]);
     // What was found stays readable when AI is turned off later. Starting another needs it on.
     if (!state || (!(here && allowed) && state.status !== 'DONE')) return null;
     if (state.status === 'IDLE' && !offersReview({ open, checkHere: closing, check, waitsForShared: !savedRun && onSharedMachine() })) return null;

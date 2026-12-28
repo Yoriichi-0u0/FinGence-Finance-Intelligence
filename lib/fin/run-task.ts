@@ -23,7 +23,7 @@ const ENDED = {
     BUSY: 'Another one is still running, perhaps in another tab.',
     SIGN_IN: 'Please sign in again.', OFF: 'AI is turned off or paused for your organization.',
     UNAVAILABLE: 'Claude cannot be reached right now.', NOT_HERE: 'The AI model you chose is not offered here right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
-    LIMIT: 'It took too long.', PAUSED: 'What Fin does by itself is paused, so this waits for your click.', OTHER: 'It could not be finished.',
+    LIMIT: 'It took too long.', PAUSED: 'Your team paused what starts by itself, so this waits for your click.', OTHER: 'It could not be finished.',
 } as const;
 const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', FIN_PAUSED: 'PAUSED', PAUSED: 'PAUSED', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
 function list<T>(key: string): T[] { try { const v = JSON.parse(sessionStorage.getItem(key) ?? '[]') as T[]; return Array.isArray(v) ? v : []; } catch { return []; } }
@@ -92,10 +92,13 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}), ...(asked ? { asked } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);
         else if (good(r.reply)) done(id, r.reply);
-        else end('reason' in r.reply ? String(r.reply.reason) : 'OTHER');
+        // The code is the more exact one where it has words of its own, such as AI that was turned off halfway.
+        else end('code' in r.reply && ANSWERS[String(r.reply.code)] ? String(r.reply.code) : 'reason' in r.reply ? String(r.reply.reason) : 'OTHER');
     }
     return {
         on: (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; }, of, look, start,
+        /** Never by itself from now on, only on a click. */
+        leave: begun,
         /** Whether it was started for this run in this tab before, finished or not. */
         wasStarted: (id: string) => (states.get(id) ?? IDLE).status !== 'IDLE' || list<string>(STARTED).includes(id),
         available: () => taskAvailable(task),

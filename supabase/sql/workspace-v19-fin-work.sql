@@ -145,19 +145,23 @@ begin
                 sum(c.estimated_usd) as usd, (count(*) filter (where c.estimated_usd is null and c.status = 'OK'))::int as unpriced
             from fingence_workspace.ai_calls c
             where c.organization_id = a.organization_id and c.occurred_at >= since and c.work_id is not null
+                -- Refused by FinGence's own rules: no AI was asked.
+                and c.reason_code is distinct from 'REFUSED_BEFORE_MODEL'
                 and (fingence_workspace.rank(a.role) >= 2 or c.member_id = a.member_id or c.feature not in ('fin-assistant', 'finance-qa', 'finance-chat'))
             group by c.work_id
         )
         select jsonb_build_object('since', since, 'everyone', fingence_workspace.rank(a.role) >= 2, 'limit', 100,
             'paused', case when o.fin_paused_at is not null then jsonb_build_object('at', o.fin_paused_at, 'by', (select m.email from fingence_workspace.members m where m.id = o.fin_paused_by),
                 'mine', o.fin_paused_by is not distinct from a.member_id, 'mayResume', fingence_workspace.may_resume_fin(o.fin_paused_by, a.member_id, a.role)) end,
-            'totals', (select jsonb_build_object('byItself', jsonb_build_object('works', count(*) filter (where w.by_itself), 'usd', coalesce(sum(w.usd) filter (where w.by_itself), 0)),
-                'asked', jsonb_build_object('works', count(*) filter (where not w.by_itself), 'usd', coalesce(sum(w.usd) filter (where not w.by_itself), 0))) from work w),
+            'totals', (select jsonb_build_object('byItself', jsonb_build_object('works', count(*) filter (where w.by_itself), 'usd', sum(w.usd) filter (where w.by_itself), 'unpriced', coalesce(sum(w.unpriced) filter (where w.by_itself), 0)),
+                'asked', jsonb_build_object('works', count(*) filter (where not w.by_itself), 'usd', sum(w.usd) filter (where not w.by_itself), 'unpriced', coalesce(sum(w.unpriced) filter (where not w.by_itself), 0))) from work w),
             'works', coalesce((select jsonb_agg(jsonb_build_object('id', w.work_id, 'at', w.started, 'feature', w.feature, 'byItself', w.by_itself, 'by', m.email, 'mine', w.member_id is not distinct from a.member_id, 'calls', w.calls,
                     'seconds', round(extract(epoch from w.ended - w.started)::numeric, 1), 'usd', w.usd, 'unpriced', w.unpriced, 'status', w.status, 'verdict', w.verdict, 'business', r.business_name, 'period', r.period) order by w.started desc, w.work_id)
-                from (select * from work order by started desc, work_id limit 100) w
+                -- The latest of everything, and the latest that started by itself: those are never pushed out by what people asked for.
+                from (select x.*, row_number() over (order by x.started desc, x.work_id) as n, row_number() over (partition by x.by_itself order by x.started desc, x.work_id) as n_kind from work x) w
                 left join fingence_workspace.members m on m.id = w.member_id
-                left join lateral (select s.business_name, s.period from fingence_workspace.saved_runs s where s.organization_id = a.organization_id and s.processing_id = w.processing_id order by s.created_at desc limit 1) r on true), '[]')));
+                left join lateral (select s.business_name, s.period from fingence_workspace.saved_runs s where s.organization_id = a.organization_id and s.processing_id = w.processing_id order by s.created_at desc limit 1) r on true
+                where w.n <= 100 or (w.by_itself and w.n_kind <= 100)), '[]')));
 end $$;
 
 do $$ declare f text; begin

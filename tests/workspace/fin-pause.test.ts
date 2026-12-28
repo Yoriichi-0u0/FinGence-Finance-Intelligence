@@ -131,12 +131,12 @@ describe('what Fin did', () => {
         expect(body.works[0]).toMatchObject({ feature: 'fin-month-end', byItself: false, by: 'other@example.invalid', mine: false, calls: asked.sent });
         expect(body.works[1]).toMatchObject({ feature: 'fin-review', byItself: true, by: 'finance@example.invalid', mine: true, calls: mine.sent, period: '2026-03', business: expect.any(String), status: 'OK', verdict: 'WITHHELD' });
         expect(body.works[1].seconds).toBeGreaterThanOrEqual(0); expect(body.works[1].usd).toBeGreaterThan(0);
-        expect(body.totals.byItself).toEqual({ works: 1, usd: expect.closeTo(body.works[1].usd!, 6) }); expect(body.totals.asked).toEqual({ works: 1, usd: expect.closeTo(body.works[0].usd!, 6) });
+        expect(body.totals.byItself).toEqual({ works: 1, usd: expect.closeTo(body.works[1].usd!, 6), unpriced: 0 }); expect(body.totals.asked).toEqual({ works: 1, usd: expect.closeTo(body.works[0].usd!, 6), unpriced: 0 });
     });
     it('a teammate\'s questions are only for an Admin, in the list and in the totals', async () => {
         await question(w.finance);
         expect((await list(w.finance)).body.works).toMatchObject([{ feature: 'fin-assistant', mine: true }]); expect((await list(w.admin)).body.works).toHaveLength(1);
-        expect((await list(w.other)).body).toMatchObject({ works: [], totals: { asked: { works: 0, usd: 0 } } });
+        expect((await list(w.other)).body).toMatchObject({ works: [], totals: { asked: { works: 0 } } });
     });
     it('holds nothing of what was sent, answered or found', async () => { await task('review', false); expect(JSON.stringify((await list(w.finance)).body)).not.toMatch(/not an answer|JALAN|\d,\d{3}\.\d\d/i); });
     it('leaves out calls from before it was recorded who started them: nobody can say what they belong to', async () => {
@@ -146,7 +146,16 @@ describe('what Fin did', () => {
     it('one without a known price is not counted as free', async () => {
         const o = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id;
         await runAsCaller({ organizationId: o, memberId: null, jobId: null }, () => withAiCall({ feature: 'layout-interpretation', model: 'some/new-model' }, async () => ({ id: 'x', usage: { prompt_tokens: 1, completion_tokens: 1 } })));
-        expect((await list(w.finance)).body.works).toMatchObject([{ usd: null, unpriced: 1 }]);
+        expect((await list(w.finance)).body).toMatchObject({ works: [{ usd: null, unpriced: 1 }], totals: { asked: { works: 1, usd: null, unpriced: 1 } } });
+    });
+    it('a question that code refused before any AI was asked is not the AI\'s work', async () => {
+        const c = scriptedClaude([]); await (await agentAnswer(post('/api/ai/agent', w.finance, { version: AGENT_VERSION, ...w.open, name: 'Fin', tone: 'concise', page: '/', turns: [{ role: 'user', text: 'Should we invest the spare cash?' }] }), { ...w.deps, client: c.client })).text();
+        expect(await logged()).toHaveLength(1); expect((await list(w.finance)).body.works).toEqual([]);
+    });
+    it('one that started by itself stays in the list, however much was asked for since', async () => {
+        await task('review', false);
+        await w.db.exec(`insert into fingence_workspace.ai_calls (organization_id, feature, provider, model, status, latency_ms, by_itself, work_id, occurred_at) select id, 'report-explain', 'GROQ', 'openai/gpt-oss-120b', 'OK', 5, false, gen_random_uuid(), now() + interval '1 minute' from fingence_workspace.organizations, generate_series(1, 105)`);
+        const { works, limit, totals } = (await list(w.finance)).body; expect(totals.asked.works).toBe(105); expect(works).toHaveLength(limit + 1); expect(works.at(-1)).toMatchObject({ byItself: true });
     });
     it('the Technical log says for each call whether it was started by itself', async () => {
         await task('review', false); await question();

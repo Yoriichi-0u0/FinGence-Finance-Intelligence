@@ -9,7 +9,7 @@ import { insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { needsYou } from '@/lib/demo/attention';
 import { FIRST_ITEMS, stepWords } from '@/lib/fin/agent-wire';
 import { monthEnd, partOnClick, type MonthEndDone, type MonthEndState } from '@/lib/fin/month-end-client';
-import { startsItself } from '@/lib/fin/starts-itself';
+import { leftForAClick, startsItself } from '@/lib/fin/starts-itself';
 import { ClaudeSentences } from './claude-answer';
 import { useFin } from './fin';
 import { beginsNow, useModels, useWorker } from './models';
@@ -26,7 +26,10 @@ function useMay() {
 export function MonthEndStarts() {
     const { context, savedRun, status } = useDemoProcessing(), { here, allowed, list, chosen, session } = useMay(), id = context?.processingId, open = useMemo(() => needsYou(context).length, [context]);
     useEffect(() => {
-        if (!id || !open || !startsItself({ here, allowed, ready: status === 'ready', reopened: !!savedRun, started: monthEnd.wasStarted(id), modelsKnown: !!list || !insideIsPossible(), shared: onSharedMachine(), paused: !!session?.fin?.paused })) return;
+        if (!id || !open) return;
+        const moment = { here, allowed, ready: status === 'ready', reopened: !!savedRun, started: monthEnd.wasStarted(id), modelsKnown: !!list || !insideIsPossible(), shared: onSharedMachine(), paused: !!session?.fin?.paused };
+        if (leftForAClick(moment)) monthEnd.leave(id);
+        if (!startsItself(moment)) return;
         beginsNow(`month-end ${id}`); void monthEnd.start(id, null, undefined, 'FIRST');
     }, [id, open, here, allowed, status, savedRun, list, chosen, session]);
     return null;

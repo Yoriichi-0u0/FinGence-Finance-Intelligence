@@ -10,7 +10,7 @@ const { MonthEndCard } = await import('../../components/fin/month-end');
 const { ReviewCard } = await import('../../components/fin/review');
 
 const work = (more: Partial<Work> = {}): Work => ({ id: '1', at: '2026-12-28T04:00:00Z', feature: 'fin-month-end', byItself: true, by: 'finance@example.invalid', mine: false, calls: 6, seconds: 26.4, usd: 0.2134, unpriced: 0, status: 'OK', verdict: 'ANSWERED', business: 'Demo Kitchen', period: '2026-03', ...more });
-const page = (more: Partial<FinWork> = {}): FinWork => ({ since: '2026-11-28T04:00:00Z', everyone: false, paused: null, limit: 100, totals: { byItself: { works: 1, usd: 0.2134 }, asked: { works: 2, usd: 0.05 } }, works: [work()], ...more });
+const page = (more: Partial<FinWork> = {}): FinWork => ({ since: '2026-11-28T04:00:00Z', everyone: false, paused: null, limit: 100, totals: { byItself: { works: 1, usd: 0.2134, unpriced: 0 }, asked: { works: 2, usd: 0.05, unpriced: 0 } }, works: [work()], ...more });
 const draw = (data: FinWork, more: object = {}) => renderToStaticMarkup(createElement(FinWorkView, { data, name: 'Biru', busy: false, problem: null, onPause: () => undefined, ...more }));
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|’/g, "'").replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
 
@@ -41,8 +41,13 @@ describe('the page', () => {
     });
     it('tells a Finance user that teammates\' questions are not listed, and an Admin nothing of the kind', () => { expect(words(draw(page()))).toMatch(/questions your teammates asked are not listed/i); expect(words(draw(page({ everyone: true })))).not.toMatch(/not listed/i); });
     it('says when there is nothing yet, and when the list is longer than what is shown', () => {
-        expect(words(draw(page({ works: [], totals: { byItself: { works: 0, usd: 0 }, asked: { works: 0, usd: 0 } } })))).toMatch(/Nothing yet/);
+        expect(words(draw(page({ works: [], totals: { byItself: { works: 0, usd: null, unpriced: 0 }, asked: { works: 0, usd: null, unpriced: 0 } } })))).toMatch(/Nothing yet/);
         expect(words(draw(page({ limit: 1 })))).toMatch(/latest 1 of 3/);
+        // An older one that started by itself is sent along for its own filter, and is not mixed into the latest of everything.
+        expect(draw(page({ limit: 1, works: [work({ byItself: false }), work({ id: '2' })] })).match(/data-work/g)).toHaveLength(1);
+    });
+    it('a total with an unknown price says so too, and a change is said aloud', () => {
+        expect(words(draw(page({ totals: { byItself: { works: 1, usd: null, unpriced: 1 }, asked: { works: 2, usd: 0.05, unpriced: 1 } } })))).toMatch(/1 time cost not known.*2 times at least US\$0\.05/); expect(draw(page())).toMatch(/<p role="status"/);
     });
     it('a problem is said aloud', () => { expect(draw(page(), { problem: 'It could not be paused.' })).toMatch(/role="alert"[^>]*>It could not be paused/); });
 });

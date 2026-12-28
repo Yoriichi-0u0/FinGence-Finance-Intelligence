@@ -29,6 +29,8 @@ const tokens = (a: number | null, b: number | null) => a === null && b === null 
 const who = (email: string | null) => email ?? 'Someone (not recorded)';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const aiProblem = (c: AiCall) => c.status !== 'OK' || c.verdict === 'WITHHELD' || c.verdict === 'QUARANTINED';
+/** A call is recorded when it ends. Shown is when it began, so one that was already on its way does not look as if it began after a pause. */
+const beganAt = (c: AiCall) => new Date(new Date(c.at).getTime() - c.latencyMs).toISOString();
 const startedBy = (c: AiCall) => c.byItself === null ? 'not recorded' : c.byItself ? 'by itself, without a click' : 'a person';
 const STATUS: Record<AiCall['status'], string> = { OK: 'answered', REFUSED: 'refused by the provider', RATE_LIMITED: 'turned away (rate limit)', FAILED: 'failed' };
 const VERDICT: Record<string, string> = { ACCEPTED: 'accepted by the checks', QUARANTINED: 'set aside by the checks', ANSWERED: 'answer shown', WITHHELD: 'answer withheld by the checks' };
@@ -60,8 +62,8 @@ export function TechnicalLog() {
             ...data.runs.map(run => ({ kind: 'run' as const, at: run.at, run, calls: run.jobId ? jobCalls.get(run.jobId) ?? [] : [] })),
             ...data.failedJobs.map(job => ({ kind: 'failed' as const, at: job.at, job })),
             // A call made inside a job is shown with that job's run; every other call (Q&A, commentary, teammates' features) on its own.
-            ...data.aiCalls.filter(c => !c.jobId || !runJobs.has(c.jobId)).map(call => ({ kind: 'ai' as const, at: call.at, call })),
-        ].sort((a, b) => b.at.localeCompare(a.at));
+            ...data.aiCalls.filter(c => !c.jobId || !runJobs.has(c.jobId)).map(call => ({ kind: 'ai' as const, at: beganAt(call), call })),
+        ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     }, [data]);
     const people = useMemo(() => [...new Set(events.map(e => e.kind === 'run' ? e.run.by : e.kind === 'failed' ? e.job.by : e.call.by).filter((x): x is string => !!x))].sort(), [events]);
     const features = useMemo(() => [...new Set(data?.aiCalls.map(c => c.feature) ?? [])].sort(), [data]);
@@ -153,7 +155,7 @@ function EventRow({ event: e }: { event: Event }) {
             <summary className="flex cursor-pointer gap-3 px-4 py-3.5 text-sm hover:bg-[var(--surface-subtle)] sm:px-5">
                 <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${bad ? 'bg-[var(--warn-soft)] text-[var(--warn)]' : 'bg-[var(--brand-soft)] text-[var(--brand)]'}`}><Bot aria-hidden="true" size={16} /></span>
                 <span className="min-w-0 flex-1"><span className="block font-semibold">{featureLabel(c.feature)}: {c.model} {STATUS[c.status]}{c.verdict ? `, ${VERDICT[c.verdict] ?? c.verdict}` : ''}</span>
-                    <span className="block text-xs text-[var(--muted)]">{when(c.at)} · {who(c.by)}{c.byItself ? ' · started by itself' : ''} · {(c.latencyMs / 1000).toFixed(1)} s · {usd(c.estimatedUsd)}</span></span>
+                    <span className="block text-xs text-[var(--muted)]">{when(beganAt(c))} · {who(c.by)}{c.byItself ? ' · started by itself' : ''} · {(c.latencyMs / 1000).toFixed(1)} s · {usd(c.estimatedUsd)}</span></span>
                 <ChevronRight aria-hidden="true" size={16} className="disclosure-chevron mt-1 shrink-0 text-[var(--muted)] transition-transform" />
             </summary>
             <dl className="mx-4 mb-4 grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl bg-[var(--surface-subtle)] p-3 text-xs ring-1 ring-inset ring-[var(--border)] sm:mx-5">
@@ -211,7 +213,7 @@ function EventRow({ event: e }: { event: Event }) {
 const csvCell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /^[=+\-@\t\r]/.test(s) ? `"'${s.replaceAll('"', '""')}"` : /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
 function exportCsv(data: Log) {
     const rows: unknown[][] = [['When', 'Kind', 'By', 'Feature', 'Provider', 'Model', 'Key', 'Status', 'Verdict', 'Reason', 'Input tokens', 'Output tokens', 'Estimated USD', 'Latency ms', 'Documents', 'Accepted', 'Set aside', 'Processing', 'Started'],
-        ...data.aiCalls.map(c => [c.at, 'AI call', c.by, c.feature, c.provider, c.model, c.keyLabel, c.status, c.verdict, c.reasonCode, c.inputTokens, c.outputTokens, c.estimatedUsd, c.latencyMs, '', '', '', c.processingId, startedBy(c)]),
+        ...data.aiCalls.map(c => [beganAt(c), 'AI call', c.by, c.feature, c.provider, c.model, c.keyLabel, c.status, c.verdict, c.reasonCode, c.inputTokens, c.outputTokens, c.estimatedUsd, c.latencyMs, '', '', '', c.processingId, startedBy(c)]),
         ...data.runs.map(r => [r.at, r.source === 'SERVER' ? 'Server run' : 'Browser run', r.by, '', '', [...new Set(r.documents.flatMap(d => d.model ? [d.model] : []))].join(' '), '', r.outcome, '', '', '', '', '', r.durationMs, r.documents.length, r.documents.filter(d => d.decision === 'AUTO_ACCEPTED').length, r.documents.filter(d => d.decision !== 'AUTO_ACCEPTED').length, r.processingId, '']),
         ...data.failedJobs.map(j => [j.at, 'Stopped job', j.by, '', '', '', '', 'FAILED', '', j.error, '', '', '', '', j.documents, '', '', '', ''])];
     const url = URL.createObjectURL(new Blob([rows.map(r => r.map(csvCell).join(',')).join('\n') + '\n'], { type: 'text/csv' }));

@@ -11,7 +11,7 @@ const LATEST_MS = 230_000;
 type Deps = { headers: Headers; principal: Principal | null; jobId: string; client: string; startedAt: number; allowed?: (member?: string) => boolean; save?: typeof saveWebsiteJobSuggestions; store?: Store | null; transport?: typeof fetch };
 /**
  * The matching suggestions after a finished server job. No button asks for them, so they are work that starts by itself: with Fin paused
- * none are made, and nothing is written down as tried.
+ * none are made, and the job is not written down as tried.
  */
 export async function suggestAfterJob(context: ProcessingContext, d: Deps): Promise<void> {
     if (!d.principal || !(d.allowed ?? websiteGPTGenerationAllowed)(d.principal.memberId) || Date.now() - d.startedAt > LATEST_MS) return;

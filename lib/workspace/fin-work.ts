@@ -14,9 +14,12 @@ export type Work = {
     business: string | null; period: string | null;
 };
 export type Pause = { at: string; by: string | null; mine: boolean; mayResume: boolean };
-export type Total = { works: number; usd: number };
+/** `usd` is null when no price is known. `unpriced`: how many calls have none. */
+export type Total = { works: number; usd: number | null; unpriced: number };
 /** `everyone`: teammates' questions are in it too, which only an Admin sees. */
 export type FinWork = { since: string; everyone: boolean; limit: number; paused: Pause | null; totals: { byItself: Total; asked: Total }; works: Work[] };
+/** `works`: the latest `limit` of everything, newest first, and the latest that started by itself, also when they are older. */
+export const listed = (data: FinWork, only: boolean) => only ? data.works.filter(w => w.byItself) : data.works.slice(0, data.limit);
 export const WORK_DAYS = 30;
 
 const DID: Record<AiFeature, string> = {
