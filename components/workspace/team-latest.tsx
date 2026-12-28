@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
-import { LoaderCircle, Sunrise } from 'lucide-react';
+import { arriveAt } from '@/components/arrive';
 import { button, primaryButton } from '@/components/demo/shared';
 import { useFin } from '@/components/fin/fin';
-import { Things } from '@/components/inbox/things';
+import { MorningLine, Things } from '@/components/inbox/things';
 import { useInbox } from '@/components/inbox/use-inbox';
 import { Waiting } from '@/components/waiting';
 import { teamWork } from '@/lib/history/team';
@@ -36,21 +36,24 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
     const { businesses } = useMemo(() => teamWork(data?.runs ?? []), [data]), gaps = businesses.filter(b => b.missing.length);
     if (!signedIn || (error && !data) || (data && !businesses.length && !morning)) return otherwise;
     if (!data) return <Waiting what="Looking at the team’s work" shape="cards" />;
-    const ways = <><Link href="/data" className={primaryButton}>Process new documents</Link><Link href="/history" className={button}>See all the team’s work</Link></>;
+    const ways = <><Link href="/data" className={found || morning?.waiting ? button : primaryButton}>Process new documents</Link><Link href="/history" className={button}>See all the team’s work</Link></>;
+    const inbox = <Link href="/inbox" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4 print:hidden">Open the inbox</Link>;
     return <section aria-labelledby="team-latest">
         <header className="wide-ground selvedge dyed mb-11 flex flex-wrap items-end justify-between gap-x-10 gap-y-6 pb-8 [--ground:var(--place)]">
             <div>
                 <h1 id="team-latest" className="max-w-[18ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] sm:max-w-none sm:text-[46px]">{found ? morning!.title : businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h1>
-                <p className="mt-4 max-w-[60ch] text-[16px] leading-relaxed text-[var(--muted)]">{found ? `${name} looked at the papers that came in.${morning!.more ? ` There ${morning!.more === 1 ? 'is' : 'are'} ${morning!.more} more in the period.` : ''} Every figure is checked by FinGence.` : businesses.length ? 'Open a period to see what it found and what still needs a person, or start with new documents.' : 'Nothing has been processed yet. Process a bank statement and a general ledger, and every page shows the checked results.'}</p>
-                {morning && !found ? <p role="status" data-morning-line className="mt-2 flex flex-wrap items-center gap-x-3 text-[16px] leading-relaxed text-[var(--muted)]"><span>{mail.busy === 'LOOK' ? `${name} is reading the newest papers. When something is new, that takes up to a minute.` : morning.line}</span><Link href="/inbox" className="inline-flex min-h-11 items-center font-semibold text-[var(--ink)] underline underline-offset-4">Open the inbox</Link></p> : null}
+                <p className="mt-4 max-w-[60ch] text-[16px] leading-relaxed text-[var(--muted)]">{found ? `${name} looked at the papers that came in. Every figure is checked by FinGence.` : businesses.length ? 'Open a period to see what it found and what still needs a person, or start with new documents.' : 'Nothing has been processed yet. Process a bank statement and a general ledger, and every page shows the checked results.'}</p>
             </div>
-            <div className="flex flex-wrap gap-2.5">{morning?.waiting ? <button type="button" className={button} disabled={!!mail.busy} onClick={() => void mail.change({ action: 'LOOK' })}>{mail.busy === 'LOOK' ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <Sunrise aria-hidden="true" size={16} />}Look now</button> : null}{found ? null : ways}</div>
+            {found ? null : <div className="flex flex-wrap gap-2.5">{ways}</div>}
         </header>
+        <p role="status" className="sr-only">{found ? morning!.title : ''}</p>
         {problem ?? mail.problem ? <p role="status" className="mb-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">{problem ?? mail.problem}</p> : null}
-        {found ? <div className="mb-12">
-            <Things morning={{ ...found, things: standing(found) }} heading="h2" opening={busy} busy={!!mail.busy} onOpen={run => void open({ id: run, mine: false, by: null })} onUseful={(id, useful) => void mail.change({ action: 'USEFUL', id, useful })} />
-            <p className="mt-2 text-[15px]"><Link href="/inbox" className="inline-flex min-h-11 items-center underline underline-offset-4">Open the inbox</Link></p>
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-4"><h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">Carry on where the team left off</h2><div className="flex flex-wrap gap-2.5">{ways}</div></div>
+        {morning && !found ? <div className="mb-10"><MorningLine busy={mail.busy === 'LOOK' || !!latest(mail.data!).running} action={morning.waiting ? <button type="button" className={primaryButton} disabled={!!mail.busy} onClick={() => void mail.change({ action: 'LOOK' })}>Look now</button> : inbox}>
+            {mail.busy === 'LOOK' ? `${name} is reading the newest papers. When something is new, that takes up to a minute.` : morning.line}</MorningLine></div> : null}
+        {found ? <div className="mb-14">
+            <Things morning={{ ...found, things: standing(found) }} heading="h2" opening={busy} busy={!!mail.busy} onOpen={run => void open({ id: run, mine: false, by: null })} onUseful={(id, useful) => { const last = morning!.new === 1; void mail.change({ action: 'USEFUL', id, useful }).then(() => { if (last) arriveAt('/'); }); }}
+                beside={<>{morning!.more ? <p className="text-[15px] text-[var(--muted)]">There {morning!.more === 1 ? 'is' : 'are'} {morning!.more} more in the period.</p> : null}{inbox}</>} />
+            <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-4"><h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">{businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h2><div className="flex flex-wrap gap-2.5">{ways}</div></div>
         </div> : null}
         {businesses.length ? <TeamWork businesses={businesses} handled={id => workWords(handling, id)} busy={busy} onOpen={run => void open(run)} /> : null}
         {gaps.length ? <p className="mt-5 text-[15px] font-medium text-[var(--warn-ink)]">{gaps.map(b => `${b.name} (${b.currency}) has ${b.missing.length} ${b.missing.length === 1 ? 'month' : 'months'} missing.`).join(' ')} <Link href="/history" className="inline-flex min-h-11 items-center underline underline-offset-4">See which</Link></p> : null}

@@ -5,7 +5,8 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/inbox', useRouter: () => ({ push: () => undefined }) }));
 import { teamWork, whoDid, type TeamRun } from '../../lib/history/team';
 import { joinableRanges } from '../../lib/history/join';
-import { dayInMalaysia, type InboxView, type MorningView, type Thing } from '../../lib/workspace/inbox';
+import { byMorning, dayInMalaysia, type InboxView, type MorningView, type Thing } from '../../lib/workspace/inbox';
+const { Things } = await import('../../components/inbox/things');
 const { InboxShown } = await import('../../components/inbox/inbox');
 const { morningOf } = await import('../../components/workspace/team-latest');
 
@@ -39,6 +40,30 @@ describe('the inbox page', () => {
     it('something settled or put away has no actions but to bring it back, and a run that was deleted no link', () => {
         expect(words(draw(view(morning({ things: [thing({ settledOn: '2027-01-05' })] }))))).toMatch(/Settled since: it was no longer open in the papers of 5 January/); const away = words(draw(view(morning({ things: [thing({ notUseful: true })] })))); expect(away).toMatch(/Put away as not useful.*Bring it back/); expect(away).not.toMatch(/Open the period/); expect(words(draw(view(morning({ run: null }))))).not.toMatch(/Open the period/);
     });
+});
+describe('three things at a glance', () => {
+    const three = morning({ things: ['One', 'Two', 'Three'].map((who, i) => thing({ id: `t${i}`, content: { ...thing().content, title: `MYR 1,0${i}0.00 to ${who}, 4 January 2027` } })) });
+    it('the amount stands out, and the heading still reads as the record is called', () => { const html = draw(view(three)); expect(html).toMatch(/<h3[^>]*><span[^>]*>MYR 1,000\.00<\/span>/); expect(words(html)).toMatch(/MYR 1,000\.00 to One, 4 January 2027/); });
+    it('what to do comes before anything one can press', () => { const card = draw(view(morning())).match(/<li data-thing.*?<\/li>/s)![0]; expect(card.indexOf('The invoice for')).toBeLessThan(card.search(/<button|<summary/)); });
+    it('all three open the same period, so there is one button for it, after them', () => { const html = draw(view(three)); expect(html.match(/Open the period/g)).toHaveLength(1); expect(html.indexOf('Open the period')).toBeGreaterThan(html.indexOf('to Three')); expect(html.match(/Not useful/g)).toHaveLength(3); });
+    it('one that is settled or put away steps back behind those that still stand', () => { const html = draw(view({ ...three, things: [{ ...three.things[0], notUseful: true }, ...three.things.slice(1)] })); expect(html.indexOf('to One')).toBeGreaterThan(html.indexOf('to Three')); expect(html.match(/Open the period/g)).toHaveLength(1); });
+    it('a paper to find is asked for, and anything else is said as it is', () => { expect(words(draw(view(morning())))).toMatch(/Find: The invoice for/); expect(words(draw(view(morning({ things: [thing({ content: { ...thing().content, end: { kind: 'COMPARE', text: 'Compare it with the payment of 9 December.' } } })] }))))).not.toMatch(/Find:/); });
+    it('on paper, what is said beside the button stays and the button goes', () => { const html = renderToStaticMarkup(createElement(Things, { morning: morning(), opening: null, busy: false, onOpen: () => undefined, onUseful: () => undefined, beside: 'There are 2 more in the period.' })); expect(html).toMatch(/<button[^>]*print:hidden[^>]*>Open the period/); expect(html.match(/<div class="([^"]*)"><button[^>]*>Open the period/)![1]).not.toContain('print:hidden'); });
+    it('a title that does not begin with an amount is shown as it is', () => { expect(words(draw(view(morning({ things: [thing({ content: { ...thing().content, title: 'Any payment is above MYR 5.00' } })] }))))).toContain('Any payment is above MYR 5.00'); });
+});
+describe('a month of mornings', () => {
+    const on = (d: number, more: Partial<MorningView> = {}) => morning({ id: `d${d}`, day: `2027-01-${String(d).padStart(2, '0')}`, through: `2027-01-${String(d - 1).padStart(2, '0')}`, ...more }), calm = (d: number) => on(d, { status: 'QUIET', things: [], run: null, stillOpen: 0 });
+    const month = { ...view(on(20), calm(19), calm(18), calm(15), on(14, { status: 'FAILED', things: [], papers: [] }), calm(13), on(12)), today: '2027-01-20', due: '2027-01-19' };
+    it('quiet mornings in a row are one line; one that failed or found something keeps its own', () => { const { newest, earlier } = byMorning(month); expect(newest?.day).toBe('2027-01-20'); expect(earlier.map(r => r.map(m => m.day.slice(-2)))).toEqual([['19', '18', '15'], ['14'], ['13'], ['12']]); });
+    it('the line says how many and from when to when, and every one of them is still inside', () => { const html = draw(month), said = words(html); expect(said).toMatch(/15 to 19 January.*Nothing new on 3 mornings/); expect(html.match(/data-morning=/g)).toHaveLength(7); for (const day of ['Friday 15 January', 'Monday 18 January', 'Tuesday 19 January']) expect(said).toContain(day); });
+    it('says in sight that a check failed, and what an earlier morning found', () => { const rows = draw(month).match(/<summary.*?<\/summary>|<li data-morning="FAILED".*?<\/li>/gs)!.map(words); expect(rows.some(r => /Thursday 14 January.*could not be checked/.test(r))).toBe(true); expect(rows.some(r => /Tuesday 12 January MYR 10\.00 to Someone/.test(r))).toBe(true); });
+    it('leaves out one that is being read, and a failed check of the newest papers, which the top says', () => { for (const status of ['RUNNING', 'FAILED'] as const) expect(byMorning({ ...month, mornings: [on(20, { status, things: [] }), calm(19)] })).toMatchObject({ newest: null, earlier: [[{ day: '2027-01-19' }]] }); });
+    it('a failed check of the newest papers keeps them at hand, and is not hidden when the inbox is off', () => {
+        const v = { ...month, mornings: [on(20, { status: 'FAILED', things: [], run: null, papers: ['b.csv'] }), calm(19)] }, html = draw(v); expect(html).toContain('b.csv'); expect(words(html)).toMatch(/could not check the newest papers/); expect(byMorning(v).failed?.day).toBe('2027-01-20');
+        const off = { ...v, inbox: null }; expect(byMorning(off)).toMatchObject({ failed: null, earlier: [[{ day: '2027-01-20' }], [{ day: '2027-01-19' }]] }); expect(words(draw(off))).toMatch(/Wednesday 20 January The papers could not be checked/);
+    });
+    it('a failed morning stands out, also when its papers wait behind it', () => { const row = draw({ ...month, mornings: [on(20), on(14, { status: 'FAILED', things: [], run: null, papers: ['c.csv'] })] }).match(/<li data-morning="FAILED".*?<\/summary>/s)![0]; expect(row).toContain('--warn-ink'); });
+    it('says aloud what came of a check, in a place that is there from the start', () => { const said = (v: InboxView) => draw(v).match(/<p role="status" class="sr-only">(.*?)<\/p>/)?.[1]; expect(said({ ...month, mornings: [] })).toBe(''); expect(said(month)).toMatch(/has looked at the newest papers\. 1 new thing\./); });
 });
 describe('its runs in History', () => {
     const run = (id: string, more: Partial<TeamRun> = {}): TeamRun => ({ id, at: `2027-01-0${id}T00:00:00Z`, by: null, mine: false, byFin: true, processingId: `p${id}`, status: 'COMPLETED', businessId: 'DEMO-004', businessName: 'Bayu', period: '2026-12/2027-01', currency: 'MYR', documents: [], confidence: { status: 'INCOMPLETE' }, filesKept: true, ...more });
