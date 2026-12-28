@@ -5,7 +5,7 @@ import { processDocuments, type ProcessingContext } from '../../lib/demo/pipelin
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { laid } from '../../components/drawn/river';
-import { SidesDrawn } from '../../components/drawn/sides';
+import { across, SidesDrawn } from '../../components/drawn/sides';
 import { riverOf, shareOf, type Branch } from '../../lib/drawn/river';
 import { sidesOf } from '../../lib/drawn/sides';
 import { papersThrough } from '../../lib/inbox/company';
@@ -35,6 +35,10 @@ describe('a bank record against two entries in the books', () => {
         for (const [side, rows] of [['bank', c.outputs.reconciliation!.rows.bank], ['books', c.outputs.reconciliation!.rows.ledger]] as const) expect(s.threads.reduce((n, t) => n + (t[side] === null ? 0 : t.n), 0)).toBe(rows.length);
     });
 });
+it('a month stands where its first day is on the loom', () => each((c, name) => {
+    const s = sidesOf(c)!, html = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })), labels = [...html.matchAll(/style="left:([\d.]+)%"/g)].map(m => Number(m[1])), day = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${s.from}T00:00:00Z`)) / 86_400_000, firsts = [...new Set([...Array(s.days + 1).keys()].map(d => new Date(Date.parse(`${s.from}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10)).filter(d => d.endsWith('-01')))];
+    expect(labels.length, name).toBeGreaterThan(0); for (const f of firsts) expect(labels.some(l => Math.abs(l - across(day(f), s.days)) < 0.001), `${name} ${f}`).toBe(true); expect(Math.min(...labels)).toBeGreaterThanOrEqual(across(0, s.days));
+}));
 it('one payment that the books hold in two parts agrees once, and both parts hang from it', async () => {
     const [bank, books, past] = files(['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv']), text = new TextDecoder().decode(books.bytes), rent = text.split('\n').find(l => /JALAN DEMO PROPERTIES/i.test(l))!, parts = ['4000.00', '200.00'].map((v, i) => rent.replace(/^[^,]+/, `GL-PART-${i}`).replaceAll('4200.00', v)).join('\n');
     const c = await processDocuments([bank, { ...books, bytes: new TextEncoder().encode(text.replace(rent, parts)) }, past]), item = c.outputs.resolution!.periods[0].items.find(i => i.category === 'ENTRIES_ADD_UP')!, s = sidesOf(c)!; expect(item.ledgerRecordIds).toHaveLength(2);

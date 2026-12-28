@@ -108,6 +108,11 @@ describe('Signal ledger on the results pages', () => {
         if (!isReady(c)) throw Error('sample did not process');
         expect(c.outputs.heldBack).toHaveLength(1); const page = text(createElement(DemoModule, { view: 'reconciliation', context: c })); expect(page).toContain(c.outputs.resolution!.summary.replace(/\s+/g, ' ').trim()); expect(page).not.toContain('Nothing here needs');
     });
+    it('Reconciliation keeps its summary when a check of its own failed, and never says that nothing needs you then', async () => {
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]); if (!isReady(c)) throw Error('sample did not process');
+        const failed = { ...c, outputs: { ...c.outputs, resolution: { ...c.outputs.resolution!, status: 'CHECKS_FAILED' as const, summary: 'FinGence stopped: its own checks did not agree.' } } }, page = text(createElement(DemoModule, { view: 'reconciliation', context: failed }));
+        expect(page).toContain('FinGence stopped: its own checks did not agree.'); expect(page).not.toContain('Nothing here needs'); expect(page).not.toContain('FinGence prepared, they agree');
+    });
 
     it('Forecasting says why there is no cash plan when no categories were read from the books, and shows no plan of zeros', async () => {
         // The March books with their CategoryLabel column left empty, as when a ledger has no category column at all.
