@@ -34,8 +34,10 @@ describe('a payment beside what its payee was paid before', () => {
         const p = pastOf(c, 'BANK-DEMO-0035')!, html = words(renderToStaticMarkup(createElement(PastDrawn, { past: p, currency: 'MYR' })));
         expect(p.now.cents).toBe(685_000n); expect(p.most.cents).toBe(86_511n); expect(c.outputs.anomalyResolution!.items.find(a => a.row.rowId === 'BANK-DEMO-0035')!.summary).toContain('MYR 865.11');
         expect(p.before.every((b, i) => b.day <= p.now.day && (!i || b.day >= p.before[i - 1].day))).toBe(true); expect(html).toContain(`was paid ${p.before.length} times before, never more than MYR 865.11`); expect(html).toContain('This payment is MYR 6,850.00');
-        const march = c.outputs.bankRows.filter(r => r.counterparty === c.outputs.bankRows.find(x => x.rowId === 'BANK-DEMO-0035')!.counterparty && r.date.startsWith('2026-03') && r.date <= '2026-03-18').length - 1;
+        const march = c.outputs.bankRows.filter(r => r.counterparty === c.outputs.bankRows.find(x => x.rowId === 'BANK-DEMO-0035')!.counterparty && r.date.startsWith('2026-03') && (r.date < '2026-03-18' || (r.date === '2026-03-18' && r.rowId < 'BANK-DEMO-0035'))).length;
         expect(p.before.filter(b => b.date.startsWith('2026-03'))).toHaveLength(march);
+        // Another one on the same day comes after it, as in the rule: it is not among those before, and this one is before that.
+        const next = c.outputs.bankRows.find(r => r.rowId === 'BANK-DEMO-0036')!; expect(next.date).toBe('2026-03-18'); expect(p.before.some(b => b.day === p.now.day)).toBe(false); expect(pastOf(c, 'BANK-DEMO-0036')!.before.at(-1)).toMatchObject({ day: p.now.day, cents: 685_000n });
     });
     it('is not drawn for money that came in, for a record that is not there, or without enough before it', () => { const receipt = c.outputs.bankRows.find(r => toCents(r.signedAmount) > 0n)!; expect(pastOf(c, receipt.rowId)).toBeNull(); expect(pastOf(c, 'x')).toBeNull(); expect(pastOf({ ...c, outputs: { ...c.outputs, history: { ...c.outputs.history, accepted: false }, bankRows: c.outputs.bankRows.filter(r => r.rowId === 'BANK-DEMO-0035') } }, 'BANK-DEMO-0035')).toBeNull(); });
 });
