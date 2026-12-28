@@ -54,9 +54,9 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
         {found ? <div className="mb-14">
             <Things business={mail.data!.inbox!.company} morning={{ ...found, things: standing(found) }} heading="h2" opening={busy} busy={!!mail.busy} onOpen={run => void open({ id: run, mine: false, by: null })} onUseful={(id, useful) => { const last = morning!.new === 1; void mail.change({ action: 'USEFUL', id, useful }).then(() => { if (last) arriveAt('/'); }); }}
                 beside={<>{morning!.more ? <p className="text-[15px] text-[var(--muted)]">There {morning!.more === 1 ? 'is' : 'are'} {morning!.more} more in the period.</p> : null}{inbox}</>} />
+            <LatestComments className="mt-12" />
             <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-4"><h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">{businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h2><div className="flex flex-wrap gap-2.5">{ways}</div></div>
-        </div> : null}
-        <LatestComments className="mb-12" />
+        </div> : <LatestComments className="mb-10" />}
         {businesses.length ? <TeamWork businesses={businesses} handled={id => workWords(handling, id)} busy={busy} onOpen={run => void open(run)} /> : null}
         {gaps.length ? <p className="mt-5 text-[15px] font-medium text-[var(--warn-ink)]">{gaps.map(b => `${b.name} (${b.currency}) has ${b.missing.length} ${b.missing.length === 1 ? 'month' : 'months'} missing.`).join(' ')} <Link href="/history" className="inline-flex min-h-11 items-center underline underline-offset-4">See which</Link></p> : null}
     </section>;

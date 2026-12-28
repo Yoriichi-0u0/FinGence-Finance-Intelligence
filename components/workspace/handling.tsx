@@ -1,5 +1,5 @@
 'use client';
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CircleCheck, History, UserRound } from 'lucide-react';
 import { CommentBox, CommentList, usePaymentComments } from '@/components/comments/comments';
 import { DemoContext } from '@/components/demo/context';
@@ -53,7 +53,9 @@ const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] f
 /** For one open item: who has it, and what this person can do about it. Nothing where nobody signs in. */
 export function Handling({ processingId, item, names = [item], about, className = '' }: { processingId: string; item: string; /** Every name it may have been noted under before (`namesOf`). */ names?: string[]; about: string; className?: string }) {
     const { viewRole, session } = useWorkspace(), work = useWork(), comments = usePaymentComments(processingId, item), fin = useFin()?.name ?? 'Fin';
-    const [busy, setBusy] = useState(false), [writing, setWriting] = useState(false), [problem, setProblem] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false), [writing, setWriting] = useState(false), [problem, setProblem] = useState<string | null>(null), place = useRef<HTMLDivElement>(null), wrote = useRef(false);
+    // The box goes away with the button that was pressed. The keyboard goes on from here, and what was written comes out from behind the top bar.
+    useEffect(() => { if (writing) wrote.current = true; else if (wrote.current) { wrote.current = false; if (document.activeElement === document.body) place.current?.focus({ preventScroll: true }); place.current?.scrollIntoView({ block: 'nearest' }); } }, [writing]);
     if (!session || !work) return null;
     const now = work.find(w => w.processingId === processingId && w.item === item), all = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')).filter(a => now || a === 'TAKE'), may = all.filter(a => a !== 'DONE');
     async function act(action: WorkAction, note?: string): Promise<boolean> {
@@ -67,17 +69,18 @@ export function Handling({ processingId, item, names = [item], about, className 
         return false;
     }
     // The words are kept with the payment first: when finishing it then fails, nothing that was written is lost.
-    const say = async (said: string, normal: boolean, done: boolean) => { if (await comments.say(said, normal) && (!done || await act('DONE', said.slice(0, NOTE_MAX)))) setWriting(false); };
+    // One that is normal needs nobody, so whoever had it lets go of it: taken back, it is open for anyone, and not done.
+    const say = async (said: string, normal: boolean, done: boolean) => { if (await comments.say(said, normal) && (normal ? !now?.mine || now.state !== 'TAKEN' || await act('GIVE_BACK') : !done || await act('DONE', said.slice(0, NOTE_MAX)))) setWriting(false); };
     const name = now ? whoDid(now) : '', stop = busy || comments.busy, noted = now?.note && !comments.list.some(x => x.said.slice(0, NOTE_MAX) === now.note);
-    return <div data-handling={now?.state ?? 'FREE'} className={`text-[14px] leading-snug text-[var(--muted)] print:hidden ${className}`}>
+    return <div ref={place} tabIndex={-1} data-handling={now?.state ?? 'FREE'} className={`scroll-mb-28 scroll-mt-24 outline-none text-[14px] leading-snug text-[var(--muted)] print:hidden ${className}`}>
         {now ? <p className="flex items-start gap-1.5">
             {now.state === 'DONE' ? <CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--good)]" /> : <UserRound aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />}
             <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">{now.state === 'DONE' ? `Done by ${name === 'You' ? 'you' : name}` : name === 'You' ? 'You are on this' : now.gone ? `${name} had this and no longer has access` : `${name} is on this`}</b>, {day(now.at)}{noted ? <span className="mt-1 block break-words text-[var(--muted-strong)]">{now.note}</span> : null}</span>
         </p> : null}
         <TeamWord processingId={processingId} item={item} className="mt-2" />
         <EarlierNotes processingId={processingId} names={names} className="mt-2" />
-        {comments.list.length ? <div className="mt-2"><CommentList list={comments.list} stays={comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} /></div> : null}
-        {writing && comments.on ? <CommentBox mayBeNormal={comments.mayBeNormal} busy={stop} about={about} onSay={(said, normal) => void say(said, normal, false)} onDone={all.includes('DONE') ? (said, normal) => void say(said, normal, true) : null} onCancel={() => setWriting(false)} />
+        {comments.list.length ? <div className="mt-1.5"><CommentList list={comments.list} stays={comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} /></div> : null}
+        {writing && comments.on ? <CommentBox mayBeNormal={comments.mayBeNormal} busy={stop} about={about} onSay={(said, normal) => void say(said, normal, false)} onDone={all.includes('DONE') ? said => void say(said, false, true) : null} onCancel={() => setWriting(false)} />
             : <div className={`-ml-2.5 flex flex-wrap ${now ? 'mt-0.5' : ''}`}>{may.map(a => <button key={a} type="button" className={small} disabled={stop} onClick={() => void act(a)}>{LABEL[a]}<span className="sr-only">: {about}</span></button>)}
                 {comments.on ? <button type="button" className={small} disabled={stop} onClick={() => setWriting(true)}>{all.includes('DONE') ? 'Comment or finish' : 'Comment'}<span className="sr-only">: {about}</span></button> : null}</div>}
         {problem ?? comments.problem ? <p role="status" className="mt-1 text-[var(--warn-ink)]">{problem ?? comments.problem}</p> : null}

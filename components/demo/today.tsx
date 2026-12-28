@@ -70,7 +70,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         }} />
         {/* After what is open: an offer to look into it never pushes it off the first screen. */}
         <div className="relative @[60rem]:pl-32"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
-        <Settled t={t} />
+        <Settled t={t} c={c} />
 
         {entries ? <Line id="entries" kind="drafted" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}><Stitch kind="loose" size={22} />{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
@@ -166,7 +166,8 @@ function Sum({ label, value }: { label: ReactNode; value: string }) {
 }
 
 /** What needed nobody: six counts, each a way to where it is shown. */
-function Settled({ t }: { t: Today }) {
+function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
+    const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
     const row = (icon: ReactNode, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label} className="border-t border-[var(--border)]"><To href={href} className="grid h-full min-h-14 grid-cols-[24px_1fr] grid-rows-[1fr_auto] gap-x-2.5 py-2.5 transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="row-span-2 mt-1.5 grid h-5 place-items-center text-[var(--good)]">{icon}</span><span className="text-[13px] leading-snug text-[var(--muted)]">{label}</span> <b className="whitespace-nowrap text-[19px] font-semibold leading-tight tabular-nums">{value}</b></To></li>; };
     return <section aria-labelledby="settled" className="@container relative pt-7 print:break-inside-avoid @[60rem]:pt-9 @[60rem]:pl-32">
         <h2 id="settled" className="mb-2 text-[20px] font-bold tracking-[-0.01em]">Settled without you</h2>
@@ -175,6 +176,8 @@ function Settled({ t }: { t: Today }) {
             {row(<ShieldCheck size={20} strokeWidth={1.75} />, 'Processing confidence', t.confidence, '#how')}
             {row(<ListChecks size={20} strokeWidth={1.75} />, 'Checks passed', `${t.checks.passed} of ${t.checks.total}`, '#how')}
         </ul>
+        {/* No longer open, and it was a person who said so: the way back to it. */}
+        {told.length ? <p data-told-normal={told.length} className="border-t border-[var(--border)] text-[15px] leading-snug"><Link href="/anomalies#anomalies-explained" className="group flex min-h-12 items-center gap-2.5 py-2 hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="grid w-6 shrink-0 place-items-center text-[var(--good)]"><Check size={20} strokeWidth={2} /></span><span className="min-w-0 flex-1">{told.length === 1 ? `${told[0].payee} is normal, says ${told[0].by}.` : `The team says that ${told.length} payments are normal.`}</span><ArrowRight aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" /></Link></p> : null}
     </section>;
 }
 

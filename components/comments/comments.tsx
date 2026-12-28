@@ -1,7 +1,8 @@
 'use client';
-import { useContext, useId, useState } from 'react';
-import { MessageSquare } from 'lucide-react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { CircleCheck } from 'lucide-react';
 import { DemoContext } from '@/components/demo/context';
+import { button, primaryButton } from '@/components/demo/shared';
 import { useFin } from '@/components/fin/fin';
 import { atLeast, useWorkspace } from '@/components/workspace/context';
 import { waitsForAReason, whyItStays } from '@/lib/anomalies/explained';
@@ -12,30 +13,53 @@ import { COMMENT_MAX, commentsOn, type Comment } from '@/lib/workspace/comments'
 import { itemOf } from '@/lib/workspace/work';
 import { removeComment, sayComment, useSaid } from './store';
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuching' });
-const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] font-semibold text-[var(--ink)] underline decoration-2 underline-offset-4 hover:bg-[var(--press-hover)] disabled:opacity-50';
+const dayIn = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuching' });
+/** "today", or the day it was where the team works. */
+export const whenSaid = (iso: string, now = new Date()) => { const day = dayIn(new Date(iso)); return day === dayIn(now) && now.getTime() - Date.parse(iso) < 86_400_000 ? 'today' : day; };
+/** Whose words they are. Every name beside a comment is drawn here, so a mark after it needs one place. */
+export const Who = ({ x }: { x: Pick<Comment, 'by' | 'mine'> }) => <b className="font-semibold text-[var(--ink)]">{whoDid(x)}</b>;
+/** Who, whether they call it normal, and when. */
+export const Said = ({ x }: { x: Pick<Comment, 'by' | 'mine' | 'normal' | 'at'> }) => <><Who x={x} />{x.normal ? ` ${x.mine ? 'say' : 'says'} this is normal` : ''}, {whenSaid(x.at)}</>;
 
-/** What the team said about one payment, the oldest first, and what Fin answers when a comment cannot close it. */
-export function CommentList({ list, stays, name, admin, busy, onRemove }: { list: Comment[]; /** Why it stays open whatever is said (`whyItStays`). */ stays: string | null; name: string; admin: boolean; busy: boolean; onRemove: (id: string) => void }) {
-    if (!list.length) return null;
-    return <ul aria-label="Comments" data-comments={list.length} className="space-y-2 text-[14px] leading-snug text-[var(--muted)]">
-        {list.map(x => { const who = whoDid(x); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className="flex items-start gap-1.5">
-            <MessageSquare aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />
-            <span className="min-w-0 break-words"><b className="font-semibold text-[var(--ink)]">{who}</b>, {when(x.at)}{x.normal ? ', says this is normal' : ''}: <span className="text-[var(--ink)]">“{x.said}”</span>
-                {x.mine || admin ? <button type="button" className={`${small} -my-3 ml-1`} disabled={busy} onClick={() => onRemove(x.id)}>Remove<span className="sr-only">: {x.said}</span></button> : null}</span>
+/** Steps back beside the words: for looking further or taking something back, never the first thing to do. */
+const quiet = 'inline-flex min-h-11 items-center text-[13px] font-medium text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--ink)] disabled:opacity-50';
+/** From here on two lines may not be enough. */
+const LONG = 110;
+
+/**
+ * What the team said about one payment. The newest stands in sight and the ones before it wait behind their number, so a card stays short
+ * however much was said. `lead`: the one in sight instead of the newest. Under it, what Fin answers when a comment cannot close the payment.
+ */
+export function CommentList({ list, stays, name, admin, busy, onRemove, lead, all = false }: { list: Comment[]; /** Why it stays open whatever is said (`whyItStays`). */ stays: string | null; name: string; admin: boolean; busy: boolean; onRemove: (id: string) => void; lead?: Comment; /** Everything stands open, because it was just asked for. */ all?: boolean }) {
+    const [opened, setOpened] = useState(false), [asked, setAsked] = useState<string | null>(null), here = useRef<HTMLUListElement>(null), mine = useRef(false);
+    // What was pressed goes away with its comment. The keyboard goes on from the list, not from the top of the page.
+    useEffect(() => { if (mine.current && document.activeElement === document.body) here.current?.focus({ preventScroll: true }); mine.current = false; }, [list.length, asked]);
+    const front = lead ?? list.at(-1);
+    if (!front) return null;
+    const open = all || opened, more = !all && (list.length > 1 || front.said.length > LONG), last = open ? list.at(-1)! : front;
+    return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
+        {(open ? list : [front]).map(x => { const may = x.mine || admin; return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'}>
+            <p className={`break-words text-pretty text-[15px] text-[var(--ink)] ${!open && x.said.length > LONG ? 'line-clamp-2' : ''}`}>{x.said}</p>
+            <div className="-my-1.5 flex flex-wrap items-center gap-x-3.5">
+                <span className="inline-flex min-h-11 items-center gap-1.5">{x.normal ? <CircleCheck aria-hidden="true" size={16} className="shrink-0 text-[var(--good)]" /> : null}<span><Said x={x} /></span></span>
+                {!may || (more && !open && x !== lead) ? null : asked === x.id ? <span role="group" aria-label="Remove this comment?" className="inline-flex items-center gap-x-3.5"><button type="button" autoFocus className={`${quiet} !font-semibold !text-[var(--bad-ink)]`} disabled={busy} onClick={() => { mine.current = true; onRemove(x.id); }}>{x.normal ? 'Yes, ask again' : 'Yes, remove it'}</button><button type="button" className={quiet} onClick={() => { mine.current = true; setAsked(null); }}>Keep it</button></span>
+                    : <button type="button" className={quiet} disabled={busy} onClick={() => setAsked(x.id)}>{x.normal ? 'Remove, and ask again' : 'Remove'}<span className="sr-only">: {x.said}</span></button>}
+                {more && x === last ? <button type="button" aria-expanded={open} className={`${quiet} ml-auto`} onClick={() => { setOpened(!open); setAsked(null); }}>{open ? 'Show less' : list.length > 1 ? `All ${list.length} comments` : 'Read it all'}</button> : null}
+            </div>
         </li>; })}
-        {stays ? <li data-fin-says="" className="pl-[22px]"><b className="font-semibold text-[var(--ink)]">{name}</b>: {stays}</li> : null}
+        {stays ? <li data-fin-says="" className="border-l-[3px] border-[var(--brand-line)] pl-2.5 text-pretty text-[var(--ink)]"><b className="font-semibold text-[var(--brand-ink)]">{name}:</b> {stays}</li> : null}
     </ul>;
 }
 
-/** The one box to write in. `onDone`: also finishes the item, with the same words. */
-export function CommentBox({ mayBeNormal, busy, about, onSay, onDone, onCancel }: { mayBeNormal: boolean; busy: boolean; about: string; onSay: (said: string, normal: boolean) => void; onDone: ((said: string, normal: boolean) => void) | null; onCancel: () => void }) {
-    const field = useId(), [said, setSaid] = useState(''), [normal, setNormal] = useState(false), ready = said.trim().length >= 2 && !busy;
-    return <form className="mt-2" onSubmit={e => { e.preventDefault(); if (ready) onSay(said.trim(), normal); }}>
+/** The one box to write in. `onDone`: also finishes the item, with the same words. Saying that it is normal needs nobody after that, so then there is one button. */
+export function CommentBox({ mayBeNormal, busy, about, onSay, onDone, onCancel }: { mayBeNormal: boolean; busy: boolean; about: string; onSay: (said: string, normal: boolean) => void; onDone: ((said: string) => void) | null; onCancel: () => void }) {
+    const field = useId(), what = useId(), [said, setSaid] = useState(''), [ticked, setTicked] = useState(false), normal = ticked && mayBeNormal, ready = said.trim().length >= 2 && !busy;
+    return <form className="py-2" onSubmit={e => { e.preventDefault(); if (ready) onSay(said.trim(), normal); }}>
         <label htmlFor={field} className="block text-[14px] font-semibold text-[var(--ink)]">Your comment<span className="sr-only"> on {about}</span></label>
-        <textarea id={field} autoFocus required rows={3} maxLength={COMMENT_MAX} value={said} onChange={e => setSaid(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-2 text-[16px] text-[var(--ink)]" />
-        {mayBeNormal ? <label className="mt-1 flex min-h-11 items-center gap-2.5 text-[14px] text-[var(--ink)]"><input type="checkbox" checked={normal} onChange={e => setNormal(e.target.checked)} className="size-5 shrink-0" />This is normal, so stop asking about it</label> : null}
-        <div className="-ml-2.5 mt-1 flex flex-wrap"><button type="submit" className={small} disabled={!ready}>Comment</button>{onDone ? <button type="button" className={small} disabled={!ready} onClick={() => onDone(said.trim(), normal)}>Mark as done</button> : null}<button type="button" className={small} onClick={onCancel}>Cancel</button></div>
+        <textarea id={field} autoFocus required rows={3} maxLength={COMMENT_MAX} value={said} onChange={e => setSaid(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-2.5 text-[16px] leading-snug text-[var(--ink)]" />
+        {mayBeNormal ? <div className="mt-1 text-[14px] leading-snug"><label className="flex min-h-11 items-center gap-2.5 font-medium text-[var(--ink)]"><input type="checkbox" checked={ticked} aria-describedby={what} onChange={e => setTicked(e.target.checked)} className="size-[22px] shrink-0 accent-[var(--brand-solid)]" />This is normal, stop asking about it</label>
+            <p id={what} className="-mt-1 pl-8 text-[13px] text-[var(--muted)]">Then nobody has to look at it any more, on any page. Removing the comment brings it back.</p></div> : null}
+        <div className="mt-3 flex flex-wrap items-center gap-2.5"><button type="submit" className={primaryButton} disabled={!ready}>{normal ? 'Comment and stop asking' : 'Comment'}</button>{onDone && !normal ? <button type="button" className={button} disabled={!ready} onClick={() => onDone(said.trim())}>Mark as done</button> : null}<button type="button" className="inline-flex min-h-11 items-center px-2 text-[14px] font-medium text-[var(--ink)]" onClick={onCancel}>Cancel</button></div>
     </form>;
 }
 
@@ -52,9 +76,9 @@ export function usePaymentComments(processingId: string, item: string) {
     };
 }
 
-/** Comments alone, for a payment that needs nobody any more because someone explained it. */
+/** Comments alone, for a payment that needs nobody any more because someone explained it. That explanation is the one in sight. */
 export function PaymentComments({ processingId, item, className = '' }: { processingId: string; item: string; className?: string }) {
     const p = usePaymentComments(processingId, item), name = useFin()?.name ?? 'Fin';
     if (!p.on || !p.list.length) return null;
-    return <div className={`print:hidden ${className}`}><CommentList list={p.list} stays={p.stays} name={name} admin={p.admin} busy={p.busy} onRemove={id => void p.remove(id)} />{p.problem ? <p role="status" className="mt-1 text-[14px] text-[var(--warn-ink)]">{p.problem}</p> : null}</div>;
+    return <div className={`print:hidden ${className}`}><CommentList list={p.list} lead={p.list.findLast(x => x.normal)} stays={p.stays} name={name} admin={p.admin} busy={p.busy} onRemove={id => void p.remove(id)} />{p.problem ? <p role="status" className="mt-1 text-[14px] text-[var(--warn-ink)]">{p.problem}</p> : null}</div>;
 }
