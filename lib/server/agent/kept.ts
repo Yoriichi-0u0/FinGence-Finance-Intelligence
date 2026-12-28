@@ -1,7 +1,10 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { withExplained } from '../../anomalies/explained';
 import type { Fact } from '../../grounded-qa/facts';
+import { groundingIndex, type GroundingIndex } from '../../grounded-qa/tools';
+import { explainedIn, type Comment } from '../../workspace/comments';
 import type { Call } from './loop';
 import { claudeDoes } from '../ai/claude';
 import { noStoreJson as json } from '../ai/request';
@@ -108,6 +111,11 @@ export async function keep(env: AgentEnv, headers: Headers, deps: HistoryDeps & 
     clearTimeout(timer);
 }
 
+/** The period as the pages show it: what the team explained is open no more. */
+export function asShown<P extends { index: GroundingIndex }>(period: P, comments: Comment[]): P {
+    const base = period.index.context, context = withExplained(base, explainedIn(base, comments));
+    return context === base ? period : { ...period, index: groundingIndex(context) ?? period.index };
+}
 /** What was kept for a saved run, checked again now. Anyone in the team may read it, with AI turned off too. */
 export async function keptReply(request: Request, run: string, kind: KeptKind, deps: HistoryDeps): Promise<Response> {
     /** `stale`: something was kept, but a fact behind it is no longer the same, so a copy in a browser must go too. */
@@ -118,6 +126,6 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     if (!had.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const known = await teamKnows(request.headers, deps, period.index.context), now = await holds(agentEnv(period, request.headers, deps, known.instructions, known.explained), kind, had.value.content);
+    const known = await teamKnows(request.headers, deps, period.index.context), now = await holds(agentEnv(kind === 'REVIEW' ? asShown(period, known.comments) : period, request.headers, deps, known.instructions, known.explained), kind, had.value.content);
     return now ? json({ kept: { reply: now.reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
 }

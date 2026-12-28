@@ -12,15 +12,12 @@ import { needsYou } from '../../demo/attention';
 import { itemOf } from '../../workspace/work';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, byItselfRefusal, processingGate } from '../workspace/session';
-import { keep, keptBefore, keptReply } from './kept';
+import { asShown, keep, keptBefore, keptReply } from './kept';
 import { checkMonthEnd, notCovered } from './month-end';
 import { askAgent } from './question';
 import { writeReport } from './report';
 import { reviewPeriod } from './review';
 import { savedPeriod, type SavedPeriod } from './saved-period';
-import { groundingIndex } from '../../grounded-qa/tools';
-import { withExplained } from '../../anomalies/explained';
-import { explainedIn } from '../../workspace/comments';
 import { teamKnows } from '../workspace/told';
 import { agentEnv } from './tools';
 
@@ -73,12 +70,13 @@ async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() 
 
 type Ready = Extract<SavedPeriod, { ok: true }>;
 /**
- * The period with what the team told Fin and wrote beside a payment. `now`: also without what the team explained, as the pages show it, for
- * an answer that is given once. What is kept for the team is checked against the records alone, so a later comment never makes it stale.
+ * The period with what the team told Fin and wrote beside a payment. `now`: also without what the team explained, as the pages show it, for an
+ * answer that is given once and for the review, which says how much is open. The month-end check goes item by item, so it is kept against the
+ * records alone and leaves out what was explained: a later comment never makes the whole of it stale.
  */
 async function knownEnv(period: Ready, headers: Headers, deps: AgentHttpDeps, now = false) {
-    const base = period.index.context, { instructions, comments, explained } = await teamKnows(headers, deps, base), context = now ? withExplained(base, explainedIn(base, comments)) : base;
-    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context) ?? period.index }, headers, deps, instructions, explained);
+    const { instructions, comments, explained } = await teamKnows(headers, deps, period.index.context);
+    return agentEnv(now ? asShown(period, comments) : period, headers, deps, instructions, explained);
 }
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
@@ -134,7 +132,7 @@ const since = (started: number) => Math.round((Date.now() - started) / 100) / 10
 
 async function review(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
     const started = Date.now(), tools = new Set<string>();
-    const env = await knownEnv(period, headers, deps), r = await reviewPeriod(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const env = await knownEnv(period, headers, deps, true), r = await reviewPeriod(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: ReviewReply = { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
     // The same knowledge, and nothing opened yet: keeping it goes through the lookups again.
