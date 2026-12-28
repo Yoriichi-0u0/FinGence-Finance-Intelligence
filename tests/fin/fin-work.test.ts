@@ -51,7 +51,10 @@ describe('the page', () => {
     });
     it('a problem is said aloud', () => { expect(draw(page(), { problem: 'It could not be paused.' })).toMatch(/role="alert"[^>]*>It could not be paused/); });
 });
-it('the offers on Today say that a pause is why they wait', () => {
-    const card = (c: typeof MonthEndCard | typeof ReviewCard, paused: boolean) => words(renderToStaticMarkup(createElement(c as never, { state: { status: 'IDLE' }, name: 'Biru', open: 2, paused, onStart: () => undefined })));
-    for (const c of [MonthEndCard, ReviewCard]) { expect(card(c, true)).toMatch(/Biru is paused, so this waits for your click/); expect(card(c, false)).not.toMatch(/paused/); }
+it('the offers on Today say that a pause is why they wait, also when it has ended since', () => {
+    const card = (c: typeof MonthEndCard | typeof ReviewCard, more: { paused?: boolean; left?: boolean }) => words(renderToStaticMarkup(createElement(c as never, { state: { status: 'IDLE' }, name: 'Biru', open: 2, ...more, onStart: () => undefined })));
+    for (const c of [MonthEndCard, ReviewCard]) {
+        for (const left of [false, true]) expect(card(c, { paused: true, left })).toMatch(/Biru is paused, so this waits for your click/);
+        expect(card(c, { left: true })).toMatch(/Biru was paused when this would have started, so it waits for your click/); expect(card(c, {})).not.toMatch(/paused/);
+    }
 });

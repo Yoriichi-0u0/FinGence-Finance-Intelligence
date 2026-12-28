@@ -8,6 +8,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {GPTFinancialSummaryView,selectGPTOutcomes} from '../../components/reconciliation/gpt-financial-summary';
 import {financeGPTView,gptSuggestionOutcome} from '../../lib/gpt-evidence-view';
 vi.mock('server-only',()=>({}));
+import {NotStarted} from '../../lib/ai-calls/index';
 import {processDocuments} from '../../lib/demo/pipeline';
 import {runPayload,runPayloadSchema} from '../../lib/document-ingestion/run-payload';
 import {finalUnexplainedScope,websiteReviewCandidateScope,verifyUnexplainedPair} from '../../lib/server/reconciliation/website-gpt-policy';
@@ -98,3 +99,11 @@ it('unavailable model and concurrent retries never redispatch or save invented o
  await Promise.allSettled([generateWebsiteJobGPT(c,owner,'synthetic',{store,complete,admission}),generateWebsiteJobGPT(c,owner,'synthetic',{store,complete,admission})]);
  await generateWebsiteJobGPT(c,owner,'synthetic',{store,complete,admission});expect(complete).toHaveBeenCalledOnce();expect(await store.read(owner)).toBeNull();
 }));
+it('a pause that lands just before the call is not a failure: nothing was sent, so nothing is paid, audited as failed or reported',async()=>{
+ const c=await pipeline(),audit=vi.fn(async()=>{}),settle=vi.fn(async()=>{}),said=vi.spyOn(console,'error').mockImplementation(()=>{});
+ const run=(error:Error)=>generateWebsiteJobGPT(c,{organizationId:'synthetic',memberId:'synthetic',jobId:c.job!.id},'synthetic',{store:{claim:async()=>true,audit,save:async()=>{},read:async()=>null},complete:vi.fn(async()=>{throw error;}),admission:async()=>({admitted:true as const,reservedMicros:5,settle})});
+ try{
+  await expect(run(new NotStarted('FIN_PAUSED'))).rejects.toBeInstanceOf(NotStarted);expect(audit.mock.calls.map((x:unknown[])=>x[1])).toEqual(['START']);expect(settle.mock.calls).toEqual([[0]]);expect(said).not.toHaveBeenCalled();
+  audit.mockClear();settle.mockClear();await expect(run(Error('synthetic unavailable'))).rejects.toThrow('GPT_SUGGESTIONS_FAILED');expect(audit.mock.calls.map((x:unknown[])=>x[1])).toEqual(['START','FAILED']);expect(settle.mock.calls).toEqual([[null]]);expect(said).toHaveBeenCalledOnce();
+ }finally{said.mockRestore();}
+});

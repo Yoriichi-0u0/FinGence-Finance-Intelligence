@@ -8,4 +8,4 @@ import { runTaskStore, type TaskState } from './run-task';
 export type Reviewed = Extract<ReviewReply, { status: 'REVIEWED' }>;
 export type ReviewState = TaskState<Reviewed>;
 const store = runTaskStore<ReviewReply, Reviewed>('review', REVIEW_VERSION, (r): r is Reviewed => r.status === 'REVIEWED');
-export const onReview = store.on, reviewOf = store.of, lookForReview = store.look, startReview = store.start, leaveReview = store.leave, wasStarted = store.wasStarted, reviewAvailable = store.available;
+export const onReview = store.on, reviewOf = store.of, lookForReview = store.look, startReview = store.start, leaveReview = store.leave, reviewLeft = store.wasLeft, wasStarted = store.wasStarted, reviewAvailable = store.available;
