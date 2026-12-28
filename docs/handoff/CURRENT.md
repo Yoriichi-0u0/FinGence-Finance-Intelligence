@@ -421,6 +421,21 @@ Papers of a made-up company come in every working day, and Fin looks at them bef
 - **Not done:** who handles an item is kept for one set of papers, so it does not move along to the next morning's.
 - **Tests:** `tests/inbox/company.test.ts` runs half a year of mornings; `tests/inbox/morning.test.ts` runs against the real migrations.
 
+### FinGence on a home screen, and notifications
+
+FinGence can be added to a home screen, and tells a person's own device once a day that something needs them (`workspace-v21-notices.sql`; apply it before the code). Each person turns it on for each device, on Your account.
+
+- **The app:** `app/manifest.ts`. It starts at `/?app`, which `proxy.ts` sends to signing in and not to the public page. A sign-in lasts a day at most, so the app often opens on it. The manifest and `public/sw.js` are open without a session, because a browser reads them without one.
+- **What is sent, and when:** `/api/cron/notices`, called by Vercel at 00:00 UTC from Monday to Friday (8:00 in Malaysia, up to 8:59 on the free plan; a phone that is off gets it later, until the evening) with `CRON_SECRET`. `fingence_workspace_notices_due` says whom to tell and marks those mornings (`told_at`) in the same step, so a morning goes out once, also when a push service fails: rather not told than told twice. It counts the things of the last four days that never went out, are still open and were not put away, without those of a morning the person asked for. So a find of Saturday waits for Monday. No news, a paused Fin, paused processing or an inbox that is off: nothing is sent. While a push service is down the call stops in time (`LAST_START_MS`), and what it did not get to counts as a failure in Vercel.
+- **What it says** (`lib/notify/words.ts`): how many things, and nothing of the books, because anyone can read a locked screen. A tap opens `/inbox`, or signing in and then Today, which holds the same things.
+- **Whose device it is:** a row of `fin_devices` belongs to a member and to the sign-in it was turned on with. When that sign-in is ended (signing out, an Admin, a password changed on another device), nothing goes there; the device the password was changed on stays signed in, and on. One that ran out changes nothing for 30 days (then nobody uses FinGence there), and the daily call deletes both kinds. Until then the next sign-in of the same person takes the device along (`keepDevice`, on every fresh page of a browser that has them on). Signing out also ends it in the browser itself, so it holds when FinGence cannot be reached.
+- **Web Push without a package** (`lib/server/notify/push.ts`): RFC 8291 and RFC 8292 with Node's own crypto, held by the standard's own example. `FINGENCE_PUSH_KEY` is the private half, and the public half is worked out from it. A device made for another key is let go by the browser (`deviceNow`).
+- **Where a message may go:** only to the push services of the browsers (`SERVICES`). The address comes from a browser, so without that list FinGence would call any address a person names.
+- **The browser's side:** `lib/notify/device.ts` holds what a device can be (`DeviceState`), `components/notify/` draws it. `public/sw.js` shows the message and opens the page. It keeps nothing and answers no request, so there is no old page to clear after a release.
+- **Printing:** `window.print()` does nothing in the app on an iPhone's home screen, so ask `useCanPrint` (`components/can-print.ts`) before offering it. A test fails for a component that does not.
+- **A backup leaves the devices out,** like sign-ins: after a restore each person turns notifications on again.
+- **Tests:** `tests/notify/`. The push services are played, so arriving on a real phone has to be seen on one.
+
 ### Claude writes the report's commentary
 
 Step 8 of the agent plan, first part. It runs only where `FINGENCE_CLAUDE_TASKS` names `report`; Production does since 19 December 2026. Elsewhere Groq writes the AI report, section by section.
@@ -587,7 +602,7 @@ Issue #111. The written review is [docs/security/review-2026-12-19.md](../securi
 Issue #116. How to use them is in [the release guide](../product/RELEASE.md).
 
 - **`workspace-v12-operations.sql`** (functions only): `fingence_workspace_backup` (Superadmin, one page of one listed table, never a password hash, session or invitation), `fingence_workspace_backup_done` and `fingence_workspace_health`. Apply it before the code.
-- **Backup:** `downloadBackup` (`lib/server/workspace/backup.ts`) streams one JSON value a line. `BACKUP_TABLES` (`lib/workspace/backup-format.ts`) and the list in the SQL must stay the same; a new workspace table needs a line in both. `tests/workspace/backup.test.ts` restores a real one.
+- **Backup:** `downloadBackup` (`lib/server/workspace/backup.ts`) streams one JSON value a line. `BACKUP_TABLES` (`lib/workspace/backup-format.ts`) and the list in the SQL must stay the same; a new workspace table needs a line in both, unless it belongs to a sign-in, as the devices do. `tests/workspace/backup.test.ts` restores a real one.
 - **Live check:** `GET /api/health` is open to anyone and says only yes or no. `instrumentation.ts` counts failed requests by the hour.
 
 ### Server jobs

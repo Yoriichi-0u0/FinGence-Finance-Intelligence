@@ -47,6 +47,7 @@ Order for a new database:
 | 20 | `workspace-v18-fin-answers.sql` | What Fin asked the team, and the answers |
 | 21 | `workspace-v19-fin-work.sql` | What Fin did, and the pause for what it does by itself |
 | 22 | `workspace-v20-inbox.sql` | The company inbox, and what Fin said each morning |
+| 23 | `workspace-v21-notices.sql` | Notifications on a person's own device |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 
@@ -60,7 +61,8 @@ Features that are not ready stay off in Production through environment variables
 - `FINGENCE_CLAUDE_SPEED`: `normal` turns off Claude's fast mode, which answers in half the time for twice the price. Unset means fast.
 - `FINGENCE_GB10_URL`: Qwen4 inside SAIC. It is never used on Vercel ([setup](../local/workspace.md#qwen4-on-the-gb10)).
 - `FINGENCE_PROCESSING_JOBS`: processing on the server.
-- `CRON_SECRET`: a long random text that Vercel sends with the daily call of the morning check (`vercel.json`, between 6 and 7 in the morning in Malaysia). Without it nobody can make that call, and Fin looks only when someone asks.
+- `CRON_SECRET`: a long random text that Vercel sends with its two daily calls (`vercel.json`): the morning check, between 6 and 7 in the morning in Malaysia, and the notification of the day, between 8 and 9 on working days. Without it nobody can make those calls: Fin looks only when someone asks, and nobody is notified.
+- `FINGENCE_PUSH_KEY`: the key that signs notifications, 64 hex digits from `openssl rand -hex 32`. For Production only, and never the same as another secret. Without it the card on Your account is not there and nothing is sent. Keep it: with another key, every device has to turn notifications on again.
 - `FINGENCE_GPT_SUGGESTIONS`: AI matching suggestions.
 - `FINGENCE_ML_FORECAST`: the experimental forecast. It is never used on Vercel.
 

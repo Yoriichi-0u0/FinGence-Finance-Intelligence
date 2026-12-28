@@ -46,6 +46,7 @@ await db.exec(readFileSync('supabase/sql/workspace-v17-fin-told.sql', 'utf8'));
 await db.exec(readFileSync('supabase/sql/workspace-v18-fin-answers.sql', 'utf8'));
 await db.exec(readFileSync('supabase/sql/workspace-v19-fin-work.sql', 'utf8'));
 await db.exec(readFileSync('supabase/sql/workspace-v20-inbox.sql', 'utf8'));
+await db.exec(readFileSync('supabase/sql/workspace-v21-notices.sql', 'utf8'));
 // One statement at a time, like a single database connection.
 let queue = Promise.resolve();
 const serial = work => (queue = queue.then(work, work));
