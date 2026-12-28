@@ -12,9 +12,16 @@ import { atLeast, useWorkspace } from '@/components/workspace/context';
 import { useOpenRun } from '@/components/workspace/team-runs';
 import { whoDid } from '@/lib/history/team';
 import { COMPANY } from '@/lib/inbox/company';
-import { byMorning, latest, morningWords, type InboxView, type MorningView, type Thing } from '@/lib/workspace/inbox';
+import { byMorning, latest, morningWords, standing, type InboxView, type MorningView, type Thing } from '@/lib/workspace/inbox';
+import { Mornings } from './calendar';
 import { MorningLine, Things } from './things';
 import { useInbox, type Change } from './use-inbox';
+
+/** Under the headline, which counts what still stands: so what was said and is done by now is counted apart from it, never against it. */
+export function newestWords(m: MorningView): string {
+    const done = m.things.length - standing(m).length;
+    return done && done < m.things.length ? `${done} ${done === 1 ? 'other needs' : 'others need'} nothing more${m.more ? `, and ${m.more} more in the period` : ''}.` : morningWords(m);
+}
 
 /** The company inbox: the papers that came in, and what Fin said about them each morning. */
 export function InboxPage() {
@@ -22,7 +29,7 @@ export function InboxPage() {
     if (!data) return <><Header />{failed ? <Panel><div className="flex flex-wrap items-center justify-between gap-4 p-5"><p role="alert" className="text-[16px]">The inbox could not be loaded.</p><button type="button" className={button} onClick={() => void reload()}>Try again</button></div></Panel> : <Waiting what="Opening the inbox" shape="rows" count={4} />}</>;
     return <InboxShown data={data} name={name} admin={atLeast(viewRole ?? undefined, 'ADMIN')} paused={!!session?.fin?.paused} busy={busy} problem={problem ?? notOpened} opening={opening} onChange={c => void change(c).then(() => { if (c.action === 'TURN') arriveAt('/inbox'); })} onOpen={run => void open({ id: run, mine: false, by: null })} />;
 }
-const Header = ({ description, actions }: { description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow="Every working day" title="Inbox" description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} />;
+const Header = ({ title = 'Inbox', description, actions }: { /** What this morning came to, once that is known. */ title?: string; description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow={title === 'Inbox' ? 'Every working day' : 'Inbox'} title={title} description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} />;
 const asDay = (iso: string, how: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { ...how, timeZone: 'UTC' });
 const longDay = (iso: string) => asDay(iso, { weekday: 'long', day: 'numeric', month: 'long' }), shortDay = (iso: string) => asDay(iso, { day: 'numeric', month: 'long' });
 /** From the first to the last of them, newest first in the list: "15 to 19 January". */
@@ -36,24 +43,27 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
     const shown = { business: COMPANY.id, opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
-        <Header description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
+        <Header title={inbox && newest && standing(newest).length ? `${standing(newest).length} new thing${standing(newest).length === 1 ? '' : 's'} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
             : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
         <div className="space-y-10 [&>.sr-only+*]:mt-0">
-            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${morningWords(newest)}` : ''}</p>
+            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
+            <div className={earlier.length ? 'grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-10">
             {inbox && !newest ? <div><MorningLine busy={running} action={<button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>Look now</button>}>
                 {running ? `${name} is reading the papers. When something is new, that takes up to a minute.` : broke ? `${name} could not check the newest papers. You can ask again.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at the newest papers yet.`}
             </MorningLine>{failed ? <Papers m={failed} name={name} /> : null}</div> : null}
             {newest ? <section aria-labelledby={newestIs} data-morning={newest.status}>
                 <h2 id={newestIs} className="text-[22px] font-bold leading-tight tracking-[-0.015em]">{newest.day === data.today ? `Today, ${longDay(newest.day)}` : longDay(newest.day)}</h2>
-                <p className="mb-4 mt-1 text-[16px] text-[var(--muted)]">{morningWords(newest)}</p>
+                <p className="mb-4 mt-1 text-[16px] text-[var(--muted)]">{newestWords(newest)}</p>
                 {newest.things.length ? <Things morning={newest} {...shown} /> : null}
                 <Papers m={newest} name={name} />
             </section> : null}
-            {earlier.length ? <section aria-labelledby={earlierIs}>
-                <h2 id={earlierIs} className="mb-3 text-[22px] font-bold leading-tight tracking-[-0.015em]">Earlier mornings</h2>
-                <ol className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{earlier.map(list => <Row key={list[0].id} list={list} name={name} shown={shown} />)}</ol>
-            </section> : null}
+            </div>{earlier.length ? <section aria-labelledby={earlierIs}>
+                <h2 id={earlierIs} className="mb-3 text-[22px] font-bold leading-tight tracking-[-0.015em]">Every morning</h2>
+                <Mornings data={data} shown={newest}>{mornings => mornings.map(m => <div key={m.id} data-morning={m.status} className="mt-1"><p className="text-[15px] text-[var(--muted)]">{morningWords(m)}</p>{m.status === 'FOUND' && m.things.length ? <div className="mt-3"><Things morning={m} {...shown} heading="h4" /></div> : null}<Papers m={m} name={name} /></div>)}</Mornings>
+                {/* Paper has no days to choose, so there every morning is a line. */}
+                <ol className="hidden divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] print:block">{earlier.map(list => <Row key={list[0].id} list={list} name={name} shown={shown} />)}</ol>
+            </section> : null}</div>
             {inbox && !data.mornings.length ? <p className="text-[16px] leading-relaxed text-[var(--muted)]">What {name} says each morning is kept here.</p> : null}
             {inbox ? <Invite /> : null}
             <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-[14px] leading-relaxed text-[var(--muted)]">

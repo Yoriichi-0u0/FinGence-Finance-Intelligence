@@ -47,8 +47,8 @@
   --place-documents: #04585c;
   --place-books: #7900a7;
   --place-outlook: #960157;
-  --place-reports: #2c2c35;
-  --place-none: #111116;
+  --place-reports: #1a5c1f;
+  --place-none: #00528c;
   /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
   --place: var(--place-none);
   /* Fin's own two blues. */
@@ -203,8 +203,8 @@
     --press-line: #a5a4b1;
     --in-ink: #52d8f2;
     --loom: #17171c;
-    --place-reports: #3d3d49;
-    --place-none: #202026;
+    --place-reports: #1a5c1f;
+    --place-none: #00528c;
   }
 }
 @media screen {
@@ -270,8 +270,8 @@
     --press-line: #a5a4b1;
     --in-ink: #52d8f2;
     --loom: #17171c;
-    --place-reports: #3d3d49;
-    --place-none: #202026;
+    --place-reports: #1a5c1f;
+    --place-none: #00528c;
   }
 }
 
@@ -379,6 +379,11 @@
     --muted: #e6e5ee;
     --muted-strong: #e6e5ee;
     --brand: #ffffff;
+    --surface-sunken: #3a3a44;
+    /* A button on the loom, as on the band: its edge and its words are white. */
+    --press: transparent;
+    --press-hover: rgb(255 255 255 / 0.16);
+    --press-line: #ffffff;
   }
 }
 
@@ -707,6 +712,24 @@ details[open] > summary .disclosure-chevron {
 ::view-transition-new(fin-panel) {
   animation: none;
 }
+/* A drawing is made once, when it is first shown: a thread runs to where it leads, and a bar grows from its line. */
+@media (prefers-reduced-motion: no-preference) {
+  .thread-in {
+    animation: thread-in 700ms cubic-bezier(0.3, 0.7, 0.2, 1) 150ms both;
+  }
+  .grow-in {
+    transform-origin: bottom;
+    animation: grow-in 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+@keyframes thread-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes grow-in {
+  from { scale: 1 0; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* The new page starts to show while the old one is still there: with a gap between them, the dyed band would flash white. */
   ::view-transition-old(.nav-forward) {

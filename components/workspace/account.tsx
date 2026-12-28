@@ -40,15 +40,15 @@ export function AccountPage() {
 
     return <>
         <PageHeader eyebrow="Workspace" title="Your account" description="Who you are signed in as, your notifications and your password." />
-        <div className="grid max-w-2xl gap-5">
-            {session ? <Panel>
-                <dl className="grid gap-3 p-4 text-sm sm:grid-cols-3 sm:p-5">
-                    <div className="min-w-0"><dt className="text-xs text-[var(--muted)]">Email</dt><dd className="mt-0.5 truncate font-semibold">{session.email}</dd></div>
-                    <div><dt className="text-xs text-[var(--muted)]">Role</dt><dd className="mt-0.5 font-semibold">{ROLE_LABEL[session.role]}</dd></div>
-                    <div className="min-w-0"><dt className="text-xs text-[var(--muted)]">Organization</dt><dd className="mt-0.5 truncate font-semibold">{session.organization.name}</dd></div>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+            <div className="grid gap-5">{session ? <Panel>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 text-[15px] sm:p-5">
+                    <div className="col-span-2 min-w-0"><dt className="text-[14px] text-[var(--muted)]">Email</dt><dd className="mt-0.5 text-[20px] font-bold leading-snug tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-[24px]">{session.email}</dd></div>
+                    <div><dt className="text-[14px] text-[var(--muted)]">Role</dt><dd className="mt-0.5 font-semibold">{ROLE_LABEL[session.role]}</dd></div>
+                    <div className="min-w-0"><dt className="text-[14px] text-[var(--muted)]">Organization</dt><dd className="mt-0.5 truncate font-semibold">{session.organization.name}</dd></div>
                 </dl>
             </Panel> : null}
-            <Notices />
+            <Notices /></div>
             <Panel>
                 <form noValidate className="space-y-4 p-4 sm:p-5" onSubmit={e => void submit(e)}>
                     <div>

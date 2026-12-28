@@ -228,8 +228,18 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 
 - **What a color means.** A place: `--place-*`, chosen by `data-place` on the shell. Yellow, `--need` with `--on-need`: something needs a person. Red, `--attention`: the most serious. Blue `--chart-in` with an arrow down is money in, orange `--chart-out` with an arrow up is money out (`Flow` in `components/demo/shared.tsx`). A word, count or icon always says the same thing.
 - **The band.** The top bar, the tabs and the page's header share the color of the place. `PageHeader` draws it for you. A new page in a place also exports `viewport = placeViewport('<place>')` (`lib/places/viewport.ts`), so a phone's status bar matches. Fin is blue, so on the band and on the loom draw it with `<AssistantFace onBand />`: that adds a white outline.
-- **Two scopes.** Inside `.dyed` (on the band) and `.on-loom` (on Today's dark loom) the same tokens turn pale, so shared buttons and links work there. Put a scope on the piece itself, never around a menu or popover, which would inherit it. Paper and forced colors have no grounds, so both scopes are off there.
+- **Two scopes.** Inside `.dyed` (on the band) and `.on-loom` (on Today's dark loom and the team's tiles) the same tokens turn pale, so shared buttons and links work there. Put a scope on the piece itself, never around a menu or popover, which would inherit it. Paper and forced colors have no grounds, so both scopes are off there.
 - **Limits the test holds.** Body text 7:1, all other text 4.5:1, controls, chart marks and threads 3:1, card edges 2:1. The shared parts hold no color of their own, only tokens.
+
+### Drawings
+
+The ground of a page is white or black; what gives it life is drawn on it, from the verified figures and nothing else.
+
+- **Where:** `components/drawn` (the files of a run, a payment beside its payee's past), `components/inbox/calendar.tsx` and `components/fin/days.tsx`. What they show is worked out in `lib/drawn`, pure and without a rule of its own: a morning needs somebody when `standing` says so, and the most a payee was paid is the figure the finding names.
+- **What a drawing has to keep:** every mark is a record or a sum of records; a missing day is a gap; yellow only for what needs somebody; a state differs by shape or pattern as well as color; and a sentence says the same for people who cannot see it.
+- **Heights:** the square root in the cloth and in the files, so small days stay visible. True to each other where the size is the point (`PastDrawn`).
+- **Motion:** `thread-in` and `grow-in` in `app/globals.css`, once, and off with reduced motion.
+- **Tests:** `tests/drawn/true.test.ts`.
 
 ### Short pages
 

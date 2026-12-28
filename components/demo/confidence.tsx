@@ -31,7 +31,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
             <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-[12px] font-medium text-[var(--muted)]">Processing confidence</p>
                 {c.status === 'MEASURED'
-                    ? <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[34px] font-semibold leading-tight tracking-[-0.03em] tabular-nums">{c.percent}%</span><span className={`text-sm font-semibold ${band!.tone}`}>{band!.label}</span></p>
+                    ? <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[46px] font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-[56px]">{c.percent}%</span><span className={`text-sm font-semibold ${band!.tone}`}>{band!.label}</span></p>
                     : <p className="text-xl font-semibold leading-tight">Incomplete</p>}
                 <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status === 'MEASURED' ? band!.line : c.reason}</p>
             </div>

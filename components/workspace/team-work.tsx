@@ -68,7 +68,7 @@ export function TeamWorkView({ businesses, view, onView, ...shown }: { businesse
                 // A small group takes only the columns it fills, so groups of one stand side by side.
                 : <div className="grid grid-cols-1 items-start gap-x-4 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">{groups.map(g => { const wide = view.group === 'none' ? 3 : Math.min(g.pieces.length, 3); return <section key={g.key} aria-label={g.label ?? 'The team’s work'} className={['', '', 'sm:col-span-2', 'sm:col-span-2 xl:col-span-3'][wide]}>
                     {g.label ? <h2 title={g.label} className="mb-3 flex gap-1.5 text-[20px] font-semibold tracking-[-0.02em]"><span className="truncate">{g.label}</span> <span className="font-normal text-[var(--muted)]">({g.count})</span></h2> : null}
-                    <ul className={`grid grid-cols-1 gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3'][wide]}`}>{g.pieces.map(p => <Mover key={p.run.processingId} piece={p}><Tile piece={p} heading={g.label ? 'h3' : 'h2'} threads={threads} {...shown} /></Mover>)}</ul>
+                    <ul className={`grid grid-cols-1 gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3'][wide]}`}>{g.pieces.map((p, i) => <Mover key={p.run.processingId} piece={p}><Tile piece={p} heading={g.label ? 'h3' : 'h2'} threads={threads} wide={g.label || i ? 'text-[26px]' : WIDE[Math.min(g.pieces.length, 4)]} {...shown} /></Mover>)}</ul>
                 </section>; })}</div>}
             {!all && pieces.length > FIRST ? <button type="button" className={`${button} mt-5`} onClick={() => setAll(true)}>Show all {pieces.length}</button> : null}
         </>}
@@ -83,31 +83,32 @@ function yearsOf(period: string | null) {
 }
 const LETTERS = [...'JFMAMJJASOND'];
 
-/** A tile's picture is the period itself: the twelve months of its year on the loom, the ones it covers woven in. */
+/** The first piece is the one to carry on with, so it is as wide as the others leave room for: by how many there are, up to four and more. */
+const WIDE = ['', 'text-[26px] sm:col-span-2 sm:text-[36px] xl:col-span-3', 'text-[26px] sm:col-span-2 sm:text-[36px]', 'text-[26px] sm:col-span-2 sm:max-xl:text-[36px] xl:col-span-1', 'text-[26px] sm:col-span-2 sm:text-[36px]'];
+/** A tile is a piece of the cloth: the twelve months of its year on the loom, the ones it covers woven in. */
 function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     const years = yearsOf(piece.run.period);
-    return <div aria-hidden="true" className="on-loom flex flex-col gap-1.5 bg-[var(--loom)] px-4 pb-3 pt-4 text-[12px] font-medium text-[var(--muted)] sm:px-5">
+    return <div aria-hidden="true" className="flex flex-col gap-1.5 px-4 pt-5 text-[12px] font-medium text-[var(--muted)] sm:px-5">
         {years.map(y => <div key={y.year} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="tabular-nums">{y.year}</span>
-            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-[1.5625rem]' : 'h-14'}`}><span data-months={`${y.first}/${y.last}`} className="weft rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
+            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-8 sm:h-9' : 'h-14 sm:h-20'}`}><span data-months={`${y.first}/${y.last}`} className="weft weave-in rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
         </div>)}
         <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2"><span /><span className="grid grid-cols-12 text-center">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</span></div>
     </div>;
 }
 
-function Tile({ piece, heading: Heading, threads, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads } & Shown) {
+function Tile({ piece, heading: Heading, threads, wide, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads; /** How many columns it takes, and the size of its title. */ wide: string } & Shown) {
     const { run, copies } = piece, title = titleOf(piece), work = handled(run.processingId);
-    return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${run.filesKept ? 'transition-shadow hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-raise)]' : ''}`}>
+    return <li className={`on-loom relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
         <Swatch piece={piece} threads={threads} />
-        <div className="flex flex-1 flex-col gap-2 p-4 text-[14px] text-[var(--muted)] sm:p-5">
-            <Heading className="text-[19px] font-semibold leading-snug tracking-[-0.015em] text-[var(--ink)]">{title}</Heading>
+        <div className="flex flex-1 flex-col gap-2 p-4 text-[var(--muted)] sm:p-5 [&>:not(h2,h3)]:text-[14px]">
+            <Heading className="text-[length:inherit] font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)]">{title}</Heading>
             <Company piece={piece} threads={threads} />
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><Person run={run} /><time dateTime={run.at}>{when(run.at)}</time></p>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><Trust run={run} />{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}</p>
-            {work ? <p className="font-medium text-[var(--brand-ink)]">{work}</p> : null}
-            <Kept run={run} />
             {/* The whole tile opens it, while a keyboard and a screen reader meet one button with its name. */}
-            <div className="mt-auto pt-2"><OpenButton piece={piece} title={title} busy={busy} onOpen={onOpen} className={run.filesKept && !busy ? "after:absolute after:inset-0 after:content-['']" : ''} /></div>
+            <div className="mt-auto flex items-end justify-between gap-3"><div className="min-w-0 space-y-1.5 pb-1"><p className="flex flex-wrap items-center gap-x-3 gap-y-1"><Trust run={run} />{copies.length > 1 ? <span>Processed {copies.length} times</span> : null}</p>
+                {work ? <p className="font-medium text-[var(--brand-ink)]">{work}</p> : null}
+                <Kept run={run} /></div><OpenButton piece={piece} title={title} busy={busy} onOpen={onOpen} className={run.filesKept && !busy ? "after:absolute after:inset-0 after:content-['']" : ''} /></div>
         </div>
     </li>;
 }

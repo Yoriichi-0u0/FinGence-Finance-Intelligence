@@ -18,7 +18,7 @@ type Doing = { busy: boolean; onUseful: (id: string, useful: boolean) => void };
  * The things Fin said one morning, each to be read in seconds: how much, whose, and the one thing to do. An open record looks like an open
  * payment on Today, because it is one. What is settled or put away steps back to a line. They all stand in the same period, so it is opened once.
  */
-export function Things({ morning: m, business, opening, busy, onOpen, onUseful, heading = 'h3', beside }: { morning: MorningView; /** Whose papers they are, for the comments. */ business?: string | null; /** The run being opened. */ opening: string | null; onOpen: (run: string) => void; heading?: 'h2' | 'h3'; /** Said next to the button that opens the period. */ beside?: ReactNode } & Doing) {
+export function Things({ morning: m, business, opening, busy, onOpen, onUseful, heading = 'h3', beside }: { morning: MorningView; /** Whose papers they are, for the comments. */ business?: string | null; /** The run being opened. */ opening: string | null; onOpen: (run: string) => void; heading?: 'h2' | 'h3' | 'h4'; /** Said next to the button that opens the period. */ beside?: ReactNode } & Doing) {
     const still = m.things.filter(t => !isOver(t)), over = m.things.filter(isOver), run = m.run, all = useRef(null as HTMLDivElement | null), mine = useRef(false), put = (id: string, useful: boolean) => { mine.current = true; onUseful(id, useful); };
     // A card that is put away takes the button with it that had the focus. The keyboard goes on from here, not from the top of the page.
     useEffect(() => { if (mine.current && document.activeElement === document.body) all.current?.focus({ preventScroll: true }); mine.current = false; }, [still.length]);
@@ -36,7 +36,7 @@ function Title({ children }: { children: string }) {
     return cut ? <><span className="block text-[27px] font-bold leading-tight tracking-[-0.02em] tabular-nums">{cut[1]}</span><span className="mt-0.5 block text-pretty text-[15px] font-medium leading-snug">{cut[2]}</span></> : <span className="block text-[17px] font-semibold leading-snug">{children}</span>;
 }
 
-function Card({ t, H, busy, onUseful, at }: { t: Thing; H: 'h2' | 'h3'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {
+function Card({ t, H, busy, onUseful, at }: { t: Thing; H: 'h2' | 'h3' | 'h4'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {
     const talk = useThingComments(at, t.content), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
     return <li data-thing={t.kind} className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
         <div className="grow p-4 [overflow-wrap:anywhere] sm:px-5">
