@@ -17,6 +17,12 @@ import { Mornings } from './calendar';
 import { MorningLine, Things } from './things';
 import { useInbox, type Change } from './use-inbox';
 
+/** Under the headline, which counts what still stands: so what was said and is done by now is counted apart from it, never against it. */
+export function newestWords(m: MorningView): string {
+    const done = m.things.length - standing(m).length;
+    return done && done < m.things.length ? `${done} ${done === 1 ? 'other needs' : 'others need'} nothing more${m.more ? `, and ${m.more} more in the period` : ''}.` : morningWords(m);
+}
+
 /** The company inbox: the papers that came in, and what Fin said about them each morning. */
 export function InboxPage() {
     const { data, failed, busy, problem, change, reload } = useInbox(), { session, viewRole } = useWorkspace(), { open, busy: opening, problem: notOpened } = useOpenRun(), name = useFin()?.name ?? 'Fin';
@@ -48,7 +54,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
             </MorningLine>{failed ? <Papers m={failed} name={name} /> : null}</div> : null}
             {newest ? <section aria-labelledby={newestIs} data-morning={newest.status}>
                 <h2 id={newestIs} className="text-[22px] font-bold leading-tight tracking-[-0.015em]">{newest.day === data.today ? `Today, ${longDay(newest.day)}` : longDay(newest.day)}</h2>
-                <p className="mb-4 mt-1 text-[16px] text-[var(--muted)]">{morningWords(newest)}</p>
+                <p className="mb-4 mt-1 text-[16px] text-[var(--muted)]">{newestWords(newest)}</p>
                 {newest.things.length ? <Things morning={newest} {...shown} /> : null}
                 <Papers m={newest} name={name} />
             </section> : null}

@@ -7,7 +7,7 @@ import { teamWork, whoDid, type TeamRun } from '../../lib/history/team';
 import { joinableRanges } from '../../lib/history/join';
 import { byMorning, dayInMalaysia, type InboxView, type MorningView, type Thing } from '../../lib/workspace/inbox';
 const { Things } = await import('../../components/inbox/things');
-const { InboxShown } = await import('../../components/inbox/inbox');
+const { InboxShown, newestWords } = await import('../../components/inbox/inbox');
 const { morningOf } = await import('../../components/workspace/team-latest');
 
 const thing = (more: Partial<Thing> = {}): Thing => ({ id: 't1', kind: 'OPEN', settledOn: null, notUseful: false, content: { title: 'MYR 10.00 to Someone, 4 January 2027', sentences: [[{ text: 'It stands out.' }]], by: 'Claude Opus 5.5', end: { kind: 'ASK', text: 'The invoice for MYR 10.00.' }, item: 'bank:1', asked: null }, ...more });
@@ -63,6 +63,11 @@ describe('a month of mornings', () => {
         const off = { ...v, inbox: null }; expect(byMorning(off)).toMatchObject({ failed: null, earlier: [[{ day: '2027-01-20' }], [{ day: '2027-01-19' }]] }); expect(words(draw(off))).toMatch(/Wednesday 20 January The papers could not be checked/);
     });
     it('a failed morning stands out, also when its papers wait behind it', () => { const row = draw({ ...month, mornings: [on(20), on(14, { status: 'FAILED', things: [], run: null, papers: ['c.csv'] })] }).match(/<li data-morning="FAILED".*?<\/summary>/s)![0]; expect(row).toContain('--warn-ink'); });
+    it('the headline counts what still stands, and the line under it never says another number of new things', () => {
+        const m = on(20, { more: 2, things: [thing(), thing({ id: 't2', settledOn: '2027-01-20' }), thing({ id: 't3', notUseful: true })] }), shown = words(draw({ ...month, mornings: [m] }).replace(/<p role="status" class="sr-only">.*?<\/p>/, ''));
+        expect(shown).toContain('1 new thing this morning'); expect(shown).toContain('2 others need nothing more, and 2 more in the period.'); expect(shown).not.toContain('3 new things');
+        expect(newestWords(on(20))).toBe('1 new thing.'); expect(newestWords(on(20, { things: [thing({ notUseful: true })] }))).toBe('1 new thing.');
+    });
     it('says aloud what came of a check, in a place that is there from the start', () => { const said = (v: InboxView) => draw(v).match(/<p role="status" class="sr-only">(.*?)<\/p>/)?.[1]; expect(said({ ...month, mornings: [] })).toBe(''); expect(said(month)).toMatch(/has looked at the newest papers\. 1 new thing\./); });
 });
 describe('its runs in History', () => {
