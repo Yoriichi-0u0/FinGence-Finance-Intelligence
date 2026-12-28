@@ -244,11 +244,12 @@ Fin leads a person from one thing that needs somebody to the next. `lib/fin/guid
 
 The ground of a page is white or black; what gives it life is drawn on it, from the verified figures and nothing else.
 
-- **Where:** `components/drawn` (the files of a run, a payment beside its payee's past), `components/inbox/calendar.tsx` and `components/fin/days.tsx`. What they show is worked out in `lib/drawn`, pure and without a rule of its own: a morning needs somebody when `standing` says so, and the most a payee was paid is the figure the finding names.
+- **Where:** `components/drawn` (the files of a run, a payment beside its payee's past, bank and books as two sides, the river of cash, the planned months), `components/inbox/calendar.tsx` and `components/fin/days.tsx`. What they show is worked out in `lib/drawn`, pure and without a rule of its own: a morning needs somebody when `standing` says so, and the most a payee was paid is the figure the finding names.
 - **What a drawing has to keep:** every mark is a record or a sum of records; a missing day is a gap; yellow only for what needs somebody; a state differs by shape or pattern as well as color; and a sentence says the same for people who cannot see it.
 - **Heights:** the square root in the cloth and in the files, so small days stay visible. True to each other where the size is the point (`PastDrawn`).
 - **Motion:** `thread-in` and `grow-in` in `app/globals.css`, once, and off with reduced motion.
-- **Tests:** `tests/drawn/true.test.ts`.
+- **Left out rows:** `SidesDrawn` says that nothing needs attention only when the figures are whole. With a row held back, a month not reconciled or a check failed, the summary in words stands under it.
+- **Tests:** `tests/drawn/true.test.ts`, `tests/drawn/books.test.ts`: each drawing holds every record once, and counts what its page counts.
 
 ### Short pages
 

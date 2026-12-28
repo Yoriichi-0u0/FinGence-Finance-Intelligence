@@ -7,8 +7,10 @@ import { fromCents } from '@/lib/poc-anomalies/source';
 import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/cash-classification/classify';
 import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, notCompared, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
+import { RiverDrawn } from '@/components/drawn/river';
+import { riverOf } from '@/lib/drawn/river';
 import { FiguresView } from './figures';
-import { Amount, SourceStrip, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
+import { Amount, monthTick, SourceStrip, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
 /** Statement style: payments in brackets, as published accounts show them. */
@@ -16,7 +18,7 @@ const acct = (currency: string, cents: bigint) => cents < 0n ? `(${money(currenc
 const pct = (v: number | null, signed = false) => v === null ? '—' : `${signed && v > 0 ? '+' : ''}${v.toFixed(1)}%`;
 const ratioText = (r: Ratio, v: number | null) => v === null ? '—' : r.unit === 'x' ? `${v.toFixed(2)}×` : `${v.toFixed(1)}%`;
 const label = (months: string[]) => periodLabel(months.length > 1 ? `${months[0]}/${months.at(-1)}` : months[0]);
-const short = (months: string[]) => months.length === 12 && months[0].endsWith('-01') ? months[0].slice(0, 4) : months.length > 1 ? `${months[0].slice(2)}–${months.at(-1)!.slice(2)}` : periodLabel(months[0]);
+const short = (months: string[]) => months.length === 12 && months[0].endsWith('-01') ? months[0].slice(0, 4) : label(months);
 
 /** A change coloured by effect: more money in, or less money out, reads as favourable; a sign reversal keeps its sign. */
 function Change({ current, prior }: { current: bigint; prior: bigint | null }) {
@@ -57,6 +59,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
     const currency = c.scope.currency, prior = k.prior, priorName = prior ? short(prior.months) : null, nowName = short(k.current.months);
     const statement = useMemo(() => cashFlowStatement(k), [k]), changes = useMemo(() => biggestChanges(k), [k]), missing = useMemo(() => notCompared(k), [k]);
     const ratios = useMemo(() => cashRatios(k), [k]), customers = useMemo(() => customerConcentration(k), [k]), months = useMemo(() => operatingByMonth(k), [k]);
+    const river = useMemo(() => riverOf(k), [k]);
     const act = k.current.activities, net = BigInt(k.current.netCents), op = statement.find(s => s.activity === 'OPERATING');
     const payments = (op?.payments ?? []).filter(l => l.current !== 0n).slice(0, 8), receipts = (op?.receipts ?? []).filter(l => l.current !== 0n).slice(0, 6);
     const kpi = (a: 'OPERATING' | 'INVESTING' | 'FINANCING') => { const cur = BigInt(act[a].netCents), was = prior ? BigInt(prior.activities[a].netCents) : null; return { cur, detail: was === null ? undefined : `${priorName}: ${acct(currency, was)}` }; };
@@ -89,16 +92,17 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="What drove your cash, sorted by the categories your own books use." />
         <SourceStrip context={c} />
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-            <Stat label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
-            <Stat label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
-            <Stat label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
-            <Stat label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
+        {river ? <RiverDrawn river={river} currency={currency} className="mb-9" /> : null}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border)] py-5 xl:grid-cols-4">
+            <Stat plain label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
+            <Stat plain label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
+            <Stat plain label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
+            <Stat plain label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
         </div>
         {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 
-        {months.length > 1 ? <div className="mt-5"><Panel title="Operating cash, month by month" eyebrow={prior ? `Net operating cash against the same month of ${priorName}` : 'Receipts, payments and net'}>
-            <div className="p-3 sm:p-4"><LineChart ariaLabel="Operating receipts, payments and net by month" labels={months.map(m => m.period.slice(2))} series={[
+        {months.length > 1 ? <div className="mt-5"><Panel title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
+            <div className="p-3 sm:p-4"><LineChart ariaLabel="Operating receipts, payments and net by month" labels={months.map(m => monthTick(m.period))} series={[
                 { label: 'Receipts', color: 'var(--chart-in)', values: months.map(m => Number(m.receipts) / 100) },
                 { label: 'Payments', color: 'var(--chart-out)', values: months.map(m => Number(-m.payments) / 100) },
                 { label: 'Net operating cash', color: 'var(--chart-net)', values: months.map(m => Number(m.net) / 100), fill: true },
@@ -106,20 +110,18 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
             ]} /></div>
         </Panel></div> : <div className="mt-5"><Unavailable title="No monthly trend yet" detail="Only one month is available. Add a bank history file on Documents to see operating cash month by month and against last year." action={{ href: '/data', label: 'Open Documents' }} /></div>}
 
-        <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-2">
+        {river ? null : <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-2">
             <Bars title="Where cash went" flow="out" rows={payments} currency={currency} total={BigInt(act.OPERATING.outCents)} priorLabel={priorName} />
-            <div className="min-w-0 space-y-5">
-                <Bars title="Where cash came from" flow="in" rows={receipts} currency={currency} total={BigInt(act.OPERATING.inCents)} priorLabel={priorName} />
-                {customers.top || customers.unnamedShare !== null ? <Panel title="Customer concentration" eyebrow={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'}>
-                    <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
-                        <div><p className="text-[12px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
-                        <div>{customers.top ? <><p className="text-[12px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-xs text-[var(--muted)]">{concentrationNote(customers)}</p></div>
-                    </div>
-                </Panel> : null}
-            </div>
-        </div>
+            <Bars title="Where cash came from" flow="in" rows={receipts} currency={currency} total={BigInt(act.OPERATING.inCents)} priorLabel={priorName} />
+        </div>}
 
         <div className="mt-5 space-y-3">
+        {customers.top || customers.unnamedShare !== null ? <Fold title="Customer concentration" about={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'} say={customers.top ? `${customers.top.name} ${pct(customers.top.share)}` : 'Not known'}>
+            <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
+                <div><p className="text-[13px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
+                <div>{customers.top ? <><p className="text-[13px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-[13px] text-[var(--muted)]">{concentrationNote(customers)}</p></div>
+            </div>
+        </Fold> : null}
         <Fold title="Statement of cash flows" about={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`} say={`${net < 0n ? 'Net decrease' : 'Net increase'} of ${money(currency, fromCents(abs(net)))}`}>
             {statementView}
             <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">Categories are your books’ own. Payments are shown in brackets. {prior ? 'Earlier months are classified by payee from the same books. ' : ''}{missing.length ? `Not known for ${priorName}, because some earlier records could not be classified: ${missing.join(', ')}. ` : ''}This is a cash statement, not a profit and loss statement.</p>

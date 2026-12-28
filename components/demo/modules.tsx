@@ -38,12 +38,13 @@ import { CashPlanView } from './forecasting';
 import { useDemoProcessing } from './context';
 import { TodayPage } from './today';
 import { CONFIDENCE_DEFINITION } from './confidence';
-import { HeadlineBand, NeedsYou, RoutineLine } from './signal';
+import { NeedsYou, RoutineLine } from './signal';
 import { processingConfidence } from '@/lib/confidence';
 import { needsYou, openTotal } from '@/lib/demo/attention';
 import { itemOf } from '@/lib/workspace/work';
 import { PaymentComments } from '@/components/comments/comments';
 import { PastDrawn } from '@/components/drawn/past';
+import { SidesDrawn } from '@/components/drawn/sides';
 import { FinStop } from '@/components/fin/round';
 import { pastOf } from '@/lib/drawn/flows';
 import { Handling } from '@/components/workspace/handling';
@@ -117,6 +118,8 @@ function Reconciliation({ c }: { c: Ready }) {
     const payees = useMemo(() => new Map(c.outputs.bankRows.filter(namesCounterparty).map(b => [b.rowId, b.counterparty])), [c.outputs.bankRows]), exceptions = outcomes.filter(x => !matched(x.status)).length;
     // Saved GPT matching suggestions (#121) are not switched on for hosted use yet, so the panel would only say
     // "unavailable". Admins and Superadmins see it; Finance users see Reconciliation without it.
+    // Nothing is missing from the figures, and no check or difference is left to speak of: then the drawing says it all.
+    const whole = !c.outputs.heldBack.length && !c.outputs.notReconciled.length && (c.outputs.resolution?.status === 'BALANCED' || c.outputs.resolution?.status === 'BALANCED_AFTER_ENTRIES');
     const technical = useTechnicalDetail(), records = needsYou(c), unexplained = openTotal(records.filter(x => x.reconciliation === 'UNEXPLAINED')), unidentified = openTotal(records.filter(x => x.reconciliation === 'UNIDENTIFIED'));
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Reconciliation" description="Your bank statement matched against your books, with every difference explained or flagged." />
@@ -126,14 +129,9 @@ function Reconciliation({ c }: { c: Ready }) {
             ...(unidentified.count ? [{ level: 'caution' as const, count: String(unidentified.count), title: `bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${money(s.currency, unidentified.amount)} in total. Find the invoice or receipt.`, href: '#open-unidentified', verb: unidentified.count === 1 ? 'See it' : 'See them' }] : []),
             ...(c.outputs.notReconciled.length ? [{ level: 'caution' as const, count: String(c.outputs.notReconciled.length), title: `month${c.outputs.notReconciled.length === 1 ? '' : 's'} not reconciled`, detail: 'Only one document covers it, so nothing could be matched.', href: '#not-reconciled', verb: 'See why' }] : []),
         ]} />
-        <div className="mb-5"><HeadlineBand
-            figures={[
-                { label: 'Bank cash movement', value: money(s.currency, r.cashMovement.bank), detail: multi ? `${periods.length} reconciled months` : 'From your bank statement' },
-                { label: 'Ledger cash movement', value: money(s.currency, r.cashMovement.ledger), detail: 'From your books' },
-                { label: 'Bank − ledger difference', value: money(s.currency, r.cashMovement.signedDifference), detail: periods.every(p => p.statement.explained) ? 'Explained by the reconciling items below' : 'Cause is not inferred' },
-            ]}
-            reconciled={{ label: 'Reconciled automatically', percent: r.results.length ? Math.round(((r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT) / r.results.length) * 100) : 0, detail: `${r.counts.MATCH_EXACT + r.counts.MATCH_DATE_SHIFT} of ${r.results.length} records matched` }} /></div>
-        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel outcome={c.outputs.resolution} processingId={c.processingId} payees={payees} /></div> : null}
+        <SidesDrawn context={c} whole={whole} bank={money(s.currency, r.cashMovement.bank)} books={money(s.currency, r.cashMovement.ledger)}
+            difference={<>{toCents(r.cashMovement.signedDifference) === 0n ? 'Bank and books moved by the same amount.' : <>The bank shows <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{outflow(s.currency, r.cashMovement.signedDifference)}</b> {toCents(r.cashMovement.signedDifference) < 0n ? 'less' : 'more'} than your books.</>} {c.outputs.resolution?.status === 'BALANCED_AFTER_ENTRIES' ? `With the ${c.outputs.resolution.entries.length === 1 ? 'entry' : `${c.outputs.resolution.entries.length} entries`} FinGence prepared, they agree.` : periods.every(p => p.statement.explained) ? 'The items below explain all of it.' : 'Not all of it is explained.'}</>} />
+        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel said={whole} outcome={c.outputs.resolution} processingId={c.processingId} payees={payees} /></div> : null}
         {c.outputs.notReconciled.length ? <p id="not-reconciled" className="mb-5 scroll-mt-20 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Not reconciled, because only one document covers {c.outputs.notReconciled.length === 1 ? 'this month' : 'these months'}: {c.outputs.notReconciled.map(n => `${periodLabel(n.period)} (${n.side === 'BANK' ? 'bank statement only' : 'books only'}, ${n.records} records)`).join('; ')}. These records are shown, never matched against nothing.</p> : null}
         {statement ? <Fold className="mb-3" title="Bank reconciliation statement (proposed)" about="Every exception classified by a stated rule · nothing posted" say={multi ? unclear ? `${unclear} of ${periods.length} months not fully explained` : `${periods.length} months, every difference explained` : statement.explained ? 'Difference fully explained' : `${money(s.currency, statement.unexplained)} unexplained`}>
             {multi ? <label className="flex flex-wrap items-center gap-2 px-4 pt-4 text-sm font-medium sm:px-5">Statement for<select className={`${field} w-auto pr-8 font-semibold`} value={month} onChange={e => setMonth(Number(e.target.value))}>{periods.map((p, i) => <option key={p.period} value={i}>{periodLabel(p.period)}{p.statement.explained ? '' : ', not fully explained'}</option>)}</select></label> : null}
