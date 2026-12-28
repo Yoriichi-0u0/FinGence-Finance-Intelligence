@@ -9,7 +9,7 @@ import { whoDid } from '@/lib/history/team';
 import type { MorningView, Thing } from '@/lib/workspace/inbox';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const isOver = (t: Thing) => !!t.settledOn || t.notUseful;
+const isOver = (t: Thing) => !!t.settledOn || t.notUseful || !!t.explainedBy;
 /** One, two or three beside each other where the page has the room, whatever else is open next to it. */
 const COLUMNS = ['', 'max-w-[44rem]', '@[40rem]:grid-cols-2', '@[56rem]:grid-cols-3'];
 type Doing = { busy: boolean; onUseful: (id: string, useful: boolean) => void };
@@ -57,8 +57,8 @@ function Card({ t, H, busy, onUseful, at }: { t: Thing; H: 'h2' | 'h3'; /** Wher
 function Over({ t, busy, onUseful }: { t: Thing } & Doing) {
     return <li data-thing={t.kind} data-over="" className="flex flex-wrap items-center justify-between gap-x-6 px-4 py-2.5 sm:px-5">
         <p className="min-w-0 py-1 text-[15px] leading-snug text-[var(--muted-strong)] [overflow-wrap:anywhere]"><span className="block">{t.content.title}</span>
-            {t.settledOn ? <span className="mt-0.5 flex items-start gap-1.5 text-[14px] font-medium text-[var(--good-ink)]"><CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0" />Settled since: it was no longer open in the papers of {day(t.settledOn)}.</span> : <span className="mt-0.5 block text-[14px] text-[var(--muted)]">Put away as not useful.</span>}</p>
-        {t.settledOn ? null : <button type="button" className="-mx-3 inline-flex min-h-11 items-center rounded-xl px-3 text-[14px] font-semibold underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 print:hidden" disabled={busy} onClick={() => onUseful(t.id, true)}>Bring it back<span className="sr-only">: {t.content.title}</span></button>}
+            {t.settledOn ? <span className="mt-0.5 flex items-start gap-1.5 text-[14px] font-medium text-[var(--good-ink)]"><CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0" />Settled since: it was no longer open in the papers of {day(t.settledOn)}.</span> : t.explainedBy ? <span data-explained="" className="mt-0.5 flex items-start gap-1.5 text-[14px] font-medium text-[var(--good-ink)]"><CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0" />{t.explainedBy === 'You' ? 'Normal, you said.' : `Normal, says ${t.explainedBy}.`} Anyone can ask again in its period.</span> : <span className="mt-0.5 block text-[14px] text-[var(--muted)]">Put away as not useful.</span>}</p>
+        {t.settledOn || (t.explainedBy && !t.notUseful) ? null : <button type="button" className="-mx-3 inline-flex min-h-11 items-center rounded-xl px-3 text-[14px] font-semibold underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 print:hidden" disabled={busy} onClick={() => onUseful(t.id, true)}>Bring it back<span className="sr-only">: {t.content.title}</span></button>}
     </li>;
 }
 

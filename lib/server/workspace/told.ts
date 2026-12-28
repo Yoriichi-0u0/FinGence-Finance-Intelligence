@@ -11,7 +11,7 @@ import { savedPeriod } from '../agent/saved-period';
 import { readSentence } from '../agent/watch';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps } from '../ai/claude';
 import { boundedJson, noStoreJson as json } from '../ai/request';
-import { recordNames, commentsOn, type Comment } from '../../workspace/comments';
+import { commentsOn, explainedItems, recordNames, type Comment } from '../../workspace/comments';
 import { itemOf } from '../../workspace/work';
 import { answersFor } from './answers';
 import { commentsFor } from './comments';
@@ -74,12 +74,12 @@ export async function untell(request: Request, deps: ToldDeps) {
 /** The day it was in Malaysia, where the team works. */
 const dayOf = (at: string) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuching' });
 /** What the team told Fin, answered and wrote beside a payment, for Fin's own tasks. When it cannot be read, Fin works without it. */
-export async function teamKnows(headers: Headers, deps: HistoryDeps, context: ProcessingContext): Promise<{ instructions: StandingInstructions | null; comments: Comment[] }> {
+export async function teamKnows(headers: Headers, deps: HistoryDeps, context: ProcessingContext): Promise<{ instructions: StandingInstructions | null; comments: Comment[]; explained: ReadonlySet<string> }> {
     const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), business = context.scope?.businessId;
-    if ('refusal' in who || !deps.store) return { instructions: null, comments: [] };
+    if ('refusal' in who || !deps.store) return { instructions: null, comments: [], explained: new Set() };
     const [r, said, comments] = await Promise.all([rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null), business ? answersFor(who.tokenHash, business, deps) : [], business ? commentsFor(who, business, deps) : []]);
     let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { told = []; }
-    return { instructions: knownFrom(told, said, context, comments), comments };
+    return { instructions: knownFrom(told, said, context, comments), comments, explained: explainedItems(context, comments) };
 }
 export const instructionsFor = async (headers: Headers, deps: HistoryDeps, context: ProcessingContext) => (await teamKnows(headers, deps, context)).instructions;
 /** The newest of a payment that Fin is given, and of all payments together: more says no more. */

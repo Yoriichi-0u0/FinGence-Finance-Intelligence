@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useComments } from '@/components/comments/store';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
-import type { InboxView } from '@/lib/workspace/inbox';
+import { withReasons, type InboxView } from '@/lib/workspace/inbox';
 
 /** One inbox for the whole tab, read again whenever the person comes back to it. */
 type Read = { data: InboxView | null; failed: boolean };
@@ -32,5 +33,6 @@ export function useInbox() {
         if (mine === sitting) { if (r?.ok && said) put({ data: said, failed: false }); else { setProblem(PROBLEM[said?.code ?? ''] ?? plainMessage(said?.code)); void reload(); } }
         setBusy(null);
     }, []);
-    return { signedIn, ...(signedIn ? seen : NOTHING), busy, problem, change, reload };
+    const comments = useComments(signedIn ? seen.data?.inbox?.company ?? null : null), data = useMemo(() => seen.data && comments ? withReasons(seen.data, comments) : seen.data, [seen.data, comments]);
+    return { signedIn, ...(signedIn ? { ...seen, data } : NOTHING), busy, problem, change, reload };
 }

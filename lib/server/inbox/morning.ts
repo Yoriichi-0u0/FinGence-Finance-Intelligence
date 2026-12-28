@@ -7,9 +7,8 @@ import { groundingIndex, type GroundingIndex } from '../../grounded-qa/tools';
 import { savedRunPayload } from '../../history/saved-run';
 import { addDays, COMPANY, papersThrough, workingDay } from '../../inbox/company';
 import { newsOf, type News, type Said } from '../../inbox/news';
-import { withExplained } from '../../anomalies/explained';
 import { readAnswers } from '../../workspace/answers';
-import { explainedIn } from '../../workspace/comments';
+import { explainedItems } from '../../workspace/comments';
 import type { KeptContent } from '../../workspace/inbox';
 import { readTold } from '../../workspace/told';
 import { claudeDoes, type ClaudeDeps } from '../ai/claude';
@@ -56,12 +55,12 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
         const documents = files.map((f): DocumentInput => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' })), context = await processDocuments(documents), index = groundingIndex(context);
         // Figures that did not pass are never news: the morning says that it could not look, and may be tried again.
         if (context.status === 'QUARANTINED' || !context.scope || !context.outputs.reconciliation || !index) return { status: 'FAILED', reason: 'PAPERS_SET_ASIDE' };
-        const told = readTold(begun.value.told), comments = await commentsFor({ organizationId }, COMPANY.id, deps), known = knownFrom(told, readAnswers(begun.value.answers), context, comments), news = newsOf(withExplained(context, explainedIn(context, comments)), begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS)), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
+        const told = readTold(begun.value.told), comments = await commentsFor({ organizationId }, COMPANY.id, deps), known = knownFrom(told, readAnswers(begun.value.answers), context, comments), explained = explainedItems(context, comments), news = newsOf(context, begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS), explained), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
         if (!news.things.length) return { status: 'QUIET', ...same };
         // Everything code has to say stands before anything is saved or paid for, so a fault from here on loses neither.
         const things = news.things.map(t => ({ kind: t.kind, key: t.key, day: t.day, content: contentFor(t, index) })), payload = await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString());
         const saved = await saveRun(organizationId, member?.memberId ?? null, payload, documents, deps), run = 'error' in saved ? null : saved.id;
-        const items = things.flatMap(t => t.content.item ?? []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, index, items, known, run, until, deps) : null;
+        const items = things.flatMap(t => t.content.item ?? []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, index, items, known, explained, run, until, deps) : null;
         return { status: 'FOUND', ...same, run, things: things.map(t => { const w = written?.items.find(i => i.item === t.content.item); return w ? { ...t, content: { ...t.content, sentences: w.sentences, by: written!.by, end: w.end } } : t; }) };
     };
     const result = await looked().catch((error): Omit<Result, 'papers'> => {
@@ -85,18 +84,18 @@ function contentFor(t: News, index: GroundingIndex): KeptContent {
 }
 
 /** Claude looks into the new records, by the same rules and checks as the month-end check, or null when it could not. */
-async function inWords(whose: Whose, index: GroundingIndex, items: string[], instructions: AgentEnv['instructions'], run: string | null, until: number, deps: MorningDeps): Promise<Checked | null> {
+async function inWords(whose: Whose, index: GroundingIndex, items: string[], instructions: AgentEnv['instructions'], explained: ReadonlySet<string>, run: string | null, until: number, deps: MorningDeps): Promise<Checked | null> {
     const ms = Math.min(MODEL_MS, until - CLOSING_MS - Date.now());
     if (ms < SHORTEST_MS) return null;
     // Nobody is signed in, so the team's other periods are not at hand.
-    const env: AgentEnv = { index, instructions, opened: new Set(), otherRuns: async () => null, openRun: async () => ({ ok: false, status: 409, code: 'NOT_HERE', reason: 'Other periods cannot be opened in the morning check.' }) };
+    const env: AgentEnv = { index, instructions, explained, opened: new Set(), otherRuns: async () => null, openRun: async () => ({ ok: false, status: 409, code: 'NOT_HERE', reason: 'Other periods cannot be opened in the morning check.' }) };
     const started = Date.now(), tools = new Set<string>(), caller = { organizationId: whose.organizationId, memberId: whose.member?.memberId ?? null, jobId: null }, about = { processingId: index.processingId };
     const work = () => checkMonthEnd(env, { client: deps.client, sleep: deps.sleep, only: items, feature: 'fin-morning', limits: { ms }, onStep: names => { for (const n of names) tools.add(n); } });
     const refusal = async () => { const r = await rpc<{ refused: string | null }>('fingence_workspace_fin_may', { p_org: whose.organizationId }, deps.store, deps.transport); return r.ok ? r.value.refused : 'WORKSPACE_UNAVAILABLE'; };
     try {
         const r = await (whose.member ? runAsCaller(caller, work, about) : runByItself(caller, refusal, work, about));
         if (r.status !== 'CHECKED') return null;
-        const reply: Checked = { status: 'CHECKED', items: r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), ...notCovered(index, r.items.map(i => i.item)), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: Math.round((Date.now() - started) / 100) / 10 };
+        const reply: Checked = { status: 'CHECKED', items: r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), ...notCovered(index, r.items.map(i => i.item), explained), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: Math.round((Date.now() - started) / 100) / 10 };
         // Kept like any month-end check, so whoever opens the period finds it done. These papers were never seen before, so nothing is replaced.
         if (run) await rpc('fingence_workspace_save_finding', { p_org: whose.organizationId, p_member: whose.member?.memberId ?? null, p_processing: index.processingId, p_kind: 'MONTH_END', p_content: contentOf(reply, r.run.calls, r.items.flatMap(i => i.part.cited)), p_over: '-infinity' }, deps.store, deps.transport);
         return reply;

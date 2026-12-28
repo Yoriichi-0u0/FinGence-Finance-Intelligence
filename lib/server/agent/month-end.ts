@@ -142,24 +142,25 @@ const NOT_IN_BOOKS = /\b(?:nothing|no (?:entry|entries|record|records)|not|never
 const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS.test(s.map(x => 'text' in x ? x.text : '#').join('').replace(/\b(?:do|does|did)(?: not|n't) (?:confirm|agree|match)\b/gi, '')));
 const MAX_SENTENCES = 3;
 
-/** How many open items a check does not cover, and how many of them it could still go on with. */
-export function notCovered(index: GroundingIndex, covered: string[]): { left: number; more: number } {
-    const rest = needsYou(index.context).map((r, n) => ({ item: itemOf(r), n })).filter(x => !covered.includes(x.item));
+const NOBODY: ReadonlySet<string> = new Set();
+/** How many open items a check does not cover, and how many of them it could still go on with. What someone explained needs no check (`explained`). */
+export function notCovered(index: GroundingIndex, covered: string[], explained: ReadonlySet<string> = NOBODY): { left: number; more: number } {
+    const rest = needsYou(index.context).map((r, n) => ({ item: itemOf(r), n })).filter(x => !covered.includes(x.item) && !explained.has(x.item));
     return { left: rest.length, more: rest.filter(x => x.n < MAX_ITEMS).length };
 }
 /** What an earlier part of the check covered, and every fact it was given. */
 export type CheckedBefore = { items: string[]; facts: Fact[] };
 /** A kept reply with its titles and endings worked out again, so a correction made here since reaches it; null when an item is no longer open. */
-export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[]): Record<string, unknown> | null {
-    const open = needsYou(index.context), items = reply.items;
-    if (!Array.isArray(items)) return null;
-    const now = (items as { item?: unknown }[]).map(i => { const r = open.find(x => itemOf(x) === i.item); return r ? { ...i, title: titleOf(aboutOf(index, r), r), end: endOf(index, r, facts, open) } : null; });
-    return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, (items as { item: string }[]).map(i => i.item)) } : null;
+export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>, facts: Fact[], explained: ReadonlySet<string> = NOBODY): Record<string, unknown> | null {
+    if (!Array.isArray(reply.items)) return null;
+    const open = needsYou(index.context), items = (reply.items as { item?: string }[]).filter(i => !explained.has(i.item ?? ''));
+    const now = items.map(i => { const r = open.find(x => itemOf(x) === i.item); return r ? { ...i, title: titleOf(aboutOf(index, r), r), end: endOf(index, r, facts, open) } : null; });
+    return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, items.map(i => i.item!), explained) } : null;
 }
 
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
-    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, deps.only ? LISTED : MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r)) && (deps.only?.includes(itemOf(x.r)) ?? true)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
+    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, deps.only ? LISTED : MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r)) && !env.explained?.has(itemOf(x.r)) && (deps.only?.includes(itemOf(x.r)) ?? true)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
     if (!here.length) return { status: 'NOTHING_OPEN' };
     const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
@@ -183,6 +184,6 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     const parts = run.status === 'ANSWERED' ? run.answer.kind === 'ANSWER' ? run.answer.parts : [] : run.kept;
     const items = here.flatMap(({ r, n }): CheckedItem[] => { const part = parts.find(p => p.about === topic(n)), a = aboutOf(index, r); return part ? [{ item: itemOf(r), title: titleOf(a, r), part, end: endOf(index, r, run.facts, open) }] : []; });
     // What passed for one item is true whatever happened to the others, and the page says how many are left.
-    if (items.length) return { status: 'CHECKED', items, left: notCovered(index, [...(deps.before?.items ?? []), ...items.map(i => i.item)]).left, lookups, run };
+    if (items.length) return { status: 'CHECKED', items, left: notCovered(index, [...(deps.before?.items ?? []), ...items.map(i => i.item)], env.explained).left, lookups, run };
     return run.status === 'STOPPED' ? { status: 'STOPPED', reason: run.reason, code: run.code, run } : { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'NO_ITEMS', run };
 }

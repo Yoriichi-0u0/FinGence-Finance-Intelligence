@@ -5,7 +5,11 @@ import { setAiCallSink } from '../../lib/ai-calls/index';
 import { AGENT_VERSION } from '../../lib/fin/agent-wire';
 import { needsYou } from '../../lib/demo/attention';
 import { papersThrough } from '../../lib/inbox/company';
+import type { Fact } from '../../lib/grounded-qa/facts';
 import { agentAnswer } from '../../lib/server/agent/http';
+import { contentOf, recheck } from '../../lib/server/agent/kept';
+import { checkMonthEnd, endsAgain, notCovered } from '../../lib/server/agent/month-end';
+import { agentEnv, runAgentTool, type AgentEnv } from '../../lib/server/agent/tools';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
 import { lookAtMorning } from '../../lib/server/inbox/morning';
 import { addComment, askAgain, commentsFor, listComments, removeComment } from '../../lib/server/workspace/comments';
@@ -38,7 +42,8 @@ describe('writing a comment', () => {
         for (const said of ['', ' x ', 'y'.repeat(501)]) expect((await say(w.finance, said)).status).toBe(400); expect((await say(w.finance, 'Hello', { more: { title: 'made up' } })).status).toBe(400); expect((await list(w.finance)).body.comments).toEqual([]);
     });
     it('a second tap is not a second comment, and there is an end to them', async () => { await say(w.finance, 'Once.'); await say(w.finance, 'Once.'); expect((await list(w.finance)).body.comments).toHaveLength(1); await w.db.exec(`insert into fingence_workspace.payment_comments (organization_id, business, record, title, said) select organization_id, business, record, title, 'n' || g from fingence_workspace.payment_comments, generate_series(1, 49) g`); expect((await say(w.finance, 'One more.')).status).toBe(429); });
-    it('is removed by its writer or an Admin, words and all', async () => { const { id } = (await say(w.finance, 'Secret words here')).body.comments[0]; expect((await remove(w.other, id)).status).toBe(403); expect((await remove(w.admin, id)).body.comments).toEqual([]); expect((await remove(w.finance, id)).status).toBe(404); const all = await w.db.query<{ t: string }>(`select string_agg(a::text, ' ') t from fingence_workspace.audit a where action like 'comment.%'`); expect(all.rows[0].t).toMatch(/comment\.added.*comment\.removed/s); expect(all.rows[0].t).not.toContain('Secret'); });
+    it('is removed by its writer or an Admin, words and all', async () => { const { id } = (await say(w.finance, 'Secret words here')).body.comments[0]; expect((await remove(w.other, id)).status).toBe(403);
+        await w.db.exec(`update fingence_workspace.members set active = false where email = 'finance@example.invalid'`); expect((await remove(w.other, id)).status).toBe(403); await w.db.exec(`update fingence_workspace.members set active = true`); expect((await remove(w.admin, id)).body.comments).toEqual([]); expect((await remove(w.finance, id)).status).toBe(404); const all = await w.db.query<{ t: string }>(`select string_agg(a::text, ' ') t from fingence_workspace.audit a where action like 'comment.%'`); expect(all.rows[0].t).toMatch(/comment\.added.*comment\.removed/s); expect(all.rows[0].t).not.toContain('Secret'); });
     it('the last ones are listed with the run they open', async () => { await say(w.finance, 'First.'); await say(w.other, 'Second.'); const r = await list(w.admin, ''); expect(r.body.latest.map(c => [c.said, c.run, c.business])).toEqual([['Second.', w.march.run, 'DEMO-001'], ['First.', w.march.run, 'DEMO-001']]); });
 });
 
@@ -49,6 +54,8 @@ describe('"this is normal"', () => {
         expect((await again(undefined, all[0].id)).status).toBe(401); expect((await again(w.other, 'x')).status).toBe(400); expect((await again(w.other, '00000000-0000-4000-8000-000000000000')).status).toBe(404); const now = await again(w.other, all.find(x => x.said === 'Yearly order.')!.id); expect(now.status).toBe(200);
         expect(now.body.comments.map(x => [x.said, x.normal, x.again?.by ?? null, x.again?.mine ?? null]).sort()).toEqual([['I saw the contract.', true, 'other@example.invalid', true], ['Just a remark.', false, null, null], ['Yearly order.', true, 'other@example.invalid', true]]);
         expect((await say(w.finance, 'The contract is in the drawer.', { normal: true })).body.comments.filter(x => x.normal && !x.again)).toHaveLength(1);
+        // The same reason again, right after someone asked: it counts, and is no second tap.
+        await again(w.other, now.body.comments[0].id); expect((await say(w.finance, 'The contract is in the drawer.', { normal: true })).body.comments.filter(x => x.normal && !x.again)).toHaveLength(1);
     });
     it('Fin answers without it, and knows who said so', async () => {
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'assistant'); vi.stubEnv('VERCEL', ''); for (const k of ['FINGENCE_AI_BUDGET_REST_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) vi.stubEnv(k, ''); setAiCallSink(async () => undefined); await say(w.other, 'Yearly rice order.', { normal: true });
@@ -66,6 +73,21 @@ describe('the morning check', () => {
         await w.db.exec(`delete from fingence_workspace.inboxes; insert into fingence_workspace.inboxes (organization_id, company) select id, 'DEMO-004' from fingence_workspace.organizations`); const papers = () => papersThrough('2026-12-25'), look = async () => { await w.db.exec('delete from fingence_workspace.fin_things; delete from fingence_workspace.fin_mornings'); expect(await lookAtMorning({ organizationId, member: null }, '2026-12-28', { ...w.deps, papers })).toEqual({ status: 'FOUND' }); return (await w.db.query<{ title: string; open: number }>(`select t.content->>'title' title, d.still_open open from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id order by t.place`)).rows; };
         const before = await look(); expect(before.map(b => b.title)).toContain('MYR 7,603.43 to Beras Demo Trading, 10 December 2026'); const [{ id }] = (await w.db.query<{ id: string }>(`select run_id::text id from fingence_workspace.fin_mornings`)).rows;
         expect((await say(w.finance, 'The yearly rice contract.', { run: id, item: 'bank:B-BAYU-202612-0018', normal: true })).status).toBe(200); const after = await look(); expect(after.map(a => a.title)).not.toContain('MYR 7,603.43 to Beras Demo Trading, 10 December 2026'); expect(after[0].open).toBe(before[0].open - 1); expect((await commentsFor({ organizationId }, 'DEMO-004', w.deps))[0].mine).toBe(false);
+    });
+});
+
+describe('what is kept for the team', () => {
+    const envNow = async () => { const p = await savedPeriod(headers(w.finance), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const k = await teamKnows(headers(w.finance), w.deps, p.index.context); return agentEnv(p, headers(w.finance), w.deps, k.instructions, k.explained); }, look = async (env: AgentEnv) => { const facts: Fact[] = []; await runAgentTool(env, { name: 'needs_you', arguments: {} }, facts); const at = facts.length, r = await runAgentTool(env, { name: 'team_answers', arguments: { about: 'Borneo Fresh Supplies' } }, facts); if (!r.ok) throw Error('no'); return { word: facts[at] ?? r.facts[0], calls: [{ name: 'team_answers', arguments: { about: 'Borneo Fresh Supplies' }, facts: r.facts }] }; };
+    it('stands when a teammate writes something else, and not when the words it passed on are gone', async () => {
+        await say(w.finance, 'I asked for the invoice.'); const { word, calls } = await look(await envNow()), kept = contentOf({ status: 'CHECKED' }, calls as never, [word.id]); expect(JSON.stringify(word)).toContain('I asked for the invoice.'); const fresh = { ...kept, calls: kept.calls.map(c => ({ ...c })) };
+        // The kept finding numbers its facts from its own first lookup.
+        fresh.cited = ['F1']; expect(await recheck(await envNow(), fresh)).not.toBeNull(); await say(w.other, 'Seen, thanks.'); const still = await recheck(await envNow(), fresh); expect(JSON.stringify(still!.facts[0])).toContain('I asked for the invoice.');
+        await remove(w.finance, (await list(w.finance)).body.comments.find(c => c.said === 'I asked for the invoice.')!.id); expect(await recheck(await envNow(), fresh)).toBeNull();
+    });
+    it('the month-end check leaves out what someone explained, and goes through it again when someone asks', async () => {
+        const open = async () => { const env = await envNow(); return { left: notCovered(env.index, [], env.explained).left, run: (await checkMonthEnd(env, { client: scriptedClaude([]).client, sleep: async () => undefined })).status, shown: (endsAgain(env.index, { items: [{ item: BIG }] }, [], env.explained) as { items: unknown[]; left: number }) }; };
+        const before = await open(); expect([before.left, before.shown.items.length, before.shown.left]).toEqual([1, 1, 0]); const { id } = (await say(w.other, 'Yearly order.', { normal: true })).body.comments[0]; const after = await open(); expect([after.left, after.run, after.shown.items.length, after.shown.left]).toEqual([0, 'NOTHING_OPEN', 0, 0]);
+        await askAgain(post('/api/workspace/comments', w.finance, { id }), w.deps); expect((await open()).left).toBe(1);
     });
 });
 

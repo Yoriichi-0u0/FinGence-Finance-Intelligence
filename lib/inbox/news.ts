@@ -24,11 +24,12 @@ const on = (iso: string) => formatValue({ kind: 'DATE', iso }), month = (ym: str
 /**
  * `since`: the last day whose payments the rules have spoken about. Only what came after it is news for a rule; an open record is news until it
  * was said. First comes what is new in these papers. What is older follows by its month, because the oldest month leaves the papers first.
+ * `explained`: open records that someone in the team explained, by their items. They are no news, and they are not settled by the papers either.
  */
-export function newsOf(c: ProcessingContext, said: Said[], told: Told[], since: string): Morning {
+export function newsOf(c: ProcessingContext, said: Said[], told: Told[], since: string, explained: ReadonlySet<string> = new Set()): Morning {
     const business = c.scope!.businessId, currency = c.scope!.currency, before = new Set(said.map(s => s.key));
     const all = needsYou(c).map(record => ({ record, item: itemOf(record), day: dayOf(c, record) })), open = new Set(all.map(o => openKey(business, o.item))), known = new Set(all.map(o => o.record.bankRecordId));
-    const fresh = all.filter(o => !before.has(openKey(business, o.item))).sort((a, b) => Number((b.day ?? '') > since) - Number((a.day ?? '') > since) || ((a.day ?? '') > since ? 0 : (a.day ?? '').slice(0, 7).localeCompare((b.day ?? '').slice(0, 7))) || (a.record.cents < b.record.cents ? 1 : a.record.cents > b.record.cents ? -1 : 0));
+    const fresh = all.filter(o => !explained.has(o.item) && !before.has(openKey(business, o.item))).sort((a, b) => Number((b.day ?? '') > since) - Number((a.day ?? '') > since) || ((a.day ?? '') > since ? 0 : (a.day ?? '').slice(0, 7).localeCompare((b.day ?? '').slice(0, 7))) || (a.record.cents < b.record.cents ? 1 : a.record.cents > b.record.cents ? -1 : 0));
     const last = c.outputs.bankRows.reduce((d, r) => r.date > d ? r.date : d, ''), now = last.slice(0, 7), soFar = (m: string) => m === now ? ` so far, up to ${on(last)}` : '';
     const watched = told.flatMap((t): News[] => {
         if (!t.rule) return [];
@@ -49,5 +50,5 @@ export function newsOf(c: ProcessingContext, said: Said[], told: Told[], since: 
     const news: News[] = [...fresh.map((o): News => ({ kind: 'OPEN', key: openKey(business, o.item), day: o.day, item: o.item, record: o.record })), ...watched];
     // Only inside the months of these papers: a record that has left them says nothing about whether it was settled.
     const first = `${c.scope!.months[0]}-01`, settled = said.filter(s => s.kind === 'OPEN' && !s.settled && s.key.startsWith(`open:${business}:`) && s.day !== null && s.day >= first && !open.has(s.key)).map(s => s.key);
-    return { things: news.slice(0, MOST), more: Math.max(0, news.length - MOST), stillOpen: all.length, settled, watchSince: news.slice(MOST).some(n => n.kind === 'WATCH') ? since : last };
+    return { things: news.slice(0, MOST), more: Math.max(0, news.length - MOST), stillOpen: all.filter(o => !explained.has(o.item)).length, settled, watchSince: news.slice(MOST).some(n => n.kind === 'WATCH') ? since : last };
 }

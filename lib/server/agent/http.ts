@@ -77,8 +77,8 @@ type Ready = Extract<SavedPeriod, { ok: true }>;
  * an answer that is given once. What is kept for the team is checked against the records alone, so a later comment never makes it stale.
  */
 async function knownEnv(period: Ready, headers: Headers, deps: AgentHttpDeps, now = false) {
-    const base = period.index.context, { instructions, comments } = await teamKnows(headers, deps, base), context = now ? withExplained(base, explainedIn(base, comments)) : base;
-    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context)! }, headers, deps, instructions);
+    const base = period.index.context, { instructions, comments, explained } = await teamKnows(headers, deps, base), context = now ? withExplained(base, explainedIn(base, comments)) : base;
+    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context)! }, headers, deps, instructions, explained);
 }
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
@@ -147,7 +147,7 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
     const started = Date.now(), env = await knownEnv(period, headers, deps);
     // The rest goes on from what the team already paid for. When that no longer holds, it starts from the beginning.
     const before = part === 'REST' ? await keptBefore(env, headers, run, 'MONTH_END', deps) : null, had = before ? before.reply as Checked : null, covered = had?.items.map(i => i.item) ?? [];
-    if (had && !notCovered(period.index, covered).more) return had;
+    if (had && !notCovered(period.index, covered, env.explained).more) return had;
     const tools = new Set<string>(had?.tools);
     const r = await checkMonthEnd(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); }, ...(part === 'FIRST' ? { atMost: FIRST_ITEMS } : {}), ...(before ? { before: { items: covered, facts: before.facts } } : {}) });
     if (r.status === 'NOTHING_OPEN') return r;
@@ -155,7 +155,7 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
     const now = r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), model = modelName(r.run.model ?? '');
     // In the order of the page, also when an item that was left out before comes in now.
     const order = needsYou(period.index.context).map(itemOf), items = [...(had?.items ?? []), ...now].sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
-    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item)), by: writtenBy(had?.by, model), switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
+    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item), env.explained), by: writtenBy(had?.by, model), switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
     await keep(env, headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited), before?.content);
     return reply;
 }

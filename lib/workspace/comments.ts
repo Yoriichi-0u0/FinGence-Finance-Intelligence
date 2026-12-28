@@ -30,13 +30,15 @@ export const askAgainSchema = z.strictObject({ id: z.uuid() });
 const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 /**
  * What each record is called, whatever number a file gives it: its side, day, amount and whose it is. Several alike on one day are told apart by
- * their order. The key is the name of an open item (`itemOf`).
+ * their references, and only then by their order, because one file lists the newest first and another the oldest. The key is the name of an open
+ * item (`itemOf`).
  */
 export function recordNames(c: ProcessingContext): Map<string, string> {
-    const names = new Map<string, string>(), seen = new Map<string, number>();
-    const add = (item: string, base: string) => { const n = (seen.get(base) ?? 0) + 1; seen.set(base, n); names.set(item, `${base}|${n}`); };
-    for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), ['bank', r.date, r.signedAmount, (subjectOf(r) ?? plain(r.description)).slice(0, 160)].join('|'));
-    for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'));
+    const alike = new Map<string, { item: string; reference: string }[]>(), names = new Map<string, string>();
+    const add = (item: string, base: string, reference: string) => { const list = alike.get(base); if (list) list.push({ item, reference }); else alike.set(base, [{ item, reference }]); };
+    for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), ['bank', r.date, r.signedAmount, (subjectOf(r) ?? plain(r.description)).slice(0, 160)].join('|'), plain(r.reference));
+    for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'), plain(l.reference ?? ''));
+    for (const [base, list] of alike) [...list].sort((a, b) => a.reference < b.reference ? -1 : a.reference > b.reference ? 1 : 0).forEach((x, n) => names.set(x.item, `${base}|${n + 1}`));
     return names;
 }
 /** Whether this comment still says that the payment needs nobody. */
@@ -58,3 +60,5 @@ export function explainedIn(c: ProcessingContext, comments: Comment[]): Map<stri
     }
     return out;
 }
+/** The same as names of open items (`itemOf`). */
+export const explainedItems = (c: ProcessingContext, comments: Comment[]): ReadonlySet<string> => new Set([...explainedIn(c, comments).keys()].map(id => `bank:${id}`));
