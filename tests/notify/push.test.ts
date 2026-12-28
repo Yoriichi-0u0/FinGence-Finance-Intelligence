@@ -33,6 +33,8 @@ describe('the signing key', () => {
     });
 });
 
+it('names FinGence\'s own address where Vercel names none, and no one\'s account', () => { vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', ''); const claims = JSON.parse(raw(signedBy(pushKey(SECRET)!, APPLE).split('.')[1]).toString()); expect(claims.sub).toBe('https://fingence-financeintelligence.vercel.app'); });
+
 describe('where a message may go', () => {
     it('only to the push services of the browsers, never to an address someone made up', () => {
         for (const yes of [APPLE, 'https://fcm.googleapis.com/fcm/send/x:y', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x', 'https://jmt17.google.com/fcm/send/x']) expect(knownService(yes), yes).toBe(true);

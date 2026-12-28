@@ -43,7 +43,7 @@ export function encrypt(text: string, device: Pick<Device, 'p256dh' | 'auth'>, f
 }
 
 /** How a push service could reach whoever sends: FinGence's own address, and nobody's email. */
-const contact = () => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || 'github.com/Yoriichi-0u0/FinGence-Finance-Intelligence'}`;
+const contact = () => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || 'fingence-financeintelligence.vercel.app'}`;
 export function signedBy(key: PushKey, endpoint: string, now = Date.now()): string {
     const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
     const text = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 3_600, sub: contact() })}`;
@@ -52,18 +52,21 @@ export function signedBy(key: PushKey, endpoint: string, now = Date.now()): stri
 
 /** Undelivered until the evening, it is no longer worth a buzz. A newer one takes the place of one that still waits (`Topic`). It is the only one of
  *  the day, so a phone that saves its battery need not hold it back (`Urgency`). */
-const KEEP_SECONDS = 10 * 3_600, pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
+const KEEP_SECONDS = 10 * 3_600, TRIES = 3, ONE_TRY_MS = 10_000, BETWEEN_MS = 1_000;
+/** The longest one message can take. */
+export const SLOWEST_MS = TRIES * ONE_TRY_MS + (TRIES - 1) * BETWEEN_MS;
+const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 export async function push(device: Device, message: object, key: PushKey, { transport = fetch, sleep = pause }: { transport?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {}): Promise<Sent> {
     if (!knownService(device.endpoint)) return 'GONE';
     let body: Buffer<ArrayBuffer>;
     // Keys that are no keys: the device can never be reached with them.
     try { body = Buffer.from(encrypt(JSON.stringify(message), device)); } catch { return 'GONE'; }
-    for (let left = 2; ; left--) {
-        const r = await transport(device.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), body, headers: { Authorization: signedBy(key, device.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(KEEP_SECONDS), Urgency: 'high', Topic: 'fingence' } }).catch(() => null);
+    for (let left = TRIES - 1; ; left--) {
+        const r = await transport(device.endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(ONE_TRY_MS), body, headers: { Authorization: signedBy(key, device.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(KEEP_SECONDS), Urgency: 'high', Topic: 'fingence' } }).catch(() => null);
         if (r?.ok) return 'SENT';
         if (r?.status === 404 || r?.status === 410) return 'GONE';
         // A refusal stays one; a service that is busy or out of reach is asked twice more.
         if (!left || (r && r.status !== 429 && r.status < 500)) { console.error(JSON.stringify({ event: 'NOTICE_NOT_SENT', service: new URL(device.endpoint).hostname, status: r?.status ?? null })); return 'FAILED'; }
-        await sleep(1_000);
+        await sleep(BETWEEN_MS);
     }
 }

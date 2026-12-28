@@ -4,8 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 vi.mock('server-only', () => ({}));
 import { NextRequest } from 'next/server';
 import { changeDevice, noticeKey } from '../../lib/server/notify/http';
-import { dailyNotices } from '../../lib/server/notify/cron';
-import { pushKey } from '../../lib/server/notify/push';
+import { dailyNotices, LAST_START_MS } from '../../lib/server/notify/cron';
+import { pushKey, SLOWEST_MS } from '../../lib/server/notify/push';
 import * as h from '../../lib/server/workspace/handlers';
 import { proxy } from '../../proxy';
 import { agentWorld, post } from '../agent/world';
@@ -17,7 +17,7 @@ const SECRET = '1f'.repeat(32), CRON = 'a-long-secret-for-the-daily-call', keys 
 const carrier = (async (url: string, init: RequestInit) => { sent.push({ url, init }); return new Response(null, { status: answer(url) }); }) as unknown as typeof fetch;
 const at = (name: string) => `https://web.push.apple.com/${name}`, deps = (secret = SECRET) => ({ store: w.deps.store, transport: w.deps.transport, carrier, sleep: async () => undefined, secret });
 async function device(who: string | undefined, action: string, name: string, more: object = {}, secret?: string) { const r = await changeDevice(post('/api/workspace/device', who, { action, endpoint: at(name), ...(action === 'ON' ? keys() : {}), ...more }), deps(secret)); return { status: r.status, body: await r.json().catch(() => null) }; }
-async function daily(auth = `Bearer ${CRON}`, secret?: string, cron: string | undefined = CRON) { const r = await dailyNotices(new Request('http://localhost:3000/api/cron/notices', { headers: { authorization: auth } }), { ...deps(secret), cron }); return { status: r.status, body: await r.json().catch(() => null) }; }
+async function daily(auth = `Bearer ${CRON}`, secret?: string, cron: string | undefined = CRON, now?: () => number) { const r = await dailyNotices(new Request('http://localhost:3000/api/cron/notices', { headers: { authorization: auth } }), { ...deps(secret), cron, now }); return { status: r.status, body: await r.json().catch(() => null) }; }
 const told = () => sent.map(s => s.url.split('/').pop()).sort(), rows = async <T,>(sql: string) => (await w.db.query<T>(sql)).rows, member = async (name: string) => (await rows<{ id: string }>(`select id::text from fingence_workspace.members where email = '${name}@example.invalid'`))[0].id;
 let day = 0;
 /** A morning with this many new things. `by`: who asked Fin to look. */
@@ -77,6 +77,13 @@ describe('the notification of the day', () => {
     });
     it('has the same secret as the other call, and without a signing key it takes nothing', async () => {
         await device(w.finance, 'ON', 'phone'); await morning(1); expect((await daily('Bearer wrong')).status).toBe(401); expect((await daily(undefined, undefined, '')).status).toBe(404); expect((await daily(undefined, '')).body).toEqual({ code: 'NO_PUSH_KEY' }); expect(sent).toEqual([]); expect((await daily()).body.devices).toBe(1);
+    });
+    it('ends in time while a push service is down: what is left is counted as a failure, and what is gone was forgotten on the way', async () => {
+        for (let n = 0; n < 9; n++) { await device(w.finance, 'ON', `a${n}`); await device(w.other, 'ON', `b${n}`); } await morning(1);
+        // Every message takes a minute of this clock, and the first ones find their device gone.
+        let clock = 0, first = 3; answer = () => { clock += 60_000; return first-- > 0 ? 410 : 201; }; const r = await daily(undefined, undefined, CRON, () => clock);
+        expect(r.status).toBe(500); expect(r.body.devices).toBe(18); expect(r.body.counts.GONE).toBe(3); expect(r.body.counts.LEFT).toBeGreaterThan(0); expect(Object.values(r.body.counts as Record<string, number>).reduce((a, b) => a + b)).toBe(18); expect(await rows(`select 1 from fingence_workspace.fin_devices`)).toHaveLength(15);
+        const route = readFileSync('app/api/cron/notices/route.ts', 'utf8'), life = Number(route.match(/maxDuration = (\d+)/)![1]) * 1000; expect(LAST_START_MS + SLOWEST_MS + 15_000).toBeLessThan(life);
     });
     it('forgets a device that is gone, and one that failed shows as a failure', async () => {
         await device(w.finance, 'ON', 'phone'); await device(w.finance, 'ON', 'laptop'); await device(w.other, 'ON', 'desk'); answer = url => url.endsWith('phone') ? 410 : url.endsWith('desk') ? 500 : 201; await morning(1);
