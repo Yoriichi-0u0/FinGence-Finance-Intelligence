@@ -27,7 +27,7 @@ const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 
 /** The page by itself, drawn from what the server said. */
 export function InboxShown({ data, name, admin, paused, busy, problem, opening, onChange, onOpen }: { data: InboxView; name: string; admin: boolean; paused: boolean; busy: Change['action'] | null; problem: string | null; opening: string | null; onChange: (c: Change) => void; onOpen: (run: string) => void }) {
-    const heading = useId(), { inbox } = data, { now } = latest(data), running = data.mornings.some(m => m.day === data.today && m.status === 'RUNNING') || busy === 'LOOK';
+    const heading = useId(), { inbox } = data, { now, broke, running: atWork } = latest(data), running = atWork || busy === 'LOOK';
     return <>
         <Header />
         <section aria-labelledby={heading} data-inbox={inbox ? 'ON' : 'OFF'} className="rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7">
@@ -36,7 +36,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
                     <h2 id={heading} className="text-[20px] font-bold tracking-[-0.01em]">{inbox ? COMPANY.name : 'The inbox is off'}</h2>
                     <p role="status" className={`mt-1.5 max-w-[62ch] ${quiet}`}>{running ? `${name} is reading the papers. When something is new, that takes up to a minute.`
                         : !inbox ? `Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`
-                        : `A made-up company: its bank statement and books come in every working day. ${now ? `${name} has looked at today’s papers.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at today’s papers yet.`}`}</p>
+                        : `A made-up company: its bank statement and books come in every working day. ${now ? `${name} has looked at the newest papers.` : broke ? `${name} could not check the newest papers. You can ask again.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at the newest papers yet.`}`}</p>
                 </div>
                 <div className="flex flex-wrap gap-2.5">
                     {inbox && !now ? <button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>{running ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <Sunrise aria-hidden="true" size={16} />}Look now</button> : null}

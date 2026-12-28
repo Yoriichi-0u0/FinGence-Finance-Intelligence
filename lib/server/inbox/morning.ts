@@ -8,7 +8,7 @@ import { savedRunPayload } from '../../history/saved-run';
 import { addDays, COMPANY, papersThrough, workingDay } from '../../inbox/company';
 import { newsOf, type News, type Said } from '../../inbox/news';
 import { readAnswers } from '../../workspace/answers';
-import type { ThingContent } from '../../workspace/inbox';
+import type { KeptContent } from '../../workspace/inbox';
 import { readTold } from '../../workspace/told';
 import { claudeDoes, type ClaudeDeps } from '../ai/claude';
 import { contentOf } from '../agent/kept';
@@ -27,33 +27,39 @@ import { knownFrom } from '../workspace/told';
 export type MorningDeps = HistoryDeps & ClaudeDeps & { /** Tests give other papers. */ papers?: (through: string) => { name: string; text: string }[] };
 /** `member`: whoever clicked, or null when it began by itself. Then the team's pause holds, before the first step and before every AI call. */
 export type Whose = { organizationId: string; member: Pick<Principal, 'memberId'> | null };
-export type Looked = { status: 'NO_PAPERS' | 'QUIET' | 'FOUND' | 'FAILED' } | { error: string };
-type Begun = { id: string; startedAt: string; ai: boolean; before: string | null; said: Said[]; told: unknown; answers: unknown };
-type Result = { status: 'NO_PAPERS' | 'QUIET' | 'FOUND' | 'FAILED'; reason?: string; through: string; papers: string[]; stillOpen?: number; more?: number; run?: string | null; settled?: string[]; things?: { kind: News['kind']; key: string; day: string | null; content: ThingContent }[] };
+export type Looked = { status: 'QUIET' | 'FOUND' | 'FAILED' } | { error: string };
+/** The last day the papers of a morning hold: the working day before. */
+export const papersDue = (day: string) => workingDay(addDays(day, -1));
+type Begun = { id: string; startedAt: string; ai: boolean; since: string | null; said: Said[]; told: unknown; answers: unknown };
+type Result = { status: 'QUIET' | 'FOUND' | 'FAILED'; reason?: string; papers: string[]; watchSince?: string; stillOpen?: number; more?: number; run?: string | null; settled?: string[]; things?: { kind: News['kind']; key: string; day: string | null; content: KeptContent }[] };
 /** Without a morning before, this many days back are news for what the team asked to be told. */
 const FIRST_LOOK_DAYS = 7;
+const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 /** Shorter than the function lives, so what code found is still said when the model takes too long. */
 const LIMITS = { ms: 150_000 };
 
 export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps): Promise<Looked> {
-    const { organizationId, member } = whose, call = <T>(fn: string, args: Record<string, unknown>) => rpc<T>(fn, args, deps.store, deps.transport);
-    const begun = await call<Begun>('fingence_workspace_begin_morning', { p_org: organizationId, p_member: member?.memberId ?? null, p_day: day, p_business: COMPANY.id });
+    const { organizationId, member } = whose, through = papersDue(day), call = <T>(fn: string, args: Record<string, unknown>) => rpc<T>(fn, args, deps.store, deps.transport);
+    const begun = await call<Begun>('fingence_workspace_begin_morning', { p_org: organizationId, p_member: member?.memberId ?? null, p_day: day, p_through: through, p_business: COMPANY.id });
     if (!begun.ok) return { error: begun.error };
-    const through = workingDay(addDays(day, -1));
     let names: string[] = [];
     const finish = async (r: Omit<Result, 'through' | 'papers'>): Promise<Looked> => {
-        const done = await call('fingence_workspace_finish_morning', { p_id: begun.value.id, p_started: begun.value.startedAt, p_result: { through, papers: names, ...r } satisfies Result });
-        return done.ok ? { status: r.status } : { error: done.error };
+        // The model was paid for by now, so a store that does not answer at once is asked again before that is lost.
+        for (let left = 3; ; left--) {
+            const done = await call('fingence_workspace_finish_morning', { p_id: begun.value.id, p_started: begun.value.startedAt, p_result: { papers: names, ...r } satisfies Result });
+            if (done.ok) return { status: r.status };
+            if (!left || !done.error.startsWith('STORE_')) return { error: done.error };
+            await (deps.sleep ?? pause)(1_000);
+        }
     };
     try {
-        if (begun.value.before === through) return await finish({ status: 'NO_PAPERS' });
         const files = (deps.papers ?? papersThrough)(through);
         names = files.map(f => f.name);
         const documents = files.map((f): DocumentInput => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' }));
         const context = await processDocuments(documents);
         // Figures that did not pass are never news: the morning says that it could not look, and may be tried again.
         if (context.status === 'QUARANTINED' || !context.scope || !context.outputs.reconciliation) return await finish({ status: 'FAILED', reason: 'PAPERS_SET_ASIDE' });
-        const told = readTold(begun.value.told), news = newsOf(context, begun.value.said, told, begun.value.before ?? addDays(through, -FIRST_LOOK_DAYS)), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled };
+        const told = readTold(begun.value.told), news = newsOf(context, begun.value.said, told, begun.value.since ?? addDays(through, -FIRST_LOOK_DAYS)), same = { stillOpen: news.stillOpen, more: news.more, settled: news.settled, watchSince: news.watchSince };
         if (!news.things.length) return await finish({ status: 'QUIET', ...same });
         const saved = await saveRun(organizationId, member?.memberId ?? null, await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString()), documents, deps);
         const items = news.things.flatMap(t => t.kind === 'OPEN' ? [t.item] : []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, context, items, knownFrom(told, readAnswers(begun.value.answers), context), 'error' in saved ? null : saved.id, deps) : null;
@@ -66,10 +72,10 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
 
 type Checked = Extract<MonthEndReply, { status: 'CHECKED' }>;
 /** What stands on the card. Without the model's words the title and the ending still say which record it is and what to compare or find. */
-function contentFor(t: News, c: ProcessingContext, written: Checked | null): ThingContent {
-    if (t.kind === 'WATCH') return { title: t.title, sentences: [[{ text: t.text }]], by: null, end: null, item: null, asked: { said: t.said, by: t.by } };
+function contentFor(t: News, c: ProcessingContext, written: Checked | null): KeptContent {
+    if (t.kind === 'WATCH') return { title: t.title, sentences: [[{ text: t.text }]], by: null, end: null, item: null, told: t.told };
     const said = written?.items.find(i => i.item === t.item), index = groundingIndex(c)!;
-    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: said?.sentences ?? [], by: said ? written!.by : null, end: said?.end ?? endOf(index, t.record, []), item: t.item, asked: null };
+    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: said?.sentences ?? [], by: said ? written!.by : null, end: said?.end ?? endOf(index, t.record, []), item: t.item, told: null };
 }
 
 /** Claude looks into the new records, by the same rules and checks as the month-end check, or null when it could not. */

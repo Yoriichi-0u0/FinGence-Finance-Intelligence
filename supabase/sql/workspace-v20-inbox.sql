@@ -1,7 +1,8 @@
 -- FinGence workspace v20: the company inbox and the morning check. Requires workspace-v19-fin-work.sql.
 --   - inboxes: whether the team's inbox is on, since when, and who turned it on. The papers themselves are not kept here: they are worked out from
 --     the date (lib/inbox/company.ts), and a morning that finds something keeps its papers as a saved run.
---   - fin_mornings: one row for each morning Fin looked, with what came of it. A day is looked at once, by whoever comes first.
+--   - fin_mornings: one row for each set of papers Fin looked at, with what came of it. The same papers are looked at once, by whoever comes
+--     first: after a weekend there is nothing new to look at, and what was said of Friday's papers stands.
 --   - fin_things: what Fin said, at most three a morning. `key` names the record or the rule, once for the organization: nothing is said twice.
 --   - saved_runs.by_fin: a run that Fin saved by itself, so it belongs to no person. Only an Admin deletes it.
 -- Three new tables, one new column and seven functions the app calls. Five functions are replaced: plan_save, save_run and save_finding also take work without a
@@ -22,23 +23,24 @@ create table if not exists fingence_workspace.inboxes (
 create table if not exists fingence_workspace.fin_mornings (
     id uuid primary key default gen_random_uuid(),
     organization_id uuid not null references fingence_workspace.organizations(id),
-    -- The day in Malaysia, where the team works.
+    -- The day Fin looked, in Malaysia, where the team works, and the last day the papers hold.
     day date not null,
-    status text not null check (status in ('RUNNING', 'NO_PAPERS', 'QUIET', 'FOUND', 'FAILED')),
+    through date not null,
+    status text not null check (status in ('RUNNING', 'QUIET', 'FOUND', 'FAILED')),
     reason text check (reason ~ '^[A-Z0-9_]{1,64}$'),
-    -- The last day the papers hold, and their names.
-    through date,
     papers jsonb not null default '[]' check (jsonb_typeof(papers) = 'array' and jsonb_array_length(papers) <= 10),
     -- Everything open in those papers, and what was new but did not fit in three.
     still_open int check (still_open >= 0),
     more int not null default 0 check (more >= 0),
+    -- From when on the next papers are news for the rules of the team: `through`, or earlier when a find of a rule did not fit.
+    watch_since date,
     run_id uuid references fingence_workspace.saved_runs(id) on delete set null,
     -- Who clicked, or null when it began by itself.
     member_id uuid references fingence_workspace.members(id) on delete set null,
     by_itself boolean not null,
     started_at timestamptz not null default now(),
     finished_at timestamptz,
-    unique (organization_id, day)
+    unique (organization_id, through)
 );
 create table if not exists fingence_workspace.fin_things (
     id uuid primary key default gen_random_uuid(),
@@ -49,7 +51,8 @@ create table if not exists fingence_workspace.fin_things (
     key text not null check (length(key) between 3 and 200),
     -- The day of the record it is about; null for one about a whole month.
     about_day date,
-    -- What was said: a title, the sentences and how it ends. Written by the server after every check.
+    -- What was said: a title, the sentences and how it ends. Written by the server after every check. A teammate's own sentence is not copied
+    -- here: `told` names it, so taking it back takes it from every card too.
     content jsonb not null check (jsonb_typeof(content) = 'object' and pg_column_size(content) < 20000),
     created_at timestamptz not null default now(),
     -- The morning it was no longer open in the papers.
@@ -79,16 +82,21 @@ language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('refused', coalesce(fingence_workspace.fin_refused(p_org), (select 'AI_OFF' from fingence_workspace.organizations o where o.id = p_org and not o.ai_enabled)))
 $$;
 
--- The inbox and the last month of mornings, newest first, for any active member.
+-- A check that broke off without a word: ten minutes is longer than any request lives.
+create or replace function fingence_workspace.cut_off(d fingence_workspace.fin_mornings) returns boolean
+language sql stable set search_path = '' as $$ select d.status = 'RUNNING' and d.started_at <= now() - interval '10 minutes' $$;
+revoke all on function fingence_workspace.cut_off(fingence_workspace.fin_mornings) from public, anon, authenticated;
+
+-- The inbox and the last 31 mornings, newest first, for any active member.
 create or replace function fingence_workspace.inbox_of(p_org uuid, p_member uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
     select jsonb_build_object(
         'inbox', (select jsonb_build_object('company', i.company, 'since', i.started_at, 'by', m.email, 'mine', i.member_id is not distinct from p_member) from fingence_workspace.inboxes i left join fingence_workspace.members m on m.id = i.member_id
             where i.organization_id = p_org and i.stopped_at is null),
-        'mornings', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'day', d.day, 'status', d.status, 'reason', d.reason, 'through', d.through, 'papers', d.papers, 'stillOpen', d.still_open, 'more', d.more, 'at', coalesce(d.finished_at, d.started_at),
+        'mornings', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'day', d.day, 'status', case when fingence_workspace.cut_off(d) then 'FAILED' else d.status end, 'reason', case when fingence_workspace.cut_off(d) then 'CUT_OFF' else d.reason end, 'through', d.through, 'papers', d.papers, 'stillOpen', d.still_open, 'more', d.more, 'at', coalesce(d.finished_at, d.started_at),
                 'run', d.run_id, 'byItself', d.by_itself, 'by', m.email, 'mine', d.member_id is not null and d.member_id = p_member,
-                'things', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'kind', t.kind, 'content', t.content, 'settledOn', t.settled_on, 'notUseful', t.not_useful_at is not null) order by t.place) from fingence_workspace.fin_things t where t.morning_id = d.id), '[]')) order by d.day desc)
-            from (select * from fingence_workspace.fin_mornings x where x.organization_id = p_org order by x.day desc limit 31) d left join fingence_workspace.members m on m.id = d.member_id), '[]'))
+                'things', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'kind', t.kind, 'content', (t.content - 'told') || jsonb_build_object('asked', (select jsonb_build_object('said', w.said, 'by', wm.email) from fingence_workspace.fin_told w left join fingence_workspace.members wm on wm.id = w.member_id where w.id::text = t.content->>'told' and w.organization_id = p_org)), 'settledOn', t.settled_on, 'notUseful', t.not_useful_at is not null) order by t.place) from fingence_workspace.fin_things t where t.morning_id = d.id), '[]')) order by d.through desc)
+            from (select * from fingence_workspace.fin_mornings x where x.organization_id = p_org order by x.through desc limit 31) d left join fingence_workspace.members m on m.id = d.member_id), '[]'))
 $$;
 revoke all on function fingence_workspace.inbox_of(uuid, uuid) from public, anon, authenticated;
 create or replace function public.fingence_workspace_inbox(p_token_hash text) returns jsonb
@@ -119,40 +127,40 @@ begin
     return fingence_workspace.inbox_of(a.organization_id, a.member_id);
 end $$;
 
--- A morning that is over, or that someone is at work on. One that broke off is free again after ten minutes, longer than any request lives.
+-- Papers that were looked at, or that someone is at work on. One that broke off is free again.
 create or replace function fingence_workspace.morning_taken(d fingence_workspace.fin_mornings) returns text
 language sql stable set search_path = '' as $$
-    select case when d.id is null or d.status = 'FAILED' then null when d.status <> 'RUNNING' then 'ALREADY_LOOKED' when d.started_at > now() - interval '10 minutes' then 'BUSY' end
+    select case when d.id is null or d.status = 'FAILED' or fingence_workspace.cut_off(d) then null when d.status <> 'RUNNING' then 'ALREADY_LOOKED' else 'BUSY' end
 $$;
 revoke all on function fingence_workspace.morning_taken(fingence_workspace.fin_mornings) from public, anon, authenticated;
 
--- The organizations whose morning has not been looked at yet, for the daily check.
-create or replace function public.fingence_workspace_mornings_due(p_day date) returns jsonb
+-- The organizations that have not looked at these papers yet, for the daily check.
+create or replace function public.fingence_workspace_mornings_due(p_through date) returns jsonb
 language sql stable security definer set search_path = '' as $$
     select coalesce(jsonb_agg(i.organization_id order by i.organization_id), '[]') from fingence_workspace.inboxes i
-        left join fingence_workspace.fin_mornings d on d.organization_id = i.organization_id and d.day = p_day
+        left join fingence_workspace.fin_mornings d on d.organization_id = i.organization_id and d.through = p_through
     where i.stopped_at is null and fingence_workspace.fin_refused(i.organization_id) is null and fingence_workspace.morning_taken(d) is null
 $$;
 
--- Takes the morning of a day, or says why not, with what the check needs to know. The server has already checked the session of whoever
+-- Takes the papers up to a day, or says why not, with what the check needs to know. The server has already checked the session of whoever
 -- clicked; without a member it began by itself, and then the team's pause holds.
-create or replace function public.fingence_workspace_begin_morning(p_org uuid, p_member uuid, p_day date, p_business text) returns jsonb
+create or replace function public.fingence_workspace_begin_morning(p_org uuid, p_member uuid, p_day date, p_through date, p_business text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare d fingence_workspace.fin_mornings; refused text := fingence_workspace.fin_refused(p_org); taken text;
 begin
     if p_member is not null and not exists (select 1 from fingence_workspace.members m where m.id = p_member and m.organization_id = p_org and m.active) then return jsonb_build_object('error', 'MEMBER_MISMATCH'); end if;
-    if p_day is null or p_business is null then return jsonb_build_object('error', 'INVALID_INPUT'); end if;
+    if p_day is null or p_through is null or p_business is null then return jsonb_build_object('error', 'INVALID_INPUT'); end if;
     if refused is not null and not (p_member is not null and refused = 'FIN_PAUSED') then return jsonb_build_object('error', refused); end if;
     perform pg_advisory_xact_lock(hashtextextended(p_org::text || 'inbox', 0));
     if not exists (select 1 from fingence_workspace.inboxes i where i.organization_id = p_org and i.stopped_at is null) then return jsonb_build_object('error', 'INBOX_OFF'); end if;
-    select * into d from fingence_workspace.fin_mornings x where x.organization_id = p_org and x.day = p_day;
+    select * into d from fingence_workspace.fin_mornings x where x.organization_id = p_org and x.through = p_through;
     taken := fingence_workspace.morning_taken(d);
     if taken is not null then return jsonb_build_object('error', taken); end if;
-    insert into fingence_workspace.fin_mornings (organization_id, day, status, member_id, by_itself) values (p_org, p_day, 'RUNNING', p_member, p_member is null)
-    on conflict (organization_id, day) do update set status = 'RUNNING', reason = null, member_id = excluded.member_id, by_itself = excluded.by_itself, started_at = now(), finished_at = null
+    insert into fingence_workspace.fin_mornings (organization_id, day, through, status, member_id, by_itself) values (p_org, p_day, p_through, 'RUNNING', p_member, p_member is null)
+    on conflict (organization_id, through) do update set status = 'RUNNING', day = excluded.day, reason = null, member_id = excluded.member_id, by_itself = excluded.by_itself, started_at = now(), finished_at = null
     returning * into d;
     return jsonb_build_object('id', d.id, 'startedAt', d.started_at, 'ai', (select o.ai_enabled from fingence_workspace.organizations o where o.id = p_org),
-        'before', (select x.through from fingence_workspace.fin_mornings x where x.organization_id = p_org and x.status in ('QUIET', 'FOUND', 'NO_PAPERS') order by x.day desc limit 1),
+        'since', (select coalesce(x.watch_since, x.through) from fingence_workspace.fin_mornings x where x.organization_id = p_org and x.status in ('QUIET', 'FOUND') and x.through < p_through order by x.through desc limit 1),
         'said', coalesce((select jsonb_agg(jsonb_build_object('key', t.key, 'kind', t.kind, 'day', t.about_day, 'settled', t.settled_on is not null)) from fingence_workspace.fin_things t where t.organization_id = p_org), '[]'),
         'told', fingence_workspace.told_of(p_org, null), 'answers', fingence_workspace.answers_of(p_org, null, p_business));
 end $$;
@@ -164,8 +172,8 @@ declare d fingence_workspace.fin_mornings;
 begin
     select * into d from fingence_workspace.fin_mornings x where x.id = p_id for update;
     if not found or d.status <> 'RUNNING' or d.started_at <> p_started then return jsonb_build_object('error', 'NOT_YOURS'); end if;
-    if p_result->>'status' not in ('NO_PAPERS', 'QUIET', 'FOUND', 'FAILED') then return jsonb_build_object('error', 'INVALID_INPUT'); end if;
-    update fingence_workspace.fin_mornings x set status = p_result->>'status', reason = p_result->>'reason', through = (p_result->>'through')::date, papers = coalesce(p_result->'papers', '[]'),
+    if p_result->>'status' not in ('QUIET', 'FOUND', 'FAILED') then return jsonb_build_object('error', 'INVALID_INPUT'); end if;
+    update fingence_workspace.fin_mornings x set status = p_result->>'status', reason = p_result->>'reason', watch_since = (p_result->>'watchSince')::date, papers = coalesce(p_result->'papers', '[]'),
         still_open = (p_result->>'stillOpen')::int, more = coalesce((p_result->>'more')::int, 0), run_id = (select r.id from fingence_workspace.saved_runs r where r.id = (p_result->>'run')::uuid and r.organization_id = d.organization_id), finished_at = now() where x.id = d.id;
     insert into fingence_workspace.fin_things (organization_id, morning_id, place, kind, key, about_day, content)
     select d.organization_id, d.id, n::int, t->>'kind', t->>'key', (t->>'day')::date, t->'content' from jsonb_array_elements(coalesce(p_result->'things', '[]')) with ordinality as x(t, n)
@@ -299,7 +307,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-    foreach f in array array['fingence_workspace_fin_may(uuid)', 'fingence_workspace_inbox(text)', 'fingence_workspace_set_inbox(text, boolean, text)', 'fingence_workspace_mornings_due(date)', 'fingence_workspace_begin_morning(uuid, uuid, date, text)',
+    foreach f in array array['fingence_workspace_fin_may(uuid)', 'fingence_workspace_inbox(text)', 'fingence_workspace_set_inbox(text, boolean, text)', 'fingence_workspace_mornings_due(date)', 'fingence_workspace_begin_morning(uuid, uuid, date, date, text)',
         'fingence_workspace_finish_morning(uuid, timestamptz, jsonb)', 'fingence_workspace_thing_useful(text, uuid, boolean)', 'fingence_workspace_plan_save(uuid, uuid, jsonb)', 'fingence_workspace_save_run(uuid, uuid, jsonb)',
         'fingence_workspace_history(text, text)', 'fingence_workspace_save_finding(uuid, uuid, text, text, jsonb, timestamptz)', 'fingence_workspace_backup(text, text, int)'] loop
         execute format('revoke execute on function public.%s from public, anon, authenticated', f);

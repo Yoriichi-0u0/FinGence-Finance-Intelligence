@@ -52,13 +52,20 @@ describe('what is news', () => {
     const rule = (more: object): Told => ({ id: 'r1', kind: 'RULE', said: 'Tell me', rule: more as Told['rule'], by: 'ana@example.invalid', mine: false, at: '2027-01-01T00:00:00Z' });
     const quietDay = async () => { for (let d = '2027-02-08'; ; d = addDays(d, 1)) if (workingDay(d) === d) { const c = await read(d), n = newsOf(c, needsYou(c).map(r => ({ key: openKey('DEMO-004', `bank:${r.bankRecordId}`), kind: 'OPEN' as const, day: d, settled: false })), [], d); if (!n.things.length) return { c, d }; } };
     const open = (c: ProcessingContext) => needsYou(c).map((r): Said => ({ key: openKey('DEMO-004', `bank:${r.bankRecordId}`), kind: 'OPEN', day: c.outputs.bankRows.find(b => b.rowId === r.bankRecordId)!.date, settled: false }));
-    it('more than three wait for the next morning, the newest and largest first', async () => {
+    it('more than three wait for the next papers, the newest first and then what leaves the papers soonest', async () => {
         const c = await read('2026-12-31'), all = newsOf(c, [], [], '2026-12-20'); expect(all.stillOpen).toBeGreaterThan(MOST); expect(all).toMatchObject({ more: all.stillOpen - MOST }); expect(all.things[0].day! > '2026-12-20').toBe(true);
         const next = newsOf(c, said(all.things), [], '2026-12-31'); expect(next.things).toHaveLength(Math.min(MOST, all.more)); expect(next.things.some(t => all.things.some(x => x.key === t.key))).toBe(false);
+        const older = all.things.filter(t => t.day! <= '2026-12-20').map(t => t.day!.slice(0, 7)); expect(older).toEqual([...older].sort());
+    });
+    it('a find of a rule that did not fit is said with the next papers, and one that was said is not said again', async () => {
+        const rules = [rule({ kind: 'PAYMENT', who: { by: 'ANYONE' }, direction: 'OUT', side: 'ABOVE', amount: '10000.00' }), { ...rule({ kind: 'PAYMENT', who: { by: 'CATEGORY', name: 'Ingredients' }, direction: 'OUT', side: 'ABOVE', amount: '100.00' }), id: 'r2' }];
+        let known: Said[] = [], since = '2026-12-24', day = '2026-12-31'; const lines: string[] = [];
+        for (let i = 0; i < 5; i++) { const n = newsOf(await read(day), known, rules, since); for (const t of n.things) if (t.kind === 'WATCH') lines.push(`${t.told} ${t.text}`); if (i === 0) expect(n).toMatchObject({ watchSince: since }); known = [...known, ...said(n.things)]; since = n.watchSince; do day = addDays(day, 1); while (workingDay(day) !== day); }
+        expect(lines.filter(l => l.startsWith('r1'))).toHaveLength(1); expect(lines.find(l => l.startsWith('r1'))).toMatch(/Staff Payroll on 30 December 2026/); const twice = lines.filter(l => l.startsWith('r2')).flatMap(l => l.match(/MYR [\d,.]+\d to [^,]+ on \d+ \w+ \d+/g) ?? []); expect(new Set(twice).size).toBe(twice.length);
     });
     it('a rule of the team speaks only about what came since, in one line however many there are', async () => {
         const { c, d } = await quietDay(), since = addDays(d, -7), r = rule({ kind: 'PAYMENT', who: { by: 'ANYONE' }, direction: 'OUT', side: 'ABOVE', amount: '100.00' }), n = newsOf(c, open(c), [r], since);
-        expect(n.things).toHaveLength(1); expect(n.things[0]).toMatchObject({ kind: 'WATCH', said: 'Tell me', by: 'ana@example.invalid', title: 'Any payment is above MYR 100.00', text: expect.stringMatching(/^MYR [\d,.]+ to .+ on \d+ February 2027, and MYR .+, and \d+ more\.$/) });
+        expect(n.things).toHaveLength(1); expect(n.things[0]).toMatchObject({ kind: 'WATCH', told: 'r1', title: 'Any payment is above MYR 100.00', text: expect.stringMatching(/^MYR [\d,.]+ to .+ on \d+ February 2027, and MYR .+, and \d+ more\.$/) });
         expect(newsOf(c, open(c), [r], d).things).toEqual([]); expect(newsOf(c, [...open(c), ...said(n.things)], [r], since).things).toEqual([]);
     });
     it('a month that is still going on is not called too low, and one that is over is', async () => {
@@ -71,6 +78,7 @@ describe('what is news', () => {
         const r = rule({ kind: 'MISSING', who: { by: 'PAYEE', name: 'Nobody Demo Rent' }, direction: 'OUT', byDay: 5 }), told = async (d: string, before: Said[] = []) => { const c = await read(d); return newsOf(c, [...open(c), ...before], [r], addDays(d, -1)).things; };
         expect(await told('2027-02-04')).toEqual([]); const now = await told('2027-02-05'); expect(now).toMatchObject([{ key: 'watch:r1:2027-02', text: expect.stringMatching(/^Nothing like it in February 2027 so far, up to 5 February 2027\.$/) }]); expect(await told('2027-02-08', said(now))).toEqual([]);
     });
+    it('a month that is over is not said to be "so far"', async () => { const c = await read('2027-03-01'), n = newsOf(c, open(c), [rule({ kind: 'MISSING', who: { by: 'PAYEE', name: 'Nobody Demo Rent' }, direction: 'OUT', byDay: null })], '2027-02-26'); expect(n.things).toMatchObject([{ text: 'Nothing like it in February 2027.' }]); });
     it('the same payment is not said as an open record and as a find of a rule', async () => {
         const p = plantedIn('2027-02').find(x => x.kind === 'STRANGER')!, c = await read(p.day), n = newsOf(c, open(c).filter(s => s.day !== p.day), [rule({ kind: 'NEW_PAYEE', direction: 'OUT', over: null })], addDays(p.day, -1));
         expect(n.things).toHaveLength(1); expect(n.things[0]).toMatchObject({ kind: 'OPEN' });

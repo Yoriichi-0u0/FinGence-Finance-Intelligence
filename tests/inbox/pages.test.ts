@@ -11,7 +11,7 @@ const { morningOf } = await import('../../components/workspace/team-latest');
 
 const thing = (more: Partial<Thing> = {}): Thing => ({ id: 't1', kind: 'OPEN', settledOn: null, notUseful: false, content: { title: 'MYR 10.00 to Someone, 4 January 2027', sentences: [[{ text: 'It stands out.' }]], by: 'Claude Opus 5.5', end: { kind: 'ASK', text: 'The invoice for MYR 10.00.' }, item: 'bank:1', asked: null }, ...more });
 const morning = (more: Partial<MorningView> = {}): MorningView => ({ id: 'm1', day: '2027-01-05', status: 'FOUND', reason: null, through: '2027-01-04', papers: ['a.csv'], stillOpen: 1, more: 0, at: '2027-01-04T22:05:00Z', run: 'r1', byItself: true, by: null, mine: false, things: [thing()], ...more });
-const view = (...mornings: MorningView[]): InboxView => ({ inbox: { company: 'DEMO-004', since: '2027-01-01T00:00:00Z', by: 'admin@example.invalid', mine: false }, today: '2027-01-05', mornings });
+const view = (...mornings: MorningView[]): InboxView => ({ inbox: { company: 'DEMO-004', since: '2027-01-01T00:00:00Z', by: 'admin@example.invalid', mine: false }, today: '2027-01-05', due: '2027-01-04', mornings });
 const draw = (data: InboxView, more: object = {}) => renderToStaticMarkup(createElement(InboxShown, { data, name: 'Biru', admin: false, paused: false, busy: null, problem: null, opening: null, onChange: () => undefined, onOpen: () => undefined, ...more }));
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|’/g, "'").replace(/\s+/g, ' ');
 const quiet = morning({ id: 'm0', status: 'QUIET', things: [], run: null });
@@ -19,17 +19,18 @@ const quiet = morning({ id: 'm0', status: 'QUIET', things: [], run: null });
 describe('what Today says about the morning', () => {
     it('nothing while the inbox is off or unread', () => { expect(morningOf(null, 'Fin')).toBe(null); expect(morningOf({ ...view(morning()), inbox: null }, 'Fin')).toBe(null); });
     it('how many new things still stand, and never an older morning as this one', () => {
-        expect(morningOf(view(morning({ more: 2 })), 'Fin')).toMatchObject({ new: 1, more: 2, waiting: false }); expect(morningOf(view(morning({ things: [thing({ notUseful: true })] })), 'Fin')).toMatchObject({ new: 0, line: 'Fin looked at this morning’s papers: nothing left to look at.' });
-        expect(morningOf(view(morning({ day: '2027-01-04' })), 'Fin')).toMatchObject({ new: 0, waiting: true, line: 'Fin has not looked at this morning’s papers yet. 1 from earlier mornings is still open.' });
+        expect(morningOf(view(morning({ more: 2 })), 'Fin')).toMatchObject({ new: 1, more: 2, waiting: false, title: '1 new thing this morning' }); expect(morningOf(view(morning({ stillOpen: 0, things: [thing({ notUseful: true })] })), 'Fin')).toMatchObject({ new: 0, line: 'Fin looked at the newest papers: nothing left to look at.' });
+        expect(morningOf(view(morning({ day: '2027-01-04', through: '2027-01-01' })), 'Fin')).toMatchObject({ new: 0, waiting: true, line: 'New papers came in. Fin has not looked at them yet.' });
     });
     it('a quiet morning in one line, with what is still open from before', () => {
-        expect(morningOf(view(quiet), 'Biru')!.line).toBe('Biru looked at this morning’s papers: nothing new.'); expect(morningOf(view(quiet, morning({ day: '2027-01-04', things: [thing(), thing({ id: 't2', settledOn: '2027-01-05' }), thing({ id: 't3' })] })), 'Biru')!.line).toMatch(/nothing new\. 2 from earlier mornings are still open\.$/);
-        expect(morningOf(view(morning({ status: 'NO_PAPERS', things: [] })), 'Biru')!.line).toMatch(/^No new papers/); expect(morningOf(view(morning({ status: 'FAILED', things: [] })), 'Biru')).toMatchObject({ waiting: true });
+        expect(morningOf(view({ ...quiet, stillOpen: 0 }), 'Biru')!.line).toBe('Biru looked at the newest papers: nothing new.'); expect(morningOf(view({ ...quiet, stillOpen: 2 }), 'Biru')!.line).toMatch(/nothing new\. 2 records in them are still open\.$/); expect(morningOf(view(quiet), 'Biru')!.line).toMatch(/1 record in them is still open\.$/);
     });
+    it('on a Monday, what was found in Friday\'s papers, and says so', () => { const v = { ...view(morning({ day: '2027-01-09', through: '2027-01-08' })), today: '2027-01-11', due: '2027-01-08' }; expect(morningOf(v, 'Fin')).toMatchObject({ new: 1, waiting: false, title: '1 new thing in Friday’s papers' }); });
+    it('that a check failed, and offers another', () => { expect(morningOf(view(morning({ status: 'FAILED', things: [] })), 'Biru')).toMatchObject({ waiting: true, line: 'Biru could not check the newest papers.' }); });
 });
 describe('the inbox page', () => {
     it('off: says what it would do, and only an Admin gets the button', () => { const off = { ...view(), inbox: null }; expect(words(draw(off))).toMatch(/made-up company.*An Admin can turn it on/); expect(draw(off)).not.toContain('data-turn'); expect(draw(off, { admin: true })).toContain('data-turn'); expect(draw(off)).not.toContain('data-look'); });
-    it('offers to look now only while today has not been looked at', () => { expect(draw(view(morning({ day: '2027-01-04' })))).toContain('data-look'); expect(draw(view(morning()))).not.toContain('data-look'); expect(draw(view(morning({ status: 'FAILED', things: [], papers: [] })))).toContain('data-look'); });
+    it('offers to look now only while today has not been looked at', () => { expect(draw(view(morning({ day: '2027-01-04', through: '2027-01-01' })))).toContain('data-look'); expect(draw(view(morning()))).not.toContain('data-look'); expect(draw(view(morning({ status: 'FAILED', things: [], papers: [] })))).toContain('data-look'); });
     it('says that a pause is why nobody looked, and that asking still works', () => { expect(words(draw(view(), { paused: true }))).toMatch(/Biru is paused, so nothing is looked at by itself\. You can still ask\./); });
     it('leads with the record and what to do; what the AI wrote waits behind a line that names it', () => {
         const html = draw(view(morning())), at = (t: string) => html.indexOf(t); expect(at('to Someone')).toBeLessThan(at('The invoice for')); expect(at('The invoice for')).toBeLessThan(at('What Fin saw')); expect(html).toMatch(/<details[^>]*>.*It stands out\..*Written by Claude Opus 5\.5, checked by FinGence/); expect(html).not.toMatch(/<details[^>]* open/);

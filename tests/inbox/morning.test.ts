@@ -40,7 +40,7 @@ async function daily(day: string, more: More & { secret?: string; auth?: string 
 const view = async (day: string, who = w.finance) => await (await inbox(get('/api/workspace/inbox', who), { ...w.deps, now: at(day) })).json() as InboxView;
 const calls = async () => (await w.db.query<{ feature: string; by_itself: boolean; member_id: string | null; processing_id: string | null }>('select feature, by_itself, member_id, processing_id from fingence_workspace.ai_calls')).rows;
 /** A morning after which nothing planted is left unsaid: every open record of that day counts as said. */
-async function caughtUp(day: string) { await turn(); for (let d = day, n = 0; n < 4; n++) { const r = await daily(d); if (r.body?.counts?.QUIET || r.body?.counts?.NO_PAPERS) return d; d = next(d); } throw Error('never quiet'); }
+async function caughtUp(day: string) { await turn(); for (let d = day, n = 0; n < 4; n++) { const r = await daily(d); if (r.body?.counts?.QUIET) return d; d = next(d); } throw Error('never quiet'); }
 const stranger = plantedIn('2027-02').find(p => p.kind === 'STRANGER')!, after = next(stranger.day);
 
 describe('turning the inbox on', () => {
@@ -78,7 +78,20 @@ describe('a morning', () => {
         const v = latest(await view(quiet)); expect(v.now).toMatchObject({ status: 'QUIET', things: [], run: null });
         const r = await daily(day); expect(r).toMatchObject({ body: { counts: { QUIET: 1 } }, sent: 0 }); expect(await calls()).toHaveLength(had); expect((await w.db.query('select 1 from fingence_workspace.saved_runs where by_fin')).rows).toHaveLength(runs);
     });
-    it('after a weekend day knows that no papers came', async () => { await turn(); await daily('2027-02-06'); expect((await daily('2027-02-07')).body).toMatchObject({ counts: { NO_PAPERS: 1 } }); expect((await daily('2027-02-08')).body).toMatchObject({ counts: { NO_PAPERS: 1 } }); expect((await view('2027-02-08')).mornings[0]).toMatchObject({ status: 'NO_PAPERS', papers: [], through: '2027-02-05' }); });
+    it('looks at Friday\'s papers once, and what it said of them stands until Tuesday brings new ones', async () => {
+        await turn(); const saturday = await daily('2027-02-06'); expect(saturday.body).toMatchObject({ counts: { FOUND: 1 } }); const had = (await calls()).length;
+        for (const day of ['2027-02-07', '2027-02-08']) { expect(await daily(day)).toMatchObject({ body: { due: 0 }, sent: 0 }); expect((await look(day)).sent).toBe(0); const v = await view(day); expect(v.mornings).toHaveLength(1); expect(latest(v).now).toMatchObject({ day: '2027-02-06', through: '2027-02-05', status: 'FOUND' }); }
+        expect(await calls()).toHaveLength(had); expect(latest(await view('2027-02-09')).now).toBe(null); expect((await daily('2027-02-09')).body).toMatchObject({ due: 1 });
+    });
+    it('that was cut off is not called at work for ever', async () => {
+        await turn(); const org = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id; await rpc('fingence_workspace_begin_morning', { p_org: org, p_member: null, p_day: after, p_through: stranger.day, p_business: 'DEMO-004' }, w.deps.store, w.deps.transport);
+        expect((await view(after)).mornings[0]).toMatchObject({ status: 'RUNNING' }); expect(await look(after)).toMatchObject({ status: 409, body: { code: 'BUSY' } });
+        await w.db.exec(`update fingence_workspace.fin_mornings set started_at = started_at - interval '11 minutes'`); expect((await view(after)).mornings[0]).toMatchObject({ status: 'FAILED', reason: 'CUT_OFF' }); expect((await look(after)).body.mornings[0]).toMatchObject({ status: 'FOUND' });
+    });
+    it('whose result could not be written down at once tries again, and pays the model only once', async () => {
+        await turn(); let failed = 0; const shaky: typeof fetch = async (url, init) => String(url).endsWith('finish_morning') && failed++ < 2 ? new Response('', { status: 503 }) : w.deps.transport(url, init);
+        const c = claude(), r = await dailyMorning(new Request('http://localhost:3000/api/cron/morning', { headers: { authorization: `Bearer ${SECRET}` } }), { ...w.deps, transport: shaky, now: at(after), client: c.client, sleep: async () => undefined, secret: SECRET }); expect(r.status).toBe(200); expect(failed).toBe(3); expect((await view(after)).mornings[0]).toMatchObject({ status: 'FOUND' }); expect(await daily(after)).toMatchObject({ sent: 0, body: { due: 0 } });
+    });
     it('says at most three things, and the record it is about, what to do and the period behind it are there without any AI', async () => {
         await turn(); vi.stubEnv('FINGENCE_CLAUDE_TASKS', ''); const r = await daily(after); expect(r).toMatchObject({ body: { counts: { FOUND: 1 } }, sent: 0 });
         const m = (await view(after)).mornings[0]; expect(m.things.length).toBeLessThanOrEqual(3); const t = m.things.find(x => x.content.item === `bank:${stranger.bankId}`)!;
@@ -138,7 +151,9 @@ describe('what the team told Fin', () => {
     it('is looked for every morning without a model, and says who asked', async () => {
         const quiet = await caughtUp('2027-02-01'); await w.db.exec('delete from fingence_workspace.ai_calls'); await rpc('fingence_workspace_tell', { p_token_hash: (await w.db.query<{ t: string }>(`select token_hash t from fingence_workspace.sessions s join fingence_workspace.members m on m.id = s.member_id where m.email = 'other@example.invalid' and s.ended_at is null limit 1`)).rows[0].t, p_kind: 'RULE', p_said: 'Tell me about payments over 100', p_rule: { kind: 'PAYMENT', who: { by: 'ANYONE' }, direction: 'OUT', side: 'ABOVE', amount: '100.00' } }, w.deps.store, w.deps.transport);
         let day = next(quiet), found: InboxView['mornings'][number] | undefined; for (let i = 0; i < 4 && !found?.things.some(t => t.kind === 'WATCH'); i++, day = next(day)) { await daily(day); found = (await view(day)).mornings[0]; }
-        expect(found!.things.find(t => t.kind === 'WATCH')!.content).toMatchObject({ title: 'Any payment is above MYR 100.00', asked: { said: 'Tell me about payments over 100', by: 'other@example.invalid' }, end: null, by: null }); if (found!.things.every(t => t.kind === 'WATCH')) expect(await calls()).toEqual([]);
+        expect(found!.things.find(t => t.kind === 'WATCH')!.content).toMatchObject({ title: 'Any payment is above MYR 100.00', asked: { said: 'Tell me about payments over 100', by: 'other@example.invalid' }, end: null, by: null }); expect(JSON.stringify((await w.db.query('select content from fingence_workspace.fin_things')).rows)).not.toMatch(/Tell me about|other@example/);
+        // The sentence is kept in one place, so taking it back takes it from every card too.
+        await w.db.exec('delete from fingence_workspace.fin_told'); expect((await view(day)).mornings.flatMap(m => m.things).find(t => t.kind === 'WATCH')!.content).toMatchObject({ title: 'Any payment is above MYR 100.00', asked: null }); if (found!.things.every(t => t.kind === 'WATCH')) expect(await calls()).toEqual([]);
     });
 });
 
@@ -162,12 +177,12 @@ describe('what the team does with it', () => {
 
 describe('the database', () => {
     it('lets only the service role call the new functions, and nobody read the tables', async () => {
-        for (const fn of ['fin_may(uuid)', 'inbox(text)', 'set_inbox(text, boolean, text)', 'mornings_due(date)', 'begin_morning(uuid, uuid, date, text)', 'finish_morning(uuid, timestamptz, jsonb)', 'thing_useful(text, uuid, boolean)', 'plan_save(uuid, uuid, jsonb)', 'save_run(uuid, uuid, jsonb)', 'save_finding(uuid, uuid, text, text, jsonb, timestamptz)'])
+        for (const fn of ['fin_may(uuid)', 'inbox(text)', 'set_inbox(text, boolean, text)', 'mornings_due(date)', 'begin_morning(uuid, uuid, date, date, text)', 'finish_morning(uuid, timestamptz, jsonb)', 'thing_useful(text, uuid, boolean)', 'plan_save(uuid, uuid, jsonb)', 'save_run(uuid, uuid, jsonb)', 'save_finding(uuid, uuid, text, text, jsonb, timestamptz)'])
             expect((await w.db.query(`select has_function_privilege('anon', 'public.fingence_workspace_${fn}', 'execute') a, has_function_privilege('authenticated', 'public.fingence_workspace_${fn}', 'execute') p, has_function_privilege('service_role', 'public.fingence_workspace_${fn}', 'execute') s`)).rows[0]).toEqual({ a: false, p: false, s: true });
         for (const t of ['inboxes', 'fin_mornings', 'fin_things']) expect((await w.db.query(`select relrowsecurity r, relforcerowsecurity f, has_table_privilege('authenticated', oid, 'select') p from pg_class where oid = 'fingence_workspace.${t}'::regclass`)).rows[0]).toEqual({ r: true, f: true, p: false });
     });
     it('a morning that was given up and taken again is not written over by the first', async () => {
-        await turn(); const org = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id, begin = () => rpc<{ id: string; startedAt: string }>('fingence_workspace_begin_morning', { p_org: org, p_member: null, p_day: after, p_business: 'DEMO-004' }, w.deps.store, w.deps.transport), end = (b: { id: string; startedAt: string }) => rpc('fingence_workspace_finish_morning', { p_id: b.id, p_started: b.startedAt, p_result: { status: 'QUIET', through: stranger.day, papers: [] } }, w.deps.store, w.deps.transport);
+        await turn(); const org = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id, begin = () => rpc<{ id: string; startedAt: string }>('fingence_workspace_begin_morning', { p_org: org, p_member: null, p_day: after, p_through: stranger.day, p_business: 'DEMO-004' }, w.deps.store, w.deps.transport), end = (b: { id: string; startedAt: string }) => rpc('fingence_workspace_finish_morning', { p_id: b.id, p_started: b.startedAt, p_result: { status: 'QUIET', papers: [] } }, w.deps.store, w.deps.transport);
         const first = await begin(); expect(await begin()).toEqual({ ok: false, error: 'BUSY' }); await w.db.exec(`update fingence_workspace.fin_mornings set started_at = started_at - interval '11 minutes'`); await new Promise(r => setTimeout(r, 5)); const second = await begin(); if (!first.ok || !second.ok) throw Error('not begun');
         expect(await end(first.value)).toEqual({ ok: false, error: 'NOT_YOURS' }); expect((await end(second.value)).ok).toBe(true); expect(await begin()).toEqual({ ok: false, error: 'ALREADY_LOOKED' });
     });

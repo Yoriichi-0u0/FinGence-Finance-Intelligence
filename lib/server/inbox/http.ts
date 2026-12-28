@@ -5,7 +5,7 @@ import { dayInMalaysia, readInbox } from '../../workspace/inbox';
 import { boundedJson, noStoreJson as json } from '../ai/request';
 import { processingGate, requireRole } from '../workspace/session';
 import { rpc } from '../workspace/store';
-import { lookAtMorning, type MorningDeps } from './morning';
+import { lookAtMorning, papersDue, type MorningDeps } from './morning';
 
 /** The company inbox for a signed-in person: everyone reads it, asks Fin to look and says what was of no use; an Admin turns it on and off. */
 export type InboxDeps = MorningDeps & { now?: () => number };
@@ -14,7 +14,8 @@ const refused = (error: string) => json({ code: STATUS[error] ? error : 'WORKSPA
 const off = () => new Response('Not found', { status: 404 });
 const today = (deps: InboxDeps) => dayInMalaysia((deps.now ?? Date.now)());
 type Answer = { ok: true; value: unknown } | { ok: false; error: string };
-const shown = (r: Answer, deps: InboxDeps) => r.ok ? json(readInbox(r.value, today(deps))) : refused(r.error);
+const viewed = (value: unknown, deps: InboxDeps) => readInbox(value, today(deps), papersDue(today(deps)));
+const shown = (r: Answer, deps: InboxDeps) => r.ok ? json(viewed(r.value, deps)) : refused(r.error);
 const read = (tokenHash: string, deps: InboxDeps) => rpc<unknown>('fingence_workspace_inbox', { p_token_hash: tokenHash }, deps.store, deps.transport);
 
 export async function inbox(request: Request, deps: InboxDeps) {
@@ -52,7 +53,7 @@ export async function paper(request: Request, deps: InboxDeps) {
     const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     const url = new URL(request.url), through = url.searchParams.get('through') ?? '', name = url.searchParams.get('name');
-    const now = await read(who.tokenHash, deps), known = now.ok && readInbox(now.value, today(deps)).mornings.some(m => m.through === through && m.papers.includes(name ?? ''));
+    const now = await read(who.tokenHash, deps), known = now.ok && viewed(now.value, deps).mornings.some(m => m.through === through && m.papers.includes(name ?? ''));
     const found = known && workingDay(through) === through ? papersThrough(through).find(p => p.name === name) : undefined;
     return found ? new Response(found.text, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="${found.name}"` } }) : refused('NOT_FOUND');
 }
