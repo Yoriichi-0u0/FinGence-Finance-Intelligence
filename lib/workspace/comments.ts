@@ -41,6 +41,22 @@ export function recordNames(c: ProcessingContext): Map<string, string> {
     for (const [base, list] of alike) [...list].sort((a, b) => a.reference < b.reference ? -1 : a.reference > b.reference ? 1 : 0).forEach((x, n) => names.set(x.item, `${base}|${n + 1}`));
     return names;
 }
+/**
+ * Keeps the words first and then does what follows them, such as finishing the item. When only what follows failed, trying again does not keep
+ * the same words a second time. `forget`: the box was closed, so the next words are new ones.
+ */
+export function wordsFirst() {
+    let kept: string | null = null;
+    return {
+        async run(words: string, keep: () => Promise<boolean>, then: () => Promise<boolean>): Promise<boolean> {
+            if (kept !== words) { if (!await keep()) return false; kept = words; }
+            if (!await then()) return false;
+            kept = null;
+            return true;
+        },
+        forget() { kept = null; },
+    };
+}
 /** Whether this comment still says that the payment needs nobody. */
 export const settles = (x: Comment) => x.normal && !x.again;
 /** The oldest first, as they were said. */

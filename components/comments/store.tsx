@@ -15,10 +15,12 @@ const tell = () => { for (const l of listeners) l(); }, subscribe = (l: () => vo
 /** The same list again changes nothing, so a page is not drawn anew every half minute. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const put = (business: string, list: Comment[]) => { if (same(lists.get(business), list)) return; lists = new Map(lists).set(business, list); tell(); };
-async function read(business: string) {
-    const mine = sitting, r = await fetch(`/api/workspace/comments${business === LATEST ? '' : `?business=${encodeURIComponent(business)}`}`, { cache: 'no-store' }).catch(() => null), body = r?.ok ? await r.json().catch(() => null) as { comments?: Comment[]; latest?: LatestComment[] } | null : null;
+/** How often something was written here. An answer to a question from before that is older than what is on screen. */
+const writes = new Map<string, number>(), written = (b: string) => writes.get(b) ?? 0;
+export async function read(business: string) {
+    const mine = sitting, before = written(business), r = await fetch(`/api/workspace/comments${business === LATEST ? '' : `?business=${encodeURIComponent(business)}`}`, { cache: 'no-store' }).catch(() => null), body = r?.ok ? await r.json().catch(() => null) as { comments?: Comment[]; latest?: LatestComment[] } | null : null;
     // An answer that comes after the person changed belongs to whoever was signed in then.
-    if (mine !== sitting || !body) return;
+    if (mine !== sitting || !body || before !== written(business)) return;
     if (body.latest) { if (!same(latest, body.latest)) { latest = body.latest; tell(); } } else if (body.comments) put(business, body.comments);
 }
 const whenSeen = () => { if (document.visibilityState === 'visible') for (const b of watched.keys()) void read(b); };
@@ -37,6 +39,8 @@ function useWatched(business: string | null) {
 }
 /** Of one business; null while it is not known, and where nobody signs in. */
 export function useComments(business: string | null): Comment[] | null { const on = useWatched(business), all = useSyncExternalStore(subscribe, () => lists, () => null); return on && business !== null ? all?.get(business) ?? null : null; }
+/** The same without a page. */
+export const commentsNow = (business: string): Comment[] | null => lists.get(business) ?? null;
 /** The last few of the whole team. */
 export function useLatestComments(): LatestComment[] | null { const on = useWatched(LATEST), all = useSyncExternalStore(subscribe, () => latest, () => null); return on ? all : null; }
 
@@ -47,7 +51,7 @@ const PROBLEM: Record<string, string> = {
 async function change(business: string, method: 'POST' | 'PATCH' | 'DELETE', query: string, body?: object): Promise<string | null> {
     const mine = sitting, r = await fetch(`/api/workspace/comments${query}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => null), got = await r?.json().catch(() => null) as { comments?: Comment[]; code?: string; reason?: string } | null;
     if (!r?.ok || !got?.comments) { if (got?.code === 'NOT_FOUND') void read(business); return PROBLEM[got?.code ?? ''] ?? got?.reason ?? 'That could not be saved. Please try again.'; }
-    if (mine === sitting) { put(business, got.comments); if (watched.has(LATEST)) void read(LATEST); }
+    if (mine === sitting) { for (const b of [business, LATEST]) writes.set(b, written(b) + 1); put(business, got.comments); if (watched.has(LATEST)) void read(LATEST); }
     return null;
 }
 /** Null when it was kept, otherwise what went wrong. */

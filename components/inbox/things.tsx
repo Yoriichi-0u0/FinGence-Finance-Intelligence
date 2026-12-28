@@ -37,7 +37,7 @@ function Title({ children }: { children: string }) {
 }
 
 function Card({ t, H, busy, onUseful, at }: { t: Thing; H: 'h2' | 'h3'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {
-    const talk = useThingComments(at, t.content.title), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
+    const talk = useThingComments(at, t.content), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
     return <li data-thing={t.kind} className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
         <div className="grow p-4 [overflow-wrap:anywhere] sm:px-5">
             {c.asked ? <p className="mb-1 text-[14px] leading-snug text-[var(--muted)]">{c.asked.by ? `${whoDid({ by: c.asked.by, mine: false })} asked ${name}` : `The team asked ${name}`}: “{c.asked.said}”</p> : null}

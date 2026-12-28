@@ -78,7 +78,7 @@ type Ready = Extract<SavedPeriod, { ok: true }>;
  */
 async function knownEnv(period: Ready, headers: Headers, deps: AgentHttpDeps, now = false) {
     const base = period.index.context, { instructions, comments, explained } = await teamKnows(headers, deps, base), context = now ? withExplained(base, explainedIn(base, comments)) : base;
-    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context)! }, headers, deps, instructions, explained);
+    return agentEnv(context === base ? period : { ...period, index: groundingIndex(context) ?? period.index }, headers, deps, instructions, explained);
 }
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */

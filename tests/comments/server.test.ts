@@ -74,6 +74,11 @@ describe('the morning check', () => {
         const before = await look(); expect(before.map(b => b.title)).toContain('MYR 7,603.43 to Beras Demo Trading, 10 December 2026'); const [{ id }] = (await w.db.query<{ id: string }>(`select run_id::text id from fingence_workspace.fin_mornings`)).rows;
         expect((await say(w.finance, 'The yearly rice contract.', { run: id, item: 'bank:B-BAYU-202612-0018', normal: true })).status).toBe(200); const after = await look(); expect(after.map(a => a.title)).not.toContain('MYR 7,603.43 to Beras Demo Trading, 10 December 2026'); expect(after[0].open).toBe(before[0].open - 1); expect((await commentsFor({ organizationId }, 'DEMO-004', w.deps))[0].mine).toBe(false);
     });
+    it('keeps the payment\'s own name on its card, the one a comment on it gets', async () => {
+        await w.db.exec(`delete from fingence_workspace.inboxes; insert into fingence_workspace.inboxes (organization_id, company) select id, 'DEMO-004' from fingence_workspace.organizations; delete from fingence_workspace.fin_things; delete from fingence_workspace.fin_mornings`); await lookAtMorning({ organizationId, member: null }, '2026-12-28', { ...w.deps, papers: () => papersThrough('2026-12-25') });
+        const [card] = (await w.db.query<{ item: string; record: string; run: string }>(`select t.content->>'item' item, t.content->>'record' record, d.run_id::text run from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id where t.kind = 'OPEN' order by t.place`)).rows;
+        expect(card.record).toMatch(/^bank\|/); expect((await say(w.finance, 'Seen.', { run: card.run, item: card.item })).body.comments[0].record).toBe(card.record);
+    });
 });
 
 describe('what is kept for the team', () => {

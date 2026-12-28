@@ -13,6 +13,8 @@ export const contentSchema = z.object({
     end: z.object({ kind: z.enum(['COMPARE', 'ASK']), text: z.string() }).nullable(),
     /** The name of the open record (lib/workspace/work.ts). */
     item: z.string().nullable(),
+    /** The payment's own name (`recordNames`), which tells two alike on one day apart. A card from before v22 has none. */
+    record: z.string().nullish(),
     /** The sentence a teammate told Fin, when a rule found it, while it still stands. It is read from where it is kept, never copied. */
     asked: z.object({ said: z.string(), by: z.string().nullable() }).nullable(),
 });
@@ -42,10 +44,12 @@ export function latest(v: InboxView): { now: MorningView | null; broke: boolean;
 }
 /** What still stands of what Fin said: not settled, not explained by the team, and not put away as of no use. */
 export const standing = (m: MorningView | null): Thing[] => (m?.things ?? []).filter(t => !t.settledOn && !t.notUseful && !t.explainedBy);
-/** The mornings with what the team explained since: such a card needs nobody any more, and comes back when someone asks again. */
+/** Whether a comment is about the payment on this card. A card without the payment's name goes by its words. */
+export const aboutThing = (t: Pick<ThingContent, 'title' | 'record'>, x: Pick<Comment, 'title' | 'record'>): boolean => t.record ? x.record === t.record : x.title === t.title;
+/** The mornings with what the team explained since: such a card needs nobody any more, and comes back when someone asks again. Never by its words alone: those can be another payment's. */
 export function withReasons(v: InboxView, comments: Comment[]): InboxView {
-    const by = new Map(comments.filter(settles).sort((a, b) => a.at.localeCompare(b.at)).map(c => [c.title, whoDid(c)]));
-    return by.size ? { ...v, mornings: v.mornings.map(m => ({ ...m, things: m.things.map(t => { const who = t.kind === 'OPEN' ? by.get(t.content.title) : undefined; return who ? { ...t, explainedBy: who } : t; }) })) } : v;
+    const by = new Map(comments.filter(settles).sort((a, b) => a.at.localeCompare(b.at)).map(c => [c.record, whoDid(c)]));
+    return by.size ? { ...v, mornings: v.mornings.map(m => ({ ...m, things: m.things.map(t => { const who = t.kind === 'OPEN' && t.content.record ? by.get(t.content.record) : undefined; return who ? { ...t, explainedBy: who } : t; }) })) } : v;
 }
 
 /** The mornings as the inbox lists them: what came of the newest papers, then the earlier ones, where quiet mornings in a row are one. A check that is going on is said above the list, and so is one that failed on the newest papers while the inbox is on (`failed`). */
