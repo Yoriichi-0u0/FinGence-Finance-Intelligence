@@ -10,6 +10,7 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **On an iPhone, the keyboard no longer covers Fin's message box:** Fin opens with its suggested questions in sight, and the keyboard comes when you tap the box. The name at the top, the button to close Fin, the conversation and the box then all stay above the keyboard, and the page behind Fin is where you left it when you close it. (#NNN)
 - **See what Fin did, and pause it:** "What Fin did" in the account menu lists Fin's work of the last 30 days, with the period, who started it, how long it took and what it cost. One button there stops everything Fin does by itself, for the whole team and also halfway: the month-end check, the review and the matching suggestions. Your questions and every button still work. Whoever paused it, or an Admin, lets it go on. (#260)
 - **The Technical log says who started each AI call:** a person, or FinGence by itself. (#260)
 - **Fin asks what only you can know:** on Today, one question at a time, such as "What was the MYR 7,450.00 to Kilat Demo Trading for?". Answer in your own words, or skip it. The next time that payee comes up, everyone in the team sees what was said, by whom and when, and Fin can use it in its answers and in the month-end check. FinGence chooses the question from your records, and asks nothing twice. An answer can be changed or removed. It closes no item and changes no figure. (#259)
