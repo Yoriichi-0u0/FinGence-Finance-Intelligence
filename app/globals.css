@@ -212,12 +212,12 @@
     --loom: #17171c;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
-    --dye-today: #090c46;
-    --dye-documents: #001b1c;
-    --dye-books: #28003a;
-    --dye-outlook: #34001a;
-    --dye-reports: #041c05;
-    --dye-none: #001830;
+    --dye-today: #181e7d;
+    --dye-documents: #013638;
+    --dye-books: #4c006a;
+    --dye-outlook: #5f0035;
+    --dye-reports: #0d3810;
+    --dye-none: #003258;
   }
 }
 @media screen {
@@ -285,12 +285,12 @@
     --loom: #17171c;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
-    --dye-today: #090c46;
-    --dye-documents: #001b1c;
-    --dye-books: #28003a;
-    --dye-outlook: #34001a;
-    --dye-reports: #041c05;
-    --dye-none: #001830;
+    --dye-today: #181e7d;
+    --dye-documents: #013638;
+    --dye-books: #4c006a;
+    --dye-outlook: #5f0035;
+    --dye-reports: #0d3810;
+    --dye-none: #003258;
   }
 }
 
