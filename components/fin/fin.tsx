@@ -25,6 +25,7 @@ import { processingConfidence } from '@/lib/confidence';
 import { assistantMood, issueOf, MASCOT_FACE, type Issue, type MoodView } from '@/lib/fin/mood';
 import { DEFAULT_PREFS, FIN_FALLBACK, FIN_NAME, FIN_PAGES, FIN_VERSION, MAX_MESSAGE, MAX_NAME, MAX_TURNS, cleanAssistantName, finGreeting, finPage, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply, type AssistantPrefs, type FinPage, type FinRequest, type FinTurn, type Tone } from '@/lib/fin/contracts';
 import { MAX_QUESTION } from '@/lib/grounded-qa/contracts';
+import { roomAbove } from '@/lib/fin/keyboard';
 
 /**
  * Fin, on every page: its button in the top bar (or Ctrl/⌘ K) opens a column beside the page that keeps the conversation
@@ -355,13 +356,22 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
     const messages = fin?.messages, open = fin?.open;
     // Only the conversation scrolls, and focus follows it there: the page beside it stays where the person left it.
     useEffect(() => { talk.current?.scrollTo({ top: talk.current.scrollHeight, behavior: 'instant' }); }, [messages]);
-    useEffect(() => { if (open || !compact) input.current?.focus({ preventScroll: true }); }, [open, compact]);
+    // Where typing raises a keyboard over half the screen, it waits for a tap: until then the questions to choose from are in sight.
+    useEffect(() => { if ((open || !compact) && typesWithout()) input.current?.focus({ preventScroll: true }); }, [open, compact]);
+    // The room gets smaller when the keyboard comes, and whoever was at the end of the conversation still is.
+    const atEnd = useRef(true), some = !!messages?.length;
+    useEffect(() => {
+        const box = talk.current;
+        if (!box || !some) return;
+        const sized = new ResizeObserver(() => { if (atEnd.current) box.scrollTo({ top: box.scrollHeight, behavior: 'instant' }); });
+        sized.observe(box); return () => sized.disconnect();
+    }, [some]);
     if (!fin) return null;
     // While Fin is answering, Enter keeps what you typed instead of clearing it; send it when the reply is in.
     const submit = () => { if (fin.busy || !draft.trim()) return; const t = draft; setDraft(''); void fin.send(t); };
     const hasRun = !!(demo.context && groundingIndex(demo.context)), paper = compact ? 'bg-[var(--surface)]' : 'bg-[var(--surface-subtle)]';
     return <div className="flex min-h-0 flex-1 flex-col">
-        <div ref={talk} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
+        <div ref={talk} onScroll={e => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
             <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>{finGreeting(fin.name)}</div></div>
             {fin.messages.map(m => m.role === 'user'
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
@@ -394,6 +404,16 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
     </div>;
 }
 
+/** Whether typing needs no keyboard on the screen, as with a mouse. */
+const typesWithout = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const watchRoom = (changed: () => void) => { const seen = window.visualViewport; seen?.addEventListener('resize', changed); seen?.addEventListener('scroll', changed); return () => { seen?.removeEventListener('resize', changed); seen?.removeEventListener('scroll', changed); }; };
+/** Where Fin fits above the on-screen keyboard, or null while there is none, or while Fin has a column of its own beside the page. */
+function useRoom(): { top: number; height: number } | null {
+    const now = useSyncExternalStore(watchRoom, () => { const r = window.matchMedia(BESIDE).matches ? null : roomAbove(window.visualViewport, document.documentElement.clientHeight); return r ? `${r.top} ${r.height}` : ''; }, () => '');
+    if (!now) return null;
+    const [top, height] = now.split(' ').map(Number);
+    return { top, height };
+}
 /** From 1280 px the page makes room for Fin. Below that Fin lies over it, and below 1024 px it covers it. */
 const BESIDE = '(min-width: 1280px)', OVER = '(min-width: 1024px)';
 const subscribeTo = (query: string) => (changed: () => void) => { const m = window.matchMedia(query); m.addEventListener('change', changed); return () => m.removeEventListener('change', changed); };
@@ -425,7 +445,7 @@ export function FinButton() {
  */
 export function FinPanel() {
     const fin = useFin(), { open, covers } = useFinOpen(), face = useFace(), wasOpen = useRef(false);
-    const [settings, setSettings] = useState(false), dialog = useRef<HTMLDialogElement>(null);
+    const [settings, setSettings] = useState(false), dialog = useRef<HTMLDialogElement>(null), room = useRoom();
     useEffect(() => { if (wasOpen.current && !open) document.getElementById('ask-fin')?.focus({ preventScroll: true }); wasOpen.current = open; }, [open]);
     // Open it the right way for the width, and again the other way when the window crosses 1024 px.
     useLayoutEffect(() => {
@@ -433,11 +453,19 @@ export function FinPanel() {
         if (!d || !open || (d.open && d.matches(':modal') === covers)) return;
         if (d.open) d.close();
         if (covers) d.showModal(); else d.show();
+        // A dialog gives the focus to its first button. Where the message box does not take it, Fin itself does.
+        if (!typesWithout()) d.focus({ preventScroll: true });
+    }, [open, covers]);
+    // To show what is typed, Safari also moves the page behind Fin. Whoever closes Fin finds it where they left it, unless they went to another.
+    useEffect(() => {
+        if (!open || !covers) return;
+        const at = window.location.pathname, y = window.scrollY;
+        return () => { if (window.location.pathname === at && window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' }); };
     }, [open, covers]);
     if (!fin || !open) return null;
     const tool = 'grid size-11 shrink-0 place-items-center rounded-xl text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)] disabled:opacity-40';
-    return <dialog ref={dialog} id="fin" data-fin="" style={{ viewTransitionName: 'fin-panel' }} aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { const models = dialog.current?.querySelector<HTMLElement>('[data-models][aria-expanded=true]'); if (settings || models) { e.preventDefault(); setSettings(false); models?.click(); } else fin.setOpen(false); }}
-        className="fixed inset-0 z-50 m-0 h-auto max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain border-0 p-0 text-[var(--ink)] open:flex backdrop:bg-transparent bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
+    return <dialog ref={dialog} id="fin" data-fin="" tabIndex={-1} style={{ viewTransitionName: 'fin-panel', ...(room ? { ...room, bottom: 'auto' } : {}) }} aria-label={`${fin.name}, your FinGence AI assistant`} onCancel={e => { const models = dialog.current?.querySelector<HTMLElement>('[data-models][aria-expanded=true]'); if (settings || models) { e.preventDefault(); setSettings(false); models?.click(); } else fin.setOpen(false); }}
+        className="fixed inset-0 z-50 m-0 h-auto max-h-none w-full max-w-none flex-col overflow-hidden overscroll-contain border-0 p-0 text-[var(--ink)] outline-none open:flex backdrop:bg-transparent bg-[var(--surface-subtle)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:left-auto lg:w-[420px] lg:shadow-[var(--shadow-raise)] xl:sticky xl:inset-auto xl:top-[4.5rem] xl:z-20 xl:h-[calc(100dvh-4.5rem)] xl:w-auto xl:rounded-tl-[26px] xl:shadow-none print:hidden">
         <header className="flex items-center gap-3 px-4 pb-2 pt-3">
             <Avatar size={42} mood={face} />
             <div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold leading-tight">{fin.name}</h2><p className="truncate text-xs text-[var(--muted)]">Your AI assistant</p></div>
@@ -495,7 +523,7 @@ function AssistantSettingsPanel({ onDone, className = '' }: { onDone: () => void
     const fin = useFin(), { enabled } = useWorkspace();
     const [draft, setDraft] = useState(fin?.name ?? FIN_NAME), [error, setError] = useState<string | null>(null), [saving, setSaving] = useState(false);
     const input = useRef<HTMLInputElement>(null);
-    useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+    useEffect(() => { if (!typesWithout()) return; input.current?.focus(); input.current?.select(); }, []);
     if (!fin) return null;
     const apply = async (patch: Partial<AssistantPrefs>, close = false) => {
         setSaving(true); setError(null);
