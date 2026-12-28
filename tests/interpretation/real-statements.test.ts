@@ -62,7 +62,7 @@ describe('statement shapes beyond the first samples', () => {
         expect(new TextDecoder().decode(v.canonical!.bytes).split('\n')[1].split(',')[7]).toBe('');
     });
     it('several months and a stated non-MYR currency are accepted under the ingestion scope only', () => {
-        const rs = rows().map(r => r.map(c => c.replace('Malaysian Ringgit (MYR)', 'Singapore Dollar (SGD)').replace('31/03/2026', '30/04/2026')));
+        const rs = rows().map(r => r.map(c => c.replace('Malaysian Ringgit (MYR)', 'Singapore Dollar (SGD)').replace('(RM)', '(SGD)').replace('31/03/2026', '30/04/2026')));
         rs.splice(rs.findIndex(r => r[1] === 'BANK-DEMO-0057') + 1, 0, ['02/04/2026', 'BANK-DEMO-0100', 'APRILREF0001', 'April deposit', 'Customer', '', '100.00', '73,332.01']);
         const p = structuredClone(CORRECT[BANK]); p.scope.currency = { line: 5, literal: 'SGD' }; p.scope.statementPeriod = { line: 4, literal: '01/03/2026 to 30/04/2026' };
         expect(failed(verifyProposal(table(rs), wire(p)))).toEqual(['period']);

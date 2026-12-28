@@ -31,11 +31,12 @@ const BY_CHECK: Record<GateId, SetAside> = {
     scope: says('It does not clearly say whose account it is, which currency it is in, or which period it covers.', 'Include the first page, with the account number, the currency and the statement period.'),
     account: says('It is not clear that this ledger covers one bank or cash account.', 'Export the ledger of one bank or cash account, with the account named at the top.'),
 };
+const oneOf = (what: 'business' | 'currency') => `Put the rows of each ${what} in a file of their own and process the files one at a time. If the ${what} of a row is wrong, correct it in the original file.`;
 /** One row stops the file. A PDF's or a scan's rows were put together by FinGence, so there the number would mislead. */
 function rowStops(check: { id: string; row: NonNullable<GateCheck['row']> }, rebuilt: boolean): SetAside {
     const { row } = check;
     const others = row.more ? ` ${row.more} more ${row.more === 1 ? 'row has' : 'rows have'} a problem like it.` : '';
-    return says(`${rebuilt ? 'One line' : `Row ${row.line}`} stops it: ${row.problem}.${others}`, check.id === 'balance' && /does not follow/.test(row.problem) ? BY_CHECK.balance.next : rebuilt ? `Check it in the original. ${EXPORT}`
+    return says(`${rebuilt ? 'One line' : `Row ${row.line}`} stops it: ${row.problem}.${others}`, check.id === 'balance' && /does not follow/.test(row.problem) ? BY_CHECK.balance.next : check.id === 'scope' ? oneOf(/business ID/.test(row.problem) ? 'business' : 'currency') : rebuilt ? `Check it in the original. ${EXPORT}`
         : row.layout ? `Compare ${row.more ? 'those rows' : 'that row'} with the others in the original file. If ${row.more ? 'they differ from them, correct them' : 'it differs from them, correct it'} and process the file again. If ${row.more ? 'they are' : 'it is'} right, use another export of the file.`
         : `Correct ${row.more ? 'those rows' : 'that row'} in the original file and process it again. Do not delete ${row.more ? 'them' : 'it'}: a missing row can go unnoticed.`);
 }

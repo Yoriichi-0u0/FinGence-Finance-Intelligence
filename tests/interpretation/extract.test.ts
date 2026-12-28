@@ -120,7 +120,7 @@ describe('two OCR readings that disagree: the arithmetic may choose, but only on
         const { verifyProposal } = await import('../../lib/interpretation/gates');
         const scope = { months: 'MANY' as const, currencies: 'ANY' as const };
         const proposal = (literal: string) => { const p = structuredClone(CORRECT[LEDGER_PDF]); p.scope.currency = { line: 5, literal }; return wire(p); };
-        const withLine = async (text: string) => { const t = await ledgerTable(); t.rows[5] = ['Currency', text]; return t; };
+        const withLine = async (text: string) => { const t = await ledgerTable(); t.rows[5] = ['Currency', text]; t.rows = t.rows.map(r => r.map(v => v.replace('(RM)', '(USD)'))); return t; };
         const ocr = verifyProposal(await withLine('UsD'), proposal('USD'), { extracted: 'OCR', scope });
         expect(ocr.decision).toBe('AUTO_ACCEPTED');
         expect(ocr.summary).toContain('· USD,');
