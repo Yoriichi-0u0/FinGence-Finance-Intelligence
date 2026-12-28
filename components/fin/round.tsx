@@ -111,7 +111,7 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
         <div aria-live="polite"><p className="text-pretty text-[17px] font-semibold leading-snug">{over ? `${now.kind === 'BEGIN' ? 'Your documents are read' : 'That one is looked after'}${next ? '. Shall we go on?' : now.kind === 'BEGIN' ? '.' : ', and it was the last.'}` : now.say}</p>
             {!over && now.why ? <p className="mt-1 text-pretty text-[14px] leading-snug text-[var(--muted)]">{now.why}</p> : null}</div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-            {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{next.go}<ArrowRight aria-hidden="true" size={16} /></button> : null}
+            {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{/* Beside a card, the next stop's own word would read as if it were about this one. */}Next<span className="sr-only">: {next.go}</span><ArrowRight aria-hidden="true" size={16} /></button> : null}
             <button type="button" onClick={round.end} className={button}>{/* Never "Done": beside a payment that would read as the payment being done. */}{next ? 'Stop here' : 'Close'}</button>
             {!over && place.of > 1 ? <span className="ml-auto text-[14px] tabular-nums text-[var(--muted)]">{place.at} of {place.of}</span> : null}
         </div>
