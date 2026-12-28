@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,5 +34,9 @@ it('the line on the Inbox page stands only where it leads somewhere', () => {
 describe('printing', () => {
     afterEach(() => vi.unstubAllGlobals());
     const on = (userAgent: string, app: boolean) => { vi.stubGlobal('navigator', { userAgent, platform: '', maxTouchPoints: 5 }); vi.stubGlobal('window', { matchMedia: () => ({ matches: app }) }); return canPrint(); };
+    it('is asked for nowhere without knowing whether this device can', () => {
+        const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).map(f => [f, readFileSync(`components/${f}`, 'utf8')]).filter(([, text]) => text.includes('window.print('));
+        expect(files.length).toBeGreaterThan(0); for (const [file, text] of files) expect(text, file).toContain('useCanPrint()');
+    });
     it('is not offered on the home screen of an iPhone, where the button would do nothing', () => { expect(on('iPhone', true)).toBe(false); expect(on('iPhone', false)).toBe(true); expect(on('Android', true)).toBe(true); });
 });
