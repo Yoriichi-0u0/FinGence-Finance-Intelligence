@@ -44,7 +44,7 @@ const PROBLEM: Record<string, string> = {
     NOT_NORMAL: 'Bank and books do not agree on this payment, so it stays open.', NOT_YOURS: 'Only the person who wrote it, or an Admin, can remove it.', NOT_FOUND: 'This is no longer there. Open the period again.', TOO_MANY: 'There is no room for more comments here.',
     SIGN_IN_REQUIRED: 'Please sign in again.', SESSION_ENDED: 'Please sign in again.',
 };
-async function change(business: string, method: 'POST' | 'DELETE', query: string, body?: object): Promise<string | null> {
+async function change(business: string, method: 'POST' | 'PATCH' | 'DELETE', query: string, body?: object): Promise<string | null> {
     const mine = sitting, r = await fetch(`/api/workspace/comments${query}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => null), got = await r?.json().catch(() => null) as { comments?: Comment[]; code?: string; reason?: string } | null;
     if (!r?.ok || !got?.comments) { if (got?.code === 'NOT_FOUND') void read(business); return PROBLEM[got?.code ?? ''] ?? got?.reason ?? 'That could not be saved. Please try again.'; }
     if (mine === sitting) { put(business, got.comments); if (watched.has(LATEST)) void read(LATEST); }
@@ -52,6 +52,7 @@ async function change(business: string, method: 'POST' | 'DELETE', query: string
 }
 /** Null when it was kept, otherwise what went wrong. */
 export const sayComment = (business: string, about: { run: string; item: string; said: string; normal: boolean }) => change(business, 'POST', '', about);
+export const askAgain = (business: string, id: string) => change(business, 'PATCH', '', { id });
 export const removeComment = (business: string, id: string) => change(business, 'DELETE', `?id=${id}`);
 
 type Said = { business: string; comments: Comment[]; names: Map<string, string> };

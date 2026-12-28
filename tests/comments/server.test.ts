@@ -8,7 +8,7 @@ import { papersThrough } from '../../lib/inbox/company';
 import { agentAnswer } from '../../lib/server/agent/http';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
 import { lookAtMorning } from '../../lib/server/inbox/morning';
-import { addComment, commentsFor, listComments, removeComment } from '../../lib/server/workspace/comments';
+import { addComment, askAgain, commentsFor, listComments, removeComment } from '../../lib/server/workspace/comments';
 import { teamKnows } from '../../lib/server/workspace/told';
 import { recordNames, type Comment, type LatestComment } from '../../lib/workspace/comments';
 import { itemOf } from '../../lib/workspace/work';
@@ -44,6 +44,12 @@ describe('writing a comment', () => {
 
 describe('"this is normal"', () => {
     it('is taken where bank and books agree, and refused where the books do not hold it', async () => { expect((await say(w.finance, 'Agreed with the supplier.', { normal: true })).status).toBe(200); const no = await say(w.finance, 'Wrongly flagged', { run: w.open.run, item: await rentOf(), normal: true }); expect([no.status, no.body.code]).toEqual([409, 'NOT_NORMAL']); expect((await say(w.finance, 'Wrongly flagged', { run: w.open.run, item: await rentOf() })).status).toBe(200); });
+    it('anyone may ask again: the words stay, every reason stops counting, and who asked is named', async () => {
+        await say(w.finance, 'Yearly order.', { normal: true }); await say(w.admin, 'I saw the contract.', { normal: true }); await say(w.finance, 'Just a remark.'); const all = (await list(w.other)).body.comments, again = async (who: string | undefined, id: unknown) => { const r = await askAgain(post('/api/workspace/comments', who, { id }), w.deps); return { status: r.status, body: await r.json() as Body }; };
+        expect((await again(undefined, all[0].id)).status).toBe(401); expect((await again(w.other, 'x')).status).toBe(400); expect((await again(w.other, '00000000-0000-4000-8000-000000000000')).status).toBe(404); const now = await again(w.other, all.find(x => x.said === 'Yearly order.')!.id); expect(now.status).toBe(200);
+        expect(now.body.comments.map(x => [x.said, x.normal, x.again?.by ?? null, x.again?.mine ?? null]).sort()).toEqual([['I saw the contract.', true, 'other@example.invalid', true], ['Just a remark.', false, null, null], ['Yearly order.', true, 'other@example.invalid', true]]);
+        expect((await say(w.finance, 'The contract is in the drawer.', { normal: true })).body.comments.filter(x => x.normal && !x.again)).toHaveLength(1);
+    });
     it('Fin answers without it, and knows who said so', async () => {
         vi.stubEnv('FINGENCE_CLAUDE_TASKS', 'assistant'); vi.stubEnv('VERCEL', ''); for (const k of ['FINGENCE_AI_BUDGET_REST_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) vi.stubEnv(k, ''); setAiCallSink(async () => undefined); await say(w.other, 'Yearly rice order.', { normal: true });
         const usage = { input_tokens: 10, output_tokens: 10 }, c = scriptedClaude([{ usage, content: [{ type: 'tool_use', id: 't1', name: 'needs_you', input: {} }, { type: 'tool_use', id: 't2', name: 'team_answers', input: { about: 'Borneo Fresh Supplies' } }] }, { usage, content: [{ type: 'text', text: 'x' }] }] as never);
@@ -66,7 +72,7 @@ describe('the morning check', () => {
 describe('the database', () => {
     it('is for the server alone, and takes the file twice', async () => {
         const [r] = (await w.db.query<{ open: boolean; rls: boolean }>(`select bool_or(has_table_privilege(x.r, 'fingence_workspace.payment_comments', 'select')) open, (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'fingence_workspace.payment_comments'::regclass) rls from (values ('anon'), ('authenticated')) x(r)`)).rows; expect(r).toEqual({ open: false, rls: true });
-        const f = (await w.db.query<{ other: boolean; server: boolean }>(`select has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute') other, has_function_privilege('service_role', oid, 'execute') server from pg_proc where proname like 'fingence_workspace%comment%'`)).rows; expect(f).toHaveLength(5); for (const x of f) expect(x).toEqual({ other: false, server: true });
+        const f = (await w.db.query<{ other: boolean; server: boolean }>(`select has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute') other, has_function_privilege('service_role', oid, 'execute') server from pg_proc where proname like 'fingence_workspace%comment%' or proname = 'fingence_workspace_ask_again'`)).rows; expect(f).toHaveLength(6); for (const x of f) expect(x).toEqual({ other: false, server: true });
         await say(w.finance, 'Still here.'); await w.db.exec(readFileSync('supabase/sql/workspace-v22-comments.sql', 'utf8')); expect((await list(w.finance)).body.comments).toHaveLength(1);
     });
 });
