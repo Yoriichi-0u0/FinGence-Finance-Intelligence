@@ -24,7 +24,7 @@ export const WORK_DAYS = 30;
 
 const DID: Record<AiFeature, string> = {
     'fin-review': 'Looked into the period', 'fin-month-end': 'Looked into the open items', 'fin-assistant': 'Answered a question', 'finance-qa': 'Answered a question', 'finance-chat': 'Answered a question',
-    'fin-watch': 'Read what to watch for', 'report-explain': 'Wrote for the AI report', 'report-commentary': 'Wrote a commentary', 'forecast-note': 'Wrote a note on the forecast',
+    'fin-morning': 'Looked at the morning\'s papers', 'fin-watch': 'Read what to watch for', 'report-explain': 'Wrote for the AI report', 'report-commentary': 'Wrote a commentary', 'forecast-note': 'Wrote a note on the forecast',
     'recon-suggest': 'Suggested matches', 'layout-interpretation': 'Read how a new file is laid out', 'ai03-proposal': 'Read a document', 'ingestion-proposal': 'Read a document',
 };
 export const didWords = (feature: string) => (DID as Record<string, string | undefined>)[feature] ?? 'Used AI';
@@ -39,7 +39,7 @@ export function timeWords(seconds: number): string {
     return m ? s % 60 ? `${m} min ${s % 60} s` : `${m} min` : `${s} s`;
 }
 /** These end with an answer that is checked, so one whose last call only looked something up never came to its end. */
-const ENDS_CHECKED = new Set<string>(['fin-review', 'fin-month-end'] satisfies AiFeature[]);
+const ENDS_CHECKED = new Set<string>(['fin-review', 'fin-month-end', 'fin-morning'] satisfies AiFeature[]);
 /** What to say when a piece of work did not end well, or null. */
 export function endWords(w: Pick<Work, 'feature' | 'status' | 'verdict'>): string | null {
     if (w.status !== 'OK') return 'The AI could not be reached or declined, so it was not finished.';

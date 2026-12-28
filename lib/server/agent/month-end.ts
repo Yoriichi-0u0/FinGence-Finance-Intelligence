@@ -156,9 +156,9 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
     return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, (items as { item: string }[]).map(i => i.item)) } : null;
 }
 
-/** `atMost`: how many items to take on now. `before`: the items an earlier part covered, which are not gone through again. */
-export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; before?: CheckedBefore } = {}): Promise<MonthEndOutcome> {
-    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r))).slice(0, deps.atMost);
+/** `atMost`: how many items to take on now. `only`: these alone. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
+export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
+    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r)) && (deps.only?.includes(itemOf(x.r)) ?? true)).slice(0, deps.atMost);
     if (!here.length) return { status: 'NOTHING_OPEN' };
     const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
@@ -174,7 +174,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     };
     let lookups = 0;
     const run = await runAgent({
-        feature: 'fin-month-end', env, corrections: 2, before: deps.before?.facts,
+        feature: deps.feature ?? 'fin-month-end', env, corrections: 2, before: deps.before?.facts,
         first: { task: TASK, topics, ...(here.length < Math.min(open.length, MAX_ITEMS) ? { only: 'Go through the listed topics only. The other items of needs_you are not part of this task: look into none of them.' } : {}), ...periodMessage(env) },
         answer: { question: '', catalogue: catalogue(index), categories: periodCategories(index), topics, partCheck },
         onStep: tools => { lookups += tools.length; deps.onStep?.(tools); }, limits: deps.limits,

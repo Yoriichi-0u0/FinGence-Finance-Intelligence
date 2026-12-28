@@ -210,7 +210,7 @@ The menu is five places in a bar at the top (along the bottom on a phone), and F
 | Place | Pages |
 |---|---|
 | Today | `/` |
-| Documents | `/data` |
+| Documents | `/data`, and `/inbox` with the workspace on |
 | Books | `/reconciliation`, `/transactions` |
 | Outlook | `/forecasting`, `/analytics`, `/anomalies` |
 | Reports | `/reports`, and `/history` with the workspace on |
@@ -372,7 +372,7 @@ Step 7 of the agent plan, first part. After a run is processed, Claude decides w
 - **Route:** `/api/ai/agent/review` (`reviewRun` in `lib/server/agent/http.ts`) shares the gate, the saved-run rebuild and the stream with `/api/ai/agent`. A review has its own turn for each person, so a question can be asked meanwhile. No other AI steps in.
 - **Browser:** `lib/fin/review-client.ts` starts it once for a run processed in this tab, and keeps the result in the tab. A run opened from History waits for a click. It carries on while the person reads another page. `components/fin/review.tsx` draws it.
 - **What it found is kept for the team** (see "The month-end check" below). Nothing is approved, posted or changed.
-- **Not built yet from the plan:** the morning check, standing instructions, and moving the match suggestions (`recon-suggest`) to Claude.
+- **Not built yet from the plan:** moving the match suggestions (`recon-suggest`) to Claude.
 
 ### The month-end check, and what Fin remembers
 
@@ -395,7 +395,7 @@ Claude goes through every open item of a run, and what it finds is kept for the 
 
 `/fin`, "What Fin did" in the account menu, lists Fin's work of the last 30 days for everyone, with time and cost, and holds the one button that stops everything Fin does by itself (`workspace-v19-fin-work.sql`; apply it before the code).
 
-- **What starts without a click:** Fin's review, the month-end check, and the matching suggestions after a server job. Reading a new layout belongs to the click on Process, so it goes on.
+- **What starts without a click:** Fin's review, the month-end check, the matching suggestions after a server job, and the morning check of the inbox. Reading a new layout belongs to the click on Process, so it goes on.
 - **Where the pause holds.** In the AI-call door: such work runs in `runByItself` (`lib/ai-calls`), and before every call `byItselfRefusal` asks the database whether it may go on. So a pause also stops work halfway, in every tab and for the whole team. When the database does not answer, no call is made. `startsItself` and the routes ask earlier, only so that nothing is begun in vain. Anything new that starts by itself must use `runByItself`.
 - **Who clicked.** The browser sends `asked: true` with a click. Without it, a review or a month-end check counts as started by itself, so a forgotten flag is paused and never the other way round. The server takes the browser's word for it: the pause guards against work that nobody asked for, not against a signed-in member, who may click anyway. A tab opened before this release never sends the flag, so while Fin is paused its clicks on these two are refused until it is reloaded.
 - **Who may.** Everyone may pause. Whoever paused, or an Admin, lets it go on; anyone may when that person can no longer sign in. It is apart from pausing the processing (`processing_paused`) and from the AI switch (`ai_enabled`).
@@ -403,6 +403,19 @@ Claude goes through every open item of a run, and what it finds is kept for the 
 - **The list** is made of `ai_calls`: `work_id` joins the calls of one piece of work, `by_itself` says that nobody clicked, and the period comes from the saved run. Calls from before v19 have neither and are only on the Technical log. That a teammate asked a question is for Admins only. One line is one request to the server, so a question that Groq answers in two steps is two lines, and an AI report by Groq one for each section. The words are in `lib/workspace/fin-work.ts`, the page in `components/fin/work.tsx`.
 - **To check it:** the Technical log has "Started by itself". With pause on, nothing there began after the pause. A request that was already sent is still finished, paid for and recorded, with the time it began.
 - **Tests:** `tests/workspace/fin-pause.test.ts`, against the real migrations.
+
+### The inbox and the morning check
+
+Papers of a made-up company come in every working day, and Fin looks at them before anyone starts (`workspace-v20-inbox.sql`; apply it before the code). An Admin turns it on under Documents, Inbox (`/inbox`). Off, nothing happens.
+
+- **The company** (`lib/inbox/company.ts`): Bayu Demo Catering, a caterer. `papersThrough(day)` works out its bank statement, books and bank history from the date alone, so nothing is uploaded or stored, and tomorrow only adds to today. The papers cover last month and this one. Three or four days a month hold something planted (`plantedIn`), which only the tests read. Changing the generator changes days that were looked at already: papers kept in a saved run stay as they were.
+- **What is news** (`newsOf` in `lib/inbox/news.ts`): code, no model. An open record (`needsYou`) that was never said, or what a rule of the team finds in the days since the last morning, one line a rule. At most three (`MOST`), the newest and largest first; open records that do not fit come the next morning. A key is said once for the organization, for good (`fin_things`).
+- **The check** (`lookAtMorning` in `lib/server/inbox/morning.ts`): takes the day in the database, so two at once look once; runs the usual pipeline; and only when an open record is new asks Claude, about those records alone, through the month-end check (`only`, feature `fin-morning`). Without Claude the card still has its title and its ending, because code writes both. A morning with news saves its papers as a run that belongs to nobody (`by_fin`) and keeps the finding, so opening it pays for nothing again.
+- **Who starts it:** `/api/cron/morning`, called by Vercel once a day (`vercel.json`, 22:00 UTC, which Vercel's free plan may stretch to 22:59) with `CRON_SECRET`; without that secret the address does not exist. Or anyone in the team, with **Look now**. Pausing Fin stops the first and not the second.
+- **What it says about earlier things:** one that is no longer open in the papers is settled (`settled_on`). One that left the two months of the papers says nothing either way.
+- **On Today** (`TeamLatest`, before a period is open): this morning's things that still stand, or one line. `/inbox` keeps the last 31 mornings with their papers.
+- **Not done:** who handles an item is kept for one set of papers, so it does not move along to the next morning's.
+- **Tests:** `tests/inbox/company.test.ts` runs half a year of mornings; `tests/inbox/morning.test.ts` runs against the real migrations.
 
 ### Claude writes the report's commentary
 

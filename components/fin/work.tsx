@@ -57,7 +57,7 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
                 <div className="min-w-0 flex-1 basis-72">
                     <h2 id={heading} className="text-[20px] font-bold tracking-[-0.01em]">{paused ? `${name} is paused` : `${name} works by itself`}</h2>
                     <p role="status" className={`mt-1.5 max-w-[62ch] [overflow-wrap:anywhere] ${paused ? 'text-pretty text-[16px] leading-relaxed text-[var(--warn-ink)]' : quiet}`}>{paused ? `${byWhom} paused it on ${day(paused.at)} at ${when(paused.at)}. Nothing starts without a click, for the whole team. Your questions and every button still work.${paused.mayResume ? '' : ` ${byWhom} or an Admin can let ${name} go on.`}`
-                        : `After you process documents, ${name} looks into the open items and the period, and suggests matches where that is on. Pausing stops all of that for the whole team. Your questions and every button still work.`}</p>
+                        : `After you process documents, ${name} looks into the open items and the period, and suggests matches where that is on. Where the inbox is on, it also reads the papers every morning. Pausing stops all of that for the whole team. Your questions and every button still work.`}</p>
                 </div>
                 {!paused || paused.mayResume ? <button type="button" data-pause disabled={busy} onClick={() => onPause(!paused)} className={paused ? primaryButton : button}>{paused ? <Play aria-hidden="true" size={16} /> : <PauseIcon aria-hidden="true" size={16} />}{paused ? `Let ${name} go on` : `Pause ${name}`}</button> : null}
             </div>
@@ -83,7 +83,7 @@ function Line({ w }: { w: Work }) {
         <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-6">
             <div className="min-w-0"><h3 className="text-[16px] font-semibold leading-snug">{didWords(w.feature)}</h3>
                 {about ? <p className="text-[15px] leading-snug">{about}</p> : null}
-                <p className="mt-0.5 text-[14px] text-[var(--muted)] [overflow-wrap:anywhere]">{when(w.at)} · {w.byItself ? `By itself, after ${who === 'You' ? 'you' : who} processed it` : `${who} asked`}</p>
+                <p className="mt-0.5 text-[14px] text-[var(--muted)] [overflow-wrap:anywhere]">{when(w.at)} · {w.byItself ? w.feature === 'fin-morning' ? 'By itself, when the papers came in' : `By itself, after ${who === 'You' ? 'you' : who} processed it` : `${who} asked`}</p>
                 {ended ? <p className="mt-0.5 text-[14px] font-medium text-[var(--warn-ink)]">{ended}</p> : null}</div>
             <p className="mt-1 whitespace-nowrap text-[14px] tabular-nums text-[var(--muted)] sm:mt-0.5 sm:text-right">{timeWords(w.seconds)} · <b className="font-semibold text-[var(--ink)]">{costWords(w.usd, w.unpriced)}</b></p>
         </div>
