@@ -95,6 +95,10 @@ describe('the matching suggestions after a server job, which no button asks for'
     };
     it('are made, and logged as started by itself, with the period', async () => { expect(await after()).toBe(1); expect(await logged()).toMatchObject([{ feature: 'recon-suggest', by_itself: true, processing_id: w.march.processingId }]); });
     it('are not made with pause on', async () => { await pause(w.other, true); expect(await after()).toBe(0); expect(await logged()).toEqual([]); });
+    it('are made when Fin went on before the job ended: they were never due during the pause, as with the month-end check in the browser', async () => {
+        await pause(w.finance, true); const sent = await processingGate(new Headers({ host: 'localhost:3000', cookie: w.finance }), {}, w.deps.store, w.deps.transport); if ('refusal' in sent) throw Error(sent.refusal.code); expect(sent.principal!.fin!.paused).toBe(true);
+        await pause(w.finance, false); expect(await after({ principal: sent.principal })).toBe(1);
+    });
     it('nor for someone they are off for, nor when the job took too long', async () => { expect(await after({ allowed: () => false })).toBe(0); expect(await after({ startedAt: Date.now() - 231_000 })).toBe(0); });
 });
 
