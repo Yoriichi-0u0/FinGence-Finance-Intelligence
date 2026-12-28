@@ -1,9 +1,9 @@
 -- FinGence workspace v22: what the team says about a payment. Requires workspace-v21-notices.sql.
 --   - payment_comments: one row for each comment. It belongs to the payment, which the server names from the verified record (side, day, amount
 --     and whose it is; lib/workspace/comments.ts), and not to a run: so it stands beside the same payment in tomorrow's papers and in another upload.
---     `normal` says that what looks unusual about it is normal. The app lets that settle a flag only where bank and books agree. No figure
---     depends on a comment.
--- One new table and five functions the app calls. fingence_workspace_backup is replaced, only to add the table to its list. No existing row changes.
+--     `normal` says that what looks unusual about it is normal. The app lets that settle a flag only where bank and books agree. Anyone may ask
+--     again: the words stay, and so does who asked. No figure depends on a comment.
+-- One new table and six functions the app calls. fingence_workspace_backup is replaced, only to add the table to its list. No existing row changes.
 -- Apply it before the code. The code from before it keeps working with it. RLS is forced with no policies; the functions are SECURITY DEFINER and
 -- for the service role only. Written to be re-runnable, so an existing local store (scripts/dev-store.mjs) picks it up.
 
@@ -19,7 +19,10 @@ create table if not exists fingence_workspace.payment_comments (
     member_id uuid references fingence_workspace.members(id) on delete set null,
     -- The run it was said in, to open it again while it is kept.
     run_id uuid references fingence_workspace.saved_runs(id) on delete set null,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    -- Someone did not take `normal` for an answer: it no longer counts, and the words stay.
+    again_at timestamptz,
+    again_by uuid references fingence_workspace.members(id) on delete set null
 );
 create index if not exists payment_comments_record on fingence_workspace.payment_comments (organization_id, business, record, created_at);
 create index if not exists payment_comments_latest on fingence_workspace.payment_comments (organization_id, created_at desc);
@@ -30,7 +33,8 @@ revoke all on fingence_workspace.payment_comments from public, anon, authenticat
 create or replace function fingence_workspace.comment_row(c fingence_workspace.payment_comments, p_member uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('id', c.id, 'record', c.record, 'title', c.title, 'said', c.said, 'normal', c.normal, 'by', (select m.email from fingence_workspace.members m where m.id = c.member_id),
-        'mine', coalesce(c.member_id = p_member, false), 'at', c.created_at)
+        'mine', coalesce(c.member_id = p_member, false), 'at', c.created_at,
+        'again', case when c.again_at is not null then jsonb_build_object('by', (select m.email from fingence_workspace.members m where m.id = c.again_by), 'mine', coalesce(c.again_by = p_member, false), 'at', c.again_at) end)
 $$;
 revoke all on function fingence_workspace.comment_row(fingence_workspace.payment_comments, uuid) from public, anon, authenticated;
 -- The newest thousand of one business. A person sees their own as theirs.
@@ -103,6 +107,22 @@ begin
     return jsonb_build_object('comments', fingence_workspace.comments_of(a.organization_id, a.member_id, c.business));
 end $$;
 
+-- Asks again about a payment that was called normal, for any active member: what was said stays, and nobody's reason counts any more until
+-- someone gives one again. Whoever asked is named beside it.
+create or replace function public.fingence_workspace_ask_again(p_token_hash text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a record; c fingence_workspace.payment_comments; changed int;
+begin
+    select * into a from fingence_workspace.actor(p_token_hash);
+    if not found then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+    select * into c from fingence_workspace.payment_comments x where x.id = p_id and x.organization_id = a.organization_id;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    update fingence_workspace.payment_comments x set again_at = now(), again_by = a.member_id where x.organization_id = a.organization_id and x.business = c.business and x.record = c.record and x.normal and x.again_at is null;
+    get diagnostics changed = row_count;
+    if changed > 0 then perform fingence_workspace.log(a.organization_id, a.member_id, 'comment.again', null); end if;
+    return jsonb_build_object('comments', fingence_workspace.comments_of(a.organization_id, a.member_id, c.business));
+end $$;
+
 -- As in v20, with the new table at the end of its list.
 create or replace function public.fingence_workspace_backup(p_token_hash text, p_table text, p_offset int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -141,7 +161,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-    foreach f in array array['fingence_workspace_comments(text, text)', 'fingence_workspace_comments_for(uuid, text)', 'fingence_workspace_latest_comments(text)', 'fingence_workspace_comment(text, text, text, text, text, boolean, uuid)', 'fingence_workspace_uncomment(text, uuid)',
+    foreach f in array array['fingence_workspace_comments(text, text)', 'fingence_workspace_comments_for(uuid, text)', 'fingence_workspace_latest_comments(text)', 'fingence_workspace_comment(text, text, text, text, text, boolean, uuid)', 'fingence_workspace_uncomment(text, uuid)', 'fingence_workspace_ask_again(text, uuid)',
         'fingence_workspace_backup(text, text, int)'] loop
         execute format('revoke execute on function public.%s from public, anon, authenticated', f);
         execute format('grant execute on function public.%s to service_role', f);

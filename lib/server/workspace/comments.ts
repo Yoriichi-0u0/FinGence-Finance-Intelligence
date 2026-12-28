@@ -1,7 +1,7 @@
 import 'server-only';
 import { explainable } from '../../anomalies/explained';
 import { needsYou } from '../../demo/attention';
-import { commentSchema, readComments, readLatest, recordNames, type Comment } from '../../workspace/comments';
+import { askAgainSchema, commentSchema, readComments, readLatest, recordNames, type Comment } from '../../workspace/comments';
 import { itemOf } from '../../workspace/work';
 import { aboutOf, titleOf } from '../agent/month-end';
 import { savedPeriod } from '../agent/saved-period';
@@ -51,6 +51,18 @@ export async function removeComment(request: Request, deps: HistoryDeps) {
     const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport), id = new URL(request.url).searchParams.get('id') ?? '';
     if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
     return !/^[0-9a-f-]{36}$/.test(id) ? refused('INVALID_INPUT') : shown(await rpc<{ comments: unknown }>('fingence_workspace_uncomment', { p_token_hash: who.tokenHash, p_id: id }, deps.store, deps.transport));
+}
+
+/** Asks again about a payment that someone called normal. */
+export async function askAgain(request: Request, deps: HistoryDeps) {
+    if (!deps.store) return off();
+    const body = await boundedJson(request, 500);
+    if ('refusal' in body) return body.refusal;
+    const b = askAgainSchema.safeParse(body.body);
+    if (!b.success) return refused('INVALID_INPUT');
+    const who = await requireRole(request.headers, 'FINANCE', deps.store, deps.transport);
+    if ('refusal' in who) return json({ code: who.refusal.code }, who.refusal.status);
+    return shown(await rpc<{ comments: unknown }>('fingence_workspace_ask_again', { p_token_hash: who.tokenHash, p_id: b.data.id }, deps.store, deps.transport));
 }
 
 /** The same for Fin's own tasks. Without a reply, Fin works without them. */

@@ -8,20 +8,22 @@ import { waitsForAReason, whyItStays } from '@/lib/anomalies/explained';
 import { needsYou } from '@/lib/demo/attention';
 import { savedRunId } from '@/lib/fin/agent-client';
 import { whoDid } from '@/lib/history/team';
-import { COMMENT_MAX, commentsOn, type Comment } from '@/lib/workspace/comments';
+import { COMMENT_MAX, commentsOn, settles, type Comment } from '@/lib/workspace/comments';
 import { itemOf } from '@/lib/workspace/work';
-import { removeComment, sayComment, useSaid } from './store';
+import { askAgain, removeComment, sayComment, useSaid } from './store';
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuching' });
 const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] font-semibold text-[var(--ink)] underline decoration-2 underline-offset-4 hover:bg-[var(--press-hover)] disabled:opacity-50';
 
 /** What the team said about one payment, the oldest first, and what Fin answers when a comment cannot close it. */
-export function CommentList({ list, stays, name, admin, busy, onRemove }: { list: Comment[]; /** Why it stays open whatever is said (`whyItStays`). */ stays: string | null; name: string; admin: boolean; busy: boolean; onRemove: (id: string) => void }) {
+export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain }: { list: Comment[]; /** Why it stays open whatever is said (`whyItStays`). */ stays: string | null; name: string; admin: boolean; busy: boolean; onRemove: (id: string) => void; /** Absent where nothing can be asked again. */ onAgain?: (id: string) => void }) {
     if (!list.length) return null;
     return <ul aria-label="Comments" data-comments={list.length} className="space-y-2 text-[14px] leading-snug text-[var(--muted)]">
         {list.map(x => { const who = whoDid(x); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className="flex items-start gap-1.5">
             <MessageSquare aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />
             <span className="min-w-0 break-words"><b className="font-semibold text-[var(--ink)]">{who}</b>, {when(x.at)}{x.normal ? ', says this is normal' : ''}: <span className="text-[var(--ink)]">“{x.said}”</span>
+                {x.again ? <span data-again="" className="mt-0.5 block">{whoDid(x.again)} asked again, {when(x.again.at)}</span> : null}
+                {onAgain && settles(x) ? <button type="button" className={`${small} -my-3 ml-1`} disabled={busy} onClick={() => onAgain(x.id)}>Ask again<span className="sr-only">: {x.title}</span></button> : null}
                 {x.mine || admin ? <button type="button" className={`${small} -my-3 ml-1`} disabled={busy} onClick={() => onRemove(x.id)}>Remove<span className="sr-only">: {x.said}</span></button> : null}</span>
         </li>; })}
         {stays ? <li data-fin-says="" className="pl-[22px]"><b className="font-semibold text-[var(--ink)]">{name}</b>: {stays}</li> : null}
@@ -48,7 +50,7 @@ export function usePaymentComments(processingId: string, item: string) {
     return {
         on, list, busy, problem, admin: atLeast(viewRole ?? undefined, 'ADMIN'), stays: c && open ? whyItStays(c, open) : null, mayBeNormal: !!c && item.startsWith('bank:') && waitsForAReason(c, item.slice('bank:'.length)),
         say: (words: string, normal: boolean) => act(async () => { const run = c && await savedRunId(c, demo!.savedRun ? { id: demo!.savedRun.id } : null); return run ? sayComment(said!.business, { run, item, said: words, normal }) : 'This period is not in History yet. Try again in a moment.'; }),
-        remove: (id: string) => act(() => removeComment(said!.business, id)),
+        remove: (id: string) => act(() => removeComment(said!.business, id)), again: (id: string) => act(() => askAgain(said!.business, id)),
     };
 }
 
@@ -56,5 +58,5 @@ export function usePaymentComments(processingId: string, item: string) {
 export function PaymentComments({ processingId, item, className = '' }: { processingId: string; item: string; className?: string }) {
     const p = usePaymentComments(processingId, item), name = useFin()?.name ?? 'Fin';
     if (!p.on || !p.list.length) return null;
-    return <div className={`print:hidden ${className}`}><CommentList list={p.list} stays={p.stays} name={name} admin={p.admin} busy={p.busy} onRemove={id => void p.remove(id)} />{p.problem ? <p role="status" className="mt-1 text-[14px] text-[var(--warn-ink)]">{p.problem}</p> : null}</div>;
+    return <div className={`print:hidden ${className}`}><CommentList list={p.list} stays={p.stays} name={name} admin={p.admin} busy={p.busy} onRemove={id => void p.remove(id)} onAgain={id => void p.again(id)} />{p.problem ? <p role="status" className="mt-1 text-[14px] text-[var(--warn-ink)]">{p.problem}</p> : null}</div>;
 }

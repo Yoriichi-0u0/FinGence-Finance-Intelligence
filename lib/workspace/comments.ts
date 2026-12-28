@@ -15,14 +15,17 @@ export type Comment = {
     id: string; /** The payment, as `recordNames` calls it. */ record: string; /** The payment in words. */ title: string; said: string;
     /** Says that what looks unusual is normal, so nobody needs to look at it. */ normal: boolean;
     by: string | null; mine: boolean; at: string;
+    /** Someone asked again about it: then `normal` no longer counts, and the words stay. */ again: { by: string | null; mine: boolean; at: string } | null;
 };
-const row: z.ZodType<Comment> = z.object({ id: z.string(), record: z.string(), title: z.string(), said: z.string(), normal: z.boolean(), by: z.string().nullable(), mine: z.boolean(), at: z.string() });
+const row: z.ZodType<Comment> = z.object({ id: z.string(), record: z.string(), title: z.string(), said: z.string(), normal: z.boolean(), by: z.string().nullable(), mine: z.boolean(), at: z.string(), again: z.object({ by: z.string().nullable(), mine: z.boolean(), at: z.string() }).nullable() });
 export const readComments = (rows: unknown): Comment[] => z.array(row).parse(rows);
 /** One of the last things said, with the run it was said in while that is still kept. */
 export type LatestComment = Comment & { run: string | null; business: string };
 export const readLatest = (rows: unknown): LatestComment[] => z.array(z.intersection(row, z.object({ run: z.string().nullable(), business: z.string() }))).parse(rows);
 /** `run`: the saved run on screen. The server finds the payment in it and names it, so a browser cannot comment on one that is not there. */
 export const commentSchema = z.strictObject({ run: z.uuid(), item: workItemSchema, said: z.string().trim().min(2).max(COMMENT_MAX), normal: z.boolean() });
+/** `id`: any comment on the payment. */
+export const askAgainSchema = z.strictObject({ id: z.uuid() });
 
 const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 /**
@@ -36,6 +39,8 @@ export function recordNames(c: ProcessingContext): Map<string, string> {
     for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'));
     return names;
 }
+/** Whether this comment still says that the payment needs nobody. */
+export const settles = (x: Comment) => x.normal && !x.again;
 /** The oldest first, as they were said. */
 export const commentsOn = (comments: Comment[], record: string | undefined): Comment[] => record ? comments.filter(x => x.record === record).sort((a, b) => a.at.localeCompare(b.at)) : [];
 
@@ -43,7 +48,7 @@ export const commentsOn = (comments: Comment[], record: string | undefined): Com
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuching' });
 /** Bank records of this period that someone explained, with the last one who did. Only those where a reason is all that was missing. */
 export function explainedIn(c: ProcessingContext, comments: Comment[]): Map<string, Explained> {
-    const normal = comments.filter(x => x.normal), out = new Map<string, Explained>();
+    const normal = comments.filter(settles), out = new Map<string, Explained>();
     if (!normal.length) return out;
     const names = recordNames(c);
     for (const a of c.outputs.anomalyResolution?.items ?? []) {

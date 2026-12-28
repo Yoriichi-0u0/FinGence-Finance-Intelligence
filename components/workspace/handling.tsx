@@ -55,7 +55,7 @@ export function Handling({ processingId, item, names = [item], about, className 
     const { viewRole, session } = useWorkspace(), work = useWork(), comments = usePaymentComments(processingId, item), fin = useFin()?.name ?? 'Fin';
     const [busy, setBusy] = useState(false), [writing, setWriting] = useState(false), [problem, setProblem] = useState<string | null>(null);
     if (!session || !work) return null;
-    const now = work.find(w => w.processingId === processingId && w.item === item), all = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')).filter(a => now || a === 'TAKE'), may = all.filter(a => a !== 'DONE');
+    const now = work.find(w => w.processingId === processingId && w.item === item), all = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')), may = all.filter(a => a !== 'DONE');
     async function act(action: WorkAction, note?: string): Promise<boolean> {
         const mine = sitting;
         setBusy(true); setProblem(null);
@@ -76,10 +76,10 @@ export function Handling({ processingId, item, names = [item], about, className 
         </p> : null}
         <TeamWord processingId={processingId} item={item} className="mt-2" />
         <EarlierNotes processingId={processingId} names={names} className="mt-2" />
-        {comments.list.length ? <div className="mt-2"><CommentList list={comments.list} stays={comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} /></div> : null}
+        {comments.list.length ? <div className="mt-2"><CommentList list={comments.list} stays={comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} onAgain={id => void comments.again(id)} /></div> : null}
         {writing && comments.on ? <CommentBox mayBeNormal={comments.mayBeNormal} busy={stop} about={about} onSay={(said, normal) => void say(said, normal, false)} onDone={all.includes('DONE') ? (said, normal) => void say(said, normal, true) : null} onCancel={() => setWriting(false)} />
             : <div className={`-ml-2.5 flex flex-wrap ${now ? 'mt-0.5' : ''}`}>{may.map(a => <button key={a} type="button" className={small} disabled={stop} onClick={() => void act(a)}>{LABEL[a]}<span className="sr-only">: {about}</span></button>)}
-                {comments.on ? <button type="button" className={small} disabled={stop} onClick={() => setWriting(true)}>{all.includes('DONE') ? 'Comment or finish' : 'Comment'}<span className="sr-only">: {about}</span></button> : null}</div>}
+                {comments.on ? <button type="button" className={small} disabled={stop} onClick={() => setWriting(true)}>Comment<span className="sr-only">: {about}</span></button> : null}</div>}
         {problem ?? comments.problem ? <p role="status" className="mt-1 text-[var(--warn-ink)]">{problem ?? comments.problem}</p> : null}
     </div>;
 }
