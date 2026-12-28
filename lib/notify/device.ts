@@ -19,7 +19,11 @@ export const textOf = (bytes: ArrayBuffer | null | undefined) => bytes ? btoa(St
 /** For which signing key it was made; null when the browser does not say. */
 const madeFor = (sub: PushSubscription) => textOf(sub.options?.applicationServerKey);
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const subscription = async () => await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription() ?? null;
+/** Some browsers never answer about notifications: a network blocks their push service, or, on the iPhone simulator, nothing says why. */
+const ANSWER_MS = 5_000, TURN_ON_MS = 30_000;
+const within = <T>(ms: number, work: Promise<T>) => { let timer: ReturnType<typeof setTimeout>; return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(Error('no answer')), ms); })]).finally(() => clearTimeout(timer)); };
+/** What this browser holds, or null. It throws when the browser does not say, because that is not the same as holding nothing. */
+const subscription = () => within(ANSWER_MS, (async () => await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription() ?? null)());
 type Reply = { ok: boolean; status: number; body: { key?: string | null; on?: boolean; others?: number } | null };
 async function ask(body?: object): Promise<Reply> {
     const r = await fetch('/api/workspace/device', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' }).catch(() => null);
@@ -28,52 +32,57 @@ async function ask(body?: object): Promise<Reply> {
 /** The last key the server gave: asking for permission has to follow a tap at once, with nothing to wait for before it. */
 let key: string | null = null;
 
-/** Null when FinGence could not be asked. */
+/** Null when FinGence could not be asked, or the browser did not say. */
 export async function deviceNow(): Promise<Here | null> {
     const given = await ask();
     if (!given.ok) return given.status === 404 ? { state: 'none', others: 0 } : null;
     key = given.body?.key ?? null;
     if (!key) return { state: 'none', others: 0 };
     if (!can()) return { state: isApplePhone(navigator) && !isApp() ? 'home-first' : 'cannot', others: 0 };
-    const sub = await subscription().catch(() => null);
+    // Without the person's permission nothing can be on, so there is nothing to ask the browser.
+    if (Notification.permission !== 'granted') return { state: Notification.permission === 'denied' ? 'blocked' : 'off', others: 0 };
+    let sub: PushSubscription | null;
+    try { sub = await subscription(); } catch { return null; }
     const here = sub ? await ask({ action: 'HERE', endpoint: sub.endpoint }) : null;
     if (here && !here.ok) return null;
     // Someone else's on the same browser, one that was ended with its sign-in, or one made for another key: it can only mislead.
     const mine = !!here?.body?.on && (madeFor(sub!) ?? key) === key;
     if (sub && !mine) { if (here?.body?.on) await ask({ action: 'OFF', endpoint: sub.endpoint }); await sub.unsubscribe().catch(() => false); }
-    const others = here?.body?.others ?? 0;
-    if (Notification.permission === 'denied') return { state: 'blocked', others };
-    return { state: mine && Notification.permission === 'granted' ? 'on' : 'off', others };
+    return { state: mine ? 'on' : 'off', others: here?.body?.others ?? 0 };
 }
 
 /** For every fresh page, whoever is signed in: a browser that never turned notifications on asks nothing. One that did moves along to the sign-in of today, or is let go when it is not theirs. */
-export async function keepDevice(): Promise<void> { if (typeof navigator !== 'undefined' && can() && await subscription().catch(() => null)) await deviceNow().catch(() => null); }
+export async function keepDevice(): Promise<void> { if (typeof navigator !== 'undefined' && can() && Notification.permission === 'granted' && await subscription().catch(() => null)) await deviceNow().catch(() => null); }
 
-/** A network that blocks the browser's push service gives no error: the browser waits for it without end. */
-const PATIENCE_MS = 30_000, within = <T>(work: Promise<T>) => Promise.race([work, new Promise<null>(done => setTimeout(() => done(null), PATIENCE_MS))]);
 /** Has to start from a tap. */
 export async function turnOn(): Promise<Here | Trouble> {
     if (!key) return 'FAILED';
-    const said = await Notification.requestPermission();
+    const said = await Notification.requestPermission(), wanted = key;
     if (said !== 'granted') return said === 'denied' ? 'SAID_NO' : 'NOT_NOW';
-    try {
+    let late = false;
+    const subscribed = async () => {
         await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
         const { pushManager } = await navigator.serviceWorker.ready, old = await pushManager.getSubscription();
-        if (old && (madeFor(old) ?? key) !== key) await old.unsubscribe();
+        if (late) return null;
+        if (old && (madeFor(old) ?? wanted) !== wanted) await old.unsubscribe();
         // With one that is there already, a browser gives that same one back.
-        const sub = await within(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) }));
-        if (!sub) return 'UNREACHED';
-        const { p256dh, auth } = (sub.toJSON().keys ?? {}) as { p256dh?: string; auth?: string }, r = await ask({ action: 'ON', endpoint: sub.endpoint, p256dh, auth });
-        if (r.ok && r.body?.on) return { state: 'on', others: r.body.others ?? 0 };
-        await sub.unsubscribe().catch(() => false);
-        if (r.status === 400) return 'UNKNOWN';
-    } catch { return 'UNREACHED'; }
-    return 'FAILED';
+        const sub = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(wanted) });
+        // The person was told that it did not work, so it does not turn itself on afterwards.
+        if (late) await sub.unsubscribe();
+        return sub;
+    };
+    let sub: PushSubscription | null;
+    try { sub = await within(TURN_ON_MS, subscribed()); } catch { late = true; return 'UNREACHED'; }
+    const { p256dh, auth } = (sub?.toJSON().keys ?? {}) as { p256dh?: string; auth?: string }, r = await ask({ action: 'ON', endpoint: sub?.endpoint, p256dh, auth });
+    if (r.ok && r.body?.on) return { state: 'on', others: r.body.others ?? 0 };
+    await sub?.unsubscribe().catch(() => false);
+    return r.status === 400 ? 'UNKNOWN' : 'FAILED';
 }
 
 /** Off in the browser first: from then on nothing can arrive, also when FinGence cannot be reached. */
 export async function turnOff(): Promise<Here | Trouble> {
-    const sub = await subscription().catch(() => null);
+    let sub: PushSubscription | null;
+    try { sub = await subscription(); } catch { return 'FAILED'; }
     if (!sub) return { state: 'off', others: 0 };
     const gone = await sub.unsubscribe().catch(() => false), r = await ask({ action: 'OFF', endpoint: sub.endpoint });
     return gone || r.ok ? { state: 'off', others: r.body?.others ?? 0 } : 'FAILED';
