@@ -22,6 +22,7 @@ describe('Fin on its round', () => {
     });
     it('says that a stop is looked after once it is, and never presses anything itself: its buttons only go on or end', () => {
         expect(words(draw(round({ over: true }), says))).toBe('That one is looked after. Shall we go on? Go to b Stop here'); expect(words(draw(round({ over: true, next: null, stops: [] }), says))).toBe('That one is looked after, and it was the last. Close');
+        expect(words(draw(round({ over: true, now: { ...stop('a', { kind: 'BEGIN' }), on: '/' } }), says))).toBe('Your documents are read. Shall we go on? Go to b Stop here');
         expect(draw(round(), says).match(/<button/g)).toHaveLength(2);
     });
     it('is one place for a screen reader, read out when it changes, and its drawing says nothing', () => { const html = draw(round(), says); expect(html).toContain('role="group"'); expect(html).toContain('aria-label="Fin shows you round"'); expect(html).toContain('aria-live="polite"'); expect(draw(round(), stands('a'))).toMatch(/<button[^>]*aria-label="Pat Fin"/); });

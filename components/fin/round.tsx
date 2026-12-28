@@ -66,7 +66,7 @@ function Standing({ round, className }: { round: Round; className: string }) {
         const el = me.current, card = el?.parentElement;
         if (!el || !card) return;
         // The card, not only Fin, is what one should see. The sentence stands above it and is in view with it.
-        const says = document.querySelector('[data-fin-says]')?.getBoundingClientRect(), top = says?.top ?? el.getBoundingClientRect().top, bottom = el.getBoundingClientRect().bottom + 180, calm = still();
+        const says = document.querySelector('[data-fin-says]')?.getBoundingClientRect(), top = Math.min(says?.top ?? Infinity, el.getBoundingClientRect().top), bottom = el.getBoundingClientRect().bottom + 180, calm = still();
         if (top < 90 || bottom > window.innerHeight - 90) window.scrollBy({ top: top - 104, behavior: calm ? 'instant' : 'smooth' });
         if (calm || !character) return;
         const stand = centre(el), edge = card.getBoundingClientRect(), button = document.getElementById('ask-fin');
@@ -98,7 +98,7 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
         className="rounded-2xl border-2 border-[var(--brand-line)] bg-[var(--surface)] relative px-4 py-3.5 text-[var(--ink)] outline-none print:hidden sm:px-5">
         {/* In blocks, as Fin is. */}
         <svg aria-hidden="true" width="24" height="14" viewBox="0 0 12 7" shapeRendering="crispEdges" className={`absolute left-7 top-[calc(100%-1px)] ${tail}`}><path fill="var(--brand-line)" d="M0 0h12v2h-2v2h-2v2h-4v-2h-2v-2h-2z" /><path fill="var(--surface)" d="M1 -1h10v2h-2v2h-2v2h-2v-2h-2v-2h-2z" /></svg>
-        <div aria-live="polite"><p className="text-pretty text-[17px] font-semibold leading-snug">{over ? next ? 'That one is looked after. Shall we go on?' : 'That one is looked after, and it was the last.' : now.say}</p>
+        <div aria-live="polite"><p className="text-pretty text-[17px] font-semibold leading-snug">{over ? `${now.kind === 'BEGIN' ? 'Your documents are read' : 'That one is looked after'}${next ? '. Shall we go on?' : now.kind === 'BEGIN' ? '.' : ', and it was the last.'}` : now.say}</p>
             {!over && now.why ? <p className="mt-1 text-pretty text-[14px] leading-snug text-[var(--muted)]">{now.why}</p> : null}</div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
             {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{next.go}<ArrowRight aria-hidden="true" size={16} /></button> : null}
