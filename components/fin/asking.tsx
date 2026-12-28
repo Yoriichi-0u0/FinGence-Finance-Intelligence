@@ -43,10 +43,10 @@ function useAnswers(c: ProcessingContext | null | undefined): TeamAnswer[] | nul
 }
 
 const useAsks = (c: ProcessingContext | null) => useMemo(() => c ? asksOf(c) : [], [c]);
-/** How many questions Fin still has about this period; 0 while that is not known. */
-export function useQuestions(c: ProcessingContext | null): number {
+/** How many questions Fin still has about this period; null while that is not known. */
+export function useQuestions(c: ProcessingContext | null): number | null {
     const answers = useAnswers(c), asks = useAsks(c);
-    return useMemo(() => answers ? stillToAsk(asks, answers).length : 0, [asks, answers]);
+    return useMemo(() => answers ? stillToAsk(asks, answers).length : null, [asks, answers]);
 }
 
 /** The day it was where the team works, the same day that Fin names (`instructionsFor`), wherever this browser is. */

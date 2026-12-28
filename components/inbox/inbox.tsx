@@ -20,6 +20,7 @@ import { Mornings } from './calendar';
 import { MorningLine, Things } from './things';
 import { useInbox, type Change } from './use-inbox';
 
+const newThings = (n: number) => `${n} new thing${n === 1 ? '' : 's'}`;
 /** Under the headline, which counts what still stands: so what was said and is done by now is counted apart from it, never against it. */
 export function newestWords(m: MorningView): string {
     const done = m.things.length - standing(m).length;
@@ -46,10 +47,10 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
     const shown = { business: COMPANY.id, opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
-        <Header title={inbox && newest && standing(newest).length ? `${standing(newest).length} new thing${standing(newest).length === 1 ? '' : 's'} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
+        <Header title={inbox && newest && standing(newest).length ? `${newThings(standing(newest).length)} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
             : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
         <div className="space-y-10 [&>.sr-only+*]:mt-0">
-            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${newestWords(newest)}` : ''}</p>
+            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${standing(newest).length && standing(newest).length < newest.things.length ? `${newThings(standing(newest).length)}. ` : ''}${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
             <div className={earlier.length ? 'grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-10">
             {inbox && !newest ? <div><MorningLine busy={running} action={<button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>Look now</button>}>
