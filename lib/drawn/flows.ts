@@ -34,7 +34,7 @@ export function filesOf(c: ProcessingContext): File[] {
 }
 
 export type Paid = { date: string; day: number; cents: bigint };
-/** A payment and everything the same payee was paid before it, the oldest first. */
+/** A payment and everything the same payee was paid before it, the oldest first. Payments of one day follow each other as in the rule that found it (lib/anomalies/patterns.ts): by their record ID. */
 export type Past = { payee: string; before: Paid[]; most: Paid; now: Paid };
 /** Fewer than this say nothing about what is usual. */
 const ENOUGH = 3;
@@ -45,6 +45,6 @@ export function pastOf(c: ProcessingContext, bankRecordId: string): Past | null 
     if (now.cents <= 0n) return null;
     // The history has its own copy of the months of the statement, and a payment is counted once.
     const before = [...(o.history.accepted ? o.history.rows.filter(r => !months.has(r.period)) : []), ...o.bankRows.filter(r => r !== row)]
-        .filter(r => payeeKeyOf(r.counterparty) === payee).map(paid).filter(p => p.cents > 0n && p.day <= now.day).sort((a, b) => a.day - b.day);
+        .filter(r => payeeKeyOf(r.counterparty) === payee && (r.date < row.date || (r.date === row.date && r.rowId.localeCompare(row.rowId) < 0))).map(paid).filter(p => p.cents > 0n).sort((a, b) => a.day - b.day);
     return before.length < ENOUGH ? null : { payee: row.counterparty, before, now, most: before.reduce((a, b) => b.cents > a.cents ? b : a) };
 }
