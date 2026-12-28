@@ -157,6 +157,11 @@ Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is
   return runAsCaller(aiCaller(gate.principal), () => yourHandler(request));
   ```
   `processingGate` also respects the Superadmin's AI switch and the Admin's pause. Use it for every AI route.
+- **Work that nobody clicked for** goes through `runByItself` and never `runAsCaller`. The team can pause such work, and this is where that holds: before every call, `byItselfRefusal` asks the database again. When the answer is no, the call is not made, nothing is logged, and `NotStarted` is thrown with the reason. When the database does not answer, that also means no.
+  ```ts
+  await runByItself(aiCaller(principal), byItselfRefusal(request.headers), () => yourTask(), { processingId });
+  ```
+  Three things start this way today: Fin's review, the month-end check, and the matching suggestions after a server job. Give a new one its words in `didWords` (`lib/workspace/fin-work.ts`), for the page "What Fin did".
 - **Server processing jobs** are attributed automatically (`app/api/processing/jobs/route.ts`).
 
 ## What is recorded, and what never is
@@ -169,6 +174,7 @@ Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is
 | input/output tokens, estimated cost (from `lib/ai-calls/prices.ts`) | amounts, names of counterparties |
 | time taken, status (`OK`, `REFUSED`, `RATE_LIMITED`, `FAILED`) | the API key |
 | your verdict and reason code, who and when | |
+| which run it was about, which piece of work, and whether someone clicked for it | |
 
 - **The contract enforces this.** `lib/ai-calls/contract.ts` is strict, so an extra field is rejected rather than stored, and every text field has a fixed pattern.
 - **Retention:** 90 days.

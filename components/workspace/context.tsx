@@ -5,7 +5,7 @@ import { AUTH_PAGES, startsAfresh } from '@/lib/workspace/auth-pages';
 
 /** SAIC only, three stacked roles: each includes everything the one below it may do. */
 export type WorkspaceRole = 'FINANCE' | 'ADMIN' | 'SUPERADMIN';
-export type WorkspaceSession = { email: string; role: WorkspaceRole; organization: { name: string }; processing: { paused: boolean; reason: string | null; since: string | null }; ai: { enabled: boolean } };
+export type WorkspaceSession = { email: string; role: WorkspaceRole; organization: { name: string }; processing: { paused: boolean; reason: string | null; since: string | null }; ai: { enabled: boolean }; /** The team paused what Fin does by itself. */ fin?: { paused: boolean } };
 export const ROLE_LABEL: Record<WorkspaceRole, string> = { FINANCE: 'Finance user', ADMIN: 'Admin', SUPERADMIN: 'Superadmin' };
 const RANK: Record<WorkspaceRole, number> = { FINANCE: 1, ADMIN: 2, SUPERADMIN: 3 };
 export const atLeast = (role: WorkspaceRole | undefined, minimum: WorkspaceRole) => !!role && RANK[role] >= RANK[minimum];
@@ -57,7 +57,7 @@ export function WorkspaceProvider({ enabled, children }: { enabled: boolean; chi
             const body = await (await fetch('/api/workspace/session', { cache: 'no-store' })).json() as ({ signedIn: true } & WorkspaceSession) | { signedIn: false; ended?: boolean };
             // An unavailable database answers without signedIn: keep what is known rather than signing the person out.
             if (typeof body.signedIn !== 'boolean') return null;
-            const next = body.signedIn ? { email: body.email, role: body.role, organization: body.organization, processing: body.processing, ai: body.ai ?? { enabled: true } } : null;
+            const next = body.signedIn ? { email: body.email, role: body.role, organization: body.organization, processing: body.processing, ai: body.ai ?? { enabled: true }, fin: body.fin } : null;
             setSession(next); setEnded(!body.signedIn && !!body.ended); setSignedOut(!body.signedIn);
             return next;
         } catch { return null; } finally { setLoading(false); }

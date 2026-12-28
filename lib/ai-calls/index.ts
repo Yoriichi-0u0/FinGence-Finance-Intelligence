@@ -1,9 +1,10 @@
 import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { rpc, workspaceStore } from '../server/workspace/store';
-import { aiCallSchema, type AiCall, type AiCaller } from './contract';
+import { aiCallSchema, type AiCall, type AiCaller, type AiWork } from './contract';
 import type { AiFeature } from './features';
 import { claudeUsage, estimateUsd, type ClaudeReply } from './prices';
 
@@ -17,7 +18,7 @@ import { claudeUsage, estimateUsd, type ClaudeReply } from './prices';
  *
  * Guide: docs/ai-integration/ai-calls.md.
  */
-export type { AiCall, AiCaller } from './contract';
+export type { AiCall, AiCaller, AiWork } from './contract';
 export { AI_FEATURES, featureLabel, type AiFeature } from './features';
 export { MODEL_PRICES, estimateUsd } from './prices';
 
@@ -36,17 +37,30 @@ export type AiCallNote = { keyLabel?: string | null; requestId?: string | null; 
 /** The feature's own verdict on a successful reply, when it decides on the server. */
 export type AiJudge<T> = (result: T) => { verdict?: Verdict | null; reasonCode?: string | null } | null | undefined | void;
 
-const callers = new AsyncLocalStorage<AiCaller | null>();
-/** Runs fn with this caller; every AI call inside it (however deep) is attributed to them. */
-export const runAsCaller = <T>(caller: AiCaller | null, fn: () => T): T => callers.run(caller, fn);
-export const currentCaller = (): AiCaller | null => callers.getStore() ?? null;
+/** Which run the work is about, for calls that do not say so themselves. */
+type About = { processingId?: string | null };
+/** Why work that nobody clicked for may not make its next call, as a code, or null when it may. Asked before every call. */
+export type Refusal = () => Promise<string | null>;
+const callers = new AsyncLocalStorage<{ caller: AiCaller | null; work: AiWork; about: About; refusal: Refusal | null }>();
+/** Runs fn with this caller, for something a person asked for; every AI call inside it (however deep) is attributed to them. */
+export const runAsCaller = <T>(caller: AiCaller | null, fn: () => T, about: About = {}): T => callers.run({ caller, work: { workId: randomUUID(), byItself: false }, about, refusal: null }, fn);
+/**
+ * The same for work that FinGence starts by itself, without a click. This is the only way to start such work, because here the team's
+ * pause holds: before every call `refusal` is asked, and a refused call is not made (NotStarted). See byItselfRefusal in the workspace's session.ts.
+ */
+export const runByItself = <T>(caller: AiCaller | null, refusal: Refusal, fn: () => T, about: About = {}): T => callers.run({ caller, work: { workId: randomUUID(), byItself: true }, about, refusal }, fn);
+/** A call that was not made, because the work was started by itself and may not go on. Nothing was sent, so nothing is recorded. */
+export class NotStarted extends Error { constructor(readonly code: string) { super(code); } }
+export const currentCaller = (): AiCaller | null => callers.getStore()?.caller ?? null;
 
-export type AiCallSink = (call: AiCall, caller: AiCaller | null) => Promise<void>;
+export type AiCallSink = (call: AiCall, caller: AiCaller | null, work: AiWork | null) => Promise<void>;
 let sinkOverride: AiCallSink | null = null;
 /** Tests (and only tests) replace where calls go; null restores the default. */
 export function setAiCallSink(sink: AiCallSink | null) { sinkOverride = sink; }
 
 export async function withAiCall<T>(meta: AiCallMeta, run: (note: AiCallNote) => Promise<T>, judge?: AiJudge<T>): Promise<T> {
+    const refused = await callers.getStore()?.refusal?.();
+    if (refused) throw new NotStarted(refused);
     const note: AiCallNote = {}, started = Date.now();
     let result: T;
     try { result = await run(note); }
@@ -108,29 +122,29 @@ async function record(meta: AiCallMeta & Usage, note: AiCallNote, outcome: { sta
         feature: meta.feature, provider: meta.provider ?? (model.startsWith('claude-') ? 'ANTHROPIC' : 'GROQ'), model, keyLabel: label, requestId: note.requestId ?? meta.requestId ?? null,
         status: outcome.status, verdict: outcome.verdict, reasonCode: outcome.reasonCode ? toCode(outcome.reasonCode) : null,
         inputTokens, outputTokens, estimatedUsd: note.estimatedUsd ?? meta.estimatedUsd ?? estimateUsd(model, inputTokens, outputTokens),
-        latencyMs: Math.max(0, Math.round(latencyMs)), processingId: meta.processingId ?? null,
+        latencyMs: Math.max(0, Math.round(latencyMs)), processingId: meta.processingId ?? callers.getStore()?.about.processingId ?? null,
     });
     if (!call.success) { dropped++; return; }
     const sink = sinkOverride ?? defaultSink();
     if (!sink) return;
     // Bounded: a slow or unreachable store costs the caller at most two seconds, and never an error.
-    await Promise.race([sink(call.data, currentCaller()).catch(() => { dropped++; }), new Promise(resolve => setTimeout(resolve, 2_000))]);
+    await Promise.race([sink(call.data, currentCaller(), callers.getStore()?.work ?? null).catch(() => { dropped++; }), new Promise(resolve => setTimeout(resolve, 2_000))]);
 }
 
 /** Where calls go: the hosted log for a signed-in caller; otherwise, on a developer's machine, a local JSONL file. */
 function defaultSink(): AiCallSink | null {
     if (process.env.VITEST) return null;
     const store = workspaceStore(), local = process.env.NODE_ENV !== 'production' && !process.env.VERCEL;
-    return async (call, caller) => {
+    return async (call, caller, work) => {
         if (store && caller) {
-            const saved = await rpc('fingence_workspace_record_ai_call', { p_call: { ...call, organizationId: caller.organizationId, memberId: caller.memberId, jobId: caller.jobId } }, store);
+            const saved = await rpc('fingence_workspace_record_ai_call', { p_call: { ...call, organizationId: caller.organizationId, memberId: caller.memberId, jobId: caller.jobId, ...work } }, store);
             if (!saved.ok) dropped++;
             return;
         }
         if (local) {
             const dir = join(process.cwd(), '.local', 'ai-calls');
             await mkdir(dir, { recursive: true });
-            await appendFile(join(dir, `${new Date().toISOString().slice(0, 10)}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), ...call })}\n`);
+            await appendFile(join(dir, `${new Date().toISOString().slice(0, 10)}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), ...call, ...work })}\n`);
         }
     };
 }

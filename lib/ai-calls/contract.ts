@@ -35,3 +35,5 @@ export type AiCall = z.infer<typeof aiCallSchema>;
 
 /** Who made the call: set once per request by the route (or job) and picked up by every call inside it. */
 export type AiCaller = { organizationId: string; memberId: string | null; jobId: string | null };
+/** The piece of work a call belongs to: one for each request or task. `byItself`: nobody clicked for it. */
+export type AiWork = { workId: string; byItself: boolean };

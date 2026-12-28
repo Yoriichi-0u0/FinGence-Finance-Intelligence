@@ -40,6 +40,8 @@ describe('the account menu', () => {
     it('gives everyone Help, and Admins the three pages they run FinGence from', () => {
         expect(labels({})).toEqual(['Help']);
         expect(labels({ admin: true })).toEqual(['Help', 'Team', 'Operations', 'Technical log']);
+        // What Fin did needs a sign-in, because the list belongs to a team.
+        expect(labels({ signedIn: true })).toEqual(['Help', 'What Fin did']); expect(labels({ signedIn: true, admin: true })).toEqual(['Help', 'What Fin did', 'Team', 'Operations', 'Technical log']);
     });
     it('has the two local pages only where the server enables them', () => {
         expect(labels({})).toEqual(['Help']);

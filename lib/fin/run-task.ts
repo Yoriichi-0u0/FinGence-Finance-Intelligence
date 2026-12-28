@@ -23,9 +23,9 @@ const ENDED = {
     BUSY: 'Another one is still running, perhaps in another tab.',
     SIGN_IN: 'Please sign in again.', OFF: 'AI is turned off or paused for your organization.',
     UNAVAILABLE: 'Claude cannot be reached right now.', NOT_HERE: 'The AI model you chose is not offered here right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
-    LIMIT: 'It took too long.', OTHER: 'It could not be finished.',
+    LIMIT: 'It took too long.', PAUSED: 'What Fin does by itself is paused, so this waits for your click.', OTHER: 'It could not be finished.',
 } as const;
-const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
+const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', FIN_PAUSED: 'PAUSED', PAUSED: 'PAUSED', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
 function list<T>(key: string): T[] { try { const v = JSON.parse(sessionStorage.getItem(key) ?? '[]') as T[]; return Array.isArray(v) ? v : []; } catch { return []; } }
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -75,8 +75,8 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId: id }, reopened); }
         return run;
     }
-    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. `part`: not all of the work. */
-    async function start(id: string, reopened: { id: string } | null, wait = pause, part?: MonthEndPart): Promise<void> {
+    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. `part`: not all of the work. `asked`: a person clicked. */
+    async function start(id: string, reopened: { id: string } | null, wait = pause, part?: MonthEndPart, asked = false): Promise<void> {
         const now = of(id), before = part === 'REST' && now.status === 'DONE' ? now : null;
         if (now.status === 'RUNNING') return;
         const works = { status: 'RUNNING' as const, ...(part ? { part } : {}), ...(before ? { shown: before.reply } : {}) };
@@ -89,7 +89,7 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         // Going on from a finding asks for what it leaves out, unless a teammate had more of it done meanwhile.
         if (had && good(had.reply) && (part !== 'REST' || leftIn(had.reply) < (before ? leftIn(before.reply) : Infinity))) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
         const steps: string[][] = [];
-        const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
+        const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}), ...(asked ? { asked } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);
         else if (good(r.reply)) done(id, r.reply);
         else end('reason' in r.reply ? String(r.reply.reason) : 'OTHER');

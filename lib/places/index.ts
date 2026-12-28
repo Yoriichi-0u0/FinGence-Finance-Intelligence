@@ -37,10 +37,12 @@ export function direction(from: string, to: string): 'nav-forward' | 'nav-back' 
     return b > a ? 'nav-forward' : 'nav-back';
 }
 
-/** The account menu's pages, Help first. The last two exist only on a computer whose server enables them. */
-export function menuPages({ admin, administration, management }: { admin?: boolean; administration?: boolean; management?: boolean }): Page[] {
+export const FIN_WORK: Page = { href: '/fin', label: 'What Fin did' };
+/** The account menu's pages, Help first, then what Fin did, for whoever is signed in. The last two exist only on a computer whose server enables them. */
+export function menuPages({ signedIn, admin, administration, management }: { signedIn?: boolean; admin?: boolean; administration?: boolean; management?: boolean }): Page[] {
     return [
         { href: '/help', label: 'Help' },
+        ...(signedIn ? [FIN_WORK] : []),
         ...(admin ? [{ href: '/team', label: 'Team' }, { href: '/operations', label: 'Operations' }, { href: '/log', label: 'Technical log' }] : []),
         ...(administration ? [{ href: '/admin', label: 'Administration' }] : []),
         ...(management ? [{ href: '/management', label: 'Management' }] : []),

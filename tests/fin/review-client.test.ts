@@ -25,6 +25,16 @@ describe('Fin\'s own review in the browser', () => {
         expect(seen).toEqual(['RUNNING ', 'RUNNING needs_you', 'DONE']);
         expect(client.reviewOf('abc')).toEqual({ status: 'DONE', reply: REVIEWED });
     });
+    it('says that a person asked only when one did: without that, the server takes it as started by itself', async () => {
+        await client.startReview('abc', null, now, undefined, true);
+        expect(asked).toEqual([{ url: '/api/ai/agent/review', body: { version: 'fingence-review-v1', run: RUN, processingId: 'abc', asked: true } }]);
+    });
+    it('when the team paused it, before it began or halfway, it says that it waits for a click', async () => {
+        for (const paused of [() => Response.json({ code: 'FIN_PAUSED' }, { status: 423 }), () => stream({ type: 'step', tools: ['needs_you'] }, { type: 'done', reply: { status: 'STOPPED', reason: 'PAUSED', code: 'FIN_PAUSED' } })]) {
+            answer = paused; store.clear(); await load(); await client.startReview('abc', null, now);
+            expect(client.reviewOf('abc')).toMatchObject({ status: 'ENDED', note: expect.stringMatching(/paused.*click/) });
+        }
+    });
     it('a second start while it runs asks for nothing, so it is paid for once', async () => {
         await Promise.all([client.startReview('abc', null, now), client.startReview('abc', null, now)]);
         expect(asked).toHaveLength(1);

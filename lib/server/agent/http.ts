@@ -1,5 +1,5 @@
 import 'server-only';
-import { runAsCaller } from '../../ai-calls/index';
+import { NotStarted, runAsCaller, runByItself } from '../../ai-calls/index';
 import type { z } from 'zod';
 import { agentRequestSchema, FIRST_ITEMS, modelName, monthEndRequestSchema, reportRequestSchema, reviewRequestSchema, shownAnswer, shownFinding, writtenBy, type AgentReply, type AgentRequestBody, type MonthEndPart, type MonthEndReply, type ReportReply, type ReviewReply } from '../../fin/agent-wire';
 import { budgetStore } from '../ai/budget';
@@ -11,7 +11,7 @@ import { boundedJson, noStoreJson as json } from '../ai/request';
 import { needsYou } from '../../demo/attention';
 import { itemOf } from '../../workspace/work';
 import type { HistoryDeps } from '../workspace/history';
-import { aiCaller, processingGate } from '../workspace/session';
+import { aiCaller, byItselfRefusal, processingGate } from '../workspace/session';
 import { keep, keptBefore, keptReply } from './kept';
 import { checkMonthEnd, notCovered } from './month-end';
 import { askAgent } from './question';
@@ -73,7 +73,7 @@ type Ready = Extract<SavedPeriod, { ok: true }>;
 const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps, period.index.context));
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
-async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
+async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; /** What to say when it broke off, and why it did. */ broken: (error: unknown) => R; /** Whether nobody clicked for it. Only then does the team's pause hold. */ byItself?: (body: B) => boolean; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
     if (!here(task.name, deps)) return notFound();
     const read = await boundedJson(request, MAX_BODY_BYTES);
     if ('refusal' in read) return read.refusal;
@@ -81,6 +81,8 @@ async function overRun<B extends { run: string; processingId: string; model?: st
     if ('refusal' in gate) return json({ code: gate.refusal.code }, gate.refusal.status);
     const parsed = task.body.safeParse(read.body);
     if (!parsed.success) return json({ code: 'INVALID_REQUEST' }, 400);
+    const byItself = !!task.byItself?.(parsed.data);
+    if (byItself && gate.principal?.fin?.paused) return json({ code: 'FIN_PAUSED' }, 423);
     const engine = engineFor(task.name, parsed.data.model, deps);
     if (!engine) return json({ code: 'MODEL_NOT_AVAILABLE' }, 400);
     const chosen = { ...deps, ...engine };
@@ -93,27 +95,30 @@ async function overRun<B extends { run: string; processingId: string; model?: st
         if (!period.ok) return json({ code: period.code, reason: period.reason }, period.status);
         if (period.index.processingId !== body.processingId) return json({ code: 'OTHER_PERIOD', reason: 'The saved run is not the period on screen, so Claude did not read it.' }, 409);
         streaming = true;
-        return new Response(lines(send => runAsCaller(aiCaller(gate.principal), () => task.work(period, body, send, chosen)), done, task.broken), { headers: STREAM });
+        const who = aiCaller(gate.principal), about = { processingId: body.processingId };
+        return new Response(lines(send => { const work = () => task.work(period, body, send, chosen); return byItself ? runByItself(who, byItselfRefusal(request.headers, deps.store, deps.transport), work, about) : runAsCaller(who, work, about); }, done, task.broken), { headers: STREAM });
     } finally { if (!streaming) await done(); }
 }
 
+/** Work that broke off. One that started by itself and may not go on says so; anything else is a fault of FinGence's own. */
+const brokeOff = (error: unknown) => error instanceof NotStarted ? { status: 'STOPPED' as const, reason: error.code === 'FIN_PAUSED' ? 'PAUSED' as const : 'UNAVAILABLE' as const, code: error.code } : { status: 'STOPPED' as const, reason: 'CHECK_FAILED' as const, code: 'AGENT_FAILED' };
 export const agentAnswer = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<AgentRequestBody, AgentReply>(request, deps, {
-    name: 'assistant', turn: 'turn', body: agentRequestSchema, broken: { status: 'FALL_BACK', next: 'RULES', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    name: 'assistant', turn: 'turn', body: agentRequestSchema, broken: () => ({ status: 'FALL_BACK', next: 'RULES', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' }),
     work: (period, body, send, deps) => reply(period, body, request.headers, deps, send),
 });
-/** Fin looks into a run by itself. Nothing is asked; what it found is kept for the team. */
+/** Fin looks into a run, by itself or on a click. No question is asked; what it found is kept for the team. */
 export const reviewRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reviewRequestSchema>, ReviewReply>(request, deps, {
-    name: 'review', turn: 'review', body: reviewRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    name: 'review', turn: 'review', body: reviewRequestSchema, broken: brokeOff, byItself: body => !body.asked,
     work: (period, body, send, deps) => review(period, body.run, request.headers, deps, send),
 });
 /** Every open item of a run, one by one. With nothing open, Claude is not asked. */
 export const monthEndRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof monthEndRequestSchema>, MonthEndReply>(request, deps, {
-    name: 'month-end', turn: 'month-end', body: monthEndRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    name: 'month-end', turn: 'month-end', body: monthEndRequestSchema, broken: brokeOff, byItself: body => !body.asked,
     work: (period, body, send, deps) => monthEnd(period, body.run, body.part, request.headers, deps, send),
 });
 /** The report's commentary. The report's statements, notes and tables are FinGence's own and are not touched. */
 export const reportRun = (request: Request, deps: AgentHttpDeps): Promise<Response> => overRun<z.infer<typeof reportRequestSchema>, ReportReply>(request, deps, {
-    name: 'report', turn: 'report', body: reportRequestSchema, broken: { status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' },
+    name: 'report', turn: 'report', body: reportRequestSchema, broken: () => ({ status: 'STOPPED', reason: 'CHECK_FAILED', code: 'AGENT_FAILED' }),
     work: (period, _, send, deps) => report(period, request.headers, deps, send),
 });
 const since = (started: number) => Math.round((Date.now() - started) / 100) / 10;
@@ -163,7 +168,7 @@ async function reply(period: Ready, body: AgentRequestBody, headers: Headers, de
 }
 
 /** The reply as lines of JSON: each step as it starts, then the checked answer. */
-function lines<R>(work: (send: (tools: string[]) => void) => Promise<R>, done: () => Promise<void>, broken: R): ReadableStream<Uint8Array> {
+function lines<R>(work: (send: (tools: string[]) => void) => Promise<R>, done: () => Promise<void>, broken: (error: unknown) => R): ReadableStream<Uint8Array> {
     const encoder = new TextEncoder();
     let gone = false;
     return new ReadableStream({
@@ -172,7 +177,7 @@ function lines<R>(work: (send: (tools: string[]) => void) => Promise<R>, done: (
             let answer: R;
             // Nobody is reading any more, so the task ends before its next lookup instead of spending on.
             try { answer = await work(tools => { if (gone) throw new ClaudeStopped('LIMIT', 'READER_GONE'); send({ type: 'step', tools }); }); }
-            catch { answer = broken; }
+            catch (error) { answer = broken(error); }
             // The turn is given back before the answer is sent, or a quick next question would be told to wait.
             await done();
             send({ type: 'done', reply: answer });

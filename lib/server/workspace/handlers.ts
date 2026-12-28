@@ -15,7 +15,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 const refuse = (r: { code: string; status: number }) => json({ code: r.code }, r.status);
 const email = z.string().trim().toLowerCase().min(3).max(200).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-const view = (p: Principal) => ({ signedIn: true, email: p.email, role: p.role, organization: { name: p.organization.name }, processing: p.processing, ai: { enabled: p.ai.enabled } });
+const view = (p: Principal) => ({ signedIn: true, email: p.email, role: p.role, organization: { name: p.organization.name }, processing: p.processing, ai: { enabled: p.ai.enabled }, fin: { paused: !!p.fin?.paused } });
 
 export async function session(request: Request, deps: Deps) {
     if (!deps.store) return notFound();

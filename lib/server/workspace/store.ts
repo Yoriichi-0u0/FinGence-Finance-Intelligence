@@ -28,6 +28,8 @@ export type Principal = {
     organization: { id: string; name: string };
     processing: { paused: boolean; reason: string | null; since: string | null };
     ai: { enabled: boolean; since: string | null };
+    /** Whether the team paused what Fin does by itself (workspace v19; absent from a database before it). A click still works. */
+    fin?: { paused: boolean; since: string | null };
 };
 
 /** A random 256-bit secret (session token or one-time code) and the hash the database keeps instead of it. */

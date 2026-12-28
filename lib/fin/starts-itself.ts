@@ -6,8 +6,10 @@ export type Moment = {
     ready: boolean; reopened: boolean; started: boolean;
     /** Whether the model that would work is known, and whether it runs on a machine that others use too: there it waits for a click. */
     modelsKnown: boolean; shared: boolean;
+    /** Someone in the team paused what Fin does by itself. The server holds this too, for a tab that does not know it yet. */
+    paused: boolean;
 };
-export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared;
+export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared && !m.paused;
 
 /**
  * Whether the review of the rest of the period is offered on the page. One offer at a time: the open items come first, so it waits until their

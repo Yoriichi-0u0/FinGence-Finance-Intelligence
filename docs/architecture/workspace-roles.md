@@ -13,6 +13,9 @@ run is recorded automatically; people act only around the processing.
 | Take over or reopen a teammate's item | ❌ | ✅ | ✅ |
 | Invite, turn off or sign out Finance users, or make them a password reset code | ❌ | ✅ | ✅ |
 | Pause or resume processing (with a reason everyone sees) | ❌ | ✅ | ✅ |
+| See what Fin did, with time and cost, and pause what it does by itself (v19) | ✅ | ✅ | ✅ |
+| Let Fin go on after a pause | Own pause only | ✅ | ✅ |
+| See that a teammate asked the assistant something (never what) | ❌ | ✅ | ✅ |
 | Operations: runs, each document's checks, failures and model receipts; who is signed in | ❌ | ✅ | ✅ |
 | Add, change or remove Admins, or make them a password reset code | ❌ | ❌ | ✅ |
 | Full audit trail; turn the AI on or off | ❌ | ❌ | ✅ |
@@ -29,8 +32,8 @@ run is recorded automatically; people act only around the processing.
   sample files and the sign-in/join/reset-password/session/sign-out APIs are open.
 - **AI switch:** when a Superadmin turns the AI off, `/api/ai/interpret` and `/api/ai/ask` answer 423 `AI_OFF`, and server
   jobs run with no model (known layouts by the rules; unfamiliar ones are set aside). Nothing is sent to the provider.
-- **One pause switch:** server processing jobs belong to the signed-in member's organization, and the workspace pause is
-  the only one. The env-gated `/management` console is off whenever the workspace is on.
+- **One pause for processing:** server processing jobs belong to the signed-in member's organization, and the workspace pause is
+  the only one that stops them. Pausing Fin (v19) is another thing: it stops only AI work that nobody clicked for. The env-gated `/management` console is off whenever the workspace is on.
 
 ## Storage and enforcement
 
@@ -63,7 +66,7 @@ FinGence-Production Supabase project. Later parts have their own numbered files,
 - **Sessions:** HttpOnly, SameSite=Lax cookie, Secure in production, 12 hours. A role change, turning access off or
   ending a session takes effect on the next request.
 - **Attempts:** sign-in, join and password reset are limited to 10 a minute per client; sign-in also to 30 an hour per client for one email, and 300 an hour for that email from everywhere.
-- **Audit:** joining, sign-in and sign-out, invitations, role and access changes, ended sessions, pause/resume and the
+- **Audit:** joining, sign-in and sign-out, invitations, role and access changes, ended sessions, pause/resume of the processing and of Fin, and the
   AI switch are recorded with who did them.
 
 ## Server and pages
@@ -85,6 +88,8 @@ FinGence-Production Supabase project. Later parts have their own numbered files,
 - `fingence_workspace.ai_calls`, AI-call metadata from `lib/ai-calls`, kept 90 days.
 
 `fingence_workspace_log(token, since)` returns runs (with each document's method, model and checks, and a server job's stages), failed jobs and AI calls. Only Admins and Superadmins of the organization can read it, and never more than 90 days back. The page is `/log`; a Finance user, or someone viewing as one, does not see it.
+
+Since v19 each AI call also says whether someone clicked for it (`by_itself`) and which piece of work it belongs to (`work_id`). `fingence_workspace_fin_work(token, since)` gives every member the same calls as one line for each piece of work, on `/fin`. A teammate's questions are left out for a Finance user.
 
 ## Member preferences: Customise dashboard (v4)
 
