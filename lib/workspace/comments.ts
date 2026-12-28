@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import type { Explained } from '../anomalies/resolve';
+import { waitsForAReason } from '../anomalies/explained';
+import type { ProcessingContext } from '../demo/pipeline';
+import { subjectOf } from '../fin/asks';
+import { whoDid } from '../history/team';
+import { itemOf, workItemSchema } from './work';
+
+/**
+ * What the team says about one payment (workspace v22). A comment belongs to the payment and not to a run, so it stands beside it again in
+ * tomorrow's papers and in any other upload of the same business.
+ */
+export const COMMENT_MAX = 500;
+export type Comment = {
+    id: string; /** The payment, as `recordNames` calls it. */ record: string; /** The payment in words. */ title: string; said: string;
+    /** Says that what looks unusual is normal, so nobody needs to look at it. */ normal: boolean;
+    by: string | null; mine: boolean; at: string;
+};
+const row: z.ZodType<Comment> = z.object({ id: z.string(), record: z.string(), title: z.string(), said: z.string(), normal: z.boolean(), by: z.string().nullable(), mine: z.boolean(), at: z.string() });
+export const readComments = (rows: unknown): Comment[] => z.array(row).parse(rows);
+/** One of the last things said, with the run it was said in while that is still kept. */
+export type LatestComment = Comment & { run: string | null; business: string };
+export const readLatest = (rows: unknown): LatestComment[] => z.array(z.intersection(row, z.object({ run: z.string().nullable(), business: z.string() }))).parse(rows);
+/** `run`: the saved run on screen. The server finds the payment in it and names it, so a browser cannot comment on one that is not there. */
+export const commentSchema = z.strictObject({ run: z.uuid(), item: workItemSchema, said: z.string().trim().min(2).max(COMMENT_MAX), normal: z.boolean() });
+
+const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+/**
+ * What each record is called, whatever number a file gives it: its side, day, amount and whose it is. Several alike on one day are told apart by
+ * their order. The key is the name of an open item (`itemOf`).
+ */
+export function recordNames(c: ProcessingContext): Map<string, string> {
+    const names = new Map<string, string>(), seen = new Map<string, number>();
+    const add = (item: string, base: string) => { const n = (seen.get(base) ?? 0) + 1; seen.set(base, n); names.set(item, `${base}|${n}`); };
+    for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), ['bank', r.date, r.signedAmount, (subjectOf(r) ?? plain(r.description)).slice(0, 160)].join('|'));
+    for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'));
+    return names;
+}
+/** The oldest first, as they were said. */
+export const commentsOn = (comments: Comment[], record: string | undefined): Comment[] => record ? comments.filter(x => x.record === record).sort((a, b) => a.at.localeCompare(b.at)) : [];
+
+/** The day it was where the team works. */
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuching' });
+/** Bank records of this period that someone explained, with the last one who did. Only those where a reason is all that was missing. */
+export function explainedIn(c: ProcessingContext, comments: Comment[]): Map<string, Explained> {
+    const normal = comments.filter(x => x.normal), out = new Map<string, Explained>();
+    if (!normal.length) return out;
+    const names = recordNames(c);
+    for (const a of c.outputs.anomalyResolution?.items ?? []) {
+        const last = commentsOn(normal, names.get(`bank:${a.row.rowId}`)).at(-1);
+        // By name also for the person who said it: the same words stand in a report that others read.
+        if (last && waitsForAReason(c, a.row.rowId)) out.set(a.row.rowId, { by: whoDid({ by: last.by, mine: false }), on: dayOf(last.at) });
+    }
+    return out;
+}

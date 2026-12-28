@@ -1,0 +1,41 @@
+import type { ProcessingContext } from '../demo/pipeline';
+import { formatValue, money } from '../grounded-qa/facts';
+import { contradictsItself, countAnomalies, type Explained, type ResolvedAnomaly } from './resolve';
+
+/**
+ * What a person's reason may settle. "This looks unusual" is a judgement, so someone who knows the payment can answer it, by name. A
+ * difference between the bank and the books is a fact, and no comment removes it: a colleague once called a payment wrongly flagged whose
+ * amount had two digits swapped in the books.
+ */
+export const explainable = (a: ResolvedAnomaly) => a.resolution === 'FLAGGED' && !!a.booked && !a.disputed && !contradictsItself(a);
+/** Whether this open bank record waits only for a reason. */
+export const waitsForAReason = (c: ProcessingContext, bankRecordId: string | null) => { const a = c.outputs.anomalyResolution?.items.find(x => x.row.rowId === bankRecordId); return !!a && explainable(a); };
+
+/**
+ * The same period with what the team explained: those records need nobody any more, on every page, in every count and for Fin. The processing
+ * itself and what is saved of it stay as they were, so taking the reason back brings the record back. Nothing explained gives the same object.
+ */
+export function withExplained(c: ProcessingContext, said: ReadonlyMap<string, Explained>): ProcessingContext {
+    const before = c.outputs.anomalyResolution;
+    if (!before || !said.size) return c;
+    const now = new Set(before.items.filter(a => said.has(a.row.rowId) && explainable(a)).map(a => a.row.rowId));
+    if (!now.size) return c;
+    const items = before.items.map((a): ResolvedAnomaly => {
+        if (!now.has(a.row.rowId)) return a;
+        const explained = said.get(a.row.rowId)!;
+        return { ...a, resolution: 'CORROBORATED_BY_BOOKS', explained, rule: `Your books hold it with the same amount, and ${explained.by} explained what stands out on ${explained.on}.`, summary: `${a.summary} ${explained.by} explained it on ${explained.on}, so it needs nobody.` };
+    });
+    return { ...c, quarantine: c.quarantine.filter(q => q.kind !== 'ANOMALY_CANDIDATE' || !now.has(q.reference)), outputs: { ...c.outputs, anomalyResolution: { ...before, items, ...countAnomalies(items, c.outputs.heldBack.filter(h => h.side === 'BANK').length) } } };
+}
+
+/** Why an open record stays open whatever is said about it, in one sentence from the records; null when a reason is all it waits for. */
+export function whyItStays(c: ProcessingContext, r: { bankRecordId: string | null; ledgerRecordIds: string[] }): string | null {
+    const o = c.outputs, currency = c.scope!.currency, amount = (cents: bigint) => formatValue(money(cents < 0n ? -cents : cents, currency));
+    if (!r.bankRecordId) return 'Only your books hold it, so it stays open until the bank shows it or the entry is corrected.';
+    if (waitsForAReason(c, r.bankRecordId)) return null;
+    const flagged = o.anomalyResolution?.items.find(a => a.row.rowId === r.bankRecordId);
+    if (flagged && contradictsItself(flagged)) return 'The bank record contradicts itself, so it stays open until the bank corrects it.';
+    const ledger = o.reconciliation?.rows.ledger ?? [], entries = (r.ledgerRecordIds.length ? r.ledgerRecordIds : flagged?.disputed ?? []).flatMap(id => ledger.find(l => l.recordId === id) ?? []), bank = o.reconciliation?.rows.bank.find(b => b.recordId === r.bankRecordId);
+    if (bank && entries.length === 1 && entries[0].signedCents !== bank.signedCents) return `The bank has ${amount(BigInt(bank.signedCents))} and your books ${amount(BigInt(entries[0].signedCents))}, so it stays open until one of them is corrected.`;
+    return entries.length ? 'Your books hold it in a way that does not agree with the bank, so it stays open until that is corrected.' : 'Your books do not hold it, so it stays open until it is entered there.';
+}
