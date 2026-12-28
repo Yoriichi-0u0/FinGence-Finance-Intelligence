@@ -214,6 +214,8 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
         expect(contrast(value(loom, '--need'), value(loom, '--loom'))).toBeGreaterThanOrEqual(7);
     });
     it('words, the outline of a stitch and the focus ring read on the loom', () => {
+        expect(contrast(value(loom, '--ink'), value(loom, '--surface-sunken'))).toBeGreaterThanOrEqual(7);
+        expect(contrast(value(loom, '--press-line'), value(loom, '--loom'))).toBeGreaterThanOrEqual(3); expect(loom['--press']).toBe('transparent');
         for (const ink of ['--ink', '--muted', '--muted-strong', '--brand']) expect(contrast(value(loom, ink), value(loom, '--loom')), ink).toBeGreaterThanOrEqual(7);
     });
 });

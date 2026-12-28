@@ -379,6 +379,11 @@
     --muted: #e6e5ee;
     --muted-strong: #e6e5ee;
     --brand: #ffffff;
+    --surface-sunken: #3a3a44;
+    /* A button on the loom, as on the band: its edge and its words are white. */
+    --press: transparent;
+    --press-hover: rgb(255 255 255 / 0.16);
+    --press-line: #ffffff;
   }
 }
 
