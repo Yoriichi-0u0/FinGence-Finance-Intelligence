@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { BookedTwice } from '@/components/workspace/join-months';
 import { useTeamRuns } from '@/components/workspace/team-runs';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronRight, Download, Printer, Search, Send, Sparkles } from 'lucide-react';
 import { LineChart } from '@/components/charts';
+import { canPrint, useCanPrint } from '@/components/can-print';
 import { PageHeader, Panel } from '@/components/ui';
 import { Fold, More } from '@/components/fold';
 import { dispositionOf } from '@/lib/anomalies/resolve';
@@ -253,11 +254,12 @@ function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
     const technical = useTechnicalDetail(), confidence = useMemo(() => processingConfidence(c), [c]);
     const [pdfState, setPdfState] = useState<'IDLE' | 'GENERATING' | 'FAILED'>('IDLE');
     const { loading } = useWorkspace(), team = useTeamRuns(), listed = !loading && (!team.signedIn || !!team.data || !!team.error);
-    // "Download report" on Today opens /reports?print=1: the browser's Save as PDF dialog opens on the print-ready report.
+    // "Download report" on Today opens /reports?print=1: the browser's Save as PDF dialog opens on the print-ready report, or the PDF itself where nothing can be printed.
+    const printable = useCanPrint(), paper = useEffectEvent(() => { if (canPrint()) window.print(); else void downloadPdf(); });
     // It waits for the team's list, which can add a warning beside the entries, but never longer than four seconds.
     useEffect(() => {
         if (new URLSearchParams(window.location.search).get('print') !== '1') return;
-        const timer = setTimeout(() => { window.history.replaceState(null, '', '/reports'); window.print(); }, listed ? 500 : 4_000);
+        const timer = setTimeout(() => { window.history.replaceState(null, '', '/reports'); paper(); }, listed ? 500 : 4_000);
         return () => clearTimeout(timer);
     }, [listed]);
     const s = c.scope, rep = c.outputs.report, r = c.outputs.reconciliation, periods = c.outputs.periods.length ? c.outputs.periods : c.outputs.statement ? [{ period: s.period, statement: c.outputs.statement }] : [];
@@ -306,9 +308,9 @@ function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
     const explained = periods.length > 1 ? periods.filter(p => p.statement.explained) : [];
     const statementOf = ({ period, statement: st }: (typeof periods)[number]) => <section key={period}><h3 className="font-semibold">Reconciliation statement (proposed){periods.length > 1 ? ` · ${periodLabel(period)}` : ''}</h3><p>{st.explained ? `Adjusted bank ${money(s.currency, st.bank.adjusted)} equals adjusted ledger ${money(s.currency, st.ledger.adjusted)}: the difference is fully explained by ${st.bank.items.length} bank-side timing items and ${st.ledger.items.length} proposed ledger corrections.` : `${money(s.currency, st.unexplained)} of the difference is not explained by any rule.`}</p><ul className="mt-1 space-y-0.5 text-xs">{[...st.bank.items, ...st.ledger.items, ...st.other].map(i => <li key={`${i.bankRecordId}:${i.ledgerRecordIds.join('|')}`}>{STATEMENT_LABEL[i.category]} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {money(s.currency, i.adjustment)}</li>)}</ul></section>;
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Verified report" description="The complete deterministic management report: verified figures, reconciliation evidence, unusual-record dispositions and downloadable evidence." actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button><button type="button" className={button} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print</button><button type="button" className={primaryButton} disabled={pdfState === 'GENERATING'} onClick={downloadPdf}><Download aria-hidden="true" size={16} />{pdfState === 'GENERATING' ? 'Preparing PDF…' : 'Download PDF'}</button></div>} />
+        <PageHeader eyebrow={resultsEyebrow(s)} title="Verified report" description="The complete deterministic management report: verified figures, reconciliation evidence, unusual-record dispositions and downloadable evidence." actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON evidence</button>{printable ? <button type="button" className={button} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print</button> : null}<button type="button" className={primaryButton} disabled={pdfState === 'GENERATING'} onClick={downloadPdf}><Download aria-hidden="true" size={16} />{pdfState === 'GENERATING' ? 'Preparing PDF…' : 'Download PDF'}</button></div>} />
         {navigation}
-        {pdfState === 'FAILED' ? <p role="alert" className="mb-4 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm text-[var(--warn-ink)]">The PDF could not be created in this browser. The report remains available below; use Print as a fallback.</p> : null}
+        {pdfState === 'FAILED' ? <p role="alert" className="mb-4 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm text-[var(--warn-ink)]">The PDF could not be created in this browser. The report remains available below{printable ? '; use Print as a fallback' : ''}.</p> : null}
         <SourceStrip context={c} />
         <AiCommentary key={c.processingId} context={c} onResult={run => setAccepted(run ? { processingId: c.processingId, run } : null)} />
         <Panel title={`${periodKind} · ${s.businessName} · ${periodLabel(s.period)}`} eyebrow={`${usesOwnDocuments(c) ? c.job ? 'Your documents, processed on the FinGence server' : 'Your documents, processed locally' : 'Fictional sample documents'} · unaudited draft · not for financial publication`}>

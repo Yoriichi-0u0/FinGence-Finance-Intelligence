@@ -22,7 +22,7 @@ const POINTS = [
 /** Sign-in and joining stand on their own: the brand on one side, the form on the other (stacked on a phone). */
 export function AuthLayout({ children }: { children: React.ReactNode }) {
     return <div className="min-h-dvh bg-[var(--canvas)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section className="relative overflow-hidden bg-[var(--rail)] px-5 py-6 text-white sm:px-8 lg:flex lg:min-h-dvh lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+        <section className="relative overflow-hidden bg-[var(--rail)] px-5 py-6 text-white max-lg:sticky max-lg:top-0 max-lg:z-20 sm:px-8 lg:flex lg:min-h-dvh lg:flex-col lg:justify-between lg:px-12 lg:py-12">
             <PaperFlow />
             <div className="relative flex items-center gap-3">
                 <Image src="/branding/FinGence_Logo_96.png" width={44} height={44} alt="" unoptimized className="size-10 rounded-xl ring-1 ring-white/10 lg:size-11" />
