@@ -23,6 +23,9 @@ function niceCeiling(value: number) {
   return step * power;
 }
 
+/** Every how many-th label can be written without touching the next: by the longest one, at the chart's 11 px, with some air. */
+export const labelStep = (labels: string[], width: number, least: number) => Math.max(1, Math.ceil((labels.length * Math.max(least, Math.max(0, ...labels.map((l) => l.length)) * 6.2 + 8)) / Math.max(1, width)));
+
 export function LineChart({
   labels,
   series,
@@ -64,7 +67,7 @@ export function LineChart({
   const y = (value: number) => padding.top + (1 - (value - roundedMin) / range) * plotHeight;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => roundedMin + range * fraction);
   // Only every n-th label is written when the labels would otherwise collide.
-  const labelEvery = Math.max(1, Math.ceil((labels.length * (compact ? 34 : 40)) / plotWidth));
+  const labelEvery = labelStep(labels, plotWidth, compact ? 34 : 40);
 
   const pathFor = (item: ChartSeries) => {
     let path = "";
