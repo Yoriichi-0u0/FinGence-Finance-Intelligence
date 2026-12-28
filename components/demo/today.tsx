@@ -11,6 +11,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, ListChecks, SearchCheck, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Asking } from '@/components/fin/asking';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
@@ -68,7 +69,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             </ul>,
         }} />
         {/* After what is open: an offer to look into it never pushes it off the first screen. */}
-        <div className="relative @[60rem]:pl-32"><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
+        <div className="relative @[60rem]:pl-32"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} />
 
         {entries ? <Line id="entries" kind="drafted" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}><Stitch kind="loose" size={22} />{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
