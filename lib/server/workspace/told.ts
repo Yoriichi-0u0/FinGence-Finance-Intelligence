@@ -93,8 +93,9 @@ export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingC
     // By the payee's name where the bank gives one; an entry that only the books have, or a payment without a payee, goes by its own words.
     const records = names ? [...rows.map(r => ({ item: itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), payee: namesCounterparty(r) ? r.counterparty.trim() : null })), ...(context.outputs.reconciliation?.rows.ledger ?? []).map(l => ({ item: itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), payee: null }))] : [];
     if (names) for (const { item, payee } of records) {
-        if (about.size - answered >= COMMENTS_ALL) break;
-        for (const x of commentsOn(comments, names.get(item)).slice(-COMMENTS_EACH)) about.set(x.id, { about: payee ?? x.title.slice(0, NAME_MAX), question: `A comment on ${x.title}`, answer: x.said, by: whoDid({ by: x.by, mine: false }), on: dayOf(x.at) });
+        const room = Math.min(COMMENTS_EACH, COMMENTS_ALL - (about.size - answered));
+        if (room <= 0) break;
+        for (const x of commentsOn(comments, names.get(item)).slice(-room)) about.set(x.id, { about: payee ?? x.title.slice(0, NAME_MAX), question: `A comment on ${x.title}`, answer: x.said, by: whoDid({ by: x.by, mine: false }), on: dayOf(x.at) });
     }
     return told.length || about.size ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [...about.values()] } : null;
 }

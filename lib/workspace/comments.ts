@@ -29,16 +29,23 @@ export const askAgainSchema = z.strictObject({ id: z.uuid() });
 
 const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 /**
- * What each record is called, whatever number a file gives it: its side, day, amount and whose it is. Several alike on one day are told apart by
- * their references, and only then by their order, because one file lists the newest first and another the oldest. The key is the name of an open
- * item (`itemOf`).
+ * What each record is called, whatever number a file gives it: its side, day, amount and whose it is. Several alike on one day are called by their
+ * references, and those with the same one by how many they are and their order. So when another one like it turns up later, no comment moves over
+ * to it: at worst a comment stands on none of them, and the payment is asked about again. The key is the name of an open item (`itemOf`).
  */
 export function recordNames(c: ProcessingContext): Map<string, string> {
     const alike = new Map<string, { item: string; reference: string }[]>(), names = new Map<string, string>();
     const add = (item: string, base: string, reference: string) => { const list = alike.get(base); if (list) list.push({ item, reference }); else alike.set(base, [{ item, reference }]); };
     for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), ['bank', r.date, r.signedAmount, (subjectOf(r) ?? plain(r.description)).slice(0, 160)].join('|'), plain(r.reference));
     for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'), plain(l.reference ?? ''));
-    for (const [base, list] of alike) [...list].sort((a, b) => a.reference < b.reference ? -1 : a.reference > b.reference ? 1 : 0).forEach((x, n) => names.set(x.item, `${base}|${n + 1}`));
+    for (const [base, list] of alike) {
+        const named = (x: { reference: string }) => x.reference.slice(0, 30), many = new Map<string, number>(), seen = new Map<string, number>();
+        for (const x of list) many.set(named(x), (many.get(named(x)) ?? 0) + 1);
+        for (const x of list) {
+            const reference = named(x), of = many.get(reference)!, n = (seen.get(reference) ?? 0) + 1; seen.set(reference, n);
+            names.set(x.item, list.length === 1 ? `${base}|1` : of === 1 && reference ? `${base}|ref ${reference}` : `${base}|ref ${reference}|${n}/${of}`);
+        }
+    }
     return names;
 }
 /**

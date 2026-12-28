@@ -143,10 +143,14 @@ const deniesBooks = (part: CheckedPart) => part.sentences.some(s => NOT_IN_BOOKS
 const MAX_SENTENCES = 3;
 
 const NOBODY: ReadonlySet<string> = new Set();
+/** The open items, each with its number in the list that a lookup gives, without those someone explained. */
+const listed = (index: GroundingIndex, explained: ReadonlySet<string>) => needsYou(index.context).map((r, i) => ({ r, item: itemOf(r), n: i + 1 })).filter(x => !explained.has(x.item));
+/** Those of them that a check can go through. An explained one takes nobody's place. */
+const within = (index: GroundingIndex, explained: ReadonlySet<string>) => listed(index, explained).filter(x => x.n <= LISTED).slice(0, MAX_ITEMS);
 /** How many open items a check does not cover, and how many of them it could still go on with. What someone explained needs no check (`explained`). */
 export function notCovered(index: GroundingIndex, covered: string[], explained: ReadonlySet<string> = NOBODY): { left: number; more: number } {
-    const rest = needsYou(index.context).map((r, n) => ({ item: itemOf(r), n })).filter(x => !covered.includes(x.item) && !explained.has(x.item));
-    return { left: rest.length, more: rest.filter(x => x.n < MAX_ITEMS).length };
+    const rest = (of: { item: string }[]) => of.filter(x => !covered.includes(x.item)).length;
+    return { left: rest(listed(index, explained)), more: rest(within(index, explained)) };
 }
 /** What an earlier part of the check covered, and every fact it was given. */
 export type CheckedBefore = { items: string[]; facts: Fact[] };
@@ -160,7 +164,7 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
 
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
-    const { index } = env, open = needsYou(index.context), here = open.map((r, i) => ({ r, n: i + 1 })).slice(0, deps.only ? LISTED : MAX_ITEMS).filter(x => !deps.before?.items.includes(itemOf(x.r)) && !env.explained?.has(itemOf(x.r)) && (deps.only?.includes(itemOf(x.r)) ?? true)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
+    const { index } = env, open = needsYou(index.context), explained = env.explained ?? NOBODY, here = (deps.only ? listed(index, explained).filter(x => x.n <= LISTED && deps.only!.includes(x.item)) : within(index, explained)).filter(x => !deps.before?.items.includes(x.item)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
     if (!here.length) return { status: 'NOTHING_OPEN' };
     const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
@@ -177,7 +181,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     let lookups = 0;
     const run = await runAgent({
         feature: deps.feature ?? 'fin-month-end', env, corrections: 2, before: deps.before?.facts,
-        first: { task: TASK, topics, ...(here.length < Math.min(open.length, MAX_ITEMS) ? { only: 'Go through the listed topics only. The other items of needs_you are not part of this task: look into none of them.' } : {}), ...periodMessage(env) },
+        first: { task: TASK, topics, ...(here.length < Math.min(open.length, MAX_ITEMS) || here.at(-1)!.n > here.length ? { only: 'Go through the listed topics only. The other items of needs_you are not part of this task: look into none of them.' } : {}), ...periodMessage(env) },
         answer: { question: '', catalogue: catalogue(index), categories: periodCategories(index), topics, partCheck },
         onStep: tools => { lookups += tools.length; deps.onStep?.(tools); }, limits: deps.limits,
     }, deps);

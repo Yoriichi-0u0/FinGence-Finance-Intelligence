@@ -1,6 +1,7 @@
 import 'server-only';
 import { NotStarted, runAsCaller, runByItself } from '../../ai-calls/index';
 import { processDocuments, type DocumentInput } from '../../demo/pipeline';
+import { waitsForAReason } from '../../anomalies/explained';
 import { interpretationsOf } from '../../document-ingestion/ingest';
 import { modelName, shownFinding, type MonthEndReply } from '../../fin/agent-wire';
 import { groundingIndex, type GroundingIndex } from '../../grounded-qa/tools';
@@ -80,7 +81,7 @@ type Checked = Extract<MonthEndReply, { status: 'CHECKED' }>;
 /** What stands on the card before any model is asked: which record it is, and what to compare or find. */
 function contentFor(t: News, index: GroundingIndex, payments: Map<string, string>): KeptContent {
     if (t.kind === 'WATCH') return { title: t.title, sentences: [[{ text: t.text }]], by: null, end: null, item: null, told: t.told };
-    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: [], by: null, end: endOf(index, t.record, []), item: t.item, record: payments.get(t.item) ?? null, told: null };
+    return { title: titleOf(aboutOf(index, t.record), t.record), sentences: [], by: null, end: endOf(index, t.record, []), item: t.item, record: payments.get(t.item) ?? null, reason: waitsForAReason(index.context, t.record.bankRecordId), told: null };
 }
 
 /** Claude looks into the new records, by the same rules and checks as the month-end check, or null when it could not. */

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 vi.mock('server-only', () => ({}));
 import { setAiCallSink } from '../../lib/ai-calls/index';
 import { AGENT_VERSION } from '../../lib/fin/agent-wire';
+import { waitsForAReason } from '../../lib/anomalies/explained';
 import { needsYou } from '../../lib/demo/attention';
 import { papersThrough } from '../../lib/inbox/company';
 import type { Fact } from '../../lib/grounded-qa/facts';
@@ -78,7 +79,7 @@ describe('"this is normal"', () => {
     });
     it('reaches Fin by name, three to a payment, and nothing about a payment of another period', async () => {
         for (const said of ['One.', 'Two.', 'Three.', 'Four.']) await say(w.finance, said); await w.db.exec(`update fingence_workspace.payment_comments set created_at = created_at + (case said when 'One.' then 1 when 'Two.' then 2 when 'Three.' then 3 else 4 end) * interval '1 minute'`); await w.db.exec(`insert into fingence_workspace.payment_comments (organization_id, business, record, title, said) select organization_id, business, 'bank|2020-01-01|-1.00|payee:x|1', 'x of old', 'Old.' from fingence_workspace.payment_comments limit 1`);
-        const p = await savedPeriod(headers(w.other), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const known = await teamKnows(headers(w.other), w.deps, p.index.context); expect(known.instructions!.answers.map(a => a.answer)).toEqual(['Two.', 'Three.', 'Four.']); expect(known.instructions!.answers[0]).toMatchObject({ about: 'Borneo Fresh Supplies', by: 'Finance' });
+        const p = await savedPeriod(headers(w.other), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const known = await teamKnows(headers(w.other), w.deps, p.index.context); expect(known.instructions!.answers.map(a => a.answer)).toEqual(['Two.', 'Three.', 'Four.']); const c = p.index.context, names = recordNames(c), many = c.outputs.bankRows.slice(0, 12).flatMap(r => [1, 2, 3].map((n): Comment => ({ id: `${r.rowId} ${n}`, record: names.get(`bank:${r.rowId}`)!, title: 'x of y', said: `${n}`, normal: false, by: null, mine: false, at: `2026-12-28T0${n}:00:00Z`, again: null }))); expect(knownFrom([], [], c, many.slice(1))!.answers).toHaveLength(30); expect(known.instructions!.answers[0]).toMatchObject({ about: 'Borneo Fresh Supplies', by: 'Finance' });
     });
 });
 
@@ -90,7 +91,8 @@ describe('the morning check', () => {
     });
     it('keeps the payment\'s own name on its card, the one a comment on it gets', async () => {
         await w.db.exec(`delete from fingence_workspace.inboxes; insert into fingence_workspace.inboxes (organization_id, company) select id, 'DEMO-004' from fingence_workspace.organizations; delete from fingence_workspace.fin_things; delete from fingence_workspace.fin_mornings`); await lookAtMorning({ organizationId, member: null }, '2026-12-28', { ...w.deps, papers: () => papersThrough('2026-12-25') });
-        const [card] = (await w.db.query<{ item: string; record: string; run: string }>(`select t.content->>'item' item, t.content->>'record' record, d.run_id::text run from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id where t.kind = 'OPEN' order by t.place`)).rows;
+        const cards = (await w.db.query<{ item: string; record: string; run: string; reason: boolean }>(`select t.content->>'item' item, t.content->>'record' record, (t.content->>'reason')::boolean reason, d.run_id::text run from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id where t.kind = 'OPEN' order by t.place`)).rows, [card] = cards, p = await savedPeriod(headers(w.finance), card.run, w.deps); if (!p.ok) throw Error(p.code);
+        expect(cards.map(x => x.reason)).toEqual(cards.map(x => waitsForAReason(p.index.context, x.item.slice('bank:'.length)))); expect(new Set(cards.map(x => x.reason)).size).toBe(2);
         expect(card.record).toMatch(/^bank\|/); expect((await say(w.finance, 'Seen.', { run: card.run, item: card.item })).body.comments[0].record).toBe(card.record);
     });
 });
