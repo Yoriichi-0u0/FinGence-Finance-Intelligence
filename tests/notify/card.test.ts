@@ -2,13 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canPrint } from '@/components/can-print';
-import { DeviceCard, type CardProps } from '@/components/notify/card';
-import { NoticesLineFor } from '@/components/notify/inbox-line';
+import { NoticesCard } from '@/components/notify/notices';
+import { InviteFor } from '@/components/notify/invite';
 import type { DeviceState } from '@/lib/notify/device';
 import { morningNotice } from '@/lib/notify/words';
 
 const act = () => undefined;
-const card = (state: DeviceState, more: Partial<CardProps> = {}, others = 0) => renderToStaticMarkup(createElement(DeviceCard, { here: { state, others }, busy: null, problem: null, sent: false, onAct: act, onAgain: act, ...more }));
+const card = (state: DeviceState, more: Partial<Parameters<typeof NoticesCard>[0]> = {}, others = 0) => renderToStaticMarkup(createElement(NoticesCard, { here: { state, others }, busy: null, problem: null, sent: false, onAct: act, onAgain: act, ...more }));
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g)].map(m => m[1]);
 
 describe('the card on Your account', () => {
@@ -26,8 +26,8 @@ describe('the card on Your account', () => {
     });
 });
 it('the line on the Inbox page stands only where it leads somewhere', () => {
-    const line = (state: DeviceState | undefined) => renderToStaticMarkup(createElement(NoticesLineFor, { state }));
-    for (const state of ['off', 'home-first'] as const) expect(line(state)).toContain('href="/account"');
+    const line = (state: DeviceState | undefined) => renderToStaticMarkup(createElement(InviteFor, { state }));
+    for (const state of ['off', 'home-first'] as const) expect(line(state)).toContain('href="/account#notifications"');
     for (const state of [undefined, 'none', 'cannot', 'blocked', 'on'] as const) expect(line(state)).toBe('');
 });
 describe('printing', () => {

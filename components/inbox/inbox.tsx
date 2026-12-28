@@ -5,7 +5,7 @@ import { ChevronRight, FileText, Power } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { button, primaryButton } from '@/components/demo/shared';
 import { useFin } from '@/components/fin/fin';
-import { NoticesLine } from '@/components/notify/inbox-line';
+import { Invite } from '@/components/notify/invite';
 import { PageHeader, Panel } from '@/components/ui';
 import { Waiting } from '@/components/waiting';
 import { atLeast, useWorkspace } from '@/components/workspace/context';
@@ -55,7 +55,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
                 <ol className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{earlier.map(list => <Row key={list[0].id} list={list} name={name} shown={shown} />)}</ol>
             </section> : null}
             {inbox && !data.mornings.length ? <p className="text-[16px] leading-relaxed text-[var(--muted)]">What {name} says each morning is kept here.</p> : null}
-            {inbox ? <NoticesLine /> : null}
+            {inbox ? <Invite /> : null}
             <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-[14px] leading-relaxed text-[var(--muted)]">
                 <p className="max-w-[75ch]">{data.mornings.length ? `The last 31 mornings. ${name} says nothing twice. Every figure is worked out and checked by FinGence. ` : ''}<Link href="/fin" className="underline underline-offset-4 [overflow-wrap:anywhere]">What {name} did, and its cost</Link></p>
                 {inbox && admin ? turn(false) : null}
