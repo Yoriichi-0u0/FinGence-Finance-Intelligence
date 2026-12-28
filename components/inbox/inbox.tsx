@@ -46,7 +46,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
         <Header title={inbox && newest && standing(newest).length ? `${standing(newest).length} new thing${standing(newest).length === 1 ? '' : 's'} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
             : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
         <div className="space-y-10 [&>.sr-only+*]:mt-0">
-            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${morningWords(newest)}` : ''}</p>
+            <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
             <div className={earlier.length ? 'grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-10">
             {inbox && !newest ? <div><MorningLine busy={running} action={<button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>Look now</button>}>
