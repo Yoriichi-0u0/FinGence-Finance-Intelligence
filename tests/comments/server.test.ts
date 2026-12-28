@@ -3,17 +3,18 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 vi.mock('server-only', () => ({}));
 import { setAiCallSink } from '../../lib/ai-calls/index';
 import { AGENT_VERSION } from '../../lib/fin/agent-wire';
+import { waitsForAReason } from '../../lib/anomalies/explained';
 import { needsYou } from '../../lib/demo/attention';
 import { papersThrough } from '../../lib/inbox/company';
 import type { Fact } from '../../lib/grounded-qa/facts';
 import { agentAnswer } from '../../lib/server/agent/http';
-import { contentOf, recheck } from '../../lib/server/agent/kept';
+import { contentOf, keptReply, recheck } from '../../lib/server/agent/kept';
 import { checkMonthEnd, endsAgain, notCovered } from '../../lib/server/agent/month-end';
 import { agentEnv, runAgentTool, type AgentEnv } from '../../lib/server/agent/tools';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
 import { lookAtMorning } from '../../lib/server/inbox/morning';
 import { addComment, askAgain, commentsFor, listComments, removeComment } from '../../lib/server/workspace/comments';
-import { teamKnows } from '../../lib/server/workspace/told';
+import { knownFrom, teamKnows } from '../../lib/server/workspace/told';
 import { recordNames, type Comment, type LatestComment } from '../../lib/workspace/comments';
 import { itemOf } from '../../lib/workspace/work';
 import { agentWorld, post } from '../agent/world';
@@ -62,9 +63,23 @@ describe('"this is normal"', () => {
         const usage = { input_tokens: 10, output_tokens: 10 }, c = scriptedClaude([{ usage, content: [{ type: 'tool_use', id: 't1', name: 'needs_you', input: {} }, { type: 'tool_use', id: 't2', name: 'team_answers', input: { about: 'Borneo Fresh Supplies' } }] }, { usage, content: [{ type: 'text', text: 'x' }] }] as never);
         const r = await agentAnswer(post('/api/ai/agent', w.finance, { version: AGENT_VERSION, run: w.march.run, processingId: w.march.processingId, name: 'Fin', tone: 'concise', page: '/', turns: [{ role: 'user', text: 'What should I check first?' }] }), { ...w.deps, client: c.client, sleep: async () => undefined }); await r.text().catch(() => ''); const seen = JSON.stringify(c.sent); expect(seen).toContain('Yearly rice order.'); expect(seen).toMatch(/A comment on MYR 6,850\.00/); expect(seen).toMatch(/\\"needYou\\"[^}]*\\"0\\"|needYou[^0-9]{1,40}0/);
     });
+    it('reaches Fin also for an entry that only the books have, and for a payment without a payee, by the payment\'s own words', async () => {
+        const p = await savedPeriod(headers(w.finance), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const c = p.index.context, names = recordNames(c), entry = c.outputs.reconciliation!.rows.ledger[0], row = c.outputs.bankRows[0], nameless = { ...c, outputs: { ...c.outputs, bankRows: c.outputs.bankRows.map(r => r === row ? { ...r, counterparty: '' } : r) } };
+        const about = (record: string, title: string): Comment => ({ id: title, record, title, said: 'It is the deposit.', normal: false, by: 'ben@example.invalid', mine: false, at: '2026-12-28T01:00:00Z', again: null });
+        expect(knownFrom([], [], c, [about(names.get(`books:${entry.recordId}`)!, 'MYR 9.00 in the books')])!.answers).toMatchObject([{ about: 'MYR 9.00 in the books', answer: 'It is the deposit.', by: 'Ben' }]);
+        expect(knownFrom([], [], nameless, [about(recordNames(nameless).get(`bank:${row.rowId}`)!, 'MYR 8.00, 1 March')])!.answers).toMatchObject([{ about: 'MYR 8.00, 1 March' }]);
+    });
+    it('Fin\'s review counts it no more, and one kept from before no longer holds', async () => {
+        const p = await savedPeriod(headers(w.finance), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const keptNow = async () => (await (await keptReply(new Request(`${ORIGIN}/`, { headers: { host: 'localhost:3000', cookie: w.finance } }), w.march.run, 'REVIEW', w.deps)).json()) as { kept: unknown; stale?: boolean };
+        const facts: Fact[] = [], r = await runAgentTool(agentEnv(p, headers(w.finance), w.deps), { name: 'needs_you', arguments: {} }, facts); if (!r.ok) throw Error('no');
+        await w.db.query(`insert into fingence_workspace.fin_findings (organization_id, processing_id, kind, content) values ($1, $2, 'REVIEW', $3) on conflict (organization_id, processing_id, kind) do update set content = excluded.content`, [organizationId, w.march.processingId, JSON.stringify(contentOf({ status: 'REVIEWED' }, [{ name: 'needs_you', arguments: {}, facts: r.facts }] as never, []))]);
+        expect((await keptNow()).kept).not.toBeNull(); await say(w.other, 'Seen.'); expect((await keptNow()).kept).not.toBeNull();
+        const { id } = (await say(w.other, 'Yearly order.', { normal: true })).body.comments[0]; expect(await keptNow()).toMatchObject({ kept: null, stale: true });
+        await askAgain(post('/api/workspace/comments', w.finance, { id }), w.deps); expect((await keptNow()).kept).not.toBeNull(); await w.db.exec(`delete from fingence_workspace.fin_findings where kind = 'REVIEW'`);
+    });
     it('reaches Fin by name, three to a payment, and nothing about a payment of another period', async () => {
         for (const said of ['One.', 'Two.', 'Three.', 'Four.']) await say(w.finance, said); await w.db.exec(`update fingence_workspace.payment_comments set created_at = created_at + (case said when 'One.' then 1 when 'Two.' then 2 when 'Three.' then 3 else 4 end) * interval '1 minute'`); await w.db.exec(`insert into fingence_workspace.payment_comments (organization_id, business, record, title, said) select organization_id, business, 'bank|2020-01-01|-1.00|payee:x|1', 'x of old', 'Old.' from fingence_workspace.payment_comments limit 1`);
-        const p = await savedPeriod(headers(w.other), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const known = await teamKnows(headers(w.other), w.deps, p.index.context); expect(known.instructions!.answers.map(a => a.answer)).toEqual(['Two.', 'Three.', 'Four.']); expect(known.instructions!.answers[0]).toMatchObject({ about: 'Borneo Fresh Supplies', by: 'Finance' });
+        const p = await savedPeriod(headers(w.other), w.march.run, w.deps); if (!p.ok) throw Error(p.code); const known = await teamKnows(headers(w.other), w.deps, p.index.context); expect(known.instructions!.answers.map(a => a.answer)).toEqual(['Two.', 'Three.', 'Four.']); const c = p.index.context, names = recordNames(c), many = c.outputs.bankRows.slice(0, 12).flatMap(r => [1, 2, 3].map((n): Comment => ({ id: `${r.rowId} ${n}`, record: names.get(`bank:${r.rowId}`)!, title: 'x of y', said: `${n}`, normal: false, by: null, mine: false, at: `2026-12-28T0${n}:00:00Z`, again: null }))); expect(knownFrom([], [], c, many.slice(1))!.answers).toHaveLength(30); expect(known.instructions!.answers[0]).toMatchObject({ about: 'Borneo Fresh Supplies', by: 'Finance' });
     });
 });
 
@@ -76,7 +91,8 @@ describe('the morning check', () => {
     });
     it('keeps the payment\'s own name on its card, the one a comment on it gets', async () => {
         await w.db.exec(`delete from fingence_workspace.inboxes; insert into fingence_workspace.inboxes (organization_id, company) select id, 'DEMO-004' from fingence_workspace.organizations; delete from fingence_workspace.fin_things; delete from fingence_workspace.fin_mornings`); await lookAtMorning({ organizationId, member: null }, '2026-12-28', { ...w.deps, papers: () => papersThrough('2026-12-25') });
-        const [card] = (await w.db.query<{ item: string; record: string; run: string }>(`select t.content->>'item' item, t.content->>'record' record, d.run_id::text run from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id where t.kind = 'OPEN' order by t.place`)).rows;
+        const cards = (await w.db.query<{ item: string; record: string; run: string; reason: boolean }>(`select t.content->>'item' item, t.content->>'record' record, (t.content->>'reason')::boolean reason, d.run_id::text run from fingence_workspace.fin_things t join fingence_workspace.fin_mornings d on d.id = t.morning_id where t.kind = 'OPEN' order by t.place`)).rows, [card] = cards, p = await savedPeriod(headers(w.finance), card.run, w.deps); if (!p.ok) throw Error(p.code);
+        expect(cards.map(x => x.reason)).toEqual(cards.map(x => waitsForAReason(p.index.context, x.item.slice('bank:'.length)))); expect(new Set(cards.map(x => x.reason)).size).toBe(2);
         expect(card.record).toMatch(/^bank\|/); expect((await say(w.finance, 'Seen.', { run: card.run, item: card.item })).body.comments[0].record).toBe(card.record);
     });
 });

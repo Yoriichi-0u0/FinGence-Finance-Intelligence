@@ -15,6 +15,8 @@ export const contentSchema = z.object({
     item: z.string().nullable(),
     /** The payment's own name (`recordNames`), which tells two alike on one day apart. A card from before v22 has none. */
     record: z.string().nullish(),
+    /** Whether, in these papers, it waited for nothing but a reason (`waitsForAReason`). Only then may "normal" put the card away. */
+    reason: z.boolean().optional(),
     /** The sentence a teammate told Fin, when a rule found it, while it still stands. It is read from where it is kept, never copied. */
     asked: z.object({ said: z.string(), by: z.string().nullable() }).nullable(),
 });
@@ -49,7 +51,7 @@ export const aboutThing = (t: Pick<ThingContent, 'title' | 'record'>, x: Pick<Co
 /** The mornings with what the team explained since: such a card needs nobody any more, and comes back when someone asks again. Never by its words alone: those can be another payment's. */
 export function withReasons(v: InboxView, comments: Comment[]): InboxView {
     const by = new Map(comments.filter(settles).sort((a, b) => a.at.localeCompare(b.at)).map(c => [c.record, whoDid(c)]));
-    return by.size ? { ...v, mornings: v.mornings.map(m => ({ ...m, things: m.things.map(t => { const who = t.kind === 'OPEN' && t.content.record ? by.get(t.content.record) : undefined; return who ? { ...t, explainedBy: who } : t; }) })) } : v;
+    return by.size ? { ...v, mornings: v.mornings.map(m => ({ ...m, things: m.things.map(t => { const who = t.kind === 'OPEN' && t.content.record && t.content.reason ? by.get(t.content.record) : undefined; return who ? { ...t, explainedBy: who } : t; }) })) } : v;
 }
 
 /** The mornings as the inbox lists them: what came of the newest papers, then the earlier ones, where quiet mornings in a row are one. A check that is going on is said above the list, and so is one that failed on the newest papers while the inbox is on (`failed`). */

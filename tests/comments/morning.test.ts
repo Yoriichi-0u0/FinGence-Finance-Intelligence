@@ -8,7 +8,7 @@ import { aboutThing, standing, withReasons, type InboxView, type Thing } from '.
 import type { Comment } from '../../lib/workspace/comments';
 
 /** The morning cards and the month-end card, once someone in the team explained a payment. */
-const thing = (id: string, title: string, record: string | null = `bank|${id}`): Thing => ({ id, kind: 'OPEN', content: { title, sentences: [], by: null, end: { kind: 'COMPARE', text: 'Compare it.' }, item: `bank:${id}`, record, asked: null }, settledOn: null, notUseful: false });
+const thing = (id: string, title: string, record: string | null = `bank|${id}`): Thing => ({ id, kind: 'OPEN', content: { title, sentences: [], by: null, end: { kind: 'COMPARE', text: 'Compare it.' }, item: `bank:${id}`, record, reason: !!record, asked: null }, settledOn: null, notUseful: false });
 const view = { inbox: { company: 'DEMO-004', since: '', by: null, mine: false }, today: '2026-12-28', due: '2026-12-25', mornings: [{ id: 'm', day: '2026-12-28', status: 'FOUND', reason: null, through: '2026-12-25', papers: [], stillOpen: 2, more: 0, at: '', run: 'r', byItself: true, by: null, mine: false, things: [thing('a', 'MYR 1.00 to A'), thing('b', 'MYR 2.00 to B')] }] } as unknown as InboxView;
 const reason = (more: Partial<Comment> = {}): Comment => ({ id: 'c', record: 'bank|a', title: 'MYR 1.00 to A', said: 'Yearly.', normal: true, by: 'ben@example.invalid', mine: false, at: '2026-12-28T01:00:00Z', again: null, ...more }), text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -18,6 +18,9 @@ describe('a morning card', () => {
         expect(seen).toContain('Normal, says Ben.'); expect(seen).not.toContain('Settled since');
     });
     it('comes back when someone asks again, and an ordinary comment leaves it as it is', () => { for (const c of [reason({ again: { by: 'ana@example.invalid', mine: false, at: '' } }), reason({ normal: false }), reason({ record: 'bank|c', title: 'MYR 9.00 to C' })]) expect(standing(withReasons(view, [c]).mornings[0])).toHaveLength(2); expect(withReasons(view, [])).toBe(view); });
+});
+describe('a card whose payment waits for more than a reason', () => {
+    it('stays whoever called it normal, as its period does', () => { const a = thing('a', 'MYR 1.00 to A'), v = { ...view, mornings: [{ ...view.mornings[0], things: [{ ...a, content: { ...a.content, reason: false } }] }] }; expect(standing(withReasons(v, [reason()]).mornings[0])).toHaveLength(1); });
 });
 describe('two payments alike on one day', () => {
     const twins = (a: string | null, b: string | null): InboxView => ({ ...view, mornings: [{ ...view.mornings[0], things: [thing('a', 'MYR 1.00 to A', a), thing('b', 'MYR 1.00 to A', b)] }] });
