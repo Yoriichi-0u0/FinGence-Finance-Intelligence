@@ -16,8 +16,9 @@ const AT_ONCE = 10;
 export const LAST_START_MS = 220_000;
 export async function dailyNotices(request: Request, deps: NoticeDeps & { cron: string | undefined; now?: () => number }) {
     if (!deps.store) return new Response('Not found', { status: 404 });
-    const now = deps.now ?? Date.now, started = now(), refusal = cronRefusal(request, deps.cron), key = pushKey(deps.secret), counts: Partial<Record<Sent | 'LEFT', number>> = {};
+    const now = deps.now ?? Date.now, started = now(), refusal = cronRefusal(request, deps.cron), counts: Partial<Record<Sent | 'LEFT', number>> = {};
     if (refusal) return refusal;
+    const key = pushKey(deps.secret);
     if (!key) return json({ code: 'NO_PUSH_KEY' });
     const due = await rpc<(Device & { id: string; count: number })[]>('fingence_workspace_notices_due', {}, deps.store, deps.transport);
     if (!due.ok) return json({ code: 'WORKSPACE_UNAVAILABLE' }, 503);

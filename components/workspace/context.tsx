@@ -88,8 +88,8 @@ export function WorkspaceProvider({ enabled, children }: { enabled: boolean; chi
     const email = session?.email;
     useEffect(() => { if (email) void keepDevice(); }, [email]);
     const signOut = useCallback(async () => {
-        await forgetDevice();
-        await fetch('/api/workspace/sign-out', { method: 'POST' }).catch(() => undefined);
+        // Side by side: neither waits for the other, and this browser is let go also when FinGence cannot be reached.
+        await Promise.all([forgetDevice(), fetch('/api/workspace/sign-out', { method: 'POST' }).catch(() => undefined)]);
         setSession(null); setEnded(false);
         // A full load, so no processing result of the signed-out person stays in this tab's memory or storage.
         try { sessionStorage.clear(); } catch { /* storage unavailable */ }
