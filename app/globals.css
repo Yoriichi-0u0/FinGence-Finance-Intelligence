@@ -931,6 +931,9 @@ details[open] > summary .disclosure-chevron {
 .fin-mascot .fin-wave-2 { animation: fin-wave-2 6s steps(1) infinite; }
 .fin-mascot .fin-arm-1 { animation: fin-turn-1 0.6s steps(1) infinite; }
 .fin-mascot .fin-arm-2 { animation: fin-turn-2 0.6s steps(1) infinite; }
+.fin-mascot .fin-step-1 { animation: fin-turn-1 0.24s steps(1) infinite; }
+.fin-mascot .fin-step-2 { animation: fin-turn-2 0.24s steps(1) infinite; }
+.fin-walks .fin-body { animation: fin-breathe 0.24s steps(1) infinite; }
 .fin-mascot .fin-dot { animation: fin-dot 1.2s steps(1) infinite; }
 .fin-mascot .fin-dot + .fin-dot { animation-delay: 0.2s; }
 .fin-mascot .fin-dot + .fin-dot + .fin-dot { animation-delay: 0.4s; }

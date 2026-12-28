@@ -11,6 +11,7 @@ import { WithComments } from "@/components/comments/store";
 import { DemoProcessingProvider, useDemoProcessing } from "@/components/demo/context";
 import { DemoBanner } from "@/components/demo/banner";
 import { FinButton, FinPanel, FinProvider, useFinOpen } from "@/components/fin/fin";
+import { RoundProvider } from "@/components/fin/round";
 import { MonthEndStarts } from "@/components/fin/month-end";
 import { Company, PhoneTabs, PlaceNav, PlaceTabs } from "@/components/places";
 import { AccountMenu } from "@/components/workspace/account-menu";
@@ -105,7 +106,7 @@ export function AppShell({ children, aiGateway = false, workspace = false, ...fl
   return (
     <WorkspaceProvider enabled={workspace}>
       <DemoProcessingProvider enabled={!!flags.syntheticDemo} aiGateway={aiGateway} serverJobs={!!flags.serverJobs}>
-        <WithComments><FinProvider panel={!!flags.syntheticDemo}><Frame flags={flags}>{children}</Frame></FinProvider></WithComments>
+        <WithComments><FinProvider panel={!!flags.syntheticDemo}><RoundProvider><Frame flags={flags}>{children}</Frame></RoundProvider></FinProvider></WithComments>
       </DemoProcessingProvider>
     </WorkspaceProvider>
   );

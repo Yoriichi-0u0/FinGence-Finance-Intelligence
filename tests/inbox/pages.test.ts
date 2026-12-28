@@ -67,7 +67,7 @@ describe('a month of mornings', () => {
         const m = on(20, { more: 2, things: [thing(), thing({ id: 't2', settledOn: '2027-01-20' }), thing({ id: 't3', notUseful: true })] }), shown = words(draw({ ...month, mornings: [m] }).replace(/<p role="status" class="sr-only">.*?<\/p>/, ''));
         expect(shown).toContain('1 new thing this morning'); expect(shown).toContain('2 others need nothing more, and 2 more in the period.'); expect(shown).not.toContain('3 new things');
         // Somebody who cannot see the page hears the same.
-        const heard = /<p role="status" class="sr-only">(.*?)<\/p>/.exec(draw({ ...month, mornings: [m] }))![1]; expect(heard).toContain('2 others need nothing more'); expect(heard).not.toContain('3 new things');
+        const heard = /<p role="status" class="sr-only">(.*?)<\/p>/.exec(draw({ ...month, mornings: [m] }))![1]; expect(heard).toContain('1 new thing. 2 others need nothing more'); expect(heard).not.toContain('3 new things');
         expect(newestWords(on(20))).toBe('1 new thing.'); expect(newestWords(on(20, { things: [thing({ notUseful: true })] }))).toBe('1 new thing.');
     });
     it('says aloud what came of a check, in a place that is there from the start', () => { const said = (v: InboxView) => draw(v).match(/<p role="status" class="sr-only">(.*?)<\/p>/)?.[1]; expect(said({ ...month, mornings: [] })).toBe(''); expect(said(month)).toMatch(/has looked at the newest papers\. 1 new thing\./); });

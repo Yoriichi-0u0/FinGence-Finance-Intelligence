@@ -231,6 +231,15 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 - **Two scopes.** Inside `.dyed` (on the band) and `.on-loom` (on Today's dark loom and the team's tiles) the same tokens turn pale, so shared buttons and links work there. Put a scope on the piece itself, never around a menu or popover, which would inherit it. Paper and forced colors have no grounds, so both scopes are off there.
 - **Limits the test holds.** Body text 7:1, all other text 4.5:1, controls, chart marks and threads 3:1, card edges 2:1. The shared parts hold no color of their own, only tokens.
 
+### Fin's round
+
+Fin leads a person from one thing that needs somebody to the next. `lib/fin/guide.ts` decides the stops, their order and their words, by code and without AI; `lib/fin/round.ts` says which is next and how Fin walks there; `components/fin/round.tsx` draws it.
+
+- **Where Fin stands:** `FinStop` right before a card (`FinStands` and `FinSays` apart where the words have a place of their own, as on Today), with the stop's `at` as its name. A page that shows it is not left. What no page shows, and a whole page, is said under the page's heading (`FinHere`, in `PageHeader`). Give a new kind of card a `FinStop` when the guide gets a stop for it.
+- **What it keeps to:** nothing moves before a person asks; Fin and its words take their own room in the page and never cover anything; a walk ends within a second and a half; Fin only points, and every step that changes something keeps its own button on the card. Reduced motion, motion off and no character show the same words without a walk; quiet mode takes the offer off the pages, and Fin's panel still has it.
+- **The browser's own animations** move it. No package.
+- **Tests:** `tests/fin/guide.test.ts`, `tests/fin/round.test.ts`, `tests/fin/leads.test.ts`.
+
 ### Drawings
 
 The ground of a page is white or black; what gives it life is drawn on it, from the verified figures and nothing else.

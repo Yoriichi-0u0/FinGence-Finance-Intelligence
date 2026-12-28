@@ -44,6 +44,7 @@ import { needsYou, openTotal } from '@/lib/demo/attention';
 import { itemOf } from '@/lib/workspace/work';
 import { PaymentComments } from '@/components/comments/comments';
 import { PastDrawn } from '@/components/drawn/past';
+import { FinStop } from '@/components/fin/round';
 import { pastOf } from '@/lib/drawn/flows';
 import { Handling } from '@/components/workspace/handling';
 import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
@@ -202,7 +203,7 @@ function Anomalies({ c }: { c: Ready }) {
             <div className="min-w-0 space-y-5">
                 {flagged.length ? <section aria-labelledby="anomalies-flagged">
                     <h2 id="anomalies-flagged" className="level-label mb-2.5 text-[var(--ink)]">Needs you · {flagged.length} flagged</h2>
-                    <ol className="space-y-3">{flagged.map((x, i) => <li key={x.row.rowId} className={`rise-in rounded-[20px] bg-[var(--surface)] p-4 sm:p-5 ${x.severity === 'HIGH' ? 'shadow-[0_0_0_2px_var(--attention)]' : 'shadow-[0_0_0_1.5px_var(--border-strong)]'}`} style={{ animationDelay: `${i * 50}ms` }}>
+                    <ol className="space-y-3">{flagged.map((x, i) => <li key={x.row.rowId}><FinStop at={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} /><div className={`rise-in rounded-[20px] bg-[var(--surface)] p-4 sm:p-5 ${x.severity === 'HIGH' ? 'shadow-[0_0_0_2px_var(--attention)]' : 'shadow-[0_0_0_1.5px_var(--border-strong)]'}`} style={{ animationDelay: `${i * 50}ms` }}>
                         <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                             <span className={`inline-flex min-h-7 shrink-0 items-center rounded-full px-3 text-[12px] font-extrabold uppercase tracking-[0.06em] ${x.severity === 'HIGH' ? 'bg-[var(--attention)] text-[var(--on-solid)] print:text-[var(--ink)] print:ring-[1.5px] print:ring-[var(--attention)]' : 'bg-[var(--need)] text-[var(--on-need)] ring-[1.5px] ring-[var(--need-edge)]'}`}>{x.severity === 'HIGH' ? 'High' : 'Medium'}</span>
                             <div className="min-w-0 flex-[1_1_16rem]"><p className="text-[17px] font-bold leading-snug">{x.row.counterparty}</p><p className="text-[14px] text-[var(--muted-strong)]">{x.row.date}</p></div>
@@ -211,7 +212,7 @@ function Anomalies({ c }: { c: Ready }) {
                         <div className="mt-2 grid items-center gap-x-10 gap-y-4 lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1"><p className="text-[15px] leading-relaxed text-[var(--muted-strong)]">{x.summary}</p>{past(x.row.rowId)}</div>
                         <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} className="mt-2" />
                         {findings(x)}
-                    </li>)}</ol>
+                    </div></li>)}</ol>
                 </section> : <RoutineLine label="Nothing flagged" items={[ar ? ar.summary : 'No rule produced a candidate for these records.']} />}
                 {rising.length ? <Panel title="Spending that runs high" eyebrow={`Higher in each of the last three months, to ${periodLabel(rising[0].months.at(-1)!)}`}>
                     <ul className="divide-y divide-[var(--border)]">{rising.map(x => <li key={x.category} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">

@@ -1,3 +1,4 @@
+import { FinHere } from '@/components/fin/round';
 import { CircleEllipsis } from "lucide-react";
 
 export function PageHeader({
@@ -13,7 +14,7 @@ export function PageHeader({
 }) {
   return (
     // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
-    <header className="wide-ground selvedge dyed mb-11 flex flex-col gap-4 pb-7 [--ground:var(--place)] sm:flex-row sm:items-end sm:justify-between sm:pb-8 print:mb-6 print:pb-0">
+    <><header className="wide-ground selvedge dyed mb-11 flex flex-col gap-4 pb-7 [--ground:var(--place)] sm:flex-row sm:items-end sm:justify-between sm:pb-8 print:mb-6 print:pb-0">
       <div className="min-w-0">
         <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)]">{eyebrow ?? "FinGence"}</p>
         <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[40px]">
@@ -22,7 +23,7 @@ export function PageHeader({
         {description ? <p className="mt-2.5 max-w-3xl text-[16px] leading-relaxed text-[var(--muted)] sm:text-[17px]">{description}</p> : null}
       </div>
       {actions ? <div className="min-w-0 max-w-full sm:w-auto sm:shrink-0">{actions}</div> : null}
-    </header>
+    </header><FinHere /></>
   );
 }
 

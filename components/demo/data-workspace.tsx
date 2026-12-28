@@ -23,6 +23,9 @@ import { DocumentPreview } from './document-preview';
 import { FilesDrawn } from '@/components/drawn/files';
 import { ConfidenceCard } from './confidence';
 import { InterpretationPanel } from './interpretation-panel';
+import { FinStop } from '@/components/fin/round';
+import { setAside } from '@/lib/document-ingestion/set-aside';
+import { AT } from '@/lib/fin/guide';
 import { SetAsideDocuments } from './set-aside';
 import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
@@ -254,8 +257,9 @@ export default function DemoDataWorkspace() {
             <div className="-mt-3 space-y-5 sm:-mt-2">
                 {pausedNotice}
                 {out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : null}
-            <SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
+            {context.documents.some(d => setAside(d)) ? <FinStop at={AT.setAside} /> : null}<SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
+            {out?.heldBack.length ? <FinStop at={AT.heldBack} /> : null}
             {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
                 <p className="px-4 pt-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">FinGence could not read {out.heldBack.length === 1 ? 'this row' : 'these rows'}, so {out.heldBack.length === 1 ? 'it is' : 'they are'} in no total and no match. Correct {out.heldBack.length === 1 ? 'it' : 'them'} in the original document, then process again. Records {out.heldBack.length === 1 ? 'it' : 'they'} could be the other side of are flagged, not explained away.</p>
                 <div className="p-4 sm:p-5"><Table caption="Rows held back" numeric={[1, 5]} columns={['Document', 'Line', 'Why', 'Record', 'Date', 'Amount']} rows={out.heldBack.map(h => [
