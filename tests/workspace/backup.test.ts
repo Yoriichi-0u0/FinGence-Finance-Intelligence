@@ -47,7 +47,8 @@ beforeAll(async () => {
     // The inbox, a morning over one of the saved runs, and something Fin said in it.
     await db.exec(`insert into fingence_workspace.inboxes (organization_id, company, member_id) select organization_id, 'DEMO-004', id from fingence_workspace.members where role = 'ADMIN' limit 1;
         insert into fingence_workspace.fin_mornings (organization_id, day, status, through, papers, run_id, by_itself, finished_at) select organization_id, '2027-01-05', 'FOUND', '2027-01-04', '["a.csv"]', id, true, now() from fingence_workspace.saved_runs limit 1;
-        insert into fingence_workspace.fin_things (organization_id, morning_id, place, kind, key, about_day, content) select organization_id, id, 1, 'OPEN', 'open:DEMO-004:bank:1', '2027-01-04', '{"title":"x"}' from fingence_workspace.fin_mornings`);
+        insert into fingence_workspace.fin_things (organization_id, morning_id, place, kind, key, about_day, content) select organization_id, id, 1, 'OPEN', 'open:DEMO-004:bank:1', '2027-01-04', '{"title":"x"}' from fingence_workspace.fin_mornings;
+        insert into fingence_workspace.payment_comments (organization_id, business, record, title, said, member_id, run_id) select organization_id, 'DEMO-004', 'bank|2027-01-04|-1.00|payee:x|1', 'MYR 1.00 to x', 'Seen.', member_id, id from fingence_workspace.saved_runs limit 1`);
 }, 60_000);
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -126,6 +127,7 @@ describe('a backup', () => {
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
         // Each later version's tables on their own: a file from between v14 and v17 has the first two and not the third.
         expect((await verify(ending(['fin_told']))).counts).toMatchObject({ saved_runs: 12, fin_told: 0 });
+        expect((await verify(ending(['payment_comments']))).counts).toMatchObject({ saved_runs: 12, fin_things: 1, payment_comments: 0 });
         expect((await verify(ending(['inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ saved_runs: 12, inboxes: 0, fin_things: 0 });
         expect((await verify(ending(['fin_answers', 'inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ saved_runs: 12, fin_answers: 0 });
         expect((await verify(ending(['item_work', 'fin_findings', 'fin_told', 'fin_answers', 'inboxes', 'fin_mornings', 'fin_things']))).counts).toMatchObject({ item_work: 0, fin_told: 0 });

@@ -10,7 +10,7 @@ import { MONTH_END_VERSION, REVIEW_VERSION, type MonthEndReply, type ReviewReply
 import { groundingIndex } from '../../lib/grounded-qa/tools';
 import { savedRunPayload } from '../../lib/history/saved-run';
 import { monthEndGet, monthEndRun, reviewGet, reviewRun } from '../../lib/server/agent/http';
-import { aboutOf, checkMonthEnd, endOf, titleOf } from '../../lib/server/agent/month-end';
+import { aboutOf, checkMonthEnd, endOf, notCovered, titleOf } from '../../lib/server/agent/month-end';
 import { itemOf } from '../../lib/workspace/work';
 import { memoryFiles } from '../../lib/server/files/store';
 import { saveRun } from '../../lib/server/history/save';
@@ -151,6 +151,9 @@ describe('what Fin starts by itself has a limit, and a click goes on from there'
     });
     it('past the twelve that the list can hold, the others are left and not offered', async () => {
         expect(await checked(await check(scriptedClaude([look(LIST, CASH), say(...some(14, 1, 12))]), fourteen))).toMatchObject({ left: 2, more: 0, items: { length: 12 } });
+        // What someone explained takes nobody's place: the last ones move up, and keep their number in the list.
+        const index = groundingIndex(fourteen.c)!, items = needsYou(fourteen.c).map(itemOf), explained = new Set(items.slice(0, 3)); expect(notCovered(index, [], explained)).toEqual({ left: 11, more: 11 }); expect(notCovered(index, items.slice(3, 12), explained)).toEqual({ left: 2, more: 2 }); expect(notCovered(index, [], new Set([items[0]]))).toEqual({ left: 13, more: 12 });
+        const script = scriptedClaude([]); await checkMonthEnd({ index, instructions: null, explained, opened: new Set(), otherRuns: async () => null, openRun: async () => ({ ok: false, status: 409, code: 'NOT_HERE', reason: 'x' }) }, { client: script.client, sleep: async () => undefined }).catch(() => undefined); expect(topics(script)).toEqual(Array.from({ length: 11 }, (_, i) => `item ${i + 4}`)); expect(JSON.stringify(script.sent[0])).toContain('Go through the listed topics only');
     });
     it('takes no other limit from a browser', async () => { expect((await check(scriptedClaude([]), seven, finance, 'ALL' as never)).status).toBe(400); });
 });

@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogIn, MessageSquareText } from "lucide-react";
+import { WithComments } from "@/components/comments/store";
 import { DemoProcessingProvider, useDemoProcessing } from "@/components/demo/context";
 import { DemoBanner } from "@/components/demo/banner";
 import { FinButton, FinPanel, FinProvider, useFinOpen } from "@/components/fin/fin";
@@ -104,7 +105,7 @@ export function AppShell({ children, aiGateway = false, workspace = false, ...fl
   return (
     <WorkspaceProvider enabled={workspace}>
       <DemoProcessingProvider enabled={!!flags.syntheticDemo} aiGateway={aiGateway} serverJobs={!!flags.serverJobs}>
-        <FinProvider panel={!!flags.syntheticDemo}><Frame flags={flags}>{children}</Frame></FinProvider>
+        <WithComments><FinProvider panel={!!flags.syntheticDemo}><Frame flags={flags}>{children}</Frame></FinProvider></WithComments>
       </DemoProcessingProvider>
     </WorkspaceProvider>
   );

@@ -3,6 +3,7 @@ import { runAsCaller } from '../../ai-calls/index';
 import type { ProcessingContext } from '../../demo/pipeline';
 import { saidAbout, type TeamAnswer } from '../../fin/asks';
 import { needsYou } from '../../demo/attention';
+import { namesCounterparty } from '../../poc-anomalies/source';
 import { whoDid } from '../../history/team';
 import { readTold, tellSchema, TOLD_MAX, type Told } from '../../workspace/told';
 import type { StandingInstructions } from '../agent/tools';
@@ -10,7 +11,10 @@ import { savedPeriod } from '../agent/saved-period';
 import { readSentence } from '../agent/watch';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps } from '../ai/claude';
 import { boundedJson, noStoreJson as json } from '../ai/request';
+import { commentsOn, explainedItems, recordNames, type Comment } from '../../workspace/comments';
+import { itemOf } from '../../workspace/work';
 import { answersFor } from './answers';
+import { commentsFor } from './comments';
 import type { HistoryDeps } from './history';
 import { aiCaller, processingGate, requireRole } from './session';
 import { rpc } from './store';
@@ -69,21 +73,29 @@ export async function untell(request: Request, deps: ToldDeps) {
 
 /** The day it was in Malaysia, where the team works. */
 const dayOf = (at: string) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuching' });
-/**
- * The same for Fin's own tasks, with what the team answered about anyone in this period, the open items first. When it cannot be read, Fin
- * works without it.
- */
-export async function instructionsFor(headers: Headers, deps: HistoryDeps, context: ProcessingContext): Promise<StandingInstructions | null> {
-    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
-    if ('refusal' in who || !deps.store) return null;
-    const [r, said] = await Promise.all([rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null), context.scope ? answersFor(who.tokenHash, context.scope.businessId, deps) : []]);
+/** What the team told Fin, answered and wrote beside a payment, for Fin's own tasks. When it cannot be read, Fin works without it. */
+export async function teamKnows(headers: Headers, deps: HistoryDeps, context: ProcessingContext): Promise<{ instructions: StandingInstructions | null; comments: Comment[]; explained: ReadonlySet<string> }> {
+    const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport), business = context.scope?.businessId;
+    if ('refusal' in who || !deps.store) return { instructions: null, comments: [], explained: new Set() };
+    const [r, said, comments] = await Promise.all([rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null), business ? answersFor(who.tokenHash, business, deps) : [], business ? commentsFor(who, business, deps) : []]);
     let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { told = []; }
-    return knownFrom(told, said, context);
+    return { instructions: knownFrom(told, said, context, comments), comments, explained: explainedItems(context, comments) };
 }
-/** The same from what was read already, for work that has no session. */
-export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingContext): StandingInstructions | null {
-    const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>();
-    if (said.length) for (const r of [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId)))) for (const t of saidAbout(r, said))
+export const instructionsFor = async (headers: Headers, deps: HistoryDeps, context: ProcessingContext) => (await teamKnows(headers, deps, context)).instructions;
+/** The newest of a payment that Fin is given, and of all payments together: more says no more. */
+const COMMENTS_EACH = 3, COMMENTS_ALL = 30, /** What team_answers can be asked about. */ NAME_MAX = 200;
+/** The same from what was read already, for work that has no session. What the team answered about anyone in this period, the open items first. */
+export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingContext, comments: Comment[] = []): StandingInstructions | null {
+    const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>(), rows = said.length || comments.length ? [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId))) : [];
+    for (const r of rows) for (const t of saidAbout(r, said))
         if (!about.has(t.id)) about.set(t.id, { about: t.subject.startsWith('payee:') ? r.counterparty.trim() : t.subject.slice('words:'.length), question: t.question, answer: t.answer, by: whoDid({ by: t.by, mine: false }), on: dayOf(t.at) });
+    const names = comments.length ? recordNames(context) : null, answered = about.size;
+    // By the payee's name where the bank gives one; an entry that only the books have, or a payment without a payee, goes by its own words.
+    const records = names ? [...rows.map(r => ({ item: itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), payee: namesCounterparty(r) ? r.counterparty.trim() : null })), ...(context.outputs.reconciliation?.rows.ledger ?? []).map(l => ({ item: itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), payee: null }))] : [];
+    if (names) for (const { item, payee } of records) {
+        const room = Math.min(COMMENTS_EACH, COMMENTS_ALL - (about.size - answered));
+        if (room <= 0) break;
+        for (const x of commentsOn(comments, names.get(item)).slice(-room)) about.set(x.id, { about: payee ?? x.title.slice(0, NAME_MAX), question: `A comment on ${x.title}`, answer: x.said, by: whoDid({ by: x.by, mine: false }), on: dayOf(x.at) });
+    }
     return told.length || about.size ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [...about.values()] } : null;
 }

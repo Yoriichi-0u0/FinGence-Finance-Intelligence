@@ -7,6 +7,7 @@ import { useWorkspace } from '@/components/workspace/context';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { insideIsPossible, onSharedMachine } from '@/lib/ai-models/choice';
 import { needsYou } from '@/lib/demo/attention';
+import { itemOf } from '@/lib/workspace/work';
 import { FIRST_ITEMS, stepWords } from '@/lib/fin/agent-wire';
 import { monthEnd, partOnClick, type MonthEndDone, type MonthEndState } from '@/lib/fin/month-end-client';
 import { leftForAClick, startsItself, whyItWaits } from '@/lib/fin/starts-itself';
@@ -47,13 +48,20 @@ export function MonthEndCheck({ c, open }: { c: ProcessingContext; open: number 
     const model = useWorker(`month-end ${id}`, state?.status === 'RUNNING');
     // What was found stays readable when AI is turned off later. Starting one needs it on, and something to look into.
     if (!state || !open || (!(here && allowed) && state.status !== 'DONE')) return null;
-    return <MonthEndCard state={state} name={name} model={model} open={open} onStart={here && allowed ? () => { beginsNow(`month-end ${id}`); void monthEnd.start(id, savedRun, undefined, partOnClick(state), true); } : null} paused={!savedRun && !!session?.fin?.paused} left={!savedRun && monthEnd.wasLeft(id)} />;
+    return <MonthEndCard state={state} items={needsYou(c).map(itemOf)} name={name} model={model} open={open} onStart={here && allowed ? () => { beginsNow(`month-end ${id}`); void monthEnd.start(id, savedRun, undefined, partOnClick(state), true); } : null} paused={!savedRun && !!session?.fin?.paused} left={!savedRun && monthEnd.wasLeft(id)} />;
 }
 
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]', items = (n: number) => `${n} open item${n === 1 ? '' : 's'}`;
+type CheckedReply = Extract<MonthEndDone, { status: 'CHECKED' }>;
+/** What was found about the items that are open on the page now, and how many of those it does not cover. */
+function stillOpen(r: CheckedReply, names?: string[]): CheckedReply {
+    if (!names) return r;
+    const items = r.items.filter(i => names.includes(i.item)), left = names.filter(n => !r.items.some(i => i.item === n)).length;
+    return { ...r, items, left, more: Math.min(r.more ?? 0, left) };
+}
 /** The card by itself, drawn from its state alone. */
-export function MonthEndCard({ state, name, model = 'Claude', open, paused = false, left = false, onStart }: { state: MonthEndState; name: string; /** The model that works, or would. */ model?: string; open: number; /** It would have started by itself, and the team has paused that. */ paused?: boolean; /** A pause held it back, also when that has ended. */ left?: boolean; onStart: (() => void) | null }) {
-    const heading = useId(), checked = (r?: MonthEndDone) => r?.status === 'CHECKED' ? r : null, found = checked(state.status === 'DONE' ? state.reply : state.status === 'RUNNING' ? state.shown : undefined);
+export function MonthEndCard({ state, items: names, name, model = 'Claude', open, paused = false, left = false, onStart }: { state: MonthEndState; /** What is open on the page. What someone explained since is not gone through here any more. */ items?: string[]; name: string; /** The model that works, or would. */ model?: string; open: number; /** It would have started by itself, and the team has paused that. */ paused?: boolean; /** A pause held it back, also when that has ended. */ left?: boolean; onStart: (() => void) | null }) {
+    const heading = useId(), checked = (r?: MonthEndDone) => r?.status === 'CHECKED' ? stillOpen(r, names) : null, found = checked(state.status === 'DONE' ? state.reply : state.status === 'RUNNING' ? state.shown : undefined);
     const running = state.status === 'RUNNING', done = state.status === 'DONE' ? state : null, more = found?.more ?? 0, first = running && state.part === 'FIRST' && open > FIRST_ITEMS;
     return <section aria-labelledby={heading} data-month-end={state.status} className="mt-5 [.selvedge+&]:mt-11 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><ListChecks aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{running ? `${name} is going through ${found ? `the other ${more}` : first ? `the first ${FIRST_ITEMS} of ${items(open)}` : items(open)}` : found ? found.left ? `${found.items.length} of ${items(open)}, looked into` : 'Every open item, looked into' : 'Ready to close the month?'}</h2>

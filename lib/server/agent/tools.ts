@@ -24,13 +24,15 @@ export type AgentEnv = {
     otherRuns: () => Promise<TeamSavedRun[] | null>;
     openRun: (id: string) => Promise<SavedPeriod>;
     instructions: StandingInstructions | null;
+    /** Open records that someone in the team explained, by the names of their items. A task that goes through what is open leaves them out. */
+    explained?: ReadonlySet<string>;
     /** Saved periods opened in this task. */
     opened: Set<string>;
 };
 export const MAX_OPENED = 2;
-export function agentEnv(period: Extract<SavedPeriod, { ok: true }>, headers: Headers, deps: HistoryDeps, instructions: StandingInstructions | null = null): AgentEnv {
+export function agentEnv(period: Extract<SavedPeriod, { ok: true }>, headers: Headers, deps: HistoryDeps, instructions: StandingInstructions | null = null, explained?: ReadonlySet<string>): AgentEnv {
     return {
-        index: period.index, instructions, opened: new Set(),
+        index: period.index, instructions, explained, opened: new Set(),
         otherRuns: async () => (await teamSavedRuns(headers, deps))?.filter(r => r.id !== period.id && r.processingId !== period.index.processingId && r.status !== 'QUARANTINED') ?? null,
         openRun: id => savedPeriod(headers, id, deps),
     };

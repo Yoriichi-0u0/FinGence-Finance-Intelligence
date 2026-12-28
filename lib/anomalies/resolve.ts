@@ -14,11 +14,13 @@ import type { ReconciliationResult } from '../reconciliation/reconcile';
 export const ANOMALY_RESOLUTION_VERSION = 'fingence-anomaly-resolution-v1' as const;
 export type AnomalyResolution = 'CORROBORATED_BY_BOOKS' | 'FLAGGED';
 export type BookedAs = { ledgerRecordIds: string[]; how: 'MATCHED' | 'MATCHED_LATE' | 'MATCHED_BY_AMOUNT' | 'TIMING_CLEARED' };
-export type ResolvedAnomaly = AnomalyCandidate & { resolution: AnomalyResolution; rule: string; summary: string; booked: BookedAs | null; /** Entries the books hold for it with another amount, side or number of copies. */ disputed?: string[] };
+export type ResolvedAnomaly = AnomalyCandidate & { resolution: AnomalyResolution; rule: string; summary: string; booked: BookedAs | null; /** Entries the books hold for it with another amount, side or number of copies. */ disputed?: string[]; /** Someone in the team said why what stands out is normal (./explained). */ explained?: Explained };
+export type Explained = { by: string; on: string };
 export type AnomalyOutcome = { version: typeof ANOMALY_RESOLUTION_VERSION; items: ResolvedAnomaly[]; corroborated: number; flagged: number; summary: string; rules: string[] };
 
 /** A finding the books cannot settle: the bank record contradicts itself, whatever the ledger says. */
 const SELF_CONTRADICTION: AnomalyRuleId[] = ['DIRECTION_CONFLICT'];
+export const contradictsItself = (a: AnomalyCandidate) => a.findings.some(f => SELF_CONTRADICTION.includes(f.ruleId));
 const HOW: Record<BookedAs['how'], string> = { MATCHED: 'matched', MATCHED_LATE: 'matched days apart or under another reference', MATCHED_BY_AMOUNT: 'matched by amount', TIMING_CLEARED: 'recorded in another month as a timing difference' };
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const amount = (currency: string, signed: string) => `${currency} ${Number(signed.replace('-', '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -44,6 +46,14 @@ function bookings(layer: ReconciliationResult) {
     return booked;
 }
 
+/** The counts of a list, and its sentence. `held`: bank lines held back, which were never checked. */
+export function countAnomalies(items: ResolvedAnomaly[], held: number): Pick<AnomalyOutcome, 'corroborated' | 'flagged' | 'summary'> {
+    const flagged = items.filter(i => i.resolution === 'FLAGGED').length, explained = items.filter(i => i.explained).length, toCheck = items.filter(i => i.resolution === 'FLAGGED' && patternsOf(i).length).length, technical = flagged - toCheck, corroborated = items.length - flagged - explained;
+    const summary = !items.length ? `No rule found anything unusual in the bank records.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`
+        : `${items.length} unusual bank record${items.length === 1 ? '' : 's'} checked against your books: ${corroborated} confirmed as known transaction${corroborated === 1 ? '' : 's'}${explained ? `, ${explained} explained by your team` : ''}${technical ? `, ${technical} flagged for your technical team` : ''}${toCheck ? `, ${toCheck} payment${toCheck === 1 ? '' : 's'} for you to check` : ''}${flagged || held ? '' : '. Nothing needs your attention'}.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`;
+    return { corroborated, flagged, summary };
+}
+
 /** `heldBack`: bank lines held back (#191). They were never checked, so the summary does not say nothing needs attention. */
 export function resolveAnomalies(candidates: AnomalyCandidate[], layer: ReconciliationResult | null, options: { heldBack?: number } = {}): AnomalyOutcome {
     const booked = layer ? bookings(layer) : new Map<string, BookedAs>();
@@ -64,10 +74,7 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
         const noLedger = !reconciledMonths.has(r.period);
         return { ...c, resolution: 'FLAGGED', booked: null, rule: noLedger ? 'No ledger was supplied for this month, so the books cannot confirm the record.' : 'The books do not record this transaction, so nothing confirms it.', summary: `${what} looked unusual (${why}) and ${noLedger ? 'no ledger covers that month' : 'your books do not record it'}. Flagged for your technical team.` };
     });
-    const flagged = items.filter(i => i.resolution === 'FLAGGED').length, toCheck = items.filter(i => patternsOf(i).length).length, technical = flagged - toCheck, corroborated = items.length - flagged;
-    const held = options.heldBack ?? 0;
-    const summary = !items.length ? `No rule found anything unusual in the bank records.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`
-        : `${items.length} unusual bank record${items.length === 1 ? '' : 's'} checked against your books: ${corroborated} confirmed as known transaction${corroborated === 1 ? '' : 's'}${technical ? `, ${technical} flagged for your technical team` : ''}${toCheck ? `, ${toCheck} payment${toCheck === 1 ? '' : 's'} for you to check` : ''}${flagged || held ? '' : '. Nothing needs your attention'}.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`;
+    const { corroborated, flagged, summary } = countAnomalies(items, options.heldBack ?? 0);
     return {
         version: ANOMALY_RESOLUTION_VERSION, items, corroborated, flagged, summary,
         rules: [
@@ -83,6 +90,7 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
 export const alsoTechnical = (a: ResolvedAnomaly) => a.findings.some(f => SELF_CONTRADICTION.includes(f.ruleId)) || (!a.booked && a.findings.some(f => !isPattern(f)));
 /** What is to happen with a record, in the words every report uses. */
 export function dispositionOf(a: ResolvedAnomaly): string {
+    if (a.explained) return 'Explained by the team, and in the books';
     if (a.resolution === 'CORROBORATED_BY_BOOKS') return 'Confirmed by books';
     return patternsOf(a).length ? `For Finance to check, ${a.booked ? 'in the books as well' : a.disputed ? 'the entry in the books does not agree' : 'not in the books'}${alsoTechnical(a) ? '; also open for technical review' : ''}` : 'Open for technical review';
 }

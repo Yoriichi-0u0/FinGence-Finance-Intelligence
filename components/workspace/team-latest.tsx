@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
 import { arriveAt } from '@/components/arrive';
+import { LatestComments } from '@/components/comments/latest';
 import { button, primaryButton } from '@/components/demo/shared';
 import { useFin } from '@/components/fin/fin';
 import { MorningLine, Things } from '@/components/inbox/things';
@@ -51,10 +52,11 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
         {morning && !found ? <div className="mb-10"><MorningLine busy={mail.busy === 'LOOK' || !!latest(mail.data!).running} action={morning.waiting ? <button type="button" className={primaryButton} disabled={!!mail.busy} onClick={() => void mail.change({ action: 'LOOK' })}>Look now</button> : inbox}>
             {mail.busy === 'LOOK' ? `${name} is reading the newest papers. When something is new, that takes up to a minute.` : morning.line}</MorningLine></div> : null}
         {found ? <div className="mb-14">
-            <Things morning={{ ...found, things: standing(found) }} heading="h2" opening={busy} busy={!!mail.busy} onOpen={run => void open({ id: run, mine: false, by: null })} onUseful={(id, useful) => { const last = morning!.new === 1; void mail.change({ action: 'USEFUL', id, useful }).then(() => { if (last) arriveAt('/'); }); }}
+            <Things business={mail.data!.inbox!.company} morning={{ ...found, things: standing(found) }} heading="h2" opening={busy} busy={!!mail.busy} onOpen={run => void open({ id: run, mine: false, by: null })} onUseful={(id, useful) => { const last = morning!.new === 1; void mail.change({ action: 'USEFUL', id, useful }).then(() => { if (last) arriveAt('/'); }); }}
                 beside={<>{morning!.more ? <p className="text-[15px] text-[var(--muted)]">There {morning!.more === 1 ? 'is' : 'are'} {morning!.more} more in the period.</p> : null}{inbox}</>} />
+            <LatestComments className="mt-12" />
             <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-4"><h2 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">{businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h2><div className="flex flex-wrap gap-2.5">{ways}</div></div>
-        </div> : null}
+        </div> : <LatestComments className="mb-10" />}
         {businesses.length ? <TeamWork businesses={businesses} handled={id => workWords(handling, id)} busy={busy} onOpen={run => void open(run)} /> : null}
         {gaps.length ? <p className="mt-5 text-[15px] font-medium text-[var(--warn-ink)]">{gaps.map(b => `${b.name} (${b.currency}) has ${b.missing.length} ${b.missing.length === 1 ? 'month' : 'months'} missing.`).join(' ')} <Link href="/history" className="inline-flex min-h-11 items-center underline underline-offset-4">See which</Link></p> : null}
     </section>;

@@ -12,13 +12,13 @@ import { needsYou } from '../../demo/attention';
 import { itemOf } from '../../workspace/work';
 import type { HistoryDeps } from '../workspace/history';
 import { aiCaller, byItselfRefusal, processingGate } from '../workspace/session';
-import { keep, keptBefore, keptReply } from './kept';
+import { asShown, keep, keptBefore, keptReply } from './kept';
 import { checkMonthEnd, notCovered } from './month-end';
 import { askAgent } from './question';
 import { writeReport } from './report';
 import { reviewPeriod } from './review';
 import { savedPeriod, type SavedPeriod } from './saved-period';
-import { instructionsFor } from '../workspace/told';
+import { teamKnows } from '../workspace/told';
 import { agentEnv } from './tools';
 
 /**
@@ -69,8 +69,15 @@ async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() 
 }
 
 type Ready = Extract<SavedPeriod, { ok: true }>;
-/** The period with what the team told Fin. */
-const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps, period.index.context));
+/**
+ * The period with what the team told Fin and wrote beside a payment. `now`: also without what the team explained, as the pages show it, for an
+ * answer that is given once and for the review, which says how much is open. The month-end check goes item by item, so it is kept against the
+ * records alone and leaves out what was explained: a later comment never makes the whole of it stale.
+ */
+async function knownEnv(period: Ready, headers: Headers, deps: AgentHttpDeps, now = false) {
+    const { instructions, comments, explained } = await teamKnows(headers, deps, period.index.context);
+    return agentEnv(now ? asShown(period, comments) : period, headers, deps, instructions, explained);
+}
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
 async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; /** What to say when it broke off, and why it did. */ broken: (error: unknown) => R; /** Whether nobody clicked for it. Only then does the team's pause hold. */ byItself?: (body: B) => boolean; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
@@ -125,7 +132,7 @@ const since = (started: number) => Math.round((Date.now() - started) / 100) / 10
 
 async function review(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
     const started = Date.now(), tools = new Set<string>();
-    const env = await knownEnv(period, headers, deps), r = await reviewPeriod(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const env = await knownEnv(period, headers, deps, true), r = await reviewPeriod(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: ReviewReply = { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
     // The same knowledge, and nothing opened yet: keeping it goes through the lookups again.
@@ -138,7 +145,7 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
     const started = Date.now(), env = await knownEnv(period, headers, deps);
     // The rest goes on from what the team already paid for. When that no longer holds, it starts from the beginning.
     const before = part === 'REST' ? await keptBefore(env, headers, run, 'MONTH_END', deps) : null, had = before ? before.reply as Checked : null, covered = had?.items.map(i => i.item) ?? [];
-    if (had && !notCovered(period.index, covered).more) return had;
+    if (had && !notCovered(period.index, covered, env.explained).more) return had;
     const tools = new Set<string>(had?.tools);
     const r = await checkMonthEnd(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); }, ...(part === 'FIRST' ? { atMost: FIRST_ITEMS } : {}), ...(before ? { before: { items: covered, facts: before.facts } } : {}) });
     if (r.status === 'NOTHING_OPEN') return r;
@@ -146,14 +153,14 @@ async function monthEnd(period: Ready, run: string, part: MonthEndPart | undefin
     const now = r.items.map(i => ({ item: i.item, title: i.title, ...shownFinding(i.part), end: i.end })), model = modelName(r.run.model ?? '');
     // In the order of the page, also when an item that was left out before comes in now.
     const order = needsYou(period.index.context).map(itemOf), items = [...(had?.items ?? []), ...now].sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
-    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item)), by: writtenBy(had?.by, model), switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
+    const reply: Checked = { status: 'CHECKED', items, ...notCovered(period.index, items.map(i => i.item), env.explained), by: writtenBy(had?.by, model), switched: r.run.switched || !!had?.switched, tools: [...tools], lookups: r.lookups + (had?.lookups ?? 0), seconds: Math.round((since(started) + (had?.seconds ?? 0)) * 10) / 10 };
     await keep(env, headers, deps, { ...period, run }, 'MONTH_END', reply, r.run.calls, r.items.flatMap(i => i.part.cited), before?.content);
     return reply;
 }
 
 async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReportReply> {
     const started = Date.now(), tools = new Set<string>();
-    const r = await writeReport(await knownEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const r = await writeReport(await knownEnv(period, headers, deps, true), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     return { status: 'WRITTEN', sections: r.sections.map(p => ({ id: p.about, ...shownFinding(p) })), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
 }
@@ -161,7 +168,7 @@ async function report(period: Ready, headers: Headers, deps: AgentHttpDeps, send
 async function reply(period: Ready, body: AgentRequestBody, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<AgentReply> {
     const started = Date.now(), tools: string[] = [], question = body.turns.at(-1)!.text;
     const onStep = (names: string[]) => { tools.push(...names); send(names); };
-    const r = await askAgent(await knownEnv(period, headers, deps), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
+    const r = await askAgent(await knownEnv(period, headers, deps, true), { question, name: body.name, tone: body.tone, page: body.page, earlier: body.turns.slice(0, -1) }, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep });
     if (r.status === 'REFUSED') return { status: 'REFUSED', reply: r.reply, ask: r.ask };
     if (r.status === 'FALL_BACK') return { status: 'FALL_BACK', next: r.next, reason: r.reason, code: r.code };
     return { status: 'ANSWERED', answer: shownAnswer(r.answer), by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...new Set(tools)], seconds: since(started) };
