@@ -48,6 +48,7 @@ Order for a new database:
 | 21 | `workspace-v19-fin-work.sql` | What Fin did, and the pause for what it does by itself |
 | 22 | `workspace-v20-inbox.sql` | The company inbox, and what Fin said each morning |
 | 23 | `workspace-v21-notices.sql` | Notifications on a person's own device |
+| 24 | `workspace-v22-comments.sql` | What the team says about a payment |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 

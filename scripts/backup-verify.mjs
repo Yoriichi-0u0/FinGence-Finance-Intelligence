@@ -18,9 +18,9 @@ const SQL = join(import.meta.dirname, '..', 'supabase', 'sql');
 export const migrations = () => ['ingestion-layer-v1.sql', 'processing-jobs-v1.sql', ...readdirSync(SQL).filter(f => /^workspace-v\d+/.test(f)).sort((a, b) => parseInt(a.slice(11)) - parseInt(b.slice(11)))];
 const FORMAT = 'fingence-backup-v1', NO_PASSWORD = 'restored-without-a-password-needs-an-invitation';
 /** As in lib/workspace/backup-format.ts. */
-const TABLES = ['organizations', 'members', 'audit', 'preferences', 'assistant_settings', 'uat_results', 'ai_calls', 'saved_files', 'saved_runs', 'item_work', 'fin_findings', 'fin_told', 'fin_answers', 'inboxes', 'fin_mornings', 'fin_things'];
+const TABLES = ['organizations', 'members', 'audit', 'preferences', 'assistant_settings', 'uat_results', 'ai_calls', 'saved_files', 'saved_runs', 'item_work', 'fin_findings', 'fin_told', 'fin_answers', 'inboxes', 'fin_mornings', 'fin_things', 'payment_comments'];
 /** Tables added since the first backups, version by version (workspace v14, v17, v18, v20): a file from before them names none of that version's, and still restores. */
-const LATER = [['item_work', 'fin_findings'], ['fin_told'], ['fin_answers'], ['inboxes', 'fin_mornings', 'fin_things']];
+const LATER = [['item_work', 'fin_findings'], ['fin_told'], ['fin_answers'], ['inboxes', 'fin_mornings', 'fin_things'], ['payment_comments']];
 
 /** `lines`: the file's lines, as an array or a stream, so a large file is never held at once. Resolves to the counts, or throws with the reason the file cannot be trusted. */
 export async function verifyBackup(lines) {

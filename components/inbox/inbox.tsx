@@ -33,7 +33,7 @@ const link = 'inline-flex min-h-11 items-center underline underline-offset-4';
 /** The page by itself, drawn from what the server said. */
 export function InboxShown({ data, name, admin, paused, busy, problem, opening, onChange, onOpen }: { data: InboxView; name: string; admin: boolean; paused: boolean; busy: Change['action'] | null; problem: string | null; opening: string | null; onChange: (c: Change) => void; onOpen: (run: string) => void }) {
     const newestIs = useId(), earlierIs = useId(), { inbox } = data, { broke, running: atWork } = latest(data), running = atWork || busy === 'LOOK', { newest, failed, earlier } = byMorning(data);
-    const shown = { opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
+    const shown = { business: COMPANY.id, opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
         <Header description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`

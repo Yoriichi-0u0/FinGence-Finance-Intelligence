@@ -42,6 +42,7 @@ import { HeadlineBand, NeedsYou, RoutineLine } from './signal';
 import { processingConfidence } from '@/lib/confidence';
 import { needsYou, openTotal } from '@/lib/demo/attention';
 import { itemOf } from '@/lib/workspace/work';
+import { PaymentComments } from '@/components/comments/comments';
 import { Handling } from '@/components/workspace/handling';
 import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport, heldBackNote } from '@/lib/reporting/management-report';
@@ -187,7 +188,7 @@ function Anomalies({ c }: { c: Ready }) {
     const abs = (v: string) => { const n = toCents(v); return n < 0n ? -n : n; };
     // Signal ledger: what needs a person first, most serious and largest at the top; what the books settled steps back.
     const flagged = resolved.filter(x => x.resolution === 'FLAGGED').sort((a, b) => a.severity !== b.severity ? (a.severity === 'HIGH' ? -1 : 1) : abs(b.row.signedAmount) > abs(a.row.signedAmount) ? 1 : abs(b.row.signedAmount) < abs(a.row.signedAmount) ? -1 : 0);
-    const cleared = resolved.filter(x => x.resolution === 'CORROBORATED_BY_BOOKS');
+    const settled = resolved.filter(x => x.resolution === 'CORROBORATED_BY_BOOKS'), byTeam = (x: (typeof settled)[number]) => 'explained' in x && !!x.explained, explained = settled.filter(byTeam), cleared = settled.filter(x => !byTeam(x));
     const atStake = flagged.reduce((t, x) => t + abs(x.row.signedAmount), 0n);
     const findings = (x: typeof resolved[number]) => <details className="mt-2 text-[13px] text-[var(--muted)]"><summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold text-[var(--brand-ink)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron transition-transform" />Rule findings</summary><p className="mt-1">{x.row.counterparty} · {x.row.description} · <span className="break-all">{x.row.rowId}</span></p><ul className="mt-1 space-y-1">{x.findings.map(f => <li key={f.ruleId}><strong>{ANOMALY_RULES[f.ruleId].title}:</strong> {f.rationale}</li>)}</ul>{x.rule ? <p className="mt-1">Resolution rule: {x.rule}</p> : null}</details>;
     return <>
@@ -215,6 +216,9 @@ function Anomalies({ c }: { c: Ready }) {
                         <p className="ml-auto text-right font-bold tabular-nums">{money(c.scope.currency, fromCents(BigInt(x.monthlyCents)))} a month<span className="block text-xs font-medium text-[var(--muted)]">{x.percent.toFixed(0)}% more than usual</span></p>
                     </li>)}</ul>
                 </Panel> : null}
+                {explained.length ? <section aria-labelledby="anomalies-explained"><h2 id="anomalies-explained" className="level-label mb-2.5">Explained by the team · {explained.length}</h2>
+                    <ul className="divide-y divide-[var(--border)] rounded-[20px] border border-[var(--border)] bg-[var(--surface)]">{explained.map(x => <li key={x.row.rowId} className="px-4 py-3 sm:px-5"><p className="flex flex-wrap justify-between gap-2 text-[15px]"><span>{x.row.date} · {x.row.counterparty}</span><span className="tabular-nums">{money(x.row.currency, x.row.signedAmount)}</span></p>
+                        <PaymentComments processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} className="mt-2" /></li>)}</ul></section> : null}
                 {resolved.length ? <RoutineLine label="Already settled" items={[`${list.length} of ${c.outputs.bankRows.length} records looked unusual`, `${cleared.length} confirmed by your books, no action needed`]} /> : null}
                 {cleared.length ? <details className="-mt-3 text-[14px]"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Show the {cleared.length} settled</summary>
                         <ul className="mb-2 divide-y divide-[var(--border)] rounded-xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]">{cleared.map(x => <li key={x.row.rowId} className="px-3 py-2.5"><p className="flex flex-wrap justify-between gap-2 text-[var(--ink)]"><span>{x.row.date} · {x.row.counterparty}</span><span className="tabular-nums">{money(x.row.currency, x.row.signedAmount)}</span></p><p className="text-[13px] text-[var(--muted)]">{x.summary}</p>{findings(x)}</li>)}</ul>

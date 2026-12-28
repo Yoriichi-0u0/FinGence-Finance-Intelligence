@@ -43,8 +43,9 @@ async function sendToHistory(context: ProcessingContext, inputs: DocumentInput[]
  * - Workspace on but not signed in: not recorded (the page sends the person to sign in).
  * - No workspace: the earlier optional save button.
  */
-export function SaveRun({ context }: { context: ProcessingContext }) {
-    const workspace = useWorkspace(), { inputs, processedAt, savedRun } = useDemoProcessing();
+export function SaveRun({ context: shown }: { context: ProcessingContext }) {
+    // A record of the processing holds what was processed, not what someone said about it since.
+    const workspace = useWorkspace(), { inputs, processedAt, savedRun, processed } = useDemoProcessing(), context = processed ?? shown;
     const [history, setHistory] = useState<boolean | null>(null);
     const [store, setStore] = useState<{ stores: string } | null>(null);
     const [state, setState] = useState<State | null>(null);

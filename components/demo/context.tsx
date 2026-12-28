@@ -21,7 +21,7 @@ const STORAGE_KEY = 'fingence-demo-documents-v1';
 type Stored = { processedAt: string; documents: { name: string; provenance: DocumentInput['provenance']; base64: string }[]; interpretations?: Record<string, InterpretationResult>; job?: { id: string; processingId: string }; extractions?: Record<string, StoredExtraction> };
 export type DemoStatus = 'loading' | 'empty' | 'processing' | 'ready' | 'failed';
 type Value = {
-    enabled: boolean; status: DemoStatus; context: ProcessingContext | null; liveStages: Stage[]; processedAt: string | null; persisted: boolean; error: string | null;
+    enabled: boolean; status: DemoStatus; context: ProcessingContext | null; /** The period as it was processed, without what the team explained (components/comments/store.tsx); what is saved is made of this one. */ processed?: ProcessingContext | null; liveStages: Stage[]; processedAt: string | null; persisted: boolean; error: string | null;
     process: (inputs: DocumentInput[]) => Promise<ProcessingContext | null>; clear: () => void;
     /** The AI layout gateway, when the server has it enabled; null while unknown. */
     ai: GatewayStatus | null;

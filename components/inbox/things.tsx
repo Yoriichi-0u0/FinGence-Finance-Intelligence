@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { CircleCheck, LoaderCircle, Sunrise } from 'lucide-react';
 import { primaryButton } from '@/components/demo/shared';
+import { ThingComments } from '@/components/comments/thing';
 import { ClaudeSentences } from '@/components/fin/claude-answer';
 import { useFin } from '@/components/fin/fin';
 import { whoDid } from '@/lib/history/team';
@@ -17,12 +18,12 @@ type Doing = { busy: boolean; onUseful: (id: string, useful: boolean) => void };
  * The things Fin said one morning, each to be read in seconds: how much, whose, and the one thing to do. An open record looks like an open
  * payment on Today, because it is one. What is settled or put away steps back to a line. They all stand in the same period, so it is opened once.
  */
-export function Things({ morning: m, opening, busy, onOpen, onUseful, heading = 'h3', beside }: { morning: MorningView; /** The run being opened. */ opening: string | null; onOpen: (run: string) => void; heading?: 'h2' | 'h3'; /** Said next to the button that opens the period. */ beside?: ReactNode } & Doing) {
+export function Things({ morning: m, business, opening, busy, onOpen, onUseful, heading = 'h3', beside }: { morning: MorningView; /** Whose papers they are, for the comments. */ business?: string | null; /** The run being opened. */ opening: string | null; onOpen: (run: string) => void; heading?: 'h2' | 'h3'; /** Said next to the button that opens the period. */ beside?: ReactNode } & Doing) {
     const still = m.things.filter(t => !isOver(t)), over = m.things.filter(isOver), run = m.run, all = useRef(null as HTMLDivElement | null), mine = useRef(false), put = (id: string, useful: boolean) => { mine.current = true; onUseful(id, useful); };
     // A card that is put away takes the button with it that had the focus. The keyboard goes on from here, not from the top of the page.
     useEffect(() => { if (mine.current && document.activeElement === document.body) all.current?.focus({ preventScroll: true }); mine.current = false; }, [still.length]);
     return <div ref={all} role="group" aria-label="What was new" tabIndex={-1} className="@container space-y-4 outline-none">
-        {still.length ? <ul className={`grid gap-4 has-[details[open]]:items-start ${COLUMNS[Math.min(still.length, 3)]}`}>{still.map(t => <Card key={t.id} t={t} H={heading} busy={busy} onUseful={put} />)}</ul> : null}
+        {still.length ? <ul className={`grid gap-4 has-[details[open]]:items-start ${COLUMNS[Math.min(still.length, 3)]}`}>{still.map(t => <Card key={t.id} t={t} H={heading} busy={busy} onUseful={put} talk={business && run && t.content.item ? <ThingComments business={business} run={run} item={t.content.item} title={t.content.title} /> : null} />)}</ul> : null}
         {(run && still.length) || beside ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {run && still.length ? <button type="button" className={`${primaryButton} print:hidden`} disabled={!!opening} onClick={() => onOpen(run)}>{opening === run ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : null}Open the period</button> : null}{beside}</div> : null}
         {over.length ? <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{over.map(t => <Over key={t.id} t={t} busy={busy} onUseful={put} />)}</ul> : null}
@@ -35,7 +36,7 @@ function Title({ children }: { children: string }) {
     return cut ? <><span className="block text-[27px] font-bold leading-tight tracking-[-0.02em] tabular-nums">{cut[1]}</span><span className="mt-0.5 block text-pretty text-[15px] font-medium leading-snug">{cut[2]}</span></> : <span className="block text-[17px] font-semibold leading-snug">{children}</span>;
 }
 
-function Card({ t, H, busy, onUseful }: { t: Thing; H: 'h2' | 'h3' } & Doing) {
+function Card({ t, H, busy, onUseful, talk }: { t: Thing; H: 'h2' | 'h3'; /** What the team says about it. */ talk: ReactNode } & Doing) {
     const name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
     return <li data-thing={t.kind} className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
         <div className="grow p-4 [overflow-wrap:anywhere] sm:px-5">
@@ -49,6 +50,7 @@ function Card({ t, H, busy, onUseful }: { t: Thing; H: 'h2' | 'h3' } & Doing) {
                 <div className="px-4 pb-4 pt-1 sm:px-5"><p className="text-pretty text-[16px] leading-relaxed"><ClaudeSentences sentences={c.sentences} /></p>{c.by ? <p className="mt-2 text-[14px] leading-snug text-[var(--muted)]">Written by {c.by}, checked by FinGence.</p> : null}</div></details> : null}
             <button type="button" className="absolute right-0 top-0 inline-flex min-h-11 items-center px-4 text-[14px] font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:-outline-offset-4 sm:px-5 print:hidden" disabled={busy} onClick={() => onUseful(t.id, false)}>Not useful<span className="sr-only">: {c.title}</span></button>
         </div>
+        {talk}
     </li>;
 }
 

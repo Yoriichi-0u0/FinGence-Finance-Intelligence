@@ -1,8 +1,10 @@
 'use client';
-import { useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { CircleCheck, History, UserRound } from 'lucide-react';
+import { CommentBox, CommentList, usePaymentComments } from '@/components/comments/comments';
 import { DemoContext } from '@/components/demo/context';
 import { TeamWord } from '@/components/fin/asking';
+import { useFin } from '@/components/fin/fin';
 import { earlierWork } from '@/lib/history/earlier';
 import { whoDid } from '@/lib/history/team';
 import { choices, workCounts, type Work, type WorkAction } from '@/lib/workspace/work';
@@ -17,7 +19,7 @@ import { periodLabel, useTeamRuns } from './team-runs';
 let list: Work[] | null = null, watching = 0, sitting = 0, timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
 const put = (work: Work[]) => { list = work; for (const tell of listeners) tell(); };
-const EVERY_MS = 30_000;
+const EVERY_MS = 30_000, /** What the database keeps of a finished item's note. */ NOTE_MAX = 300;
 async function read() {
     const mine = sitting;
     const res = await fetch('/api/workspace/work', { cache: 'no-store' }).catch(() => null), body = res?.ok ? await res.json().catch(() => null) as { work?: Work[] } | null : null;
@@ -50,34 +52,35 @@ const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] f
 
 /** For one open item: who has it, and what this person can do about it. Nothing where nobody signs in. */
 export function Handling({ processingId, item, names = [item], about, className = '' }: { processingId: string; item: string; /** Every name it may have been noted under before (`namesOf`). */ names?: string[]; about: string; className?: string }) {
-    const { viewRole, session } = useWorkspace(), work = useWork(), field = useId();
-    const [busy, setBusy] = useState(false), [writing, setWriting] = useState(false), [note, setNote] = useState(''), [problem, setProblem] = useState<string | null>(null);
+    const { viewRole, session } = useWorkspace(), work = useWork(), comments = usePaymentComments(processingId, item), fin = useFin()?.name ?? 'Fin';
+    const [busy, setBusy] = useState(false), [writing, setWriting] = useState(false), [problem, setProblem] = useState<string | null>(null);
     if (!session || !work) return null;
-    const now = work.find(w => w.processingId === processingId && w.item === item), may = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')).filter(a => now || a === 'TAKE');
-    async function act(action: WorkAction) {
+    const now = work.find(w => w.processingId === processingId && w.item === item), all = choices(now, atLeast(viewRole ?? undefined, 'ADMIN')).filter(a => now || a === 'TAKE'), may = all.filter(a => a !== 'DONE');
+    async function act(action: WorkAction, note?: string): Promise<boolean> {
         const mine = sitting;
         setBusy(true); setProblem(null);
-        const res = await fetch('/api/workspace/work', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ processingId, item, action, ...(action === 'DONE' ? { note: note.trim() } : {}) }) }).catch(() => null);
+        const res = await fetch('/api/workspace/work', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ processingId, item, action, ...(note ? { note } : {}) }) }).catch(() => null);
         const body = await res?.json().catch(() => null) as { work?: Work[]; code?: string } | null;
         setBusy(false);
-        if (res?.ok && body?.work) { if (mine === sitting) put(body.work); setWriting(false); setNote(''); return; }
+        if (res?.ok && body?.work) { if (mine === sitting) put(body.work); return true; }
         setProblem(REFUSED[body?.code ?? ''] ?? 'That could not be saved. Please try again.'); void read();
+        return false;
     }
-    const name = now ? whoDid(now) : '';
+    // The words are kept with the payment first: when finishing it then fails, nothing that was written is lost.
+    const say = async (said: string, normal: boolean, done: boolean) => { if (await comments.say(said, normal) && (!done || await act('DONE', said.slice(0, NOTE_MAX)))) setWriting(false); };
+    const name = now ? whoDid(now) : '', stop = busy || comments.busy, noted = now?.note && !comments.list.some(x => x.said.slice(0, NOTE_MAX) === now.note);
     return <div data-handling={now?.state ?? 'FREE'} className={`text-[14px] leading-snug text-[var(--muted)] print:hidden ${className}`}>
         {now ? <p className="flex items-start gap-1.5">
             {now.state === 'DONE' ? <CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--good)]" /> : <UserRound aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />}
-            <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">{now.state === 'DONE' ? `Done by ${name === 'You' ? 'you' : name}` : name === 'You' ? 'You are on this' : now.gone ? `${name} had this and no longer has access` : `${name} is on this`}</b>, {day(now.at)}{now.note ? <span className="mt-1 block break-words text-[var(--muted-strong)]">{now.note}</span> : null}</span>
+            <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">{now.state === 'DONE' ? `Done by ${name === 'You' ? 'you' : name}` : name === 'You' ? 'You are on this' : now.gone ? `${name} had this and no longer has access` : `${name} is on this`}</b>, {day(now.at)}{noted ? <span className="mt-1 block break-words text-[var(--muted-strong)]">{now.note}</span> : null}</span>
         </p> : null}
         <TeamWord processingId={processingId} item={item} className="mt-2" />
         <EarlierNotes processingId={processingId} names={names} className="mt-2" />
-        {writing && now?.mine && now.state === 'TAKEN' ? <form className="mt-2" onSubmit={e => { e.preventDefault(); if (note.trim()) void act('DONE'); }}>
-            <label htmlFor={field} className="block font-semibold text-[var(--ink)]">What did you find?</label>
-            <textarea id={field} autoFocus required rows={3} maxLength={300} value={note} onChange={e => setNote(e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-2 text-[15px] text-[var(--ink)]" />
-            <p className="mt-1 text-[13px]">The team will see this note. Figures and books do not change.</p>
-            <div className="-ml-2.5 mt-1 flex flex-wrap"><button type="submit" className={small} disabled={busy || !note.trim()}>Save as done</button><button type="button" className={small} onClick={() => setWriting(false)}>Cancel</button></div>
-        </form> : may.length ? <div className={`-ml-2.5 flex flex-wrap ${now ? 'mt-0.5' : ''}`}>{may.map(a => <button key={a} type="button" className={small} disabled={busy} onClick={() => a === 'DONE' ? (setNote(now?.note ?? ''), setWriting(true)) : void act(a)}>{LABEL[a]}<span className="sr-only">: {about}</span></button>)}</div> : null}
-        {problem ? <p role="status" className="mt-1 text-[var(--warn-ink)]">{problem}</p> : null}
+        {comments.list.length ? <div className="mt-2"><CommentList list={comments.list} stays={comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} /></div> : null}
+        {writing && comments.on ? <CommentBox mayBeNormal={comments.mayBeNormal} busy={stop} about={about} onSay={(said, normal) => void say(said, normal, false)} onDone={all.includes('DONE') ? (said, normal) => void say(said, normal, true) : null} onCancel={() => setWriting(false)} />
+            : <div className={`-ml-2.5 flex flex-wrap ${now ? 'mt-0.5' : ''}`}>{may.map(a => <button key={a} type="button" className={small} disabled={stop} onClick={() => void act(a)}>{LABEL[a]}<span className="sr-only">: {about}</span></button>)}
+                {comments.on ? <button type="button" className={small} disabled={stop} onClick={() => setWriting(true)}>{all.includes('DONE') ? 'Comment or finish' : 'Comment'}<span className="sr-only">: {about}</span></button> : null}</div>}
+        {problem ?? comments.problem ? <p role="status" className="mt-1 text-[var(--warn-ink)]">{problem ?? comments.problem}</p> : null}
     </div>;
 }
 

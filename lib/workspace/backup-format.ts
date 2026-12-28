@@ -3,7 +3,7 @@
  * that it ends properly before saving it, and scripts/backup-verify.mjs restores it.
  */
 export const BACKUP_FORMAT = 'fingence-backup-v1';
-/** In the order a restore needs: a row only refers to rows before it. The same list is in workspace-v20-inbox.sql. */
+/** In the order a restore needs: a row only refers to rows before it. The same list is in workspace-v22-comments.sql. */
 export const BACKUP_TABLES = ['organizations', 'members', 'audit', 'preferences', 'assistant_settings', 'uat_results', 'ai_calls', 'saved_files', 'saved_runs', 'item_work', 'fin_findings', 'fin_told', 'fin_answers', 'inboxes', 'fin_mornings', 'fin_things', 'payment_comments'] as const;
 export type BackupLine =
     | { backup: string; at: string }
