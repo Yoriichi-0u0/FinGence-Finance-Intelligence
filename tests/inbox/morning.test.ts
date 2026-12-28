@@ -175,6 +175,31 @@ describe('what the team does with it', () => {
     });
 });
 
+describe('when something goes wrong', () => {
+    const answers = (fn: string, reply: () => Response): typeof fetch => async (url, init) => String(url).endsWith(fn) ? reply() : w.deps.transport(url, init);
+    const daemon = async (transport: typeof fetch) => { const c = claude(); return (await dailyMorning(new Request('http://localhost:3000/api/cron/morning', { headers: { authorization: `Bearer ${SECRET}` } }), { ...w.deps, transport, now: at(after), client: c.client, sleep: async () => undefined, secret: SECRET })).status; };
+    it('stored rows this version cannot read are a refusal, never a crash', async () => {
+        await turn(); const transport = answers('workspace_inbox', () => Response.json({ inbox: null, mornings: [{ id: 1 }] })), d = { ...w.deps, transport, now: at(after) }; vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        for (const r of [await inbox(get('/api/workspace/inbox', w.finance), d), await paper(get(`/api/workspace/inbox/paper?through=${stranger.day}&name=x`, w.finance), d)]) { expect(r.status).toBe(503); expect(await r.json()).toEqual({ code: 'WORKSPACE_UNAVAILABLE' }); }
+    });
+    it('an inbox turned off, or papers a teammate took, a moment earlier are no failure of the daily call; a morning left out is', async () => {
+        await turn(); for (const error of ['INBOX_OFF', 'NOT_YOURS', 'ALREADY_LOOKED', 'BUSY']) expect(await daemon(answers('begin_morning', () => Response.json({ error })))).toBe(200); expect(await daemon(answers('begin_morning', () => Response.json({ error: 'UNKNOWN_ORGANIZATION' })))).toBe(500);
+    });
+    it('a person is told what is true: not that the database is down when a teammate was quicker or their access ended', async () => {
+        await turn(); expect((await look(after, w.finance, { transport: answers('begin_morning', () => Response.json({ error: 'MEMBER_MISMATCH' })) })).body).toEqual({ code: 'FORBIDDEN' });
+        const r = await look(after, w.finance, { transport: answers('finish_morning', () => Response.json({ error: 'NOT_YOURS' })) }); expect(r.status).toBe(200); expect(r.body.inbox).not.toBe(null);
+    });
+    it('what was paid for is never thrown away for a fault on the way: the run and the model\'s work are kept', async () => {
+        await turn(); vi.spyOn(console, 'error').mockImplementation(() => undefined); const r = await daily(after, { steps: [() => { throw Error('broken on the way'); }] }); expect(r.body).toMatchObject({ counts: { FOUND: 1 } }); expect((await w.db.query('select 1 from fingence_workspace.saved_runs where by_fin')).rows).toHaveLength(1);
+        const m = (await view(after)).mornings[0]; expect(m.things.length).toBeGreaterThan(0); expect(m.things.every(t => t.content.end)).toBe(true);
+    });
+    it('more than three things sent at once are cut to three by the database too, and counted', async () => {
+        await turn(); const org = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id, b = await rpc<{ id: string; startedAt: string }>('fingence_workspace_begin_morning', { p_org: org, p_member: null, p_day: after, p_through: stranger.day, p_business: 'DEMO-004' }, w.deps.store, w.deps.transport); if (!b.ok) throw Error(b.error);
+        const content = { title: 'x', sentences: [], by: null, end: null, item: null, told: null }, things = [1, 2, 3, 4, 5].map(n => ({ kind: 'OPEN', key: `open:DEMO-004:bank:x${n}`, day: stranger.day, content }));
+        expect(await rpc('fingence_workspace_finish_morning', { p_id: b.value.id, p_started: b.value.startedAt, p_result: { status: 'FOUND', papers: [], more: 1, things } }, w.deps.store, w.deps.transport)).toMatchObject({ ok: true }); const m = (await view(after)).mornings[0]; expect(m.things).toHaveLength(3); expect(m.more).toBe(3);
+    });
+});
+
 describe('the database', () => {
     it('lets only the service role call the new functions, and nobody read the tables', async () => {
         for (const fn of ['fin_may(uuid)', 'inbox(text)', 'set_inbox(text, boolean, text)', 'mornings_due(date)', 'begin_morning(uuid, uuid, date, date, text)', 'finish_morning(uuid, timestamptz, jsonb)', 'thing_useful(text, uuid, boolean)', 'plan_save(uuid, uuid, jsonb)', 'save_run(uuid, uuid, jsonb)', 'save_finding(uuid, uuid, text, text, jsonb, timestamptz)'])

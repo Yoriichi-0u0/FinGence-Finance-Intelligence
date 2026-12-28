@@ -22,6 +22,7 @@ export async function dailyMorning(request: Request, deps: MorningDeps & { secre
         const r = Date.now() - started > LATEST_START_MS ? { error: 'NO_TIME_LEFT' } : await lookAtMorning({ organizationId, member: null }, day, deps), word = 'error' in r ? r.error : r.status;
         counts[word] = (counts[word] ?? 0) + 1;
     }
-    // A failure is an error for Vercel too, so it shows there and in the server's own count.
-    return json({ day, due: due.value.length, counts }, Object.keys(counts).some(k => !['QUIET', 'FOUND', 'ALREADY_LOOKED', 'BUSY', 'FIN_PAUSED', 'PROCESSING_PAUSED'].includes(k)) ? 500 : 200);
+    // A failure is an error for Vercel too, so it shows there and in the server's own count. So is a morning that was left out for lack of time:
+    // nobody looks at it until someone asks. What changed a moment before the call is neither.
+    return json({ day, due: due.value.length, counts }, Object.keys(counts).some(k => !['QUIET', 'FOUND', 'ALREADY_LOOKED', 'BUSY', 'NOT_YOURS', 'INBOX_OFF', 'FIN_PAUSED', 'PROCESSING_PAUSED'].includes(k)) ? 500 : 200);
 }
