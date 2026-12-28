@@ -5,6 +5,7 @@ import { INGESTION_SCOPE } from '../../lib/document-ingestion/ingest';
 import { setAside } from '../../lib/document-ingestion/set-aside';
 import { readTable } from '../../lib/interpretation/evidence';
 import { verifyProposal, type GateOptions } from '../../lib/interpretation/gates';
+import type { LayoutProposal } from '../../lib/interpretation/contracts';
 import { CORRECT, wire } from './proposals';
 
 /**
@@ -15,10 +16,11 @@ type Row = string[];
 const FILES = ['general-ledger-cash-march-2026.csv', 'bank-statement-march-2026-export.csv', 'ledger-signed-march-2026.csv', 'penyata-bank-mac-2026.csv'], [LEDGER, BANK] = FILES;
 const moneyOf = (f: string) => { const c = CORRECT[f].columns; return [c.amount, c.moneyIn, c.moneyOut, c.debit, c.credit].filter((i): i is number => i !== null); };
 /** `change` gets every row of the table, the headings (n = 0) included, with n counting the transactions from 1. */
-const judge = (f: string, change: (row: Row, n: number) => void, options: GateOptions = {}) => {
+const judge = (f: string, change: (row: Row, n: number) => void, options: GateOptions = {}, layout: (p: LayoutProposal) => void = () => undefined) => {
     const rows = Papa.parse<Row>(readFileSync(`public/demo/unfamiliar/${f}`, 'utf8').trimEnd()).data.map(r => [...r]), h = CORRECT[f].headerLine, width = rows[h].length;
     rows.slice(h).filter(r => r.length === width).forEach((r, n) => change(r, n));
-    const v = verifyProposal(readTable(new TextEncoder().encode(Papa.unparse(rows)))!, wire(CORRECT[f]), { scope: INGESTION_SCOPE, ...options });
+    const p = structuredClone(CORRECT[f]); layout(p);
+    const v = verifyProposal(readTable(new TextEncoder().encode(Papa.unparse(rows)))!, wire(p), { scope: INGESTION_SCOPE, ...options });
     return { v, failed: v.checks.find(k => !k.passed)?.id, told: setAside({ decision: v.decision, reason: '', source: options.extracted ? { kind: options.extracted } : null, interpretation: { checks: v.checks, needs: v.needs } } as never) };
 };
 const column = (heading: string, usual: string, odd: Record<number, string> = {}) => (r: Row, n: number) => { r.push(n ? odd[n] ?? usual : heading); };
@@ -39,6 +41,26 @@ describe('a row in another currency stops the file, and is named', () => {
         expect(judge(f, column('Currency', 'USD')).failed).toBe('scope');
         expect(judge(f, mark(f, v => `USD ${v}`)).failed).toBe('scope');
         expect(judge(f, (r, n) => { if (!n) moneyOf(f).forEach((i, k) => { r[i] = `${r[i].replace(/\(.*\)/, '')} (USD)${k ? ' ' : ''}`; }); }).failed).toBe('scope');
+    });
+    it('another amount in the file does not explain a transaction currency away: only the amount it belongs to does', () => {
+        for (const other of ['Tax Amount', 'Fee Amount', 'Total Amount', 'Value Added Tax', 'Jumlah Cukai']) for (const heading of ['Transaction Currency', 'Document Currency'])
+            expect([other, judge(LEDGER, (r, n) => { column(heading, 'MYR', { 12: 'USD' })(r, n); r.push(n ? '10.00' : other); }).failed]).toEqual([other, 'scope']);
+        for (const own of ['Transaction Amount', 'Trx Amt', 'Amount in Transaction Currency', 'Document Amount', 'Original Amount', 'Foreign Amount', 'FCY Amount'])
+            expect([own, judge(LEDGER, (r, n) => { column('Transaction Currency', 'MYR', { 12: 'USD' })(r, n); r.push(n ? '10.00' : own); }).v.decision]).toEqual([own, 'AUTO_ACCEPTED']);
+    });
+    it('when the amount that is read is the transaction amount, its currency counts', () => {
+        const f = 'penyata-bank-mac-2026.csv', change = (r: Row, n: number) => { if (!n) r[moneyOf(f)[0]] = 'Transaction Amount'; column('Transaction Currency', 'MYR', { 12: 'USD' })(r, n); };
+        expect(judge(f, change).failed).toBe('scope');
+        expect(judge(f, (r, n) => { if (!n) r[moneyOf(f)[0]] = 'Transaction Amount'; column('Transaction Currency', 'MYR')(r, n); }).v.decision).toBe('AUTO_ACCEPTED');
+    });
+    it('names the row too when the layout does mention the column', () => {
+        for (const f of FILES) {
+            const line = CORRECT[f].headerLine + 13, last = (field: 'currency' | 'businessId') => (p: LayoutProposal) => { p.columns[field] = Math.max(...Object.values(p.columns).filter((i): i is number => i !== null)) + 1; };
+            const width = Math.max(...Object.values(CORRECT[f].columns).filter((i): i is number => i !== null)) + 1, at = (heading: string, usual: string, odd: string) => (r: Row, n: number) => { if (r.length === width) column(heading, usual, { 12: odd })(r, n); };
+            if (Papa.parse<Row>(readFileSync(`public/demo/unfamiliar/${f}`, 'utf8')).data[CORRECT[f].headerLine].length !== width) continue;
+            expect(judge(f, at('Currency', 'MYR', 'USD'), {}, last('currency')).told!.why).toBe(`Row ${line} stops it: it is in “USD”, and the others in “MYR”.`);
+            expect(judge(f, at('Business ID', 'DEMO-001', 'DEMO-002'), {}, last('businessId')).told!.why).toBe(`Row ${line} stops it: its business ID is “DEMO-002”, and that of the others “DEMO-001”.`);
+        }
     });
     it('tells what to do, counts the others, and gives no row number for a PDF', () => {
         const several = judge(BANK, column('Currency', 'MYR', { 12: 'USD', 20: 'SGD' }));

@@ -52,7 +52,7 @@ const CURRENCY_HEADING = /^\s*(?:(transaction|trans\.?|trx|txn|document|doc\.?)\
 const BUSINESS_HEADING = /^\s*(?:(?:business|entity)\s+(?:id|code|no\.?)|(?:id|kod)\s+entiti)\s*$/i;
 /** The columns with the currency of the amounts. A transaction currency beside a transaction amount belongs to that amount, not to the one that was read. */
 const currencyColumns = (header: string[], named: number[]) => {
-    const others = header.flatMap((h, i) => named.includes(i) ? [] : [{ i, h }]), itsOwnAmount = others.some(({ h }) => /\b(amount|amt|value|amaun|jumlah)\b/i.test(h) && !/\bdate\b/i.test(h));
+    const others = header.flatMap((h, i) => named.includes(i) ? [] : [{ i, h }]), itsOwnAmount = others.some(({ h }) => /\b(amount|amt)\b/i.test(h) && /\b(transaction|trans|trx|txn|document|doc|original|orig|foreign|fcy|fx)\b/i.test(h));
     return others.filter(({ h }) => { const m = CURRENCY_HEADING.exec(h); return m && !(m[1] && itsOwnAmount); }).map(({ i }) => i);
 };
 const TOTAL_LINE = /\b(totals?|jumlah|summe)\b/i;
@@ -485,10 +485,15 @@ export function verifyProposal(table: Table, raw: unknown, options: GateOptions 
         if (currency && other) strays.push({ line: line + 1, problem: `${other === '$' ? 'its amount has a dollar sign' : `it is in ${other}`}, and the file says ${currency}` });
     }
     const headed = money.flatMap(i => others(header[i]).map(code => `the heading "${header[i].trim()}" names ${code === '$' ? 'a dollar sign' : code}, and the document says ${currency}`))[0];
-    if (!strays.length) for (const i of byBusiness) {
-        const ids = whole.map(r => r.row[i].trim()), count = (id: string) => ids.filter(x => x === id).length, usual = [...new Set(ids.filter(Boolean))].sort((a, b) => count(b) - count(a))[0];
-        whole.forEach((r, k) => { if (ids[k] && ids[k] !== usual) strays.push({ line: r.line + 1, problem: `its business ID is “${ids[k]}”, and that of the others “${usual}”` }); });
-    }
+    /** The rows whose value in a column is not the usual one: the most frequent, and of several equally frequent ones the first. */
+    const unusual = (column: number, say: (value: string, usual: string) => string) => {
+        const values = whole.map(r => r.row[column].trim()), counts = new Map<string, number>();
+        for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+        const usual = [...counts].reduce((a, b) => b[1] > a[1] ? b : a, ['', 0])[0];
+        whole.forEach((r, k) => { if (values[k] && values[k] !== usual) strays.push({ line: r.line + 1, problem: say(values[k], usual) }); });
+    };
+    if (c.currency !== null && currency === undefined) unusual(c.currency, (v, usual) => `it is in “${v}”, and the others in “${usual}”`);
+    if (!strays.length) for (const i of c.businessId !== null ? [c.businessId] : byBusiness) unusual(i, (v, usual) => `its business ID is “${v}”, and that of the others “${usual}”`);
     const periodEvidence = p.scope.statementPeriod, periodLiteral = fromEvidence(periodEvidence);
     const scopeProblems = [
         businessId === null ? 'business ID not stated' : businessId === undefined || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$/.test(businessId) ? 'business ID evidence not found verbatim or not an identifier' : '',
