@@ -3,7 +3,8 @@
 --     to it can be written only with FinGence's own signing key, and only that device can read it.
 --   - fin_mornings.told_at: when what a morning found went out, so it goes out once.
 -- A device belongs to the sign-in it was turned on with. When that sign-in is ended (signing out, a changed password, an Admin), nothing is sent
--- there any more; one that merely ran out, as every sign-in does within a day, changes nothing.
+-- there any more; one that merely ran out, as every sign-in does within a day, changes nothing for 30 days. Then nobody uses FinGence there.
+-- The daily call deletes both kinds.
 -- One new table, one new column and six functions the app calls. Nothing that exists is replaced and no existing row changes. A backup leaves the devices
 -- out, like sign-ins: after a restore each person turns notifications on again.
 -- Apply it before the code. The code from before it keeps working with it. RLS is forced with no policies; the functions are SECURITY DEFINER and
@@ -105,6 +106,7 @@ create or replace function public.fingence_workspace_notices_due() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare taken uuid[];
 begin
+    delete from fingence_workspace.fin_devices v using fingence_workspace.sessions s where s.id = v.session_id and (s.ended_at is not null or s.expires_at < now() - interval '30 days');
     with told as (update fingence_workspace.fin_mornings d set told_at = now()
         where d.told_at is null and d.status = 'FOUND' and d.finished_at > now() - interval '4 days' and fingence_workspace.fin_refused(d.organization_id) is null
             and exists (select 1 from fingence_workspace.inboxes i where i.organization_id = d.organization_id and i.stopped_at is null)

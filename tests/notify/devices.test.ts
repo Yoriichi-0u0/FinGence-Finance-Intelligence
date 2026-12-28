@@ -96,6 +96,16 @@ describe('turned off means off', () => {
         const hash = 'd'.repeat(64); await w.db.query(`insert into fingence_workspace.sessions (member_id, token_hash, expires_at) values ('${await member('finance')}', '${hash}', now() + interval '1 hour')`); expect((await rows<{ r: { on: boolean } }>(`select public.fingence_workspace_device_here('${hash}', '${at('phone')}') r`))[0].r.on).toBe(true);
         await w.db.query(`select public.fingence_workspace_sign_out('${hash}')`); expect(await quiet()).toBe(0); await w.db.query(`delete from fingence_workspace.sessions where token_hash = '${hash}'`);
     });
+    it('ending someone\'s sign-ins, and a new password on another device, end it; the device the password was changed on stays', async () => {
+        const act = async (id: string) => (await h.teamChange(post('/api/workspace/team', w.admin, { action: 'end-sessions', memberId: id }), w.deps as never)).status; await device(w.finance, 'ON', 'phone'); expect(await act(await member('finance'))).toBe(200); expect(await quiet()).toBe(0);
+        await w.db.exec(`update fingence_workspace.sessions set ended_at = null, end_reason = null`); const hash = 'e'.repeat(64), id = await member('finance'); await w.db.query(`insert into fingence_workspace.sessions (member_id, token_hash, expires_at) values ('${id}', '${hash}', now() + interval '1 hour')`); await device(w.finance, 'ON', 'phone'); await rows(`select public.fingence_workspace_device_on('${hash}', '${at('laptop')}', '${keys().p256dh}', '${keys().auth}')`);
+        const [{ now: old }] = await rows<{ now: string }>(`select password_hash as now from fingence_workspace.members where id = '${id}'`); await w.db.query(`select public.fingence_workspace_change_password('${hash}', $1, $2)`, [old, 'n'.repeat(60)]); await quiet(); expect(told()).toEqual(['laptop']);
+        await w.db.query(`update fingence_workspace.members set password_hash = $1 where id = '${id}'`, [old]); await w.db.exec(`delete from fingence_workspace.fin_devices`); await w.db.query(`delete from fingence_workspace.sessions where token_hash = '${hash}'`);
+    });
+    it('a device nobody used for 30 days is told nothing, and what no longer counts is deleted, keys and all', async () => {
+        await device(w.finance, 'ON', 'phone'); await w.db.exec(`update fingence_workspace.sessions set expires_at = now() - interval '29 days'`); expect(await quiet()).toBe(1); await w.db.exec(`update fingence_workspace.sessions set expires_at = now() - interval '31 days'`); expect(await quiet()).toBe(0); expect(await rows(`select 1 from fingence_workspace.fin_devices`)).toHaveLength(0);
+        await w.db.exec(`update fingence_workspace.sessions set expires_at = now() + interval '1 hour'`); await device(w.finance, 'ON', 'phone'); await device(w.other, 'ON', 'desk'); await h.signOut(post('/api/workspace/sign-out', w.finance, {}), w.deps as never); await daily(); expect(await rows(`select endpoint from fingence_workspace.fin_devices`)).toEqual([{ endpoint: at('desk') }]);
+    });
     it('someone whose access an Admin took away is told nothing', async () => { await device(w.finance, 'ON', 'phone'); await w.db.exec(`update fingence_workspace.members set active = false where email = 'finance@example.invalid'`); expect(await quiet()).toBe(0); });
 });
 

@@ -35,8 +35,8 @@ describe('the signing key', () => {
 
 describe('where a message may go', () => {
     it('only to the push services of the browsers, never to an address someone made up', () => {
-        for (const yes of [APPLE, 'https://fcm.googleapis.com/fcm/send/x:y', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x']) expect(knownService(yes), yes).toBe(true);
-        for (const no of ['http://web.push.apple.com/x', 'https://web.push.apple.com:8443/x', 'https://web.push.apple.com.evil.example/x', 'https://evil.example/web.push.apple.com', 'https://a@web.push.apple.com/x', 'https://127.0.0.1/x', 'https://evilpush.apple.com.', 'https://xpush.apple.com/x', 'nothing', '']) expect(knownService(no), no).toBe(false);
+        for (const yes of [APPLE, 'https://fcm.googleapis.com/fcm/send/x:y', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-par02p.notify.windows.com/w/?token=x', 'https://jmt17.google.com/fcm/send/x']) expect(knownService(yes), yes).toBe(true);
+        for (const no of ['http://web.push.apple.com/x', 'https://web.push.apple.com:8443/x', 'https://web.push.apple.com.evil.example/x', 'https://evil.example/web.push.apple.com', 'https://a@web.push.apple.com/x', 'https://127.0.0.1/x', 'https://evilpush.apple.com.', 'https://xpush.apple.com/x', 'https://mail.google.com/x', 'nothing', '']) expect(knownService(no), no).toBe(false);
     });
     const to = async (answers: (number | Error)[], device = { endpoint: APPLE, ...phone() }) => { const asked: { url: string; init: RequestInit }[] = [], transport = (async (url: string, init: RequestInit) => { asked.push({ url, init }); const a = answers.shift(); if (a instanceof Error || a === undefined) throw a ?? Error('none left'); return new Response(null, { status: a }); }) as unknown as typeof fetch; vi.spyOn(console, 'error').mockImplementation(() => undefined); return { came: await push(device, morningNotice(2), pushKey(SECRET)!, { transport, sleep: async () => undefined }), asked, device }; };
     it('goes out sealed, for ten hours, and the newest takes the place of one that waits', async () => {
