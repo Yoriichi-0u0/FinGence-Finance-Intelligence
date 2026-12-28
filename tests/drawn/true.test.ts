@@ -10,6 +10,7 @@ import { processDocuments, type ProcessingContext } from '../../lib/demo/pipelin
 import { filesOf, flowOf, pastOf } from '../../lib/drawn/flows';
 import { stateOf, weeksOf } from '../../lib/drawn/mornings';
 import { daysOf } from '../../lib/drawn/days';
+import { besides, Mornings } from '../../components/inbox/calendar';
 import { toCents } from '../../lib/poc-anomalies/source';
 import type { Work } from '../../lib/workspace/fin-work';
 import type { InboxView, MorningView, Thing } from '../../lib/workspace/inbox';
@@ -52,6 +53,10 @@ describe('the mornings', () => {
         const { days, weeks } = weeksOf(view('2026-12-30', m('2026-12-30', 'QUIET'), m('2026-12-18', 'FAILED'))); expect(days).toBe(5); expect(weeks).toHaveLength(3); expect(weeks[0].map(d => d?.date.slice(8) ?? null)).toEqual(['28', '29', '30', null, null]); expect(weeks[2][4]).toMatchObject({ date: '2026-12-18', state: 'failed' }); expect(weeks[0][0]!.state).toBe('none');
         expect(weeksOf(view('2027-01-04', m('2027-01-02', 'QUIET'))).days).toBe(7); expect(weeksOf(view('2026-12-30')).weeks).toEqual([]);
     });
+});
+it('a day that was looked at twice can be opened for the morning that is not on the page, and a day that is on it whole cannot', () => {
+    const at = (id: string, day: string) => ({ id, day, status: 'QUIET', things: [] }) as unknown as MorningView, [a, b, c1] = [at('a', '2026-12-30'), at('b', '2026-12-30'), at('c', '2026-12-29')], draw = (...mornings: MorningView[]) => renderToStaticMarkup(createElement(Mornings, { data: { inbox: null, today: '2026-12-30', due: '2026-12-29', mornings } as InboxView, shown: a } as never, (() => null) as never));
+    expect(draw(a, b, c1).match(/<button/g)).toHaveLength(2); expect(draw(a, c1).match(/<button/g)).toHaveLength(1); expect(besides({ date: '2026-12-30', state: 'quiet', mornings: [a, b] }, a)).toEqual([b]);
 });
 it('no morning is out of reach: one from months ago has its week, the empty weeks before it are left out, and so has one the clock calls tomorrow', () => {
     const at = (day: string) => ({ id: day, day, status: 'QUIET', things: [] }) as unknown as MorningView, days = ['2026-12-31', '2026-12-28', '2026-09-02', '2026-06-10'], { weeks } = weeksOf({ inbox: null, today: '2026-12-30', due: '2026-12-29', mornings: days.map(at) } as InboxView);
