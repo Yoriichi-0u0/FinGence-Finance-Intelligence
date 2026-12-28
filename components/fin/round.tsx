@@ -9,7 +9,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import type { Stop } from '@/lib/fin/guide';
-import { endsRound, LEADS, nextOf, placeOf, scrollFor, wayTo, type Spot } from '@/lib/fin/round';
+import { endsRound, LEADS, nextOf, placeOf, scrollFor, standOf, wayTo, type Spot } from '@/lib/fin/round';
 import { useFace, useFin } from './fin';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
@@ -34,7 +34,10 @@ const has = (at: string | null) => !!at && !!shown.get(at);
 function useShown(at: string) { useEffect(() => { count(at, 1); return () => count(at, -1); }, [at]); }
 
 export function RoundProvider({ children }: { children: ReactNode }) {
-    const stops = useStops(), page = usePathname(), router = useRouter(), [led, setLed] = useState<{ stop: Stop; on: string; passed: string[] } | null>(null);
+    const { stops, known } = useStops(), page = usePathname(), router = useRouter(), [leads, setLed] = useState<{ stop: Stop; on: string; passed: string[] } | null>(null);
+    // Another period or another morning is on screen now, so what Fin stood at is not there any more: the round has ended by itself.
+    const stands = leads && standOf(leads.stop, stops, known), led = stands === 'AWAY' ? null : leads;
+    if (stands === 'AWAY') setLed(null);
     const to = useCallback((stop: Stop | null, passed: string[]) => {
         leave(page);
         // A page that shows it already needs no other page.
@@ -47,18 +50,18 @@ export function RoundProvider({ children }: { children: ReactNode }) {
     useEffect(() => { if (!wanted) { came.current = false; return; } if (page === wanted) came.current = true; else if (came.current) { came.current = false; setLed(null); } }, [page, wanted]);
     const value = useMemo((): Round => {
         const passed = led?.passed ?? [], next = nextOf(stops, passed), here = led && stops.find(s => s.key === led.stop.key), go = (stop: Stop | null, been: string[]) => { came.current = false; to(stop, been); };
-        return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: !!led && !here, taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
+        return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: stands === 'OVER', taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
             end: () => { go(null, []); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
-    }, [stops, led, to]);
-    const { end } = value, leads = !!led;
+    }, [stops, led, stands, to]);
+    const { end } = value, out = !!led;
     useEffect(() => {
-        if (!leads) return;
+        if (!out) return;
         const key = (e: KeyboardEvent) => {
             const at = document.activeElement, on = (what: string) => !!at?.closest(what);
             if (endsRound({ key: e.key, handled: e.defaultPrevented, typing: e.isComposing || on('input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable]'), inWindow: on('dialog, [popover]'), windowOpen: !!document.querySelector('dialog[open]'), onNothing: !at || at === document.body })) end();
         };
         window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-    }, [leads, end]);
+    }, [out, end]);
     return <RoundContext.Provider value={value}>{children}</RoundContext.Provider>;
 }
 
@@ -88,7 +91,7 @@ function Standing({ round, className }: { round: Round; className: string }) {
         if (!way) return;
         const walk = el.animate(way.frames.map(f => ({ transform: `translate(${f.x}px, ${f.y}px)`, offset: f.at, easing: f.y === 0 && f.x !== 0 ? 'linear' : 'ease-out' })), { duration: way.ms });
         setWalks(true); walk.onfinish = () => setWalks(false);
-        return () => { walk.onfinish = null; walk.cancel(); };
+        return () => { walk.onfinish = null; walk.cancel(); setWalks(false); };
     }, [character]);
     // A page that has just opened is still finding its height, and starts at its top. So Fin looks again until it is still, unless the person moves it.
     useEffect(() => {

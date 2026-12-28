@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Stop } from '../../lib/fin/guide';
-import { endsRound, LEADS, nextOf, placeOf, scrollFor, wayTo } from '../../lib/fin/round';
+import { endsRound, LEADS, nextOf, placeOf, scrollFor, standOf, wayTo } from '../../lib/fin/round';
 
 const stops = ['a', 'b', 'c'].map(key => ({ key })) as Stop[];
 describe('the next stop', () => {
@@ -21,6 +21,15 @@ describe('the way there', () => {
         expect(wayTo({ x: 0, y: -200 }, edge)!.frames.at(-2)).toMatchObject({ x: 110, y: 0 }); expect(wayTo({ x: 0, y: -200 }, { left: 0, right: 0 })!.frames.at(-2)!.y).toBeLessThan(0);
     });
     it('only walks when it is on that edge already', () => { expect(wayTo({ x: 200, y: 0 }, edge)!.frames).toHaveLength(2); });
+});
+describe('a stop that is not in the list any more', () => {
+    const at = (kind: Stop['kind'], key: string) => ({ kind, key }), record = at('RECORD', 'record:p1:bank:a'), question = at('QUESTION', 'question:p1'), card = at('MORNING', 'morning:t1'), known = { period: 'p1', answers: true, morning: ['t1'] };
+    it('is looked after, once everything it depends on is known', () => { expect(standOf(record, [record], known)).toBe('HERE'); expect(standOf(record, [], known)).toBe('OVER'); expect(standOf(question, [], known)).toBe('OVER'); expect(standOf(card, [], { ...known, period: null })).toBe('OVER'); expect(standOf(at('BEGIN', 'begin'), [], known)).toBe('OVER'); });
+    it('is never called looked after while a list is still loading', () => { expect(standOf(question, [], { ...known, answers: false })).toBe('HERE'); expect(standOf(card, [], { ...known, period: null, morning: null })).toBe('HERE'); });
+    it('nor when another period or another morning is on screen: then the round has ended', () => {
+        for (const period of [null, 'p2']) { expect(standOf(record, [], { ...known, period })).toBe('AWAY'); expect(standOf(question, [], { ...known, period, answers: false })).toBe('AWAY'); }
+        expect(standOf(card, [], known)).toBe('AWAY'); expect(standOf(card, [], { ...known, period: null, morning: ['t2'] })).toBe('AWAY'); expect(standOf(at('BEGIN', 'begin'), [], { ...known, period: null })).toBe('AWAY'); expect(standOf(at('REPORT', 'report:p1'), [], known)).toBe('AWAY');
+    });
 });
 describe('Escape', () => {
     const at = { key: 'Escape', handled: false, typing: false, inWindow: false, windowOpen: false, onNothing: false };
