@@ -2,16 +2,12 @@
  * Fin's round: which stop comes next, and the way Fin takes to it. Pure, so both can be tested without a page.
  * What the stops are, their order and their words come from lib/fin/guide.ts.
  */
-import type { FinPage } from './contracts';
+import type { Stop } from './guide';
 
-/** One place Fin leads to. `at` is the element it stands on (data-fin-stop), null for the page itself; `go` is the word on the button that leads there. */
-export type Stop = { key: string; page: FinPage; at: string | null; say: string; why?: string | null; go: string };
-
-/** The stop after this one. One that is gone (settled, taken, put away) is not passed twice: `was` is where it stood in the list. */
-export function after(stops: Stop[], key: string, was = 0): Stop | null {
-    const i = stops.findIndex(s => s.key === key);
-    return stops[i < 0 ? was : i + 1] ?? null;
-}
+/** The first stop nobody was led to yet. By name, not by place: a payment someone takes on the way moves to the front of the list. */
+export const nextOf = (stops: Stop[], passed: string[]): Stop | null => stops.find(s => !passed.includes(s.key)) ?? null;
+/** Which stop this is and of how many, counting those that are looked after by now. */
+export const placeOf = (stops: Stop[], passed: string[]) => ({ at: passed.length, of: passed.length + stops.filter(s => !passed.includes(s.key)).length });
 
 export type Spot = { x: number; y: number };
 /** How far a card's edge reaches to the left and to the right of where Fin comes to stand on it. */

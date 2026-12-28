@@ -5,12 +5,13 @@
  * for a keyboard and a screen reader. Fin only points: every step that changes something keeps its own button, on the card.
  */
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
-import { after, wayTo, type Spot, type Stop } from '@/lib/fin/round';
-import { useFin, useFinOpen } from './fin';
-import { AssistantFace, AssistantLook } from './mascot';
+import type { Stop } from '@/lib/fin/guide';
+import { nextOf, placeOf, wayTo, type Spot } from '@/lib/fin/round';
+import { useFin } from './fin';
+import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
 import { useStops } from './stops';
 
@@ -24,28 +25,42 @@ function leave(page: string) {
 const STILL = '(prefers-reduced-motion: reduce)';
 const still = () => window.matchMedia(STILL).matches || document.documentElement.dataset.assistantMotion === 'off';
 
+/** What Fin can stand at on the page that is open. */
+const shown = new Map<string, number>(), listeners = new Set<() => void>();
+let changes = 0;
+const count = (at: string, by: number) => { shown.set(at, (shown.get(at) ?? 0) + by); changes++; for (const tell of listeners) tell(); };
+const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
+const has = (at: string | null) => !!at && !!shown.get(at);
+function useShown(at: string) { useEffect(() => { count(at, 1); return () => count(at, -1); }, [at]); }
+
 export function RoundProvider({ children }: { children: ReactNode }) {
-    const stops = useStops(), page = usePathname(), router = useRouter(), [at, setAt] = useState<{ stop: Stop; was: number } | null>(null);
-    const i = at ? stops.findIndex(s => s.key === at.stop.key) : -1, over = !!at && i < 0, now = at ? stops[i] ?? at.stop : null, next = at ? after(stops, at.stop.key, at.was) : stops[0] ?? null;
-    const to = useCallback((stop: Stop | null) => {
+    const stops = useStops(), page = usePathname(), router = useRouter(), [led, setLed] = useState<{ stop: Stop; on: string; passed: string[] } | null>(null);
+    const to = useCallback((stop: Stop | null, passed: string[]) => {
         leave(page);
-        setAt(stop ? { stop, was: stops.indexOf(stop) } : null);
-        if (stop && stop.page !== page) router.push(stop.page);
-    }, [page, router, stops]);
+        // A page that shows it already needs no other page.
+        const on = stop && !has(stop.at) ? stop.page : page;
+        setLed(stop ? { stop, on, passed: [...passed, stop.key] } : null);
+        if (on !== page) router.push(on);
+    }, [page, router]);
     // Someone who goes elsewhere by themself has ended the round: Fin does not wait on a page nobody is on.
-    const wanted = now?.page, came = useRef(false);
-    useEffect(() => { if (!wanted) { came.current = false; return; } if (page === wanted) came.current = true; else if (came.current) { came.current = false; setAt(null); } }, [page, wanted]);
-    const value = useMemo((): Round => ({ stops, now, over, next, count: i, start: () => to(stops[0] ?? null), goOn: () => { came.current = false; to(next); }, end: () => { to(null); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } }), [stops, now, over, next, i, to]);
+    const wanted = led?.on, came = useRef(false);
+    useEffect(() => { if (!wanted) { came.current = false; return; } if (page === wanted) came.current = true; else if (came.current) { came.current = false; setLed(null); } }, [page, wanted]);
+    const value = useMemo((): Round => {
+        const passed = led?.passed ?? [], next = nextOf(stops, passed), here = led && stops.find(s => s.key === led.stop.key), go = (stop: Stop | null, been: string[]) => { came.current = false; to(stop, been); };
+        return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: !!led && !here, taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
+            end: () => { go(null, []); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
+    }, [stops, led, to]);
     return <RoundContext.Provider value={value}>{children}</RoundContext.Provider>;
 }
 
 /** Fin, standing on the top edge of what it means. Put it right before the card; it takes no room while Fin is elsewhere. */
 export function FinStands({ at, className = '' }: { at: string; className?: string }) {
-    const round = useRound();
-    return round?.now?.at === at ? <Standing key={at} over={round.over} className={className} /> : null;
+    const round = useRound(), page = usePathname();
+    useShown(at);
+    return round?.now?.at === at && round.now.on === page ? <Standing key={round.now.key} round={round} className={className} /> : null;
 }
 const SIZE = 54;
-function Standing({ over, className }: { over: boolean; className: string }) {
+function Standing({ round, className }: { round: Round; className: string }) {
     const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), [walks, setWalks] = useState(false);
     useLayoutEffect(() => {
         const el = me.current, card = el?.parentElement;
@@ -62,23 +77,23 @@ function Standing({ over, className }: { over: boolean; className: string }) {
         setWalks(true); walk.onfinish = () => setWalks(false);
         return () => { walk.onfinish = null; walk.cancel(); };
     }, [character]);
-    return <div ref={me} data-fin-here="" className={`pointer-events-none relative z-[4] -mb-[3px] w-fit print:hidden ${className}`}><Pet size={SIZE} over={over} walks={walks} /></div>;
+    return <div ref={me} data-fin-here="" className={`pointer-events-none relative z-[4] -mb-[3px] w-fit print:hidden ${className}`}><Pet size={SIZE} mood={round.over ? 'happy' : round.taken ? 'petted' : 'idle'} walks={walks} /></div>;
 }
 
 /** Fin itself, to touch: it is pleased for a moment, and nothing else happens. */
-export function Pet({ size, over = false, walks = false, className = '' }: { size: number; over?: boolean; walks?: boolean; className?: string }) {
+function Pet({ size, mood, walks }: { size: number; mood: FinMood; walks: boolean }) {
     const fin = useFin(), [touched, setTouched] = useState(0), { character } = useContext(AssistantLook);
     useEffect(() => { if (!touched) return; const t = setTimeout(() => setTouched(0), 1600); return () => clearTimeout(t); }, [touched]);
-    if (!character) return <AssistantFace size={size} className={className} />;
-    return <button type="button" aria-label={`Pat ${fin?.name ?? 'Fin'}`} onClick={() => setTouched(n => n + 1)} className={`pointer-events-auto block rounded-2xl ${className}`}><AssistantFace key={touched} size={size} mood={touched ? 'petted' : over ? 'happy' : 'idle'} walks={walks} onBand /></button>;
+    if (!character) return <AssistantFace size={size} />;
+    return <button type="button" aria-label={`Pat ${fin?.name ?? 'Fin'}`} onClick={() => setTouched(n => n + 1)} className="pointer-events-auto block rounded-2xl"><AssistantFace key={touched} size={size} mood={touched ? 'petted' : mood} walks={walks} onBand /></button>;
 }
 
 /** What Fin says at one of these stops, with the way on. It stands above them in the page. */
-export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at: string[]; /** Where its tail points down to Fin, or `hidden`. */ tail?: string; /** Between cards that are a list, it is one of its items. */ as?: 'div' | 'li'; className?: string }) {
-    const round = useRound(), fin = useFin(), box = useRef<HTMLDivElement>(null), now = round?.now, key = now?.at && at.includes(now.at) ? now.key : null;
+export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at: string[] | null; /** Where its tail points down to Fin, or `hidden`. */ tail?: string; /** Between cards that are a list, it is one of its items. */ as?: 'div' | 'li'; className?: string }) {
+    const round = useRound(), fin = useFin(), box = useRef<HTMLDivElement>(null), page = usePathname(), now = round?.now, key = now && now.on === page && (!at || (now.at && at.includes(now.at))) ? now.key : null;
     useEffect(() => { if (key) box.current?.focus({ preventScroll: true }); }, [key]);
     if (!round || !now || !key) return null;
-    const { next, over, count, stops } = round;
+    const { next, over, place } = round;
     return <As className={className}><div ref={box} role="group" aria-label={`${fin?.name ?? 'Fin'} shows you round`} tabIndex={-1} data-fin-says="" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); round.end(); } }}
         className="rounded-2xl border-2 border-[var(--brand-line)] bg-[var(--surface)] relative px-4 py-3.5 text-[var(--ink)] outline-none print:hidden sm:px-5">
         {/* In blocks, as Fin is. */}
@@ -88,14 +103,28 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
             {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{next.go}<ArrowRight aria-hidden="true" size={16} /></button> : null}
             <button type="button" onClick={round.end} className={button}>{next ? 'Stop here' : 'Done'}</button>
-            {!over && stops.length > 1 ? <span className="ml-auto text-[14px] tabular-nums text-[var(--muted)]">{count + 1} of {stops.length}</span> : null}
+            {!over && place.of > 1 ? <span className="ml-auto text-[14px] tabular-nums text-[var(--muted)]">{place.at} of {place.of}</span> : null}
         </div>
     </div></As>;
 }
 
-/** Fin's own offer, where it already stands: one button, and nothing moves before it is pressed. Not in quiet mode. */
-export function FinOffer({ className = '' }: { className?: string }) {
-    const round = useRound(), fin = useFin(), { covers } = useFinOpen();
-    if (!round || round.now || !round.stops.length || fin?.prefs.quiet || covers) return null;
-    return <button type="button" data-fin-offer="" onClick={round.start} className={`${button} print:hidden ${className}`}>{round.stops[0].go}<ArrowRight aria-hidden="true" size={16} /></button>;
+/** A stop with nothing beside it: what Fin says, and Fin under it on the edge of what comes next in the page. */
+export function FinStop({ at, className = '' }: { at: string; className?: string }) {
+    return <><FinSays at={[at]} className={`mb-4 max-w-[44rem] ${className}`} /><FinStands at={at} className="ml-3" /></>;
+}
+
+/** Where no card stands for the stop, Fin stands under the page's own heading: for a whole page, and for what the page does not show after all. */
+export function FinHere() {
+    const round = useRound(), page = usePathname(), now = round?.now, [waited, setWaited] = useState<string | null>(null), seen = useSyncExternalStore(subscribe, () => changes, () => 0);
+    const key = now?.on === page ? now.key : null, at = now?.at ?? null;
+    // A page still being drawn may show the card in a moment.
+    useEffect(() => { if (!key) return; const t = setTimeout(() => setWaited(key), at ? 700 : 0); return () => clearTimeout(t); }, [key, at]);
+    return round && key && waited === key && seen >= 0 && !has(at) ? <div className="-mt-3 mb-8 print:hidden"><Standing key={key} round={round} className="ml-3" /><FinSays at={null} tail="hidden" className="max-w-[44rem]" /></div> : null;
+}
+
+/** Fin's own offer, where it already stands: one button, and nothing moves before it is pressed. Not in quiet mode, unless `always`. */
+export function FinOffer({ always = false, onStart, className = '' }: { always?: boolean; onStart?: () => void; className?: string }) {
+    const round = useRound(), fin = useFin(), first = round?.stops[0];
+    if (!round || round.now || !first || (!always && (fin?.prefs.quiet || first.kind === 'BEGIN'))) return null;
+    return <button type="button" data-fin-offer="" onClick={() => { onStart?.(); round.start(); }} className={`${button} print:hidden ${className}`}>{first.go}<ArrowRight aria-hidden="true" size={16} /></button>;
 }

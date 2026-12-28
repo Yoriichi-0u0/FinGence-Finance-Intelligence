@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
+import { FinOffer } from './round';
 import { useRound } from './round-context';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
 import { ClaudeAnswer } from './claude-answer';
 import { answers, forgetModels, goesTo, inUse, ModelPicker, modelsNow, offered, readModels, useModels } from './models';
-import { useDemoProcessing } from '@/components/demo/context';
+import { DemoContext, useDemoProcessing } from '@/components/demo/context';
 import { button, field, periodLabel, primaryButton } from '@/components/demo/shared';
 import { plainMessage, useWorkspace } from '@/components/workspace/context';
 import { TypingDots } from '@/components/waiting';
@@ -480,7 +481,7 @@ export function FinPanel() {
             </div>
         </header>
         {settings ? <AssistantSettingsPanel onDone={() => setSettings(false)} className="min-h-0 flex-1 overflow-y-auto px-4 py-4" />
-            : <><MoodLine className="mx-4 rounded-xl px-3.5 py-2.5" onNavigate={() => stepAside(fin)} /><FinConversation compact /></>}
+            : <><MoodLine className="mx-4 rounded-xl px-3.5 py-2.5" onNavigate={() => stepAside(fin)} /><FinOffer always onStart={() => stepAside(fin)} className="mx-4 mt-2.5 self-start" /><FinConversation compact /></>}
     </dialog>;
 }
 

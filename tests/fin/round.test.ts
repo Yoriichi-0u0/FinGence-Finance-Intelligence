@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { after, wayTo, type Stop } from '../../lib/fin/round';
+import type { Stop } from '../../lib/fin/guide';
+import { nextOf, placeOf, wayTo } from '../../lib/fin/round';
 
-const stop = (key: string): Stop => ({ key, page: '/', at: key, say: 'Check it.', go: 'Show me' }), stops = ['a', 'b', 'c'].map(stop);
+const stops = ['a', 'b', 'c'].map(key => ({ key })) as Stop[];
 describe('the next stop', () => {
-    it('is the one after it, and none after the last', () => { expect(after(stops, 'a')?.key).toBe('b'); expect(after(stops, 'c')).toBeNull(); });
-    it('is the one that took its place when it is gone, so none is left out and none comes twice', () => { const left = stops.filter(s => s.key !== 'b'); expect(after(left, 'b', 1)?.key).toBe('c'); expect(after(stops.slice(0, 2), 'c', 2)).toBeNull(); expect(after([], 'a', 0)).toBeNull(); });
+    it('is the first one that nobody was led to, and none after the last', () => { expect(nextOf(stops, [])?.key).toBe('a'); expect(nextOf(stops, ['a'])?.key).toBe('b'); expect(nextOf(stops, ['a', 'b', 'c'])).toBeNull(); });
+    it('leaves none out and comes to none twice when one is looked after, or moves to the front because someone took it', () => { expect(nextOf(stops.slice(1), ['a'])?.key).toBe('b'); expect(nextOf([stops[1], stops[0], stops[2]], ['a', 'b'])?.key).toBe('c'); });
+    it('is counted with those that are looked after by now', () => { expect(placeOf(stops, ['a'])).toEqual({ at: 1, of: 3 }); expect(placeOf(stops.slice(1), ['a', 'b'])).toEqual({ at: 2, of: 3 }); });
 });
 describe('the way there', () => {
     const edge = { left: 20, right: 300 };

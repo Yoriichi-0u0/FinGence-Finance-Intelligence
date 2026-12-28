@@ -8,7 +8,9 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { savedRunId } from '@/lib/fin/agent-client';
 import { ANSWER_MAX, answersAbout, asksOf, stillToAsk, type TeamAnswer } from '@/lib/fin/asks';
 import { whoDid } from '@/lib/history/team';
+import { AT } from '@/lib/fin/guide';
 import { useFin } from './fin';
+import { FinStop } from './round';
 
 /**
  * What Fin asks the team, one question at a time, and what it was told. The questions are chosen and worded by code from the period on
@@ -40,7 +42,12 @@ function useAnswers(c: ProcessingContext | null | undefined): TeamAnswer[] | nul
     return shared && shared.of === of ? shared.answers : null;
 }
 
-const useAsks = (c: ProcessingContext) => useMemo(() => asksOf(c), [c]);
+const useAsks = (c: ProcessingContext | null) => useMemo(() => c ? asksOf(c) : [], [c]);
+/** How many questions Fin still has about this period; 0 while that is not known. */
+export function useQuestions(c: ProcessingContext | null): number {
+    const answers = useAnswers(c), asks = useAsks(c);
+    return useMemo(() => answers ? stillToAsk(asks, answers).length : 0, [asks, answers]);
+}
 
 /** The day it was where the team works, the same day that Fin names (`instructionsFor`), wherever this browser is. */
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuching' });
@@ -90,7 +97,7 @@ export function Asking({ c }: { c: ProcessingContext }) {
     };
     const change = async (id: string, words: string | null) => { if (!busy && await send('PATCH', async () => ({ id, answer: words && words.trim() }), words === null ? `Removed. ${name} will not ask that again.` : 'Saved for the whole team.')) setEditing(null); };
 
-    return <section id="asked" aria-labelledby={heading} data-asking={open.length} className="mt-5 [.selvedge+&]:mt-11 scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
+    return <div className="mt-5 [.selvedge+&]:mt-11">{ask ? <FinStop at={AT.question} /> : null}<section id="asked" aria-labelledby={heading} data-asking={open.length} className="scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><MessageCircleQuestion aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{ask ? `${name} has a question` : `What the team told ${name}`}{more > 0 ? <span className="text-[15px] font-medium tracking-normal text-[var(--muted)]">and {more} more after it</span> : null}</h2>
         {/* Above the next question, or it would read as if it were about that one. */}
         {news && !problem ? <p ref={result} tabIndex={-1} role="status" className="mt-2 text-[15px] font-medium outline-none">{news}</p> : null}
@@ -117,5 +124,5 @@ export function Asking({ c }: { c: ProcessingContext }) {
                 </>}
             </li>; })}</ul>
         </details> : null}
-    </section>;
+    </section></div>;
 }
