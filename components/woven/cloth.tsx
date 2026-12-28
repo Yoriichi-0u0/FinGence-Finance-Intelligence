@@ -42,7 +42,8 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
     const show = (i: number) => { setHeld(i); setAt(i); };
     const point = (e: PointerEvent<HTMLDivElement>) => { const box = e.currentTarget.getBoundingClientRect(), mark = stitchAt(cloth, e.clientX - box.left, e.clientY - box.top); if (mark) show(cloth.marks.indexOf(mark)); else setAt(null); };
     const key = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setAt(null);
+        // Used here, so it ends nothing else on the page as well.
+        if (e.key === 'Escape' && at !== null) { e.preventDefault(); setAt(null); }
         if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
         e.preventDefault(); show(monthAway(woven, reading, e.key === 'PageUp' ? 1 : -1));
     };

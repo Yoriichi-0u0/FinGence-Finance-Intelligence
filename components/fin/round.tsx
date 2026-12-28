@@ -9,7 +9,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import type { Stop } from '@/lib/fin/guide';
-import { nextOf, placeOf, scrollFor, wayTo, type Spot } from '@/lib/fin/round';
+import { endsRound, LEADS, nextOf, placeOf, scrollFor, wayTo, type Spot } from '@/lib/fin/round';
 import { useFace, useFin } from './fin';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
@@ -50,6 +50,15 @@ export function RoundProvider({ children }: { children: ReactNode }) {
         return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: !!led && !here, taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
             end: () => { go(null, []); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
     }, [stops, led, to]);
+    const { end } = value, leads = !!led;
+    useEffect(() => {
+        if (!leads) return;
+        const key = (e: KeyboardEvent) => {
+            const at = document.activeElement, on = (what: string) => !!at?.closest(what);
+            if (endsRound({ key: e.key, handled: e.defaultPrevented, typing: e.isComposing || on('input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable]'), inWindow: on('dialog, [popover]'), windowOpen: !!document.querySelector('dialog[open]'), onNothing: !at || at === document.body })) end();
+        };
+        window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
+    }, [leads, end]);
     return <RoundContext.Provider value={value}>{children}</RoundContext.Provider>;
 }
 
@@ -62,7 +71,7 @@ export function FinStands({ at, className = '' }: { at: string; className?: stri
 const SIZE = 54;
 /** Into view, if it is not: the card and not only Fin, with the sentence that stands above it. */
 function bring(el: Element, calm: boolean) {
-    const by = scrollFor(el.getBoundingClientRect(), new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? null, window.innerHeight);
+    const by = scrollFor(el.getBoundingClientRect(), new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, document.querySelector(`[${LEADS}]`)?.getBoundingClientRect().top ?? null, window.innerHeight);
     if (by !== null) window.scrollTo({ top: Math.max(0, window.scrollY + by), behavior: calm ? 'instant' : 'smooth' });
 }
 function Standing({ round, className }: { round: Round; className: string }) {
@@ -104,7 +113,7 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
     useEffect(() => { if (key) box.current?.focus({ preventScroll: true }); }, [key]);
     if (!round || !now || !key) return null;
     const { next, over, place } = round;
-    return <As className={className}><div ref={box} role="group" aria-label={`${fin?.name ?? 'Fin'} shows you round`} tabIndex={-1} data-fin-says="" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); round.end(); } }}
+    return <As className={className}><div ref={box} role="group" aria-label={`${fin?.name ?? 'Fin'} shows you round`} tabIndex={-1} {...{ [LEADS]: '' }}
         className="rounded-2xl border-2 border-[var(--brand-line)] bg-[var(--surface)] relative px-4 py-3.5 text-[var(--ink)] outline-none print:hidden sm:px-5">
         {/* In blocks, as Fin is. */}
         <svg aria-hidden="true" width="24" height="14" viewBox="0 0 12 7" shapeRendering="crispEdges" className={`absolute left-7 top-[calc(100%-1px)] ${tail}`}><path fill="var(--brand-line)" d="M0 0h12v2h-2v2h-2v2h-4v-2h-2v-2h-2z" /><path fill="var(--surface)" d="M1 -1h10v2h-2v2h-2v2h-2v-2h-2v-2h-2z" /></svg>

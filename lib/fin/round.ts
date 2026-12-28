@@ -29,6 +29,14 @@ export function wayTo(from: Spot, edge: Edge): Way | null {
     return { frames: walk ? [start, up, down, stand] : [start, up, stand], ms };
 }
 
+/** The mark of what Fin says on the round. What it answers beside a comment has another (`data-fin-says`), so the two are never taken for each other. */
+export const LEADS = 'data-fin-leads';
+/**
+ * Whether Escape, pressed anywhere on the page, ends the round. `inWindow`: the focus is in a dialog, such as Fin's own panel. `onNothing`:
+ * nothing has the focus, so an open window beside the page takes the key first.
+ */
+export const endsRound = (e: { key: string; handled: boolean; typing: boolean; inWindow: boolean; windowOpen: boolean; onNothing: boolean }) => e.key === 'Escape' && !e.handled && !e.typing && !e.inWindow && !(e.windowOpen && e.onNothing);
+
 /** Room that the top bar takes, and the phone's bar at the bottom. */
 const BAR = 90;
 /**
