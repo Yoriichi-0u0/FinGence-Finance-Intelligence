@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowUpRight, Check, Expand, LoaderCircle, MessageSquareText, RotateCcw, Send, SlidersHorizontal, X } from 'lucide-react';
+import { useRound } from './round-context';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { GroundedAnswer } from '@/components/demo/grounded-answer';
 import { ClaudeAnswer } from './claude-answer';
@@ -321,8 +322,9 @@ function Avatar({ size = 32, mood = 'idle' }: { size?: number; mood?: FinMood })
 
 /** The face for the assistant's current mood; quiet mode keeps it resting. Used by the button, the column and the page. */
 export function useFace(): FinMood {
-    const fin = useFin();
+    const fin = useFin(), reads = useContext(DemoContext)?.status === 'processing';
     if (!fin) return 'idle';
+    if (reads) return 'reading';
     return fin.prefs.quiet && fin.mood.mood !== 'working' ? 'idle' : MASCOT_FACE[fin.mood.mood];
 }
 
@@ -429,12 +431,13 @@ export function useFinOpen(): { open: boolean; covers: boolean } {
 
 /** Fin's button in the top bar. It says what Fin noticed; the counts themselves are beside the places. */
 export function FinButton() {
-    const fin = useFin(), pathname = usePathname(), face = useFace();
+    const fin = useFin(), pathname = usePathname(), face = useFace(), out = !!useRound()?.now;
     if (!fin || pathname === '/chatbot') return null;
     return <button id="ask-fin" data-fin="" type="button" aria-expanded={fin.open} aria-controls="fin" onClick={() => fin.setOpen(!fin.open)} title={`Ask ${fin.name} (Ctrl K)`}
         aria-label={`Ask ${fin.name}, your FinGence AI assistant${fin.mood.count && fin.mood.line ? `. ${fin.mood.line}` : ''}`}
         className={`dyed flex size-12 shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-semibold xl:h-12 xl:w-auto xl:pl-1.5 xl:pr-5 ${fin.open ? 'bg-[var(--press)] text-[var(--ink)] ring-2 ring-inset ring-[var(--press-line)] hover:bg-[var(--press-hover)]' : 'bg-[var(--brand-solid)] text-[var(--on-brand)] hover:bg-[var(--brand-solid-hover)]'}`}>
-        {fin.open ? <span aria-hidden="true" className="grid size-[38px] place-items-center"><MessageSquareText size={20} /></span> : <AssistantFace size={38} mood={face} />}<span className="hidden max-w-36 truncate xl:block">Ask {fin.name}</span>
+        {/* There is one Fin: while it leads someone through the page, it is not here too. */}
+        {fin.open || out ? <span aria-hidden="true" className="grid size-[38px] place-items-center"><MessageSquareText size={20} /></span> : <AssistantFace size={38} mood={face} />}<span className="hidden max-w-36 truncate xl:block">Ask {fin.name}</span>
     </button>;
 }
 

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AssistantFace, AssistantLook, FinMascot, type FinMood } from '../../components/fin/mascot';
 
-const MOODS: FinMood[] = ['idle', 'thinking', 'happy', 'found', 'unsure', 'paused'];
+const MOODS: FinMood[] = ['idle', 'thinking', 'happy', 'found', 'unsure', 'paused', 'petted', 'reading'];
 const draw = (mood: FinMood, size = 40) => renderToStaticMarkup(createElement(FinMascot, { mood, size }));
 /** Every size the app draws Fin at: the phone tab, beside a message, the Ask button, a run's progress, the panel, the assistant page and Today's headline. */
 const SIZES = [22, 32, 38, 40, 42, 52, 76];

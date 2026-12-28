@@ -4,7 +4,10 @@ import { useId, type ReactNode } from 'react';
 import { ChevronRight, FileText, Power } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { button, primaryButton } from '@/components/demo/shared';
-import { useFin } from '@/components/fin/fin';
+import { useFace, useFin, useFinOpen } from '@/components/fin/fin';
+import { AssistantFace } from '@/components/fin/mascot';
+import { FinOffer } from '@/components/fin/round';
+import { useRound } from '@/components/fin/round-context';
 import { Invite } from '@/components/notify/invite';
 import { PageHeader, Panel } from '@/components/ui';
 import { Waiting } from '@/components/waiting';
@@ -39,7 +42,7 @@ const link = 'inline-flex min-h-11 items-center underline underline-offset-4';
 
 /** The page by itself, drawn from what the server said. */
 export function InboxShown({ data, name, admin, paused, busy, problem, opening, onChange, onOpen }: { data: InboxView; name: string; admin: boolean; paused: boolean; busy: Change['action'] | null; problem: string | null; opening: string | null; onChange: (c: Change) => void; onOpen: (run: string) => void }) {
-    const newestIs = useId(), earlierIs = useId(), { inbox } = data, { broke, running: atWork } = latest(data), running = atWork || busy === 'LOOK', { newest, failed, earlier } = byMorning(data);
+    const face = useFace(), panel = useFinOpen(), led = useRound()?.now, home = !panel.open && !led, newestIs = useId(), earlierIs = useId(), { inbox } = data, { broke, running: atWork } = latest(data), running = atWork || busy === 'LOOK', { newest, failed, earlier } = byMorning(data);
     const shown = { business: COMPANY.id, opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
@@ -53,9 +56,9 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
                 {running ? `${name} is reading the papers. When something is new, that takes up to a minute.` : broke ? `${name} could not check the newest papers. You can ask again.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at the newest papers yet.`}
             </MorningLine>{failed ? <Papers m={failed} name={name} /> : null}</div> : null}
             {newest ? <section aria-labelledby={newestIs} data-morning={newest.status}>
-                <h2 id={newestIs} className="text-[22px] font-bold leading-tight tracking-[-0.015em]">{newest.day === data.today ? `Today, ${longDay(newest.day)}` : longDay(newest.day)}</h2>
-                <p className="mb-4 mt-1 text-[16px] text-[var(--muted)]">{newestWords(newest)}</p>
-                {newest.things.length ? <Things morning={newest} {...shown} /> : null}
+                <div className="mb-4 flex flex-wrap items-center gap-x-3.5 gap-y-2.5">{home ? <span data-fin-home="" className="shrink-0"><AssistantFace size={56} mood={face} onBand /></span> : null}<div className="min-w-0 flex-1 basis-56"><h2 id={newestIs} className="text-[22px] font-bold leading-tight tracking-[-0.015em]">{newest.day === data.today ? `Today, ${longDay(newest.day)}` : longDay(newest.day)}</h2>
+                <p className="mt-1 text-[16px] text-[var(--muted)]">{newestWords(newest)}</p></div><FinOffer className={`shrink-0 ${home ? 'max-sm:ml-[70px]' : ''}`} /></div>
+                {newest.things.length ? <Things morning={newest} {...shown} leads /> : null}
                 <Papers m={newest} name={name} />
             </section> : null}
             </div>{earlier.length ? <section aria-labelledby={earlierIs}>

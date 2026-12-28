@@ -16,6 +16,8 @@ import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
+import { FinOffer, FinSays, FinStands } from '@/components/fin/round';
+import { useRound } from '@/components/fin/round-context';
 import { useWatchNote, Watching } from '@/components/fin/watching';
 import { CashLine } from '@/components/woven/cash-line';
 import { Fold, useOpenedByLink } from '@/components/fold';
@@ -43,7 +45,7 @@ const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2 sm:px-5';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), led = useRound()?.now?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
     const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
@@ -58,11 +60,12 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </header>
         <Cloth woven={t.woven} still={still} hang={{
             ids: t.open.map(o => o.id), more: ids => <More open={ids.map(id => tags.get(id)!)} shown={n - ids.length} />,
+            above: id => <FinStands at={tags.get(id)!.item} className="ml-3" />,
             tag: id => <Tag open={tags.get(id)!}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
-            words: <div className="on-loom flex max-w-[620px] items-center gap-3.5 @[46rem]:gap-4">
+            words: led && t.open.some(o => o.item === led) ? <FinSays at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="max-w-[620px]" /> : <div className="on-loom flex max-w-[620px] items-center gap-3.5 @[46rem]:gap-4">
                 {/* There is one Fin: while it is open beside the page, it is not here too. */}
-                {fin.open ? null : <><AssistantFace size={56} mood={face} onBand className="@[46rem]:hidden" /><AssistantFace size={76} mood={face} onBand className="hidden @[46rem]:block" /></>}
-                <p className="text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px] @[72rem]:text-[18px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
+                {fin.open ? null : <span data-fin-home="" className="shrink-0"><AssistantFace size={56} mood={face} onBand className="@[46rem]:hidden" /><AssistantFace size={76} mood={face} onBand className="hidden @[46rem]:block" /></span>}
+                <div><p className="text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px] @[72rem]:text-[18px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p><FinOffer className="mt-3" /></div>
             </div>,
             legend: <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-6 gap-y-1.5 text-[14px] text-[var(--muted)]">
                 <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}

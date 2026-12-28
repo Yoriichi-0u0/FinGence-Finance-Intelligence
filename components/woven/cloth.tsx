@@ -13,7 +13,7 @@ export const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1
 const BESIDE = 700, PAPER = 560, wordsWide = (width: number) => Math.round(Math.min(480, Math.max(320, width * 0.4)));
 
 /** What stands over the cloth, tied to it: words about the whole run, then a tag for each open stitch in order of importance and a line for those that do not fit. Under it, how to read it. */
-export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; words: ReactNode; legend?: ReactNode };
+export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; /** What stands on that tag. */ above?: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; words: ReactNode; legend?: ReactNode };
 
 /**
  * The run as woven cloth: every payment and receipt is one stitch, the bank above and the books below, so a gap is
@@ -62,7 +62,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
             <div className={`col-start-1 min-w-0 sm:-ml-32 ${beside && hung.length ? 'row-start-1 self-center print:row-start-auto print:w-auto!' : ''}`} style={beside && hung.length ? { width: `calc(${share(from - 28)} + 8rem)` } : undefined}>{hanging.words}</div>
             {hung.length ? <div className={`pointer-events-none col-start-1 min-w-0 self-end print:break-inside-avoid print:pt-5 ${still ? '' : 'rise-in'} ${beside ? 'row-start-1 print:row-start-auto' : 'pt-5'}`}>
                 {left.length ? <div className="on-loom pointer-events-auto mb-3" style={{ marginLeft: share(from) }}>{hanging.more?.(left)}</div> : null}
-                <ul aria-label="Needs you" className="flex items-end">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: share(t.width), marginLeft: share(t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0)) }}>{hanging.tag(t.id)}
+                <ul aria-label="Needs you" className="flex items-end">{hung.map((t, i) => <li key={t.id} className="pointer-events-auto shrink-0" style={{ width: share(t.width), marginLeft: share(t.left - (i ? hung[i - 1].left + hung[i - 1].width : 0)) }}>{hanging.above?.(t.id)}{hanging.tag(t.id)}
                     <span aria-hidden="true" className="relative z-[1] -mt-0.5 grid h-6 w-11 -translate-x-1/2 place-items-center rounded-b-xl border-2 border-t-0 border-[var(--need-edge)] bg-[var(--need)] print:border-[1.5px] print:border-t-0 print:border-[var(--ink)]" style={{ marginLeft: `${((t.tie - t.left) / t.width) * 100}%` }}><span className="size-2.5 rounded-full bg-[var(--on-need)]" /></span>
                 </li>)}</ul>
             </div> : null}
