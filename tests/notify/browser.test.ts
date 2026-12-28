@@ -63,6 +63,9 @@ describe('what this device is', () => {
         for (const [asks, word] of [['denied', 'SAID_NO'], ['default', 'NOT_NOW']] as const) { const b = browser({ asks }); await deviceNow(); expect(await turnOn()).toBe(word); expect(b.has()).toBe(false); }
         const down = browser({ status: 503 }); await deviceNow(); expect(await turnOn()).toBe('FAILED'); expect(down.has()).toBe(false);
     });
+    it('a push service that never answers, as on a network that blocks it, is given up after a while', async () => {
+        vi.useFakeTimers(); try { const b = browser(); await deviceNow(); Object.assign((await navigator.serviceWorker.ready).pushManager, { subscribe: () => new Promise(() => undefined) }); const asked = turnOn(); await vi.advanceTimersByTimeAsync(31_000); expect(await Promise.race([asked, Promise.resolve('still waiting')])).toBe('UNREACHED'); expect(b.asked.some(a => a.action === 'ON')).toBe(false); } finally { vi.useRealTimers(); }
+    });
     it('turning off works without FinGence too, and signing out does the same', async () => { const b = browser({ permission: 'granted', sub: {}, status: 503 }); expect(await turnOff()).toMatchObject({ state: 'off' }); expect(b.has()).toBe(false); const c = browser({ permission: 'granted', sub: {} }); await forgetDevice(); expect(c.has()).toBe(false); });
     it('a test says how it went', async () => { browser({ sub: {} }); expect(await sendTest()).toBe('SENT'); browser({ sub: {}, status: 429 }); expect(await sendTest()).toBe('TOO_SOON'); browser({ sub: {}, status: 502 }); expect(await sendTest()).toBe('FAILED'); browser(); expect(await sendTest()).toBe('FAILED'); });
     it('reads a key back as it was given', () => { expect(textOf(bytesOf(KEY).buffer)).toBe(KEY); expect(textOf(null)).toBeNull(); });

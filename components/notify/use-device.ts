@@ -12,6 +12,7 @@ async function read(email: string) { const seen = await deviceNow().catch(() => 
 
 const WORDS: Record<Trouble, string> = {
     SAID_NO: 'This browser blocks notifications from FinGence now.', NOT_NOW: 'Nothing changed: the browser’s question was closed.',
+    UNREACHED: 'This browser could not reach its notification service. An office network may block it: try another network, or your phone.',
     TOO_SOON: 'Wait ten seconds, then send another.', FAILED: 'It did not work. Try again in a moment.',
 };
 export type Doing = 'ON' | 'OFF' | 'TEST';

@@ -7,7 +7,7 @@
  */
 export type DeviceState = 'none' | 'cannot' | 'home-first' | 'blocked' | 'off' | 'on';
 export type Here = { state: DeviceState; /** On how many other devices this person has them on. */ others: number };
-export type Trouble = 'SAID_NO' | 'NOT_NOW' | 'TOO_SOON' | 'FAILED';
+export type Trouble = 'SAID_NO' | 'NOT_NOW' | 'TOO_SOON' | 'UNREACHED' | 'FAILED';
 
 /** An iPad says it is a Mac, and only its touch screen tells. */
 export const isApplePhone = (nav: { userAgent: string; platform: string; maxTouchPoints: number }) => /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
@@ -47,6 +47,8 @@ export async function deviceNow(): Promise<Here | null> {
 /** For every fresh page, whoever is signed in: a browser that never turned notifications on asks nothing. One that did moves along to the sign-in of today, or is let go when it is not theirs. */
 export async function keepDevice(): Promise<void> { if (typeof navigator !== 'undefined' && can() && await subscription().catch(() => null)) await deviceNow().catch(() => null); }
 
+/** A network that blocks the browser's push service gives no error: the browser waits for it without end. */
+const PATIENCE_MS = 30_000, within = <T>(work: Promise<T>) => Promise.race([work, new Promise<null>(done => setTimeout(() => done(null), PATIENCE_MS))]);
 /** Has to start from a tap. */
 export async function turnOn(): Promise<Here | Trouble> {
     if (!key) return 'FAILED';
@@ -54,11 +56,12 @@ export async function turnOn(): Promise<Here | Trouble> {
     if (said !== 'granted') return said === 'denied' ? 'SAID_NO' : 'NOT_NOW';
     try {
         await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
-        const worker = await navigator.serviceWorker.ready, sub = await worker.pushManager.getSubscription() ?? await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) });
+        const worker = await navigator.serviceWorker.ready, sub = await worker.pushManager.getSubscription() ?? await within(worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(key) }));
+        if (!sub) return 'UNREACHED';
         const { p256dh, auth } = (sub.toJSON().keys ?? {}) as { p256dh?: string; auth?: string }, r = await ask({ action: 'ON', endpoint: sub.endpoint, p256dh, auth });
         if (r.ok && r.body?.on) return { state: 'on', others: r.body.others ?? 0 };
         await sub.unsubscribe().catch(() => false);
-    } catch { /* the browser could not reach its push service */ }
+    } catch { return 'UNREACHED'; }
     return 'FAILED';
 }
 
