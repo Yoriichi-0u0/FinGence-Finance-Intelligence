@@ -44,7 +44,8 @@ export function applyRule(rule: WatchRule, c: ProcessingContext): Applied {
         const earlier = outputs.history.accepted ? outputs.history.rows.filter(r => r.date.slice(0, 7) < months[0]) : [];
         const known = new Set((earlier.length ? earlier : inOrder.filter(r => r.date.slice(0, 7) === months[0])).filter(r => r.direction === wanted).map(r => same(r.counterparty)));
         if (!earlier.length && months.length < 2) return { status: 'NOT_HERE', reason: 'One month alone does not show who is new. Add earlier months or a bank history.' };
-        const hits = going.filter(r => { const n = same(r.counterparty); if (known.has(n)) return false; known.add(n); return rule.over === null || size(cents(r.amount)) > cents(rule.over); }).map(hit);
+        // A small payment first does not make a payee known: the first one above the amount is still told.
+        const hits = going.filter(r => { const n = same(r.counterparty); if (known.has(n) || (rule.over !== null && size(cents(r.amount)) <= cents(rule.over))) return false; known.add(n); return true; }).map(hit);
         return { status: 'CHECKED', hits, note: unread };
     }
 
@@ -58,36 +59,50 @@ export function applyRule(rule: WatchRule, c: ProcessingContext): Applied {
     if (rule.kind === 'PAYMENT') return { status: 'CHECKED', hits: rows.filter(r => past(size(cents(r.amount)), rule.amount, rule.side)).map(hit), note: unread };
     const of = (m: string) => rows.filter(r => r.date.startsWith(m)), alone = (month: string, sum: string | null): Hit => ({ month, date: null, payee: named.by === 'PAYEE' ? named.name : null, amount: sum, recordId: null });
     if (rule.kind === 'MONTH_TOTAL') return { status: 'CHECKED', hits: months.flatMap(m => { const sum = of(m).reduce((n, r) => n + size(cents(r.amount)), 0n); return past(sum, rule.amount, rule.side) ? [alone(m, plain(sum))] : []; }), note: unread };
-    // A month whose records do not reach the day yet is not late.
-    const last = inOrder.at(-1)!.date, due = (m: string) => rule.byDay === null ? `${m}-01` : `${m}-${String(rule.byDay).padStart(2, '0')}`;
-    return { status: 'CHECKED', hits: months.filter(m => due(m) <= last && !of(m).some(r => rule.byDay === null || r.date <= due(m))).map(m => alone(m, null)), note: unread };
+    // A month whose records do not reach the day yet is not late. Without a day it is the month's end, give or take the days a bank is quiet.
+    const last = inOrder.at(-1)!.date, end = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), on = (m: string, d: number) => `${m}-${String(d).padStart(2, '0')}`;
+    const due = (m: string) => on(m, Math.min(rule.byDay ?? 31, end(m))), reached = (m: string) => last >= (rule.byDay === null ? on(m, end(m) - QUIET_DAYS) : due(m));
+    const absent = months.filter(m => !of(m).some(r => r.date <= due(m))), open = absent.filter(m => !reached(m));
+    const early = open.length ? `The records of ${monthName(open[0])} stop on day ${Number(last.slice(8))}, so that month is not judged yet.` : null;
+    return { status: 'CHECKED', hits: absent.filter(reached).map(m => alone(m, null)), note: [early, unread].filter(Boolean).join(' ') || null };
 }
 
+/** A month counts as complete when its last record is at most this many days before its end. */
+const QUIET_DAYS = 3;
+const monthName = (ym: string) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const thousands = (v: string) => v.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The rule in words that a person can compare with what they meant. */
 export function ruleWords(rule: WatchRule, currency: string): string {
     const money = (v: string) => { const [whole, part] = v.split('.'); return `${currency} ${thousands(whole)}.${part}`; }, out = rule.direction === 'OUT';
-    if (rule.kind === 'NEW_PAYEE') return `Someone ${out ? 'is paid' : 'pays'} for the first time${rule.over === null ? '' : `, more than ${money(rule.over)}`}`;
+    if (rule.kind === 'NEW_PAYEE') return rule.over === null ? `Someone ${out ? 'is paid' : 'pays'} for the first time` : `Someone new ${out ? 'is paid' : 'pays'} more than ${money(rule.over)} for the first time`;
     const w = rule.who, among = w.by === 'ANYONE' ? '' : w.by === 'CATEGORY' ? ` in ${w.name}` : out ? ` to ${w.name}` : ` from ${w.name}`;
     if (rule.kind === 'MISSING') return `A month has no ${out ? 'payment' : 'money received'}${among}${rule.byDay === null ? '' : ` by day ${rule.byDay}`}`;
     if (rule.kind === 'PAYMENT') return `${out ? `${w.by === 'ANYONE' ? 'Any' : 'A'} payment` : `${w.by === 'ANYONE' ? 'Any money' : 'Money'} received`}${among} is ${rule.side === 'ABOVE' ? 'above' : 'below'} ${money(rule.amount)}`;
     return `${out ? w.by === 'ANYONE' ? 'All payments' : 'Payments' : w.by === 'ANYONE' ? 'All money received' : 'Money received'}${among} ${out ? 'add' : 'adds'} up to ${rule.side === 'ABOVE' ? 'more' : 'less'} than ${money(rule.amount)} in a month`;
 }
 
-/** The numbers a person wrote, in cents: "3,500", "RM3500.00", "3 500" and "3.5k" are the same. */
-function written(sentence: string): Set<bigint> {
-    const found = new Set<bigint>();
-    for (const [, digits, k] of sentence.matchAll(/(\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(k\b)?/gi)) {
-        const [whole, part = ''] = digits.replace(/[, ]/g, '').split('.'), v = BigInt(whole) * 100n + BigInt(part.padEnd(2, '0'));
-        found.add(k ? v * 1000n : v);
+/** What may stand before a bare "2025" that is an amount. After anything else, such as "in" or "since", it is a year. */
+const BEFORE_AMOUNT = /(?:above|over|below|under|than|exceeds?|exceeding|reach(?:es)?|least|most|melebihi|lebih|kurang|bawah|atas|dari|daripada|rm|myr|sgd|usd|idr|[$<>=])\s*$/i;
+/**
+ * The numbers a person wrote, in cents: "3,500", "RM3500.00", "3 500" and "3.5k" are the same. A day ("the 5th"), a percentage and a year are
+ * no amounts, and only a whole number can be a day.
+ */
+function written(sentence: string): { amounts: Set<bigint>; days: Set<number> } {
+    const amounts = new Set<bigint>(), days = new Set<number>();
+    for (const m of sentence.matchAll(/(\d{1,3}(?:[, ]\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(\s*k\b|(?:st|nd|rd|th)\b|\s*(?:%|percent|peratus))?/gi)) {
+        const [, digits, after = ''] = m, kind = after.trim().toLowerCase(), [whole, part = ''] = digits.replace(/[, ]/g, '').split('.');
+        if (!part && (!kind || /^(st|nd|rd|th)$/.test(kind))) days.add(Number(whole));
+        if (kind && kind !== 'k') continue;
+        if (/^(19|20)\d\d$/.test(digits) && !BEFORE_AMOUNT.test(sentence.slice(0, m.index))) continue;
+        amounts.add((BigInt(whole) * 100n + BigInt(part.padEnd(2, '0'))) * (kind === 'k' ? 1000n : 1n));
     }
-    return found;
+    return { amounts, days };
 }
 /** Null when every amount, day and name of the rule comes from the person or the period. Otherwise what does not. */
 export function ruleFits(rule: WatchRule, sentence: string, known: { payees: string[]; categories: string[] }): string | null {
-    const numbers = written(sentence), limit = rule.kind === 'NEW_PAYEE' ? rule.over : 'amount' in rule ? rule.amount : null;
-    if (limit !== null && !numbers.has(cents(limit))) return `the amount ${limit} is not in the sentence`;
-    if (rule.kind === 'MISSING' && rule.byDay !== null && !numbers.has(BigInt(rule.byDay) * 100n)) return `the day ${rule.byDay} is not in the sentence`;
+    const { amounts, days } = written(sentence), limit = rule.kind === 'NEW_PAYEE' ? rule.over : 'amount' in rule ? rule.amount : null;
+    if (limit !== null && !amounts.has(cents(limit))) return `the amount ${limit} is not in the sentence`;
+    if (rule.kind === 'MISSING' && rule.byDay !== null && !days.has(rule.byDay)) return `the day ${rule.byDay} is not in the sentence`;
     const w: Who | null = rule.kind === 'NEW_PAYEE' ? null : rule.who;
     if (w?.by === 'CATEGORY' && !known.categories.some(n => same(n) === same(w.name))) return `${w.name} is not a category of this period`;
     if (w?.by === 'PAYEE' && !known.payees.some(n => same(n) === same(w.name)) && !same(sentence).includes(same(w.name))) return `${w.name} is neither in the period nor in the sentence`;

@@ -120,10 +120,11 @@ const since = (started: number) => Math.round((Date.now() - started) / 100) / 10
 
 async function review(period: Ready, run: string, headers: Headers, deps: AgentHttpDeps, send: (tools: string[]) => void): Promise<ReviewReply> {
     const started = Date.now(), tools = new Set<string>();
-    const r = await reviewPeriod(await knownEnv(period, headers, deps), { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
+    const env = await knownEnv(period, headers, deps), r = await reviewPeriod(env, { client: deps.client, engine: deps.engine, sleep: deps.sleep, onStep: names => { for (const n of names) tools.add(n); send(names); } });
     if (r.status === 'STOPPED') return { status: 'STOPPED', reason: r.reason, code: r.code };
     const reply: ReviewReply = { status: 'REVIEWED', findings: r.findings.map(shownFinding), nextStep: r.nextStep, partial: r.partial, by: modelName(r.run.model ?? ''), switched: r.run.switched, tools: [...tools], lookups: r.lookups, seconds: since(started) };
-    await keep(await knownEnv(period, headers, deps), headers, deps, { ...period, run }, 'REVIEW', reply, r.run.calls, r.findings.flatMap(f => f.cited));
+    // The same knowledge, and nothing opened yet: keeping it goes through the lookups again.
+    await keep({ ...env, opened: new Set() }, headers, deps, { ...period, run }, 'REVIEW', reply, r.run.calls, r.findings.flatMap(f => f.cited));
     return reply;
 }
 

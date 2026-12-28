@@ -45,6 +45,15 @@ describe('a payment that should be there', () => {
         expect(hits({ kind: 'MISSING', who: payee(RENT), direction: 'OUT', byDay: 14 })).toEqual([]);
         expect(hits({ kind: 'MISSING', who: payee(RENT), direction: 'OUT', byDay: 13 })).toHaveLength(12);
     });
+    it('a month whose records stop part-way is not judged yet, and that is said', async () => {
+        const until = async (day: string) => { const cut = (n: string, column: string) => { const [h, ...r] = readFileSync(`public/demo/full-year/${n}`, 'utf8').trim().split('\n'), k = h.split(',').indexOf(column); return { ...file(n), bytes: new TextEncoder().encode([h, ...r.filter(l => l.split(',')[k] <= day)].join('\n') + '\n') }; }; return processDocuments([cut(BANK, 'ValueDate'), cut(BOOKS, 'PostingDate')]); };
+        const rule: WatchRule = { kind: 'MISSING', who: payee(RENT), direction: 'OUT', byDay: null }, early = applyRule(rule, await until('2025-03-10')), whole = applyRule(rule, await until('2025-02-28'));
+        expect(early).toMatchObject({ status: 'CHECKED', hits: [] }); expect(early.status === 'CHECKED' && early.note).toMatch(/^The records of March 2025 stop on day \d+, so that month is not judged yet\.$/);
+        expect(whole).toEqual({ status: 'CHECKED', hits: [], note: null });
+        // With a day, the month is judged as soon as the records reach it.
+        expect(applyRule({ ...rule, byDay: 5 }, await until('2025-03-10'))).toMatchObject({ hits: [{ month: '2025-01' }, { month: '2025-02' }, { month: '2025-03' }] });
+    }, 60_000);
+    it('the 31st means the last day of a shorter month', () => { expect(hits({ kind: 'MISSING', who: payee(RENT), direction: 'OUT', byDay: 31 })).toEqual([]); expect(hits({ kind: 'MISSING', who: payee('SST Payment'), direction: 'OUT', byDay: 31 })).toEqual(['01', '03', '05', '07', '09', '11'].map(m => [`2025-${m}`, null])); });
     it('says that rows held back could be it', async () => {
         const text = readFileSync(`public/demo/full-year/${BANK}`, 'utf8').replace(/2025-03-14(,[^\n]*Shah Alam)/, '31 March?$1'), held = await processDocuments([{ ...file(BANK), bytes: new TextEncoder().encode(text) }, file(BOOKS)]);
         expect(held.outputs.heldBack).toHaveLength(1);
@@ -59,6 +68,13 @@ describe('someone new', () => {
         expect((hits({ kind: 'NEW_PAYEE', direction: 'OUT', over: null }) as unknown[][]).map(h => h[0])).toEqual(fresh);
         expect((hits({ kind: 'NEW_PAYEE', direction: 'OUT', over: '7450.00' }) as unknown[][]).every(h => Number(h[1]) > 7450)).toBe(true);
     });
+    it('a small first payment does not hide a large one to the same new payee', async () => {
+        const [h, ...r] = readFileSync(`public/demo/full-year/${BANK}`, 'utf8').trim().split('\n'), k = h.split(',').indexOf('Counterparty');
+        // Two payments of the sample get a payee nobody paid before: about 1,000 first, 7,450 later.
+        const rows = r.map(l => l === r.filter(x => x.includes('Selangor Demo Hardware'))[5] || l.includes('Kilat Demo Trading') ? l.split(',').map((v, i) => i === k ? 'Nova Demo Supplies' : v).join(',') : l);
+        const c2 = await processDocuments([{ ...file(BANK), bytes: new TextEncoder().encode([h, ...rows].join('\n') + '\n') }, file(BOOKS)]), a = applyRule({ kind: 'NEW_PAYEE', direction: 'OUT', over: '5000.00' }, c2);
+        expect(a.status === 'CHECKED' && a.hits.filter(x => x.payee === 'Nova Demo Supplies').map(x => x.amount)).toEqual(['7450.00']);
+    }, 60_000);
 });
 describe('right, or silent', () => {
     it('a name that is not in the period is said, not counted as nothing found', () => {
@@ -76,7 +92,7 @@ describe('how a rule reads, and whether it is what the person said', () => {
         [{ kind: 'MONTH_TOTAL', who: category('Payroll'), direction: 'OUT', side: 'ABOVE', amount: '90000.00' }, 'Payments in Payroll add up to more than MYR 90,000.00 in a month'],
         [{ kind: 'MONTH_TOTAL', who: anyone, direction: 'IN', side: 'BELOW', amount: '1000.00' }, 'All money received adds up to less than MYR 1,000.00 in a month'],
         [{ kind: 'MISSING', who: payee(RENT), direction: 'OUT', byDay: 5 }, `A month has no payment to ${RENT} by day 5`],
-        [{ kind: 'NEW_PAYEE', direction: 'OUT', over: '1000.00' }, 'Someone is paid for the first time, more than MYR 1,000.00'],
+        [{ kind: 'NEW_PAYEE', direction: 'OUT', over: '1000.00' }, 'Someone new is paid more than MYR 1,000.00 for the first time'],
     ])('%#', (rule, words) => { expect(ruleSchema.parse(rule)).toEqual(rule); expect(ruleWords(rule, 'MYR')).toBe(words); });
     it('every amount and day must be one the person wrote', () => {
         const rent: WatchRule = { kind: 'PAYMENT', who: category('Rent'), direction: 'OUT', side: 'ABOVE', amount: '3500.00' }, known = { payees: [RENT], categories: ['Rent', 'Payroll'] };
@@ -85,6 +101,17 @@ describe('how a rule reads, and whether it is what the person said', () => {
         expect(ruleFits({ kind: 'MISSING', who: category('Rent'), direction: 'OUT', byDay: 7 }, 'rent must be there by the 5th', known)).toMatch(/day/);
         expect(ruleFits({ ...rent, amount: '35000.00' }, 'rent above 3,500', known)).toMatch(/amount/);
     });
+    it('a year, a day or a percentage in the sentence is not an amount', () => {
+        const known = { payees: [], categories: ['Rent'] }, over = (amount: string): WatchRule => ({ kind: 'PAYMENT', who: category('Rent'), direction: 'OUT', side: 'ABOVE', amount });
+        expect(ruleFits(over('3500.00'), 'Tell me if rent is above 3,500 in 2025', known)).toBe(null);
+        for (const [amount, said] of [['2025.00', 'Tell me if rent is above 3,500 in 2025'], ['5.00', 'Tell me if rent on the 5th is above 3,500'], ['20.00', 'Tell me if rent of 3,500 rises 20%'], ['2025.00', 'Tell me about rent since 2025']]) expect([said, ruleFits(over(amount), said, known)]).toEqual([said, expect.stringMatching(/amount/)]);
+        // Written as money, the same number is one.
+        for (const said of ['Tell me if rent is above 2,025', 'Tell me if rent is above RM2025', 'Tell me if rent is above 2025.00', 'Tell me if rent is above 2025']) expect([said, ruleFits(over('2025.00'), said, known)]).toEqual([said, null]);
+    });
+    it.each<[string, string | null, number | null]>([
+        ['payroll shouldnt be more than 90k a month', '90000.00', null], ['delivery costs over 5000 in total per month', '5000.00', null], ['Any payment under 30', '30.00', null], ['Beritahu saya jika sewa melebihi RM9,000', '9000.00', null],
+        ['If the loan repayment is not made by the 15th, tell me', null, 15], ['Rent must be there by day 5', null, 5], ['utilities above 2,400', '2400.00', null],
+    ])('%s', (said, amount, byDay) => { const w = category('Rent'), rule: WatchRule = amount ? { kind: 'PAYMENT', who: w, direction: 'OUT', side: 'ABOVE', amount } : { kind: 'MISSING', who: w, direction: 'OUT', byDay }; expect(ruleFits(rule, said, { payees: [], categories: ['Rent'] })).toBe(null); });
     it('a name must be known in the period, or written by the person', () => {
         const known = { payees: [RENT], categories: ['Rent'] }, to = (name: string): WatchRule => ({ kind: 'MISSING', who: payee(name), direction: 'OUT', byDay: null });
         expect(ruleFits(to(RENT), 'tell me when the landlord is not paid', known)).toBe(null);

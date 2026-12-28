@@ -1,6 +1,6 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
-import { readTold, tellSchema, type Told } from '../../workspace/told';
+import { readTold, tellSchema, TOLD_MAX, type Told } from '../../workspace/told';
 import type { StandingInstructions } from '../agent/tools';
 import { savedPeriod } from '../agent/saved-period';
 import { readSentence } from '../agent/watch';
@@ -42,7 +42,7 @@ export async function tell(request: Request, deps: ToldDeps) {
         // A full list is said before anything is paid for. The database decides again.
         const had = await rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport);
         if (!had.ok) return refused(had.error);
-        if (readTold(had.value.told).filter(t => t.kind !== 'GOAL').length >= 20) return refused('TOO_MANY');
+        if (readTold(had.value.told).filter(t => t.kind !== 'GOAL').length >= TOLD_MAX) return refused('TOO_MANY');
         const gate = await processingGate(request.headers, { ai: true }, deps.store, deps.transport);
         if ('refusal' in gate) return json({ code: gate.refusal.code }, gate.refusal.status);
         const period = await savedPeriod(request.headers, b.data.run!, deps);
