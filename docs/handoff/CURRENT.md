@@ -534,6 +534,18 @@ One person at a time takes an open item, finishes it with a short note, and the 
 - **It changes no figure.** A payment marked as done is still open in the books, and Today's headline still says so. Never count `item_work` into `needsYou`.
 - **Screens:** `Handling` (`components/workspace/handling.tsx`) stands under each tag on Today and beside each open item on Anomalies and Reconciliation. One list for the tab, read again on focus and every 30 seconds. The audit trail never holds the note. A note stays with the person who wrote it: whoever takes the item next starts without it.
 
+### Comments on a payment
+
+What the team says about a payment, on Today, Anomalies, Reconciliation and the morning cards (`workspace-v22-comments.sql`; apply it before the code).
+
+- **It belongs to the payment, not to a run.** `recordNames` in `lib/workspace/comments.ts` names every record by its side, day, amount and whose it is, and tells several alike on one day apart by their order. So a comment is there again in tomorrow's papers and in another upload, whatever number a file gives the record. When two layouts read another payee for the same payment, the comment does not follow.
+- **The server names it.** `POST /api/workspace/comments` sends the saved run and the item. The server rebuilds the run, finds the open item and words it, as for Fin's questions. A morning card finds its comments by those words (`title`).
+- **What a comment may settle** (`lib/anomalies/explained.ts`): only "this looks unusual", and only where bank and books agree on the amount (`explainable`). `withExplained` lays that over the period, so `needsYou`, every count, the report and Fin agree. **Never let a comment remove a difference between bank and books:** the first person who wrote "Wrongly flagged" wrote it about an amount with two digits swapped. There `whyItStays` answers with the two amounts.
+- **The processing stays as it was.** The browser lays the comments over it once (`WithComments` in `components/comments/store.tsx`); `processed` in the demo context is the period without them, and only that is saved. On the server only answers and reports are given with them (`knownEnv`, `now`). A kept review or month-end check is compared with the records alone, so a later comment never makes it stale.
+- **Fin** gets the newest three of a payment through `team_answers`, with the name of who wrote them, and says none of it as a fact. In the report stands who explained a payment and when, never the words.
+- **One box.** Finishing an item keeps the same words as a comment first, then as the item's note, which holds 300 characters.
+- **Tests:** `tests/comments/`.
+
 ## Accounts, security and operations
 
 ### Workspace and roles
