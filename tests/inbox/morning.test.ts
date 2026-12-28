@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { NextRequest } from 'next/server';
@@ -7,7 +8,8 @@ import { addDays, papersThrough, plantedIn, workingDay } from '../../lib/inbox/c
 import { latest, standing, type InboxView } from '../../lib/workspace/inbox';
 import { monthEndGet } from '../../lib/server/agent/http';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
-import { dailyMorning } from '../../lib/server/inbox/cron';
+import { dailyMorning, LATEST_START_MS } from '../../lib/server/inbox/cron';
+import { CLOSING_MS, LIFE_MS, lookAtMorning } from '../../lib/server/inbox/morning';
 import { changeInbox, inbox, paper, type InboxDeps } from '../../lib/server/inbox/http';
 import { changeFinPause, finWork } from '../../lib/server/workspace/fin-work';
 import { listHistory } from '../../lib/server/workspace/history';
@@ -176,6 +178,13 @@ describe('what the team does with it', () => {
 });
 
 describe('when something goes wrong', () => {
+    it('a check has time to finish at its slowest, and the model gets only what is left', async () => {
+        const life = (route: string) => Number(/maxDuration = (\d+)/.exec(readFileSync(route, 'utf8'))![1]) * 1_000; for (const route of ['app/api/cron/morning/route.ts', 'app/api/workspace/inbox/route.ts']) expect(life(route)).toBe(LIFE_MS);
+        // 15 seconds for a call to the database and 30 for a file: to begin, to plan, three files, to save the run. Then closing.
+        expect(LATEST_START_MS + 15_000 + 15_000 + 3 * 30_000 + 15_000 + CLOSING_MS - 15_000).toBeLessThanOrEqual(LIFE_MS);
+        await turn(); const c = claude(), org = (await w.db.query<{ id: string }>('select id::text from fingence_workspace.organizations')).rows[0].id;
+        expect(await lookAtMorning({ organizationId: org, member: null }, after, { ...w.deps, client: c.client, sleep: async () => undefined, until: Date.now() + CLOSING_MS + 5_000 })).toEqual({ status: 'FOUND' }); expect(c.sent).toEqual([]); expect((await view(after)).mornings[0].things.every(t => t.content.end)).toBe(true);
+    });
     const answers = (fn: string, reply: () => Response): typeof fetch => async (url, init) => String(url).endsWith(fn) ? reply() : w.deps.transport(url, init);
     const daemon = async (transport: typeof fetch) => { const c = claude(); return (await dailyMorning(new Request('http://localhost:3000/api/cron/morning', { headers: { authorization: `Bearer ${SECRET}` } }), { ...w.deps, transport, now: at(after), client: c.client, sleep: async () => undefined, secret: SECRET })).status; };
     it('stored rows this version cannot read are a refusal, never a crash', async () => {

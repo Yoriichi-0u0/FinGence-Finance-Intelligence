@@ -24,7 +24,7 @@ import { knownFrom } from '../workspace/told';
  * model asked, about those few records alone. A day without anything new asks no model. What it finds is kept for the team as a saved run
  * and as a finding, so opening it later pays for nothing again.
  */
-export type MorningDeps = HistoryDeps & ClaudeDeps & { /** Tests give other papers. */ papers?: (through: string) => { name: string; text: string }[] };
+export type MorningDeps = HistoryDeps & ClaudeDeps & { /** Tests give other papers. */ papers?: (through: string) => { name: string; text: string }[]; /** When the function that runs this ends. */ until?: number };
 /** `member`: whoever clicked, or null when it began by itself. Then the team's pause holds, before the first step and before every AI call. */
 export type Whose = { organizationId: string; member: Pick<Principal, 'memberId'> | null };
 export type Looked = { status: 'QUIET' | 'FOUND' | 'FAILED' } | { error: string };
@@ -35,13 +35,17 @@ type Result = { status: 'QUIET' | 'FOUND' | 'FAILED'; reason?: string; papers: s
 /** Without a morning before, this many days back are news for what the team asked to be told. */
 const FIRST_LOOK_DAYS = 7;
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-/** Shorter than the function lives, so what code found is still said when the model takes too long. */
-const LIMITS = { ms: 150_000 };
+/** How long the function that runs a check lives (maxDuration of its route). The model gets what is really left of it, and no more than two minutes. */
+export const LIFE_MS = 300_000;
+const MODEL_MS = 120_000, /** Too little to come to an answer: then code's own words stand. */ SHORTEST_MS = 20_000;
+/** Keeping the finding and writing the morning down, with every call to the database as slow as it may be. */
+export const CLOSING_MS = 5 * 15_000 + 3 * 1_000;
 
 export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps): Promise<Looked> {
     const { organizationId, member } = whose, through = papersDue(day), call = <T>(fn: string, args: Record<string, unknown>) => rpc<T>(fn, args, deps.store, deps.transport);
     const begun = await call<Begun>('fingence_workspace_begin_morning', { p_org: organizationId, p_member: member?.memberId ?? null, p_day: day, p_through: through, p_business: COMPANY.id });
     if (!begun.ok) return { error: begun.error };
+    const until = deps.until ?? Date.now() + LIFE_MS;
     let names: string[] = [];
     const looked = async (): Promise<Omit<Result, 'papers'>> => {
         const files = (deps.papers ?? papersThrough)(through);
@@ -54,7 +58,7 @@ export async function lookAtMorning(whose: Whose, day: string, deps: MorningDeps
         // Everything code has to say stands before anything is saved or paid for, so a fault from here on loses neither.
         const things = news.things.map(t => ({ kind: t.kind, key: t.key, day: t.day, content: contentFor(t, index) })), payload = await savedRunPayload(context, documents, { interpretations: interpretationsOf(context.documents) }, new Date().toISOString());
         const saved = await saveRun(organizationId, member?.memberId ?? null, payload, documents, deps), run = 'error' in saved ? null : saved.id;
-        const items = things.flatMap(t => t.content.item ?? []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, index, items, known, run, deps) : null;
+        const items = things.flatMap(t => t.content.item ?? []), written = items.length && begun.value.ai && claudeDoes('month-end') ? await inWords(whose, index, items, known, run, until, deps) : null;
         return { status: 'FOUND', ...same, run, things: things.map(t => { const w = written?.items.find(i => i.item === t.content.item); return w ? { ...t, content: { ...t.content, sentences: w.sentences, by: written!.by, end: w.end } } : t; }) };
     };
     const result = await looked().catch((error): Omit<Result, 'papers'> => {
@@ -78,11 +82,13 @@ function contentFor(t: News, index: GroundingIndex): KeptContent {
 }
 
 /** Claude looks into the new records, by the same rules and checks as the month-end check, or null when it could not. */
-async function inWords(whose: Whose, index: GroundingIndex, items: string[], instructions: AgentEnv['instructions'], run: string | null, deps: MorningDeps): Promise<Checked | null> {
+async function inWords(whose: Whose, index: GroundingIndex, items: string[], instructions: AgentEnv['instructions'], run: string | null, until: number, deps: MorningDeps): Promise<Checked | null> {
+    const ms = Math.min(MODEL_MS, until - CLOSING_MS - Date.now());
+    if (ms < SHORTEST_MS) return null;
     // Nobody is signed in, so the team's other periods are not at hand.
     const env: AgentEnv = { index, instructions, opened: new Set(), otherRuns: async () => null, openRun: async () => ({ ok: false, status: 409, code: 'NOT_HERE', reason: 'Other periods cannot be opened in the morning check.' }) };
     const started = Date.now(), tools = new Set<string>(), caller = { organizationId: whose.organizationId, memberId: whose.member?.memberId ?? null, jobId: null }, about = { processingId: index.processingId };
-    const work = () => checkMonthEnd(env, { client: deps.client, sleep: deps.sleep, only: items, feature: 'fin-morning', limits: LIMITS, onStep: names => { for (const n of names) tools.add(n); } });
+    const work = () => checkMonthEnd(env, { client: deps.client, sleep: deps.sleep, only: items, feature: 'fin-morning', limits: { ms }, onStep: names => { for (const n of names) tools.add(n); } });
     const refusal = async () => { const r = await rpc<{ refused: string | null }>('fingence_workspace_fin_may', { p_org: whose.organizationId }, deps.store, deps.transport); return r.ok ? r.value.refused : 'WORKSPACE_UNAVAILABLE'; };
     try {
         const r = await (whose.member ? runAsCaller(caller, work, about) : runByItself(caller, refusal, work, about));
