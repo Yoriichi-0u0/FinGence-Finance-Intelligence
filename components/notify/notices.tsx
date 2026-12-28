@@ -48,8 +48,9 @@ export function NoticesCard({ here, busy, problem, sent, onAct, onAgain, name = 
             </> : null}
             {state === 'blocked' ? <><p>They are blocked for FinGence. To allow them again:</p><p className="font-medium">{apple ? 'Open the Settings app, then Notifications, then FinGence, and turn on Allow Notifications.' : 'Open the site settings, beside the address at the top of this browser, and allow notifications.'}</p><p>Then open this page again.</p></> : null}
             {state === 'cannot' ? <p>This browser cannot show them. A newer version of it might, or open FinGence in Chrome, Edge, Firefox or Safari.</p> : null}
-            {here === null ? <div className="flex flex-wrap items-center justify-between gap-3"><p>FinGence could not check this device.</p><button type="button" className={button} onClick={onAgain}>Try again</button></div> : null}
+            {here === null && !problem ? <p>FinGence could not check this device.</p> : null}
             <div aria-live="polite" className="empty:-mt-4">{sent ? <p className="font-medium">Sent. It arrives in a few seconds.</p> : null}{problem && state !== 'blocked' ? <p className="font-medium text-[var(--bad-ink)]">{problem}</p> : null}</div>
+            {here === null ? <button type="button" className={`${button} self-start`} onClick={onAgain}>Try again</button> : null}
             {here?.others ? <p className="text-[14px] text-[var(--muted)]">Also on for {here.others === 1 ? 'one other device' : `${here.others} other devices`} of yours.</p> : null}
         </section>
     </Panel>;

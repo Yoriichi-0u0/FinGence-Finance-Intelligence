@@ -16,7 +16,7 @@ describe('the card on Your account', () => {
     it('offers in each state only what can be done there', () => {
         expect(buttons(card('off'))).toEqual(['Turn on']); expect(buttons(card('on'))).toEqual(['Send a test', 'Turn off']);
         for (const state of ['home-first', 'blocked', 'cannot'] as const) expect(buttons(card(state)), state).toEqual([]);
-        expect(buttons(card('off', { here: null }))).toEqual(['Try again']); expect(card('none')).toBe(''); expect(card('off', { here: undefined })).toBe('');
+        expect(buttons(card('off', { here: null }))).toEqual(['Try again']); expect(card('off', { here: null })).toContain('could not check'); expect(card('off', { here: null, problem: 'It did not work.' })).not.toContain('could not check'); expect(card('none')).toBe(''); expect(card('off', { here: undefined })).toBe('');
     });
     it('shows the words that are really sent, before anything is turned on', () => { const { title, body } = morningNotice(2); for (const words of [title, body]) expect(card('off')).toContain(words); });
     it('calls Fin what the team calls it', () => { expect(card('off', { name: 'Mira' })).toContain('only when Mira found'); expect(card('off', { name: 'Mira' })).not.toContain('Fin found'); });
