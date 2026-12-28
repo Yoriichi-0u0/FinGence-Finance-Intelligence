@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { ShownSegment } from '../fin/agent-wire';
+import { whoDid } from '../history/team';
+import { settles, type Comment } from './comments';
 
 /** The company inbox and what Fin said each morning, as the server and the pages share it (workspace v20). */
 const segment = z.union([z.object({ value: z.string(), ref: z.string(), label: z.string(), sources: z.array(z.looseObject({ id: z.string() })), sourceCount: z.number() }), z.object({ text: z.string() })]);
@@ -15,7 +17,7 @@ export const contentSchema = z.object({
     asked: z.object({ said: z.string(), by: z.string().nullable() }).nullable(),
 });
 export type ThingContent = Omit<z.infer<typeof contentSchema>, 'sentences'> & { sentences: ShownSegment[][] };
-export type Thing = { id: string; kind: 'OPEN' | 'WATCH'; content: ThingContent; settledOn: string | null; notUseful: boolean };
+export type Thing = { id: string; kind: 'OPEN' | 'WATCH'; content: ThingContent; settledOn: string | null; notUseful: boolean; /** Who in the team said that it is normal, while that stands. */ explainedBy?: string };
 /** What is kept of a thing: everything above but the teammate's sentence, which `told` names. */
 export type KeptContent = Omit<ThingContent, 'asked'> & { told: string | null };
 export type MorningStatus = 'RUNNING' | 'QUIET' | 'FOUND' | 'FAILED';
@@ -38,8 +40,13 @@ export function latest(v: InboxView): { now: MorningView | null; broke: boolean;
     const m = v.mornings.find(x => x.through === v.due);
     return { now: m && (m.status === 'QUIET' || m.status === 'FOUND') ? m : null, broke: m?.status === 'FAILED', running: m?.status === 'RUNNING' };
 }
-/** What still stands of what Fin said: not settled, and not put away as of no use. */
-export const standing = (m: MorningView | null): Thing[] => (m?.things ?? []).filter(t => !t.settledOn && !t.notUseful);
+/** What still stands of what Fin said: not settled, not explained by the team, and not put away as of no use. */
+export const standing = (m: MorningView | null): Thing[] => (m?.things ?? []).filter(t => !t.settledOn && !t.notUseful && !t.explainedBy);
+/** The mornings with what the team explained since: such a card needs nobody any more, and comes back when someone asks again. */
+export function withReasons(v: InboxView, comments: Comment[]): InboxView {
+    const by = new Map(comments.filter(settles).sort((a, b) => a.at.localeCompare(b.at)).map(c => [c.title, whoDid(c)]));
+    return by.size ? { ...v, mornings: v.mornings.map(m => ({ ...m, things: m.things.map(t => { const who = t.kind === 'OPEN' ? by.get(t.content.title) : undefined; return who ? { ...t, explainedBy: who } : t; }) })) } : v;
+}
 
 /** The mornings as the inbox lists them: what came of the newest papers, then the earlier ones, where quiet mornings in a row are one. A check that is going on is said above the list, and so is one that failed on the newest papers while the inbox is on (`failed`). */
 export function byMorning(v: InboxView): { newest: MorningView | null; failed: MorningView | null; earlier: MorningView[][] } {

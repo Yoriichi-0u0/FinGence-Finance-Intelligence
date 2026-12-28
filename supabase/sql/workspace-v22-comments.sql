@@ -84,7 +84,7 @@ begin
     if (select count(*) from fingence_workspace.payment_comments x where x.organization_id = a.organization_id and x.business = p_business and x.record = p_record) >= 50
         or (select count(*) from fingence_workspace.payment_comments x where x.organization_id = a.organization_id and x.business = p_business) >= 1000 then return jsonb_build_object('error', 'TOO_MANY'); end if;
     -- The same words again within a minute are a second tap, not a second comment.
-    if not exists (select 1 from fingence_workspace.payment_comments x where x.organization_id = a.organization_id and x.business = p_business and x.record = p_record and x.member_id = a.member_id and x.said = words and x.normal = p_normal and x.created_at > now() - interval '1 minute') then
+    if not exists (select 1 from fingence_workspace.payment_comments x where x.organization_id = a.organization_id and x.business = p_business and x.record = p_record and x.member_id = a.member_id and x.said = words and x.normal = p_normal and x.again_at is null and x.created_at > now() - interval '1 minute') then
         insert into fingence_workspace.payment_comments (organization_id, business, record, title, said, normal, member_id, run_id) values (a.organization_id, p_business, p_record, p_title, words, p_normal, a.member_id, p_run);
         -- Never the words: they can say anything.
         perform fingence_workspace.log(a.organization_id, a.member_id, case when p_normal then 'comment.normal' else 'comment.added' end, null);
@@ -92,7 +92,7 @@ begin
     return jsonb_build_object('comments', fingence_workspace.comments_of(a.organization_id, a.member_id, p_business));
 end $$;
 
--- Removes a comment, words and all: your own, or anyone's for an Admin. One of somebody without access is anyone's to remove.
+-- Removes a comment, words and all: your own, or anyone's for an Admin.
 create or replace function public.fingence_workspace_uncomment(p_token_hash text, p_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare a record; c fingence_workspace.payment_comments;
@@ -101,7 +101,7 @@ begin
     if not found then return jsonb_build_object('error', 'FORBIDDEN'); end if;
     select * into c from fingence_workspace.payment_comments x where x.id = p_id and x.organization_id = a.organization_id for update;
     if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
-    if c.member_id is distinct from a.member_id and fingence_workspace.rank(a.role) < 2 and exists (select 1 from fingence_workspace.members m where m.id = c.member_id and m.active) then return jsonb_build_object('error', 'NOT_YOURS'); end if;
+    if c.member_id is distinct from a.member_id and fingence_workspace.rank(a.role) < 2 then return jsonb_build_object('error', 'NOT_YOURS'); end if;
     delete from fingence_workspace.payment_comments x where x.id = c.id;
     perform fingence_workspace.log(a.organization_id, a.member_id, 'comment.removed', null);
     return jsonb_build_object('comments', fingence_workspace.comments_of(a.organization_id, a.member_id, c.business));

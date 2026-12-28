@@ -25,7 +25,8 @@ export function withExplained(c: ProcessingContext, said: ReadonlyMap<string, Ex
         const explained = said.get(a.row.rowId)!;
         return { ...a, resolution: 'CORROBORATED_BY_BOOKS', explained, rule: `Your books hold it with the same amount, and ${explained.by} explained what stands out on ${explained.on}.`, summary: `${a.summary} ${explained.by} explained it on ${explained.on}, so it needs nobody.` };
     });
-    return { ...c, quarantine: c.quarantine.filter(q => q.kind !== 'ANOMALY_CANDIDATE' || !now.has(q.reference)), outputs: { ...c.outputs, anomalyResolution: { ...before, items, ...countAnomalies(items, c.outputs.heldBack.filter(h => h.side === 'BANK').length) } } };
+    const counts = countAnomalies(items, c.outputs.heldBack.filter(h => h.side === 'BANK').length), report = c.outputs.report && { ...c.outputs.report, anomaliesFlagged: counts.flagged };
+    return { ...c, quarantine: c.quarantine.filter(q => q.kind !== 'ANOMALY_CANDIDATE' || !now.has(q.reference)), outputs: { ...c.outputs, report, anomalyResolution: { ...before, items, ...counts } } };
 }
 
 /** Why an open record stays open whatever is said about it, in one sentence from the records; null when a reason is all it waits for. */

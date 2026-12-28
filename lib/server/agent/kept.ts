@@ -8,7 +8,7 @@ import { noStoreJson as json } from '../ai/request';
 import type { HistoryDeps } from '../workspace/history';
 import { requireRole } from '../workspace/session';
 import { rpc } from '../workspace/store';
-import { instructionsFor } from '../workspace/told';
+import { teamKnows } from '../workspace/told';
 import { endsAgain } from './month-end';
 import { leftToTheCheck } from './review';
 import { savedPeriod } from './saved-period';
@@ -26,15 +26,21 @@ const VERSION = 'fingence-kept-v2';
 const OTHER_RUNS = new Set(['saved_runs', 'saved_run_summary', 'standing_instructions', 'team_answers']);
 const contentSchema = z.object({
     version: z.literal(VERSION), reply: z.record(z.string(), z.unknown()), cited: z.array(z.string()),
-    calls: z.array(z.object({ name: z.string(), arguments: z.unknown(), facts: z.number().int().min(0).max(500), sum: z.string() })).max(200),
+    calls: z.array(z.object({ name: z.string(), arguments: z.unknown(), facts: z.number().int().min(0).max(500), sum: z.string(), /** Each fact by itself, where others may join it later. */ each: z.array(z.string()).optional() })).max(200),
 });
 /** Everything a reader or a check can see of the facts, in a fixed order: labels, values and the records they come from. */
 const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(facts.map(f => [f.id, f.label, f.primary, Object.entries(f.fields).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)]), f.sources.map(s => [s.kind, s.id])]))).digest('hex');
 
+/** One fact by what it says, whatever number it has. */
+const alone = (f: Fact) => sumOf([{ ...f, id: '' }]);
+const TEAM_ANSWERS = 'team_answers';
+
 type KeptContent = z.infer<typeof contentSchema>;
 /** `before`: a kept finding that this one goes on from. Its lookups come first, as they did when the facts were numbered. */
-export const contentOf = (reply: object, calls: Call[], cited: string[], before?: KeptContent) => ({ version: VERSION, reply, cited: [...new Set([...(before?.cited ?? []), ...cited])], calls: [...(before?.calls ?? []), ...calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts) }))] });
+export const contentOf = (reply: object, calls: Call[], cited: string[], before?: KeptContent) => ({ version: VERSION, reply, cited: [...new Set([...(before?.cited ?? []), ...cited])], calls: [...(before?.calls ?? []), ...calls.map(c => ({ name: c.name, arguments: c.arguments, facts: c.facts.length, sum: sumOf(c.facts), ...(c.name === TEAM_ANSWERS ? { each: c.facts.map(alone) } : {}) }))] });
 
+/** A place that keeps its number and says nothing. */
+const gone = (id: string): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 });
 /** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
 export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
     const kept = contentSchema.safeParse(content);
@@ -44,9 +50,14 @@ export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply:
         const r = await runAgentTool(env, { name: call.name, arguments: call.arguments }, ledger), facts = r.ok ? r.facts : [], first = ledger.length;
         if (facts.length === call.facts && sumOf(facts) === call.sum) { ledger.push(...facts); continue; }
         const ids = Array.from({ length: call.facts }, (_, n) => `F${first + n + 1}`);
+        // People go on writing about a payee. What was relied on still stands as long as it is among what they say now, word for word.
+        if (call.each && ids.every((id, n) => !cited.has(id) || facts.some(f => alone(f) === call.each![n]))) {
+            ledger.push(...ids.map((id, n): Fact => { const same = facts.find(f => alone(f) === call.each![n]); return same ? { ...same, id } : gone(id); }));
+            continue;
+        }
         if (!OTHER_RUNS.has(call.name) || ids.some(id => cited.has(id))) return null;
         // Nobody relied on these, so empty places keep the numbers of the facts after them.
-        ledger.push(...ids.map((id): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 })));
+        ledger.push(...ids.map(gone));
     }
     return [...cited].every(id => ledger.some(f => f.id === id)) ? { reply: kept.data.reply, facts: ledger } : null;
 }
@@ -58,7 +69,7 @@ async function holds(env: AgentEnv, kind: KeptKind, content: unknown): Promise<{
     const same = await recheck(env, content), apart = kind === 'REVIEW' ? leftToTheCheck(env.index, claudeDoes('month-end')) : null;
     // A review from before the month-end check took over the open items would say them twice.
     if (same && apart && contentSchema.parse(content).cited.some(id => same.facts.some(f => f.id === id && apart(f)))) return null;
-    const reply = same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts) : same.reply);
+    const reply = same && (kind === 'MONTH_END' ? endsAgain(env.index, same.reply, same.facts, env.explained) : same.reply);
     return same && reply ? { reply, facts: same.facts } : null;
 }
 /** What the team has for this run, when it still holds: the reply as it may be shown now, the facts behind it, and what was stored. */
@@ -107,6 +118,6 @@ export async function keptReply(request: Request, run: string, kind: KeptKind, d
     if (!had.ok) return nothing();
     const period = await savedPeriod(request.headers, run, deps);
     if (!period.ok) return nothing();
-    const now = await holds(agentEnv(period, request.headers, deps, await instructionsFor(request.headers, deps, period.index.context)), kind, had.value.content);
+    const known = await teamKnows(request.headers, deps, period.index.context), now = await holds(agentEnv(period, request.headers, deps, known.instructions, known.explained), kind, had.value.content);
     return now ? json({ kept: { reply: now.reply, at: had.value.at, by: had.value.by, mine: had.value.by === who.principal.email } }) : nothing(true);
 }
