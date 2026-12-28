@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewReply } from '../../lib/fin/agent-wire';
 
@@ -24,6 +25,33 @@ describe('Fin\'s own review in the browser', () => {
         expect(asked).toEqual([{ url: '/api/ai/agent/review', body: { version: 'fingence-review-v1', run: RUN, processingId: 'abc' } }]);
         expect(seen).toEqual(['RUNNING ', 'RUNNING needs_you', 'DONE']);
         expect(client.reviewOf('abc')).toEqual({ status: 'DONE', reply: REVIEWED });
+    });
+    it('says that a person asked only when one did: without that, the server takes it as started by itself', async () => {
+        await client.startReview('abc', null, now, undefined, true);
+        expect(asked).toEqual([{ url: '/api/ai/agent/review', body: { version: 'fingence-review-v1', run: RUN, processingId: 'abc', asked: true } }]);
+    });
+    it('one left for a click never starts by itself, and still starts on a click', async () => {
+        client.leaveReview('abc'); expect([client.wasStarted('abc'), client.reviewOf('abc').status]).toEqual([true, 'IDLE']); await load(); expect(client.wasStarted('abc')).toBe(true);
+        await client.startReview('abc', null, now, undefined, true); expect(client.reviewOf('abc').status).toBe('DONE');
+    });
+    it('what stopped because AI was turned off says that, and not that Claude cannot be reached', async () => {
+        answer = () => stream({ type: 'done', reply: { status: 'STOPPED', reason: 'UNAVAILABLE', code: 'AI_OFF' } }); await client.startReview('abc', null, now); expect(client.reviewOf('abc')).toMatchObject({ status: 'ENDED', note: expect.stringMatching(/turned off/) });
+    });
+    it('has words of its own for every reason the gate can give, and never blames Claude for FinGence\'s own database', async () => {
+        const codes = new Set([...readFileSync('lib/server/workspace/session.ts', 'utf8').split('export async function requireRole')[0].matchAll(/refusal: \{ code: '([A-Z_]+)'/g)].map(m => m[1])); expect(codes).toContain('WORKSPACE_UNAVAILABLE');
+        for (const code of codes) for (const said of [() => Response.json({ code }, { status: 503 }), () => stream({ type: 'done', reply: { status: 'STOPPED', reason: 'UNAVAILABLE', code } })]) {
+            answer = said; store.clear(); await load(); await client.startReview('abc', null, now);
+            const note = (client.reviewOf('abc') as { note: string }).note; expect(note, code).not.toMatch(/cannot be reached|could not be finished/); if (code === 'WORKSPACE_UNAVAILABLE') expect(note).toMatch(/FinGence cannot reach its database/);
+        }
+    });
+    it('remembers that a pause held it back, also after a reload, and says so of no other run', async () => {
+        client.leaveReview('abc'); await client.startReview('other', null, now); expect([client.reviewLeft('abc'), client.reviewLeft('other')]).toEqual([true, false]); await load(); expect(client.reviewLeft('abc')).toBe(true);
+    });
+    it('when the team paused it, before it began or halfway, it says that it waits for a click', async () => {
+        for (const paused of [() => Response.json({ code: 'FIN_PAUSED' }, { status: 423 }), () => stream({ type: 'step', tools: ['needs_you'] }, { type: 'done', reply: { status: 'STOPPED', reason: 'PAUSED', code: 'FIN_PAUSED' } })]) {
+            answer = paused; store.clear(); await load(); await client.startReview('abc', null, now);
+            expect(client.reviewOf('abc')).toMatchObject({ status: 'ENDED', note: expect.stringMatching(/paused.*click/) });
+        }
     });
     it('a second start while it runs asks for nothing, so it is paid for once', async () => {
         await Promise.all([client.startReview('abc', null, now), client.startReview('abc', null, now)]);

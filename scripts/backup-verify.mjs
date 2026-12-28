@@ -46,7 +46,7 @@ export async function verifyBackup(lines) {
         if (!end) throw new Error('The file was cut short: it has no ending.');
         for (const added of LATER) if (added.every(t => !(t in end))) for (const t of added) end[t] = 0;
         if (Object.keys(end).sort().join() !== [...TABLES, 'documents'].sort().join()) throw new Error('Its ending does not name the tables of a backup.');
-        for (const [id, by, ai] of links) await db.query('update fingence_workspace.organizations set paused_by = $2, ai_changed_by = $3 where id = $1', [id, by, ai]);
+        for (const [id, by, ai, fin] of links) await db.query('update fingence_workspace.organizations set paused_by = $2, ai_changed_by = $3, fin_paused_by = $4 where id = $1', [id, by, ai, fin]);
         const counts = {};
         for (const table of TABLES) counts[table] = (await db.query(`select count(*)::int n from fingence_workspace.${table}`)).rows[0].n;
         counts.documents = documents.size;
@@ -59,8 +59,8 @@ export async function verifyBackup(lines) {
 async function insert(db, { table, row }, links) {
     if (!TABLES.includes(table)) throw new Error('The file names a table that is not part of a backup.');
     const full = table === 'members' ? { ...row, password_hash: NO_PASSWORD } : table === 'ai_calls' ? { ...row, job_id: null } : { ...row };
-    // Two links of an organization point at members, who come after it, so they are put in at the end.
-    if (table === 'organizations') { links.push([row.id, row.paused_by ?? null, row.ai_changed_by ?? null]); delete full.paused_by; delete full.ai_changed_by; }
+    // Three links of an organization point at members, who come after it, so they are put in at the end.
+    if (table === 'organizations') { links.push([row.id, row.paused_by ?? null, row.ai_changed_by ?? null, row.fin_paused_by ?? null]); delete full.paused_by; delete full.ai_changed_by; delete full.fin_paused_by; }
     const columns = Object.keys(full).map(c => `"${c.replaceAll('"', '')}"`).join(', ');
     await db.query(`insert into fingence_workspace.${table} (${columns}) overriding system value select ${columns} from jsonb_populate_record(null::fingence_workspace.${table}, $1::jsonb)`, [JSON.stringify(full)]);
 }

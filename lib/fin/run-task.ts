@@ -22,20 +22,20 @@ const ENDED = {
     NOT_SAVED: 'This run is not in History with its documents yet, so it cannot be looked into.',
     BUSY: 'Another one is still running, perhaps in another tab.',
     SIGN_IN: 'Please sign in again.', OFF: 'AI is turned off or paused for your organization.',
-    UNAVAILABLE: 'Claude cannot be reached right now.', NOT_HERE: 'The AI model you chose is not offered here right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
-    LIMIT: 'It took too long.', OTHER: 'It could not be finished.',
+    UNAVAILABLE: 'Claude cannot be reached right now.', DATABASE: 'FinGence cannot reach its database right now.', NOT_HERE: 'The AI model you chose is not offered here right now.', CHECK_FAILED: 'What it wrote did not pass FinGence\'s checks, so it is not shown.',
+    LIMIT: 'It took too long.', PAUSED: 'Your team paused what starts by itself, so this waits for your click.', OTHER: 'It could not be finished.',
 } as const;
-const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', UNAVAILABLE: 'UNAVAILABLE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
+const ANSWERS: Record<string, keyof typeof ENDED> = { MODEL_NOT_AVAILABLE: 'NOT_HERE', BUSY: 'BUSY', SIGN_IN_REQUIRED: 'SIGN_IN', SESSION_ENDED: 'SIGN_IN', AI_OFF: 'OFF', PROCESSING_PAUSED: 'OFF', FIN_PAUSED: 'PAUSED', PAUSED: 'PAUSED', UNAVAILABLE: 'UNAVAILABLE', WORKSPACE_UNAVAILABLE: 'DATABASE', BUDGET_UNAVAILABLE: 'UNAVAILABLE', CHECK_FAILED: 'CHECK_FAILED', LIMIT: 'LIMIT', TOO_LONG: 'LIMIT' };
 function list<T>(key: string): T[] { try { const v = JSON.parse(sessionStorage.getItem(key) ?? '[]') as T[]; return Array.isArray(v) ? v : []; } catch { return []; } }
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** `good`: the reply statuses that are a result. Anything else says why there is none. `leftIn`: how much a result does not cover, for work done in parts. */
 export function runTaskStore<R extends { status: string }, G extends R>(task: RunTaskName, version: string, good: (reply: R) => reply is G, leftIn: (reply: G) => number = () => 0) {
     type State = TaskState<G>;
-    const KEY = `fingence-fin-${task}-v1`, STARTED = `fingence-fin-${task}-started-v1`, IDLE: State = { status: 'IDLE' };
+    const KEY = `fingence-fin-${task}-v1`, STARTED = `fingence-fin-${task}-started-v1`, LEFT = `fingence-fin-${task}-left-v1`, IDLE: State = { status: 'IDLE' };
     /** This tab keeps what the last few found, and which runs were ever started: those never start again by themselves. */
     const tab = () => list<[processingId: string, reply: G, kept?: Found]>(KEY);
-    const begun = (id: string) => { try { sessionStorage.setItem(STARTED, JSON.stringify([...new Set([...list<string>(STARTED), id])])); } catch { /* known until a reload */ } };
+    const remember = (key: string, id: string) => { try { sessionStorage.setItem(key, JSON.stringify([...new Set([...list<string>(key), id])])); } catch { /* known until a reload */ } }, begun = (id: string) => remember(STARTED, id);
     const keep = (id: string, reply: G, kept?: Found) => { try { sessionStorage.setItem(KEY, JSON.stringify([...tab().filter(([k]) => k !== id), [id, reply, ...(kept ? [kept] : [])]].slice(-KEPT))); } catch { /* shown now, not after a reload */ } };
     const states = new Map<string, State>(), listeners = new Set<() => void>(), asked = new Set<string>();
     /** Results that came back with a reload of this tab: shown at once, and checked with the server by `look`. */
@@ -75,8 +75,8 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         for (let n = 0; !run && n < 2; n++) { await wait(10_500); run = await savedRunId({ processingId: id }, reopened); }
         return run;
     }
-    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. `part`: not all of the work. */
-    async function start(id: string, reopened: { id: string } | null, wait = pause, part?: MonthEndPart): Promise<void> {
+    /** `reopened`: the saved run on screen, when it came from History. `wait`: a run that has just finished may still be saving. `part`: not all of the work. `asked`: a person clicked. */
+    async function start(id: string, reopened: { id: string } | null, wait = pause, part?: MonthEndPart, asked = false): Promise<void> {
         const now = of(id), before = part === 'REST' && now.status === 'DONE' ? now : null;
         if (now.status === 'RUNNING') return;
         const works = { status: 'RUNNING' as const, ...(part ? { part } : {}), ...(before ? { shown: before.reply } : {}) };
@@ -89,13 +89,18 @@ export function runTaskStore<R extends { status: string }, G extends R>(task: Ru
         // Going on from a finding asks for what it leaves out, unless a teammate had more of it done meanwhile.
         if (had && good(had.reply) && (part !== 'REST' || leftIn(had.reply) < (before ? leftIn(before.reply) : Infinity))) { done(id, had.reply, { at: had.at, by: had.by, mine: had.mine }); return; }
         const steps: string[][] = [];
-        const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
+        const r = await runTask<R>(task, { version, run, processingId: id, model, ...(part ? { part } : {}), ...(asked ? { asked } : {}) }, (tools, latest) => { steps.push(latest); put(id, { ...works, tools, steps: [...steps] }); });
         if (!('reply' in r)) end(r.code);
         else if (good(r.reply)) done(id, r.reply);
-        else end('reason' in r.reply ? String(r.reply.reason) : 'OTHER');
+        // The code is the more exact one where it has words of its own, such as AI that was turned off halfway.
+        else end('code' in r.reply && ANSWERS[String(r.reply.code)] ? String(r.reply.code) : 'reason' in r.reply ? String(r.reply.reason) : 'OTHER');
     }
     return {
         on: (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; }, of, look, start,
+        /** A pause held it back: never by itself from now on, only on a click. */
+        leave: (id: string) => { begun(id); remember(LEFT, id); },
+        /** Whether a pause held it back in this tab, also when that pause has ended since. */
+        wasLeft: (id: string) => list<string>(LEFT).includes(id),
         /** Whether it was started for this run in this tab before, finished or not. */
         wasStarted: (id: string) => (states.get(id) ?? IDLE).status !== 'IDLE' || list<string>(STARTED).includes(id),
         available: () => taskAvailable(task),

@@ -45,6 +45,7 @@ Order for a new database:
 | 18 | `workspace-v16-monthly-files.sql` | Up to 30 documents in one run instead of 20 |
 | 19 | `workspace-v17-fin-told.sql` | What the team told Fin: a goal, rules and notes |
 | 20 | `workspace-v18-fin-answers.sql` | What Fin asked the team, and the answers |
+| 21 | `workspace-v19-fin-work.sql` | What Fin did, and the pause for what it does by itself |
 
 The AI matching suggestions have their own SQL and activation steps in `docs/integration/ai06-hosted-storage.md`.
 
@@ -61,14 +62,14 @@ Features that are not ready stay off in Production through environment variables
 - `FINGENCE_GPT_SUGGESTIONS`: AI matching suggestions.
 - `FINGENCE_ML_FORECAST`: the experimental forecast. It is never used on Vercel.
 
-A Superadmin can also turn the AI off, and an Admin can pause processing, inside FinGence.
+A Superadmin can also turn the AI off, and an Admin can pause processing, inside FinGence. Anyone in the team can pause what Fin does by itself.
 
 ## If a release is broken
 
 1. **Restore first.** In Vercel, roll Production back to the last deployment that worked. Vercel may then stop publishing new merges by itself, so check that when you are done.
 2. **Then fix `main`.** Open a pull request that reverts the change. Never reset or force-push `main`.
 3. **Leave the SQL in place.** Old functions are kept, so the previous version should keep working. Before rolling back past a migration, check its file for anything it drops.
-4. If only the AI misbehaves, turn it off as a Superadmin. The rest of FinGence keeps working.
+4. If only what Fin does by itself misbehaves, pause it under What Fin did. If the AI misbehaves, turn it off as a Superadmin. The rest of FinGence keeps working.
 
 ## What to watch
 

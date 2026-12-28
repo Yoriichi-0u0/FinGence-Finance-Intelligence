@@ -3,6 +3,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {mkdir, open, readFile, link, unlink, appendFile} from 'node:fs/promises';
 import {isAbsolute, join,relative,resolve} from 'node:path';
 import {z} from 'zod';
+import {NotStarted} from '../../ai-calls/index';
 import type {ProcessingContext} from '../../demo/pipeline';
 import {financeGPTView,gptSuggestionOutcome,type GPTEvidenceView} from '../../gpt-evidence-view';
 import {admit,budgetStore} from '../ai/budget';
@@ -116,6 +117,8 @@ export async function generateWebsiteJobGPT(context:ProcessingContext,owner:Owne
   const data:GPTEvidenceView={version:'gpt-evidence-view/1',batchId:owner.jobId,processingId:context.processingId,runs:[{evidenceId:hash(JSON.stringify([owner,context.processingId,bank.sha256,ledger.sha256,promptVersion,raw])),model:shouldCall?model:banks.length&&ledgers.length?'NOT_CALLED_INPUT_LIMIT':'NOT_CALLED_NO_CANDIDATES',prompt:promptVersion,createdAt:new Date().toISOString(),bankSha256:bank.sha256,ledgerSha256:ledger.sha256,outcome:'UNRESOLVED',items}]};
   await deps.store.audit(owner,'SAVE_INTENT');await deps.store.save(owner,data);
  }catch(error){
+  // Paused between the claim and the call. Nothing was sent, so nothing failed and nothing was paid.
+  if(error instanceof NotStarted){if(reservation?.admitted)await reservation.settle(0);throw error;}
   reportWebsiteGPT('GENERATE',gptDiagnosticReason(error,'GENERATION_FAILED'));
   if(error instanceof PersistenceError&&['COMMIT_OUTCOME_UNKNOWN','ROLLBACK_UNCONFIRMED'].includes(error.code))throw error;
   if(reservation?.admitted)await reservation.settle(null);

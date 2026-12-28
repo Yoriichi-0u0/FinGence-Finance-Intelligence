@@ -35,13 +35,18 @@ export type AgentEvent = { type: 'step'; tools: string[] } | { type: 'done'; rep
 
 // ---- Fin's own review of a run, which nobody asked a question for ----
 export const REVIEW_VERSION = 'fingence-review-v1';
-export const reviewRequestSchema = z.strictObject({ version: z.literal(REVIEW_VERSION), run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/), model: modelIdSchema.optional() });
+const overRun = { run: z.uuid(), processingId: z.string().regex(/^[0-9a-f]{8,64}$/), model: modelIdSchema.optional() };
+/** `asked`: a person clicked. Without it the work counts as started by itself, which the team can pause. */
+const asked = z.literal(true).optional();
+export const reviewRequestSchema = z.strictObject({ ...overRun, version: z.literal(REVIEW_VERSION), asked });
 export type ReviewRequestBody = z.infer<typeof reviewRequestSchema>;
+/** PAUSED: started by itself, and the team paused that before it was done. */
+type StoppedWhy = Extract<AgentReply, { status: 'FALL_BACK' }>['reason'] | 'PAUSED';
 export type ReviewFinding = { sentences: ShownSegment[][] };
 export type ReviewReply =
     /** Most important first, one to three. `partial`: another finding did not pass its check and was left out. `lookups`: how many it made. */
     | { status: 'REVIEWED'; findings: ReviewFinding[]; nextStep: NextStep | null; partial: boolean; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
-    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+    | { status: 'STOPPED'; reason: StoppedWhy; code: string };
 export type ReviewEvent = { type: 'step'; tools: string[] } | { type: 'done'; reply: ReviewReply };
 /** Labels and sources name records by ID, which only the technical pages show, so a finding leaves the server without them. */
 export const shownFinding = (part: CheckedPart): ReviewFinding => ({ sentences: part.sentences.map(s => s.map(x => 'text' in x ? x : { ...x, label: '', sources: [], sourceCount: 0 })) });
@@ -52,7 +57,7 @@ export const MONTH_END_VERSION = 'fingence-month-end-v1';
 export const FIRST_ITEMS = 5;
 /** FIRST: the first few only. REST: what the team's kept finding does not cover yet. Absent: from the beginning, as far as the list goes. */
 export type MonthEndPart = 'FIRST' | 'REST';
-export const monthEndRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(MONTH_END_VERSION), part: z.enum(['FIRST', 'REST']).optional() });
+export const monthEndRequestSchema = z.strictObject({ ...overRun, version: z.literal(MONTH_END_VERSION), asked, part: z.enum(['FIRST', 'REST']).optional() });
 export type MonthEndRequestBody = z.infer<typeof monthEndRequestSchema>;
 /** `item` is the name the team takes it by (lib/workspace/work.ts). `end` is code's, never Claude's. */
 export type MonthEndItem = { item: string; title: string; sentences: ShownSegment[][]; end: { kind: 'COMPARE' | 'ASK'; text: string } };
@@ -60,13 +65,13 @@ export type MonthEndReply =
     | { status: 'NOTHING_OPEN' }
     /** `left`: open items not covered. `more`: how many of those a click can still have looked into. */
     | { status: 'CHECKED'; items: MonthEndItem[]; left: number; more?: number; by: string; switched: boolean; tools: string[]; lookups: number; seconds: number }
-    | { status: 'STOPPED'; reason: Extract<AgentReply, { status: 'FALL_BACK' }>['reason']; code: string };
+    | { status: 'STOPPED'; reason: StoppedWhy; code: string };
 /** A finding the team already has, checked again before it was sent. */
 export type KeptFinding<R> = { reply: R; at: string; by: string | null; mine: boolean };
 
 // ---- The commentary of the AI report, written in one task ----
 export const REPORT_VERSION = 'fingence-agent-report-v1';
-export const reportRequestSchema = z.strictObject({ ...reviewRequestSchema.shape, version: z.literal(REPORT_VERSION) });
+export const reportRequestSchema = z.strictObject({ ...overRun, version: z.literal(REPORT_VERSION) });
 export type ReportRequestBody = z.infer<typeof reportRequestSchema>;
 export type WrittenSection = { id: string; sentences: ShownSegment[][] };
 export type ReportReply =

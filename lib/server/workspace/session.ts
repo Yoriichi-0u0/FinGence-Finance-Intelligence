@@ -59,6 +59,14 @@ export async function processingGate(headers: Headers, options: { ai?: boolean }
     if (options.ai && !p.ai.enabled) return { refusal: { code: 'AI_OFF', status: 423 } };
     return gate;
 }
+/**
+ * Whether work that nobody clicked for may make its next AI call: the code why not, or null. The same gate as a click, plus the team's pause.
+ * It is asked again before every call, so a pause also stops what is going on. When it cannot be asked, the answer is no.
+ */
+export const byItselfRefusal = (headers: Headers, store: Store | null = workspaceStore(), transport: typeof fetch = fetch) => async (): Promise<string | null> => {
+    const gate = await processingGate(headers, { ai: true }, store, transport);
+    return 'refusal' in gate ? gate.refusal.code : gate.principal?.fin?.paused ? 'FIN_PAUSED' : null;
+};
 /** The signed-in member as the AI-call door's caller (lib/ai-calls), or null without the workspace. */
 export const aiCaller = (principal: Principal | null, jobId: string | null = null) =>
     principal ? { organizationId: principal.organization.id, memberId: principal.memberId, jobId } : null;

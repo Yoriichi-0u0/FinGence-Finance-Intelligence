@@ -39,14 +39,14 @@ function events(reply: Reply): string {
 
 export type Sent = { body: Record<string, unknown> & { messages: { role: string; content: unknown }[]; max_tokens: number }; betas: string | null };
 /** A client that answers each request with the next step, and keeps exactly what was sent. */
-export function scriptedClaude(steps: (Step | ((sent: Sent) => Step))[]) {
+export function scriptedClaude(steps: (Step | ((sent: Sent) => Step | Promise<Step>))[]) {
     const sent: Sent[] = [], queue = [...steps];
     const fetch = async (_url: unknown, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body)), request = { body, betas: new Headers(init?.headers).get('anthropic-beta') };
         sent.push(request);
         const next = queue.shift();
         if (!next) throw new Error('The script has no more replies');
-        const step = typeof next === 'function' ? next(request) : next;
+        const step = typeof next === 'function' ? await next(request) : next;
         if ('drop' in step) throw new TypeError('fetch failed');
         if ('hang' in step) return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
         if ('status' in step) {

@@ -12,6 +12,7 @@ import { memoryFiles } from '../../lib/server/files/store';
 import { countServerError, health, recentHealth } from '../../lib/server/health';
 import { saveRun } from '../../lib/server/history/save';
 import { downloadBackup } from '../../lib/server/workspace/backup';
+import { changeFinPause } from '../../lib/server/workspace/fin-work';
 import * as h from '../../lib/server/workspace/handlers';
 import { newSecret, secretHash, type Store } from '../../lib/server/workspace/store';
 import { BACKUP_FORMAT, BACKUP_TABLES, wholeBackup } from '../../lib/workspace/backup-format';
@@ -42,6 +43,7 @@ beforeAll(async () => {
     for (let n = 0; n < 12; n++) { const saved = await saveRun(organization, member, payload, documents, { store, transport, files }); if ('error' in saved) throw Error(saved.error); }
     // The pause points back at a member, which a restore has to put in after the members.
     await h.operationsChange(post('/api/workspace/operations', { action: 'pause', reason: 'Testing' }, admin), hdeps());
+    await changeFinPause(post('/api/workspace/fin', { paused: true }, finance), { store, transport });
 }, 60_000);
 
 afterEach(() => { vi.restoreAllMocks(); });

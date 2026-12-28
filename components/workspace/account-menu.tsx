@@ -2,14 +2,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, CircleHelp, Gauge, KeyRound, LogOut, ScrollText, SlidersHorizontal, ShieldCheck, Users } from 'lucide-react';
+import { Activity, Bot, CircleHelp, Gauge, KeyRound, LogOut, ScrollText, SlidersHorizontal, ShieldCheck, Users } from 'lucide-react';
 import { ThemeSwitch } from '@/components/theme-switch';
-import { menuPages } from '@/lib/places';
+import { useFin } from '@/components/fin/fin';
+import { FIN_WORK, menuPages } from '@/lib/places';
 import { atLeast, ROLE_LABEL, useWorkspace } from './context';
 import { ViewSwitch } from './view-switch';
 
 const initials = (email: string) => email.split('@')[0].split(/[._-]+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '?';
-const ICON: Record<string, typeof Users> = { '/help': CircleHelp, '/team': Users, '/operations': Activity, '/log': ScrollText, '/admin': ShieldCheck, '/management': Gauge };
+const ICON: Record<string, typeof Users> = { '/help': CircleHelp, '/fin': Bot, '/team': Users, '/operations': Activity, '/log': ScrollText, '/admin': ShieldCheck, '/management': Gauge };
 const row = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-[var(--surface-subtle)]';
 
 /** `about` says what this copy of FinGence is, where nobody signs in. The other two are pages only some servers have. */
@@ -20,15 +21,15 @@ type Props = { about?: string[]; administration?: boolean; management?: boolean 
  * the colour theme, the account page and Sign out. The pages follow the role being viewed.
  */
 export function AccountPanel({ about, administration, management }: Props) {
-    const { session, viewRole, signOut } = useWorkspace(), pathname = usePathname();
-    const pages = menuPages({ admin: atLeast(viewRole ?? undefined, 'ADMIN'), administration, management });
+    const { session, viewRole, signOut } = useWorkspace(), pathname = usePathname(), name = useFin()?.name ?? 'Fin';
+    const pages = menuPages({ signedIn: !!session, admin: atLeast(viewRole ?? undefined, 'ADMIN'), administration, management });
     return <div className="space-y-3">
         {session ? <div className="px-3 pt-1">
             <p className="truncate text-sm font-semibold">{session.email}</p>
             <p className="text-[13px] text-[var(--muted)]">{ROLE_LABEL[session.role]} at {session.organization.name}</p>
         </div> : about ? <div className="px-3 pt-1"><p className="text-sm font-semibold">{about[0]}</p>{about.slice(1).map(line => <p key={line} className="text-[13px] text-[var(--muted)]">{line}</p>)}</div> : null}
         <ViewSwitch />
-        {pages.length ? <ul className="border-t border-[var(--border)] pt-2">{pages.map(p => { const Icon = ICON[p.href]; return <li key={p.href}><Link href={p.href} aria-current={pathname === p.href ? 'page' : undefined} className={`${row} aria-[current]:text-[var(--brand)]`}><Icon aria-hidden="true" size={18} className="text-[var(--muted)]" />{p.label}</Link></li>; })}</ul> : null}
+        {pages.length ? <ul className="border-t border-[var(--border)] pt-2">{pages.map(p => { const Icon = ICON[p.href]; return <li key={p.href}><Link href={p.href} aria-current={pathname === p.href ? 'page' : undefined} className={`${row} aria-[current]:text-[var(--brand)]`}><Icon aria-hidden="true" size={18} className="text-[var(--muted)]" />{p === FIN_WORK ? `What ${name} did` : p.label}</Link></li>; })}</ul> : null}
         <div className="border-t border-[var(--border)] px-3 pt-3"><p className="pb-1.5 text-[13px] text-[var(--muted)]">Theme</p><ThemeSwitch /></div>
         {session ? <div className="border-t border-[var(--border)] pt-2">
             <Link href="/account" aria-current={pathname === '/account' ? 'page' : undefined} className={row}><KeyRound aria-hidden="true" size={18} className="text-[var(--muted)]" />Your account and password</Link>

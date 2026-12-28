@@ -6,8 +6,14 @@ export type Moment = {
     ready: boolean; reopened: boolean; started: boolean;
     /** Whether the model that would work is known, and whether it runs on a machine that others use too: there it waits for a click. */
     modelsKnown: boolean; shared: boolean;
+    /** Someone in the team paused what Fin does by itself. The server holds this too, for a tab that does not know it yet. */
+    paused: boolean;
 };
-export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared;
+export const startsItself = (m: Moment) => m.here && m.allowed && m.ready && !m.reopened && !m.started && m.modelsKnown && !m.shared && !m.paused;
+/** Only the pause holds it back. It is then left for a click for good: ending a pause counts from then on, and starts nothing from before. */
+export const leftForAClick = (m: Moment) => m.paused && startsItself({ ...m, paused: false });
+/** Why an offer waits for a click, in words before the offer itself. `left`: a pause held it back, and may have ended since. */
+export const whyItWaits = (name: string, paused: boolean, left: boolean) => paused ? `${name} is paused, so this waits for your click. ` : left ? `${name} was paused when this would have started, so it waits for your click. ` : '';
 
 /**
  * Whether the review of the rest of the period is offered on the page. One offer at a time: the open items come first, so it waits until their
