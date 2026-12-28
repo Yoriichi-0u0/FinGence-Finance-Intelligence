@@ -10,7 +10,7 @@ import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import type { Stop } from '@/lib/fin/guide';
 import { nextOf, placeOf, wayTo, type Spot } from '@/lib/fin/round';
-import { useFin } from './fin';
+import { useFace, useFin } from './fin';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
 import { useStops } from './stops';
@@ -61,7 +61,7 @@ export function FinStands({ at, className = '' }: { at: string; className?: stri
 }
 const SIZE = 54;
 function Standing({ round, className }: { round: Round; className: string }) {
-    const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), [walks, setWalks] = useState(false);
+    const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), reads = useFace() === 'reading', [walks, setWalks] = useState(false);
     useLayoutEffect(() => {
         const el = me.current, card = el?.parentElement;
         if (!el || !card) return;
@@ -77,7 +77,7 @@ function Standing({ round, className }: { round: Round; className: string }) {
         setWalks(true); walk.onfinish = () => setWalks(false);
         return () => { walk.onfinish = null; walk.cancel(); };
     }, [character]);
-    return <div ref={me} data-fin-here="" className={`pointer-events-none relative z-[4] -mb-[3px] w-fit print:hidden ${className}`}><Pet size={SIZE} mood={round.over ? 'happy' : round.taken ? 'petted' : 'idle'} walks={walks} /></div>;
+    return <div ref={me} data-fin-here="" className={`pointer-events-none relative z-[4] -mb-[3px] w-fit print:hidden ${className}`}><Pet size={SIZE} mood={reads ? 'reading' : round.over ? 'happy' : round.taken ? 'petted' : 'idle'} walks={walks} /></div>;
 }
 
 /** Fin itself, to touch: it is pleased for a moment, and nothing else happens. */
@@ -102,7 +102,7 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
             {!over && now.why ? <p className="mt-1 text-pretty text-[14px] leading-snug text-[var(--muted)]">{now.why}</p> : null}</div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
             {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{next.go}<ArrowRight aria-hidden="true" size={16} /></button> : null}
-            <button type="button" onClick={round.end} className={button}>{next ? 'Stop here' : 'Done'}</button>
+            <button type="button" onClick={round.end} className={button}>{/* Never "Done": beside a payment that would read as the payment being done. */}{next ? 'Stop here' : 'Close'}</button>
             {!over && place.of > 1 ? <span className="ml-auto text-[14px] tabular-nums text-[var(--muted)]">{place.at} of {place.of}</span> : null}
         </div>
     </div></As>;
