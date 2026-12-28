@@ -42,6 +42,11 @@ describe('the inbox page', () => {
 });
 describe('its runs in History', () => {
     const run = (id: string, more: Partial<TeamRun> = {}): TeamRun => ({ id, at: `2027-01-0${id}T00:00:00Z`, by: null, mine: false, byFin: true, processingId: `p${id}`, status: 'COMPLETED', businessId: 'DEMO-004', businessName: 'Bayu', period: '2026-12/2027-01', currency: 'MYR', documents: [], confidence: { status: 'INCOMPLETE' }, filesKept: true, ...more });
+    it('do not make the month that was still going on count as done', () => {
+        const months = (runs: TeamRun[]) => { const b = teamWork(runs).businesses[0]; return { done: b.years.flatMap(y => y.months.flatMap((s, i) => s === 'done' ? [`${y.year}-${String(i + 1).padStart(2, '0')}`] : [])), missing: b.missing }; };
+        expect(months([run('1')])).toEqual({ done: ['2026-12'], missing: [] }); expect(months([run('1'), run('2', { period: '2027-01/2027-02' })])).toEqual({ done: ['2026-12', '2027-01'], missing: [] });
+        expect(months([run('1'), run('2', { byFin: false })])).toEqual({ done: ['2026-12', '2027-01'], missing: [] }); expect(months([run('1', { period: '2027-01' })]).missing).toEqual([]);
+    });
     it('are one piece for each period, the newest first, by FinGence and nobody else, and are not offered to be joined', () => {
         const work = teamWork([run('1'), run('3'), run('2'), run('4', { period: '2027-01/2027-02' }), run('5', { byFin: false, by: 'ana@example.invalid' })]).businesses[0]; expect(work.pieces.map(p => [p.run.id, p.copies.length])).toEqual([['4', 1], ['5', 1], ['3', 3]]); expect(whoDid(run('1'))).toBe('FinGence'); expect(joinableRanges(work)).toEqual([]);
         // What was set aside is one list for every business, so there they stay apart by business, and without a period by their papers.

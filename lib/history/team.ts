@@ -48,7 +48,8 @@ export function teamWork(runs: TeamRun[]): TeamWork {
     const groups = new Map<string, TeamRun[]>();
     for (const r of [...runs].sort(newest)) if (finished(r)) { const key = `${r.businessId ?? r.businessName}|${r.currency ?? ''}`; groups.set(key, [...(groups.get(key) ?? []), r]); }
     const businesses = [...groups].map(([key, list]): BusinessWork => {
-        const done = new Set(list.flatMap(r => monthsOf(r.period))), sorted = [...done].sort(), span = between(sorted[0], sorted.at(-1)!), missing = span.filter(m => !done.has(m)), gaps = new Set(missing);
+        // Fin looks while a month is still going on, so the last month of its papers is not done yet.
+        const whole = list.flatMap(r => monthsOf(r.period).slice(0, r.byFin ? -1 : undefined)), done = new Set(whole.length ? whole : list.flatMap(r => monthsOf(r.period))), sorted = [...done].sort(), span = between(sorted[0], sorted.at(-1)!), missing = span.filter(m => !done.has(m)), gaps = new Set(missing);
         const years = [...new Set(span.map(m => m.slice(0, 4)))].map(year => ({ year, months: Array.from({ length: 12 }, (_, i): MonthState => { const m = `${year}-${String(i + 1).padStart(2, '0')}`; return done.has(m) ? 'done' : gaps.has(m) ? 'missing' : 'outside'; }) }));
         const last = (p: Piece) => p.run.period!.split('/').at(-1)!;
         return { key, name: list[0].businessName!, currency: list[0].currency, missing, years, pieces: piecesOf(list).sort((a, b) => last(b).localeCompare(last(a)) || newest(a.run, b.run)) };

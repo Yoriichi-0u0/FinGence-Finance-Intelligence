@@ -181,6 +181,8 @@ begin
         case when pg_column_size(t->'content') < 19000 then t->'content' else (t->'content') || '{"sentences": [], "by": null}' end from jsonb_array_elements(coalesce(p_result->'things', '[]')) with ordinality as x(t, n)
     -- Three is the most a morning says. Any beyond that count as `more`, and are news again the next time.
     where n <= 3 on conflict (organization_id, key) do nothing;
+    -- A key that is there was said already. When that holds for all of them, this morning has nothing new.
+    if p_result->>'status' = 'FOUND' and not exists (select 1 from fingence_workspace.fin_things t where t.morning_id = d.id) then update fingence_workspace.fin_mornings x set status = 'QUIET' where x.id = d.id; end if;
     update fingence_workspace.fin_things t set settled_on = d.day where t.organization_id = d.organization_id and t.settled_on is null and t.key in (select jsonb_array_elements_text(coalesce(p_result->'settled', '[]')));
     return jsonb_build_object('ok', true);
 end $$;
