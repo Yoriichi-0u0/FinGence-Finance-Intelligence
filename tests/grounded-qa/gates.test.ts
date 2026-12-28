@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogue, groundingIndex, runQueries } from '../../lib/grounded-qa/tools';
-import { preCheck, verifyAnswer, verifyPlan, type Segment } from '../../lib/grounded-qa/gates';
+import { namedCounterparties, preCheck, verifyAnswer, verifyPlan, type Segment } from '../../lib/grounded-qa/gates';
 import type { ToolCall } from '../../lib/grounded-qa/contracts';
 import type { Fact } from '../../lib/grounded-qa/facts';
 import { phase1 } from './fixtures';
@@ -31,6 +31,12 @@ describe('pre-check refuses red lines before any model call', () => {
         ];
         for (const [q, expected] of cases) expect([q, preCheck(q, names)]).toEqual([q, expected]);
     });
+});
+
+describe('which payees a text names', () => {
+    const PAYEES = ['Kilat Demo Trading', 'Demo Bank Malaysia', 'Demo Power Utilities', 'GrabFood Marketplace', 'Grab'];
+    it('by the full name, or by its own first word', () => { expect(namedCounterparties('What was paid to Kilat?', PAYEES)).toEqual(['Kilat Demo Trading']); expect(namedCounterparties('and GrabFood', PAYEES)).toEqual(['GrabFood Marketplace', 'Grab']); });
+    it('a word inside one payee\'s name does not name another payee (live finding, 28 December 2026)', () => { expect(namedCounterparties('What was the payment to Kilat Demo Trading for?', PAYEES)).toEqual(['Kilat Demo Trading']); expect(namedCounterparties('Kilat Demo Trading and Demo Power', PAYEES)).toEqual(['Kilat Demo Trading', 'Demo Bank Malaysia', 'Demo Power Utilities']); });
 });
 
 describe('plan gate', () => {

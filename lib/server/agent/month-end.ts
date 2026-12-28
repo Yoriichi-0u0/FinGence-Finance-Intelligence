@@ -12,7 +12,7 @@ import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
 import { periodMessage } from './question';
 import { namesARecord, notEarlier } from './review';
-import type { AgentEnv } from './tools';
+import { TEAM_WORD, type AgentEnv } from './tools';
 
 /**
  * The month-end check: Claude goes through every open item, not only the ones that matter most. It decides what to look up and
@@ -30,12 +30,15 @@ INVESTIGATE FIRST. Call needs_you. Then look into every item, several calls in o
 - a possible match on the other side: candidate_matches, then check_match for each pair that looks right. Only check_match says whether a pair passes;
 - the same payee in the earlier months: transactions with from and to. A payment like the ones before it is a gap in the books, and
   a payee never seen before is a different question;
+- what a teammate already told Fin (team_answers), for each payee that teamAnswersAbout names;
 - where it was read from (record_source), when the amount or the name looks misread.
 THEN WRITE one part for each item, in order, with two or three short sentences, never more:
 - say which record it is by its payee, date and amount, from its "Needs a person" fact, and cite that fact;
 - say what you looked at and what it shows, and cite at least one other fact, also when the lookup found nothing.
 - If anomaly_detail lists entries "In the books under the same reference", say what they hold: that is what the person must compare.
   Then never say that the books do not show the payment.
+- When team_answers has something about its payee, one of the sentences passes it on and ends there: {F9.toldBy} told Fin on {F9.toldOn}: “{F9.answer}”.
+  Cite that fact in no other sentence. It is that person's word: never call the item settled by it.
 - For a payment like the ones before it, give the latest earlier one with its amount and date. That helps more than a total.
 - Write as you would speak to a colleague. Leave out the fields outcome, rules, severity, bookedAs and needsYouBecause, and the words
   flagged and outlier: say "the books do not confirm it" yourself. When its outcome says that the books hold it, never say that: say that the
@@ -163,7 +166,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
         const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
         if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
-        if (!cited.some(f => f.label !== label)) return 'it cites only the list. Look into the record with another tool, and cite what that shows';
+        if (!cited.some(f => f.label !== label && f.label !== TEAM_WORD)) return 'it cites only the list, or only what a teammate said. Look into the record with another tool, and cite what that shows';
         const held = r.bankRecordId ? underSameReference(index, r.bankRecordId).length : 0;
         if (held && deniesBooks(part)) return 'it says that the books do not hold this record, but they hold an entry or entries under the same reference. Look at them with anomaly_detail and say what they show';
         if (part.sentences.length > MAX_SENTENCES) return 'it is too long. Keep to at most three sentences, with what helps the person most';

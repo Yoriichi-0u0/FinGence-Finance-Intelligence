@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 vi.mock('server-only', () => ({}));
 import { setAiCallSink } from '../../lib/ai-calls/index';
 import { instructionsFor, listTold, tell, untell } from '../../lib/server/workspace/told';
+import { savedPeriod } from '../../lib/server/agent/saved-period';
 import type { Told } from '../../lib/workspace/told';
 import { agentWorld, post } from '../agent/world';
 import { scriptedClaude, type Step } from '../agent/claude-script';
@@ -68,8 +69,8 @@ describe('who may do what', () => {
     it('too short, too long and the wrong shape are refused', async () => { for (const said of ['', 'ab', 'x'.repeat(301)]) expect((await ask(w.finance, said, [], 'GOAL')).status).toBe(400); });
 });
 it('Fin gets the goal and the sentences for its own tasks', async () => {
-    const headers = new Headers({ host: 'localhost:3000', cookie: w.other });
-    expect(await instructionsFor(headers, w.deps)).toBe(null);
+    const headers = new Headers({ host: 'localhost:3000', cookie: w.other }), p = await savedPeriod(headers, w.march.run, w.deps); if (!p.ok) throw Error(p.reason);
+    expect(await instructionsFor(headers, w.deps, p.index.context)).toBe(null);
     await ask(w.finance, 'Close March with nothing unexplained', [], 'GOAL'); await ask(w.finance, 'Tell me if rent is ever above 3,500', [RENT]);
-    expect(await instructionsFor(headers, w.deps)).toEqual({ goal: 'Close March with nothing unexplained', instructions: ['Tell me if rent is ever above 3,500'], answers: [] });
+    expect(await instructionsFor(headers, w.deps, p.index.context)).toEqual({ goal: 'Close March with nothing unexplained', instructions: ['Tell me if rent is ever above 3,500'], answers: [] });
 });

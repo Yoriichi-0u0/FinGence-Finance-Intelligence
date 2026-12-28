@@ -27,8 +27,8 @@ import { periodRange } from '../poc-reconciliation/engine';
 import { RESOLUTION_LABEL } from '../reconciliation/reconcile';
 
 export const MAX_ROWS = 20;
-/** Fields whose text comes from the documents, not from FinGence: quoted to the model as untrusted data. */
-export const UNTRUSTED_FIELDS = new Set(['description', 'reference', 'counterparty', 'name', 'category', 'rationale', 'document', 'salesCategories']);
+/** Fields whose text comes from the documents or from a person, not from FinGence: quoted to the model as untrusted data. */
+export const UNTRUSTED_FIELDS = new Set(['description', 'reference', 'counterparty', 'name', 'category', 'rationale', 'document', 'salesCategories', 'question', 'answer']);
 
 export type Draft = Omit<Fact, 'id' | 'query'>;
 /** `total` counts every matching row; `truncated` is set when the wrapped code listed fewer than matched. */

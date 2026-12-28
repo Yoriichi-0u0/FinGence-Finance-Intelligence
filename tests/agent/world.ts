@@ -11,7 +11,7 @@ import * as h from '../../lib/server/workspace/handlers';
 import { newSecret, secretHash, type Store } from '../../lib/server/workspace/store';
 import { rpcTransport, workspaceDatabase } from '../workspace/db';
 
-/** A real workspace in a local database for tests of Claude's tasks: two Finance users, and two saved runs of the first. */
+/** A real workspace in a local database for tests of Claude's tasks: two Finance users and an Admin, and two saved runs of the first. */
 export type SavedRun = { run: string; processingId: string };
 const ORIGIN = 'http://localhost:3000', MARCH = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
 export const post = (path: string, cookie: string | undefined, body: unknown) => new Request(`${ORIGIN}${path}`, { method: 'POST', headers: { host: 'localhost:3000', origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
@@ -36,5 +36,5 @@ export async function agentWorld() {
     // The same month with the rent missing from the books: one payment no rule can explain.
     const open = await save([doc(MARCH[0]), doc(MARCH[1], t => t.split('\n').filter(l => !/JALAN DEMO PROPERTIES/i.test(l)).join('\n')), doc(MARCH[2])], '2026-12-17T04:00:00.000Z');
     const id = ({ run, processingId }: SavedRun): SavedRun => ({ run, processingId });
-    return { db, deps: { store, transport, files }, finance, other, march: id(march), open: id(open), needYou: { march: march.needYou, open: open.needYou } };
+    return { db, deps: { store, transport, files }, finance, other, admin, march: id(march), open: id(open), needYou: { march: march.needYou, open: open.needYou } };
 }

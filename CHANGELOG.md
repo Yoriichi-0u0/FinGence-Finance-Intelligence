@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Fin asks what only you can know:** on Today, one question at a time, such as "What was the MYR 7,450.00 to Kilat Demo Trading for?". Answer in your own words, or skip it. The next time that payee comes up, everyone in the team sees what was said, by whom and when, and Fin can use it in its answers and in the month-end check. FinGence chooses the question from your records, and asks nothing twice. An answer can be changed or removed. It closes no item and changes no figure. (#259)
+- **A question about one payee no longer counts as a question about others:** "Kilat Demo Trading" was also read as "Demo Bank Malaysia", because both names hold the word "Demo", and Fin's answer was then refused. (#259)
 - **Tell Fin what to watch for:** write it in your own words on Today, such as "Tell me if rent is ever above 3,500" or "Warn me if rent is not paid by the 5th". Fin shows how it understood you and what it finds, in every period you open, for the whole team. The team can also set a goal. When no rule fits, Fin says that it cannot check the sentence and keeps it as a note. (#258)
 - **Amounts in another currency are no longer added up as if they were the same:** in a file with its own headings, a row in US dollars could count as ringgit when AI did not mention the currency column. Such a file now stops, and the page names the row. The same goes for two businesses in one file. (#257)
 - **One bad row no longer stops a ledger with its own headings either,** nor a bank statement without a running balance: up to one row in ten is set aside and listed. Nothing in such a file says what an unreadable amount was, so it is shown as unknown. (#256)

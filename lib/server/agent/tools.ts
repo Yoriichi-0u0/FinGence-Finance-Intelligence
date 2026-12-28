@@ -3,18 +3,21 @@ import { z } from 'zod';
 import { FIN_TOOLS, misfit, numbered, runFinTool, ToolError, type Draft, type Ran, type ToolResult } from '../../fin/tools';
 import { count, formatValue, text, type Fact } from '../../grounded-qa/facts';
 import type { GroundingIndex } from '../../grounded-qa/tools';
+import { comparableName } from '../../poc-anomalies/source';
 import type { ClaudeTool } from '../ai/claude';
 import { verifyUnexplainedPair, websiteReviewCandidateScope } from '../reconciliation/website-gpt-policy';
 import { teamSavedRuns, type HistoryDeps, type TeamSavedRun } from '../workspace/history';
 import { savedPeriod, type SavedPeriod } from './saved-period';
 
 /**
- * Every tool Claude may use: the read-only tools over the open period (lib/fin/tools.ts), and four that need the server.
+ * Every tool Claude may use: the read-only tools over the open period (lib/fin/tools.ts), and five that need the server.
  * None changes anything, so an instruction hidden in a document has nothing to trigger. Database reads are named functions,
  * never a query from the model, and the person comes from their session, never from an argument.
  */
+/** What a teammate answered when Fin asked about a payment (lib/fin/asks.ts): `about` is the payee, or the bank's words when it names none. */
+export type TeamWord = { about: string; question: string; answer: string; by: string; on: string };
 /** What the team told Fin (lib/server/workspace/told.ts). */
-export type StandingInstructions = { goal: string | null; instructions: string[]; answers: { question: string; answer: string }[] };
+export type StandingInstructions = { goal: string | null; instructions: string[]; answers: TeamWord[] };
 /** One task's view of the world: the open period, and what else the signed-in person may read. */
 export type AgentEnv = {
     index: GroundingIndex;
@@ -98,8 +101,15 @@ function checkMatch(env: AgentEnv, args: { bankRecordId: string; ledgerRecordId:
 }
 function standingInstructions(env: AgentEnv): Ran {
     const i = env.instructions, one = (label: string, primary: string, fields: Draft['fields']): Draft => ({ label, primary, fields, sources: [] });
-    const drafts = !i ? [] : [...(i.goal ? [one('The person\'s goal', 'goal', { goal: text(i.goal) })] : []), ...i.instructions.map(t => one('A standing instruction', 'instruction', { instruction: text(t) })), ...i.answers.map(a => one('An earlier answer', 'answer', { question: text(a.question), answer: text(a.answer) }))];
+    const drafts = !i ? [] : [...(i.goal ? [one('The person\'s goal', 'goal', { goal: text(i.goal) })] : []), ...i.instructions.map(t => one('A standing instruction', 'instruction', { instruction: text(t) }))];
     return drafts.length ? { drafts, total: drafts.length } : { drafts: [one('Goal and instructions', 'status', { status: text('The person has not set a goal or any instructions.') })], total: 1 };
+}
+/** A person's word about a payee, never a record: it names who said it and when, and it cites nothing. */
+export const TEAM_WORD = 'What a teammate told Fin';
+function teamAnswers(env: AgentEnv, args: { about: string }): Ran {
+    const wanted = comparableName(args.about), said = (env.instructions?.answers ?? []).filter(a => comparableName(a.about) === wanted);
+    return said.length ? { drafts: said.map((a): Draft => ({ label: TEAM_WORD, primary: 'answer', fields: { counterparty: text(a.about), question: text(a.question), answer: text(a.answer), toldBy: text(a.by), toldOn: { kind: 'DATE', iso: a.on } }, sources: [] })), total: said.length }
+        : { drafts: [{ label: TEAM_WORD, primary: 'status', fields: { status: text('Nobody in the team has told Fin anything about this name.') }, sources: [] }], total: 1 };
 }
 
 type ServerTool = { description: string; args: z.ZodType; run: (env: AgentEnv, args: never) => Ran | Promise<Ran> };
@@ -108,7 +118,8 @@ const SERVER_TOOLS: Record<string, ServerTool> = {
     check_match: { description: 'Test whether one bank record and one ledger record may be the same transaction. Returns pass or fail with the reason, and changes nothing. Use it before you say that two records belong together.', args: z.strictObject({ bankRecordId: id, ledgerRecordId: id }), run: checkMatch },
     saved_runs: { description: 'The team\'s other saved periods, whoever processed them: business, period, currency and ID.', args: z.strictObject({}), run: savedRuns },
     saved_run_summary: { description: 'The main figures of one other saved period, by its ID from saved_runs. At most two periods in one task.', args: z.strictObject({ id }), run: savedRunSummary },
-    standing_instructions: { description: 'The goal and standing instructions the person gave, and their earlier answers to your questions.', args: z.strictObject({}), run: standingInstructions },
+    standing_instructions: { description: 'The goal and standing instructions the person gave.', args: z.strictObject({}), run: standingInstructions },
+    team_answers: { description: 'What a teammate told Fin about a payee when Fin asked, with who said it and when. Only for a name in teamAnswersAbout of the first message.', args: z.strictObject({ about: id.describe('One name from teamAnswersAbout, exactly') }), run: teamAnswers },
 };
 
 /** The tools as the provider sees them: the same bytes for every person, period and task, or the cache is lost. */

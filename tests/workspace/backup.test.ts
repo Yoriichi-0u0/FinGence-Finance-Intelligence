@@ -118,7 +118,8 @@ describe('a backup', () => {
         await expect(verify(ending(['item_work']))).rejects.toThrow(/ending does not name the tables/);
         // Each later version's tables on their own: a file from between v14 and v17 has the first two and not the third.
         expect((await verify(ending(['fin_told']))).counts).toMatchObject({ saved_runs: 12, fin_told: 0 });
-        expect((await verify(ending(['item_work', 'fin_findings', 'fin_told']))).counts).toMatchObject({ item_work: 0, fin_told: 0 });
+        expect((await verify(ending(['fin_answers']))).counts).toMatchObject({ saved_runs: 12, fin_answers: 0 });
+        expect((await verify(ending(['item_work', 'fin_findings', 'fin_told', 'fin_answers']))).counts).toMatchObject({ item_work: 0, fin_told: 0 });
     }, 60_000);
     it('logs the store\'s own code, and of any other error only its kind', async () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

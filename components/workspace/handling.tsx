@@ -2,6 +2,7 @@
 import { useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { CircleCheck, History, UserRound } from 'lucide-react';
 import { DemoContext } from '@/components/demo/context';
+import { TeamWord } from '@/components/fin/asking';
 import { earlierWork } from '@/lib/history/earlier';
 import { whoDid } from '@/lib/history/team';
 import { choices, workCounts, type Work, type WorkAction } from '@/lib/workspace/work';
@@ -68,6 +69,7 @@ export function Handling({ processingId, item, names = [item], about, className 
             {now.state === 'DONE' ? <CircleCheck aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--good)]" /> : <UserRound aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />}
             <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">{now.state === 'DONE' ? `Done by ${name === 'You' ? 'you' : name}` : name === 'You' ? 'You are on this' : now.gone ? `${name} had this and no longer has access` : `${name} is on this`}</b>, {day(now.at)}{now.note ? <span className="mt-1 block break-words text-[var(--muted-strong)]">{now.note}</span> : null}</span>
         </p> : null}
+        <TeamWord processingId={processingId} item={item} className="mt-2" />
         <EarlierNotes processingId={processingId} names={names} className="mt-2" />
         {writing && now?.mine && now.state === 'TAKEN' ? <form className="mt-2" onSubmit={e => { e.preventDefault(); if (note.trim()) void act('DONE'); }}>
             <label htmlFor={field} className="block font-semibold text-[var(--ink)]">What did you find?</label>

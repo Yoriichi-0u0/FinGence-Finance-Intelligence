@@ -70,7 +70,7 @@ async function takeTurn(kind: Turn, member: string, long: boolean): Promise<(() 
 
 type Ready = Extract<SavedPeriod, { ok: true }>;
 /** The period with what the team told Fin. */
-const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps));
+const knownEnv = async (period: Ready, headers: Headers, deps: AgentHttpDeps) => agentEnv(period, headers, deps, await instructionsFor(headers, deps, period.index.context));
 const STREAM = { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' };
 /** Everything one task needs before Claude is asked: the setting, the person, a free turn, and the run that is on screen. */
 async function overRun<B extends { run: string; processingId: string; model?: string }, R>(request: Request, deps: AgentHttpDeps, task: { name: ClaudeTaskName; turn: Turn; body: z.ZodType<B>; broken: R; work: (period: Ready, body: B, send: (tools: string[]) => void, deps: AgentHttpDeps) => Promise<R> }): Promise<Response> {
