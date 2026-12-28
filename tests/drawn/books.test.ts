@@ -35,6 +35,12 @@ describe('a bank record against two entries in the books', () => {
         for (const [side, rows] of [['bank', c.outputs.reconciliation!.rows.bank], ['books', c.outputs.reconciliation!.rows.ledger]] as const) expect(s.threads.reduce((n, t) => n + (t[side] === null ? 0 : t.n), 0)).toBe(rows.length);
     });
 });
+it('one payment that the books hold in two parts agrees once, and both parts hang from it', async () => {
+    const [bank, books, past] = files(['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv']), text = new TextDecoder().decode(books.bytes), rent = text.split('\n').find(l => /JALAN DEMO PROPERTIES/i.test(l))!, parts = ['4000.00', '200.00'].map((v, i) => rent.replace(/^[^,]+/, `GL-PART-${i}`).replaceAll('4200.00', v)).join('\n');
+    const c = await processDocuments([bank, { ...books, bytes: new TextEncoder().encode(text.replace(rent, parts)) }, past]), item = c.outputs.resolution!.periods[0].items.find(i => i.category === 'ENTRIES_ADD_UP')!, s = sidesOf(c)!; expect(item.ledgerRecordIds).toHaveLength(2);
+    expect(s.counts).toEqual(sidesOf(runs.march)!.counts); const tied = s.threads.filter(t => t.tied !== undefined && t.kind === 'agrees'); expect(tied).toHaveLength(1); expect(tied[0].bank).toBeNull(); expect(tied[0].books).not.toBeNull();
+    expect(s.threads.filter(t => t.kind === 'agrees' && t.bank === null && t.tied === undefined)).toEqual([]);
+});
 it('a record that nothing speaks of is never called settled by a rule, and then the drawing does not say that nothing needs anybody', () => {
     const c = runs.march, r = c.outputs.resolution!, waiting = r.periods[0].items.filter(i => !i.link && i.bankRecordId === null || i.ledgerRecordIds.length === 0), without = { ...c, outputs: { ...c.outputs, resolution: { ...r, periods: r.periods.map(p => ({ ...p, items: p.items.filter(i => i !== waiting[0]) })) } } } as ProcessingContext;
     expect(sidesOf(c)!.counts.unsaid).toBe(0); expect(sidesOf(without)!.counts).toMatchObject({ unsaid: 1, waits: sidesOf(c)!.counts.waits - 1 });
