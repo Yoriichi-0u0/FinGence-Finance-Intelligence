@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Papa from 'papaparse';
+import { attentionCounts } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { papersThrough } from '../../lib/inbox/company';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
@@ -63,7 +65,8 @@ describe('Signal ledger on the results pages', () => {
         expect(today).toContain('Entries prepared 17');
         expect(today).not.toContain('not explained');
         expect(view('anomalies')).toContain('Needs you · 1 flagged');
-        expect(reconciliation).toContain('Needs you · 1');
+        // The menu counts it on Anomalies, so the card here says that it is there too.
+        expect(attentionCounts(c)).toMatchObject({ anomalies: 1, reconciliation: 0 }); expect(reconciliation).toContain('Needs you 1 bank record with no known purpose'); expect(reconciliation).toContain('Find the invoice or receipt. It is also on Anomalies.'); expect(reconciliation).not.toMatch(/Needs you · \d/);
         // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
         expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
         expect(reconciliation).not.toContain('not explained');
@@ -80,6 +83,13 @@ describe('Signal ledger on the results pages', () => {
         expect(view('today', calm)).toMatch(/Kilat Demo Trading −7,450\.00/);
         expect(view('today', calm).match(/See the details/g)).toHaveLength(1);
         expect(view('today', calm)).not.toContain('not explained');
+    });
+
+    it('Reconciliation says the same number in its card and its drawing, and where the ones that the menu counts elsewhere are', async () => {
+        const c = await processDocuments(papersThrough('2026-12-25').map(f => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const })));
+        if (!isReady(c)) throw Error('sample did not process');
+        const page = text(createElement(DemoModule, { view: 'reconciliation', context: c })); expect(attentionCounts(c).reconciliation).toBe(1);
+        expect(page).toContain('Needs you 3 bank records with no known purpose'); expect(page).toContain('2 of them are also on Anomalies.'); expect(page).toContain('3 need you');
     });
 
     it('Reconciliation says nothing needs you when the books name everything', async () => {

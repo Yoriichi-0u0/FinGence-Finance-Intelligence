@@ -16,7 +16,8 @@ describe('Signal ledger: three levels of loudness', () => {
             { level: 'attention', count: '3', title: 'unusual bank records flagged', detail: 'Your books could not settle them.', href: '/anomalies', verb: 'Review' },
         ];
         const html = renderToStaticMarkup(createElement(NeedsYou, { items })), page = text(html);
-        expect(page).toContain('Needs you · 2');
+        // Each card has its own number, and the heading has none that could differ from them.
+        expect(page).toMatch(/^Needs you 3 /);
         expect(page.indexOf('3 unusual bank records flagged')).toBeLessThan(page.indexOf('2 reconciliation items not explained'));
         expect(html).toContain('href="/anomalies"');
         expect(html).toContain('bg-[var(--attention)]');

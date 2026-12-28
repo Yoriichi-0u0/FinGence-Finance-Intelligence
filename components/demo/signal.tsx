@@ -17,11 +17,12 @@ const SOLID = {
 };
 
 /** The items a person must act on, most serious first. Nothing to act on: nothing is drawn. A jump within the page is a plain link, so it works every time it is tapped. */
-export function NeedsYou({ items, heading = 'Needs you' }: { items: NeedsItem[]; heading?: string }) {
+export function NeedsYou({ items }: { items: NeedsItem[] }) {
     if (!items.length) return null;
     const sorted = [...items].sort((a, b) => (a.level === b.level ? 0 : a.level === 'attention' ? -1 : 1));
     return <section aria-labelledby="needs-you" className="mb-6">
-        <h2 id="needs-you" className="level-label mb-2.5 text-[var(--ink)]">{heading} · {items.length}</h2>
+        {/* No number here: each card has its own, and how many cards there are is nobody's question. */}
+        <h2 id="needs-you" className="level-label mb-2.5 text-[var(--ink)]">Needs you</h2>
         <ul className={`grid gap-3 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
             {sorted.map((it, i) => { const To = it.href.startsWith('#') ? 'a' : Link; return <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
                 <To href={it.href} className={`group flex h-full min-h-24 items-center gap-4 rounded-[18px] px-4 py-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-[var(--ink)] sm:gap-5 sm:px-5 ${SOLID[it.level].card}`}>

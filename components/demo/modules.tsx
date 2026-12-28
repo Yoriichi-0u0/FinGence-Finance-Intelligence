@@ -116,17 +116,19 @@ function Reconciliation({ c }: { c: Ready }) {
     const visible = outcomes.filter(x => filter === 'ALL' || (filter === 'EXCEPTIONS' ? !matched(x.status) : x.status === filter)), chosen = open === null ? null : visible[open];
     const statement = multi ? periods[month]?.statement : c.outputs.statement ?? periods[0]?.statement, unclear = periods.filter(p => !p.statement.explained).length;
     const payees = useMemo(() => new Map(c.outputs.bankRows.filter(namesCounterparty).map(b => [b.rowId, b.counterparty])), [c.outputs.bankRows]), exceptions = outcomes.filter(x => !matched(x.status)).length;
+    // `whole`: nothing is missing from the figures, and no check or difference is left to speak of. Then the drawing says it all.
     // Saved GPT matching suggestions (#121) are not switched on for hosted use yet, so the panel would only say
     // "unavailable". Admins and Superadmins see it; Finance users see Reconciliation without it.
-    // Nothing is missing from the figures, and no check or difference is left to speak of: then the drawing says it all.
     const whole = !c.outputs.heldBack.length && !c.outputs.notReconciled.length && (c.outputs.resolution?.status === 'BALANCED' || c.outputs.resolution?.status === 'BALANCED_AFTER_ENTRIES');
     const technical = useTechnicalDetail(), records = needsYou(c), unexplained = openTotal(records.filter(x => x.reconciliation === 'UNEXPLAINED')), unidentified = openTotal(records.filter(x => x.reconciliation === 'UNIDENTIFIED'));
+    // The menu counts a record once, on the page of its main reason. So a card that holds more says where the others are counted.
+    const elsewhere = (kind: 'UNEXPLAINED' | 'UNIDENTIFIED') => { const all = records.filter(x => x.reconciliation === kind), n = all.filter(x => x.reason === 'FLAGGED').length; return !n ? '' : all.length === 1 ? ' It is also on Anomalies.' : n === all.length ? ' All of them are also on Anomalies.' : ` ${n} of them ${n === 1 ? 'is' : 'are'} also on Anomalies.`; };
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Reconciliation" description="Your bank statement matched against your books, with every difference explained or flagged." />
         <SourceStrip context={c} />
         <NeedsYou items={[
-            ...(unexplained.count ? [{ level: 'caution' as const, count: String(unexplained.count), title: `difference${unexplained.count === 1 ? '' : 's'} not explained`, detail: `${money(s.currency, unexplained.amount)} in total. Flagged for your technical team.`, href: '#open-unexplained', verb: 'See them' }] : []),
-            ...(unidentified.count ? [{ level: 'caution' as const, count: String(unidentified.count), title: `bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${money(s.currency, unidentified.amount)} in total. Find the invoice or receipt.`, href: '#open-unidentified', verb: unidentified.count === 1 ? 'See it' : 'See them' }] : []),
+            ...(unexplained.count ? [{ level: 'caution' as const, count: String(unexplained.count), title: `difference${unexplained.count === 1 ? '' : 's'} not explained`, detail: `${money(s.currency, unexplained.amount)} in total. Flagged for your technical team.${elsewhere('UNEXPLAINED')}`, href: '#open-unexplained', verb: unexplained.count === 1 ? 'See it' : 'See them' }] : []),
+            ...(unidentified.count ? [{ level: 'caution' as const, count: String(unidentified.count), title: `bank record${unidentified.count === 1 ? '' : 's'} with no known purpose`, detail: `${money(s.currency, unidentified.amount)} in total. Find the invoice or receipt.${elsewhere('UNIDENTIFIED')}`, href: '#open-unidentified', verb: unidentified.count === 1 ? 'See it' : 'See them' }] : []),
             ...(c.outputs.notReconciled.length ? [{ level: 'caution' as const, count: String(c.outputs.notReconciled.length), title: `month${c.outputs.notReconciled.length === 1 ? '' : 's'} not reconciled`, detail: 'Only one document covers it, so nothing could be matched.', href: '#not-reconciled', verb: 'See why' }] : []),
         ]} />
         <SidesDrawn context={c} whole={whole} bank={money(s.currency, r.cashMovement.bank)} books={money(s.currency, r.cashMovement.ledger)}
