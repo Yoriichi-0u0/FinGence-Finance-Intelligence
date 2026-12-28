@@ -432,6 +432,7 @@ FinGence can be added to a home screen, and tells a person's own device once a d
 - **Web Push without a package** (`lib/server/notify/push.ts`): RFC 8291 and RFC 8292 with Node's own crypto, held by the standard's own example. `FINGENCE_PUSH_KEY` is the private half, and the public half is worked out from it. A device made for another key is let go by the browser (`deviceNow`).
 - **Where a message may go:** only to the push services of the browsers (`SERVICES`). The address comes from a browser, so without that list FinGence would call any address a person names.
 - **The browser's side:** `lib/notify/device.ts` holds what a device can be (`DeviceState`), `components/notify/` draws it. `public/sw.js` shows the message and opens the page. It keeps nothing and answers no request, so there is no old page to clear after a release.
+- **Printing:** `window.print()` does nothing in the app on an iPhone's home screen, so ask `useCanPrint` (`components/can-print.ts`) before offering it. A test fails for a component that does not.
 - **A backup leaves the devices out,** like sign-ins: after a restore each person turns notifications on again.
 - **Tests:** `tests/notify/`. The push services are played, so arriving on a real phone has to be seen on one.
 
