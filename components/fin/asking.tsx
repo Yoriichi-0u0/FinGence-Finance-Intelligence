@@ -42,7 +42,8 @@ function useAnswers(c: ProcessingContext | null | undefined): TeamAnswer[] | nul
 
 const useAsks = (c: ProcessingContext) => useMemo(() => asksOf(c), [c]);
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** The day it was where the team works, the same day that Fin names (`instructionsFor`), wherever this browser is. */
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuching' });
 /** Beside an open payment: what someone in the team said about its payee, who, and when. Nothing when nobody did. */
 export function TeamWord({ processingId, item, className = '' }: { processingId: string; item: string; className?: string }) {
     const c = useContext(DemoContext)?.context, here = c?.processingId === processingId ? c : null, answers = useAnswers(here), name = useFin()?.name ?? 'Fin';

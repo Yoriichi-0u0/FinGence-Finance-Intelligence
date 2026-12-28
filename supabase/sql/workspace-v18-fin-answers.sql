@@ -72,7 +72,7 @@ begin
 end $$;
 
 -- Changes an answer, or takes its words away: your own, or anyone's for an Admin. What was skipped, or was said by someone without access,
--- anyone may answer. A removed answer is gone from the table, and its question is not asked again.
+-- anyone may answer. Removing an answer deletes its words and keeps the row without them, so that its question is not asked again.
 create or replace function public.fingence_workspace_change_answer(p_token_hash text, p_id uuid, p_answer text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare a record; words text := nullif(btrim(p_answer), ''); t fingence_workspace.fin_answers;

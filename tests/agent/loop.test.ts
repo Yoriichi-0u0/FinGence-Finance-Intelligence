@@ -211,6 +211,7 @@ describe('check_match and standing_instructions', () => {
     it.each([
         'The larger payment was stock for a catering order, so nothing is wrong with it.', 'It was for {F.answer}.', '{F.toldBy} told Fin on {F.toldOn} that it is fine.', '{F.toldBy} told Fin on {F.toldOn}: “{F.answer}”, so nothing is wrong with it.',
         'Someone told Fin on {F.toldOn}: “{F.answer}”.', '{F.toldBy} told Fin: “{F.answer}”.',
+        'The payment is fine, as {F.toldBy} told Fin on {F.toldOn}: “{F.answer}”.', 'Nothing is wrong with it. {F.toldBy} told Fin on {F.toldOn}: “{F.answer}”.',
     ])('never passes on what a teammate said as its own words: %s', async text => {
         const known = { instructions: { goal: null, instructions: [], answers: [{ about: 'Borneo Fresh Supplies', question: 'Why was it more?', answer: 'Raya catering', by: 'Ana', on: '2026-12-28' }] } }, wrong = withFact(f => f.label === 'What a teammate told Fin', f => say(text.replaceAll('{F.', `{${f.id}.`), f.id));
         const right = withFact(f => f.label === 'What a teammate told Fin', f => say(`About that payment, {${f.id}.toldBy} told Fin on {${f.id}.toldOn}: “{${f.id}.answer}”.`, f.id));
