@@ -24,7 +24,7 @@ export function periodMessage(env: AgentEnv) {
     return {
         period: { business: c.scope.businessName, period: c.scope.period, currency: c.scope.currency, statementMonths: index.statementMonths, verifiedMonths: c.months.filter(m => !m.includes('/')) },
         counterparties: c.counterparties.slice(0, MAX_NAMES), moreCounterparties: Math.max(0, c.counterparties.length - MAX_NAMES), categories: periodCategories(index).slice(0, MAX_NAMES),
-        ...(env.instructions ? { goal: env.instructions.goal, standingInstructions: env.instructions.instructions } : {}),
+        ...(env.instructions ? { goal: env.instructions.goal, standingInstructions: env.instructions.instructions, ...(env.instructions.answers.length ? { teamAnswersAbout: [...new Set(env.instructions.answers.map(a => a.about))].slice(0, MAX_NAMES) } : {}) } : {}),
     };
 }
 /** The first message. The order is fixed, and everything that differs between people and periods is here, not in the rules. */

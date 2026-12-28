@@ -1,11 +1,16 @@
 import 'server-only';
 import { runAsCaller } from '../../ai-calls/index';
+import type { ProcessingContext } from '../../demo/pipeline';
+import { saidAbout } from '../../fin/asks';
+import { needsYou } from '../../demo/attention';
+import { whoDid } from '../../history/team';
 import { readTold, tellSchema, TOLD_MAX, type Told } from '../../workspace/told';
 import type { StandingInstructions } from '../agent/tools';
 import { savedPeriod } from '../agent/saved-period';
 import { readSentence } from '../agent/watch';
 import { claudeDoes, ClaudeStopped, type ClaudeDeps } from '../ai/claude';
 import { boundedJson, noStoreJson as json } from '../ai/request';
+import { answersFor } from './answers';
 import type { HistoryDeps } from './history';
 import { aiCaller, processingGate, requireRole } from './session';
 import { rpc } from './store';
@@ -62,11 +67,19 @@ export async function untell(request: Request, deps: ToldDeps) {
     return shown(await rpc<{ told: unknown }>('fingence_workspace_untell', { p_token_hash: who.tokenHash, p_id: id }, deps.store, deps.transport));
 }
 
-/** The same for Fin's own tasks. When it cannot be read, Fin works without it. */
-export async function instructionsFor(headers: Headers, deps: HistoryDeps): Promise<StandingInstructions | null> {
+/** The day it was in Malaysia, where the team works. */
+const dayOf = (at: string) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuching' });
+/**
+ * The same for Fin's own tasks, with what the team answered about anyone in this period, the open items first. When it cannot be read, Fin
+ * works without it.
+ */
+export async function instructionsFor(headers: Headers, deps: HistoryDeps, context: ProcessingContext): Promise<StandingInstructions | null> {
     const who = await requireRole(headers, 'FINANCE', deps.store, deps.transport);
     if ('refusal' in who || !deps.store) return null;
-    const r = await rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null);
-    let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { return null; }
-    return told.length ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [] } : null;
+    const [r, said] = await Promise.all([rpc<{ told: unknown }>('fingence_workspace_told', { p_token_hash: who.tokenHash }, deps.store, deps.transport).catch(() => null), context.scope ? answersFor(who.tokenHash, context.scope.businessId, deps) : []]);
+    let told: Told[]; try { told = r?.ok ? readTold(r.value.told) : []; } catch { told = []; }
+    const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>();
+    if (said.length) for (const r of [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId)))) for (const t of saidAbout(r, said))
+        if (!about.has(t.id)) about.set(t.id, { about: t.subject.startsWith('payee:') ? r.counterparty.trim() : t.subject.slice('words:'.length), question: t.question, answer: t.answer, by: whoDid({ by: t.by, mine: false }), on: dayOf(t.at) });
+    return told.length || about.size ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [...about.values()] } : null;
 }
