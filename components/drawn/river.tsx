@@ -6,20 +6,25 @@ import { money } from '@/components/demo/shared';
 const ROW = 46, WIDE = 190, GAP = 6;
 const COLOR = (b: Branch, side: 'from' | 'to') => b.kind === 'balance' ? 'var(--chart-net)' : side === 'from' ? 'var(--chart-in)' : 'var(--chart-out)';
 
-/** Where each branch leaves the river and where it ends beside its name. */
-function laid(list: Branch[], total: bigint) {
+/**
+ * Where each branch leaves the river and where it ends beside its name. A tiny one stays visible, and the widest gives up the room for that, so
+ * together they are never wider than the river.
+ */
+export function laid(list: Branch[], total: bigint) {
+    const exact = list.map(b => Number(b.cents * 10_000n / total) / 10_000 * WIDE), widths = exact.map(w => Math.max(1, w)), widest = widths.indexOf(Math.max(...widths));
+    widths[widest] -= widths.reduce((s, w) => s + w, 0) - WIDE;
     let slot = 0, at = 0;
-    const branches = list.map(b => { const thick = Math.max(1, Number(b.cents * 10_000n / total) / 10_000 * WIDE), room = Math.max(ROW, thick + GAP), end = slot + (room - thick) / 2, start = at; slot += room; at += thick; return { b, thick, start, end, slot: slot - room, room }; });
+    const branches = list.map((b, i) => { const thick = widths[i], room = Math.max(ROW, thick + GAP), end = slot + (room - thick) / 2, start = at; slot += room; at += thick; return { b, key: `${b.kind} ${b.name}`, thick, start, end, slot: slot - room, room }; });
     return { branches, high: slot };
 }
 
 /** Everything that came in, as one river, and where it went. Both sides are as wide as each other, because every cent is on both. */
 export function RiverDrawn({ river, currency, className = '' }: { river: River; currency: string; className?: string }) {
     const from = laid(river.from, river.total), to = laid(river.to, river.total), high = Math.max(from.high, to.high, WIDE), middle = (high - WIDE) / 2;
-    const names = (side: 'from' | 'to', l: typeof from) => <ul aria-label={side === 'from' ? 'Where cash came from' : 'Where cash went'} className="relative min-w-0" style={{ height: high }}>{l.branches.map(({ b, slot, room }) => <li key={b.name} data-branch={b.kind} className={`absolute inset-x-0 flex flex-col justify-center text-[13px] leading-tight sm:text-[15px] ${side === 'from' ? 'items-end text-right' : ''}`} style={{ top: slot + (high - l.high) / 2, height: room }}>
+    const names = (side: 'from' | 'to', l: typeof from) => <ul aria-label={side === 'from' ? 'Where cash came from' : 'Where cash went'} className="relative min-w-0" style={{ height: high }}>{l.branches.map(({ b, key, slot, room }) => <li key={key} data-branch={b.kind} className={`absolute inset-x-0 flex flex-col justify-center text-[13px] leading-tight sm:text-[15px] ${side === 'from' ? 'items-end text-right' : ''}`} style={{ top: slot + (high - l.high) / 2, height: room }}>
         <span className="max-w-full truncate font-medium">{b.name}</span> <span className="max-w-full whitespace-nowrap tabular-nums"><b className="font-semibold">{money(currency, fromCents(b.cents))}</b> <span className="text-[var(--muted)] max-sm:hidden">{shareOf(b.cents, river.total)}</span></span>
     </li>)}</ul>;
-    const flows = (side: 'from' | 'to', l: typeof from) => l.branches.map(({ b, thick, start, end }) => { const out = end + (high - l.high) / 2, inn = middle + start, [a, z, xa, xz] = side === 'from' ? [out, inn, 0, 49] : [inn, out, 51, 100], mid = (xa + xz) / 2; return <g key={b.name} fill={COLOR(b, side)}>
+    const flows = (side: 'from' | 'to', l: typeof from) => l.branches.map(({ b, key, thick, start, end }) => { const out = end + (high - l.high) / 2, inn = middle + start, [a, z, xa, xz] = side === 'from' ? [out, inn, 0, 49] : [inn, out, 51, 100], mid = (xa + xz) / 2; return <g key={key} fill={COLOR(b, side)}>
         <path fillOpacity="0.55" d={`M${xa} ${a}C${mid} ${a} ${mid} ${z} ${xz} ${z}V${z + thick}C${mid} ${z + thick} ${mid} ${a + thick} ${xa} ${a + thick}Z`} />
         <rect x={side === 'from' ? 0 : 98} width="2" y={out} height={thick} />
     </g>; });
@@ -30,6 +35,6 @@ export function RiverDrawn({ river, currency, className = '' }: { river: River; 
             <svg aria-hidden="true" width="100%" height={high} viewBox={`0 0 100 ${high}`} preserveAspectRatio="none" className="flow-in block">{flows('from', from)}<rect x="49" width="2" y={middle} height={WIDE} fill="var(--ink)" />{flows('to', to)}</svg>
             {names('to', to)}
         </div>
-        <figcaption className="sr-only">{money(currency, fromCents(river.total))} in all. The width of each branch is its share.</figcaption>
+        <figcaption className="sr-only">{money(currency, fromCents(river.total))} in all. The wider a branch, the larger its share.</figcaption>
     </figure>;
 }
