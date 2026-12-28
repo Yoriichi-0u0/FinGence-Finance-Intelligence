@@ -112,6 +112,9 @@ function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
     return null;
 }
 
+/** How a sentence passes on what a teammate said: a few words before it at most, then who, when and the words themselves, and nothing after. */
+const passesOn = (id: string) => new RegExp(`\\{${id}\\.toldBy\\} told [\\p{L}\\p{N}' -]{1,40} on \\{${id}\\.toldOn\\}: [“"]\\{${id}(?:\\.answer)?\\}[.]?[”"][.]?\\s*$`, 'u');
+
 const asCode = (id: string) => `CHECK_${id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
 function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: AnswerContext): AnswerCheck {
     const links = [...new Set(reply.links)].slice(0, 3), { nextStep } = reply;
@@ -140,6 +143,9 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         if (unnamed.length) { problems.push({ id: 'OTHER_PERIOD', text: `${part.about}: ${unnamed[0]} is from another period, so its sentence must include {${unnamed[0]}.savedPeriod}` }); continue; }
         const counted = part.sentences.flatMap(s => [...s.text.matchAll(COUNT_AS_PERIOD)].filter(([, a, x, b, y]) => { const f = byId.get(a ?? b)!; return f.fields[x ?? y ?? f.primary].kind === 'COUNT'; }).map(m => m[0]).concat(...s.text.matchAll(NAME_AS_PERIOD)));
         if (counted.length) { problems.push({ id: 'COUNT_AS_PERIOD', text: `${part.about}: "${counted[0]}" is not the months it covers. Use a field that holds the period, such as {F1.period}` }); continue; }
+        // What a teammate said is that person's word: it never becomes a statement of Fin's own, and no conclusion hangs on it.
+        const own = part.sentences.flatMap(s => s.cites.filter(id => byId.get(id)?.fields.toldBy && !passesOn(id).test(s.text)));
+        if (own.length) { problems.push({ id: 'PERSONS_WORD', text: `${part.about}: ${own[0]} is a person's word, not a record. Cite it in one sentence only, which ends with exactly: {${own[0]}.toldBy} told Fin on {${own[0]}.toldOn}: “{${own[0]}.answer}”. Put nothing after it, and cite other facts for everything else` }); continue; }
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }

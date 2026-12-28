@@ -2,7 +2,7 @@ import { patternsOf } from '../anomalies/rules';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { formatValue, money } from '../grounded-qa/facts';
-import type { SourceRow } from '../poc-anomalies/source';
+import { toCents, type SourceRow } from '../poc-anomalies/source';
 import { payeeKeyOf } from '../reconciliation/links';
 
 /**
@@ -54,17 +54,21 @@ export function asksOf(c: ProcessingContext | null): Ask[] {
     const { outputs } = c, rows = new Map(outputs.bankRows.map(r => [r.rowId, r])), flags = new Map((outputs.anomalyResolution?.items ?? []).map(a => [a.row.rowId, a]));
     const months = new Map<string, Set<string>>(), seen = (r: Named) => { const subject = subjectOf(r); return subject && `${directionOf(r)}:${subject}`; };
     for (const r of [...(outputs.history.accepted ? outputs.history.rows : []), ...outputs.bankRows]) { const k = seen(r); if (k) months.set(k, (months.get(k) ?? new Set()).add(r.period)); }
+    // Entries of the books that no rule tied to the bank: one of the same amount is something to compare, so the books may hold the payment after all.
+    const untied = new Set((outputs.resolution?.periods ?? []).flatMap(p => p.items).flatMap(i => !i.bankRecordId && ['UNEXPLAINED', 'ENTRY_PREPARED', 'TIMING_OPEN'].includes(i.resolution) ? i.ledgerRecordIds : []));
+    const loose = new Set((outputs.reconciliation?.rows.ledger ?? []).filter(r => untied.has(r.recordId)).map(r => BigInt(r.signedCents)));
     const found = needsYou(c).flatMap((n): { ask: Ask; cents: bigint }[] => {
         const r = n.bankRecordId ? rows.get(n.bankRecordId) : undefined, subject = r && subjectOf(r);
         if (!r || !subject) return [];
         const direction = directionOf(r), larger = patternsOf(flags.get(r.rowId) ?? { findings: [] }).find(p => p.ruleId === 'FAR_ABOVE_USUAL');
         const regular = [...months.get(`${direction}:${subject}`) ?? []].filter(m => m < r.period).length >= REGULAR_MONTHS;
-        const kind: AskKind | null = n.reconciliation === 'UNIDENTIFIED' && !regular ? 'PURPOSE' : larger ? 'LARGER' : null;
+        const kind: AskKind | null = n.reconciliation === 'UNIDENTIFIED' && !regular && !loose.has(toCents(r.signedAmount)) ? 'PURPOSE' : larger ? 'LARGER' : null;
         if (!kind) return [];
         const why = kind === 'LARGER' ? `${larger!.saw[0].toUpperCase()}${larger!.saw.slice(1)}.` : 'Your books do not hold it, and nothing in your records says what it was for.';
         return [{ ask: { key: `${kind}:${direction}:${subject}`, kind, direction, subject, bankRecordId: r.rowId, question: wordsOf(kind, r), why }, cents: n.cents }];
     }).sort((a, b) => ASK_KINDS.indexOf(a.ask.kind) - ASK_KINDS.indexOf(b.ask.kind) || (a.cents < b.cents ? 1 : a.cents > b.cents ? -1 : 0));
-    return [...new Map([...found].reverse().map(f => [f.ask.key, f.ask])).values()].reverse();
+    const asked = new Set<string>();
+    return found.flatMap(f => { if (asked.has(f.ask.key)) return []; asked.add(f.ask.key); return [f.ask]; });
 }
 export const askOf = (c: ProcessingContext, key: string): Ask | null => asksOf(c).find(a => a.key === key) ?? null;
 /** What nobody has answered or skipped yet. */

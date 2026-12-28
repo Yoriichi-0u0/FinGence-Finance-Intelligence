@@ -298,7 +298,7 @@ describe('what the live runs of 20 December 2026 taught', () => {
 describe('what a teammate told Fin about the payee', () => {
     const s = () => planted['missing from the books'], ABOUT = 'Jalan Demo Properties', WORD = 'The new rent for the shop, all settled';
     const tell = (subject = 'payee:jalan demo properties', words = WORD) => db.query(`insert into fingence_workspace.fin_answers (organization_id, business, kind, direction, subject, question, answer, member_id) select m.organization_id, 'DEMO-001', 'PURPOSE', 'OUT', $1, 'What was it for?', $2, m.id from fingence_workspace.members m where m.email = 'teammate@example.invalid'`, [subject, words]);
-    const withWord = () => scriptedClaude([look(LIST, CASH, ['team_answers', { about: ABOUT }]), say(['item 1', '{F2.amount} on {F2.date} is open in {F3.period}. {F4.toldBy} told Fin on {F4.toldOn}: {F4.answer}.', ['F2', 'F3', 'F4']])]);
+    const withWord = () => scriptedClaude([look(LIST, CASH, ['team_answers', { about: ABOUT }]), say(['item 1', '{F2.amount} on {F2.date} is open in {F3.period}. {F4.toldBy} told Fin on {F4.toldOn}: “{F4.answer}”.', ['F2', 'F3', 'F4']])]);
     const forget = () => db.query('delete from fingence_workspace.fin_answers');
     afterEach(async () => { await forget(); await db.query('delete from fingence_workspace.fin_findings where processing_id = $1', [s().processingId]); });
     it('is passed on as that person\'s word, and the item ends as it did before', async () => {
@@ -307,8 +307,12 @@ describe('what a teammate told Fin about the payee', () => {
         expect(reply).toMatchObject({ left: 0 }); expect(reply.items[0].end.text).toMatch(PLANTED['missing from the books'].ends[0]); expect(needsYou(s().c)).toHaveLength(1);
     });
     it('is no look into the record: a part that cites only it is sent back', async () => {
-        await tell(); const only = say(['item 1', '{F2.amount} on {F2.date} is open. {F4.toldBy} told Fin on {F4.toldOn}: {F4.answer}.', ['F2', 'F4']]);
+        await tell(); const only = say(['item 1', '{F2.amount} on {F2.date} is open. {F4.toldBy} told Fin on {F4.toldOn}: “{F4.answer}”.', ['F2', 'F4']]);
         expect(await last<MonthEndReply>(await check(scriptedClaude([look(LIST, CASH, ['team_answers', { about: ABOUT }]), only, only, only]), s()))).toMatchObject({ status: 'STOPPED' });
+    });
+    it('nor is a look that found nobody said anything', async () => {
+        const none = say(['item 1', '{F2.amount} on {F2.date} is open. {F4.status}', ['F2', 'F4']]);
+        expect(await last<MonthEndReply>(await check(scriptedClaude([look(LIST, CASH, ['team_answers', { about: ABOUT }]), none, none, none]), s()))).toMatchObject({ status: 'STOPPED' });
     });
     it('a finding that passes it on goes once it is changed, and stays when someone answers about another payee', async () => {
         await tell(); await checked(await check(withWord(), s())); expect(await again(monthEndGet, s().run)).not.toBeNull();

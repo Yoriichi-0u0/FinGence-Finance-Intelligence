@@ -29,6 +29,15 @@ describe('what is worth asking', () => {
         const c = await processDocuments([doc(MARCH[0]), doc(MARCH[1], without(/BORNEO/i))]), open = needsYou(c).filter(r => r.reconciliation === 'UNIDENTIFIED');
         expect(open.length).toBeGreaterThan(5); expect(asksOf(c).filter(a => a.subject === 'payee:borneo fresh supplies')).toMatchObject([{ kind: 'PURPOSE', question: expect.stringContaining('6,850.00') }]);
     });
+    it('not when the books hold the same amount under another name: then there is something to compare', async () => {
+        const line = readFileSync(join('public/demo', YEAR[1]), 'utf8').split('\n').find(l => /Selangor Demo Hardware/i.test(l) && l.includes('2025-10'))!, amount = /\d+\.\d\d(?=,-)/.exec(line)![0], ref = line.split(',').find(x => /^[A-Z0-9]{12}$/.test(x))!;
+        const other = line.replace(/^[^,]+/, 'GL-OTHER-1').replaceAll(amount, '7450.00').replace(ref, 'ZZ9988776655').replace(/Selangor Demo Hardware/gi, 'KDT Motors').replace(/2025-10-\d\d/g, '2025-10-26');
+        const c = await processDocuments([doc(YEAR[0]), doc(YEAR[1], t => `${t.trimEnd()}\n${other}\n`), doc(YEAR[2])]);
+        expect(needsYou(c).map(r => [r.bankRecordId === null, r.cents])).toContainEqual([true, 745000n]); expect(asksOf(c)).toEqual([]);
+    });
+    it('the payee with the largest open payment comes first, whatever else it was paid', async () => {
+        const c = await processDocuments([doc(MARCH[0]), doc(MARCH[1], without(/BORNEO|SARAWAK ENERGY/i))]); expect(asksOf(c).filter(a => a.kind === 'PURPOSE').map(a => a.subject)).toEqual(['payee:borneo fresh supplies', 'payee:sarawak energy']);
+    });
     it('nothing without results', () => { expect(asksOf(null)).toEqual([]); });
     it('every question is about an open item, and asking changes nothing', () => {
         const before = JSON.stringify(needsYou(year), (_, v) => typeof v === 'bigint' ? String(v) : v);

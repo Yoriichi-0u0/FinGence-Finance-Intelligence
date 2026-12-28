@@ -105,10 +105,11 @@ function standingInstructions(env: AgentEnv): Ran {
     return drafts.length ? { drafts, total: drafts.length } : { drafts: [one('Goal and instructions', 'status', { status: text('The person has not set a goal or any instructions.') })], total: 1 };
 }
 /** A person's word about a payee, never a record: it names who said it and when, and it cites nothing. */
+export const TEAM_WORD = 'What a teammate told Fin';
 function teamAnswers(env: AgentEnv, args: { about: string }): Ran {
     const wanted = comparableName(args.about), said = (env.instructions?.answers ?? []).filter(a => comparableName(a.about) === wanted);
-    return said.length ? { drafts: said.map((a): Draft => ({ label: 'What a teammate told Fin', primary: 'answer', fields: { counterparty: text(a.about), question: text(a.question), answer: text(a.answer), toldBy: text(a.by), toldOn: { kind: 'DATE', iso: a.on } }, sources: [] })), total: said.length }
-        : { drafts: [{ label: 'What a teammate told Fin', primary: 'status', fields: { status: text('Nobody in the team has told Fin anything about this name.') }, sources: [] }], total: 1 };
+    return said.length ? { drafts: said.map((a): Draft => ({ label: TEAM_WORD, primary: 'answer', fields: { counterparty: text(a.about), question: text(a.question), answer: text(a.answer), toldBy: text(a.by), toldOn: { kind: 'DATE', iso: a.on } }, sources: [] })), total: said.length }
+        : { drafts: [{ label: TEAM_WORD, primary: 'status', fields: { status: text('Nobody in the team has told Fin anything about this name.') }, sources: [] }], total: 1 };
 }
 
 type ServerTool = { description: string; args: z.ZodType; run: (env: AgentEnv, args: never) => Ran | Promise<Ran> };

@@ -73,8 +73,8 @@ TOOLS
 - "moneyOut" and "payments" have no minus, so use them after "paid" or "spent". A "net" or "change" below zero has one.
 - "teamAnswersAbout" in the first message names the payees that someone in the team has told Fin about. When your answer is about one of
   them, call "team_answers" with that name. It is a person's word beside the records, not something the records show, and it settles
-  nothing. Pass it on in one sentence that says who said it and when, always with the placeholder and never in your own words: {F9.toldBy}
-  told Fin on {F9.toldOn}: “{F9.answer}”. If {F9.question} is about another payment than yours, say that it was said about an earlier one.
+  nothing. Pass it on in one sentence, never in your own words, with nothing after it, and cite it in no other sentence: {F9.toldBy}
+  told Fin on {F9.toldOn}: “{F9.answer}”. If {F9.question} is about another payment than yours, begin that sentence with "About an earlier payment,".
 - "cash_ratios" also says which ratios bank and cash records cannot give.
 - "cash_plan" gives "salesReceipts", the money expected in the categories that "salesCategories" names, on the day the bank has it.
   Answer a question about revenue or customers ahead with it, and name the categories with {F1.salesCategories}. Do not write the
