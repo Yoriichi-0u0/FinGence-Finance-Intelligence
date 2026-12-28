@@ -81,13 +81,15 @@ export function Asking({ c }: { c: ProcessingContext }) {
     const answer = async (words: string | null) => {
         if (busy || !ask || (words !== null && words.trim().length < 2)) return;
         const ok = await send('POST', async () => { const run = await savedRunId(c, savedRun ? { id: savedRun.id } : null); return run ? { run, key: ask.key, answer: words && words.trim() } : 'This period is not in History yet. Try again in a moment.'; },
-            words === null ? `${name} will not ask this again. Anyone can still answer it below.` : `${name} will remember this for the whole team. The item stays open.`);
+            words === null ? `${name} will not ask that again. Anyone can still answer it below.` : `Saved. ${name} will remember that for the whole team.`);
         if (ok) setSaid('');
     };
-    const change = async (id: string, words: string | null) => { if (!busy && await send('PATCH', async () => ({ id, answer: words && words.trim() }), words === null ? `Removed. ${name} will not ask this again.` : 'Saved for the whole team.')) setEditing(null); };
+    const change = async (id: string, words: string | null) => { if (!busy && await send('PATCH', async () => ({ id, answer: words && words.trim() }), words === null ? `Removed. ${name} will not ask that again.` : 'Saved for the whole team.')) setEditing(null); };
 
     return <section id="asked" aria-labelledby={heading} data-asking={open.length} className="mt-5 [.selvedge+&]:mt-11 scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><MessageCircleQuestion aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{ask ? `${name} has a question` : `What the team told ${name}`}{more > 0 ? <span className="text-[15px] font-medium tracking-normal text-[var(--muted)]">and {more} more after it</span> : null}</h2>
+        {/* Above the next question, or it would read as if it were about that one. */}
+        {news && !problem ? <p ref={result} tabIndex={-1} role="status" className="mt-2 text-[15px] font-medium outline-none">{news}</p> : null}
         {ask ? <form key={ask.key} className="mt-3" onSubmit={e => { e.preventDefault(); void answer(said); }}>
             <label htmlFor={field} className="block max-w-[60ch] text-pretty text-[18px] font-semibold leading-snug">{ask.question}</label>
             <p className={`${quiet} mt-1`} id={`${field}-why`}>{ask.why}</p>
@@ -95,7 +97,7 @@ export function Asking({ c }: { c: ProcessingContext }) {
             <div className="mt-3 flex flex-wrap items-center gap-2"><button type="submit" className={primaryButton} disabled={busy || said.trim().length < 2}>Tell {name}</button><button type="button" className={button} disabled={busy} onClick={() => void answer(null)}>Skip</button></div>
             <p id={`${field}-note`} className="mt-2.5 text-[14px] leading-relaxed text-[var(--muted)]">{name} remembers it for the whole team. It closes nothing and changes no figure.</p>
         </form> : null}
-        {problem ? <p role="alert" className="mt-3 text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : news ? <p ref={result} tabIndex={-1} role="status" className="mt-3 text-[15px] font-medium outline-none">{news}</p> : null}
+        {problem ? <p role="alert" className="mt-3 text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
         {answers.length ? <details className={`group ${ask ? 'mt-4 border-t border-[var(--border)] pt-2' : 'mt-1'}`}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[15px] font-medium [&::-webkit-details-marker]:hidden">{ask ? `What the team told ${name} so far` : 'Questions and answers'} · {answers.length}<ChevronDown aria-hidden="true" size={18} className="shrink-0 transition-transform group-open:rotate-180" /></summary>
             <ul className="divide-y divide-[var(--border)]">{answers.map(a => { const may = a.mine || a.open || admin, who = whoDid(a); return <li key={a.id} data-answer={a.answer === null ? 'NONE' : 'SAID'} className="py-3.5">
