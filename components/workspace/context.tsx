@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { forgetDevice, keepDevice } from '@/lib/notify/device';
 import { AUTH_PAGES, startsAfresh } from '@/lib/workspace/auth-pages';
 
 /** SAIC only, three stacked roles: each includes everything the one below it may do. */
@@ -84,7 +85,10 @@ export function WorkspaceProvider({ enabled, children }: { enabled: boolean; chi
         try { sessionStorage.clear(); } catch { /* storage unavailable */ }
         window.location.reload();
     }, [enabled, pathname]);
+    const email = session?.email;
+    useEffect(() => { if (email) void keepDevice(); }, [email]);
     const signOut = useCallback(async () => {
+        await forgetDevice();
         await fetch('/api/workspace/sign-out', { method: 'POST' }).catch(() => undefined);
         setSession(null); setEnded(false);
         // A full load, so no processing result of the signed-out person stays in this tab's memory or storage.

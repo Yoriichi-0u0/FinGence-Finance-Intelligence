@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { CheckCircle2, KeyRound, LoaderCircle } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
 import { primaryButton } from '@/components/demo/shared';
+import { Notices } from '@/components/notify/notices';
 import { plainMessage, ROLE_LABEL, useWorkspace } from './context';
 import { ErrorSummary, Field, useChecks } from './form-checks';
 
@@ -38,7 +39,7 @@ export function AccountPage() {
     }
 
     return <>
-        <PageHeader eyebrow="Workspace" title="Your account" description="Who you are signed in as, and your password." />
+        <PageHeader eyebrow="Workspace" title="Your account" description="Who you are signed in as, your notifications and your password." />
         <div className="grid max-w-2xl gap-5">
             {session ? <Panel>
                 <dl className="grid gap-3 p-4 text-sm sm:grid-cols-3 sm:p-5">
@@ -47,6 +48,7 @@ export function AccountPage() {
                     <div className="min-w-0"><dt className="text-xs text-[var(--muted)]">Organization</dt><dd className="mt-0.5 truncate font-semibold">{session.organization.name}</dd></div>
                 </dl>
             </Panel> : null}
+            <Notices />
             <Panel>
                 <form noValidate className="space-y-4 p-4 sm:p-5" onSubmit={e => void submit(e)}>
                     <div>

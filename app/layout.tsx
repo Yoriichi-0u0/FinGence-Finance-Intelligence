@@ -40,6 +40,8 @@ export const metadata: Metadata = {
     default: "FinGence · Financial Intelligence",
     template: "%s · FinGence",
   },
+  // On an iPhone's home screen: opened without Safari's bars, under this name.
+  appleWebApp: { capable: true, title: "FinGence", statusBarStyle: "default" },
   description:
     "FinGence — Finance + Intelligence. An interactive proof-of-concept for AI-assisted financial analysis and automated reporting for the Sarawak Artificial Intelligence Centre (SAIC).",
 };

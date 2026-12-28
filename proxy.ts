@@ -16,10 +16,12 @@ import { contentSecurityPolicy, makeNonce, NONCE_HEADER } from '@/lib/security/c
  * theme script.
  */
 const OPEN_PAGES = new Set([...AUTH_PAGES, '/welcome']);
+/** What makes FinGence an app on a home screen. A browser reads them without a session, and they hold nothing of anyone. */
+const APP_FILES = ['/manifest.webmanifest', '/sw.js'];
 /** The three fictional documents the public page checks in the visitor's browser. Every other sample still needs a session. */
-const OPEN_FILES = new Set(SAMPLE_FILES.map(name => `/demo/${name}`));
-/** The daily call of the morning check has no session and brings its own secret (lib/server/inbox/cron.ts). */
-const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/reset-password', '/api/workspace/session', '/api/workspace/sign-out', '/api/health', '/api/cron/morning']);
+const OPEN_FILES = new Set([...SAMPLE_FILES.map(name => `/demo/${name}`), ...APP_FILES]);
+/** The calls Vercel makes by itself have no session and bring their own secret (lib/server/cron.ts). */
+const OPEN_APIS = new Set(['/api/workspace/sign-in', '/api/workspace/join', '/api/workspace/reset-password', '/api/workspace/session', '/api/workspace/sign-out', '/api/health', '/api/cron/morning', '/api/cron/notices']);
 
 function signInGate(request: NextRequest): NextResponse | null {
     // Switched on but not set up (a missing or mistyped address or key): outside development that closes the app, never opens it.
@@ -28,8 +30,8 @@ function signInGate(request: NextRequest): NextResponse | null {
     const { pathname } = request.nextUrl;
     if (OPEN_PAGES.has(pathname) || OPEN_FILES.has(pathname) || OPEN_APIS.has(pathname) || request.cookies.has('fingence_session')) return null;
     if (pathname.startsWith('/api/')) return NextResponse.json({ code: 'SIGN_IN_REQUIRED' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
-    // The main address introduces FinGence to someone who is not signed in; any page inside it asks them to sign in.
-    return NextResponse.redirect(new URL(pathname === '/' ? '/welcome' : '/sign-in', request.url));
+    // The main address introduces FinGence to someone who is not signed in; any page inside it, and the app on a home screen, asks them to sign in.
+    return NextResponse.redirect(new URL(pathname === '/' && !request.nextUrl.searchParams.has('app') ? '/welcome' : '/sign-in', request.url));
 }
 
 export function proxy(request: NextRequest) {
