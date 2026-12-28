@@ -9,7 +9,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { ArrowRight } from 'lucide-react';
 import { button, primaryButton } from '@/components/demo/shared';
 import type { Stop } from '@/lib/fin/guide';
-import { nextOf, placeOf, wayTo, type Spot } from '@/lib/fin/round';
+import { nextOf, placeOf, scrollFor, wayTo, type Spot } from '@/lib/fin/round';
 import { useFace, useFin } from './fin';
 import { AssistantFace, AssistantLook, type FinMood } from './mascot';
 import { RoundContext, useRound, type Round } from './round-context';
@@ -62,8 +62,8 @@ export function FinStands({ at, className = '' }: { at: string; className?: stri
 const SIZE = 54;
 /** Into view, if it is not: the card and not only Fin, with the sentence that stands above it. */
 function bring(el: Element, calm: boolean) {
-    const fin = el.getBoundingClientRect(), top = Math.min(document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? Infinity, fin.top);
-    if (top < 90 || fin.bottom + 180 > window.innerHeight - 90) window.scrollTo({ top: Math.max(0, top + window.scrollY - 104), behavior: calm ? 'instant' : 'smooth' });
+    const by = scrollFor(el.getBoundingClientRect(), new DOMMatrixReadOnly(getComputedStyle(el).transform).m42, document.querySelector('[data-fin-says]')?.getBoundingClientRect().top ?? null, window.innerHeight);
+    if (by !== null) window.scrollTo({ top: Math.max(0, window.scrollY + by), behavior: calm ? 'instant' : 'smooth' });
 }
 function Standing({ round, className }: { round: Round; className: string }) {
     const me = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), reads = useFace() === 'reading', [walks, setWalks] = useState(false);
@@ -111,7 +111,7 @@ export function FinSays({ at, as: As = 'div', tail = '', className = '' }: { at:
         <div aria-live="polite"><p className="text-pretty text-[17px] font-semibold leading-snug">{over ? `${now.kind === 'BEGIN' ? 'Your documents are read' : 'That one is looked after'}${next ? '. Shall we go on?' : now.kind === 'BEGIN' ? '.' : ', and it was the last.'}` : now.say}</p>
             {!over && now.why ? <p className="mt-1 text-pretty text-[14px] leading-snug text-[var(--muted)]">{now.why}</p> : null}</div>
         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-            {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{next.go}<ArrowRight aria-hidden="true" size={16} /></button> : null}
+            {next ? <button type="button" onClick={round.goOn} className={primaryButton}>{/* Beside a card, the next stop's own word would read as if it were about this one. */}Next<span className="sr-only">: {next.go}</span><ArrowRight aria-hidden="true" size={16} /></button> : null}
             <button type="button" onClick={round.end} className={button}>{/* Never "Done": beside a payment that would read as the payment being done. */}{next ? 'Stop here' : 'Close'}</button>
             {!over && place.of > 1 ? <span className="ml-auto text-[14px] tabular-nums text-[var(--muted)]">{place.at} of {place.of}</span> : null}
         </div>

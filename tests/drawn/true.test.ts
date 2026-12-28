@@ -9,6 +9,7 @@ import { FinDays } from '../../components/fin/days';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { filesOf, flowOf, pastOf } from '../../lib/drawn/flows';
 import { stateOf, weeksOf } from '../../lib/drawn/mornings';
+import { daysOf } from '../../lib/drawn/days';
 import { toCents } from '../../lib/poc-anomalies/source';
 import type { Work } from '../../lib/workspace/fin-work';
 import type { InboxView, MorningView, Thing } from '../../lib/workspace/inbox';
@@ -33,8 +34,10 @@ describe('a payment beside what its payee was paid before', () => {
         const p = pastOf(c, 'BANK-DEMO-0035')!, html = words(renderToStaticMarkup(createElement(PastDrawn, { past: p, currency: 'MYR' })));
         expect(p.now.cents).toBe(685_000n); expect(p.most.cents).toBe(86_511n); expect(c.outputs.anomalyResolution!.items.find(a => a.row.rowId === 'BANK-DEMO-0035')!.summary).toContain('MYR 865.11');
         expect(p.before.every((b, i) => b.day <= p.now.day && (!i || b.day >= p.before[i - 1].day))).toBe(true); expect(html).toContain(`was paid ${p.before.length} times before, never more than MYR 865.11`); expect(html).toContain('This payment is MYR 6,850.00');
-        const march = c.outputs.bankRows.filter(r => r.counterparty === c.outputs.bankRows.find(x => x.rowId === 'BANK-DEMO-0035')!.counterparty && r.date.startsWith('2026-03') && r.date <= '2026-03-18').length - 1;
+        const march = c.outputs.bankRows.filter(r => r.counterparty === c.outputs.bankRows.find(x => x.rowId === 'BANK-DEMO-0035')!.counterparty && r.date.startsWith('2026-03') && (r.date < '2026-03-18' || (r.date === '2026-03-18' && r.rowId < 'BANK-DEMO-0035'))).length;
         expect(p.before.filter(b => b.date.startsWith('2026-03'))).toHaveLength(march);
+        // Another one on the same day comes after it, as in the rule: it is not among those before, and this one is before that.
+        const next = c.outputs.bankRows.find(r => r.rowId === 'BANK-DEMO-0036')!; expect(next.date).toBe('2026-03-18'); expect(p.before.some(b => b.day === p.now.day)).toBe(false); expect(pastOf(c, 'BANK-DEMO-0036')!.before.at(-1)).toMatchObject({ day: p.now.day, cents: 685_000n });
     });
     it('is not drawn for money that came in, for a record that is not there, or without enough before it', () => { const receipt = c.outputs.bankRows.find(r => toCents(r.signedAmount) > 0n)!; expect(pastOf(c, receipt.rowId)).toBeNull(); expect(pastOf(c, 'x')).toBeNull(); expect(pastOf({ ...c, outputs: { ...c.outputs, history: { ...c.outputs.history, accepted: false }, bankRows: c.outputs.bankRows.filter(r => r.rowId === 'BANK-DEMO-0035') } }, 'BANK-DEMO-0035')).toBeNull(); });
 });
@@ -50,7 +53,17 @@ describe('the mornings', () => {
         expect(weeksOf(view('2027-01-04', m('2027-01-02', 'QUIET'))).days).toBe(7); expect(weeksOf(view('2026-12-30')).weeks).toEqual([]);
     });
 });
+it('no morning is out of reach: one from months ago has its week, the empty weeks before it are left out, and so has one the clock calls tomorrow', () => {
+    const at = (day: string) => ({ id: day, day, status: 'QUIET', things: [] }) as unknown as MorningView, days = ['2026-12-31', '2026-12-28', '2026-09-02', '2026-06-10'], { weeks } = weeksOf({ inbox: null, today: '2026-12-30', due: '2026-12-29', mornings: days.map(at) } as InboxView);
+    expect(weeks.flat().flatMap(d => d?.mornings.map(m => m.day) ?? []).sort()).toEqual([...days].sort()); expect(weeks).toHaveLength(9); expect(weeks[7].some(d => d?.mornings.length)).toBe(true); expect(weeks[0].map(d => d?.date.slice(8) ?? null)).toEqual(['28', '29', '30', '31', null]);
+});
+it('Fin\'s days are days of the calendar, each once, also where the clock changes', () => {
+    for (const [zone, since] of [['America/New_York', '2026-10-10T03:30:00Z'], ['Europe/Berlin', '2026-10-01T22:30:00Z'], ['Asia/Kuching', '2026-11-28T16:30:00Z']]) {
+        const works = [{ id: 'w', at: '2026-10-25T01:30:00Z', byItself: true } as Work, { id: 'x', at: '2026-11-01T06:30:00Z', byItself: false } as Work], days = daysOf(works, since, false, zone).map(d => d.day); expect(days).toHaveLength(31); expect(new Set(days).size).toBe(31); expect(days.every((d, i) => !i || Date.parse(d) - Date.parse(days[i - 1]) === 86_400_000), zone).toBe(true);
+    }
+    expect(daysOf([{ id: 'x', at: '2026-11-01T06:30:00Z', byItself: false } as Work], '2026-10-10T03:30:00Z', false, 'America/New_York').filter(d => d.works.length).map(d => d.day)).toEqual(['2026-11-01']);
+});
 it('Fin\'s days have a pixel for each piece of work, and say when the list does not reach back', () => {
     const w = (at: string, byItself: boolean, i: number) => ({ id: `w${i}`, at, byItself }) as Work, draw = (cut: boolean) => renderToStaticMarkup(createElement(FinDays, { works: [w('2026-12-20T03:00:00Z', true, 1), w('2026-12-20T04:00:00Z', false, 2), w('2026-12-22T04:00:00Z', true, 3)], since: '2026-11-28T04:00:00Z', cut, name: 'Mira' }));
-    expect(draw(false).match(/aspect-square/g)).toHaveLength(3); expect(words(draw(false))).toContain('Mira worked on 2 of the last 30 days'); expect(draw(true)).toContain('border-dotted'); expect(draw(false)).not.toContain('border-dotted');
+    expect(draw(false).match(/aspect-square/g)).toHaveLength(3); expect(words(draw(false))).toContain('Mira worked on 2 days between 28 Nov and 28 Dec'); expect(draw(true)).toContain('border-dotted'); expect(draw(false)).not.toContain('border-dotted');
 });

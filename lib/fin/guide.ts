@@ -4,7 +4,7 @@ import { money, formatValue } from '../grounded-qa/facts';
 import { toCents } from '../poc-anomalies/source';
 import type { ProcessingContext } from '../demo/pipeline';
 import { readToday, type Open } from '../today';
-import { standing, type MorningView } from '../workspace/inbox';
+import { standing, type MorningView, type Thing } from '../workspace/inbox';
 import { itemOf, type Work } from '../workspace/work';
 import type { FinPage } from './contracts';
 
@@ -50,6 +50,9 @@ const amountOf = (o: Open, currency: string) => { const cents = toCents(o.amount
 /** The first thing to do; the card says the rest. */
 const first = (words: string) => /^.+?[.!?](?= |$)/.exec(words)?.[0] ?? words;
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1).replace(/\.$/, '')}.`;
+/** What Fin saw about it that morning, when that fits in one short sentence. */
+const WHY_MAX = 150;
+const sawIn = (x: Thing) => { const saw = first((x.content.sentences[0] ?? []).map(s => 'text' in s ? s.text : s.value).join('').trim()); return saw && saw.length <= WHY_MAX ? saw : null; };
 /** What to do about an open record that no pattern was seen in, and why it is open. */
 const PLAIN = {
     UNIDENTIFIED: { say: 'Find out what it was for, then record it in your books.', why: 'Your books do not hold it.' },
@@ -62,10 +65,14 @@ export function roundOf({ context: c, work, questions, morning }: GuideInput): S
     const t = readToday(c);
     if (!c || !t) {
         const things = standing(morning).filter(x => x.kind === 'OPEN');
-        if (things.length) return things.map((x): Stop => ({ key: `morning:${x.id}`, kind: 'MORNING', page: '/inbox', at: x.content.item, about: x.content.title, say: x.content.end ? `${x.content.end.kind === 'ASK' ? 'Find: ' : ''}${first(x.content.end.text)}` : PLAIN.OTHER.say, why: 'It was new in these papers, and nobody has settled it.', go: 'Show me' }));
+        if (things.length) return things.map((x): Stop => ({ key: `morning:${x.id}`, kind: 'MORNING', page: '/inbox', at: x.content.item, about: x.content.title, say: x.content.end ? `${x.content.end.kind === 'ASK' ? 'Find: ' : ''}${first(x.content.end.text)}` : PLAIN.OTHER.say, why: sawIn(x) ?? 'It was new in these papers, and nobody has settled it.', go: 'Show me' }));
         return [{ key: 'begin', kind: 'BEGIN', page: '/data', at: null, about: null, say: 'Give me a bank statement and the books of the same month, or try a sample.', why: 'No period is open, so there is nothing to show yet.', go: 'Choose documents' }];
     }
     const on = new Map((work ?? []).filter(w => w.processingId === c.processingId).map(w => [w.item, w])), stops: Stop[] = [];
+    // First what is not in the figures: it can be the missing half of an open payment, so nobody corrects the books before looking at it.
+    const { documents, rows } = attentionCounts(c);
+    if (documents) stops.push({ key: `aside:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.setAside, about: null, say: `I could not use ${many(documents, 'one document', 'documents')}. Look at the reason.`, why: 'Nothing from it is in your figures.', go: 'See why' });
+    if (rows) stops.push({ key: `held:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.heldBack, about: null, say: `I left ${many(rows, 'one row', 'rows')} out. Compare ${rows === 1 ? 'it' : 'them'} with the paper.`, why: `I could not read ${rows === 1 ? 'it' : 'them'} for sure, so no total holds ${rows === 1 ? 'it' : 'them'}.`, go: 'See why' });
     // One that a teammate is on, or that is done, needs nobody else. What this person took comes first: they said they would look.
     const open = t.open.filter(o => { const w = on.get(o.item); return !w || (w.state === 'TAKEN' && (w.mine || w.gone)); }), mine = (o: Open) => on.get(o.item)?.mine ?? false, left = new Map(needsYou(c).map(r => [itemOf(r), r.reconciliation]));
     for (const o of [...open.filter(mine), ...open.filter(o => !mine(o))]) {
@@ -74,9 +81,6 @@ export function roundOf({ context: c, work, questions, morning }: GuideInput): S
             say: seen ? first(seen.check) : plain.say, why: mine(o) ? 'You said you would look into it.' : seen ? sentence(seen.saw) : plain.why, go: 'Show me' });
     }
     if (questions) stops.push({ key: `question:${c.processingId}`, kind: 'QUESTION', page: '/', at: AT.question, about: null, say: `I have ${many(questions, 'a question', 'questions')} for you. I remember the answer for the whole team.`, why: 'No paper says it, so only a person can.', go: 'Hear it' });
-    const { documents, rows } = attentionCounts(c);
-    if (documents) stops.push({ key: `aside:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.setAside, about: null, say: `I could not use ${many(documents, 'one document', 'documents')}. Look at the reason.`, why: 'Nothing from it is in your figures.', go: 'See why' });
-    if (rows) stops.push({ key: `held:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.heldBack, about: null, say: `I left ${many(rows, 'one row', 'rows')} out. Compare ${rows === 1 ? 'it' : 'them'} with the paper.`, why: `I could not read ${rows === 1 ? 'it' : 'them'} for sure, so no total holds ${rows === 1 ? 'it' : 'them'}.`, go: 'See why' });
     // Only what Today says as well: with anything open or unsure, the report is not the next thing.
     if (!stops.length && !t.open.length && !t.notes.length && t.high) stops.push({ key: `report:${c.processingId}`, kind: 'REPORT', page: '/reports', at: null, about: null, say: `${t.headline}. The report is ready.`, why: 'Nothing in this period waits for anybody.', go: 'Open the report' });
     return stops;
