@@ -15,6 +15,7 @@ import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
+import { useWatchNote, Watching } from '@/components/fin/watching';
 import { CashLine } from '@/components/woven/cash-line';
 import { Fold, useOpenedByLink } from '@/components/fold';
 import { Cloth } from '@/components/woven/cloth';
@@ -41,7 +42,7 @@ const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';
 const waits = 'mt-2.5 flex sm:w-fit min-h-11 items-center gap-2.5 rounded-2xl bg-[var(--need)] px-4 py-2 text-[15px] font-semibold text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2 sm:px-5';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length, unsettled = months?.list.filter(m => m.state !== 'agrees') ?? [];
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
     const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
@@ -52,7 +53,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             {/* The top bar says this on a screen. */}
             <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="max-w-[22ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:max-w-none @[46rem]:text-[46px]">{t.headline}</h1>
-            {t.notes.length ? <CheckFirst notes={t.notes} /> : null}
+            {notes.length ? <CheckFirst notes={notes} /> : null}
         </header>
         <Cloth woven={t.woven} still={still} hang={{
             ids: t.open.map(o => o.id), more: ids => <More open={ids.map(id => tags.get(id)!)} shown={n - ids.length} />,
@@ -67,7 +68,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             </ul>,
         }} />
         {/* After what is open: an offer to look into it never pushes it off the first screen. */}
-        <div className="relative @[60rem]:pl-32"><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /></div>
+        <div className="relative @[60rem]:pl-32"><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} />
 
         {entries ? <Line id="entries" kind="drafted" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}><Stitch kind="loose" size={22} />{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
