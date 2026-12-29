@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ usePathname: () => '/cases', useRouter: () => ({ push: () => undefined, prefetch: () => undefined }) }));
 import { differ } from '../../components/cases/both-sides';
 import { CasesPage } from '../../components/cases/overview';
-import { StoryShown } from '../../components/cases/story';
+import { StoryPage, StoryShown } from '../../components/cases/story';
 import { CASES, storyOf, type Story } from '../../lib/cases';
 import { lettersOf, longestOf, pairsOf } from '../../lib/cases/drawn';
 import { countOf, GLANCE } from '../../lib/cases/glance';
@@ -91,3 +91,4 @@ it('leaves the arrows to every control that moves with them, and loads nothing o
     for (const own of ['input', 'dialog', '[role=tablist]', '[role=slider]', '[role=radiogroup]', '[role=menu]', '[role=listbox]']) expect(OWN_KEYS.split(',')).toContain(own);
     const source = readFileSync('components/cases/story.tsx', 'utf8'); expect(source).toContain('closest?.(OWN_KEYS)'); expect(source).not.toMatch(/from '\.\/overview'|cases\/glance'/);
 });
+it('begins anew with each story, so none is ever seen under the title of another', () => { const at = (slug: string) => StoryPage({ slug, today: '2026-12-29', step: 1 }) as { key: string | null }; expect(at('split').key).toBe('split'); expect(at('paid-back').key).toBe('paid-back'); });

@@ -29,8 +29,12 @@ const known = new Map<string, Promise<Story>>();
 const story = (c: Case) => known.get(c.slug) ?? known.set(c.slug, storyOf(c.kind).catch(e => { known.delete(c.slug); throw e; })).get(c.slug)!;
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** One case, told day by day. `step`: where the address says to begin, so a reload stays where it was. */
-export function StoryPage({ slug, today, step }: { slug: string; today: string; step: number }) {
+/** `step`: where the address says to begin, so a reload stays where it was. */
+type At = { slug: string; today: string; step: number };
+/** Another story is another page: nothing of the one before, its words or its fault, may stand under the new title. */
+export const StoryPage = (at: At) => <OneStory key={at.slug} {...at} />;
+/** One case, told day by day. */
+function OneStory({ slug, today, step }: At) {
     const c = CASES.find(x => x.slug === slug)!, [told, setTold] = useState<Story | null>(null), [failed, setFailed] = useState(false), [tries, setTries] = useState(0), n = CASES.indexOf(c), next = CASES[n + 1], before = CASES[n - 1];
     useEffect(() => { let here = true; story(c).then(s => { if (!here) return; setTold(s); if (next) void story(next).catch(() => undefined); }, () => { if (here) setFailed(true); }); return () => { here = false; }; }, [c, next, tries]);
     return <div data-story={slug}>
