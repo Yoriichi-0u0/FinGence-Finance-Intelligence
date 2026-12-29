@@ -80,10 +80,10 @@ const LATE = /\b(?:latest|last|most recent)\b/i;
 const GOES_ON = new RegExp(`^(?: on #\\d+#)?,? (?:and|while) the ${TOP}${KIND} (?:was|is) #(\\d+)#`, 'i');
 /**
  * "The largest earlier payment was …" names a payment from before the open one it is compared with. The figures of a wrong one are
- * real, so no other check sees it: the open payment itself, or one that came after it. `latest`: the day of the last payment before the open one,
+ * real, so no other check sees it: the open payment itself, or one that came after it. `latest`: the payee and the day of the last payment before the open one,
  * where the records are at hand. Then "the latest earlier payment" has to be that one, and not the last of an older month that was looked up.
  */
-export function notEarlier(part: CheckedPart, byId: Map<string, Fact>, latest: string | null = null): string | null {
+export function notEarlier(part: CheckedPart, byId: Map<string, Fact>, latest: { payee: string; day: string } | null = null): string | null {
     const day = (f?: Fact) => f?.fields.date?.kind === 'DATE' ? f.fields.date.iso : null, who = (f?: Fact) => f?.fields.counterparty?.kind === 'TEXT' ? f.fields.counterparty.text : null;
     const open = part.cited.map(id => byId.get(id)).filter(f => f?.label.startsWith('Needs a person #') && day(f) && who(f));
     for (const s of part.sentences) {
@@ -93,7 +93,7 @@ export function notEarlier(part: CheckedPart, byId: Map<string, Fact>, latest: s
             const x = s[Number(n)], f = 'ref' in x ? byId.get(x.ref.split('.')[0]) : undefined, at = day(f), same = open.filter(o => who(o) === who(f));
             // With two open payments to one payee, the first really is earlier than the second.
             if (at && same.length && same.every(o => at >= day(o)!)) return `it calls the payment of ${at} earlier, but that is not before the open payment of ${day(same[0])} to the same payee. Look for this payee's payments before that day (transactions with "to" set to an earlier month) and name one of those, or say that there are none`;
-            if (late && at && latest && at < latest && same.length) return `it calls the payment of ${at} the latest earlier one, but this payee was also paid on ${latest}. Name that one (transactions with sort LATEST, up to this month), or say up to which month you looked`;
+            if (late && at && latest && who(f) === latest.payee && at < latest.day && same.length) return `it calls the payment of ${at} the latest earlier one, but this payee was also paid on ${latest.day}. Name that one (transactions with sort LATEST, up to this month), or say up to which month you looked`;
         }
     }
     return null;

@@ -162,10 +162,15 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
     return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, items.map(i => i.item!), explained) } : null;
 }
 
-/** The day of the last payment to the same payee, or receipt from it, before this one: from all the bank records there are. */
-export function lastBefore(index: GroundingIndex, bankRecordId: string | null): string | null {
-    const all = [...index.history, ...index.rows], own = all.find(x => x.rowId === bankRecordId) ?? null;
-    return own && namesCounterparty(own) ? all.filter(x => x.counterparty === own.counterparty && x.direction === own.direction && x.date < own.date).reduce<string | null>((day, x) => !day || x.date > day ? x.date : day, null) : null;
+/**
+ * The last payment to the same payee, or receipt from it, before this one: from all the bank records there are. One on the same day is not
+ * counted, because a bank statement does not say which of the two came first.
+ */
+export function lastBefore(index: GroundingIndex, bankRecordId: string | null): { payee: string; day: string } | null {
+    const all = [...index.history, ...index.rows], own = all.find(x => x.rowId === bankRecordId);
+    if (!own || !namesCounterparty(own)) return null;
+    const day = all.filter(x => x.counterparty === own.counterparty && x.direction === own.direction && x.date < own.date).map(x => x.date).sort().at(-1);
+    return day ? { payee: own.counterparty, day } : null;
 }
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
