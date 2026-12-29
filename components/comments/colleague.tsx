@@ -20,8 +20,8 @@ export function ColleagueFace({ who, size, className = '' }: { who: string; size
     return <svg aria-hidden="true" focusable="false" data-colleague={who} viewBox="0 0 12 12" width={size} height={size} shapeRendering="crispEdges" className={`shrink-0 ${className}`}>{[...paths].map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</svg>;
 }
 
-/** What tells them from everybody else, wherever a name of theirs stands. */
-export const MadeUp = () => <span data-made-up="" className="inline-block whitespace-nowrap rounded border border-dashed border-[var(--border-strong)] px-1.5 text-[12px] font-medium leading-[1.45] text-[var(--muted-strong)]"><span className="sr-only">, </span>made up</span>;
+/** What tells them from everybody else, wherever a name of theirs stands. Inline, not `inline-block`: Safari counts a box's own line in cut words, and puts "…" behind a whole sentence. */
+export const MadeUp = () => <span data-made-up="" className="whitespace-nowrap rounded border border-dashed border-[var(--border-strong)] px-1.5 text-[12px] font-medium leading-[1.45] text-[var(--muted-strong)]"><span className="sr-only">, </span>made up</span>;
 
 /** Who they are, once and in plain words, on the page of the company they belong to. */
 export function Colleagues({ className = '' }: { className?: string }) {

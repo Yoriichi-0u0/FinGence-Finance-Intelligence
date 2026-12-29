@@ -19,6 +19,8 @@ describe('a made-up colleague', () => {
         for (const who of COLLEAGUES) for (const html of [list([one(who)]), list([one(who)], false), renderToStaticMarkup(createElement(Who, { x: one(who), face: true }))]) { expect(text(html), who).toContain(`${who}, made up`); expect(html.match(/<svg/g), who).toHaveLength(1); expect(html).toMatch(new RegExp(`<svg aria-hidden="true"[^>]*data-colleague="${who}"`)); expect(html).not.toContain('(made up)'); }
         // The words are never hidden, on paper or on a phone.
         const mark = /<span data-made-up="" class="([^"]*)"/.exec(list([one('Finance lead')]))![1]; expect(mark).not.toMatch(/hidden|sr-only/);
+        // Safari: a box of its own would end a whole sentence on a morning card with "…".
+        expect(mark).not.toMatch(/inline-(block|flex)/);
     });
     it('never lends its look to a real person: a teammate stands there as before', () => { const html = list([real]); expect(html).not.toMatch(/<svg|made up|data-made-up/); expect(text(html)).toContain('Ben,'); expect(list([real, one('Accounts clerk')]).match(/data-colleague/g)).toHaveLength(1); });
     it('never shows the top of a third line under two: words that are cut have no padding of their own', () => {
