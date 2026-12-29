@@ -6,7 +6,7 @@ import { MAX_ROWS, underSameReference } from '../../fin/tools';
 import { formatValue, money, type Fact } from '../../grounded-qa/facts';
 import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
 import { toCheck } from '../../anomalies/resolve';
-import { namesCounterparty, toCents } from '../../poc-anomalies/source';
+import { comparableName, namesCounterparty, toCents } from '../../poc-anomalies/source';
 import { itemOf } from '../../workspace/work';
 import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
@@ -169,7 +169,7 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
 export function lastBefore(index: GroundingIndex, bankRecordId: string | null): { payee: string; day: string } | null {
     const all = [...index.history, ...index.rows], own = all.find(x => x.rowId === bankRecordId);
     if (!own || !namesCounterparty(own)) return null;
-    const day = all.filter(x => x.counterparty === own.counterparty && x.direction === own.direction && x.date < own.date).map(x => x.date).sort().at(-1);
+    const name = comparableName(own.counterparty), day = all.filter(x => comparableName(x.counterparty) === name && x.direction === own.direction && x.date < own.date).map(x => x.date).sort().at(-1);
     return day ? { payee: own.counterparty, day } : null;
 }
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
