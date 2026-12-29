@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +61,10 @@ describe('the made-up colleagues in the threads', () => {
         const r = await runAgentTool(env, { name: 'team_answers', arguments: { about: stranger.payee } }, ledger); expect(r.ok && r.facts.length).toBe(3); expect(JSON.stringify(r)).toMatch(/Accounts clerk \(made up\)/); expect(JSON.stringify(r)).toMatch(/Kitchen manager \(made up\)/); expect(known.explained.size).toBe(0);
         // Nor is it called a teammate's word where Fin gives its source.
         expect(r.ok && r.facts.map(f => f.label)).toEqual(Array(3).fill('What a made-up colleague said'));
+    });
+    it('stand beside no payment of another company that happens to have the same ID, on the page or for Fin', async () => {
+        const docs = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'].map((name): DocumentInput => ({ name, bytes: new TextEncoder().encode(readFileSync(join('public/demo', name), 'utf8').replace(/\bDEMO-001\b/g, 'DEMO-004')), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' })), c = await processDocuments(docs); expect(c.scope?.businessId).toBe('DEMO-004'); expect(needsYou(c).length).toBeGreaterThan(0);
+        const said = colleaguesSay(Date.parse('2028-12-31T00:00:00Z')), records = new Set(recordNames(c).values()); expect(said.some(x => records.has(x.record))).toBe(false); expect(knownFrom([], [], c, said)).toBeNull();
     });
     it('take no room from what people said, however much they say', async () => {
         const p = await savedPeriod(new Headers({ host: 'localhost:3000', cookie: w.other }), run, deps); if (!p.ok) throw Error(p.code); const c = p.index.context, names = recordNames(c), made = colleaguesSay(NOW), records = [...new Set(made.map(x => x.record))].filter(r => [...names.values()].includes(r)), others = [...names].filter(([item, r]) => item.startsWith('bank:') && !records.includes(r)).slice(-26).map(([, r]) => r);
