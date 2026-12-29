@@ -62,7 +62,7 @@ export function inWords(p: Planted): string {
 function sayOn(p: Planted, nth: number): Comment[] {
     const lines = linesOf(p);
     if (!lines.length) return [];
-    // Fin says it on the next working day. What it said before their first day, they take up in turn.
+    // Fin says it the next morning, also on a Saturday; they speak from the next working day on. What it said before their first day, they take up in turn.
     const next = later(p.day, 1), first = next >= COLLEAGUES_FROM ? next : later(COLLEAGUES_FROM, nth % 3), onBank = p.item.startsWith('bank:'), date = onBank ? p.day : p.posted, title = inWords(p);
     const record = onBank ? `${bankRecord({ date, signedAmount: `${p.out ? '-' : ''}${money(p.cents)}`, subject: subjectOf({ direction: p.out ? 'Debit' : 'Credit', counterparty: p.payee, description: '' })! })}|1` : `${booksRecord({ date, signedCents: `${p.out ? '-' : ''}${p.cents}`, description: p.memo })}|1`;
     return lines.map((l, n): Comment => { const held = p.ends ? later(p.ends, 1) : first, ends = held > first ? held : first, id = `made-up:${p.bankId}:${n + 1}`; return { id, record, title, said: l.said, normal: false, by: `${l.who} (made up)`, madeUp: l.who, mine: false, at: timeOn(l.after === 'ENDS' ? ends : later(first, l.after), id, n), again: null }; });

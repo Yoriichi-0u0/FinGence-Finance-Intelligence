@@ -120,6 +120,8 @@ export function oneLetterApart(a: string, b: string): boolean {
     const [long, short] = a.length > b.length ? [a, b] : [b, a];
     return long.slice(i + 1) === short.slice(i) && /\p{L}/u.test(long[i]);
 }
+/** Of two names one letter apart: whether two neighbours changed places. */
+const swapped = (a: string, b: string) => a.length === b.length && [...a].filter((c, i) => c !== b[i]).length === 2;
 /** The name and every form of it with one sign left out: two names one letter apart share one of these. */
 const forms = (name: string) => [name, ...Array.from(name, (_, i) => name.slice(0, i) + name.slice(i + 1))];
 
@@ -199,7 +201,7 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
             if (pair) add('SAME_AMOUNT_AGAIN', 'MEDIUM', [pair], `exactly the same amount already went to ${who} on ${longDate(pair.row.date)}`, compare(pair, 'If it is one purchase'));
 
             const close = !x.paid.length && !PAY.test(p.row.description) ? [...new Set(forms(p.payee).flatMap(f => known.get(f) ?? []))].filter(n => oneLetterApart(n, p.payee)).sort()[0] : undefined;
-            if (close) { const list = payees.get(close)!.paid, name = list.at(-1)!.row.counterparty.trim(); add('NAME_CLOSE_TO_ANOTHER', 'MEDIUM', list, `the name is one letter away from ${name}, paid ${list.length} times before`, `Check that this is ${name}, and that the money went to its usual bank account, before you pay again.`); }
+            if (close) { const list = payees.get(close)!.paid, name = list.at(-1)!.row.counterparty.trim(); add('NAME_CLOSE_TO_ANOTHER', 'MEDIUM', list, `${swapped(close, p.payee) ? 'two letters are swapped in the name of' : 'the name is one letter away from'} ${name}, paid ${list.length} times before`, `Check that this is ${name}, and that the money went to its usual bank account, before you pay again.`); }
 
             const base = x.paid.length >= L.baselinePayments || (x.paid.length >= L.knownPayments && p.day - x.paid[0].day >= L.baselineDays);
             // A payee known for a few ringgit of charges says nothing about a loan from the same bank.

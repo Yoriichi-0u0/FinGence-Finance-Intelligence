@@ -1,4 +1,4 @@
-import { whyItStays } from '../anomalies/explained';
+import { otherAmount, whyItStays } from '../anomalies/explained';
 import { toCheck } from '../anomalies/resolve';
 import { attentionCounts, needsYou } from '../demo/attention';
 import { money, formatValue } from '../grounded-qa/facts';
@@ -78,10 +78,10 @@ export function roundOf({ context: c, work, questions, morning }: GuideInput): S
     const open = t.open.filter(o => { const w = on.get(o.item); return !w || (w.state === 'TAKEN' && (w.mine || w.gone)); }), mine = (o: Open) => on.get(o.item)?.mine ?? false, left = new Map(needsYou(c).map(r => [itemOf(r), r]));
     for (const o of [...open.filter(mine), ...open.filter(o => !mine(o))]) {
         const a = amountOf(o, t.currency), seen = toCheck(c.outputs.anomalyResolution, o.item.replace(/^bank:/, '')), r = left.get(o.item), plain = PLAIN[r?.reconciliation ?? 'OTHER'];
-        // The books hold it, and not as the bank does: then both amounts say more than that it looks unusual.
+        // The books hold it, and not as the bank does: then what differs says more than that it looks unusual. A difference alone gets a prepared entry and no question, so it also says why this one is asked.
         const apart = r && !seen && c.outputs.anomalyResolution?.items.some(x => x.row.rowId === r.bankRecordId && x.disputed) ? whyItStays(c, r) : null;
         stops.push({ key: `record:${c.processingId}:${o.item}`, kind: 'RECORD', page: o.href as FinPage, at: o.item, about: `${a.words} ${a.out ? 'to' : 'from'} ${o.payee}, ${o.date}`,
-            say: seen ? first(seen.check) : apart ? 'Check which amount is right, then correct the other one.' : plain.say, why: mine(o) ? 'You said you would look into it.' : seen ? sentence(seen.saw) : apart ?? plain.why, go: 'Show me' });
+            say: seen ? first(seen.check) : apart ? otherAmount(c, r!.bankRecordId) ? 'Check which amount is right, then correct the other one.' : 'Compare the bank with your books, then correct your books.' : plain.say, why: mine(o) ? 'You said you would look into it.' : seen ? sentence(seen.saw) : apart ? `${apart} The payment looks unusual too, so somebody should look before anything is corrected.` : plain.why, go: 'Show me' });
     }
     if (questions) stops.push({ key: `question:${c.processingId}`, kind: 'QUESTION', page: '/', at: AT.question, about: null, say: `I have ${many(questions, 'a question', 'questions')} for you. I remember the answer for the whole team.`, why: 'No paper says it, so only a person can.', go: 'Hear it' });
     // Only what Today says as well: with anything open or unsure, the report is not the next thing.

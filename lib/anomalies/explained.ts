@@ -29,6 +29,13 @@ export function withExplained(c: ProcessingContext, said: ReadonlyMap<string, Ex
     return { ...c, quarantine: c.quarantine.filter(q => q.kind !== 'ANOMALY_CANDIDATE' || !now.has(q.reference)), outputs: { ...c.outputs, report, anomalyResolution: { ...before, items, ...counts } } };
 }
 
+/** The one entry that the books hold for this bank record on the same side, with another amount. Null where that is not the only thing that differs. */
+export function otherAmount(c: ProcessingContext, bankRecordId: string | null): { bank: bigint; books: bigint } | null {
+    const o = c.outputs, held = o.anomalyResolution?.items.find(a => a.row.rowId === bankRecordId)?.disputed, bank = o.reconciliation?.rows.bank.find(b => b.recordId === bankRecordId), entry = held?.length === 1 ? o.reconciliation?.rows.ledger.find(l => l.recordId === held[0]) : undefined;
+    if (!bank || !entry) return null;
+    const at = BigInt(bank.signedCents), here = BigInt(entry.signedCents);
+    return at !== here && at < 0n === here < 0n ? { bank: at, books: here } : null;
+}
 /** Why an open record stays open whatever is said about it, in one sentence from the records; null when a reason is all it waits for. */
 export function whyItStays(c: ProcessingContext, r: { bankRecordId: string | null; ledgerRecordIds: string[] }): string | null {
     const o = c.outputs, currency = c.scope!.currency, amount = (cents: bigint) => formatValue(money(cents < 0n ? -cents : cents, currency));
@@ -37,6 +44,7 @@ export function whyItStays(c: ProcessingContext, r: { bankRecordId: string | nul
     const flagged = o.anomalyResolution?.items.find(a => a.row.rowId === r.bankRecordId);
     if (flagged && contradictsItself(flagged)) return 'The bank record contradicts itself, so it stays open until the bank corrects it.';
     const ledger = o.reconciliation?.rows.ledger ?? [], entries = (r.ledgerRecordIds.length ? r.ledgerRecordIds : flagged?.disputed ?? []).flatMap(id => ledger.find(l => l.recordId === id) ?? []), bank = o.reconciliation?.rows.bank.find(b => b.recordId === r.bankRecordId);
+    if (bank && entries.length === 1 && BigInt(entries[0].signedCents) < 0n !== BigInt(bank.signedCents) < 0n) { const way = (cents: string) => BigInt(cents) < 0n ? 'out' : 'in'; return `The bank has it as money ${way(bank.signedCents)} and your books as money ${way(entries[0].signedCents)}, so it stays open until that is corrected.`; }
     if (bank && entries.length === 1 && entries[0].signedCents !== bank.signedCents) return `The bank has ${amount(BigInt(bank.signedCents))} and your books ${amount(BigInt(entries[0].signedCents))}, so it stays open until one of them is corrected.`;
     return entries.length ? 'Your books hold it in a way that does not agree with the bank, so it stays open until that is corrected.' : 'Your books do not hold it, so it stays open until it is entered there.';
 }

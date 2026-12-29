@@ -49,7 +49,7 @@ function waitsFor(c: ProcessingContext, r: NeedsYouRecord): Ending {
     const flagged = c.outputs.anomalyResolution?.items.find(a => a.row.rowId === r.bankRecordId), patterns = flagged ? patternsOf(flagged) : [], books = !flagged?.booked, reason = patterns.length > 0;
     if (!r.bankRecordId || flagged?.disputed) return { how: 'PERSON', books, reason, text: whyItStays(c, r) ?? '' };
     const until = [...(books ? ['the books hold it'] : []), ...(reason ? ['somebody who knows says that it is right'] : [])].join(' and ');
-    return { how: 'PERSON', books, reason, text: `It stays open until ${until}${patterns.some(p => MADE_TWICE.has(p.ruleId)) ? ', or until the money is back' : ''}.` };
+    return { how: 'PERSON', books, reason, text: `It stays open until ${until}${patterns.some(p => MADE_TWICE.has(p.ruleId)) ? ', or until the money is back and the books hold both' : ''}.` };
 }
 
 export async function storyOf(kind: CaseKind): Promise<Story> {
