@@ -1,5 +1,5 @@
 /**
- * Today, as facts: the one thing to know about a run, what needs a person, what was settled without one, and the cash.
+ * Today, as facts: the one thing to know about a run, what needs a person, what was done without one, and the cash.
  *
  * It concludes nothing of its own. What is open comes from the shared "Needs you" rule (lib/demo/attention.ts), the cloth and
  * its counts from lib/woven, entries and months from the reconciliation, the plan from lib/cash-forecast, and how far to
@@ -113,7 +113,7 @@ export function nextNet(o: ProcessingContext['outputs']): { net: string; detail:
     return next && { net: next.net, detail: `${monthName(next.period)}, ${next.from === 'CASH_PLAN' ? 'from the cash plan' : 'six-month average'}` };
 }
 
-/** How many months that are not settled are named before the rest are counted. */
+/** How many months that do not agree yet are named before the rest are counted. */
 const NAMED_MONTHS = 3;
 function monthsOf(c: ProcessingContext, open: Stitch[]): Today['months'] {
     const r = c.outputs.resolution, alone = new Set(c.outputs.notReconciled.map(n => n.period)), all = [...new Set([...c.scope!.months, ...alone])].sort();
@@ -123,13 +123,13 @@ function monthsOf(c: ProcessingContext, open: Stitch[]): Today['months'] {
         const waits = open.filter(s => dateOf(s).startsWith(period)), status = r.periods.find(p => p.period === period)?.status, name = monthName(period, !oneYear(all));
         if (alone.has(period)) { said.push(`${name} was not compared.`); return { period, name, state: 'apart', word: 'Not compared' }; }
         if (waits.length) { said.push(`${name} waits for ${waits.length === 1 ? waits[0].payee : `${waits.length} records`}.`); return { period, name, state: 'loose', word: 'Waits' }; }
-        if (r.status !== 'CHECKS_FAILED' && (status === 'BALANCED' || status === 'BALANCED_AFTER_ENTRIES')) return { period, name, state: 'agrees', word: 'Settled' };
+        if (r.status !== 'CHECKS_FAILED' && (status === 'BALANCED' || status === 'BALANCED_AFTER_ENTRIES')) return { period, name, state: 'agrees', word: 'Agrees' };
         said.push(`The checks for ${name} did not all pass.`);
-        return { period, name, state: 'loose', word: 'Not settled' };
+        return { period, name, state: 'loose', word: 'Not confirmed' };
     });
-    const done = list.filter(m => m.state === 'agrees').length, rest = said.length - NAMED_MONTHS, where = done === all.length ? 'every month' : 'the settled months';
+    const done = list.filter(m => m.state === 'agrees').length, rest = said.length - NAMED_MONTHS, where = done === all.length ? 'every month' : `${done} ${many(done, 'month')}`;
     return {
-        title: done === all.length ? `All ${done} months are settled` : done ? `${done} of ${all.length} months are settled` : 'No month is settled yet', list,
+        title: done === all.length ? `All ${done} months agree` : done ? `${done} of ${all.length} months ${many(done, 'agrees', 'agree')}` : 'No month agrees yet', list,
         detail: [...(done ? [`${r.entries.length ? 'With the prepared entries, your' : 'Your'} books agree with the bank in ${where}.`] : []), ...said.slice(0, NAMED_MONTHS), ...(rest > 0 ? [`${rest} more ${many(rest, 'month waits', 'months wait')}.`] : [])].join(' '),
     };
 }

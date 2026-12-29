@@ -2,8 +2,8 @@
 
 /**
  * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on tags tied
- * to their place in the cloth, so on a phone both are on the first screen. Then what was settled, the entries, the cash, the
- * months and how it was all checked. What is settled waits behind a line that says its result; what is open never does.
+ * to their place in the cloth, so on a phone both are on the first screen. Then what was done without anybody, the entries, the cash, the
+ * months and how it was all checked. What needs nobody waits behind a line that says its result; what is open never does.
  *
  * Every figure and every claim comes from lib/today. Nothing here can be approved or changed: the page shows what FinGence
  * concluded and links to where the detail is.
@@ -173,7 +173,7 @@ function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
     const row = (icon: ReactNode, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label} className="border-t border-[var(--border)]"><To href={href} className="grid h-full min-h-14 grid-cols-[24px_1fr] grid-rows-[1fr_auto] gap-x-2.5 py-2.5 transition-colors hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="row-span-2 mt-1.5 grid h-5 place-items-center text-[var(--good)]">{icon}</span><span className="text-[13px] leading-snug text-[var(--muted)]">{label}</span> <b className="whitespace-nowrap text-[19px] font-semibold leading-tight tabular-nums">{value}</b></To></li>; };
     return <section aria-labelledby="settled" className="@container relative pt-7 print:break-inside-avoid @[60rem]:pt-9 @[60rem]:pl-32">
-        <h2 id="settled" className="mb-2 text-[20px] font-bold tracking-[-0.01em]">Settled without you</h2>
+        <h2 id="settled" className="mb-2 text-[20px] font-bold tracking-[-0.01em]">Done without you</h2>
         <ul className="grid grid-cols-2 gap-x-6 @[40rem]:grid-cols-3 @[64rem]:grid-cols-6">
             {t.settled.map(s => row(s.kind ? <Stitch kind={s.kind} size={24} /> : <SearchCheck size={20} strokeWidth={1.75} />, s.label, s.value, s.href))}
             {row(<ShieldCheck size={20} strokeWidth={1.75} />, 'Processing confidence', t.confidence, '#how')}
@@ -184,7 +184,7 @@ function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     </section>;
 }
 
-/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. One that is not settled is yellow; where there is no room for its word under it, a line below says it. */
+/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. One that does not agree yet is yellow; where there is no room for its word under it, a line below says it. */
 function Months({ list }: { list: Month[] }) {
     const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
     return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>

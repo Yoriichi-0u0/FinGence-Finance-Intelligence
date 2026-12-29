@@ -27,7 +27,7 @@ export const MAX_REPLY = 700;
 
 /** Every page Fin may link to, with what it is for. The guide and the link enum are built from this one list. */
 export const FIN_PAGES = {
-    '/': { label: 'Today', about: 'what needs you first, the whole period woven as cloth so a missing record shows as a gap, then what was settled without you, the cash, the months and how everything was checked' },
+    '/': { label: 'Today', about: 'what needs you first, the whole period woven as cloth so a missing record shows as a gap, then what was done without you, the cash, the months and how everything was checked' },
     '/data': { label: 'Documents', about: 'choose a sample or your own documents, process them, and see what FinGence read beside each document' },
     '/inbox': { label: 'Inbox', about: 'papers that come in by themselves every working day, and what was new in them each morning; an Admin turns it on' },
     '/cases': { label: 'Use cases', about: 'things that happen in an office, told day by day from what the papers brought to how it ended, for showing what FinGence does' },
