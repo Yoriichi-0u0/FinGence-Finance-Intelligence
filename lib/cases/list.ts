@@ -6,7 +6,7 @@ export type Case = { kind: CaseKind; /** In the address of the page. */ slug: st
 export const CASES: readonly Case[] = [
     { kind: 'PAID_TWICE', slug: 'paid-twice', title: 'An invoice paid twice', shows: 'Finds the same invoice again, also when the first payment lies in another month.' },
     { kind: 'PAID_BACK', slug: 'paid-back', title: 'Paid twice, and paid back', shows: 'Stops asking by itself once the whole amount is back and in the books.' },
-    { kind: 'LOOKALIKE', slug: 'look-alike', title: 'A name one letter off', shows: 'Compares every new name with the suppliers it knows.' },
+    { kind: 'LOOKALIKE', slug: 'look-alike', title: 'A name slightly off', shows: 'Compares every new name with the suppliers it knows.' },
     { kind: 'STRANGER', slug: 'unknown-payee', title: 'A payment to someone new', shows: 'Asks for the paper when neither the books nor the past know the payee.' },
     { kind: 'BOOKED_LATE', slug: 'booked-late', title: 'The invoice turns up later', shows: 'Closes the question on the morning the books catch up.' },
     { kind: 'FAR_ABOVE', slug: 'far-above', title: 'Far more than usual', shows: 'Compares a payment with everything the same payee was paid before.' },
@@ -15,7 +15,7 @@ export const CASES: readonly Case[] = [
     { kind: 'SPLIT', slug: 'split', title: 'One purchase in three payments', shows: 'Adds up what went to one seller within days.' },
     { kind: 'SENT_AGAIN', slug: 'sent-again', title: 'The same amount, days later', shows: 'Sees an odd amount go out again, also without an invoice number.' },
     { kind: 'NOT_RECEIVED', slug: 'not-received', title: 'Money that never arrived', shows: 'Finds what only the books have, and the bank never got.' },
-    { kind: 'UNKNOWN_RECEIPT', slug: 'unknown-receipt', title: 'Money from nobody knows whom', shows: 'Asks where money came from before it is called a sale.' },
+    { kind: 'UNKNOWN_RECEIPT', slug: 'unknown-receipt', title: 'Money from someone unknown', shows: 'Asks where the money came from before anyone calls it a sale.' },
     { kind: 'WRONG_AMOUNT', slug: 'swapped-digits', title: 'Two digits swapped', shows: 'Prepares the correction, and asks nobody.' },
     { kind: 'BOOKED_TWICE', slug: 'booked-twice', title: 'Written down twice', shows: 'Prepares the entry that takes the extra one out again.' },
     { kind: 'ONE_FOR_TWO', slug: 'one-for-two', title: 'One transfer, two invoices', shows: 'Matches one amount at the bank with two entries.' },
