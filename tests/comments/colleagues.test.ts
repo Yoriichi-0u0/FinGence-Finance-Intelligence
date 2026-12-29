@@ -63,6 +63,6 @@ describe('the made-up colleagues in the threads', () => {
     it('take no room from what people said, however much they say', async () => {
         const p = await savedPeriod(new Headers({ host: 'localhost:3000', cookie: w.other }), run, deps); if (!p.ok) throw Error(p.code); const c = p.index.context, names = recordNames(c), made = colleaguesSay(NOW), records = [...new Set(made.map(x => x.record))].filter(r => [...names.values()].includes(r)), others = [...names].filter(([item, r]) => item.startsWith('bank:') && !records.includes(r)).slice(-26).map(([, r]) => r);
         const people = [records[0], ...others].map((record, i): Comment => ({ id: `real-${i}`, record, title: `t${i}`, said: `Said ${i}`, normal: false, by: 'ana@example.invalid', mine: false, at: '2027-02-25T01:00:00.000Z', again: null })), known = knownFrom([], [], c, [...people, ...made])!.answers.map(a => a.answer);
-        for (const x of people) expect(known).toContain(x.said); for (const x of made.filter(x => x.record === records[0])) expect(known).toContain(x.said);
+        for (const x of people) expect(known).toContain(x.said); const many = Array.from({ length: 9 }, () => made).flat().map((x, i) => ({ ...x, id: `${x.id}-${i}` })); expect(knownFrom([], [], c, many)!.answers.length).toBeLessThanOrEqual(20); for (const x of made.filter(x => x.record === records[0])) expect(known).toContain(x.said);
     });
 });

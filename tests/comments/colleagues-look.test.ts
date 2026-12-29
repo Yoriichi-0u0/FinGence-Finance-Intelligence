@@ -38,3 +38,4 @@ describe('the Inbox page', () => {
     });
     it('says nothing of them where the inbox was never on', () => expect(page('2027-01-10', { inbox: null })).not.toContain('Three colleagues'));
 });
+it('a thread of real people alone is laid out as it always was', () => { expect(list([real])).not.toContain('@container'); expect(list([one('Accounts clerk'), real])).toContain('@container'); });

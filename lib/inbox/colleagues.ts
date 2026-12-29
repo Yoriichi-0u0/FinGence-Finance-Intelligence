@@ -63,11 +63,14 @@ function sayOn(p: Planted, nth: number): Comment[] {
     const title = onBank ? `MYR ${size} ${p.out ? 'to' : 'from'} ${p.payee}, ${longDate(date)}` : `MYR ${size} ${p.out ? 'out' : 'in'}, “${p.memo}”, ${longDate(date)}, in the books only`;
     return lines.map((l, n): Comment => { const held = p.ends ? later(p.ends, 1) : first, ends = held > first ? held : first, id = `made-up:${p.bankId}:${n + 1}`; return { id, record, title, said: l.said, normal: false, by: `${l.who} (made up)`, madeUp: l.who, mine: false, at: timeOn(l.after === 'ENDS' ? ends : later(first, l.after), id, n), again: null }; });
 }
+/** What they say about the payments of a month, now or later. It never changes, so it is worked out once: the page asks every half minute. */
+const months = new Map<string, readonly Comment[]>();
+function saidOn(ym: string): readonly Comment[] { let had = months.get(ym); if (!had) months.set(ym, had = plantedIn(ym).flatMap(sayOn)); return had; }
 /** Everything they have said by now, the oldest first. None of it ever leaves: an older run and what Fin quoted keep their words. */
 export function colleaguesSay(now: number): Comment[] {
     const today = new Date(now + 8 * 3_600_000).toISOString().slice(0, 7), until = new Date(now).toISOString();
     const listed: string[] = []; for (let m = addMonths(COLLEAGUES_FROM, -1); m <= today; m = addMonths(m, 1)) listed.push(m);
-    return listed.flatMap(m => plantedIn(m).flatMap(sayOn)).filter(x => x.at <= until).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    return listed.flatMap(saidOn).filter(x => x.at <= until).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 }
 /** What people said about the payments of a business, and for the made-up company what its people said. */
 export function withColleagues(business: string, said: Comment[], now: number): Comment[] {

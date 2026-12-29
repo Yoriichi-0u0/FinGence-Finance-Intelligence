@@ -83,7 +83,7 @@ export async function teamKnows(headers: Headers, deps: HistoryDeps, context: Pr
 }
 export const instructionsFor = async (headers: Headers, deps: HistoryDeps, context: ProcessingContext) => (await teamKnows(headers, deps, context)).instructions;
 /** The newest of a payment that Fin is given, and of all payments together: more says no more. */
-const COMMENTS_EACH = 3, COMMENTS_ALL = 30, /** What team_answers can be asked about. */ NAME_MAX = 200;
+const COMMENTS_EACH = 3, COMMENTS_ALL = 30, /** Of the made-up people, who come after everybody. */ COLLEAGUES_ALL = 20, /** What team_answers can be asked about. */ NAME_MAX = 200;
 /** The same from what was read already, for work that has no session. What the team answered about anyone in this period, the open items first. */
 export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingContext, comments: Comment[] = []): StandingInstructions | null {
     const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>(), rows = said.length || comments.length ? [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId))) : [];
@@ -93,8 +93,8 @@ export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingC
     // By the payee's name where the bank gives one; an entry that only the books have, or a payment without a payee, goes by its own words.
     const records = names ? [...rows.map(r => ({ item: itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), payee: namesCounterparty(r) ? r.counterparty.trim() : null })), ...(context.outputs.reconciliation?.rows.ledger ?? []).map(l => ({ item: itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), payee: null }))] : [];
     // The people of the made-up company come after, with room of their own, so they never take any from what a person said.
-    if (names) for (const list of [comments.filter(x => !x.madeUp), comments.filter(x => x.madeUp)]) {
-        let left = COMMENTS_ALL;
+    if (names) for (const [list, most] of [[comments.filter(x => !x.madeUp), COMMENTS_ALL], [comments.filter(x => x.madeUp), COLLEAGUES_ALL]] as const) {
+        let left = most;
         for (const { item, payee } of records) {
             if (left <= 0 || !list.length) break;
             const said = commentsOn(list, names.get(item)).slice(-Math.min(COMMENTS_EACH, left)); left -= said.length;

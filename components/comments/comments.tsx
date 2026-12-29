@@ -39,7 +39,7 @@ export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain,
     if (!front) return null;
     const open = all || opened, more = !all && (list.length > 1 || front.said.length > LONG), last = open ? list.at(-1)! : front;
     // On a narrow card (Today on a phone), a made-up colleague's words run round a smaller face. `py-3` on the name is the room above it once it takes two lines.
-    return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="@container space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
+    return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className={`${list.some(x => x.madeUp) ? '@container ' : ''}space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none`}>
         {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className={x.madeUp ? '@[15rem]:flex @[15rem]:items-start @[15rem]:gap-3' : undefined}>{x.madeUp ? <ColleagueFace who={x.madeUp} size={36} className="float-left mr-2 mt-0.5 size-6 @[15rem]:float-none @[15rem]:mr-0 @[15rem]:size-9" /> : null}<div className={x.madeUp ? 'min-w-0 flex-1' : undefined}>
             <p className={`break-words text-pretty text-[15px] text-[var(--ink)] ${!open && x.said.length > LONG ? 'line-clamp-2' : ''}`}>{x.said}</p>
             <div className="-my-1.5 flex flex-wrap items-center gap-x-3.5">
