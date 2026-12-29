@@ -75,22 +75,25 @@ const CALLED_EARLIER = [
     new RegExp(`\\b${TOP}\\b[^.;#]{0,40}?\\bbefore (?:it|this|that|then)(?: (?:day|date|one|payment))?${IS}#(\\d+)#`, 'gi'),
     new RegExp(`#(\\d+)#,? (?:was|is) (?:the|their|its) (?:${TOP} ${OLD}|${OLD} ${TOP})\\b`, 'gi'),
 ];
+const LATE = /\b(?:latest|last|most recent)\b/i;
 /** "… the largest before it was A on that day, and the latest was B": B is still about the earlier ones. */
 const GOES_ON = new RegExp(`^(?: on #\\d+#)?,? (?:and|while) the ${TOP}${KIND} (?:was|is) #(\\d+)#`, 'i');
 /**
  * "The largest earlier payment was …" names a payment from before the open one it is compared with. The figures of a wrong one are
- * real, so no other check sees it: the open payment itself, or one that came after it.
+ * real, so no other check sees it: the open payment itself, or one that came after it. `latest`: the day of the last payment before the open one,
+ * where the records are at hand. Then "the latest earlier payment" has to be that one, and not the last of an older month that was looked up.
  */
-export function notEarlier(part: CheckedPart, byId: Map<string, Fact>): string | null {
+export function notEarlier(part: CheckedPart, byId: Map<string, Fact>, latest: string | null = null): string | null {
     const day = (f?: Fact) => f?.fields.date?.kind === 'DATE' ? f.fields.date.iso : null, who = (f?: Fact) => f?.fields.counterparty?.kind === 'TEXT' ? f.fields.counterparty.text : null;
     const open = part.cited.map(id => byId.get(id)).filter(f => f?.label.startsWith('Needs a person #') && day(f) && who(f));
     for (const s of part.sentences) {
         const text = s.map((x, i) => 'text' in x ? x.text : `#${i}#`).join('');
-        const named = CALLED_EARLIER.flatMap(p => [...text.matchAll(p)]).flatMap(m => { const more = GOES_ON.exec(text.slice(m.index + m[0].length)); return [m[1], ...(more ? [more[1]] : [])]; });
-        for (const n of named) {
+        const named = CALLED_EARLIER.flatMap(p => [...text.matchAll(p)]).flatMap(m => { const more = GOES_ON.exec(text.slice(m.index + m[0].length)); return [{ n: m[1], late: LATE.test(m[0]) }, ...(more ? [{ n: more[1], late: LATE.test(more[0]) }] : [])]; });
+        for (const { n, late } of named) {
             const x = s[Number(n)], f = 'ref' in x ? byId.get(x.ref.split('.')[0]) : undefined, at = day(f), same = open.filter(o => who(o) === who(f));
             // With two open payments to one payee, the first really is earlier than the second.
             if (at && same.length && same.every(o => at >= day(o)!)) return `it calls the payment of ${at} earlier, but that is not before the open payment of ${day(same[0])} to the same payee. Look for this payee's payments before that day (transactions with "to" set to an earlier month) and name one of those, or say that there are none`;
+            if (late && at && latest && at < latest && same.length) return `it calls the payment of ${at} the latest earlier one, but this payee was also paid on ${latest}. Name that one (transactions with sort LATEST, up to this month), or say up to which month you looked`;
         }
     }
     return null;

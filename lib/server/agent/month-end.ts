@@ -162,6 +162,11 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
     return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, items.map(i => i.item!), explained) } : null;
 }
 
+/** The day of the last payment to the same payee, or receipt from it, before this one: from all the bank records there are. */
+export function lastBefore(index: GroundingIndex, bankRecordId: string | null): string | null {
+    const all = [...index.history, ...index.rows], own = all.find(x => x.rowId === bankRecordId) ?? null;
+    return own && namesCounterparty(own) ? all.filter(x => x.counterparty === own.counterparty && x.direction === own.direction && x.date < own.date).reduce<string | null>((day, x) => !day || x.date > day ? x.date : day, null) : null;
+}
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
     const { index } = env, open = needsYou(index.context), explained = env.explained ?? NOBODY, here = (deps.only ? listed(index, explained).filter(x => x.n <= LISTED && deps.only!.includes(x.item)) : within(index, explained)).filter(x => !deps.before?.items.includes(x.item)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
@@ -169,7 +174,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
         const { r, n } = byTopic.get(part.about)!, label = `Needs a person #${n}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
-        const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
+        const wrong = namesARecord(part, byId) ?? notEarlier(part, byId, lastBefore(index, r.bankRecordId));
         if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
         if (!cited.some(f => f.label !== label && !isSaid(f))) return 'it cites only the list, or only what a teammate said. Look into the record with another tool, and cite what that shows';

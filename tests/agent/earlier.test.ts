@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import type { CheckedPart } from '../../lib/fin/answer';
 import type { Fact } from '../../lib/grounded-qa/facts';
+import { processDocuments } from '../../lib/demo/pipeline';
+import { groundingIndex } from '../../lib/grounded-qa/tools';
+import { papersThrough, plantedIn } from '../../lib/inbox/company';
+import { lastBefore } from '../../lib/server/agent/month-end';
 import { notEarlier } from '../../lib/server/agent/review';
 
 /**
@@ -38,5 +42,18 @@ describe('a payment called earlier came earlier', () => {
     it('with two open payments to one payee, the first is earlier than the second', () => {
         const two = part('For {F6.amount} on {F6.date}, the largest earlier payment was {F1.amount} on {F1.date}.'); expect(notEarlier({ ...two, cited: ['F1', 'F6'] }, byId)).toBeNull();
     });
+    it('the latest earlier one really is the latest: a lookup that ended with an older month does not make it so', () => {
+        // In the recording of 29 December 2026 Claude looked up to December and called that payment the latest, though January had two more.
+        for (const wrong of ['The books hold it too, which is the same as the latest earlier payment to this payee, {F4.amount} on {F4.date}.', 'The most recent previous payment was {F4}.', 'The latest before it was {F4.amount} on {F4.date}.', '{F4.amount} was their last earlier payment.', 'The largest before it was {F4.amount} on {F4.date}, and the latest was {F4.amount} on {F4.date}.'])
+            expect(notEarlier(part(wrong), byId, '2026-01-18'), wrong).toMatch(/2025-11-24 the latest.*2026-01-18/);
+        for (const right of ['The largest earlier payment was {F4.amount} on {F4.date}.', 'The latest payment before this period was {F4.amount} on {F4.date}.', 'An earlier payment was {F4.amount} on {F4.date}.', 'The latest earlier payment to someone else was {F5.amount}.']) expect(notEarlier(part(right), byId, '2026-01-18'), right).toBeNull();
+        expect(notEarlier(part('The latest earlier payment was {F4.amount} on {F4.date}.'), byId, '2025-11-24')).toBeNull(); expect(notEarlier(part('The latest earlier payment was {F4.amount} on {F4.date}.'), byId, null)).toBeNull();
+    });
     it('says nothing where no open payment is cited', () => expect(notEarlier({ ...part('The largest earlier payment was {F3.amount}.'), cited: ['F3'] }, byId)).toBeNull());
+});
+describe('the day of the last payment before an open one', () => {
+    it('counts the statement as well as the older history, the same payee and the same way only', async () => {
+        const c = await processDocuments(papersThrough('2027-02-02').map(p => ({ name: p.name, bytes: new TextEncoder().encode(p.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const }))), index = groundingIndex(c)!, rent = plantedIn('2027-02').find(p => p.kind === 'RENT_ROSE')!;
+        expect(rent.day).toBe('2027-02-02'); expect(lastBefore(index, rent.bankId)).toBe('2027-01-18'); expect(lastBefore(index, plantedIn('2027-01').find(p => p.kind === 'UNKNOWN_RECEIPT')!.bankId)).toBeNull(); expect(lastBefore(index, null)).toBeNull();
+    });
 });
