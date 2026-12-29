@@ -103,6 +103,13 @@ describe('payments the books cannot settle', () => {
             const paid: Row[] = [...plain, ['r', '2026-03-09', 'Alpha', '512.37', 'REFUND']]; expect(back(paid)).toEqual({ 2: 'r' });
             for (const day of ['2026-03-11', '2026-03-16']) expect(back([...paid, ['3', day, 'Alpha', '-512.37']]), day).toEqual({ 2: null });
         });
+        it('and once more after the refund asks about that payment itself, where an invoice or a regular payment tells it, so one question stays and not two', () => {
+            expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV829'], ['3', '2026-03-18', 'Alpha', '-500.00', 'INV829']])).toEqual({ 2: 'r', 3: null });
+            const rent: Row[] = [...['2025-12-04', '2026-01-04', '2026-02-04', '2026-03-04'].map((d, i): Row => [`m${i}`, d, 'Landlord', '-3000.00', 'OFFICE RENTAL']), ['2', '2026-03-12', 'Landlord', '-3000.00', 'OFFICE RENTAL'], ['r', '2026-03-16', 'Landlord', '3000.00', 'REFUND OFFICE RENTAL']];
+            expect(back(rent)).toEqual({ 2: 'r' }); expect(back([...rent, ['3', '2026-03-18', 'Landlord', '-3000.00', 'OFFICE RENTAL']])).toEqual({ 2: 'r', 3: null });
+            // The rent of the next month is no third payment.
+            expect(back([...rent, ['3', '2026-04-04', 'Landlord', '-3000.00', 'OFFICE RENTAL']])).toEqual({ 2: 'r' });
+        });
         it('also on the last day of the papers, and the day after changes nothing', () => {
             const old: Row[] = [['1', '2026-02-10', 'Alpha', '-500.00', 'INV829']], now: Row[] = [['2', '2026-03-05', 'Alpha', '-500.00', 'INV829'], ['r', '2026-03-05', 'Alpha', '500.00', 'REFUND INV829']];
             for (const later of [[], [['x', '2026-03-06', 'Beta', '-80.00']]] as Row[][]) expect(paymentPatterns(rows([...now, ...later]), rows(old)).map(c => [c.row.rowId, c.returned?.rowId])).toEqual([['2', 'r']]);

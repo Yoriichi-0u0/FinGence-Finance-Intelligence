@@ -181,7 +181,8 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         const before = same.at(-1), pair = !again && !twice && !p.routine && before && !before.back && same.length < L.fixedPrice && !x.pairs.has(p.cents) && p.day - before.day <= L.sameAmountDays && !apart(before, p) && p.cents % 1000n !== 0n && p.cents >= typical ? before : undefined;
 
         p.over = again ?? twice ?? pair ?? null; p.byAmount = !!pair;
-        // Sent once more after the money came back, and no rule says so: then two are out again, and the one before goes on asking.
+        // Sent once more after the money came back. An invoice or a regular payment tells it by itself, and then this one asks. Found by its amount alone
+        // it does not, because the one before it came back: so that one goes on asking.
         if (!p.over && returned.size) for (const b of since(same, p.day - L.returnDays - L.sameAmountDays)) { const back = returned.get(b.row); if (back && b.byAmount && p.day - dayOf(back.date) <= L.sameAmountDays && !apart(b, p)) returned.delete(b.row); }
 
         // A run: payments of about one size, each within four days of the one before. Several can go on side by side.
