@@ -45,7 +45,7 @@ export function scoreOf(way: Way, toward: 1 | -1, far: number): Score {
     const end = (lands: number, holds: Score['holds'] = null, steps: Score['steps'] = null): Score => {
         // It gives way, comes up again, and a little dust rises. The page is in its place when Fin is.
         squeeze(lands, 90, 1.18, 0.78); squeeze(lands + 90, SETTLE - 90, 1, 1, 'outBack');
-        put('dust', lands, 1, 0, 'linear'); put('dust', lands + 1, SETTLE - 1, 1, 'outQuad'); put('glide', 40, lands - 40, 1, 'inOutSine');
+        put('dust', lands, 1, 0, 'linear'); put('dust', lands + 1, SETTLE - 1, 1, 'outQuad'); put('glide', 0, lands, 1, 'inOutSine');
         return { start: { ...REST, x: 1, y: 1, glide: 0 }, tracks, holds, steps, lands, says: lands - 110, ms: lands + SETTLE };
     };
     // It crouches first, so one sees that it is about to go.

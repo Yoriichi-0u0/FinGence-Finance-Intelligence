@@ -17,7 +17,7 @@ import type { Playing } from './move';
 import { RoundContext, useRound, type Round } from './round-context';
 import { useStops } from './stops';
 
-const SIZE = 54, /** How far its feet stand from the end of the card, and how far they reach over its edge. */ IN = 12, OVER = 3, /** As long as the room for it takes to close (app/globals.css). */ ROOM = 320;
+const SIZE = 54, /** How far its feet stand from the end of the card, and how far they reach over its edge. */ IN = 12, OVER = 3, /** Longer than the room for it ever takes to close (app/globals.css). After that it is empty and has no height. */ ROOM = 1700;
 /** Where Fin was last seen: on which page, and where on it, from its top, so scrolling does not matter. No spot: it was in its button. */
 let last: { page: string; spot: Spot | null } | null = null;
 /** Until when Fin's picture is still running off a page. There is one Fin, so it comes in after that. */
@@ -74,7 +74,7 @@ export function RoundProvider({ children }: { children: ReactNode }) {
         return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: stands === 'OVER', taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
             end: () => { go(null, []); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
     }, [stops, led, stands, to]);
-    const { end } = value, out = !!led, ahead = out && value.next && value.next.page !== page ? value.next.page : null;
+    const { end } = value, out = !!led, then = led && nextOf(stops, led.passed)?.page, ahead = then && then !== page ? then : null;
     // The next page is fetched while Fin still stands here, so that it does not run into a wait.
     useEffect(() => { if (ahead) router.prefetch(ahead); }, [ahead, router]);
     useEffect(() => {
@@ -124,6 +124,11 @@ function bring(place: Element) {
 }
 /** Takes off what the player wrote, and leaves what holds Fin at its end of the card. */
 const rest = (m: HTMLElement, b: HTMLElement | null) => { m.style.transform = ''; m.style.removeProperty('--dust'); m.style.removeProperty('--open'); m.removeAttribute('data-steps'); if (b) b.style.transform = ''; };
+/** The rooms open and close while the page glides, at the same pace: `ms` null holds them until Fin goes, and nothing at all lets them go at their own. */
+function pace(ms?: number | null) {
+    const s = document.documentElement.style;
+    for (const [k, v] of [['--fin-run', ms === null ? 'paused' : ''], ['--fin-ms', ms ? `${ms}ms` : ''], ['--fin-ease', ms ? 'cubic-bezier(0.37, 0, 0.63, 1)' : '']]) if (v) s.setProperty(k, v); else s.removeProperty(k);
+}
 const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
 function Standing({ round, edge, className }: { round: Round; edge: boolean; className: string }) {
     const place = useRef<HTMLDivElement>(null), mover = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), page = usePathname(), here = useRef(page), { character } = useContext(AssistantLook), reads = useFace() === 'reading';
@@ -140,7 +145,7 @@ function Standing({ round, edge, className }: { round: Round; edge: boolean; cla
         const timers: ReturnType<typeof setTimeout>[] = [], later = (ms: number, what: () => void) => { timers.push(setTimeout(() => { if (!over) what(); }, ms)); }, stop = () => { hands = true; };
         for (const h of HANDS) window.addEventListener(h, stop, { passive: true });
         const arrive = () => {
-            waitFor(null); setGoes(null); setCame(true); rest(m, body.current);
+            pace(); waitFor(null); setGoes(null); setCame(true); rest(m, body.current);
             // A page that has just opened is still finding its height, so Fin looks again, unless the person moves it.
             for (const ms of [0, 350, 900, 1500]) later(ms, () => { if (!hands) bring(el); });
         };
@@ -155,16 +160,17 @@ function Standing({ round, edge, className }: { round: Round; edge: boolean; cla
             // It waits where it was until the player is here, and does not wait long.
             const hold = () => { if (over || gave || playing) return; const now = foot(); m.style.transform = `translate(${from.x - now.x}px, ${from.y - now.y}px)`; requestAnimationFrame(hold); };
             hold();
-            waitFor(key);
+            waitFor(key); pace(null);
             const late = setTimeout(() => { if (!playing) { gave = true; arrive(); } }, 700 + Math.max(0, away - performance.now())); timers.push(late);
             loaded().then(({ play }) => { const go = () => {
                 if (over || gave) return;
                 clearTimeout(late);
                 const y = window.scrollY, to = hands ? null : goal(el);
+                pace(score.lands);
                 playing = play(score, p => { const now = foot(); show(p, from.x - now.x, way === 'run' ? 0 : from.y - now.y); if (to !== null && !hands && p.glide > 0) window.scrollTo({ top: y + (to - y) * p.glide, behavior: 'instant' }); }, { steps: on => m.toggleAttribute('data-steps', on), says: () => waitFor(null), ends: arrive });
             }, wait = away - performance.now(); if (wait > 0) later(wait, go); else go(); }, () => { if (!over && !gave) { gave = true; arrive(); } });
         }
-        return () => { over = true; playing?.stop(); for (const t of timers) clearTimeout(t); for (const h of HANDS) window.removeEventListener(h, stop); if (awaited === key) waitFor(null); setGoes(null); };
+        return () => { over = true; pace(); playing?.stop(); for (const t of timers) clearTimeout(t); for (const h of HANDS) window.removeEventListener(h, stop); if (awaited === key) waitFor(null); setGoes(null); };
     }, [character, edge, key, show, side, turn]);
     // When what it stands at has just been looked after it is glad, and it dances only when nothing at all is left.
     const free = !round.next, glad = came && (round.over || (free && round.now!.kind === 'REPORT'));
