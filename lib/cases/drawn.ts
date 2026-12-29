@@ -8,8 +8,10 @@ import type { Story } from './index';
  */
 export type Piece = {
     id: string; cents: number; in: boolean;
-    /** `this`: what the story is about. `plain`: a record beside it. `made`: an entry that FinGence prepared. `extra`: what its correction takes out again. */
+    /** `this`: what the story is about. `plain`: a record beside it. Prepared by FinGence and not posted: `made`, an entry the books do not hold yet, and `extra`, what a correction will take out and the books still hold. */
     as: 'this' | 'plain' | 'made' | 'extra';
+    /** What the books hold in this record until the correction is posted, where only a part of it is too much. */ held?: number;
+    /** How often the books hold it, where one more has to go. */ times?: number;
 };
 /** One payment on both sides. An empty side holds nothing, which is what many of the stories are about. */
 export type Pair = { id: string; date: string; bank: Piece[]; books: Piece[] };
@@ -40,18 +42,21 @@ export function pairsOf(s: Story, stage: Stage): Pair[] {
     }
     const c = stage === 'end' && s.after ? s.after : s.context, it = pairOf(c, s.bankId, 'this');
     if (stage === 'first') return [{ ...it, books: [] }];
-    if (s.ending.how === 'ALONE') return [stage === 'end' ? settled(c, s.bankId, it) : it];
+    if (s.ending.how === 'ALONE') return [stage === 'end' ? withPrepared(c, s.bankId, it) : it];
     // A look-alike is compared by its name, and what the supplier was paid says nothing about it.
     const beside = s.kind === 'LOOKALIKE' ? [] : compared(s.context, s.bankId).map(r => r.rowId), back = c.outputs.anomalyResolution?.items.find(a => a.row.rowId === s.bankId)?.returned;
     return [...beside.map(id => pairOf(c, id, 'plain')), it, ...(back ? [pairOf(c, back.rowId, 'plain')] : [])].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
-/** What FinGence prepared, drawn into the books: an entry that was missing, or the part that is too much. */
-function settled(c: ProcessingContext, bankId: string, p: Pair): Pair {
+/** Whether the books come out even only once Finance has posted what FinGence prepared. */
+export const isPrepared = (p: Pick<Pair, 'books'>) => p.books.some(x => x.as === 'made' || x.as === 'extra');
+/** What FinGence prepared, drawn beside what the books hold: an entry that was missing, or the part that is too much. */
+function withPrepared(c: ProcessingContext, bankId: string, p: Pair): Pair {
     const item = itemsOf(c).find(i => i.bankRecordId === bankId), change = item?.entryIds.length ? toCents(item.adjustment) : 0n, bank = p.bank[0];
     if (!change) return p;
     if (!p.books.length) return { ...p, books: [{ id: `made:${bankId}`, cents: size(change), in: change > 0n, as: 'made' }] };
+    const times = p.books.length > 1 && p.books.every(b => b.cents === bank.cents) ? p.books.length : 0;
     let left = bank.cents;
-    return { ...p, books: p.books.flatMap((b): Piece[] => { const keeps = Math.min(b.cents, left); left -= keeps; return [...(keeps ? [{ ...b, cents: keeps }] : []), ...(b.cents > keeps ? [{ ...b, id: `${b.id}:extra`, cents: b.cents - keeps, as: 'extra' as const }] : [])]; }) };
+    return { ...p, books: p.books.flatMap((b): Piece[] => { const keeps = Math.min(b.cents, left); left -= keeps; return [...(keeps ? [{ ...b, cents: keeps, ...(keeps < b.cents ? { held: b.cents } : {}), ...(times ? { times } : {}) }] : []), ...(b.cents > keeps ? [{ ...b, id: `${b.id}:extra`, cents: b.cents - keeps, as: 'extra' as const }] : [])]; }) };
 }
 /** The longest side of a story at any time, so nothing changes its size while it is told. */
 export const longestOf = (s: Story) => Math.max(1, ...(['first', 'seen', 'end'] as const).flatMap(stage => pairsOf(s, stage)).flatMap(p => [p.bank, p.books]).map(side => side.reduce((n, x) => n + x.cents, 0)));

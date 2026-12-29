@@ -5,7 +5,7 @@ import type { Ending } from '@/lib/cases';
 export const ENDS: Record<Ending['how'], { icon: typeof Files; short: string; long: (name: string) => string }> = {
     PERSON: { icon: UserRound, short: 'Waits for a person', long: () => 'It waits for a person' },
     PAPERS: { icon: Files, short: 'Later papers end it', long: () => 'Later papers end it' },
-    ALONE: { icon: Check, short: 'FinGence alone', long: () => 'FinGence settles it alone' },
+    ALONE: { icon: Check, short: 'FinGence works it out alone', long: () => 'FinGence works it out alone' },
 };
 const SIGN = { PERSON: 'bg-[var(--need)] text-[var(--on-need)] ring-[1.5px] ring-inset ring-[var(--need-edge)]', PAPERS: 'text-[var(--good-ink)] ring-[1.5px] ring-inset ring-[var(--good-line)]', ALONE: 'bg-[var(--good)] text-[var(--on-good)]' };
 /** The sign alone, with its words for whoever cannot see it. The heading above the cards says them to everybody else. */

@@ -5,7 +5,7 @@ import type { Ending, Story } from './index';
 /** Where one can stop while telling a story, in the order of its days. */
 export type Step = { day: string } & (
     /** The papers bring it. */ | { who: 'PAPERS' }
-    /** What the books hold beside it, where FinGence settles it alone. */ | { who: 'BOOKS' }
+    /** What the books hold beside it, where FinGence works it out alone. */ | { who: 'BOOKS' }
     /** Fin comes to a person with it. */ | { who: 'FIN' }
     /** A made-up colleague says something. */ | { who: 'COLLEAGUE'; name: Colleague; comment: Comment }
     /** How it ended, or that it waits. `later`: what a colleague still said once it was over. */ | { who: 'END'; ending: Ending; later: Comment[] });

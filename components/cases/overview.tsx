@@ -11,14 +11,14 @@ const date = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('e
 /** Who and when, said once and honestly. `ahead`: some of the days have not come yet. */
 export const madeUpWords = (ahead: boolean) => `${COMPANY.name.replace(/ \(.*/, '')} is made up, and its days go on by themselves${ahead ? ', so some of these days are still to come' : ''}.`;
 
-/** All sixteen at a glance: first those that reach a person, then those that nobody is asked about. */
+/** All sixteen at a glance: first those that reach a person, then those that no question is asked about. */
 export function CasesPage({ today }: { /** Where the team works. */ today: string }) {
     const alone = CASES.filter(c => GLANCE[c.kind].how === 'ALONE'), reach = CASES.filter(c => GLANCE[c.kind].how !== 'ALONE'), later = countOf('PAPERS');
     return <>
-        <PageHeader eyebrow="Use cases" title={`FinGence settles ${inWords(alone.length)} alone. ${Upper(reach.length)} reach a person.`} description={`${Upper(CASES.length)} things that happen in an office. Choose one, and it is told day by day.`} />
+        <PageHeader eyebrow="Use cases" title={`FinGence works out ${inWords(alone.length)} alone. ${Upper(reach.length)} reach a person.`} description={`${Upper(CASES.length)} things that happen in an office. Choose one, and it is told day by day.`} />
         <div className="space-y-10">
             <Cases title={`${Upper(reach.length)} that reach a person`} say={`${Upper(later)} of them end by themselves, once later papers come in.`} cases={reach} />
-            <Cases title={`${Upper(alone.length)} that FinGence settles alone`} say="Nobody is asked." cases={alone} />
+            <Cases title={`${Upper(alone.length)} that FinGence works out alone`} say="No question is asked. Entries are prepared, and Finance posts them." cases={alone} />
             <p className="max-w-[75ch] text-[15px] leading-relaxed text-[var(--muted)]">{madeUpWords(CASES.some(c => GLANCE[c.kind].day >= today))} Every story is checked anew while you look at it.</p>
         </div>
     </>;

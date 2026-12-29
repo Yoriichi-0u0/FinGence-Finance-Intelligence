@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ usePathname: () => '/cases', useRouter: () => ({ push: () => undefined, prefetch: () => undefined }) }));
+import { differ } from '../../components/cases/both-sides';
 import { CasesPage } from '../../components/cases/overview';
 import { StoryShown } from '../../components/cases/story';
 import { CASES, storyOf, type Story } from '../../lib/cases';
@@ -25,9 +26,9 @@ describe('the overview of the use cases', () => {
         const l = lettersOf(s); expect(!!g.letters).toBe(!!l); if (l) expect([l.known, l.now].map((x, i) => x.endsWith(g.letters![i]))).toEqual([true, true]);
         if (g.before) expect(g.before).toEqual(pastOf(s.context, s.bankId)!.before.slice(-g.before.length).map(b => Number(b.cents)));
     });
-    it('says first that four are settled alone and twelve reach a person, two of which the papers end', () => {
+    it('says first that four are worked out alone and twelve reach a person, two of which the papers end', () => {
         expect([countOf('ALONE'), countOf('PAPERS'), countOf('PERSON')]).toEqual([4, 2, 10]); const html = page('2026-12-29'), t = text(html);
-        expect(t).toContain('FinGence settles four alone. Twelve reach a person.'); expect(t).toContain('Two of them end by themselves, once later papers come in.');
+        expect(t).toContain('FinGence works out four alone. Twelve reach a person.'); expect(t).toContain('No question is asked. Entries are prepared, and Finance posts them.'); expect(t).not.toMatch(/settles|nobody is asked/i); expect(t).toContain('Two of them end by themselves, once later papers come in.');
         for (const c of CASES) expect(html.match(new RegExp(`href="/cases/${c.slug}"`, 'g')), c.slug).toHaveLength(1); expect(html.match(/data-case="PERSON"/g)).toHaveLength(10);
     });
     it('is honest about the days: made up, and still to come only while some are', () => { expect(text(page('2027-04-07'))).toContain('Bayu Demo Catering is made up, and its days go on by themselves, so some of these days are still to come.'); expect(text(page('2027-04-08'))).not.toContain('still to come'); expect(text(page('2027-04-08'))).toContain('is made up'); });
@@ -48,11 +49,22 @@ describe('a story', () => {
             const ledger = c.outputs.reconciliation!.rows.ledger, by = new Map<string, number>(); for (const x of p.books) if (x.as !== 'made') by.set(x.id.replace(/:extra$/, ''), (by.get(x.id.replace(/:extra$/, '')) ?? 0) + x.cents);
             for (const [id, cents] of by) expect(cents).toBe(Math.abs(Number(ledger.find(l => l.recordId === id)!.signedCents)));
             const all = [p.bank, p.books].map(side => side.reduce((n, x) => n + x.cents, 0)); expect(Math.max(...all)).toBeLessThanOrEqual(longestOf(s));
-            // What FinGence settled alone comes out even; before that, or while it waits, it says how it stands.
+            // What FinGence worked out alone comes out even with what it prepared; before that, or while it waits, it says how it stands.
             if (stage === 'end' && s.ending.how !== 'PERSON') expect(p.books.filter(x => x.as !== 'extra').reduce((n, x) => n + x.cents, 0)).toBe(all[0]);
         }
         expect(pairsOf(s, 'seen').flatMap(p => [...p.bank, ...p.books]).filter(x => x.as === 'this')).toHaveLength(1);
     });
+    it.each([['WRONG_AMOUNT', '450.50', '−45.00'], ['BOOKED_TWICE', '2 × 268.08', '−268.08'], ['FORGOTTEN', null, '+2,346.63']] as const)('%s: what is only prepared never looks as if the books held it', async (kind, holds, prepared) => {
+        const s = await of(kind), end = shown(s).split('data-step="END"')[1].split('data-bar')[0], sides = end.split('<figcaption')[0], t = text(sides);
+        expect(t).toContain('FinGence works it out alone'); expect(t).toContain('Prepared, not posted yet'); expect(sides).toContain('data-pair="PREPARED"'); expect(sides).not.toMatch(/lucide-check|data-pair="AGREE"/); expect(t).toContain(prepared); if (holds) expect(t).toContain(holds);
+        // An outline with lines through it, where whole cloth is what the books hold.
+        for (const x of sides.matchAll(/data-piece="(\w+)".*?<rect x="1"[^>]*fill="([^"]+)"/g)) expect(x[2].startsWith('url(#'), x[1]).toBe(x[1] === 'made' || x[1] === 'extra');
+        // What has to go is still there; what has to come is not.
+        expect(sides.includes('data-still')).toBe(kind !== 'FORGOTTEN');
+        expect(text(end)).toMatch(/is prepared, and not posted yet/); for (const step of ['PAPERS', 'BOOKS']) expect(text(shown(s).split(`data-step="${step}"`)[1].split('data-step')[0])).not.toMatch(/prepared|posted/i);
+    });
+    it('ticks what is matched for good, with nothing left to post', async () => { const end = shown(await of('ONE_FOR_TWO')).split('data-step="END"')[1].split('data-bar')[0]; expect(end).toContain('data-pair="AGREE"'); expect(text(end)).not.toMatch(/prepared|posted/i); });
+    it('says of letters and digits what Fin says', async () => { expect(differ(lettersOf(await of('LOOKALIKE'))!)).toBe('Two letters are swapped.'); expect((await of('LOOKALIKE')).asks!.why).toMatch(/^Two letters are swapped/); expect(differ(lettersOf(await of('WRONG_AMOUNT'))!)).toBe('Two digits are swapped.'); expect(differ({ known: 'Laut', now: 'Laot', differs: [false, false, true, false] })).toBe('1 letter differs.'); });
     it('is yellow only while it needs a person', async () => {
         const mark = (html: string, who: string) => html.split('data-step="').find(x => x.startsWith(who))!;
         const open = shown(await of('PAID_TWICE')), later = shown(await of('PAID_BACK')), alone = shown(await of('BOOKED_TWICE'));
