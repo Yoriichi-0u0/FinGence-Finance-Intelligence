@@ -72,7 +72,7 @@ describe('a story', () => {
     });
     it('shows Claude’s own words with the model and the day once they are recorded, and no hole before', async () => {
         const s = await of('PAID_TWICE'); expect(text(shown({ ...s, claude: null }))).not.toContain('Written by');
-        const t = text(shown({ ...s, claude: { by: 'Claude Opus 5.5', on: '2026-12-29', sentences: ['It went out twice.', 'Ask for it back.'] } })); expect(t).toContain('It went out twice. Ask for it back.'); expect(t).toMatch(/Written by Claude Opus 5\.5 on Tuesday,? 29 December 2026, checked by FinGence\./); expect(t).toContain(s.asks!.say);
+        const t = text(shown({ ...s, claude: { by: 'Claude Opus 5.5', on: '2026-12-29', sentences: ['It went out twice.', 'Ask for it back.'] } })); expect(t).toContain('“It went out twice. Ask for it back.”'); expect(t.indexOf(s.asks!.why)).toBeLessThan(t.indexOf('It went out twice.')); expect(t.indexOf(s.asks!.say)).toBeLessThan(t.indexOf('It went out twice.')); expect(t).toMatch(/Written by Claude Opus 5\.5 on Tuesday,? 29 December 2026, checked by FinGence\./); expect(t).toContain(s.asks!.say);
     });
     it('leads to the Inbox once Fin’s morning has come, and not before', async () => { const s = await of('PAID_TWICE'); expect(shown(s, '2027-02-08')).not.toContain('href="/inbox"'); expect(shown(s, '2027-02-09')).toContain('href="/inbox"'); });
     it('begins where the address says, and never past its end', async () => { const s = await of('PAID_TWICE'), at = (step: number) => /data-step="([A-Z]+)" class="(?![^"]*\bhidden\b)/.exec(shown(s, '2026-12-29', step))![1]; expect([at(1), at(2), at(99), at(0)]).toEqual(['PAPERS', 'FIN', 'END', 'PAPERS']); });

@@ -89,15 +89,18 @@ function Told({ s, step: x, name }: { s: Story; step: Step; name: string }) {
         <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] font-semibold leading-snug sm:text-[20px]">{x.who === 'COLLEAGUE' ? <><ColleagueFace who={x.name} size={48} /><span>{x.name} <MadeUp /></span></> : x.who === 'FIN' ? <span className="text-[var(--brand-ink)]">{name}</span> : <span>{stepWords(x, name)}</span>}
             {x.who === 'END' && x.ending.how === 'PERSON' ? null : <span className="font-normal text-[var(--muted)]">{longDay(x.day)}</span>}</h2>
         <div className="mt-4">{wordsOf(s, x)}</div></div>
-        <div className="min-w-0"><Drawing s={s} stage={stageAt(x)} /></div></div>;
+        <div className="min-w-0"><Drawing s={s} stage={stageAt(x)} />{x.who === 'FIN' && s.claude ? <ClaudeSaid said={s.claude} /> : null}</div></div>;
 }
+/** The rule's reason and what to do stand beside the drawing in one glance. Under it is how the agent put it. */
+const ClaudeSaid = ({ said }: { said: NonNullable<Story['claude']> }) => <figure data-claude="" className="m-0 mt-3 border-t border-[var(--border)] pt-2"><blockquote className="text-pretty text-[16px] leading-[1.3]">“{said.sentences.join(' ')}”</blockquote><figcaption className="mt-0.5 text-[14px] text-[var(--muted)]">Written by {said.by} on {longDay(said.on)}, checked by FinGence.</figcaption></figure>;
 /** As large as its length allows, so a whole step stands on a projector. */
 const big = (words: string) => `text-pretty font-semibold leading-[1.25] tracking-[-0.015em] ${words.length > 170 ? 'text-[20px] sm:text-[24px]' : words.length > 115 ? 'text-[22px] sm:text-[27px]' : 'text-[24px] sm:text-[31px]'}`, small = 'mt-4 text-pretty text-[18px] leading-snug sm:text-[22px]';
 function wordsOf(s: Story, x: Step): ReactNode {
     if (x.who === 'PAPERS') { const cut = /^([A-Z]{3} [\d,]+\.\d{2})( in,)? ?(.+)$/.exec(s.about); return cut ? <><p className="text-[40px] font-bold leading-none tracking-[-0.03em] tabular-nums sm:text-[60px]">{cut[1]}{cut[2] ? <span className="text-[24px] tracking-normal sm:text-[31px]"> in</span> : null}</p><p className={small}>{cut[3]}</p></> : <p className={big(s.about)}>{s.about}</p>; }
     if (x.who === 'BOOKS') { const has = pairsOf(s, 'seen')[0].books.map(b => `${COMPANY.currency} ${fromCents(BigInt(b.cents)).replace(/\B(?=(\d{3})+\.)/g, ',')}`); return <p className={big('')}>{!has.length ? 'The books have nothing for it.' : has.length === 1 ? `The books have ${has[0]}.` : has[0] === has[1] ? `The books have it twice: ${has.join(' and ')}.` : `The books have ${has.join(' and ')}.`}</p>; }
     if (x.who === 'COLLEAGUE') return <p className={big(x.comment.said)}>“{x.comment.said}”</p>;
-    if (x.who === 'FIN') return <>{s.claude ? <><p className={big(s.claude.sentences.join(' '))}>{s.claude.sentences.join(' ')}</p><p className="mt-2 text-[15px] text-[var(--muted)]">Written by {s.claude.by} on {longDay(s.claude.on)}, checked by FinGence.</p></> : <p className={big(s.asks!.why)}>{s.asks!.why}</p>}<p data-say="" className={`${small} border-l-[4px] border-[var(--need)] pl-4`}>{s.asks!.say}</p></>;
+    if (x.who === 'FIN') return <><p className={big(s.asks!.why)}>{s.asks!.why}</p>
+        <p data-say="" className={`${small} border-l-[4px] border-[var(--need)] pl-4`}>{s.asks!.say}</p></>;
     const words = <p className={x.ending.how !== 'PERSON' ? big(x.ending.text) : `text-pretty font-semibold leading-snug ${x.ending.text.length > 115 ? 'text-[20px] sm:text-[25px]' : 'text-[22px] sm:text-[28px]'}`}>{x.ending.text}</p>, Icon = ENDS[x.ending.how].icon;
     return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 rounded-2xl border-2 border-[var(--need-edge)] bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
         {x.later.map(c => <p key={c.id} className="mt-6 flex items-start gap-3 text-[17px] leading-snug sm:text-[19px]"><ColleagueFace who={c.madeUp!} size={36} /><span>“{c.said}”<span className="mt-1 block text-[15px] text-[var(--muted)]"><b className="font-semibold text-[var(--ink)]">{c.madeUp}</b> <MadeUp />, {longDay(dayOfComment(c))}</span></span></p>)}</>;
@@ -105,7 +108,7 @@ function wordsOf(s: Story, x: Step): ReactNode {
 
 function Drawing({ s, stage }: { s: Story; stage: Stage }) {
     const pairs = pairsOf(s, stage), needs = stage !== 'first' && !!s.asks && !(stage === 'end' && s.ending.how !== 'PERSON'), letters = stage === 'first' ? null : lettersOf(s), past = stage !== 'first' && s.kind === 'FAR_ABOVE' ? pastOf(s.context, s.bankId) : null;
-    if (past) return <PastDrawn past={past} currency={COMPANY.currency} high={250} />;
+    if (past) return <PastDrawn past={past} currency={COMPANY.currency} high={175} />;
     return <div className="grid gap-8">{letters && s.kind === 'LOOKALIKE' ? <LettersDrawn letters={letters} above="The supplier" below="This payment" needs={needs} /> : <BothSides pairs={pairs} longest={longestOf(s)} needs={needs} compared={stage !== 'first'} />}
         {letters && s.kind === 'WRONG_AMOUNT' ? <LettersDrawn letters={letters} above="At the bank" below="In the books" needs={needs} beside /> : null}</div>;
 }
