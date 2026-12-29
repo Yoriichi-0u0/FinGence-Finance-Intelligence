@@ -12,7 +12,7 @@ describe('the five places', () => {
     it('are Today, Documents, Books, Outlook and Reports, in that order', () => {
         expect(PLACES.map(p => p.label)).toEqual(['Today', 'Documents', 'Books', 'Outlook', 'Reports']);
         expect(Object.fromEntries(PLACES.map(p => [p.label, p.pages.map(x => x.href)]))).toEqual({
-            Today: ['/'], Documents: ['/data', '/inbox'], Books: ['/reconciliation', '/transactions'],
+            Today: ['/'], Documents: ['/data', '/inbox', '/cases'], Books: ['/reconciliation', '/transactions'],
             Outlook: ['/forecasting', '/analytics', '/anomalies'], Reports: ['/reports', '/history'],
         });
     });
@@ -24,6 +24,7 @@ describe('the five places', () => {
         const everything = [...pages, ...menuPages({ admin: true }).map(p => p.href)];
         expect(FIN_LINKS.filter(h => !everything.includes(h))).toEqual(['/chatbot', '/account']);
     });
+    it('are all known to Fin, whose words the Help page gives each of them', () => { for (const href of pages) expect(FIN_LINKS, href).toContain(href); });
     it('know where a person is, pages below a page included', () => {
         const at = (path: string) => placeOf(path)?.label ?? null;
         expect([at('/'), at('/data'), at('/data/c1'), at('/transactions'), at('/anomalies'), at('/history')]).toEqual(['Today', 'Documents', 'Documents', 'Books', 'Outlook', 'Reports']);
@@ -32,6 +33,10 @@ describe('the five places', () => {
     it('offer History only where runs are saved, so Reports is one page without sign-in', () => {
         const reports = (workspace: boolean) => placesFor(workspace).find(p => p.label === 'Reports')!.pages.map(p => p.label);
         expect([reports(true), reports(false)]).toEqual([['Reports', 'History'], ['Reports']]);
+    });
+    it('offer the Inbox and the use cases only to people who sign in, and a story belongs to Documents', () => {
+        const documents = (workspace: boolean) => placesFor(workspace).find(p => p.label === 'Documents')!.pages.map(p => p.label);
+        expect([documents(true), documents(false)]).toEqual([['Documents', 'Inbox', 'Use cases'], ['Documents']]); expect(placeOf('/cases/paid-twice')?.label).toBe('Documents');
     });
 });
 

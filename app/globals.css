@@ -1111,3 +1111,22 @@ details[open] > summary .disclosure-chevron {
 }
 .paper-flow-lines i:nth-child(2) { width: 78%; }
 .paper-flow-lines i:nth-child(3) { width: 56%; }
+
+/* A use case (components/cases): a piece of cloth reaches out from the middle when it comes into the story, and Fin walks on to the next day. */
+@media (prefers-reduced-motion: no-preference) {
+  .reach-in {
+    animation: reach-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  :root:not([data-assistant-motion="off"]) .case-fin {
+    transition: left 600ms cubic-bezier(0.45, 0, 0.3, 1);
+  }
+}
+@keyframes reach-in {
+  from { scale: 0 1; }
+}
+/* On paper every step stands there at once, and a piece must not be caught on its way. */
+@media print {
+  .reach-in {
+    animation: none;
+  }
+}

@@ -211,7 +211,7 @@ The menu is five places in a bar at the top (along the bottom on a phone), and F
 | Place | Pages |
 |---|---|
 | Today | `/` |
-| Documents | `/data`, and `/inbox` with the workspace on |
+| Documents | `/data`, and `/inbox` and `/cases` with the workspace on |
 | Books | `/reconciliation`, `/transactions` |
 | Outlook | `/forecasting`, `/analytics`, `/anomalies` |
 | Reports | `/reports`, and `/history` with the workspace on |
@@ -253,6 +253,16 @@ The ground of a page is white or black; what gives it life is drawn on it, from 
 - **Motion:** `thread-in` and `grow-in` in `app/globals.css`, once, and off with reduced motion.
 - **Left out rows:** `SidesDrawn` says that nothing needs attention only when the figures are whole. With a row held back, a month not reconciled or a check failed, the summary in words stands under it.
 - **Tests:** `tests/drawn/true.test.ts`, `tests/drawn/books.test.ts`: each drawing holds every record once, and counts what its page counts.
+
+### How the use cases look
+
+`/cases` shows all sixteen, `/cases/<slug>` tells one as steps over its days. What is told, and how it is worked out, stands under [Use cases](#use-cases); how it looks is in `components/cases`.
+
+- **Steps** (`lib/cases/steps.ts`): the papers, then Fin (or the books, where no question is asked), each comment, and the end. One stands on the screen at a time, and paper has them all. The address keeps the step (`?step=3`), so a reload stays there.
+- **Keys** (`lib/cases/keys.ts`): the arrows, and Page Up and Page Down, which a presenter's remote sends. Those two still scroll while part of the step is out of sight. Past the last step comes the next story.
+- **The drawing** (`lib/cases/drawn.ts`, `both-sides.tsx`): each record as long as its amount, bank on one side and books on the other, read from the checked papers. Yellow only from Fin's step on, and only while a person is needed. Whole cloth and a green tick are for what bank and books hold: an entry or a correction that FinGence prepared (`isPrepared`) is an outline with lines through it, paler where the books still hold what has to go and empty where they do not hold it yet, and says “Prepared, not posted yet”, because Finance posts it. A look-alike name and swapped digits are drawn letter by letter, and "far more than usual" with `PastDrawn`.
+- **The overview** (`lib/cases/glance.ts`): written down, because working out all sixteen takes a second and more. A test holds every line against the stories, so change it with them. The list alone is in `lib/cases/list.ts`: import that where the check is not needed.
+- **Tests:** `tests/cases/pages.test.ts`.
 
 ### Short pages
 
@@ -562,6 +572,14 @@ One person at a time takes an open item, finishes it with a short note, and the 
 - **An item's name** is its bank record or first entry (`itemOf`), under the run's `processingId`, so every copy of a run shares it. It goes with the last saved run of those documents.
 - **It changes no figure.** A payment marked as done is still open in the books, and Today's headline still says so. Never count `item_work` into `needsYou`.
 - **Screens:** `Handling` (`components/workspace/handling.tsx`) stands under each tag on Today and beside each open item on Anomalies and Reconciliation. One list for the tab, read again on focus and every 30 seconds. The audit trail never holds the note. A note stays with the person who wrote it: whoever takes the item next starts without it.
+
+### Use cases
+
+`/cases` tells each kind of thing that happens in the inbox company as a short story, for showing FinGence. Nothing of it is written down but the title and one sentence (`CASES` in `lib/cases/list.ts`).
+
+- **`storyOf(kind)`** takes the first time it happens from January 2027 on, runs the usual check on the papers of that day in the reader's browser, and reads from it what Fin asks (`roundOf`) and how it ended. The colleagues say what they say in the inbox. No server, no AI call, nothing stored, 20 to 60 ms a story.
+- **Three endings:** `ALONE` (worked out the same morning: matched, or an entry prepared for Finance to post, never posted), `PAPERS` (the papers of a later day settle it, checked by running those too) and `PERSON`. For the last, `waitsFor` says whether the books have to change, somebody has to give a reason, or both. `tests/cases/cases.test.ts` does exactly that to the papers and expects the question to close, so a wrong promise fails.
+- **Claude's words** (`lib/cases/words.ts`) are recorded once from a real morning check on the same papers and kept word for word, under the rule's own reason. `tests/cases/words.test.ts` holds every amount, day and "latest payment" in them against the papers; it caught one that was wrong.
 
 ### Comments on a payment
 

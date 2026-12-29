@@ -5,14 +5,14 @@ import { BookOpenText, FileBarChart, Files, House, TrendingUp } from 'lucide-rea
 import { arriveAt } from '@/components/arrive';
 import type { attentionCounts } from '@/lib/demo/attention';
 import { periodName } from '@/lib/today';
-import { direction, HISTORY, INBOX, isAt, needsAt, placeOf, placesFor, type Place } from '@/lib/places';
+import { direction, HISTORY, INBOX, USE_CASES, isAt, needsAt, placeOf, placesFor, type Place } from '@/lib/places';
 
 /**
  * The server makes every page anew, because the security policy needs a fresh nonce, and Next.js does not fetch such a page ahead
- * by itself: each tap would wait for the server. These pages hold no one's data, so their links ask for it. History and the
- * Inbox check the person's role on the server each time, so they are asked for only by the tap.
+ * by itself: each tap would wait for the server. These pages hold no one's data, so their links ask for it. History, the
+ * Inbox and the use cases check the person's role on the server each time, so they are asked for only by the tap.
  */
-const ahead = (href: string) => href === HISTORY.href || href === INBOX.href ? undefined : true;
+const ahead = (href: string) => [HISTORY, INBOX, USE_CASES].some(p => p.href === href) ? undefined : true;
 type Counts = ReturnType<typeof attentionCounts>;
 type Props = { workspace: boolean; counts: Counts };
 const ICON: Record<Place['id'], typeof House> = { today: House, documents: Files, books: BookOpenText, outlook: TrendingUp, reports: FileBarChart };

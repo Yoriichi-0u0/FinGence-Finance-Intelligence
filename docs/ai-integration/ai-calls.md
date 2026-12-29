@@ -180,6 +180,13 @@ Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is
 - **Retention:** 90 days.
 - **New model?** Add its price to `lib/ai-calls/prices.ts`. Without it, the cost shows as "—" and is never guessed.
 
+### Words kept from one call
+
+`lib/cases/words.ts` shows sentences that Claude Opus 5.5 wrote about the use cases. They were recorded on 29 December 2026 on a local copy with
+made-up papers: the morning check (`fin-morning`) looked at twelve mornings from 8 January to 8 April 2027, and the month-end check (`fin-month-end`)
+once more at 3 February, 61 calls and US$2.42 in all. Every call went through `withAiCall`, onto the Technical log of that copy, not of the live site.
+Whole sentences were copied, none changed. To record them again, look at the same mornings and copy what the cards say.
+
 ## Where you see it
 
 - **Your machine:** with no FinGence database, each call is appended to `.local/ai-calls/YYYY-MM-DD.jsonl`, one JSON line per call. `.local/` is git-ignored.

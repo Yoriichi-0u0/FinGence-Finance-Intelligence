@@ -86,6 +86,10 @@ describe('payments the books cannot settle', () => {
         expect(back(twice)).toEqual([['2', undefined, undefined]]); expect(back([...twice, ['r', '2026-03-12', 'Alpha', '500.00', 'REFUND INV829']])).toEqual([['2', 'r', '2026-03-12']]);
         for (const other of [['r', '2026-03-12', 'Alpha', '400.00', 'REFUND'], ['r', '2026-03-12', 'Beta', '500.00', 'REFUND'], ['r', '2026-03-20', 'Alpha', '500.00', 'REFUND'], ['r', '2026-03-12', 'Alpha', '500.00', 'CREDIT NOTE']] as Row[]) expect(back([...twice, other]), other.join()).toEqual([['2', undefined, undefined]]);
     });
+    it('says what is wrong with a name that is nearly a known one: a letter, or two that changed places', () => {
+        const known: Row[] = ['01', '02', '03'].map((m, i) => [`k${i}`, `2026-${m}-05`, 'Beras Demo Trading', `-${700 + i}.10`, 'RICE']), says = (payee: string) => paymentPatterns(rows([['x', '2026-03-10', payee, '-820.40', 'RICE']]), rows(known.map(r => [r[0], r[1].replace('-03-', '-02-'), r[2], r[3], r[4]] as Row))).flatMap(c => c.findings).find(f => f.ruleId === 'NAME_CLOSE_TO_ANOTHER')?.saw;
+        expect(says('Beras Demo Tarding')).toBe('two letters are swapped in the name of Beras Demo Trading, paid 3 times before'); expect(says('Beras Demo Tradimg')).toBe('the name is one letter away from Beras Demo Trading, paid 3 times before');
+    });
     describe('money that came back is taken for the second payment only when it says so', () => {
         const back = (list: Row[]) => Object.fromEntries(paymentPatterns(rows(list), []).map(c => [c.row.rowId, c.returned?.rowId ?? null]));
         const named: Row[] = [['1', '2026-03-09', 'Alpha', '-500.00', 'INV829'], ['2', '2026-03-13', 'Alpha', '-500.00', 'INV829']], plain: Row[] = [['1', '2026-03-03', 'Alpha', '-512.37'], ['2', '2026-03-05', 'Alpha', '-512.37']];

@@ -1,3 +1,4 @@
+import { otherAmount, whyItStays } from '../anomalies/explained';
 import { toCheck } from '../anomalies/resolve';
 import { attentionCounts, needsYou } from '../demo/attention';
 import { money, formatValue } from '../grounded-qa/facts';
@@ -74,11 +75,13 @@ export function roundOf({ context: c, work, questions, morning }: GuideInput): S
     if (documents) stops.push({ key: `aside:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.setAside, about: null, say: `I could not use ${many(documents, 'one document', 'documents')}. Look at the reason.`, why: 'Nothing from it is in your figures.', go: 'See why' });
     if (rows) stops.push({ key: `held:${c.processingId}`, kind: 'SET_ASIDE', page: '/data', at: AT.heldBack, about: null, say: `I left ${many(rows, 'one row', 'rows')} out. Compare ${rows === 1 ? 'it' : 'them'} with the paper.`, why: `I could not read ${rows === 1 ? 'it' : 'them'} for sure, so no total holds ${rows === 1 ? 'it' : 'them'}.`, go: 'See why' });
     // One that a teammate is on, or that is done, needs nobody else. What this person took comes first: they said they would look.
-    const open = t.open.filter(o => { const w = on.get(o.item); return !w || (w.state === 'TAKEN' && (w.mine || w.gone)); }), mine = (o: Open) => on.get(o.item)?.mine ?? false, left = new Map(needsYou(c).map(r => [itemOf(r), r.reconciliation]));
+    const open = t.open.filter(o => { const w = on.get(o.item); return !w || (w.state === 'TAKEN' && (w.mine || w.gone)); }), mine = (o: Open) => on.get(o.item)?.mine ?? false, left = new Map(needsYou(c).map(r => [itemOf(r), r]));
     for (const o of [...open.filter(mine), ...open.filter(o => !mine(o))]) {
-        const a = amountOf(o, t.currency), seen = toCheck(c.outputs.anomalyResolution, o.item.replace(/^bank:/, '')), plain = PLAIN[left.get(o.item) ?? 'OTHER'];
+        const a = amountOf(o, t.currency), seen = toCheck(c.outputs.anomalyResolution, o.item.replace(/^bank:/, '')), r = left.get(o.item), plain = PLAIN[r?.reconciliation ?? 'OTHER'];
+        // The books hold it, and not as the bank does: then what differs says more than that it looks unusual. A difference alone gets a prepared entry and no question, so it also says why this one is asked.
+        const apart = r && !seen && c.outputs.anomalyResolution?.items.some(x => x.row.rowId === r.bankRecordId && x.disputed) ? whyItStays(c, r) : null;
         stops.push({ key: `record:${c.processingId}:${o.item}`, kind: 'RECORD', page: o.href as FinPage, at: o.item, about: `${a.words} ${a.out ? 'to' : 'from'} ${o.payee}, ${o.date}`,
-            say: seen ? first(seen.check) : plain.say, why: mine(o) ? 'You said you would look into it.' : seen ? sentence(seen.saw) : plain.why, go: 'Show me' });
+            say: seen ? first(seen.check) : apart ? otherAmount(c, r!.bankRecordId) ? 'Check which amount is right, then correct the other one.' : 'Compare the bank with your books, then correct your books.' : plain.say, why: mine(o) ? 'You said you would look into it.' : seen ? sentence(seen.saw) : apart ? `${apart} The payment looks unusual too, so somebody should look before anything is corrected.` : plain.why, go: 'Show me' });
     }
     if (questions) stops.push({ key: `question:${c.processingId}`, kind: 'QUESTION', page: '/', at: AT.question, about: null, say: `I have ${many(questions, 'a question', 'questions')} for you. I remember the answer for the whole team.`, why: 'No paper says it, so only a person can.', go: 'Hear it' });
     // Only what Today says as well: with anything open or unsure, the report is not the next thing.

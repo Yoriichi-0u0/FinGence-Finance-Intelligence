@@ -53,14 +53,18 @@ function timeOn(day: string, seed: string, n: number): string { let h = 0; for (
 const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 const longDate = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+/** A planted payment in the words of the page (`titleOf` in lib/server/agent/month-end.ts). */
+export function inWords(p: Planted): string {
+    const onBank = p.item.startsWith('bank:'), size = Number(money(p.cents)).toLocaleString('en-US', { minimumFractionDigits: 2 }), date = longDate(onBank ? p.day : p.posted);
+    return onBank ? `MYR ${size} ${p.out ? 'to' : 'from'} ${p.payee}, ${date}` : `MYR ${size} ${p.out ? 'out' : 'in'}, “${p.memo}”, ${date}, in the books only`;
+}
 /** `nth`: which one of its month it is. Nothing here may depend on what else is listed, or words would move to other days when a month joins or leaves. */
 function sayOn(p: Planted, nth: number): Comment[] {
     const lines = linesOf(p);
     if (!lines.length) return [];
-    // Fin says it on the next working day. What it said before their first day, they take up in turn.
-    const next = later(p.day, 1), first = next >= COLLEAGUES_FROM ? next : later(COLLEAGUES_FROM, nth % 3), onBank = p.item.startsWith('bank:'), date = onBank ? p.day : p.posted, size = Number(money(p.cents)).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    // Fin says it the next morning, also on a Saturday; they speak from the next working day on. What it said before their first day, they take up in turn.
+    const next = later(p.day, 1), first = next >= COLLEAGUES_FROM ? next : later(COLLEAGUES_FROM, nth % 3), onBank = p.item.startsWith('bank:'), date = onBank ? p.day : p.posted, title = inWords(p);
     const record = onBank ? `${bankRecord({ date, signedAmount: `${p.out ? '-' : ''}${money(p.cents)}`, subject: subjectOf({ direction: p.out ? 'Debit' : 'Credit', counterparty: p.payee, description: '' })! })}|1` : `${booksRecord({ date, signedCents: `${p.out ? '-' : ''}${p.cents}`, description: p.memo })}|1`;
-    const title = onBank ? `MYR ${size} ${p.out ? 'to' : 'from'} ${p.payee}, ${longDate(date)}` : `MYR ${size} ${p.out ? 'out' : 'in'}, “${p.memo}”, ${longDate(date)}, in the books only`;
     return lines.map((l, n): Comment => { const held = p.ends ? later(p.ends, 1) : first, ends = held > first ? held : first, id = `made-up:${p.bankId}:${n + 1}`; return { id, record, title, said: l.said, normal: false, by: `${l.who} (made up)`, madeUp: l.who, mine: false, at: timeOn(l.after === 'ENDS' ? ends : later(first, l.after), id, n), again: null }; });
 }
 /** What they say about the payments of a month, now or later. It never changes, so it is worked out once: the page asks every half minute. */
