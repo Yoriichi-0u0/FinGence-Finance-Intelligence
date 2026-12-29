@@ -69,12 +69,18 @@ const quiet = 'text-pretty text-[15px] leading-relaxed text-[var(--muted)]', sma
 const box = 'mt-2 block w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-3 text-[16px] leading-snug';
 
 export function Asking({ c }: { c: ProcessingContext }) {
-    const { savedRun } = useDemoProcessing(), { session, viewRole } = useWorkspace(), answers = useAnswers(c), name = useFin()?.name ?? 'Fin', heading = useId(), field = useId(), changeField = useId(), result = useRef<HTMLParagraphElement>(null);
+    const { session } = useWorkspace(), answers = useAnswers(c);
+    return session && answers ? <AskingShown c={c} answers={answers} /> : null;
+}
+
+/** The card by itself, drawn from what the team said so far. */
+export function AskingShown({ c, answers }: { c: ProcessingContext; answers: TeamAnswer[] }) {
+    const { savedRun } = useDemoProcessing(), { viewRole } = useWorkspace(), name = useFin()?.name ?? 'Fin', heading = useId(), field = useId(), changeField = useId(), result = useRef<HTMLParagraphElement>(null);
     const [draft, setDraft] = useState({ key: '', words: '' }), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null), [news, setNews] = useState<string | null>(null), [editing, setEditing] = useState<{ id: string; words: string } | null>(null);
-    const asks = useAsks(c), open = answers ? stillToAsk(asks, answers) : [];
+    const asks = useAsks(c), open = stillToAsk(asks, answers);
     // The box it was typed in may be gone, so a keyboard or a screen reader goes on from the line that says what happened.
     useEffect(() => { if (news) result.current?.focus({ preventScroll: true }); }, [news]);
-    if (!session || !answers || (!open.length && !answers.length)) return null;
+    if (!open.length && !answers.length) return null;
     // What was typed belongs to its question: when a teammate answers that one first, it never ends up under the next.
     const ask = open[0], said = draft.key === ask?.key ? draft.words : '', more = open.length - 1, admin = atLeast(viewRole ?? undefined, 'ADMIN');
 
@@ -97,7 +103,7 @@ export function Asking({ c }: { c: ProcessingContext }) {
     };
     const change = async (id: string, words: string | null) => { if (!busy && await send('PATCH', async () => ({ id, answer: words && words.trim() }), words === null ? `Removed. ${name} will not ask that again.` : 'Saved for the whole team.')) setEditing(null); };
 
-    return <div className="mt-5 [.selvedge+&]:mt-11">{ask ? <FinStop at={AT.question} /> : null}<section id="asked" aria-labelledby={heading} data-asking={open.length} className="scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
+    return <div className="mt-5 [.selvedge+&]:mt-11">{/* It stays when the last question is gone, or Fin would be gone with it while its round goes on. Without a round it draws nothing. */}<FinStop at={AT.question} /><section id="asked" aria-labelledby={heading} data-asking={open.length} className="scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><MessageCircleQuestion aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{ask ? `${name} has a question` : `What the team told ${name}`}{more > 0 ? <span className="text-[15px] font-medium tracking-normal text-[var(--muted)]">and {more} more after it</span> : null}</h2>
         {/* Above the next question, or it would read as if it were about that one. */}
         {news && !problem ? <p ref={result} tabIndex={-1} role="status" className="mt-2 text-[15px] font-medium outline-none">{news}</p> : null}

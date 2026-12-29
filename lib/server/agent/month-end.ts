@@ -6,7 +6,7 @@ import { MAX_ROWS, underSameReference } from '../../fin/tools';
 import { formatValue, money, type Fact } from '../../grounded-qa/facts';
 import { catalogue, type GroundingIndex } from '../../grounded-qa/tools';
 import { toCheck } from '../../anomalies/resolve';
-import { namesCounterparty, toCents } from '../../poc-anomalies/source';
+import { comparableName, namesCounterparty, toCents } from '../../poc-anomalies/source';
 import { itemOf } from '../../workspace/work';
 import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
@@ -162,6 +162,16 @@ export function endsAgain(index: GroundingIndex, reply: Record<string, unknown>,
     return now.every(i => i) ? { ...reply, items: now, ...notCovered(index, items.map(i => i.item!), explained) } : null;
 }
 
+/**
+ * The last payment to the same payee, or receipt from it, before this one: from all the bank records there are. One on the same day is not
+ * counted, because a bank statement does not say which of the two came first.
+ */
+export function lastBefore(index: GroundingIndex, bankRecordId: string | null): { payee: string; day: string } | null {
+    const all = [...index.history, ...index.rows], own = all.find(x => x.rowId === bankRecordId);
+    if (!own || !namesCounterparty(own)) return null;
+    const name = comparableName(own.counterparty), day = all.filter(x => comparableName(x.counterparty) === name && x.direction === own.direction && x.date < own.date).map(x => x.date).sort().at(-1);
+    return day ? { payee: own.counterparty, day } : null;
+}
 /** `atMost`: how many items to take on now. `only`: these alone, wherever they stand in the list that a lookup gives. `before`: the items an earlier part covered, which are not gone through again. `feature`: whose work it is on the Technical log. */
 export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?: (tools: string[]) => void; limits?: { requests?: number; ms?: number }; atMost?: number; only?: string[]; before?: CheckedBefore; feature?: 'fin-month-end' | 'fin-morning' } = {}): Promise<MonthEndOutcome> {
     const { index } = env, open = needsYou(index.context), explained = env.explained ?? NOBODY, here = (deps.only ? listed(index, explained).filter(x => x.n <= LISTED && deps.only!.includes(x.item)) : within(index, explained)).filter(x => !deps.before?.items.includes(x.item)).slice(0, Math.min(deps.atMost ?? MAX_ITEMS, MAX_ITEMS));
@@ -169,7 +179,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
     const topics = here.map(x => topic(x.n)), byTopic = new Map(here.map(x => [topic(x.n), x]));
     const partCheck: AnswerContext['partCheck'] = (part, byId) => {
         const { r, n } = byTopic.get(part.about)!, label = `Needs a person #${n}`, cited = part.cited.map(id => byId.get(id)!).filter(Boolean);
-        const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
+        const wrong = namesARecord(part, byId) ?? notEarlier(part, byId, lastBefore(index, r.bankRecordId));
         if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
         if (!cited.some(f => f.label !== label && !isSaid(f))) return 'it cites only the list, or only what a teammate said. Look into the record with another tool, and cite what that shows';
