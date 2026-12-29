@@ -18,9 +18,9 @@ const dayIn = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', mon
 /** "today", or the day it was where the team works. */
 export const whenSaid = (iso: string, now = new Date()) => { const day = dayIn(new Date(iso)); return day === dayIn(now) && now.getTime() - Date.parse(iso) < 86_400_000 ? 'today' : day; };
 /** Whose words they are. Every name beside a comment is drawn here, so the mark of the made-up colleagues stands with each. `face`: also their face, where it does not stand beside the words already. */
-export const Who = ({ x, face = false }: { x: Pick<Comment, 'by' | 'mine' | 'madeUp'>; face?: boolean }) => x.madeUp ? <>{face ? <ColleagueFace who={x.madeUp} size={24} className="mr-1.5 inline-block align-[-7px]" /> : null}<b className="font-semibold text-[var(--ink)]">{x.madeUp}</b><MadeUp /></> : <b className="font-semibold text-[var(--ink)]">{whoDid(x)}</b>;
+export const Who = ({ x, face = false }: { x: Pick<Comment, 'by' | 'mine' | 'madeUp'>; face?: boolean }) => x.madeUp ? <>{face ? <ColleagueFace who={x.madeUp} size={24} className="mr-1.5 inline-block align-[-7px]" /> : null}<b className="font-semibold text-[var(--ink)]">{x.madeUp}</b> <MadeUp /></> : <b className="font-semibold text-[var(--ink)]">{whoDid(x)}</b>;
 /** Who, whether they call it normal, and when. Once someone asked again, that is what they said, and no longer how it stands. */
-export const Said = ({ x }: { x: Comment }) => <><Who x={x} />{x.normal ? ` ${!settles(x) ? 'said' : x.mine ? 'say' : 'says'} this is normal` : ''}, {whenSaid(x.at)}</>;
+export const Said = ({ x }: { x: Comment }) => <><Who x={x} />{x.normal ? ` ${!settles(x) ? 'said' : x.mine ? 'say' : 'says'} this is normal` : ''}, <span className="whitespace-nowrap">{whenSaid(x.at)}</span></>;
 
 /** Steps back beside the words: for looking further or taking something back, never the first thing to do. */
 const quiet = 'inline-flex min-h-11 items-center text-[13px] font-medium text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--ink)] disabled:opacity-50';
@@ -38,15 +38,16 @@ export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain,
     const front = lead ?? list.at(-1);
     if (!front) return null;
     const open = all || opened, more = !all && (list.length > 1 || front.said.length > LONG), last = open ? list.at(-1)! : front;
-    return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
-        {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className={x.madeUp ? 'flex items-start gap-3' : undefined}>{x.madeUp ? <ColleagueFace who={x.madeUp} size={36} className="mt-0.5" /> : null}<div className={x.madeUp ? 'min-w-0 flex-1' : undefined}>
+    // On a narrow card (Today on a phone), a made-up colleague's words run round a smaller face. `py-3` on the name is the room above it once it takes two lines.
+    return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="@container space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
+        {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className={x.madeUp ? '@[15rem]:flex @[15rem]:items-start @[15rem]:gap-3' : undefined}>{x.madeUp ? <ColleagueFace who={x.madeUp} size={36} className="float-left mr-2 mt-0.5 size-6 @[15rem]:float-none @[15rem]:mr-0 @[15rem]:size-9" /> : null}<div className={x.madeUp ? 'min-w-0 flex-1' : undefined}>
             <p className={`break-words text-pretty text-[15px] text-[var(--ink)] ${!open && x.said.length > LONG ? 'line-clamp-2' : ''}`}>{x.said}</p>
             <div className="-my-1.5 flex flex-wrap items-center gap-x-3.5">
-                <span className="inline-flex min-h-11 items-center gap-1.5">{settles(x) ? <CircleCheck aria-hidden="true" size={16} className="shrink-0 text-[var(--good)]" /> : null}<span><Said x={x} /></span></span>
+                <span className="inline-flex min-h-11 items-center gap-1.5 py-3">{settles(x) ? <CircleCheck aria-hidden="true" size={16} className="shrink-0 text-[var(--good)]" /> : null}<span><Said x={x} /></span></span>
                 {onAgain && settles(x) ? <button type="button" className={quiet} disabled={busy} onClick={() => { mine.current = true; onAgain(x.id); }}>Ask again<span className="sr-only">: {x.title}</span></button> : null}
                 {!may || (more && !open) ? null : asked === x.id ? <span role="group" aria-label="Remove this comment?" className="inline-flex items-center gap-x-3.5"><button type="button" autoFocus className={`${quiet} !font-semibold !text-[var(--bad-ink)]`} disabled={busy} onClick={() => { mine.current = true; onRemove(x.id); }}>Yes, remove it</button><button type="button" className={quiet} onClick={() => { mine.current = true; setAsked(null); }}>Keep it</button></span>
                     : <button type="button" className={quiet} disabled={busy} onClick={() => setAsked(x.id)}>Remove<span className="sr-only">: {x.said}</span></button>}
-                {more && x === last ? <button type="button" aria-expanded={open} className={`${quiet} ml-auto`} onClick={() => { setOpened(!open); setAsked(null); }}>{open ? 'Show less' : list.length > 1 ? `All ${list.length} comments` : 'Read it all'}</button> : null}
+                {more && x === last ? <button type="button" aria-expanded={open} className={`${quiet} ml-auto whitespace-nowrap`} onClick={() => { setOpened(!open); setAsked(null); }}>{open ? 'Show less' : list.length > 1 ? `All ${list.length} comments` : 'Read it all'}</button> : null}
             </div>
             {x.again ? <p data-again="" className="pb-1.5"><Who x={x.again} /> asked again, {whenSaid(x.again.at)}</p> : null}
         </div></li>; })}

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,10 @@ describe('a made-up colleague', () => {
         const mark = /<span data-made-up="" class="([^"]*)"/.exec(list([one('Finance lead')]))![1]; expect(mark).not.toMatch(/hidden|sr-only/);
     });
     it('never lends its look to a real person: a teammate stands there as before', () => { const html = list([real]); expect(html).not.toMatch(/<svg|made up|data-made-up/); expect(text(html)).toContain('Ben,'); expect(list([real, one('Accounts clerk')]).match(/data-colleague/g)).toHaveLength(1); });
+    it('never shows the top of a third line under two: words that are cut have no padding of their own', () => {
+        const all = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/["'`][^"'`\n]*line-clamp-\d[^"'`\n]*["'`]/g)].map(m => m[0]));
+        expect(all.length).toBeGreaterThan(2); for (const words of all) expect(words).not.toMatch(/[\s:"'`]p[yb]?-\d/);
+    });
     it('keeps its mark when a role is new and has no face yet', () => expect(text(list([{ ...one('Accounts clerk'), madeUp: 'Driver' }]))).toContain('Driver, made up'));
     it('is one of three that look different, and none of them is as Fin is drawn', () => { const faces = COLLEAGUES.map(who => renderToStaticMarkup(createElement(ColleagueFace, { who, size: 36 }))); expect(new Set(faces.map(f => f.replace(/data-colleague="[^"]*"/, ''))).size).toBe(3); for (const f of faces) { expect(f).not.toContain('var(--fin)'); for (const [, d] of f.matchAll(/ d="([^"]+)"/g)) expect(d).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/); } });
 });
