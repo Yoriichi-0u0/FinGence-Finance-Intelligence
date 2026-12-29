@@ -11,13 +11,14 @@ import { savedRunId } from '@/lib/fin/agent-client';
 import { whoDid } from '@/lib/history/team';
 import { COMMENT_MAX, commentsOn, settles, type Comment } from '@/lib/workspace/comments';
 import { itemOf } from '@/lib/workspace/work';
+import { ColleagueFace, MadeUp } from './colleague';
 import { askAgain, removeComment, sayComment, useSaid } from './store';
 
 const dayIn = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuching' });
 /** "today", or the day it was where the team works. */
 export const whenSaid = (iso: string, now = new Date()) => { const day = dayIn(new Date(iso)); return day === dayIn(now) && now.getTime() - Date.parse(iso) < 86_400_000 ? 'today' : day; };
-/** Whose words they are. Every name beside a comment is drawn here, so a mark after it needs one place. */
-export const Who = ({ x }: { x: Pick<Comment, 'by' | 'mine'> }) => <b className="font-semibold text-[var(--ink)]">{whoDid(x)}</b>;
+/** Whose words they are. Every name beside a comment is drawn here, so the mark of the made-up colleagues stands with each. `face`: also their face, where it does not stand beside the words already. */
+export const Who = ({ x, face = false }: { x: Pick<Comment, 'by' | 'mine' | 'madeUp'>; face?: boolean }) => x.madeUp ? <>{face ? <ColleagueFace who={x.madeUp} size={24} className="mr-1.5 inline-block align-[-7px]" /> : null}<b className="font-semibold text-[var(--ink)]">{x.madeUp}</b><MadeUp /></> : <b className="font-semibold text-[var(--ink)]">{whoDid(x)}</b>;
 /** Who, whether they call it normal, and when. Once someone asked again, that is what they said, and no longer how it stands. */
 export const Said = ({ x }: { x: Comment }) => <><Who x={x} />{x.normal ? ` ${!settles(x) ? 'said' : x.mine ? 'say' : 'says'} this is normal` : ''}, {whenSaid(x.at)}</>;
 
@@ -38,7 +39,7 @@ export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain,
     if (!front) return null;
     const open = all || opened, more = !all && (list.length > 1 || front.said.length > LONG), last = open ? list.at(-1)! : front;
     return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
-        {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'}>
+        {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'} className={x.madeUp ? 'flex items-start gap-3' : undefined}>{x.madeUp ? <ColleagueFace who={x.madeUp} size={36} className="mt-0.5" /> : null}<div className={x.madeUp ? 'min-w-0 flex-1' : undefined}>
             <p className={`break-words text-pretty text-[15px] text-[var(--ink)] ${!open && x.said.length > LONG ? 'line-clamp-2' : ''}`}>{x.said}</p>
             <div className="-my-1.5 flex flex-wrap items-center gap-x-3.5">
                 <span className="inline-flex min-h-11 items-center gap-1.5">{settles(x) ? <CircleCheck aria-hidden="true" size={16} className="shrink-0 text-[var(--good)]" /> : null}<span><Said x={x} /></span></span>
@@ -48,7 +49,7 @@ export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain,
                 {more && x === last ? <button type="button" aria-expanded={open} className={`${quiet} ml-auto`} onClick={() => { setOpened(!open); setAsked(null); }}>{open ? 'Show less' : list.length > 1 ? `All ${list.length} comments` : 'Read it all'}</button> : null}
             </div>
             {x.again ? <p data-again="" className="pb-1.5"><Who x={x.again} /> asked again, {whenSaid(x.again.at)}</p> : null}
-        </li>; })}
+        </div></li>; })}
         {stays ? <li data-fin-says="" className="border-l-[3px] border-[var(--brand-line)] pl-2.5 text-pretty text-[var(--ink)]"><b className="font-semibold text-[var(--brand-ink)]">{name}:</b> {stays}</li> : null}
     </ul>;
 }
