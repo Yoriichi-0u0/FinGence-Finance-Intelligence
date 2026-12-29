@@ -29,7 +29,7 @@ export const STORED: { what: string; where: string; kept: string; who: string }[
     { what: 'Who is looking into an open item, or finished it, with the note they wrote, and what the assistant found in a run', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
         kept: 'Until the last saved run of the same documents is deleted.' },
     { what: 'Comments on a payment: the words, who wrote them and when, and the payment they are about', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
-        kept: 'Until the person who wrote it, or an Admin, removes it. A comment stays when the run it was written in is deleted, because it belongs to the payment.' },
+        kept: 'Until the person who wrote it, or an Admin, removes it. A comment stays when the run it was written in is deleted, because it belongs to the payment. The colleagues marked “made up” belong to the made-up company in the inbox: their words are worked out from the date and never saved.' },
     { what: 'What your team told the assistant: the goal, what to watch for, and the answers to its questions, with who said it and when', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
         kept: 'Until the person who said it, or an Admin, removes it. The question of a removed answer stays, so that it is not asked again.' },
     { what: 'What the assistant said each morning about the papers in the inbox, also what it found because your team asked to be told, whether that was settled or not useful, and who turned the inbox on or asked it to look', where: 'FinGence database (Supabase, Singapore)', who: 'Everyone signed in to your organization.',
