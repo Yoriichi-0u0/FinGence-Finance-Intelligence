@@ -12,7 +12,7 @@ import { rpc, type Store } from './store';
  * a teammate's work; only a run's owner, or an Admin and above, deletes it. A document is only ever served after that
  * check, and only to a member of its organization: by a 60-second signed link to the private bucket, or (developing locally) streamed here.
  */
-export type HistoryDeps = { store: Store | null; transport: typeof fetch; files?: FileStore | null };
+export type HistoryDeps = { store: Store | null; transport: typeof fetch; files?: FileStore | null; /** The clock, for the tests. */ now?: () => number };
 const notFound = () => new Response('Not found', { status: 404 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const status = (error: string) => error.startsWith('STORE_') ? 503 : error === 'FORBIDDEN' ? 403 : error === 'NOT_FOUND' ? 404 : error === 'STORAGE_FULL' ? 507 : 502;

@@ -38,7 +38,7 @@ export function CommentList({ list, stays, name, admin, busy, onRemove, onAgain,
     if (!front) return null;
     const open = all || opened, more = !all && (list.length > 1 || front.said.length > LONG), last = open ? list.at(-1)! : front;
     return <ul ref={here} tabIndex={-1} aria-label="Comments" data-comments={list.length} className="space-y-1.5 text-[14px] leading-snug text-[var(--muted)] outline-none">
-        {(open ? list : [front]).map(x => { const may = x.mine || admin; return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'}>
+        {(open ? list : [front]).map(x => { const may = !x.madeUp && (x.mine || admin); return <li key={x.id} data-comment={x.normal ? 'NORMAL' : 'SAID'}>
             <p className={`break-words text-pretty text-[15px] text-[var(--ink)] ${!open && x.said.length > LONG ? 'line-clamp-2' : ''}`}>{x.said}</p>
             <div className="-my-1.5 flex flex-wrap items-center gap-x-3.5">
                 <span className="inline-flex min-h-11 items-center gap-1.5">{settles(x) ? <CircleCheck aria-hidden="true" size={16} className="shrink-0 text-[var(--good)]" /> : null}<span><Said x={x} /></span></span>

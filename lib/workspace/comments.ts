@@ -14,7 +14,7 @@ export const COMMENT_MAX = 500;
 export type Comment = {
     id: string; /** The payment, as `recordNames` calls it. */ record: string; /** The payment in words. */ title: string; said: string;
     /** Says that what looks unusual is normal, so nobody needs to look at it. */ normal: boolean;
-    by: string | null; mine: boolean; at: string;
+    by: string | null; mine: boolean; at: string; /** Who of the made-up company said it (lib/inbox/colleagues.ts). Never read from the database, so nothing stored can claim it. */ madeUp?: string;
     /** Someone asked again about it: then `normal` no longer counts, and the words stay. */ again: { by: string | null; mine: boolean; at: string } | null;
 };
 const row: z.ZodType<Comment> = z.object({ id: z.string(), record: z.string(), title: z.string(), said: z.string(), normal: z.boolean(), by: z.string().nullable(), mine: z.boolean(), at: z.string(), again: z.object({ by: z.string().nullable(), mine: z.boolean(), at: z.string() }).nullable() });
@@ -28,6 +28,9 @@ export const commentSchema = z.strictObject({ run: z.uuid(), item: workItemSchem
 export const askAgainSchema = z.strictObject({ id: z.uuid() });
 
 const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+/** A record without what tells it from another one just like it. */
+export const bankRecord = (r: { date: string; signedAmount: string; subject: string }) => ['bank', r.date, r.signedAmount, r.subject.slice(0, 160)].join('|');
+export const booksRecord = (l: { date: string; signedCents: string; description: string }) => ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|');
 /**
  * What each record is called, whatever number a file gives it: its side, day, amount and whose it is. Several alike on one day are called by their
  * references, and those with the same one by how many they are and their order. So when another one like it turns up later, no comment moves over
@@ -36,8 +39,8 @@ const plain = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 export function recordNames(c: ProcessingContext): Map<string, string> {
     const alike = new Map<string, { item: string; reference: string }[]>(), names = new Map<string, string>();
     const add = (item: string, base: string, reference: string) => { const list = alike.get(base); if (list) list.push({ item, reference }); else alike.set(base, [{ item, reference }]); };
-    for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), ['bank', r.date, r.signedAmount, (subjectOf(r) ?? plain(r.description)).slice(0, 160)].join('|'), plain(r.reference));
-    for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), ['books', l.date, l.signedCents, plain(l.description).slice(0, 160)].join('|'), plain(l.reference ?? ''));
+    for (const r of c.outputs.bankRows) add(itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), bankRecord({ date: r.date, signedAmount: r.signedAmount, subject: subjectOf(r) ?? plain(r.description) }), plain(r.reference));
+    for (const l of c.outputs.reconciliation?.rows.ledger ?? []) add(itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), booksRecord(l), plain(l.reference ?? ''));
     for (const [base, list] of alike) {
         const named = (x: { reference: string }) => x.reference.slice(0, 30), many = new Map<string, number>(), seen = new Map<string, number>();
         for (const x of list) many.set(named(x), (many.get(named(x)) ?? 0) + 1);

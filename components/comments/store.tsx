@@ -56,8 +56,8 @@ async function change(business: string, method: 'POST' | 'PATCH' | 'DELETE', que
 }
 /** Null when it was kept, otherwise what went wrong. */
 export const sayComment = (business: string, about: { run: string; item: string; said: string; normal: boolean }) => change(business, 'POST', '', about);
-export const askAgain = (business: string, id: string) => change(business, 'PATCH', '', { id });
-export const removeComment = (business: string, id: string) => change(business, 'DELETE', `?id=${id}`);
+export const askAgain = (business: string, id: string) => change(business, 'PATCH', `?business=${encodeURIComponent(business)}`, { id });
+export const removeComment = (business: string, id: string) => change(business, 'DELETE', `?id=${id}&business=${encodeURIComponent(business)}`);
 
 type Said = { business: string; comments: Comment[]; names: Map<string, string> };
 const SaidContext = createContext<Said | null>(null);
