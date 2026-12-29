@@ -14,11 +14,9 @@ export const COLLEAGUES = ['Accounts clerk', 'Kitchen manager', 'Finance lead'] 
 export type Colleague = (typeof COLLEAGUES)[number];
 /** Their first day. Never move it back: what was said would change. */
 export const COLLEAGUES_FROM = '2026-12-30';
-/** For so many months they are listed, longer than any papers go back. */
-const LISTED_MONTHS = 6;
 
 const [CLERK, KITCHEN, LEAD] = COLLEAGUES;
-/** `after`: working days after the first of them spoke, or the day on which the papers hold what ends it. */
+/** `after`: working days after the first of them spoke, or the first morning whose papers hold what ends it. */
 type Line = { who: Colleague; after: number | 'ENDS'; said: string };
 /** What the kitchen needed them for, by what a newcomer calls itself. */
 const FOR: Record<string, string> = {
@@ -28,17 +26,18 @@ const FOR: Record<string, string> = {
 const forWhat = (payee: string) => Object.entries(FOR).find(([trade]) => payee.endsWith(trade))?.[1] ?? 'They did some work for the kitchen.';
 /** Several ways to say it, in turn by month, so two cases of a kind do not read alike. */
 const turn = <T,>(p: Planted, ...ways: T[]): T => ways[(+p.day.slice(0, 4) * 12 + +p.day.slice(5, 7)) % (ways.length * 2) >> 1];
+const courier = (p: Planted) => p.payee.endsWith('Couriers');
 
 function linesOf(p: Planted): Line[] {
     switch (p.kind) {
         case 'STRANGER': return [{ who: CLERK, after: 0, said: turn(p, 'This name is new to me. Does the kitchen know what it was for?', 'I have no paper for this one. Who ordered it?') }, { who: KITCHEN, after: 1, said: `${forWhat(p.payee)} The invoice must be somewhere here, I will look for it.` }, { who: CLERK, after: 4, said: turn(p, 'Still no invoice. I wrote to them again.', 'The kitchen cannot find the invoice. I asked them for a copy.') }];
         case 'BOOKED_LATE': return [{ who: KITCHEN, after: 0, said: forWhat(p.payee) }, { who: CLERK, after: 'ENDS', said: turn(p, 'The kitchen gave me the invoice. It is in the books now.', 'I found the invoice in the kitchen. It is in the books now.') }];
-        case 'FAR_ABOVE': return [{ who: LEAD, after: 0, said: `This is far more than we usually pay ${p.payee}. Was it one large order?` }, { who: KITCHEN, after: 1, said: turn(p, 'Yes, one order for a wedding. The delivery note is on my desk.', 'We stocked up before the school holidays. I kept the delivery note.') }, { who: LEAD, after: 2, said: 'Then somebody please compare the amount with the invoice before we call it right.' }];
+        case 'FAR_ABOVE': return [{ who: LEAD, after: 0, said: `This is far more than we usually pay ${p.payee}. Was it one large order?` }, { who: KITCHEN, after: 1, said: courier(p) ? turn(p, 'They drove for a wedding outside the town, many times in one day. I kept the slips.', 'They carried everything for the school holidays programme. I kept the slips.') : turn(p, 'Yes, one order for a wedding. The delivery note is on my desk.', 'We stocked up before the school holidays. I kept the delivery note.') }, { who: LEAD, after: 2, said: 'Then somebody please compare the amount with the invoice before we call it right.' }];
         case 'PAID_TWICE': return [{ who: CLERK, after: 0, said: turn(p, 'I think the same invoice was in the pile twice.', 'They sent this invoice by post and by email. I may have paid both.') }, { who: LEAD, after: 1, said: 'Please ask them to pay it back, and tell us here what they say.' }, { who: CLERK, after: 4, said: `I called ${p.payee}. They are looking at their account.` }];
         case 'PAID_BACK': return [{ who: CLERK, after: 0, said: `The same invoice was in the pile twice. I asked ${p.payee} to pay it back.` }, { who: CLERK, after: 'ENDS', said: 'The money is back, and I entered both.' }];
         case 'LOOKALIKE': return [{ who: LEAD, after: 0, said: 'Careful, this is not how our supplier writes its name. Please pay nothing more to it until we know.' }, { who: CLERK, after: 1, said: 'I called our supplier on the number we have always used. They will check whether it reached them.' }];
         case 'RENT_TWICE': return [{ who: CLERK, after: 0, said: 'I paid the rent by hand, and I think the standing order went out as well.' }, { who: LEAD, after: 1, said: `Please stop one of the two, and ask ${p.payee} for the second payment back.` }];
-        case 'SENT_AGAIN': return [{ who: KITCHEN, after: 0, said: 'We did order more that week. I am not sure that it cost exactly the same.' }, { who: CLERK, after: 2, said: `I asked ${p.payee} for both invoices.` }];
+        case 'SENT_AGAIN': return [{ who: KITCHEN, after: 0, said: courier(p) ? 'They drove for us twice that week. I am not sure that it cost exactly the same.' : 'We did order more that week. I am not sure that it cost exactly the same.' }, { who: CLERK, after: 2, said: `I asked ${p.payee} for both invoices.` }];
         case 'SPLIT': return [{ who: LEAD, after: 0, said: 'Three payments to one seller within days. Was that one purchase?' }, { who: KITCHEN, after: 1, said: 'Yes, the new equipment for the kitchen. They asked for the money in three parts.' }, { who: LEAD, after: 3, said: 'Then the whole amount needed one approval. Who gave it?' }];
         case 'NOT_RECEIVED': return [{ who: CLERK, after: 0, said: `I entered it because ${p.payee} told me that they had paid. I have not seen it at the bank.` }, { who: CLERK, after: 2, said: 'They promised to send me the bank slip.' }];
         case 'UNKNOWN_RECEIPT': return [{ who: CLERK, after: 0, said: turn(p, 'Nobody told me about this money. Does anyone know them?', 'Who are they? I cannot find an invoice of ours for this.') }, { who: KITCHEN, after: 1, said: turn(p, 'They asked me for a quotation once. It may be a deposit, I have to look it up.', 'They tasted our menu some weeks ago. I do not remember that they ordered.') }];
@@ -54,6 +53,7 @@ function timeOn(day: string, seed: string, n: number): string { let h = 0; for (
 const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 const longDate = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+/** `nth`: which one of its month it is. Nothing here may depend on what else is listed, or words would move to other days when a month joins or leaves. */
 function sayOn(p: Planted, nth: number): Comment[] {
     const lines = linesOf(p);
     if (!lines.length) return [];
@@ -61,12 +61,13 @@ function sayOn(p: Planted, nth: number): Comment[] {
     const next = later(p.day, 1), first = next >= COLLEAGUES_FROM ? next : later(COLLEAGUES_FROM, nth % 3), onBank = p.item.startsWith('bank:'), date = onBank ? p.day : p.posted, size = Number(money(p.cents)).toLocaleString('en-US', { minimumFractionDigits: 2 });
     const record = onBank ? `${bankRecord({ date, signedAmount: `${p.out ? '-' : ''}${money(p.cents)}`, subject: subjectOf({ direction: p.out ? 'Debit' : 'Credit', counterparty: p.payee, description: '' })! })}|1` : `${booksRecord({ date, signedCents: `${p.out ? '-' : ''}${p.cents}`, description: p.memo })}|1`;
     const title = onBank ? `MYR ${size} ${p.out ? 'to' : 'from'} ${p.payee}, ${longDate(date)}` : `MYR ${size} ${p.out ? 'out' : 'in'}, “${p.memo}”, ${longDate(date)}, in the books only`;
-    return lines.map((l, n): Comment => { const ends = p.ends && p.ends > first ? p.ends : first, id = `made-up:${p.bankId}:${n + 1}`; return { id, record, title, said: l.said, normal: false, by: `${l.who} (made up)`, madeUp: l.who, mine: false, at: timeOn(l.after === 'ENDS' ? ends : later(first, l.after), id, n), again: null }; });
+    return lines.map((l, n): Comment => { const held = p.ends ? later(p.ends, 1) : first, ends = held > first ? held : first, id = `made-up:${p.bankId}:${n + 1}`; return { id, record, title, said: l.said, normal: false, by: `${l.who} (made up)`, madeUp: l.who, mine: false, at: timeOn(l.after === 'ENDS' ? ends : later(first, l.after), id, n), again: null }; });
 }
-/** Everything they have said by now, the oldest first. */
+/** Everything they have said by now, the oldest first. None of it ever leaves: an older run and what Fin quoted keep their words. */
 export function colleaguesSay(now: number): Comment[] {
     const today = new Date(now + 8 * 3_600_000).toISOString().slice(0, 7), until = new Date(now).toISOString();
-    return Array.from({ length: LISTED_MONTHS }, (_, i) => addMonths(today, i - LISTED_MONTHS + 1)).filter(m => m >= addMonths(COLLEAGUES_FROM.slice(0, 7), -1)).flatMap(plantedIn).flatMap(sayOn).filter(x => x.at <= until).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    const listed: string[] = []; for (let m = addMonths(COLLEAGUES_FROM, -1); m <= today; m = addMonths(m, 1)) listed.push(m);
+    return listed.flatMap(m => plantedIn(m).flatMap(sayOn)).filter(x => x.at <= until).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 }
 /** What people said about the payments of a business, and for the made-up company what its people said. */
 export function withColleagues(business: string, said: Comment[], now: number): Comment[] {

@@ -89,13 +89,17 @@ export function knownFrom(told: Told[], said: TeamAnswer[], context: ProcessingC
     const open = new Set(needsYou(context).map(n => n.bankRecordId)), about = new Map<string, StandingInstructions['answers'][number]>(), rows = said.length || comments.length ? [...context.outputs.bankRows].sort((a, b) => Number(open.has(b.rowId)) - Number(open.has(a.rowId))) : [];
     for (const r of rows) for (const t of saidAbout(r, said))
         if (!about.has(t.id)) about.set(t.id, { about: t.subject.startsWith('payee:') ? r.counterparty.trim() : t.subject.slice('words:'.length), question: t.question, answer: t.answer, by: whoDid({ by: t.by, mine: false }), on: dayOf(t.at) });
-    const names = comments.length ? recordNames(context) : null, answered = about.size;
+    const names = comments.length ? recordNames(context) : null;
     // By the payee's name where the bank gives one; an entry that only the books have, or a payment without a payee, goes by its own words.
     const records = names ? [...rows.map(r => ({ item: itemOf({ bankRecordId: r.rowId, ledgerRecordIds: [] }), payee: namesCounterparty(r) ? r.counterparty.trim() : null })), ...(context.outputs.reconciliation?.rows.ledger ?? []).map(l => ({ item: itemOf({ bankRecordId: null, ledgerRecordIds: [l.recordId] }), payee: null }))] : [];
-    if (names) for (const { item, payee } of records) {
-        const room = Math.min(COMMENTS_EACH, COMMENTS_ALL - (about.size - answered));
-        if (room <= 0) break;
-        for (const x of commentsOn(comments, names.get(item)).slice(-room)) about.set(x.id, { about: payee ?? x.title.slice(0, NAME_MAX), question: `A comment on ${x.title}`, answer: x.said, by: whoDid({ by: x.by, mine: false }), on: dayOf(x.at) });
+    // The people of the made-up company come after, with room of their own, so they never take any from what a person said.
+    if (names) for (const list of [comments.filter(x => !x.madeUp), comments.filter(x => x.madeUp)]) {
+        let left = COMMENTS_ALL;
+        for (const { item, payee } of records) {
+            if (left <= 0 || !list.length) break;
+            const said = commentsOn(list, names.get(item)).slice(-Math.min(COMMENTS_EACH, left)); left -= said.length;
+            for (const x of said) about.set(x.id, { about: payee ?? x.title.slice(0, NAME_MAX), question: `A comment on ${x.title}`, answer: x.said, by: whoDid({ by: x.by, mine: false }), on: dayOf(x.at), ...(x.madeUp ? { madeUp: true as const } : {}) });
+        }
     }
     return told.length || about.size ? { goal: told.find(t => t.kind === 'GOAL')?.said ?? null, instructions: told.filter(t => t.kind !== 'GOAL').map(t => t.said), answers: [...about.values()] } : null;
 }

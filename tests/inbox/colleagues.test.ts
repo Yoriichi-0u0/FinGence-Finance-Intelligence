@@ -14,6 +14,7 @@ const at = (day: string, time = '23:59') => Date.parse(`${day}T${time}:00+08:00`
 const real = (more: Partial<Comment>): Comment => ({ id: 'r', record: 'x', title: 'x', said: 'I called them.', normal: false, by: 'ana@example.invalid', mine: false, at: '', again: null, ...more });
 const months = Array.from({ length: 24 }, (_, i) => addMonths('2027-01', i)), all = months.flatMap(m => colleaguesSay(at(`${addMonths(m, 1)}-28`)).filter(x => plantedIn(m).some(p => x.id.startsWith(`made-up:${p.bankId}:`))));
 
+const ever = colleaguesSay(at('2029-02-28'));
 describe('the made-up colleagues', () => {
     it('are marked in their name wherever it stands, are nobody of the team, and never settle anything', () => {
         expect(all.length).toBeGreaterThan(200); expect(new Set(all.map(x => x.madeUp))).toEqual(new Set(COLLEAGUES));
@@ -28,16 +29,23 @@ describe('the made-up colleagues', () => {
         for (const m of months) for (const p of plantedIn(m)) { const said = all.filter(x => x.id.startsWith(`made-up:${p.bankId}:`)); said.forEach((x, i) => {
             const day = dayOf(x.at), hour = new Date(Date.parse(x.at) + 8 * 3_600_000).getUTCHours(); expect(day > p.day, `${p.kind} ${day}`).toBe(true); expect(workingDay(day)).toBe(day); expect(day.slice(5)).not.toBe('01-01'); expect(hour).toBeGreaterThanOrEqual(9); expect(hour).toBeLessThan(17); if (i) expect(x.at > said[i - 1].at).toBe(true); }); }
     });
-    it('say that something is in the books or back at the bank only once the papers hold it', () => {
-        let seen = 0; for (const m of months) for (const p of plantedIn(m)) for (const x of all.filter(x => x.id.startsWith(`made-up:${p.bankId}:`))) if (/in the books now|is back/.test(x.said)) { seen++; expect(p.ends, p.kind).not.toBeNull(); expect(dayOf(x.at) >= p.ends!).toBe(true); } expect(seen).toBeGreaterThan(15);
+    it('say that something is in the books or back at the bank only once the papers of that morning hold it', () => {
+        let seen = 0; for (const m of ['2026-11', '2026-12', ...months]) for (const p of plantedIn(m)) for (const x of ever.filter(x => x.id.startsWith(`made-up:${p.bankId}:`))) if (/in the books now|is back/.test(x.said)) {
+            // Fin reads in the morning what came in up to the working day before.
+            const [bank, books] = papersThrough(workingDay(addDays(dayOf(x.at), -1))); seen++; expect(books.text, `${p.kind} ${x.at}`).toContain(`G-${p.bankId.slice(2)},`); if (/is back/.test(x.said)) expect(bank.text).toMatch(new RegExp(`${p.payee.toUpperCase()} REFUND `));
+        }
+        expect(seen).toBeGreaterThan(15);
     });
     it('are the same whenever they are asked, and later ones only join', () => {
-        let before: string[] = []; for (let d = '2026-12-29'; d < '2027-03-20'; d = addDays(d, 1)) { const now = colleaguesSay(at(d)).map(x => JSON.stringify(x)); expect(now.slice(0, before.length)).toEqual(before); before = now; } expect(before.length).toBeGreaterThan(25);
+        let before: string[] = []; for (let d = '2026-12-29'; d < '2028-12-31'; d = addDays(d, 3)) { const now = colleaguesSay(at(d)).map(x => JSON.stringify(x)); expect(now.slice(0, before.length), d).toEqual(before); before = now; } expect(before.length).toBeGreaterThan(240);
         expect(colleaguesSay(at('2027-01-20', '10:00')).every(x => Date.parse(x.at) <= at('2027-01-20', '10:00'))).toBe(true);
     });
     it('begin on their first day with what still stands in the papers, and not all at once', () => {
         expect(colleaguesSay(at(addDays(COLLEAGUES_FROM, -1)))).toEqual([]); const soon = colleaguesSay(at(addDays(COLLEAGUES_FROM, 7))); expect(soon.length).toBeGreaterThan(5); expect(Math.min(...soon.map(x => Date.parse(x.at)))).toBeGreaterThan(at(COLLEAGUES_FROM, '08:59')); expect(new Set(soon.map(x => dayOf(x.at))).size).toBeGreaterThan(2);
+        // One after the other, as they are numbered, also for what was found before their first day.
+        for (const p of ['2026-11', '2026-12', ...months].flatMap(plantedIn)) { const mine = ever.filter(x => x.id.startsWith(`made-up:${p.bankId}:`)); expect(mine.map(x => x.id.split(':')[2])).toEqual(mine.map((_, i) => `${i + 1}`)); if (!SETTLED_ALONE.has(p.kind)) expect(mine.length, `${p.kind} ${p.day}`).toBeGreaterThan(1); }
     });
+    it('know what they talk about: the kitchen never stocks up on deliveries', () => { for (const x of ever.filter(x => x.madeUp === 'Kitchen manager' && x.title.includes('Couriers'))) expect(x.said).not.toMatch(/stocked|order more/); expect(ever.some(x => x.madeUp === 'Kitchen manager' && x.title.includes('Couriers'))).toBe(true); });
     it('stand beside the right payment: the name and the words are those of the open item in the papers', async () => {
         let checked = 0; for (const day of ['2026-12-31', '2027-01-29', '2027-03-31', '2027-04-30', '2027-06-30']) {
             const c = await processDocuments(papersThrough(workingDay(day)).map(p => ({ name: p.name, bytes: new TextEncoder().encode(p.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const }))), names = recordNames(c), index = groundingIndex(c)!, said = colleaguesSay(at(addDays(day, 20)));

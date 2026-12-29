@@ -13,8 +13,8 @@ import { saveRun } from '../../lib/server/history/save';
 import { agentEnv, runAgentTool } from '../../lib/server/agent/tools';
 import { savedPeriod } from '../../lib/server/agent/saved-period';
 import { addComment, askAgain, commentsFor, listComments, removeComment } from '../../lib/server/workspace/comments';
-import { teamKnows } from '../../lib/server/workspace/told';
-import { explainedItems, readComments, type Comment, type LatestComment } from '../../lib/workspace/comments';
+import { knownFrom, teamKnows } from '../../lib/server/workspace/told';
+import { explainedItems, readComments, recordNames, type Comment, type LatestComment } from '../../lib/workspace/comments';
 import { withReasons, type InboxView } from '../../lib/workspace/inbox';
 import { agentWorld, post } from '../agent/world';
 
@@ -57,5 +57,12 @@ describe('the made-up colleagues in the threads', () => {
     it('reach Fin with their mark, so its own sentence says that they are made up', async () => {
         const headers = new Headers({ host: 'localhost:3000', cookie: w.other }), p = await savedPeriod(headers, run, deps); if (!p.ok) throw Error(p.code); const known = await teamKnows(headers, deps, p.index.context), env = agentEnv(p, headers, deps, known.instructions, known.explained), ledger: never[] = [];
         const r = await runAgentTool(env, { name: 'team_answers', arguments: { about: stranger.payee } }, ledger); expect(r.ok && r.facts.length).toBe(3); expect(JSON.stringify(r)).toMatch(/Accounts clerk \(made up\)/); expect(JSON.stringify(r)).toMatch(/Kitchen manager \(made up\)/); expect(known.explained.size).toBe(0);
+        // Nor is it called a teammate's word where Fin gives its source.
+        expect(r.ok && r.facts.map(f => f.label)).toEqual(Array(3).fill('What a made-up colleague said'));
+    });
+    it('take no room from what people said, however much they say', async () => {
+        const p = await savedPeriod(new Headers({ host: 'localhost:3000', cookie: w.other }), run, deps); if (!p.ok) throw Error(p.code); const c = p.index.context, names = recordNames(c), made = colleaguesSay(NOW), records = [...new Set(made.map(x => x.record))].filter(r => [...names.values()].includes(r)), others = [...names].filter(([item, r]) => item.startsWith('bank:') && !records.includes(r)).slice(-26).map(([, r]) => r);
+        const people = [records[0], ...others].map((record, i): Comment => ({ id: `real-${i}`, record, title: `t${i}`, said: `Said ${i}`, normal: false, by: 'ana@example.invalid', mine: false, at: '2027-02-25T01:00:00.000Z', again: null })), known = knownFrom([], [], c, [...people, ...made])!.answers.map(a => a.answer);
+        for (const x of people) expect(known).toContain(x.said); for (const x of made.filter(x => x.record === records[0])) expect(known).toContain(x.said);
     });
 });
