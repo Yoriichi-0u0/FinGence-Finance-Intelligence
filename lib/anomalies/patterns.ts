@@ -49,6 +49,10 @@ type Paid = {
     /** Goes out together or for the same sum as a matter of course; and: nobody sends an invoice for it. */
     routine: boolean; noInvoice: boolean;
     back: boolean; next: Paid | null;
+    /** The earlier payment that this one repeats, by any rule. */
+    over: Paid | null;
+    /** Found by its amount alone, within a week. */
+    byAmount: boolean;
 };
 type Payee = { paid: Paid[]; most: Paid | null; byText: Map<string, Paid[]>; byCents: Map<bigint, Paid[]>; byNumber: Map<string, Paid[]>; runs: Paid[][]; ranBefore: boolean; pairs: Set<bigint>; supplier: boolean };
 
@@ -64,6 +68,8 @@ const STAFF = /\b(salar(?:y|ies)|payroll|wages?|gaji|upah|elaun|allowances?|bonu
 /** Authorities and insurers by their name, and payments by their own official names. Never a bare word such as "tax": every tax invoice says it. */
 const AUTHORITY = /\b(lhdn|hasil dalam negeri|kwsp|epf|perkeso|socso|(?:tax|sst) authority|kastam|customs|ssm|suruhanjaya syarikat|jabatan|jpj|puspakom|hrd ?corp|majlis (?:bandaraya|perbandaran|daerah)|dewan bandaraya|zakat|takaful|insurance|insurans|assurance)\b/i;
 const OFFICIAL = /\b(pcb|cp ?(?:204|500)|sst ?-?02|epf|kwsp|socso|perkeso|eis|cukai (?:pintu|tanah|taksiran)|road ?tax|hire purchase|hp agreement|own account|transfer to savings|fixed deposit|simpanan tetap)\b/i;
+/** Words for money that comes back. Without them, and without the number of what was paid, a receipt may be anything. */
+const REFUND = /\b(refund\w*|return(?:ed|s)?|revers\w*|paid (?:back|twice)|duplicate|double payment|bayaran balik|pulangan|dikembalikan)\b/i;
 const CREDIT_NOTE = /\b(rebate|credit note|cn|discount|diskaun)\b/i;
 const COMPANY = /\b(sdn|bhd|berhad|plt|llp|ltd|enterprises?|trading|traders?|supplies|supply|suppliers?|services?|perkhidmatan|industr(?:y|ies)|holdings?|syarikat|perniagaan|stores?|kedai|works|solutions?|systems?|marketing|\w*mart|hardware|logisti\w+|transport|propert(?:y|ies)|realty|hartanah|resources|group|global|dealers?|seafood|foods?|poultry|farms?|motors?|electrical|printing|packaging|engineering|construction|consult\w+|agenc(?:y|ies)|clinic|klinik|pharmacy|farmasi|& (?:co|sons))\b/i;
 /** A person: named as one, or two to five plain words without anything a firm calls itself. Two people often have names alike. */
@@ -96,6 +102,8 @@ function numbersIn(description: string, reference: string) {
 const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>) => { for (const x of a) if (b.has(x)) return true; return false; };
 /** The last few payments of a list that did not come back, in order. Looks no further than it must. */
 function lastLive(list: Paid[], most: number) { const out: Paid[] = []; for (let i = list.length - 1; i >= 0 && out.length < most; i--) if (!list[i].back) out.push(list[i]); return out.reverse(); }
+/** The payments of a list from a day on. Looks no further back than that. */
+function since(list: Paid[], day: number) { let i = list.length; while (i > 0 && list[i - 1].day >= day) i--; return list.slice(i); }
 /** The two name different invoices, or different months: then they are two payments. */
 const apart = (a: Paid, b: Paid) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
 const near = (a: Paid, b: Paid) => { const [low, high] = a.cents < b.cents ? [a.cents, b.cents] : [b.cents, a.cents]; return low * 100n >= high * BigInt(100 - PATTERN_LIMITS.togetherSpread); };
@@ -123,14 +131,14 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     if (!rows.length) return [];
     const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows), end = [...statement].sort().at(-1)!;
     const all = [...history.filter(r => r.period < end && !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || Number(a.cents > 0n) - Number(b.cents > 0n) || a.row.rowId.localeCompare(b.row.rowId));
-    const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; row: SourceRow; payee: string; cents: bigint; day: number; note: boolean })[] = [], returned = new Map<SourceRow, Returned>();
+    const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; row: SourceRow; payee: string; cents: bigint; day: number; note: boolean; says: boolean; named: ReturnType<typeof numbersIn> })[] = [], returned = new Map<SourceRow, Returned>();
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
-        if (cents < 0n) { events.push({ back: true, row, payee, cents: -cents, day, note: CREDIT_NOTE.test(row.description) }); continue; }
         // Without the payee's own name, which may hold a month ("Mac Hardware") and says nothing about what was paid for.
         const name = row.counterparty.trim().toLowerCase(), at = name ? row.description.toLowerCase().indexOf(name) : -1, what = at < 0 ? row.description : `${row.description.slice(0, at)} ${row.description.slice(at + name.length)}`;
         const said = `${what} ; ${books.get(row.rowId) ?? ''}`, about = row.description;
-        const paid: Paid = { row, cents, day, payee, text: plainText(what), months: monthsIn(what), ...numbersIn(said, row.reference), routine: STAFF.test(about) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null };
+        if (cents < 0n) { const { invoices, others, naming } = numbersIn(said, row.reference); events.push({ back: true, row, payee, cents: -cents, day, note: CREDIT_NOTE.test(about), says: REFUND.test(said), named: { invoices, others, naming } }); continue; }
+        const paid: Paid = { row, cents, day, payee, text: plainText(what), months: monthsIn(what), ...numbersIn(said, row.reference), routine: STAFF.test(about) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null, over: null, byAmount: false };
         const last = latest.get(payee); if (last) last.next = paid;
         latest.set(payee, paid); events.push(paid);
     }
@@ -144,9 +152,13 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     type Return = Exclude<(typeof events)[number], Paid>;
     let waiting: Return[] = [];
     const cancel = (r: Return) => {
-        const x = payees.get(r.payee), paid = x?.byCents.get(r.cents)?.findLast(p => !p.back && r.day - p.day <= L.returnDays);
+        const x = payees.get(r.payee), open = since(x?.byCents.get(r.cents) ?? [], r.day - L.returnDays).filter(p => !p.back), { invoices, others, naming } = r.named;
+        const paid = open.findLast(p => shares(p.invoices, invoices)) ?? open.at(-1);
         if (!x || !paid) return false;
-        paid.back = true; returned.set(paid.row, { rowId: r.row.rowId, date: r.row.date });
+        paid.back = true;
+        // It settles a payment made twice only when it says so: it names what was paid, or it is a refund and no other payment of this amount could be meant.
+        const chain = new Set<Paid>(); for (let p: Paid | null = paid; p; p = p.over) chain.add(p);
+        if (naming ? (invoices.size ? [...invoices].every(n => paid.invoices.has(n)) : shares(others, paid.others)) : r.says && open.every(p => chain.has(p))) returned.set(paid.row, { rowId: r.row.rowId, date: r.row.date });
         // What came back is no measure of what this payee is usually paid.
         if (x.most === paid) x.most = x.paid.reduce<Paid | null>((m, p) => (!p.back && (!m || p.cents > m.cents) ? p : m), null);
         return true;
@@ -167,6 +179,10 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         const live = lastLive(alike, 1 + L.regularSeen), last = live.at(-1), gaps = live.slice(1).map((b, i) => b.day - live[i].day);
         const twice = !again && last && last.cents === p.cents && p.day - last.day < L.regularGap && !apart(last, p) && gaps.length === L.regularSeen && gaps.every(g => g >= L.regularGap) && gaps.at(-1)! <= L.regularMissed ? last : undefined;
         const before = same.at(-1), pair = !again && !twice && !p.routine && before && !before.back && same.length < L.fixedPrice && !x.pairs.has(p.cents) && p.day - before.day <= L.sameAmountDays && !apart(before, p) && p.cents % 1000n !== 0n && p.cents >= typical ? before : undefined;
+
+        p.over = again ?? twice ?? pair ?? null; p.byAmount = !!pair;
+        // Sent once more after the money came back, and no rule says so: then two are out again, and the one before goes on asking.
+        if (!p.over && returned.size) for (const b of since(same, p.day - L.returnDays - L.sameAmountDays)) { const back = returned.get(b.row); if (back && b.byAmount && p.day - dayOf(back.date) <= L.sameAmountDays && !apart(b, p)) returned.delete(b.row); }
 
         // A run: payments of about one size, each within four days of the one before. Several can go on side by side.
         for (const run of x.runs) if (run.length >= L.together && p.day - run.at(-1)!.day > L.togetherDays) x.ranBefore = true;
@@ -209,5 +225,6 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         if (x.paid.length >= L.knownPayments && (x.supplier || !isPerson(p.row.counterparty)) && !known.get(p.payee)?.includes(p.payee)) for (const f of forms(p.payee)) known.set(f, [...known.get(f) ?? [], p.payee]);
         payees.set(p.payee, x); sizes.splice(placeOf(sizes, p.cents), 0, p.cents); count++;
     }
+    waiting.forEach(cancel);
     return out.map(c => { const back = returned.get(c.row); return back ? { ...c, returned: back } : c; });
 }

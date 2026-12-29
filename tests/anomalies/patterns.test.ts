@@ -86,6 +86,28 @@ describe('payments the books cannot settle', () => {
         expect(back(twice)).toEqual([['2', undefined, undefined]]); expect(back([...twice, ['r', '2026-03-12', 'Alpha', '500.00', 'REFUND INV829']])).toEqual([['2', 'r', '2026-03-12']]);
         for (const other of [['r', '2026-03-12', 'Alpha', '400.00', 'REFUND'], ['r', '2026-03-12', 'Beta', '500.00', 'REFUND'], ['r', '2026-03-20', 'Alpha', '500.00', 'REFUND'], ['r', '2026-03-12', 'Alpha', '500.00', 'CREDIT NOTE']] as Row[]) expect(back([...twice, other]), other.join()).toEqual([['2', undefined, undefined]]);
     });
+    describe('money that came back is taken for the second payment only when it says so', () => {
+        const back = (list: Row[]) => Object.fromEntries(paymentPatterns(rows(list), []).map(c => [c.row.rowId, c.returned?.rowId ?? null]));
+        const named: Row[] = [['1', '2026-03-09', 'Alpha', '-500.00', 'INV829'], ['2', '2026-03-13', 'Alpha', '-500.00', 'INV829']], plain: Row[] = [['1', '2026-03-03', 'Alpha', '-512.37'], ['2', '2026-03-05', 'Alpha', '-512.37']];
+        it('not when it names another invoice of the same amount', () => {
+            expect(back([['0', '2026-03-02', 'Alpha', '-500.00', 'INV700'], ...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV700 GOODS RETURNED']])).toEqual({ 2: null });
+            expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV700 GOODS RETURNED']])).toEqual({ 2: null });
+        });
+        it('and finds the payment whose invoice it names, also when another one of that amount went out since', () => { expect(back([...named, ['3', '2026-03-14', 'Alpha', '-500.00', 'INV901'], ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV829']])).toEqual({ 2: 'r' }); });
+        it('not when it is a payment from a customer who is also a supplier', () => { for (const said of ['PAYMENT OF OUR SALES INVOICE S-1044 CATERING', 'TRANSFER']) expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', said]]), said).toEqual({ 2: null }); });
+        it('not when it could be for another payment of that amount', () => {
+            expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND']])).toEqual({ 2: 'r' });
+            expect(back([['0', '2026-03-06', 'Alpha', '-500.00', 'INV700'], ...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND']])).toEqual({ 2: null });
+        });
+        it('not when the same amount goes out again after it', () => {
+            const paid: Row[] = [...plain, ['r', '2026-03-09', 'Alpha', '512.37', 'REFUND']]; expect(back(paid)).toEqual({ 2: 'r' });
+            for (const day of ['2026-03-11', '2026-03-16']) expect(back([...paid, ['3', day, 'Alpha', '-512.37']]), day).toEqual({ 2: null });
+        });
+        it('also on the last day of the papers, and the day after changes nothing', () => {
+            const old: Row[] = [['1', '2026-02-10', 'Alpha', '-500.00', 'INV829']], now: Row[] = [['2', '2026-03-05', 'Alpha', '-500.00', 'INV829'], ['r', '2026-03-05', 'Alpha', '500.00', 'REFUND INV829']];
+            for (const later of [[], [['x', '2026-03-06', 'Beta', '-80.00']]] as Row[][]) expect(paymentPatterns(rows([...now, ...later]), rows(old)).map(c => [c.row.rowId, c.returned?.rowId])).toEqual([['2', 'r']]);
+        });
+    });
     it('a payment far above anything this payee was paid before', () => {
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5600.00', 'PAYMENT FOR INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL']]);
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5599.99', 'PAYMENT FOR INV-901']], YEAR)).toEqual([]);

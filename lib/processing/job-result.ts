@@ -94,7 +94,7 @@ export function jobResult(c: ProcessingContext): JobResult {
         } : null,
         anomalies: a ? {
             version: a.version, corroborated: a.corroborated, flagged: a.flagged, summary: a.summary, rules: a.rules,
-            items: a.items.map(i => ({ rowId: i.row.rowId, period: i.row.period, date: i.row.date, currency: i.row.currency, signedAmount: i.row.signedAmount, counterparty: i.row.counterparty, severity: i.severity, findings: i.findings, resolution: i.resolution, rule: i.rule, summary: i.summary, booked: i.booked })),
+            items: a.items.map(i => ({ rowId: i.row.rowId, period: i.row.period, date: i.row.date, currency: i.row.currency, signedAmount: i.row.signedAmount, counterparty: i.row.counterparty, severity: i.severity, findings: i.findings, resolution: i.resolution, rule: i.rule, summary: i.summary, booked: i.booked, ...(i.returned ? { returned: i.returned } : {}) })),
         } : null,
         report: o.report ? { ...o.report, processingId: c.processingId } : null,
         flagged,

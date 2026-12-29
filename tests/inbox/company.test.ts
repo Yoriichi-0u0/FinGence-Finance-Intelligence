@@ -44,7 +44,7 @@ describe('two years of mornings', () => {
         return { planted, first, last, when, gone, alone, share: quiet / (quiet + busy) };
     }
     it.each([2027, 2028])('%i: asks about each planted thing once, on its own day, settles the others alone, and is quiet otherwise', async year => {
-        const { planted, first, last, when, gone, alone, share } = await yearOf(year), key = (item: string) => openKey('DEMO-004', item), due = planted.filter(p => p.day > first && p.day <= last), asked = due.filter(p => !SETTLED_ALONE.has(p.kind));
+        const { planted, first, last, when, gone, alone, share } = await yearOf(year), key = (item: string) => openKey('DEMO-004', item), due = planted.filter(p => p.day > first && p.day <= last), asked = due.filter(p => !SETTLED_ALONE.has(p.kind)); expect(asked.length).toBeGreaterThan(40); expect(gone.size).toBeGreaterThan(5);
         for (const p of asked) expect(`${p.kind} ${p.day} ${when.get(key(p.item))}`).toBe(`${p.kind} ${p.day} ${p.day}`);
         for (const p of due.filter(p => SETTLED_ALONE.has(p.kind))) expect(when.has(key(p.item)), `${p.kind} ${p.day}`).toBe(false);
         expect(new Set(alone)).toEqual(new Set(['WRONG_AMOUNT ENTRY_PREPARED', 'BOOKED_TWICE ENTRY_PREPARED', 'ONE_FOR_TWO MATCHED_BY_AMOUNT', 'FORGOTTEN ENTRY_PREPARED']));
@@ -52,11 +52,14 @@ describe('two years of mornings', () => {
         // What came later settles it on that day: the books caught up, unless the payment itself is what stands out, or the money came back. A higher rent is usual once it has come again.
         const ends = new Map(planted.flatMap(p => p.ends ? [[key(p.item), p.ends]] : [])), rent = new Set(planted.filter(p => p.kind === 'RENT_ROSE').map(p => key(p.item)));
         for (const [k, day] of gone) if (rent.has(k)) expect(day.slice(0, 7)).toBe('2027-03'); else expect(day).toBe(ends.get(k));
-        for (const p of asked.filter(p => p.kind === 'PAID_BACK' && p.ends! <= last)) expect(gone.get(key(p.item)), p.day).toBe(p.ends);
+        const paidBack = asked.filter(p => p.kind === 'PAID_BACK' && p.ends! <= last); expect(paidBack.length).toBeGreaterThan(4); for (const p of paidBack) expect(gone.get(key(p.item)), p.day).toBe(p.ends);
     }, 60_000);
     it('hold every kind of case, and any two months that follow each other hold at least ten of them', () => {
         const months = Array.from({ length: 24 }, (_, i) => addMonths('2027-01', i)), kinds = (list: string[]) => new Set(list.flatMap(plantedIn).map(p => p.kind)); expect(kinds(months).size).toBe(16);
         for (const m of months.slice(0, -1)) expect(kinds([m, addMonths(m, 1)]).size, m).toBeGreaterThanOrEqual(10);
+    });
+    it('plant a wrong amount only where the books really differ from the bank', () => {
+        for (const m of Array.from({ length: 72 }, (_, i) => addMonths('2027-01', i))) for (const p of plantedIn(m).filter(p => p.kind === 'WRONG_AMOUNT')) { const [, books] = papersThrough(p.day), line = books.text.split('\n').find(l => l.startsWith(`${p.item.replace('bank:B-', 'G-')},`))!; expect(line, m).toBeDefined(); expect(line.includes(`-${Math.floor(p.cents / 100)}.${String(p.cents % 100).padStart(2, '0')},`), m).toBe(false); }
     });
     it('never change what a month held that Fin has spoken about: the papers of December 2026 are what they were', () => {
         const print = (day: string) => createHash('sha256').update(papersThrough(day).map(p => p.name + p.text).join()).digest('hex').slice(0, 16);

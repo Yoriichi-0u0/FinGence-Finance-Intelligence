@@ -3,6 +3,7 @@ import { dispositionOf } from '../../lib/anomalies/resolve';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { papersThrough } from '../../lib/inbox/company';
+import { jobResult } from '../../lib/processing/job-result';
 
 /** A supplier pays back what was paid twice. The papers are the made-up caterer's, with these lines added at the end. */
 type Line = { id: string; day: string; signed: string; memo: string; books?: false };
@@ -17,7 +18,7 @@ describe('an invoice paid twice', () => {
     const open = async (lines: Line[]) => { const c = await run(lines); return { c, asks: needsYou(c).map(r => r.bankRecordId).filter(id => ['B-one', 'B-two', 'B-back'].includes(id!)), item: c.outputs.anomalyResolution!.items.find(a => a.row.rowId === 'B-two')! }; };
     it('waits for a person until the money is back, and then for nobody', async () => {
         expect((await open([one, two])).asks).toEqual(['B-two']); const { asks, item, c } = await open([one, two, back]); expect(asks).toEqual([]);
-        expect(item.resolution).toBe('CORROBORATED_BY_BOOKS'); expect(item.summary).toContain('The same amount came back from Beras Demo Trading on 15 December 2026'); expect(dispositionOf(item)).toBe('Paid back in full, and in the books'); expect(c.outputs.resolution!.status).toMatch(/^BALANCED/);
+        expect(item.resolution).toBe('CORROBORATED_BY_BOOKS'); expect(item.summary).toContain('The same amount came back from Beras Demo Trading on 15 December 2026'); expect(dispositionOf(item)).toBe('Paid back in full, and in the books'); expect(c.outputs.anomalyResolution!.summary).toContain(', 1 paid back in full'); expect((jobResult(c).anomalies as { items: { rowId: string; returned?: unknown }[] }).items.find(i => i.rowId === 'B-two')!.returned).toEqual({ rowId: 'B-back', date: '2026-12-15' }); expect(c.outputs.resolution!.status).toMatch(/^BALANCED/);
     });
     it('goes on waiting while the books do not hold the money that came back', async () => { expect((await open([one, two, { ...back, books: false }])).asks).toContain('B-two'); });
     it('and money that comes back settles nothing else that stands out: a name one letter away stays', async () => {

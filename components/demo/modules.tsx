@@ -12,7 +12,7 @@ import { LineChart } from '@/components/charts';
 import { canPrint, useCanPrint } from '@/components/can-print';
 import { PageHeader, Panel } from '@/components/ui';
 import { Fold, More } from '@/components/fold';
-import { dispositionOf } from '@/lib/anomalies/resolve';
+import { dispositionOf, paidBack } from '@/lib/anomalies/resolve';
 import { ANOMALY_RULES, type AnomalyRuleId } from '@/lib/anomalies/rules';
 import { NO_PAYEE, rankPayees } from '@/lib/payees';
 import { fromCents, namesCounterparty, toCents } from '@/lib/poc-anomalies/source';
@@ -223,7 +223,7 @@ function Anomalies({ c }: { c: Ready }) {
                 {explained.length ? <section aria-labelledby="anomalies-explained"><h2 id="anomalies-explained" className="level-label mb-2.5 scroll-mt-24">Explained by the team · {explained.length}</h2>
                     <ul className="divide-y divide-[var(--border)] rounded-[20px] border border-[var(--border)] bg-[var(--surface)]">{explained.map(x => <li key={x.row.rowId} className="px-4 py-3 sm:px-5"><p className="flex flex-wrap items-baseline justify-between gap-x-4"><b className="min-w-0 text-[16px] font-bold leading-snug">{x.row.counterparty}</b><b className="text-[16px] font-bold tabular-nums">{money(x.row.currency, x.row.signedAmount)}</b></p><p className="text-[14px] text-[var(--muted)]">{x.row.date}</p>
                         <PaymentComments processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} className="mt-1.5" /></li>)}</ul></section> : null}
-                {resolved.length ? <RoutineLine label="Already settled" items={[`${list.length} of ${c.outputs.bankRows.length} records looked unusual`, `${cleared.length} confirmed by your books, no action needed`]} /> : null}
+                {resolved.length ? <RoutineLine label="Already settled" items={[`${list.length} of ${c.outputs.bankRows.length} records looked unusual`, `${cleared.length - cleared.filter(paidBack).length} confirmed by your books, no action needed`, ...(cleared.some(paidBack) ? [`${cleared.filter(paidBack).length} paid back in full`] : [])]} /> : null}
                 {cleared.length ? <details className="-mt-3 text-[14px]"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Show the {cleared.length} settled</summary>
                         <ul className="mb-2 divide-y divide-[var(--border)] rounded-xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]">{cleared.map(x => <li key={x.row.rowId} className="px-3 py-2.5"><p className="flex flex-wrap justify-between gap-2 text-[var(--ink)]"><span>{x.row.date} · {x.row.counterparty}</span><span className="tabular-nums">{money(x.row.currency, x.row.signedAmount)}</span></p><p className="text-[13px] text-[var(--muted)]">{x.summary}</p>{findings(x)}</li>)}</ul>
                     </details> : null}
