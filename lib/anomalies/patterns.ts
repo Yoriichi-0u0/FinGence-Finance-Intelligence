@@ -68,8 +68,8 @@ const STAFF = /\b(salar(?:y|ies)|payroll|wages?|gaji|upah|elaun|allowances?|bonu
 /** Authorities and insurers by their name, and payments by their own official names. Never a bare word such as "tax": every tax invoice says it. */
 const AUTHORITY = /\b(lhdn|hasil dalam negeri|kwsp|epf|perkeso|socso|(?:tax|sst) authority|kastam|customs|ssm|suruhanjaya syarikat|jabatan|jpj|puspakom|hrd ?corp|majlis (?:bandaraya|perbandaran|daerah)|dewan bandaraya|zakat|takaful|insurance|insurans|assurance)\b/i;
 const OFFICIAL = /\b(pcb|cp ?(?:204|500)|sst ?-?02|epf|kwsp|socso|perkeso|eis|cukai (?:pintu|tanah|taksiran)|road ?tax|hire purchase|hp agreement|own account|transfer to savings|fixed deposit|simpanan tetap)\b/i;
-/** Words for money that comes back. Without them, and without the number of what was paid, a receipt may be anything. */
-const REFUND = /\b(refund\w*|return(?:ed|s)?|revers\w*|paid (?:back|twice)|duplicate|double payment|bayaran balik|pulangan|dikembalikan)\b/i;
+/** Words for money that comes back. Without them, and without the number of what was paid, a receipt may be anything. No word that also stands in other receipts: a return trip, a duplicate receipt, a non-refundable deposit. */
+const REFUND = /\b(refund(?:s|ed)?|reversal|reversed|paid (?:back|twice)|double payment|returned payment|payment returned|bayaran balik|dikembalikan)\b/i;
 const CREDIT_NOTE = /\b(rebate|credit note|cn|discount|diskaun)\b/i;
 const COMPANY = /\b(sdn|bhd|berhad|plt|llp|ltd|enterprises?|trading|traders?|supplies|supply|suppliers?|services?|perkhidmatan|industr(?:y|ies)|holdings?|syarikat|perniagaan|stores?|kedai|works|solutions?|systems?|marketing|\w*mart|hardware|logisti\w+|transport|propert(?:y|ies)|realty|hartanah|resources|group|global|dealers?|seafood|foods?|poultry|farms?|motors?|electrical|printing|packaging|engineering|construction|consult\w+|agenc(?:y|ies)|clinic|klinik|pharmacy|farmasi|& (?:co|sons))\b/i;
 /** A person: named as one, or two to five plain words without anything a firm calls itself. Two people often have names alike. */

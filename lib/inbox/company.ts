@@ -109,8 +109,8 @@ function monthOf(ym: string): Row[] {
  * of any papers hold nearly all of them, and none comes back while the bank history still remembers it for the same payee.
  */
 function moreCases({ ym, nth, days, rows, add, cents, random, invoice }: { ym: string; nth: number; days: string[]; rows: New[]; add: Add; cents: (lo: number, hi: number) => number; random: () => number; invoice: () => number }) {
-    const usual = (payee: string) => USUAL.find(u => u.payee === payee)!, turn = Math.floor(nth / 3), last = days.length - 1, supplier = FAR[turn % FAR.length], third = nth % 3, odd = nth % 2 === 1, everyday = new Set(rows);
-    const invoiced = (before: string, payees: string[]) => { for (const p of payees) { const r = rows.filter(x => everyday.has(x) && x.payee === p && x.day < before && x.memo.includes('INV')).at(-1); if (r) return r; } return undefined; };
+    const usual = (payee: string) => USUAL.find(u => u.payee === payee)!, turn = Math.floor(nth / 3), last = days.length - 1, supplier = FAR[turn % FAR.length], third = nth % 3, odd = nth % 2 === 1, everyday = new Set(rows), /** Paid a second time: nothing else happens to them. */ twice = new Set<New>();
+    const invoiced = (before: string, payees: string[]) => { for (const p of payees) { const r = rows.filter(x => everyday.has(x) && x.payee === p && x.day < before && x.memo.includes('INV')).at(-1); if (r) { twice.add(r); return r; } } return undefined; };
     const from = <T,>(list: readonly T[], n: number) => list.map((_, i) => list[(i + n) % list.length]);
     const make: Record<string, (at: number) => void> = {
         FAR_ABOVE: at => { const u = usual(supplier), most = orderOf(u.hi); add({ day: days[at], payee: supplier, direction: 'Debit', cents: cents(most * 6, most * 7.5), memo: `${u.memo} INV${invoice()}`, category: u.category, plant: 'FAR_ABOVE' }); },
@@ -140,7 +140,7 @@ function moreCases({ ym, nth, days, rows, add, cents, random, invoice }: { ym: s
     // The books do not know of the higher rent until someone tells them.
     if (ym === RENT_ROSE) { const r = rows.find(x => x.payee === RENT && !x.plant)!; r.books = [{ cents: 3200 * 100, memo: r.memo }]; r.plant = 'RENT_ROSE'; }
     // What FinGence settles alone happens to ordinary records, somewhere in the middle of the month.
-    const ordinary = (test: (r: New) => boolean) => { const list = rows.filter(r => everyday.has(r) && !r.plant && r.entered === r.day && r.day > days[2] && r.day < days[last - 2] && test(r)); return list[Math.floor(random() * list.length)]; };
+    const ordinary = (test: (r: New) => boolean) => { const list = rows.filter(r => everyday.has(r) && !twice.has(r) && !r.plant && r.entered === r.day && r.day > days[2] && r.day < days[last - 2] && test(r)); return list[Math.floor(random() * list.length)]; };
     const wrong = (c: number) => { const d = String(c).split(''); for (let i = 1; i < d.length - 1; i++) if (d[i] !== d[i + 1]) { [d[i], d[i + 1]] = [d[i + 1], d[i]]; return Number(d.join('')); } return c + 9; };
     const slip = ordinary(r => r.memo.includes('INV')); if (slip) { slip.books = odd ? [{ cents: wrong(slip.cents), memo: slip.memo }] : [{ cents: slip.cents, memo: slip.memo }, { cents: slip.cents, memo: slip.memo }]; slip.plant = odd ? 'WRONG_AMOUNT' : 'BOOKED_TWICE'; }
     if (odd) { const u = usual('Sayur Demo Greens'), parts = [0, 1].map(() => ({ cents: cents(u.lo, u.hi), memo: `${u.memo} INV${invoice()}` })); add({ day: days[4 + Math.floor(random() * (last - 8))], payee: u.payee, direction: 'Debit', cents: parts[0].cents + parts[1].cents, memo: `${u.memo} ${parts.map(p => p.memo.split(' ').at(-1)).join(' ')}`, category: u.category, books: parts, plant: 'ONE_FOR_TWO' }); }

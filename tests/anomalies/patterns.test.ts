@@ -94,7 +94,8 @@ describe('payments the books cannot settle', () => {
             expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV700 GOODS RETURNED']])).toEqual({ 2: null });
         });
         it('and finds the payment whose invoice it names, also when another one of that amount went out since', () => { expect(back([...named, ['3', '2026-03-14', 'Alpha', '-500.00', 'INV901'], ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND INV829']])).toEqual({ 2: 'r' }); });
-        it('not when it is a payment from a customer who is also a supplier', () => { for (const said of ['PAYMENT OF OUR SALES INVOICE S-1044 CATERING', 'TRANSFER']) expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', said]]), said).toEqual({ 2: null }); });
+        it('not when it is a payment from a customer who is also a supplier', () => { for (const said of ['PAYMENT OF OUR SALES INVOICE S-1044 CATERING', 'TRANSFER', 'RETURN TRIP CATERING', 'DUPLICATE RECEIPT', 'NON-REFUNDABLE DEPOSIT']) expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', said]]), said).toEqual({ 2: null }); });
+        it('in the words a bank and a book-keeper use for it', () => { for (const said of ['REFUND', 'Refunded by supplier', 'PAID TWICE', 'REVERSAL', 'PAYMENT RETURNED', 'RETURNED PAYMENT', 'BAYARAN BALIK']) expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', said]]), said).toEqual({ 2: 'r' }); });
         it('not when it could be for another payment of that amount', () => {
             expect(back([...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND']])).toEqual({ 2: 'r' });
             expect(back([['0', '2026-03-06', 'Alpha', '-500.00', 'INV700'], ...named, ['r', '2026-03-16', 'Alpha', '500.00', 'REFUND']])).toEqual({ 2: null });
