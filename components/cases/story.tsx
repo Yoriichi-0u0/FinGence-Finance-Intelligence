@@ -24,9 +24,11 @@ import { Days, stepWords } from './days';
 import { ENDS } from './ending';
 import { madeUpWords } from './made-up';
 
-/** Worked out once in a visit, so going back and forth is quick. A check that failed is tried again. */
+/** The story on screen and those beside it, so going back and forth is quick. A check that failed is tried again. */
 const known = new Map<string, Promise<Story>>();
 const story = (c: Case) => known.get(c.slug) ?? known.set(c.slug, storyOf(c.kind).catch(e => { known.delete(c.slug); throw e; })).get(c.slug)!;
+/** Each holds all its checked papers, so those further away are let go. */
+const keepOnly = (near: (Case | undefined)[]) => { for (const slug of known.keys()) if (!near.some(x => x?.slug === slug)) known.delete(slug); };
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** `step`: where the address says to begin, so a reload stays where it was. */
@@ -36,7 +38,7 @@ export const StoryPage = (at: At) => <OneStory key={at.slug} {...at} />;
 /** One case, told day by day. */
 function OneStory({ slug, today, step }: At) {
     const c = CASES.find(x => x.slug === slug)!, [told, setTold] = useState<Story | null>(null), [failed, setFailed] = useState(false), [tries, setTries] = useState(0), n = CASES.indexOf(c), next = CASES[n + 1], before = CASES[n - 1];
-    useEffect(() => { let here = true; story(c).then(s => { if (!here) return; setTold(s); if (next) void story(next).catch(() => undefined); }, () => { if (here) setFailed(true); }); return () => { here = false; }; }, [c, next, tries]);
+    useEffect(() => { let here = true; story(c).then(s => { if (!here) return; setTold(s); keepOnly([before, c, next]); if (next) void story(next).catch(() => undefined); }, () => { if (here) setFailed(true); }); return () => { here = false; }; }, [c, next, before, tries]);
     return <div data-story={slug}>
         {/* Lower than the other pages' headers, so a whole step fits on a projector. */}
         <header className="wide-ground selvedge dyed mb-9 pb-4 [--ground:var(--place)] print:mb-4 print:pb-0">
@@ -52,7 +54,8 @@ function OneStory({ slug, today, step }: At) {
 export function StoryShown({ story: s, today, step, before, next }: { story: Story; today: string; step: number; before?: Case; next?: Case }) {
     const steps = stepsOf(s), last = steps.length - 1, [at, setAt] = useState(() => Math.min(Math.max(0, step - 1), last)), name = useFin()?.name ?? 'Fin', panel = useFinOpen(), router = useRouter(), whole = useRef<HTMLDivElement>(null);
     const go = (to: number) => {
-        if (to < 0) return;
+        // Before the first step stands the end of the story before, so the keys lead back as they lead on.
+        if (to < 0) { if (before) router.push(`/cases/${before.slug}?step=99`); return; }
         // Past the last step comes the next story, as with slides.
         if (to > last) { if (next) router.push(`/cases/${next.slug}`); return; }
         setAt(to); const here = new URL(window.location.href); if (to) here.searchParams.set('step', String(to + 1)); else here.searchParams.delete('step'); window.history.replaceState(null, '', here);
@@ -68,7 +71,7 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
         {/* On a screen one step stands there at a time. Paper has them all. */}
         <div aria-live="polite" className="mt-6">{steps.map((x, i) => <section key={i} data-step={x.who} className={`print:mt-6 print:block print:break-inside-avoid ${i === at ? '' : 'hidden'}`}><Told s={s} step={x} name={name} /></section>)}</div>
         <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-8 flex items-center gap-3 border-t border-[var(--border)] bg-[var(--canvas)] px-4 py-3 sm:mx-0 sm:px-0 lg:bottom-0 print:hidden">
-            <button type="button" className={`${button} max-sm:flex-1`} disabled={!at} onClick={() => go(at - 1)}><ArrowLeft aria-hidden="true" size={18} />Back</button>
+            <button type="button" className={`${button} max-sm:flex-1`} disabled={!at && !before} onClick={() => go(at - 1)}><ArrowLeft aria-hidden="true" size={18} />Back</button>
             {at < last ? <button type="button" className={`${primaryButton} max-sm:flex-1 sm:min-w-40`} onClick={() => go(at + 1)}>Next<ArrowRight aria-hidden="true" size={18} /></button>
                 : next ? <Link href={`/cases/${next.slug}`} className={`${primaryButton} max-sm:flex-1 sm:min-w-40`}>Next story<ArrowRight aria-hidden="true" size={18} /></Link> : <Link href="/cases" className={`${primaryButton} max-sm:flex-1`}>All use cases</Link>}
             <span className="hidden text-[14px] text-[var(--muted)] lg:block">or the arrow keys</span>

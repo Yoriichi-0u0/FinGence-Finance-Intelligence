@@ -34,7 +34,13 @@ function pairOf(c: ProcessingContext, bankId: string, as: 'this' | 'plain'): Pai
     return { id: bankId, date: row.date, bank: [{ id: bankId, cents: size(cents), in: cents > 0n, as }], books: booksFor(c, bankId).map(id => { const l = ledger.find(x => x.recordId === id)!; return { id, cents: size(BigInt(l.signedCents)), in: BigInt(l.signedCents) > 0n, as: 'plain' }; }) };
 }
 
+/** All steps of a story are in the page, and each press draws them again: worked out once for each story, and let go with it. */
+const drawn = new WeakMap<Story, Partial<Record<Stage, Pair[]>>>();
 export function pairsOf(s: Story, stage: Stage): Pair[] {
+    let had = drawn.get(s); if (!had) drawn.set(s, had = {});
+    return had[stage] ??= workOut(s, stage);
+}
+function workOut(s: Story, stage: Stage): Pair[] {
     // Only the books have it.
     if (s.item.startsWith('books:')) {
         const l = s.context.outputs.reconciliation!.rows.ledger.find(x => `books:${x.recordId}` === s.item)!, cents = BigInt(l.signedCents);

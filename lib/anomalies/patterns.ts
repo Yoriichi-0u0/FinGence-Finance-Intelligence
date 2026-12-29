@@ -121,7 +121,7 @@ export function oneLetterApart(a: string, b: string): boolean {
     return long.slice(i + 1) === short.slice(i) && /\p{L}/u.test(long[i]);
 }
 /** Of two names one letter apart: whether two neighbours changed places. */
-const swapped = (a: string, b: string) => a.length === b.length && [...a].filter((c, i) => c !== b[i]).length === 2;
+const swapped = (a: string, b: string) => { const at = [...a].findIndex((c, i) => c !== b[i]); return a.length === b.length && at >= 0 && a[at] === b[at + 1] && a[at + 1] === b[at]; };
 /** The name and every form of it with one sign left out: two names one letter apart share one of these. */
 const forms = (name: string) => [name, ...Array.from(name, (_, i) => name.slice(0, i) + name.slice(i + 1))];
 

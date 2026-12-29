@@ -92,3 +92,8 @@ it('leaves the arrows to every control that moves with them, and loads nothing o
     const source = readFileSync('components/cases/story.tsx', 'utf8'); expect(source).toContain('closest?.(OWN_KEYS)'); expect(source).not.toMatch(/from '\.\/overview'|cases\/glance'/);
 });
 it('begins anew with each story, so none is ever seen under the title of another', () => { const at = (slug: string) => StoryPage({ slug, today: '2026-12-29', step: 1 }) as { key: string | null }; expect(at('split').key).toBe('split'); expect(at('paid-back').key).toBe('paid-back'); });
+it('leads back over the first step to the end of the story before, and stops only at the very first', () => {
+    const source = readFileSync('components/cases/story.tsx', 'utf8'); expect(source).toContain('router.push(`/cases/${before.slug}?step=99`)');
+});
+it('has Back at the first step only where a story comes before', async () => { const s = await of('PAID_BACK'), first = (before?: typeof CASES[number]) => />?<button type="button"[^>]*>(?=(?:<svg[\s\S]*?<\/svg>)Back)/.exec(renderToStaticMarkup(createElement(StoryShown, { story: s, today: '2026-12-29', step: 1, before, next: CASES[2] })))![0]; expect(first()).toContain('disabled'); expect(first(CASES[0])).not.toContain('disabled=""'); });
+it('works the drawing of a story out once, however often it is shown', async () => { const s = await of('SPLIT'); for (const stage of ['first', 'seen', 'end'] as const) expect(pairsOf(s, stage)).toBe(pairsOf(s, stage)); expect(pairsOf({ ...s }, 'seen')).toEqual(pairsOf(s, 'seen')); expect(pairsOf({ ...s }, 'seen')).not.toBe(pairsOf(s, 'seen')); });
