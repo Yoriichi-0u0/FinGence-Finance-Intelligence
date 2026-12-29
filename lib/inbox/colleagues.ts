@@ -41,13 +41,14 @@ function linesOf(p: Planted): Line[] {
         case 'SENT_AGAIN': return [{ who: KITCHEN, after: 0, said: 'We did order more that week. I am not sure that it cost exactly the same.' }, { who: CLERK, after: 2, said: `I asked ${p.payee} for both invoices.` }];
         case 'SPLIT': return [{ who: LEAD, after: 0, said: 'Three payments to one seller within days. Was that one purchase?' }, { who: KITCHEN, after: 1, said: 'Yes, the new equipment for the kitchen. They asked for the money in three parts.' }, { who: LEAD, after: 3, said: 'Then the whole amount needed one approval. Who gave it?' }];
         case 'NOT_RECEIVED': return [{ who: CLERK, after: 0, said: `I entered it because ${p.payee} told me that they had paid. I have not seen it at the bank.` }, { who: CLERK, after: 2, said: 'They promised to send me the bank slip.' }];
-        case 'UNKNOWN_RECEIPT': return [{ who: CLERK, after: 0, said: turn(p, 'Nobody told me about this money. Does anyone know them?', 'Who are they? I cannot find an invoice of ours for this.') }, { who: KITCHEN, after: 1, said: 'They asked me for a quotation once. It may be a deposit, I have to look it up.' }];
+        case 'UNKNOWN_RECEIPT': return [{ who: CLERK, after: 0, said: turn(p, 'Nobody told me about this money. Does anyone know them?', 'Who are they? I cannot find an invoice of ours for this.') }, { who: KITCHEN, after: 1, said: turn(p, 'They asked me for a quotation once. It may be a deposit, I have to look it up.', 'They tasted our menu some weeks ago. I do not remember that they ordered.') }];
         case 'RENT_ROSE': return [{ who: CLERK, after: 0, said: 'The books still have the old rent. Did we agree to a higher one?' }, { who: LEAD, after: 2, said: 'There is a letter about it. I will look for the date from which it counts.' }];
         default: return [];
     }
 }
 
-const later = (day: string, n: number) => { let d = day; for (let i = 0; i < n; i++) do d = addDays(d, 1); while (workingDay(d) !== d); return d; };
+/** So many working days later. Nobody is in the office on New Year's Day. */
+const later = (day: string, n: number) => { let d = day; for (let i = 0; i < n; i++) do d = addDays(d, 1); while (workingDay(d) !== d || d.endsWith('-01-01')); return d; };
 /** Some time in office hours in Malaysia, later in the day for a later line. */
 function timeOn(day: string, seed: string, n: number): string { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; const minutes = 9 * 60 + 10 + n * 150 + h % 140; return new Date(Date.parse(`${day}T00:00:00+08:00`) + minutes * 60_000).toISOString(); }
 const money = (cents: number) => `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;

@@ -26,7 +26,7 @@ describe('the made-up colleagues', () => {
     });
     it('speak only after Fin could have said it, in office hours of a working day, one after the other', () => {
         for (const m of months) for (const p of plantedIn(m)) { const said = all.filter(x => x.id.startsWith(`made-up:${p.bankId}:`)); said.forEach((x, i) => {
-            const day = dayOf(x.at), hour = new Date(Date.parse(x.at) + 8 * 3_600_000).getUTCHours(); expect(day > p.day, `${p.kind} ${day}`).toBe(true); expect(workingDay(day)).toBe(day); expect(hour).toBeGreaterThanOrEqual(9); expect(hour).toBeLessThan(17); if (i) expect(x.at > said[i - 1].at).toBe(true); }); }
+            const day = dayOf(x.at), hour = new Date(Date.parse(x.at) + 8 * 3_600_000).getUTCHours(); expect(day > p.day, `${p.kind} ${day}`).toBe(true); expect(workingDay(day)).toBe(day); expect(day.slice(5)).not.toBe('01-01'); expect(hour).toBeGreaterThanOrEqual(9); expect(hour).toBeLessThan(17); if (i) expect(x.at > said[i - 1].at).toBe(true); }); }
     });
     it('say that something is in the books or back at the bank only once the papers hold it', () => {
         let seen = 0; for (const m of months) for (const p of plantedIn(m)) for (const x of all.filter(x => x.id.startsWith(`made-up:${p.bankId}:`))) if (/in the books now|is back/.test(x.said)) { seen++; expect(p.ends, p.kind).not.toBeNull(); expect(dayOf(x.at) >= p.ends!).toBe(true); } expect(seen).toBeGreaterThan(15);
