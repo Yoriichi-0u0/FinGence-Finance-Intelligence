@@ -9,7 +9,9 @@ import { useTechnicalDetail } from '@/components/workspace/context';
 export const money = (currency: string, value: string) => `${currency} ${groupDigits(value)}`;
 /** An amount that stays on one line, for places where the figure is what the line is for. In a sentence, use money(). */
 export const Amount = ({ currency, value }: { currency: string; value: string }) => <span className="whitespace-nowrap tabular-nums">{money(currency, value)}</span>;
-const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** A month under a chart: the year is marked as one, so it is never read as a day. */
+export const monthTick = (ym: string) => `${new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })} ’${ym.slice(2, 4)}`;
+export const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** "March 2026", or "January 2026 to March 2026" for a multi-month processing (YYYY-MM/YYYY-MM). */
 export const periodLabel = (period: string) => { const [a, b] = period.split('/'); return b ? `${monthName(a)} to ${monthName(b)}` : monthName(a); };
 /** Labelled cash-out figures are shown as magnitudes; the signed source value stays in tables and JSON. */

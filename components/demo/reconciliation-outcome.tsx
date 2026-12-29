@@ -1,7 +1,7 @@
 'use client';
 import { ChevronRight, Download } from 'lucide-react';
 import { Panel } from '@/components/ui';
-import { settledDifferences, unidentifiedItems } from '@/lib/reconciliation/identify';
+import { unidentifiedItems } from '@/lib/reconciliation/identify';
 import { entriesCsv, RESOLUTION_LABEL, RESOLUTIONS, type ReconciliationOutcome, type ResolvedItem, type Resolution } from '@/lib/reconciliation/reconcile';
 import { entryGroups } from '@/lib/reconciliation/entry-groups';
 import { Callout, button, money } from './shared';
@@ -25,26 +25,21 @@ const HEADING: Record<Resolution, string> = {
  * What the reconciliation layer did, for a Finance user who need not know accounting terms. Every difference is
  * already resolved, except one no rule explains (flagged to the technical team) and money nothing says the purpose of.
  */
-export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = NOBODY }: { outcome: ReconciliationOutcome; processingId?: string; /** Whom each bank record was for, by its id. */ payees?: Map<string, string> }) {
+export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = NOBODY, said = false }: { outcome: ReconciliationOutcome; /** The drawing above it says all that the summary does. */ said?: boolean; processingId?: string; /** Whom each bank record was for, by its id. */ payees?: Map<string, string> }) {
     const currency = o.scope.currency, items = o.periods.flatMap(p => p.items);
     // A late match is one transaction listed on both sides; show it once.
     const shown = items.filter(i => i.resolution !== 'MATCHED_LATE' || i.bankRecordId);
     const names = namesOf(shown);
-    const unidentified = new Set(unidentifiedItems(o).map(i => i.id)), needing = o.attention.length + unidentified.size;
+    const unidentified = new Set(unidentifiedItems(o).map(i => i.id));
     const groupOf = (i: ResolvedItem): Group => (unidentified.has(i.id) ? 'UNIDENTIFIED' : i.resolution), needs = (g: Group) => g === 'UNEXPLAINED' || g === 'UNIDENTIFIED';
     const heading = (g: Group) => (g === 'UNIDENTIFIED' ? `Needs you: nothing says what ${unidentified.size === 1 ? 'this was' : 'these were'} for` : HEADING[g]);
-    const ok = !needing && (o.status === 'BALANCED' || o.status === 'BALANCED_AFTER_ENTRIES');
     const download = () => {
         const url = URL.createObjectURL(new Blob([entriesCsv(o.entries)], { type: 'text/csv' }));
         const a = document.createElement('a'); a.href = url; a.download = `fingence-correcting-entries-${o.scope.periods.replace('/', '-to-')}.csv`; a.click(); URL.revokeObjectURL(url);
     };
     return <Panel title="What FinGence did" eyebrow="Reconciled automatically · no approval needed">
         <div className="space-y-4 p-4 sm:p-5">
-            <Callout role="status" tone={ok ? 'good' : 'warn'}>{o.summary}</Callout>
-            <ul className="grid grid-cols-3 gap-2">
-                {[['Transactions matched', String(o.totals.transactions)], ['Differences resolved', String(settledDifferences(o))], ['Needs you', String(needing)]].map(([label, value]) =>
-                    <li key={label} className="flex flex-col justify-between gap-1 rounded-xl bg-[var(--surface-subtle)] px-2.5 py-2 ring-1 ring-inset ring-[var(--border)] sm:px-3.5 sm:py-2.5"><span className="block text-xs leading-snug text-[var(--muted)]">{label}</span> <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">{value}</span></li>)}
-            </ul>
+            {said ? null : <Callout role="status" tone={!o.attention.length && !unidentified.size && (o.status === 'BALANCED' || o.status === 'BALANCED_AFTER_ENTRIES') ? 'good' : 'warn'}>{o.summary}</Callout>}
             <div className="space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} id={needs(g) ? `open-${g.toLowerCase()}` : undefined} data-fold="" open={needs(g)} className="group scroll-mt-20 rounded-xl border border-[var(--border)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold ${needs(g) ? 'text-[var(--warn-ink)]' : ''}`}><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${needs(g) ? 'bg-[var(--warn)]' : g === 'ENTRY_PREPARED' || g === 'TIMING_OPEN' ? 'bg-[var(--brand)]' : 'bg-[var(--good)]'}`} />{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
                 <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{shown.filter(i => groupOf(i) === g).map(i => <li key={i.id} className="px-3 py-2.5 text-sm leading-relaxed">{needs(g) ? <FinStop at={itemOf(i)} edge={false} /> : null}{i.summary}

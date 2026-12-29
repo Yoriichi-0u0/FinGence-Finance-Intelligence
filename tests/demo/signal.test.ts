@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { HeadlineBand, NeedsYou, RoutineLine, type NeedsItem } from '../../components/demo/signal';
+import { NeedsYou, RoutineLine, type NeedsItem } from '../../components/demo/signal';
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -16,27 +16,14 @@ describe('Signal ledger: three levels of loudness', () => {
             { level: 'attention', count: '3', title: 'unusual bank records flagged', detail: 'Your books could not settle them.', href: '/anomalies', verb: 'Review' },
         ];
         const html = renderToStaticMarkup(createElement(NeedsYou, { items })), page = text(html);
-        expect(page).toContain('Needs you · 2');
+        // Each card has its own number, and the heading has none that could differ from them.
+        expect(page).toMatch(/^Needs you 3 /);
         expect(page.indexOf('3 unusual bank records flagged')).toBeLessThan(page.indexOf('2 reconciliation items not explained'));
         expect(html).toContain('href="/anomalies"');
         expect(html).toContain('bg-[var(--attention)]');
         expect(html).toContain('bg-[var(--need)]');
         // Paper has no red or black ground, so what is white on a screen is dark there.
         for (const [part] of html.matchAll(/class="[^"]*text-\[var\(--on-solid\)\][^"]*"/g)) expect(part).toContain('print:text-[var(--ink)]');
-    });
-
-    it('shows each headline figure after its label, the reconciled share as a clamped bar, and the report link', () => {
-        const html = renderToStaticMarkup(createElement(HeadlineBand, {
-            figures: [{ label: 'Cash in', value: 'MYR 10.00' }],
-            reconciled: { label: 'Reconciled automatically', percent: 140, detail: '1 of 1 records matched' },
-            report: { href: '/reports?print=1', detail: 'The report is ready.' },
-        }));
-        expect(text(html)).toContain('Cash in MYR 10.00');
-        expect(text(html)).toContain('Reconciled automatically 100%');
-        expect(html).toContain('width:100%');
-        expect(html).toContain('href="/reports?print=1"');
-        // On paper the band has no black ground, so its words are dark.
-        expect(html).toContain('print:text-[var(--ink)]'); expect(html).toContain('print:[--band-muted:var(--muted)]');
     });
 
     it('keeps routine information to one quiet line with a tick each', () => {

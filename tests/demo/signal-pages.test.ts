@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Papa from 'papaparse';
+import { attentionCounts } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
+import { papersThrough } from '../../lib/inbox/company';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
@@ -39,14 +41,14 @@ describe('Signal ledger on the results pages', () => {
         expect(page).not.toContain('Needs you');
     });
 
-    it('Reconciliation puts its figures on the headline band and lists a month nobody could reconcile under Needs you', async () => {
+    it('Reconciliation draws bank and books as two sides with their figures, and lists a month nobody could reconcile under Needs you', async () => {
         const ledger = readFileSync(join('public/demo/quarter', 'demo-general-ledger-2026-q1-sgd.csv'), 'utf8').split('\n').filter((l, i) => i === 0 || !l.includes(',2026-03-')).join('\n');
         const c = await processDocuments([doc('quarter/demo-bank-statement-2026-q1-sgd.csv'), { name: 'demo-general-ledger-2026-q1-sgd.csv', bytes: new TextEncoder().encode(ledger), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' }]);
         if (!isReady(c)) throw Error('sample did not process');
         const html = renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'reconciliation', context: c })));
         const page = text(createElement(DemoModule, { view: 'reconciliation', context: c }));
-        expect(html).toContain('aria-label="Headline figures"');
-        expect(page).toContain(`Bank cash movement ${money(c.scope.currency, c.outputs.reconciliation!.cashMovement.bank)}`);
+        expect(html).toContain('aria-label="Bank and books"');
+        expect(page).toContain(`Your bank ${money(c.scope.currency, c.outputs.reconciliation!.cashMovement.bank)}`);
         expect(c.outputs.notReconciled.length).toBeGreaterThan(0);
         expect(page).toContain(`Needs you`);
         expect(page).toMatch(new RegExp(`${c.outputs.notReconciled.length} months? not reconciled`));
@@ -63,11 +65,12 @@ describe('Signal ledger on the results pages', () => {
         expect(today).toContain('Entries prepared 17');
         expect(today).not.toContain('not explained');
         expect(view('anomalies')).toContain('Needs you · 1 flagged');
-        expect(reconciliation).toContain('Needs you · 1');
+        // The menu counts it on Anomalies, so the card here says that it is there too.
+        expect(attentionCounts(c)).toMatchObject({ anomalies: 1, reconciliation: 0 }); expect(reconciliation).toContain('Needs you 1 bank record with no known purpose'); expect(reconciliation).toContain('Find the invoice or receipt. It is also on Anomalies.'); expect(reconciliation).not.toMatch(/Needs you · \d/);
         // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
         expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
         expect(reconciliation).not.toContain('not explained');
-        expect(reconciliation).toContain('Differences resolved 25 Needs you 1');
+        expect(reconciliation).toContain('609 agree 6 agree across two months 19 settled by a rule 1 needs you');
         expect(reconciliation).not.toContain('Nothing needs your attention');
         // The open payment is listed on its own, before the seventeen corrections that need nobody.
         const open = reconciliation.indexOf('Needs you: nothing says what this was for 1'), settled = reconciliation.indexOf('Corrections FinGence prepared for your books 17');
@@ -82,14 +85,33 @@ describe('Signal ledger on the results pages', () => {
         expect(view('today', calm)).not.toContain('not explained');
     });
 
+    it('Reconciliation says the same number in its card and its drawing, and where the ones that the menu counts elsewhere are', async () => {
+        const c = await processDocuments(papersThrough('2026-12-25').map(f => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const })));
+        if (!isReady(c)) throw Error('sample did not process');
+        const page = text(createElement(DemoModule, { view: 'reconciliation', context: c })); expect(attentionCounts(c).reconciliation).toBe(1);
+        expect(page).toContain('Needs you 3 bank records with no known purpose'); expect(page).toContain('2 of them are also on Anomalies.'); expect(page).toContain('3 need you');
+    });
+
     it('Reconciliation says nothing needs you when the books name everything', async () => {
         const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
         if (!isReady(c)) throw Error('sample did not process');
         const page = text(createElement(DemoModule, { view: 'reconciliation', context: c }));
-        expect(page).toContain('Needs you 0');
-        expect(page).toContain('Nothing needs your attention');
+        expect(page).not.toMatch(/\d needs? you/);
+        expect(page).toContain('Nothing here needs your attention');
         expect(page).not.toContain('nothing says what');
         expect(page).toContain('under Sales receipts, like all 8 receipts from GrabFood Marketplace Payout that match your books');
+    });
+
+    it('Reconciliation says that a row was left out, and never that nothing needs you then', async () => {
+        const bank = readFileSync('public/demo/demo-bank-statement-2026-03.csv', 'utf8').split('\n').map(l => (l.startsWith('BANK-DEMO-0057,') ? l.replace(',Debit,18.50,', ',Debit,abc,') : l)).join('\n');
+        const c = await processDocuments([{ name: 'demo-bank-statement-2026-03.csv', bytes: new TextEncoder().encode(bank), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' }, doc('demo-general-ledger-2026-03.csv')]);
+        if (!isReady(c)) throw Error('sample did not process');
+        expect(c.outputs.heldBack).toHaveLength(1); const page = text(createElement(DemoModule, { view: 'reconciliation', context: c })); expect(page).toContain(c.outputs.resolution!.summary.replace(/\s+/g, ' ').trim()); expect(page).not.toContain('Nothing here needs');
+    });
+    it('Reconciliation keeps its summary when a check of its own failed, and never says that nothing needs you then', async () => {
+        const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]); if (!isReady(c)) throw Error('sample did not process');
+        const failed = { ...c, outputs: { ...c.outputs, resolution: { ...c.outputs.resolution!, status: 'CHECKS_FAILED' as const, summary: 'FinGence stopped: its own checks did not agree.' } } }, page = text(createElement(DemoModule, { view: 'reconciliation', context: failed }));
+        expect(page).toContain('FinGence stopped: its own checks did not agree.'); expect(page).not.toContain('Nothing here needs'); expect(page).not.toContain('FinGence prepared, they agree');
     });
 
     it('Forecasting says why there is no cash plan when no categories were read from the books, and shows no plan of zeros', async () => {
