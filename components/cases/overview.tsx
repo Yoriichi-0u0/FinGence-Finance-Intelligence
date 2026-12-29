@@ -2,14 +2,12 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui';
 import { CASES, type Case } from '@/lib/cases/list';
 import { countOf, GLANCE } from '@/lib/cases/glance';
-import { COMPANY } from '@/lib/inbox/company';
 import { Shape } from './both-sides';
 import { EndMark } from './ending';
+import { madeUpWords } from './made-up';
 
 const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'], inWords = (n: number) => WORDS[n] ?? String(n), Upper = (n: number) => inWords(n).replace(/^./, x => x.toUpperCase());
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-/** Who and when, said once and honestly. `ahead`: some of the days have not come yet. */
-export const madeUpWords = (ahead: boolean) => `${COMPANY.name.replace(/ \(.*/, '')} is made up, and its days go on by themselves${ahead ? ', so some of these days are still to come' : ''}.`;
 
 /** All sixteen at a glance: first those that reach a person, then those that no question is asked about. */
 export function CasesPage({ today }: { /** Where the team works. */ today: string }) {

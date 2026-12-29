@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { StoryShown } from '../../components/cases/story';
 import { CASES, storyOf, type Story } from '../../lib/cases';
 import { lettersOf, longestOf, pairsOf } from '../../lib/cases/drawn';
 import { countOf, GLANCE } from '../../lib/cases/glance';
-import { stepKey } from '../../lib/cases/keys';
+import { OWN_KEYS, stepKey } from '../../lib/cases/keys';
 import { dayOfComment, stepsOf } from '../../lib/cases/steps';
 import { pastOf } from '../../lib/drawn/flows';
 import { toCents } from '../../lib/poc-anomalies/source';
@@ -85,4 +86,8 @@ describe('the keys of a presenter', () => {
         expect([stepKey(key('PageDown'), { ...free, below: true }), stepKey(key('PageUp'), { ...free, above: true }), stepKey(key('ArrowRight'), { ...free, below: true })]).toEqual([0, 0, 1]);
     });
     it('never take a key from somebody who writes, or the browser’s own way back', () => { expect(stepKey(key('ArrowRight'), { ...free, typing: true })).toBe(0); for (const over of [{ altKey: true }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { defaultPrevented: true }]) expect(stepKey(key('ArrowLeft', over), free)).toBe(0); });
+});
+it('leaves the arrows to every control that moves with them, and loads nothing of the overview with a story', () => {
+    for (const own of ['input', 'dialog', '[role=tablist]', '[role=slider]', '[role=radiogroup]', '[role=menu]', '[role=listbox]']) expect(OWN_KEYS.split(',')).toContain(own);
+    const source = readFileSync('components/cases/story.tsx', 'utf8'); expect(source).toContain('closest?.(OWN_KEYS)'); expect(source).not.toMatch(/from '\.\/overview'|cases\/glance'/);
 });

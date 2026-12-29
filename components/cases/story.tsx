@@ -12,7 +12,7 @@ import { Panel } from '@/components/ui';
 import { Waiting } from '@/components/waiting';
 import { storyOf, type Story } from '@/lib/cases';
 import { lettersOf, longestOf, pairsOf, type Stage } from '@/lib/cases/drawn';
-import { stepKey } from '@/lib/cases/keys';
+import { OWN_KEYS, stepKey } from '@/lib/cases/keys';
 import { CASES, type Case } from '@/lib/cases/list';
 import { dayOfComment, stepsOf, type Step } from '@/lib/cases/steps';
 import { pastOf } from '@/lib/drawn/flows';
@@ -22,7 +22,7 @@ import { fromCents } from '@/lib/poc-anomalies/source';
 import { BothSides, LettersDrawn } from './both-sides';
 import { Days, stepWords } from './days';
 import { ENDS } from './ending';
-import { madeUpWords } from './overview';
+import { madeUpWords } from './made-up';
 
 /** Worked out once in a visit, so going back and forth is quick. A check that failed is tried again. */
 const known = new Map<string, Promise<Story>>();
@@ -51,12 +51,12 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
         if (to < 0) return;
         // Past the last step comes the next story, as with slides.
         if (to > last) { if (next) router.push(`/cases/${next.slug}`); return; }
-        setAt(to); window.history.replaceState(null, '', to ? `?step=${to + 1}` : window.location.pathname);
+        setAt(to); const here = new URL(window.location.href); if (to) here.searchParams.set('step', String(to + 1)); else here.searchParams.delete('step'); window.history.replaceState(null, '', here);
         // Whoever had scrolled down to the drawing reads the next step from its first word.
         if (hidden(whole.current).above) whole.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     };
     useEffect(() => {
-        const press = (e: KeyboardEvent) => { const by = stepKey(e, { typing: !!(e.target as Element | null)?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"],dialog,[popover]'), ...hidden(whole.current) }); if (by) { e.preventDefault(); go(at + by); } };
+        const press = (e: KeyboardEvent) => { const by = stepKey(e, { typing: !!(e.target as Element | null)?.closest?.(OWN_KEYS), ...hidden(whole.current) }); if (by) { e.preventDefault(); go(at + by); } };
         window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press);
     });
     return <div ref={whole} className="scroll-mt-20">
