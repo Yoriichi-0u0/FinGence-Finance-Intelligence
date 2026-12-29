@@ -9,7 +9,8 @@ import { across, SidesDrawn } from '../../components/drawn/sides';
 import { riverOf, shareOf, type Branch } from '../../lib/drawn/river';
 import { sidesOf } from '../../lib/drawn/sides';
 import { papersThrough } from '../../lib/inbox/company';
-import { settledDifferences, unidentifiedItems } from '../../lib/reconciliation/identify';
+import { settledDifferences, unidentifiedItems, waitingEntries, withEntries } from '../../lib/reconciliation/identify';
+import { readToday } from '../../lib/today';
 
 /** The two sides and the river hold every record and every cent, and count what the pages count. */
 const files = (list: string[]) => list.map(f => ({ name: f.split('/').at(-1)!, bytes: new Uint8Array(readFileSync(`public/demo/${f}`)), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const }));
@@ -45,10 +46,21 @@ it('one payment that the books hold in two parts agrees once, and both parts han
     expect(s.counts).toEqual(sidesOf(runs.march)!.counts); const tied = s.threads.filter(t => t.tied !== undefined && t.kind === 'agrees'); expect(tied).toHaveLength(1); expect(tied[0].bank).toBeNull(); expect(tied[0].books).not.toBeNull();
     expect(s.threads.filter(t => t.kind === 'agrees' && t.bank === null && t.tied === undefined)).toEqual([]);
 });
-it('a record that nothing speaks of is never called settled by a rule, and then the drawing does not say that nothing needs anybody', () => {
+it('a record that nothing speaks of is never called explained by a rule, and then the drawing does not say that nothing needs anybody', () => {
     const c = runs.march, r = c.outputs.resolution!, waiting = r.periods[0].items.filter(i => !i.link && i.bankRecordId === null || i.ledgerRecordIds.length === 0), without = { ...c, outputs: { ...c.outputs, resolution: { ...r, periods: r.periods.map(p => ({ ...p, items: p.items.filter(i => i !== waiting[0]) })) } } } as ProcessingContext;
     expect(sidesOf(c)!.counts.unsaid).toBe(0); expect(sidesOf(without)!.counts).toMatchObject({ unsaid: 1, waits: sidesOf(c)!.counts.waits - 1 });
-    const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not settled yet'); expect(words(without)).not.toContain('Nothing here needs');
+    const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not explained yet'); expect(words(without)).not.toContain('Nothing here needs');
+});
+it('says that a rule explained a difference, never that it settled one: a prepared entry is posted by Finance', () => each((c, name) => {
+    const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(sidesOf(c)!.counts.waits, name).toBeGreaterThan(0); expect(said, name).toContain(`${sidesOf(c)!.counts.waits} explained by a rule`); expect(said, name).not.toMatch(/settle/i);
+}));
+it('says how many of the prepared entries still wait for their account, as Today does', () => {
+    each((c, name) => { const r = c.outputs.resolution!, today = readToday(c)!.entries; expect(waitingEntries(r), name).toBe(r.entries.length - (today?.count ?? 0)); if (today) expect(waitingEntries(r), name).toBe(today.waiting); });
+    expect(waitingEntries(runs.inbox.outputs.resolution!)).toBeGreaterThan(0);
+    expect(withEntries(1, 0)).toBe('With the entry FinGence prepared, they agree.'); expect(withEntries(1, 1)).toBe('With the entry FinGence prepared, they agree. It still waits for its account.');
+    expect(withEntries(4, 0)).toBe('With the 4 entries FinGence prepared, they agree.'); expect(withEntries(18, 1)).toBe('With the 18 entries FinGence prepared, they agree. 1 of them still waits for its account.');
+    expect(withEntries(4, 3)).toBe('With the 4 entries FinGence prepared, they agree. 3 of them still wait for their account.'); expect(withEntries(2, 2)).toBe('With the 2 entries FinGence prepared, they agree. All of them still wait for their account.');
 });
 describe('the river of money', () => {
     it('is never wider than what flows through it, however many small ones there are, and tells a category from the balance by more than its name', () => {

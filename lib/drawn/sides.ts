@@ -5,7 +5,7 @@ import type { ProcessingContext } from '../demo/pipeline';
  * Bank and books as two sides of a loom. Every record of both is in it once: with its thread to the record that agrees with it, or with
  * a loose end. What needs somebody is what Reconciliation says needs somebody, and nothing is decided here.
  */
-export type Thread = { /** `late`: both have it, a month apart. `waits`: only one side has it, or both with another amount, and FinGence settled why. `unsaid`: nothing speaks of it. */ kind: 'agrees' | 'late' | 'waits' | 'need' | 'unsaid'; /** The day it is on, counted from the first; null where that side has nothing. */ bank: number | null; books: number | null; /** The day of the bank record that one more entry of the books belongs to. That record has its own thread, so it is not in `bank` again. */ tied?: number; /** How many are the same in all of this. */ n: number };
+export type Thread = { /** `late`: both have it, a month apart. `waits`: only one side has it, or both with another amount, and a rule says why. `unsaid`: nothing speaks of it. */ kind: 'agrees' | 'late' | 'waits' | 'need' | 'unsaid'; /** The day it is on, counted from the first; null where that side has nothing. */ bank: number | null; books: number | null; /** The day of the bank record that one more entry of the books belongs to. That record has its own thread, so it is not in `bank` again. */ tied?: number; /** How many are the same in all of this. */ n: number };
 export type Sides = { from: string; to: string; days: number; threads: Thread[]; counts: Record<Thread['kind'], number> };
 const DAY = 86_400_000, dayOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY;
 
@@ -34,7 +34,7 @@ export function sidesOf(c: ProcessingContext): Sides | null {
         together(kind, i.bankRecordId, i.ledgerRecordIds);
     }
     for (const x of r.results) if (x.status === 'MATCH_EXACT' || x.status === 'MATCH_DATE_SHIFT') together('agrees', x.bankRecordId, x.ledgerRecordIds);
-    // Whatever neither list named still stands there, and nobody calls it settled.
+    // Whatever neither list named still stands there, and nobody calls it explained.
     for (const id of bank.keys()) put('unsaid', id, null); for (const id of books.keys()) put('unsaid', null, id);
     const iso = (d: number) => new Date(d * DAY).toISOString().slice(0, 10);
     return { from: iso(first), to: iso(last), days: Math.max(1, last - first), threads: [...threads.values()], counts };
