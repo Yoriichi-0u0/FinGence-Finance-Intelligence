@@ -234,12 +234,14 @@ All colors are tokens in `app/globals.css`: light, then two equal dark copies (t
 
 ### Fin's round
 
-Fin leads a person from one thing that needs somebody to the next. `lib/fin/guide.ts` decides the stops, their order and their words, by code and without AI; `lib/fin/round.ts` says which is next and how Fin walks there; `components/fin/round.tsx` draws it.
+Fin leads a person from one thing that needs somebody to the next. `lib/fin/guide.ts` decides the stops, their order and their words, by code and without AI; `lib/fin/round.ts` says which is next, how it stands and what has to be in sight; `lib/fin/moves.ts` chooses the way Fin takes and writes it down as numbers over time; `components/fin/move.ts` plays that; `components/fin/round.tsx` draws it.
 
 - **Where Fin stands:** `FinStop` right before a card (`FinStands` and `FinSays` apart where the words have a place of their own, as on Today), with the stop's `at` as its name. A page that shows it is not left. What no page shows, and a whole page, is said under the page's heading (`FinHere`, in `PageHeader`). Give a new kind of card a `FinStop` when the guide gets a stop for it.
-- **What it keeps to:** nothing moves before a person asks; Fin and its words take their own room in the page and never cover anything; a walk ends within a second and a half; Fin only points, and every step that changes something keeps its own button on the card. Reduced motion, motion off and no character show the same words without a walk; quiet mode takes the offer off the pages, and Fin's panel still has it.
-- **The browser's own animations** move it. No package.
-- **Tests:** `tests/fin/guide.test.ts`, `tests/fin/round.test.ts`, `tests/fin/leads.test.ts`.
+- **What it keeps to:** nothing moves before a person asks; Fin and its words take their own room in the page and never cover anything; a way is over in a second and a half at most, and a new step takes over from where Fin is, so nobody waits; the words are in the page and can be pressed at once, and open when Fin lands; Fin only points, and every step that changes something keeps its own button on the card. Reduced motion, motion off and no character show the same words without a walk; quiet mode takes the offer off the pages, and Fin's panel still has it.
+- **Which way when** (`wayFor`): by where Fin is, where it has to be and which stop it is, never by chance. A new way is a new score in `scoreOf`, and `tests/fin/moves.test.ts` holds every score to the same rules: Fin ends at rest, two tracks never pull at one number, and the page and Fin arrive together.
+- **Anime.js 5.1.0** (MIT, no dependencies, pinned) plays the scores. Only `components/fin/move.ts` imports it, only its timeline, and `round.tsx` asks for that file with `import()` when Fin is about to move for the first time. With less motion, motion off or no character it is never loaded. A test keeps it so.
+- **Rooms:** the room for Fin and its words opens and closes in `app/globals.css` (`fin-says`, `fin-place`), so what stands beside them glides. `settled` in `round.tsx` measures how the page looks once they are done.
+- **Tests:** `tests/fin/guide.test.ts`, `tests/fin/round.test.ts`, `tests/fin/moves.test.ts`, `tests/fin/leads.test.ts`.
 
 ### Drawings
 
