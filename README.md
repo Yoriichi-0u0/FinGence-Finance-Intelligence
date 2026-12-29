@@ -27,7 +27,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Shows what needs you** | Today opens on the payments nobody can explain yet. One person can take each one, and the team sees who |
 | **Listens to the team** | People comment on a payment, and the words stay with it. A reason settles what only looks unusual, by name; a difference between bank and books stays open |
 | **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and looks into what is open at month end: up to five items by itself, the rest at a click |
-| **Checks the papers each morning** | Turned on by an Admin: the bank and books of a made-up company come in every working day, and Fin says at most three new things before anyone starts. A quiet morning makes no AI call |
+| **Checks the papers each morning** | Turned on by an Admin: the bank and books of a made-up company come in every working day, and Fin says at most three new things before anyone starts. A quiet morning makes no AI call. Three made-up colleagues, marked as such, comment over the following days; they settle nothing, and no AI writes their words |
 | **Tells you on your phone** | FinGence opens from its own icon on a home screen. Turned on by each person for each device, one notification on a working morning says how many new things need someone, and names no amount or company |
 | **Plans ahead** | A six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
 | **Compares** | A budget or a management report beside the cash that really moved, when you add one |

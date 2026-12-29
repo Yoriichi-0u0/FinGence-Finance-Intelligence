@@ -15,7 +15,7 @@ import { savedPeriod, type SavedPeriod } from './saved-period';
  * never a query from the model, and the person comes from their session, never from an argument.
  */
 /** What a teammate answered when Fin asked about a payment (lib/fin/asks.ts): `about` is the payee, or the bank's words when it names none. */
-export type TeamWord = { about: string; question: string; answer: string; by: string; on: string };
+export type TeamWord = { about: string; question: string; answer: string; by: string; on: string; /** Said by one of the made-up company's people (lib/inbox/colleagues.ts). */ madeUp?: true };
 /** What the team told Fin (lib/server/workspace/told.ts). */
 export type StandingInstructions = { goal: string | null; instructions: string[]; answers: TeamWord[] };
 /** One task's view of the world: the open period, and what else the signed-in person may read. */
@@ -107,10 +107,12 @@ function standingInstructions(env: AgentEnv): Ran {
     return drafts.length ? { drafts, total: drafts.length } : { drafts: [one('Goal and instructions', 'status', { status: text('The person has not set a goal or any instructions.') })], total: 1 };
 }
 /** A person's word about a payee, never a record: it names who said it and when, and it cites nothing. */
-export const TEAM_WORD = 'What a teammate told Fin';
+const TEAM_WORD = 'What a teammate told Fin', MADE_UP_WORD = 'What a made-up colleague said';
+/** Somebody's word, and nothing that the records show. */
+export const isSaid = (f: { label: string }) => f.label === TEAM_WORD || f.label === MADE_UP_WORD;
 function teamAnswers(env: AgentEnv, args: { about: string }): Ran {
     const wanted = comparableName(args.about), said = (env.instructions?.answers ?? []).filter(a => comparableName(a.about) === wanted);
-    return said.length ? { drafts: said.map((a): Draft => ({ label: TEAM_WORD, primary: 'answer', fields: { counterparty: text(a.about), question: text(a.question), answer: text(a.answer), toldBy: text(a.by), toldOn: { kind: 'DATE', iso: a.on } }, sources: [] })), total: said.length }
+    return said.length ? { drafts: said.map((a): Draft => ({ label: a.madeUp ? MADE_UP_WORD : TEAM_WORD, primary: 'answer', fields: { counterparty: text(a.about), question: text(a.question), answer: text(a.answer), toldBy: text(a.by), toldOn: { kind: 'DATE', iso: a.on } }, sources: [] })), total: said.length }
         : { drafts: [{ label: TEAM_WORD, primary: 'status', fields: { status: text('Nobody in the team has told Fin anything about this name.') }, sources: [] }], total: 1 };
 }
 

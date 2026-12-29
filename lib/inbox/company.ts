@@ -15,7 +15,7 @@ export type Planted = {
         | /** The rent is higher from this month on, and the books still have the old one. */ 'RENT_ROSE'
         | /** Two digits swapped in the books. */ 'WRONG_AMOUNT' | /** Entered twice in the books. */ 'BOOKED_TWICE' | /** One transfer for two invoices. */ 'ONE_FOR_TWO' | /** A customer's payment that the books missed. */ 'FORGOTTEN';
     /** The day it can first be seen, and the day the books hold it, null for never. `ends`: the day it is settled by what comes later. */
-    day: string; booked: string | null; ends: string | null; payee: string; cents: number; /** The name of the record it is about (lib/workspace/work.ts). */ item: string; bankId: string;
+    day: string; booked: string | null; ends: string | null; payee: string; cents: number; /** Whether the money went out, what it was for, and the date the books give it. */ out: boolean; memo: string; posted: string; /** The name of the record it is about (lib/workspace/work.ts). */ item: string; bankId: string;
 };
 type Row = { day: string; payee: string; direction: 'Credit' | 'Debit'; cents: number; memo: string; category: string; reference: string; id: string; /** The day it is entered in the books, null for never; `posted` is the date written there. */ entered: string | null; posted: string; plant?: Planted['kind']; /** Only the books have it. */ unpaid?: true; /** What the books hold instead of the same amount once. */ books?: { cents: number; memo: string }[]; ends?: string };
 
@@ -170,7 +170,7 @@ export function papersThrough(through: string): Paper[] {
             past.map(r => { balance += signed(r); return [r.id, ...who, COMPANY.industry, COMPANY.account, COMPANY.currency, r.day, r.day.slice(0, 7), words(r), r.direction, money(r.cents), money(signed(r)), r.category, r.category, 'Demo Bank CSV', r.payee, r.reference, money(balance), GENERATOR]; })) },
     ];
 }
-/** What was planted in a month, for the tests: the answers, which nothing in the app reads. */
-export const plantedIn = (ym: string): Planted[] => monthOf(ym).flatMap(r => r.plant ? [{ kind: r.plant, day: r.unpaid ? r.entered! : r.day, booked: r.entered, ends: r.ends ?? (r.plant === 'BOOKED_LATE' ? r.entered : null), payee: r.payee, cents: r.cents, item: r.unpaid ? `books:G-${r.id}` : `bank:B-${r.id}`, bankId: `B-${r.id}` }] : []);
+/** What was planted in a month: the answers. Fin and the pages never read them. Only the tests do, and the made-up colleagues, who live there (colleagues.ts). */
+export const plantedIn = (ym: string): Planted[] => monthOf(ym).flatMap(r => r.plant ? [{ kind: r.plant, day: r.unpaid ? r.entered! : r.day, booked: r.entered, ends: r.ends ?? (r.plant === 'BOOKED_LATE' ? r.entered : null), payee: r.payee, cents: r.cents, out: r.direction === 'Debit', memo: r.memo, posted: r.posted, item: r.unpaid ? `books:G-${r.id}` : `bank:B-${r.id}`, bankId: `B-${r.id}` }] : []);
 /** What FinGence settles by itself, without a word in the morning: these are no question for anybody. */
 export const SETTLED_ALONE: ReadonlySet<Planted['kind']> = new Set<Planted['kind']>(['WRONG_AMOUNT', 'BOOKED_TWICE', 'ONE_FOR_TWO', 'FORGOTTEN']);

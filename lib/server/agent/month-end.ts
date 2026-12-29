@@ -12,7 +12,7 @@ import type { ClaudeDeps, ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
 import { periodMessage } from './question';
 import { namesARecord, notEarlier } from './review';
-import { TEAM_WORD, type AgentEnv } from './tools';
+import { isSaid, type AgentEnv } from './tools';
 
 /**
  * The month-end check: Claude goes through every open item, not only the ones that matter most. It decides what to look up and
@@ -172,7 +172,7 @@ export async function checkMonthEnd(env: AgentEnv, deps: ClaudeDeps & { onStep?:
         const wrong = namesARecord(part, byId) ?? notEarlier(part, byId);
         if (wrong) return wrong;
         if (!cited.some(f => f.label === label && f.sources.some(s => idsOf(r).includes(s.id)))) return `it must cite the fact labelled "${label}", and be about that record`;
-        if (!cited.some(f => f.label !== label && f.label !== TEAM_WORD)) return 'it cites only the list, or only what a teammate said. Look into the record with another tool, and cite what that shows';
+        if (!cited.some(f => f.label !== label && !isSaid(f))) return 'it cites only the list, or only what a teammate said. Look into the record with another tool, and cite what that shows';
         const held = r.bankRecordId ? underSameReference(index, r.bankRecordId).length : 0;
         if (held && deniesBooks(part)) return 'it says that the books do not hold this record, but they hold an entry or entries under the same reference. Look at them with anomaly_detail and say what they show';
         if (part.sentences.length > MAX_SENTENCES) return 'it is too long. Keep to at most three sentences, with what helps the person most';
