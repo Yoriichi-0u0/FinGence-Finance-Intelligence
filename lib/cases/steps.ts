@@ -19,5 +19,7 @@ export function stepsOf(s: Pick<Story, 'day' | 'morning' | 'asks' | 'said' | 'en
     // What waits has no day of its own: it still stood there after the last word.
     return [...told, { who: 'END', day: over ?? told.at(-1)!.day, ending: s.ending, later }];
 }
+/** The last day that a story shows, also of what a colleague still said once it was over. */
+export const lastDayOf = (s: Parameters<typeof stepsOf>[0]) => stepsOf(s).flatMap(x => [x.day, ...(x.who === 'END' ? x.later.map(dayOfComment) : [])]).sort().at(-1)!;
 /** The days that pass between two steps. */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);

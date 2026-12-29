@@ -17,7 +17,7 @@ export function CasesPage({ today }: { /** Where the team works. */ today: strin
         <div className="space-y-10">
             <Cases title={`${Upper(reach.length)} that reach a person`} say={`${Upper(later)} of them end by themselves, once later papers come in.`} cases={reach} />
             <Cases title={`${Upper(alone.length)} that FinGence works out alone`} say="No question is asked. Entries are prepared, and Finance posts them." cases={alone} />
-            <p className="max-w-[75ch] text-[15px] leading-relaxed text-[var(--muted)]">{madeUpWords(CASES.some(c => GLANCE[c.kind].day >= today))} Every story is checked anew while you look at it.</p>
+            <p className="max-w-[75ch] text-[15px] leading-relaxed text-[var(--muted)]">{madeUpWords(CASES.some(c => GLANCE[c.kind].last >= today))} Every story is checked anew while you look at it.</p>
         </div>
     </>;
 }

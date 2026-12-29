@@ -10,7 +10,7 @@ import { CASES, storyOf, type Story } from '../../lib/cases';
 import { lettersOf, longestOf, pairsOf } from '../../lib/cases/drawn';
 import { countOf, GLANCE } from '../../lib/cases/glance';
 import { OWN_KEYS, stepKey } from '../../lib/cases/keys';
-import { dayOfComment, stepsOf } from '../../lib/cases/steps';
+import { dayOfComment, lastDayOf, stepsOf } from '../../lib/cases/steps';
 import { pastOf } from '../../lib/drawn/flows';
 import { toCents } from '../../lib/poc-anomalies/source';
 
@@ -22,7 +22,7 @@ const bare = (pairs: ReturnType<typeof pairsOf>) => pairs.map(p => [p.bank, p.bo
 describe('the overview of the use cases', () => {
     const page = (today: string) => renderToStaticMarkup(createElement(CasesPage, { today }));
     it.each(CASES.map(c => [c.slug, c.kind] as const))('%s: its card says what its story says', async (_, kind) => {
-        const s = await of(kind), g = GLANCE[kind]; expect([g.how, g.day]).toEqual([s.ending.how, s.day]);
+        const s = await of(kind), g = GLANCE[kind]; expect([g.how, g.day, g.last]).toEqual([s.ending.how, s.day, lastDayOf(s)]);
         expect(bare(g.pairs as ReturnType<typeof pairsOf>)).toEqual(bare(pairsOf(s, s.ending.how === 'ALONE' ? 'end' : 'seen')));
         const l = lettersOf(s); expect(!!g.letters).toBe(!!l); if (l) expect([l.known, l.now].map((x, i) => x.endsWith(g.letters![i]))).toEqual([true, true]);
         if (g.before) expect(g.before).toEqual(pastOf(s.context, s.bankId)!.before.slice(-g.before.length).map(b => Number(b.cents)));
@@ -32,7 +32,8 @@ describe('the overview of the use cases', () => {
         expect(t).toContain('FinGence works out four alone. Twelve reach a person.'); expect(t).toContain('No question is asked. Entries are prepared, and Finance posts them.'); expect(t).not.toMatch(/settles|nobody is asked/i); expect(t).toContain('Two of them end by themselves, once later papers come in.');
         for (const c of CASES) expect(html.match(new RegExp(`href="/cases/${c.slug}"`, 'g')), c.slug).toHaveLength(1); expect(html.match(/data-case="PERSON"/g)).toHaveLength(10);
     });
-    it('is honest about the days: made up, and still to come only while some are', () => { expect(text(page('2027-04-07'))).toContain('Bayu Demo Catering is made up, and its days go on by themselves, so some of these days are still to come.'); expect(text(page('2027-04-08'))).not.toContain('still to come'); expect(text(page('2027-04-08'))).toContain('is made up'); });
+    it('is honest about the days: made up, and still to come only while some are', () => { expect(text(page('2027-04-12'))).toContain('Bayu Demo Catering is made up, and its days go on by themselves, so some of these days are still to come.'); expect(text(page('2027-04-13'))).not.toContain('still to come'); expect(text(page('2027-04-13'))).toContain('is made up'); });
+    it('says so in a story too for as long as one of its days lies ahead, not only its first', async () => { const s = await of('PAID_TWICE'); expect([s.day, lastDayOf(s)]).toEqual(['2027-02-08', '2027-02-15']); for (const day of ['2027-02-08', '2027-02-10', '2027-02-15']) expect(text(shown(s, day)), day).toContain('still to come'); expect(text(shown(s, '2027-02-16'))).not.toContain('still to come'); });
 });
 
 describe('a story', () => {

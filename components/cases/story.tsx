@@ -14,7 +14,7 @@ import { storyOf, type Story } from '@/lib/cases';
 import { lettersOf, longestOf, pairsOf, type Stage } from '@/lib/cases/drawn';
 import { OWN_KEYS, stepKey } from '@/lib/cases/keys';
 import { CASES, type Case } from '@/lib/cases/list';
-import { dayOfComment, stepsOf, type Step } from '@/lib/cases/steps';
+import { dayOfComment, lastDayOf, stepsOf, type Step } from '@/lib/cases/steps';
 import { pastOf } from '@/lib/drawn/flows';
 import { COMPANY } from '@/lib/inbox/company';
 import { scrollBehavior } from '@/lib/motion';
@@ -53,17 +53,19 @@ function OneStory({ slug, today, step }: At) {
 
 export function StoryShown({ story: s, today, step, before, next }: { story: Story; today: string; step: number; before?: Case; next?: Case }) {
     const steps = stepsOf(s), last = steps.length - 1, [at, setAt] = useState(() => Math.min(Math.max(0, step - 1), last)), name = useFin()?.name ?? 'Fin', panel = useFinOpen(), router = useRouter(), whole = useRef<HTMLDivElement>(null);
-    const go = (to: number) => {
+    /** Whether there was somewhere to go. */
+    const go = (to: number): boolean => {
         // Before the first step stands the end of the story before, so the keys lead back as they lead on.
-        if (to < 0) { if (before) router.push(`/cases/${before.slug}?step=99`); return; }
+        if (to < 0) { if (before) router.push(`/cases/${before.slug}?step=99`); return !!before; }
         // Past the last step comes the next story, as with slides.
-        if (to > last) { if (next) router.push(`/cases/${next.slug}`); return; }
+        if (to > last) { if (next) router.push(`/cases/${next.slug}`); return !!next; }
         setAt(to); const here = new URL(window.location.href); if (to) here.searchParams.set('step', String(to + 1)); else here.searchParams.delete('step'); window.history.replaceState(null, '', here);
         // Whoever had scrolled down to the drawing reads the next step from its first word.
         if (hidden(whole.current).above) whole.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
+        return true;
     };
     useEffect(() => {
-        const press = (e: KeyboardEvent) => { const by = stepKey(e, { typing: !!(e.target as Element | null)?.closest?.(OWN_KEYS), ...hidden(whole.current) }); if (by) { e.preventDefault(); go(at + by); } };
+        const press = (e: KeyboardEvent) => { const by = stepKey(e, { typing: !!(e.target as Element | null)?.closest?.(OWN_KEYS), ...hidden(whole.current) }); if (by && go(at + by)) e.preventDefault(); };
         window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press);
     });
     return <div ref={whole} className="scroll-mt-20">
@@ -77,15 +79,16 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
             <span className="hidden text-[14px] text-[var(--muted)] lg:block">or the arrow keys</span>
             <span className="ml-auto hidden min-w-0 items-center gap-x-5 text-[15px] md:flex">{before ? <Neighbour c={before} to="back" /> : null}{next && at < last ? <Neighbour c={next} to="on" /> : null}</span>
         </div>
-        <p className="mt-6 max-w-[75ch] text-[14px] leading-relaxed text-[var(--muted)]">{madeUpWords(s.day >= today)}{today >= s.morning ? <> <Link href="/inbox" className="underline underline-offset-4">Its mornings are in the Inbox</Link></> : null}</p>
+        <p className="mt-6 max-w-[75ch] text-[14px] leading-relaxed text-[var(--muted)]">{madeUpWords(lastDayOf(s) >= today)}{today >= s.morning ? <> <Link href="/inbox" className="underline underline-offset-4">Its mornings are in the Inbox</Link></> : null}</p>
         <nav aria-label="Other stories" className="mt-2 flex flex-wrap justify-between gap-x-6 text-[15px] md:hidden print:hidden">{before ? <Neighbour c={before} to="back" /> : <span />}{next ? <Neighbour c={next} to="on" /> : null}</nav>
     </div>;
 }
+/** So many pixels at the top of the page lie under its bar. A story that is brought into view stops a little below it (`scroll-mt-20`). */
+const BAR = 72;
 /** Whether some of the step on screen is still out of sight, above it or under the bar with the buttons. */
 function hidden(whole: HTMLElement | null) {
     const step = whole?.querySelector('[aria-live]')?.getBoundingClientRect(), bar = whole?.querySelector('[data-bar]')?.getBoundingClientRect(), top = whole?.getBoundingClientRect().top ?? 0;
-    // The bar at the top of the page covers its first 72 pixels.
-    return { above: top < 60, below: !!step && !!bar && step.bottom > bar.top + 4 };
+    return { above: top < BAR, below: !!step && !!bar && step.bottom > bar.top + 4 };
 }
 const Neighbour = ({ c, to }: { c: Case; to: 'back' | 'on' }) => <Link href={`/cases/${c.slug}`} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 font-medium underline decoration-[var(--border-strong)] underline-offset-4">{to === 'back' ? <ArrowLeft aria-hidden="true" size={15} className="shrink-0" /> : null}<span className="sr-only">{to === 'back' ? 'Story before: ' : 'Next story: '}</span><span className="truncate">{c.title}</span>{to === 'on' ? <ArrowRight aria-hidden="true" size={15} className="shrink-0" /> : null}</Link>;
 
