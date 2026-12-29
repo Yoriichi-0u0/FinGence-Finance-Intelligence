@@ -14,7 +14,7 @@ const isOver = (t: Thing) => !!t.settledOn || t.notUseful || !!t.explainedBy;
 /** One, two or three beside each other where the page has the room, whatever else is open next to it. */
 const COLUMNS = ['', 'max-w-[44rem]', '@[40rem]:grid-cols-2', '@[56rem]:grid-cols-3'];
 /** Beside each other, what Fin says stands above them all; under each other, right above the card that it stands on. */
-const BESIDE = [{}, {}, { tail: '@[40rem]:hidden', className: '@[40rem]:order-first @[40rem]:col-span-full' }, { tail: '@[56rem]:hidden', className: '@[56rem]:order-first @[56rem]:col-span-full' }];
+const BESIDE = [{}, { className: 'mb-4' }, { tail: '@[40rem]:hidden', className: 'mb-4 @[40rem]:order-first @[40rem]:col-span-full' }, { tail: '@[56rem]:hidden', className: 'mb-4 @[56rem]:order-first @[56rem]:col-span-full' }];
 type Doing = { busy: boolean; onUseful: (id: string, useful: boolean) => void };
 
 /**
@@ -26,7 +26,7 @@ export function Things({ morning: m, business, opening, busy, onOpen, onUseful, 
     // A card that is put away takes the button with it that had the focus. The keyboard goes on from here, not from the top of the page.
     useEffect(() => { if (mine.current && document.activeElement === document.body) all.current?.focus({ preventScroll: true }); mine.current = false; }, [still.length]);
     return <div ref={all} role="group" aria-label="What was new" tabIndex={-1} className="@container space-y-4 outline-none">
-        {still.length ? <ul className={`grid gap-4 has-[details[open]]:items-start ${COLUMNS[Math.min(still.length, 3)]}`}>{still.map(t => <Fragment key={t.id}>{leads && t.content.item ? <FinSays as="li" at={[t.content.item]} {...BESIDE[Math.min(still.length, 3)]} /> : null}<Card stands={leads && t.content.item ? <FinStands at={t.content.item} className="ml-3" /> : null} t={t} H={heading} busy={busy} onUseful={put} at={business && run && t.content.item ? { business, run, item: t.content.item } : null} /></Fragment>)}</ul> : null}
+        {still.length ? <ul className={`mb-0 grid gap-x-4 last:-mb-4 has-[details[open]]:items-start ${COLUMNS[Math.min(still.length, 3)]}`}>{still.map(t => <Fragment key={t.id}>{leads && t.content.item ? <FinSays as="li" at={[t.content.item]} {...BESIDE[Math.min(still.length, 3)]} /> : null}<Card stands={leads && t.content.item ? <FinStands at={t.content.item} /> : null} t={t} H={heading} busy={busy} onUseful={put} at={business && run && t.content.item ? { business, run, item: t.content.item } : null} /></Fragment>)}</ul> : null}
         {(run && still.length) || beside ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {run && still.length ? <button type="button" className={`${primaryButton} print:hidden`} disabled={!!opening} onClick={() => onOpen(run)}>{opening === run ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : null}Open the period</button> : null}{beside}</div> : null}
         {over.length ? <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{over.map(t => <Over key={t.id} t={t} busy={busy} onUseful={put} />)}</ul> : null}
@@ -41,7 +41,7 @@ function Title({ children }: { children: string }) {
 
 function Card({ t, H, busy, onUseful, at, stands }: { /** Fin, while it stands on this card. */ stands?: ReactNode; t: Thing; H: 'h2' | 'h3' | 'h4'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {
     const talk = useThingComments(at, t.content), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
-    return <li data-thing={t.kind} className="flex min-w-0 flex-col">{stands}<div className={`flex min-w-0 grow flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
+    return <li data-thing={t.kind} className="mb-4 flex min-w-0 flex-col">{stands}<div className={`flex min-w-0 grow flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
         <div className="grow p-4 [overflow-wrap:anywhere] sm:px-5">
             {c.asked ? <p className="mb-1 text-[14px] leading-snug text-[var(--muted)]">{c.asked.by ? `${whoDid({ by: c.asked.by, mine: false })} asked ${name}` : `The team asked ${name}`}: “{c.asked.said}”</p> : null}
             <H><Title>{c.title}</Title></H>

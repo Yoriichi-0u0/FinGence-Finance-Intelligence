@@ -27,6 +27,13 @@ describe('Fin on its round', () => {
         expect(draw(round(), says).match(/<button/g)).toHaveLength(2);
     });
     it('is one place for a screen reader, read out when it changes, and its drawing says nothing', () => { const html = draw(round(), says); expect(html).toContain('role="group"'); expect(html).toContain('aria-label="Fin shows you round"'); expect(html).toContain('aria-live="polite"'); expect(draw(round(), stands('a'))).toMatch(/<button[^>]*aria-label="Pat Fin"/); });
+    it('stands at the other end of the card each time, and its words point there', () => {
+        const at = (n: number) => round({ now: { ...stops[n - 1], on: '/' }, place: { at: n, of: 2 } }), [one, two] = [1, 2].map(n => [draw(at(n), stands(stops[n - 1].at!)), draw(at(n), says)]);
+        expect(one[0]).toMatch(/data-fin-here=""[^>]*right:12px/); expect(one[1]).toContain('right-7'); expect(two[0]).toMatch(/data-fin-here=""[^>]*left:12px/); expect(two[1]).toContain('left-7');
+    });
+    it('has its words in the page at once, for a keyboard and a screen reader, and leaves room for its offer while it is out', () => {
+        expect(draw(round(), says)).not.toContain('fin-waits'); const kept = draw(round(), createElement(FinOffer, { key: 'k', keeps: true })); expect(kept).toContain('invisible'); expect(kept).toContain('aria-hidden="true"'); expect(kept).not.toContain('<button');
+    });
     it('stands there as a plain mark for someone who wants no character', () => { const html = draw(round(), createElement(AssistantLook.Provider, { value: { character: false, hop: false }, key: 'l' }, stands('a'))); expect(html).toContain('data-fin-here'); expect(html).not.toContain('fin-mascot'); expect(html).not.toContain('<button'); });
     it('offers itself with one button while something waits, and not once it is on its way or nothing does', () => { const offer = createElement(FinOffer, { key: 'o' }); expect(words(draw(round({ now: null }), offer))).toBe('Go to a'); expect(draw(round(), offer)).toBe(''); expect(draw(round({ now: null, stops: [] }), offer)).toBe('');
         const begin = round({ now: null, stops: [stop('begin', { kind: 'BEGIN' })] }); expect(draw(begin, offer)).toBe(''); expect(draw(begin, createElement(FinOffer, { key: 'p', always: true }))).toContain('Go to begin'); });
