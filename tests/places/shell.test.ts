@@ -39,6 +39,10 @@ describe('the pages inside a place', () => {
         expect(tabs('/forecasting', true, some)).toEqual([['/forecasting', 'Forecasting', 'page'], ['/analytics', 'Analytics', null], ['/anomalies', 'Anomalies, 1 needs you', null]]);
         expect(tabs('/history').map(l => l[1])).toEqual(['Reports', 'History']); expect(tabs('/data').map(l => l[1])).toEqual(['Documents', 'Inbox', 'Use cases']);
     });
+    it('make room on a computer while a story is told, and stay on a phone', () => {
+        const row = (path: string) => /<nav aria-label="Documents" class="([^"]*)"/.exec(at(path, createElement(PlaceTabs, { workspace: true, counts: none })))![1];
+        expect(row('/cases/paid-twice')).toMatch(/\blg:hidden\b/); for (const path of ['/cases', '/data', '/inbox']) expect(row(path), path).not.toMatch(/lg:hidden/); expect(tabs('/cases/paid-twice').map(l => l[1])).toEqual(['Documents', 'Inbox', 'Use cases']);
+    });
     it('are not shown for a place with one page, or outside the places', () => {
         for (const path of ['/', '/chatbot', '/team']) expect(at(path, createElement(PlaceTabs, { workspace: true, counts: some })), path).toBe('');
         expect(tabs('/reports', false)).toEqual([]); expect(tabs('/data', false)).toEqual([]);
