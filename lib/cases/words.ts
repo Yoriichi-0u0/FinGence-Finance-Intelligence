@@ -1,4 +1,4 @@
-import type { CaseKind } from './index';
+import type { CaseKind } from './list';
 
 /**
  * What Claude really said about these payments, recorded once from the morning check on the same papers, so a story shows the agent's own words and

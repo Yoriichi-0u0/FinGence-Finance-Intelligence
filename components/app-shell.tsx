@@ -20,7 +20,7 @@ import { AUTH_PAGES } from "@/lib/workspace/auth-pages";
 import { atLeast, useWorkspace, WorkspaceProvider } from "@/components/workspace/context";
 import { OutsideView, ViewingAs } from "@/components/workspace/view-switch";
 import { attentionCounts } from "@/lib/demo/attention";
-import { placeOf } from "@/lib/places";
+import { isAt, placeOf, USE_CASES } from "@/lib/places";
 
 /** What this server runs. The local ones are for a developer's own computer; the pages themselves check access. */
 type Flags = { localFinancialConsumers?: boolean; localAdministration?: boolean; localReconciliation?: boolean; syntheticDemo?: boolean; serverJobs?: boolean; management?: boolean };
@@ -80,7 +80,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
           <div data-band="" className="wide-ground pb-1 pt-2 [--ground:var(--place)] lg:pt-3 print:pb-0">
             <div className="dyed">
               <PlaceTabs {...places} />
-              {flags.syntheticDemo && ![...AUTH_PAGES, "/team", "/operations", "/log"].includes(pathname) ? <DemoBanner /> : null}
+              {flags.syntheticDemo && ![...AUTH_PAGES, "/team", "/operations", "/log"].includes(pathname) && !isAt(pathname, USE_CASES.href) ? <DemoBanner /> : null}
             </div>
             <ViewingAs />
           </div>

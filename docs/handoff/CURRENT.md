@@ -211,7 +211,7 @@ The menu is five places in a bar at the top (along the bottom on a phone), and F
 | Place | Pages |
 |---|---|
 | Today | `/` |
-| Documents | `/data`, and `/inbox` with the workspace on |
+| Documents | `/data`, and `/inbox` and `/cases` with the workspace on |
 | Books | `/reconciliation`, `/transactions` |
 | Outlook | `/forecasting`, `/analytics`, `/anomalies` |
 | Reports | `/reports`, and `/history` with the workspace on |
@@ -253,6 +253,16 @@ The ground of a page is white or black; what gives it life is drawn on it, from 
 - **Motion:** `thread-in` and `grow-in` in `app/globals.css`, once, and off with reduced motion.
 - **Left out rows:** `SidesDrawn` says that nothing needs attention only when the figures are whole. With a row held back, a month not reconciled or a check failed, the summary in words stands under it.
 - **Tests:** `tests/drawn/true.test.ts`, `tests/drawn/books.test.ts`: each drawing holds every record once, and counts what its page counts.
+
+### Use cases
+
+`/cases` shows all sixteen, `/cases/<slug>` tells one as steps over its days. What is told comes from `lib/cases/index.ts`; how it looks is in `components/cases`.
+
+- **Steps** (`lib/cases/steps.ts`): the papers, then Fin (or the books, where nobody is asked), each comment, and the end. One stands on the screen at a time, and paper has them all. The address keeps the step (`?step=3`), so a reload stays there.
+- **Keys** (`lib/cases/keys.ts`): the arrows, and Page Up and Page Down, which a presenter's remote sends. Those two still scroll while part of the step is out of sight. Past the last step comes the next story.
+- **The drawing** (`lib/cases/drawn.ts`, `both-sides.tsx`): each record as long as its amount, bank on one side and books on the other, read from the checked papers. Yellow only from Fin's step on, and only while a person is needed. A look-alike name and swapped digits are drawn letter by letter, and "far more than usual" with `PastDrawn`.
+- **The overview** (`lib/cases/glance.ts`): written down, because working out all sixteen takes a second and more. A test holds every line against the stories, so change it with them. The list alone is in `lib/cases/list.ts`: import that where the check is not needed.
+- **Tests:** `tests/cases/pages.test.ts`.
 
 ### Short pages
 

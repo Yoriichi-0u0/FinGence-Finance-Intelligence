@@ -37,7 +37,7 @@ describe('the pages inside a place', () => {
     it('are a row of links where a place has more than one', () => {
         expect(tabs('/transactions')).toEqual([['/reconciliation', 'Reconciliation', null], ['/transactions', 'Transactions', 'page']]);
         expect(tabs('/forecasting', true, some)).toEqual([['/forecasting', 'Forecasting', 'page'], ['/analytics', 'Analytics', null], ['/anomalies', 'Anomalies, 1 needs you', null]]);
-        expect(tabs('/history').map(l => l[1])).toEqual(['Reports', 'History']); expect(tabs('/data').map(l => l[1])).toEqual(['Documents', 'Inbox']);
+        expect(tabs('/history').map(l => l[1])).toEqual(['Reports', 'History']); expect(tabs('/data').map(l => l[1])).toEqual(['Documents', 'Inbox', 'Use cases']);
     });
     it('are not shown for a place with one page, or outside the places', () => {
         for (const path of ['/', '/chatbot', '/team']) expect(at(path, createElement(PlaceTabs, { workspace: true, counts: some })), path).toBe('');

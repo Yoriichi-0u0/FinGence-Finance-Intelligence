@@ -14,30 +14,10 @@ import { colleaguesSay, inWords } from '../inbox/colleagues';
 import { addDays, addMonths, MORE_FROM, papersThrough, plantedIn, type Planted } from '../inbox/company';
 import type { Comment } from '../workspace/comments';
 import { itemOf } from '../workspace/work';
+import type { CaseKind } from './list';
 import { RECORDED, type Recorded } from './words';
 
-export type CaseKind = Planted['kind'];
-export type Case = { kind: CaseKind; /** In the address of the page. */ slug: string; title: string; /** What FinGence does with it, in one sentence. */ shows: string };
-/** In the order in which they are shown: first what everybody knows from an office. */
-export const CASES: readonly Case[] = [
-    { kind: 'PAID_TWICE', slug: 'paid-twice', title: 'An invoice paid twice', shows: 'Finds the same invoice again, also when the first payment lies in another month.' },
-    { kind: 'PAID_BACK', slug: 'paid-back', title: 'Paid twice, and paid back', shows: 'Stops asking by itself once the whole amount is back and in the books.' },
-    { kind: 'LOOKALIKE', slug: 'look-alike', title: 'A name one letter off', shows: 'Compares every new name with the suppliers it knows.' },
-    { kind: 'STRANGER', slug: 'unknown-payee', title: 'A payment to someone new', shows: 'Asks for the paper when neither the books nor the past know the payee.' },
-    { kind: 'BOOKED_LATE', slug: 'booked-late', title: 'The invoice turns up later', shows: 'Closes the question on the morning the books catch up.' },
-    { kind: 'FAR_ABOVE', slug: 'far-above', title: 'Far more than usual', shows: 'Compares a payment with everything the same payee was paid before.' },
-    { kind: 'RENT_TWICE', slug: 'rent-twice', title: 'The rent, twice in a month', shows: 'Knows what goes out once a month, and sees when it goes out again.' },
-    { kind: 'RENT_ROSE', slug: 'rent-rose', title: 'The rent went up', shows: 'Puts the amount at the bank beside the one in the books.' },
-    { kind: 'SPLIT', slug: 'split', title: 'One purchase in three payments', shows: 'Adds up what went to one seller within days.' },
-    { kind: 'SENT_AGAIN', slug: 'sent-again', title: 'The same amount, days later', shows: 'Sees an odd amount go out again, also without an invoice number.' },
-    { kind: 'NOT_RECEIVED', slug: 'not-received', title: 'Money that never arrived', shows: 'Finds what only the books have, and the bank never got.' },
-    { kind: 'UNKNOWN_RECEIPT', slug: 'unknown-receipt', title: 'Money from nobody knows whom', shows: 'Asks where money came from before it is called a sale.' },
-    { kind: 'WRONG_AMOUNT', slug: 'swapped-digits', title: 'Two digits swapped', shows: 'Prepares the correction, and asks nobody.' },
-    { kind: 'BOOKED_TWICE', slug: 'booked-twice', title: 'Written down twice', shows: 'Prepares the entry that takes the extra one out again.' },
-    { kind: 'ONE_FOR_TWO', slug: 'one-for-two', title: 'One transfer, two invoices', shows: 'Matches one amount at the bank with two entries.' },
-    { kind: 'FORGOTTEN', slug: 'forgotten', title: 'A sale nobody wrote down', shows: 'Knows the customer from earlier payments, and prepares the entry.' },
-];
-export const caseOf = (slug: string): Case | null => CASES.find(c => c.slug === slug) ?? null;
+export { CASES, caseOf, type Case, type CaseKind } from './list';
 
 export type Ending =
     /** FinGence settled it by itself on the same morning. */ | { how: 'ALONE'; day: string; text: string }
@@ -49,7 +29,7 @@ export type Story = {
     /** The payment in words. */ about: string;
     /** What Fin says that morning, in code's words; null where it has nothing to ask. */ asks: { why: string; say: string } | null; /** The same from Claude, in its own words, where they were recorded. */ claude: Recorded | null;
     /** What the made-up colleagues say over the following days, up to the end. */ said: Comment[];
-    ending: Ending; /** The checked papers of that morning, for drawings and to look further. */ context: ProcessingContext;
+    ending: Ending; /** The checked papers of that morning, for drawings and to look further. */ context: ProcessingContext; /** The later papers that ended it, null where none did. */ after: ProcessingContext | null;
 };
 
 /** The first time it happens. */
@@ -73,9 +53,9 @@ function waitsFor(c: ProcessingContext, r: NeedsYouRecord): Ending {
 }
 
 export async function storyOf(kind: CaseKind): Promise<Story> {
-    const p = exampleOf(kind), context = await check(p.day), open = openIn(context, p.item), morning = addDays(p.day, 1), base = { kind, day: p.day, morning, payee: p.payee, cents: p.cents, out: p.out, item: p.item, bankId: p.bankId, about: inWords(p), claude: RECORDED[kind] ?? null, context };
+    const p = exampleOf(kind), context = await check(p.day), open = openIn(context, p.item), morning = addDays(p.day, 1), base = { kind, day: p.day, morning, payee: p.payee, cents: p.cents, out: p.out, item: p.item, bankId: p.bankId, about: inWords(p), claude: RECORDED[kind] ?? null, context, after: null };
     if (!open) return { ...base, asks: null, said: [], ending: { how: 'ALONE', day: morning, text: context.outputs.resolution?.periods.flatMap(x => x.items).find(i => i.bankRecordId === p.bankId)?.summary ?? '' } };
     const stop = roundOf({ context, work: null, questions: 0, morning: null }).find(s => s.at === p.item)!, said = colleaguesSay(Date.parse(`${addDays(p.day, 60)}T00:00:00Z`)).filter(x => x.id.startsWith(`made-up:${p.bankId}:`)), told = { ...base, asks: { why: stop.why!, say: stop.say }, said };
-    if (p.ends) { const after = await check(p.ends); if (!openIn(after, p.item)) return { ...told, ending: { how: 'PAPERS', day: addDays(p.ends, 1), text: broughtBy(after, p.bankId) } }; }
+    if (p.ends) { const after = await check(p.ends); if (!openIn(after, p.item)) return { ...told, after, ending: { how: 'PAPERS', day: addDays(p.ends, 1), text: broughtBy(after, p.bankId) } }; }
     return { ...told, ending: waitsFor(context, open) };
 }
