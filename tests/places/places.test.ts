@@ -24,6 +24,7 @@ describe('the five places', () => {
         const everything = [...pages, ...menuPages({ admin: true }).map(p => p.href)];
         expect(FIN_LINKS.filter(h => !everything.includes(h))).toEqual(['/chatbot', '/account']);
     });
+    it('are all known to Fin, whose words the Help page gives each of them', () => { for (const href of pages) expect(FIN_LINKS, href).toContain(href); });
     it('know where a person is, pages below a page included', () => {
         const at = (path: string) => placeOf(path)?.label ?? null;
         expect([at('/'), at('/data'), at('/data/c1'), at('/transactions'), at('/anomalies'), at('/history')]).toEqual(['Today', 'Documents', 'Documents', 'Books', 'Outlook', 'Reports']);
