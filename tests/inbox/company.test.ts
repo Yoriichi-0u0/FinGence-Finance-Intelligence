@@ -64,7 +64,8 @@ describe('two years of mornings', () => {
     it('tell one story about a record: what is paid a second time is itself in the books once, with its own amount', () => {
         for (const m of Array.from({ length: 72 }, (_, i) => addMonths('2027-01', i))) for (const p of plantedIn(m).filter(p => p.kind === 'PAID_TWICE' || p.kind === 'PAID_BACK')) {
             const [bank, books] = papersThrough(p.day), amount = `${Math.floor(p.cents / 100)}.${String(p.cents % 100).padStart(2, '0')}`, line = bank.text.split('\n').find(l => l.startsWith(`${p.item.replace('bank:', '')},`))!, invoice = line.match(/INV\d+/)![0];
-            const held = books.text.split('\n').filter(l => l.includes(invoice)); expect(held, `${m} ${p.kind}`).toHaveLength(1); expect(held[0], `${m} ${p.kind}`).toContain(`,-${amount},`);
+            // Two suppliers may well use the same number: a record is an invoice of a payee.
+            const held = books.text.split('\n').filter(l => l.includes(`${invoice},${p.payee},`)); expect(held, `${m} ${p.kind}`).toHaveLength(1); expect(held[0], `${m} ${p.kind}`).toContain(`,-${amount},`);
         }
     });
     it('never change what a month held that Fin has spoken about: the papers of December 2026 are what they were', () => {
