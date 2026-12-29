@@ -1,3 +1,4 @@
+import { MADE_TWICE } from './patterns';
 import { ANOMALY_RULES, isPattern, patternsOf, type AnomalyCandidate, type AnomalyRuleId } from './rules';
 import { namesCounterparty } from '../poc-anomalies/source';
 import type { ReconciliationResult } from '../reconciliation/reconcile';
@@ -9,7 +10,8 @@ import type { ReconciliationResult } from '../reconciliation/reconcile';
  * the business and the candidate is resolved. Otherwise it is flagged, to the technical team, never to Finance.
  *
  * A payment pattern (./patterns) is the exception: an invoice paid twice is booked twice, so the books cannot answer it. It is
- * flagged whatever they say, for Finance to check, and the text says whether the books hold it.
+ * flagged whatever they say, for Finance to check, and the text says whether the books hold it. One end it has by itself: a payment made twice
+ * that came back in full, when the books hold both the payment and the money back.
  */
 export const ANOMALY_RESOLUTION_VERSION = 'fingence-anomaly-resolution-v1' as const;
 export type AnomalyResolution = 'CORROBORATED_BY_BOOKS' | 'FLAGGED';
@@ -65,6 +67,7 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
         const contradiction = c.findings.find(f => SELF_CONTRADICTION.includes(f.ruleId));
         const b = booked.get(r.rowId) ?? null;
         const patterns = patternsOf(c);
+        if (b && c.returned && booked.has(c.returned.rowId) && patterns.length && patterns.every(p => MADE_TWICE.has(p.ruleId)) && !contradiction) return { ...c, resolution: 'CORROBORATED_BY_BOOKS', booked: b, rule: `The same amount came back from the payee (${c.returned.rowId}, ${c.returned.date}), and the books hold both.`, summary: `${what}: ${patterns.map(p => p.saw).join('; and ')}. The same amount came back from ${r.counterparty.trim()} on ${longDate(c.returned.date)}, and your books hold both (${b.ledgerRecordIds.join(', ')}). No action needed.` };
         if (patterns.length) {
             const covered = reconciledMonths.has(r.period), entries = disputed.get(r.rowId), books = b ? `Your books hold it as well (${b.ledgerRecordIds.join(', ')}).` : entries ? `Your books hold an entry for it that does not agree (${entries.join(', ')}).` : covered ? 'Your books do not record it.' : 'No ledger covers that month.';
             return { ...c, resolution: 'FLAGGED', booked: b, ...(entries ? { disputed: entries } : {}), rule: 'Compared with what the same payee was paid before. The books cannot settle that: a payment that should not have gone out is often booked as well.', summary: `${what}: ${patterns.map(p => p.saw).join('; and ')}.${contradiction ? ' The bank record also contradicts itself.' : ''} ${checksOf(patterns)} ${books}` };
@@ -81,16 +84,19 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
             'Every bank record is screened by transparent rules (duplicate or irregular reference, direction conflict, unusual direction, amount outlier, unverified counterparty, description mismatch). A finding is a reason to look, not a fraud finding.',
             'A finding is resolved when the reconciliation shows the same record in the cash-account ledger with the same signed amount: the business has recorded the transaction.',
             'A record the books do not show, a month without a ledger, or a bank record that contradicts itself is flagged for the technical team.',
-            'Payments are also compared with what the same payee was paid before: the same invoice again, a regular payment twice, the same uneven amount twice in a week, a name close to a known supplier, an amount far above the usual, a large first payment without an invoice, several payments at once. The books cannot settle these, so they are flagged for a person to check whether they are booked or not.',
+            'Payments are also compared with what the same payee was paid before: the same invoice again, a regular payment twice, the same uneven amount twice in a week, a name close to a known supplier, an amount far above the usual, a large first payment without an invoice, several payments at once. The books cannot settle these, so they are flagged for a person to check whether they are booked or not. A payment made twice is settled once the whole amount came back and the books hold both.',
         ],
     };
 }
 
+/** Settled because the money came back, and not only because the books hold it. */
+export const paidBack = (a: ResolvedAnomaly) => a.resolution === 'CORROBORATED_BY_BOOKS' && !a.explained && !!a.returned && patternsOf(a).length > 0;
 /** A payment pattern beside a mark the books do not answer: a bank record that contradicts itself, or another mark on a record they do not hold. */
 export const alsoTechnical = (a: ResolvedAnomaly) => a.findings.some(f => SELF_CONTRADICTION.includes(f.ruleId)) || (!a.booked && a.findings.some(f => !isPattern(f)));
 /** What is to happen with a record, in the words every report uses. */
 export function dispositionOf(a: ResolvedAnomaly): string {
     if (a.explained) return 'Explained by the team, and in the books';
+    if (paidBack(a)) return 'Paid back in full, and in the books';
     if (a.resolution === 'CORROBORATED_BY_BOOKS') return 'Confirmed by books';
     return patternsOf(a).length ? `For Finance to check, ${a.booked ? 'in the books as well' : a.disputed ? 'the entry in the books does not agree' : 'not in the books'}${alsoTechnical(a) ? '; also open for technical review' : ''}` : 'Open for technical review';
 }

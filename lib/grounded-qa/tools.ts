@@ -4,7 +4,7 @@
  */
 import { nextMonth } from '../cash-forecast/next';
 import type { ProcessingContext } from '../demo/pipeline';
-import { flaggedOutcome } from '../anomalies/resolve';
+import { flaggedOutcome, paidBack } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 import { toCents, type SourceRow } from '../poc-anomalies/source';
@@ -70,7 +70,7 @@ type Draft = Omit<Fact, 'id' | 'query'>;
 function outcomeField(o: ProcessingContext['outputs'], rowId: string): Record<string, Value> {
     const r = o.anomalyResolution?.items.find(i => i.row.rowId === rowId);
     if (!r) return {};
-    return { outcome: text(r.explained ? `Explained by ${r.explained.by} on ${r.explained.on}, and held by the books with the same amount; no action needed` : r.resolution === 'CORROBORATED_BY_BOOKS' ? `Confirmed by the books (${r.booked!.ledgerRecordIds.join(', ')}); no action needed` : flaggedOutcome(r)) };
+    return { outcome: text(r.explained ? `Explained by ${r.explained.by} on ${r.explained.on}, and held by the books with the same amount; no action needed` : paidBack(r) ? `Made twice, and the same amount came back on ${r.returned!.date}; the books hold both, no action needed` : r.resolution === 'CORROBORATED_BY_BOOKS' ? `Confirmed by the books (${r.booked!.ledgerRecordIds.join(', ')}); no action needed` : flaggedOutcome(r)) };
 }
 function run(index: GroundingIndex, q: ToolCall): Draft[] {
     const { currency } = index, o = index.context.outputs;

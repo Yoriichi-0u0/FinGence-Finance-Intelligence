@@ -3,7 +3,8 @@
  * hold is known. That is no answer here. An invoice paid twice, or a payment to a look-alike supplier, is usually booked as
  * well, so it is compared with what the same payee was paid before, from the bank history and the statement.
  *
- * Each payment is judged by the ones before it, never by a later one, so a month and a whole year give the same answer.
+ * Each payment is judged by the ones before it, never by a later one, so a month and a whole year give the same answer. Only one thing from
+ * later is told with it: that the whole amount came back (`returned`).
  * One thing looks ahead, within the statement only: several payments at once are said on the last of them. Money out to a named payee only. A finding is a reason to look, never a conclusion.
  * Pure and deterministic: integer cents, no I/O, no model.
  */
@@ -34,7 +35,11 @@ export type PatternFinding = {
     /** What a person does next, in full sentences. No record ID. */
     check: string;
 };
-export type PatternCandidate = { row: SourceRow; severity: 'HIGH' | 'MEDIUM'; findings: PatternFinding[] };
+/** The bank record that brought the whole amount back from the same payee. */
+export type Returned = { rowId: string; date: string };
+export type PatternCandidate = { row: SourceRow; severity: 'HIGH' | 'MEDIUM'; findings: PatternFinding[]; returned?: Returned };
+/** What a payment made twice shows. Once one of the two is back in full, there is nothing left to do about it; a name or an amount that stands out is another matter. */
+export const MADE_TWICE: ReadonlySet<PatternId> = new Set<PatternId>(['SAME_INVOICE_AGAIN', 'REGULAR_PAYMENT_TWICE', 'SAME_AMOUNT_AGAIN']);
 
 
 type Paid = {
@@ -118,10 +123,10 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     if (!rows.length) return [];
     const L = PATTERN_LIMITS, statement = new Set(rows.map(r => r.period)), judged = new Set(rows), end = [...statement].sort().at(-1)!;
     const all = [...history.filter(r => r.period < end && !statement.has(r.period)), ...rows].map(row => ({ row, day: dayOf(row.date), cents: -toCents(row.signedAmount), payee: payeeKeyOf(row.counterparty) })).sort((a, b) => a.day - b.day || Number(a.cents > 0n) - Number(b.cents > 0n) || a.row.rowId.localeCompare(b.row.rowId));
-    const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; payee: string; cents: bigint; day: number; note: boolean })[] = [];
+    const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; row: SourceRow; payee: string; cents: bigint; day: number; note: boolean })[] = [], returned = new Map<SourceRow, Returned>();
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
-        if (cents < 0n) { events.push({ back: true, payee, cents: -cents, day, note: CREDIT_NOTE.test(row.description) }); continue; }
+        if (cents < 0n) { events.push({ back: true, row, payee, cents: -cents, day, note: CREDIT_NOTE.test(row.description) }); continue; }
         // Without the payee's own name, which may hold a month ("Mac Hardware") and says nothing about what was paid for.
         const name = row.counterparty.trim().toLowerCase(), at = name ? row.description.toLowerCase().indexOf(name) : -1, what = at < 0 ? row.description : `${row.description.slice(0, at)} ${row.description.slice(at + name.length)}`;
         const said = `${what} ; ${books.get(row.rowId) ?? ''}`, about = row.description;
@@ -129,7 +134,7 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         const last = latest.get(payee); if (last) last.next = paid;
         latest.set(payee, paid); events.push(paid);
     }
-    const first = events.find((e): e is Paid => 'row' in e)?.day ?? 0, sizes: bigint[] = [] /* smallest first */, out: PatternCandidate[] = [];
+    const first = events.find((e): e is Paid => 'invoices' in e)?.day ?? 0, sizes: bigint[] = [] /* smallest first */, out: PatternCandidate[] = [];
     // Of the payees paid more than once that could send an invoice, how many had one: only where most do, a missing one says something.
     let could = 0, had = 0, count = 0;
     const money = (p: Paid, cents = p.cents) => `${p.row.currency} ${groupDigits(fromCents(cents))}`;
@@ -141,14 +146,14 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     const cancel = (r: Return) => {
         const x = payees.get(r.payee), paid = x?.byCents.get(r.cents)?.findLast(p => !p.back && r.day - p.day <= L.returnDays);
         if (!x || !paid) return false;
-        paid.back = true;
+        paid.back = true; returned.set(paid.row, { rowId: r.row.rowId, date: r.row.date });
         // What came back is no measure of what this payee is usually paid.
         if (x.most === paid) x.most = x.paid.reduce<Paid | null>((m, p) => (!p.back && (!m || p.cents > m.cents) ? p : m), null);
         return true;
     };
     for (const e of events) {
         if (waiting.length && e.day > waiting[0].day) { waiting.forEach(cancel); waiting = []; }
-        if (!('row' in e)) { knownIn.add(e.payee); if (!e.note && !cancel(e)) waiting.push(e); continue; }
+        if (!('invoices' in e)) { knownIn.add(e.payee); if (!e.note && !cancel(e)) waiting.push(e); continue; }
         const p = e, who = p.row.counterparty.trim(), typical = sizes[(sizes.length - 1) >> 1] ?? 0n;
         const x: Payee = payees.get(p.payee) ?? { paid: [], most: null, byText: new Map(), byCents: new Map(), byNumber: new Map(), runs: [], ranBefore: false, pairs: new Set(), supplier: false };
         const same = x.byCents.get(p.cents) ?? [], alike = p.text ? x.byText.get(p.text) ?? [] : [];
@@ -204,5 +209,5 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
         if (x.paid.length >= L.knownPayments && (x.supplier || !isPerson(p.row.counterparty)) && !known.get(p.payee)?.includes(p.payee)) for (const f of forms(p.payee)) known.set(f, [...known.get(f) ?? [], p.payee]);
         payees.set(p.payee, x); sizes.splice(placeOf(sizes, p.cents), 0, p.cents); count++;
     }
-    return out;
+    return out.map(c => { const back = returned.get(c.row); return back ? { ...c, returned: back } : c; });
 }

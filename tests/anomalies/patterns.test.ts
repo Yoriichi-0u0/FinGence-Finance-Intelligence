@@ -81,6 +81,11 @@ describe('payments the books cannot settle', () => {
         expect(flags(weekly.filter(r => r[1] >= '2026-03'), weekly.filter(r => r[1] < '2026-03'))).toEqual([]);
     });
 
+    it('says when a payment came back in full, and which record brought it, and nothing when only a part or nothing did', () => {
+        const back = (list: Row[]) => paymentPatterns(rows(list), []).map(c => [c.row.rowId, c.returned?.rowId, c.returned?.date]), twice: Row[] = [['1', '2026-03-03', 'Alpha', '-500.00', 'INV829'], ['2', '2026-03-05', 'Alpha', '-500.00', 'INV829']];
+        expect(back(twice)).toEqual([['2', undefined, undefined]]); expect(back([...twice, ['r', '2026-03-12', 'Alpha', '500.00', 'REFUND INV829']])).toEqual([['2', 'r', '2026-03-12']]);
+        for (const other of [['r', '2026-03-12', 'Alpha', '400.00', 'REFUND'], ['r', '2026-03-12', 'Beta', '500.00', 'REFUND'], ['r', '2026-03-20', 'Alpha', '500.00', 'REFUND'], ['r', '2026-03-12', 'Alpha', '500.00', 'CREDIT NOTE']] as Row[]) expect(back([...twice, other]), other.join()).toEqual([['2', undefined, undefined]]);
+    });
     it('a payment far above anything this payee was paid before', () => {
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5600.00', 'PAYMENT FOR INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL']]);
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5599.99', 'PAYMENT FOR INV-901']], YEAR)).toEqual([]);

@@ -15,7 +15,7 @@ import { RECONCILIATION_FILTERS, toolCallSchema, type ToolCall } from '../ground
 import { count, money, text, type Fact, type SourceRef, type Value } from '../grounded-qa/facts';
 import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
-import { flaggedOutcome, toCheck, type AnomalyOutcome } from '../anomalies/resolve';
+import { flaggedOutcome, paidBack, toCheck, type AnomalyOutcome } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { biggestChanges, cashFlowStatement, notCompared } from '../cash-classification/insights';
 import { summarizeMonths } from '../cash-classification/classify';
@@ -277,7 +277,7 @@ function anomalyDetail(index: GroundingIndex, args: { rowId: string }): Ran {
                 id: text(a.row.rowId), amount: money(abs(cents), currency), direction: text(cents < 0n ? 'Money out' : 'Money in'), date: { kind: 'DATE', iso: a.row.date },
                 counterparty: text(a.row.counterparty), description: text(a.row.description), reference: text(a.row.reference), severity: text(a.severity),
                 rules: text(a.findings.map(f => ANOMALY_RULES[f.ruleId].title).join('; ')), rationale: text(a.findings.map(f => f.rationale).join(' ')),
-                outcome: text(!r ? 'Not checked against the books' : r.explained ? `Explained by ${r.explained.by} on ${r.explained.on}, and held by the books with the same amount` : r.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by the books' : flaggedOutcome(r)),
+                outcome: text(!r ? 'Not checked against the books' : r.explained ? `Explained by ${r.explained.by} on ${r.explained.on}, and held by the books with the same amount` : paidBack(r) ? `Made twice, and the same amount came back on ${r.returned!.date}; the books hold both` : r.resolution === 'CORROBORATED_BY_BOOKS' ? 'Confirmed by the books' : flaggedOutcome(r)),
                 bookedAs: plain(r?.booked?.ledgerRecordIds.join(', ')),
             },
             sources: [{ kind: 'ANOMALY', id: a.row.rowId }, { kind: 'BANK_ROW', id: a.row.rowId }, ...(r?.booked?.ledgerRecordIds ?? []).map(id => ({ kind: 'LEDGER_ROW' as const, id }))],

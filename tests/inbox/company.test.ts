@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import type { Told } from '../../lib/workspace/told';
-import { addDays, addMonths, papersThrough, plantedIn, windowOf, workingDay } from '../../lib/inbox/company';
+import { addDays, addMonths, MORE_FROM, papersThrough, plantedIn, SETTLED_ALONE, windowOf, workingDay } from '../../lib/inbox/company';
 import { MOST, newsOf, openKey, type News, type Said } from '../../lib/inbox/news';
 
 /** The made-up company, and what a morning says about its papers. The checks are the app's own: nothing here tells them what was planted. */
@@ -26,26 +27,41 @@ describe('the papers of the made-up company', () => {
     });
 });
 
-describe('half a year of mornings', () => {
-    it('says each planted thing once, the morning after it came, at most three a morning, and is quiet otherwise', async () => {
-        const planted = Array.from({ length: 9 }, (_, i) => addMonths('2026-12', i)).flatMap(plantedIn), first = '2027-01-04', last = '2027-06-30';
-        let known: Said[] = [], before = addDays(first, -7), quiet = 0, busy = 0; const when = new Map<string, string>(), gone = new Map<string, string>();
+describe('two years of mornings', () => {
+    /** Every working day of a year: what was said, and what was settled since. */
+    async function yearOf(year: number) {
+        const planted = Array.from({ length: 13 }, (_, i) => addMonths(`${year - 1}-12`, i)).flatMap(plantedIn), first = workingDay(`${year}-01-05`), last = `${year}-12-31`, when = new Map<string, string>(), gone = new Map<string, string>(), alone: string[] = [];
+        let known: Said[] = [], before = addDays(first, -7), quiet = 0, busy = 0;
         for (let day = first; day <= last; day = addDays(day, 1)) {
             if (workingDay(day) !== day) continue;
-            const n = newsOf(await read(day), known, [], before); expect(n.things.length).toBeLessThanOrEqual(MOST);
+            const c = await read(day), n = newsOf(c, known, [], before); expect(n.things.length).toBeLessThanOrEqual(MOST); expect(c.outputs.resolution!.status, day).not.toBe('CHECKS_FAILED');
             if (n.things.length) busy++; else quiet++;
             for (const t of n.things) { expect(when.has(t.key)).toBe(false); when.set(t.key, day); }
             for (const k of n.settled) { expect(gone.has(k)).toBe(false); gone.set(k, day); }
+            for (const p of planted) if (p.day === day && SETTLED_ALONE.has(p.kind)) { const i = c.outputs.resolution!.periods.flatMap(x => x.items).find(x => x.bankRecordId === p.bankId); alone.push(`${p.kind} ${i?.resolution}`); }
             known = [...known.map(s => n.settled.includes(s.key) ? { ...s, settled: true } : s), ...said(n.things)]; before = day;
         }
-        const key = (id: string) => openKey('DEMO-004', `bank:${id}`), due = planted.filter(p => p.day > first && p.day <= last);
-        expect(due.length).toBeGreaterThan(15); expect(new Set(due.map(p => p.kind)).size).toBe(4);
-        for (const p of due) expect(`${p.kind} ${p.day} ${when.get(key(p.bankId))}`).toBe(`${p.kind} ${p.day} ${p.day}`);
-        const all = new Set(planted.map(p => key(p.bankId))), other = [...when.keys()].filter(k => !all.has(k)); expect(other.length).toBeLessThanOrEqual(1);
-        expect(quiet / (quiet + busy)).toBeGreaterThan(.75);
-        // What the books caught up with is settled on that day, unless the payment itself is what stands out. Nothing else is.
-        const caught = new Map(planted.flatMap(p => p.kind === 'BOOKED_LATE' ? [[key(p.bankId), p.booked!]] : [])); expect(gone.size).toBeGreaterThan(0); for (const [k, day] of gone) expect(day).toBe(caught.get(k));
+        return { planted, first, last, when, gone, alone, share: quiet / (quiet + busy) };
+    }
+    it.each([2027, 2028])('%i: asks about each planted thing once, on its own day, settles the others alone, and is quiet otherwise', async year => {
+        const { planted, first, last, when, gone, alone, share } = await yearOf(year), key = (item: string) => openKey('DEMO-004', item), due = planted.filter(p => p.day > first && p.day <= last), asked = due.filter(p => !SETTLED_ALONE.has(p.kind));
+        for (const p of asked) expect(`${p.kind} ${p.day} ${when.get(key(p.item))}`).toBe(`${p.kind} ${p.day} ${p.day}`);
+        for (const p of due.filter(p => SETTLED_ALONE.has(p.kind))) expect(when.has(key(p.item)), `${p.kind} ${p.day}`).toBe(false);
+        expect(new Set(alone)).toEqual(new Set(['WRONG_AMOUNT ENTRY_PREPARED', 'BOOKED_TWICE ENTRY_PREPARED', 'ONE_FOR_TWO MATCHED_BY_AMOUNT', 'FORGOTTEN ENTRY_PREPARED']));
+        const all = new Set(planted.map(p => key(p.item))), other = [...when.keys()].filter(k => !all.has(k)); expect(other.length).toBeLessThanOrEqual(1); expect(share).toBeGreaterThan(.75);
+        // What came later settles it on that day: the books caught up, unless the payment itself is what stands out, or the money came back. A higher rent is usual once it has come again.
+        const ends = new Map(planted.flatMap(p => p.ends ? [[key(p.item), p.ends]] : [])), rent = new Set(planted.filter(p => p.kind === 'RENT_ROSE').map(p => key(p.item)));
+        for (const [k, day] of gone) if (rent.has(k)) expect(day.slice(0, 7)).toBe('2027-03'); else expect(day).toBe(ends.get(k));
+        for (const p of asked.filter(p => p.kind === 'PAID_BACK' && p.ends! <= last)) expect(gone.get(key(p.item)), p.day).toBe(p.ends);
     }, 60_000);
+    it('hold every kind of case, and any two months that follow each other hold at least ten of them', () => {
+        const months = Array.from({ length: 24 }, (_, i) => addMonths('2027-01', i)), kinds = (list: string[]) => new Set(list.flatMap(plantedIn).map(p => p.kind)); expect(kinds(months).size).toBe(16);
+        for (const m of months.slice(0, -1)) expect(kinds([m, addMonths(m, 1)]).size, m).toBeGreaterThanOrEqual(10);
+    });
+    it('never change what a month held that Fin has spoken about: the papers of December 2026 are what they were', () => {
+        const print = (day: string) => createHash('sha256').update(papersThrough(day).map(p => p.name + p.text).join()).digest('hex').slice(0, 16);
+        expect(['2026-12-25', '2026-12-28', '2026-12-31'].map(print)).toEqual(['87d304f4204289e4', '71a9004015114ee9', '4e07ad8b5392ab21']); expect(MORE_FROM).toBe('2027-01');
+    });
 });
 
 describe('what is news', () => {
