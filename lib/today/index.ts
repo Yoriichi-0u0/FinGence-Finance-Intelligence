@@ -43,7 +43,7 @@ export type Today = {
     open: Open[]; notes: Note[];
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
-    entries: { title: string; count: number; waiting: number; groups: { what: string; how: string; amount: string }[] } | null;
+    entries: { title: string; count: number; waiting: number; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
     /** Set when a kind of spending has run high for months. It asks for a look and is not among what is open. */
     spending: string | null;
     cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
@@ -81,7 +81,7 @@ function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>):
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
-        groups: entryGroups(named, payee).map(({ what, how, amount }) => ({ what, how, amount })),
+        groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
 }
 

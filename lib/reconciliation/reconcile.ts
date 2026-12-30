@@ -56,6 +56,8 @@ export type CorrectingEntry = {
     /** Signed cents the entry adds to the ledger's cash account. */
     cashEffect: string;
     sourceRecordIds: string[]; rule: string;
+    /** What to look at before somebody posts it (same-payment.ts). Absent on nearly every entry. */
+    check?: string;
 };
 export type PeriodStatus = 'BALANCED' | 'BALANCED_AFTER_ENTRIES' | 'UNEXPLAINED_DIFFERENCE' | 'CHECKS_FAILED';
 export type PeriodReconciliation = {
@@ -333,6 +335,7 @@ export const outcomeOf = ({ periods, ...rest }: ReconciliationResult): Reconcili
 const csvCell = (v: string) => /^[=+\-@\t\r]/.test(v) ? `"'${v.replaceAll('"', '""')}"` : /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
 /** Correcting entries as CSV for import into accounting software; cells that a spreadsheet would run as formulas are neutralised. */
 export function entriesCsv(entries: CorrectingEntry[]): string {
-    const rows = [['Entry', 'Date', 'Description', 'Debit account', 'Credit account', 'Amount', 'Source records'], ...entries.map(e => [e.id, e.date, e.description, e.debit.account, e.credit.account, e.debit.amount, e.sourceRecordIds.join(' ')])];
+    // The last column is there only when an entry has something to say, so every other file stays as it was.
+    const noted = entries.some(e => e.check), rows = [['Entry', 'Date', 'Description', 'Debit account', 'Credit account', 'Amount', 'Source records', ...(noted ? ['Check before posting'] : [])], ...entries.map(e => [e.id, e.date, e.description, e.debit.account, e.credit.account, e.debit.amount, e.sourceRecordIds.join(' '), ...(noted ? [e.check ?? ''] : [])])];
     return rows.map(r => r.map(csvCell).join(',')).join('\n') + '\n';
 }

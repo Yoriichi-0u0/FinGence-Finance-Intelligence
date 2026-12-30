@@ -4,7 +4,7 @@ import { CATEGORY_LABEL, type ItemCategory } from '../poc-reconciliation/stateme
 import { CASH_ACCOUNT, type CorrectingEntry } from './reconcile';
 
 /** The prepared entries by what they are, in the same words on Today and on Reconciliation. Adds nothing: a count and an exact total. */
-export type EntryGroup = { key: string; what: string; how: string; entries: CorrectingEntry[]; /** What they add to the cash account together. */ cents: bigint; amount: string };
+export type EntryGroup = { key: string; what: string; how: string; entries: CorrectingEntry[]; /** What they add to the cash account together. */ cents: bigint; amount: string; /** What to look at before posting, when one of them has it. */ check?: string };
 
 const many = (n: number, one: string, more = `${one}s`) => (n === 1 ? one : more);
 const account = (name: string) => (name === CASH_ACCOUNT ? 'Cash at bank' : name);
@@ -26,11 +26,12 @@ export function entryGroups(entries: CorrectingEntry[], payee: Map<string, strin
     const groups = new Map<string, CorrectingEntry[]>();
     for (const e of entries) { const key = CORRECTION[e.category] ? e.category : `${e.category}|${e.debit.account}|${e.credit.account}`; groups.set(key, [...(groups.get(key) ?? []), e]); }
     return [...groups].map(([key, g]) => {
-        const e = g[0], whom = new Set(g.map(x => x.sourceRecordIds.map(id => payee.get(id)).find(Boolean) ?? null)), cents = g.reduce((t, x) => t + toCents(x.cashEffect), 0n);
+        const e = g[0], checks = g.flatMap(x => x.check ?? []), whom = new Set(g.map(x => x.sourceRecordIds.map(id => payee.get(id)).find(Boolean) ?? null)), cents = g.reduce((t, x) => t + toCents(x.cashEffect), 0n);
         return {
             key, entries: g, cents, amount: signedDigits(fromCents(cents)),
             what: `${g.length} ${WHAT[e.category]?.(g.length, whom.size === 1 ? [...whom][0] : null) ?? CATEGORY_LABEL[e.category].toLowerCase()}`,
             how: CORRECTION[e.category] ?? `Debit ${account(e.debit.account)}, credit ${account(e.credit.account)}`,
+            ...(!checks.length ? {} : { check: checks.length === 1 ? checks[0] : `Check ${checks.length} of these before you post: the same amount went to the same payee days before or after.` }),
         };
     });
 }

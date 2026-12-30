@@ -125,7 +125,7 @@ describe('entries prepared for the books', () => {
             title: '17 entries are prepared for your books', count: 17, waiting: 1, groups: [
                 { what: '12 bank charges', how: 'Debit Bank charges, credit Cash at bank', amount: '−300.00' },
                 { what: '4 receipts from Demo Bank Malaysia', how: 'Debit Cash at bank, credit Interest received', amount: '+564.62' },
-                { what: '1 payment to Selangor Demo Hardware', how: 'Debit Materials, credit Cash at bank', amount: '−1,684.20' },
+                { what: '1 payment to Selangor Demo Hardware', how: 'Debit Materials, credit Cash at bank', amount: '−1,684.20', check: 'Check before you post: the same amount also went to Selangor Demo Hardware on 13 May 2025, and your books hold that payment.' },
             ],
         });
     });
