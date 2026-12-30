@@ -25,16 +25,16 @@ function takeDates(query: string) {
             return ' ';
         });
     };
-    // No part of a longer number or word: "march 45.00" is a month and an amount.
-    const from = '(?<![\\w/.-])', to = '(?![\\w/-]|[.,]\\d)', nth = '(?:st|nd|rd|th)?';
+    // No part of a longer number or word: "march 45.00" is a month and an amount, and so is "march 2497", which is no year.
+    const from = '(?<![\\w/.-])', to = '(?![\\w/-]|[.,]\\d)', nth = '(?:st|nd|rd|th)?', year = '(?:19|20)\\d{2}';
     take(new RegExp(`${from}(\\d{4})/(\\d{1,2})/(\\d{1,2})${to}`, 'g'), (y, m, d) => ({ y, m: +m, d: +d }));
     // The day comes first, as in Malaysia, unless only the other way is a date.
     take(new RegExp(`${from}(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4}|\\d{2})${to}`, 'g'), (a, _, b, y) => isMonth(+b) ? { y, m: +b, d: +a } : { y, m: +a, d: +b });
     take(new RegExp(`${from}(\\d{1,2})/(\\d{4})${to}`, 'g'), (m, y) => ({ y, m: +m }));
     take(new RegExp(`${from}(\\d{1,2})/(\\d{1,2})${to}`, 'g'), (d, m) => ({ m: +m, d: +d }));
-    take(new RegExp(`${from}(\\d{1,2})${nth}[\\s-]+([a-z]{3,9})\\.?(?:,?[\\s-]+(\\d{4}|\\d{2}))?${to}`, 'g'), (d, m, y) => ({ y, m: monthOf(m), d: +d }));
-    take(new RegExp(`${from}([a-z]{3,9})\\.?\\s+(\\d{1,2})${nth}(?:,?\\s+(\\d{4}))?${to}`, 'g'), (m, d, y) => ({ y, m: monthOf(m), d: +d }));
-    take(new RegExp(`${from}([a-z]{3,9})\\.?\\s+(\\d{4})${to}`, 'g'), (m, y) => ({ y, m: monthOf(m) }));
+    take(new RegExp(`${from}(\\d{1,2})${nth}[\\s-]+([a-z]{3,9})\\.?(?:,?[\\s-]+(${year}|\\d{2}))?${to}`, 'g'), (d, m, y) => ({ y, m: monthOf(m), d: +d }));
+    take(new RegExp(`${from}([a-z]{3,9})\\.?\\s+(\\d{1,2})${nth}(?:,?\\s+(${year}))?${to}`, 'g'), (m, d, y) => ({ y, m: monthOf(m), d: +d }));
+    take(new RegExp(`${from}([a-z]{3,9})\\.?\\s+(${year})${to}`, 'g'), (m, y) => ({ y, m: monthOf(m) }));
     take(new RegExp(`${from}(${MONTHS.join('|')})${to}`, 'g'), m => ({ m: monthOf(m) }));
     return { tests, rest };
 }
@@ -46,10 +46,10 @@ const AMOUNT = /^([a-z]{2,3})?([-+])?([a-z]{2,3})?(\d{1,3}(?:,\d{1,3})*|\d+)(\.\
 function wordTest(word: string): Test {
     const amount = AMOUNT.exec(word);
     if (amount) {
-        const [, before, sign, after, whole, cents = ''] = amount, currency = before ?? after, digits = whole!.replaceAll(',', '') + cents;
+        const [, before, sign, after, whole, cents = ''] = amount, currency = before ?? after, digits = whole!.replaceAll(',', '') + cents, all = !cents && /,\d{3}$/.test(whole!) ? `${digits}.` : digits;
         return (r, text) => {
             const out = r.signed.startsWith('-'), plain = r.signed.replace('-', '');
-            if ((!currency || isCurrency(currency, r)) && (!sign || (sign === '-') === out) && (cents.length === 3 ? plain === digits : plain.startsWith(digits))) return true;
+            if ((!currency || isCurrency(currency, r)) && (!sign || (sign === '-') === out) && (cents.length === 3 ? plain === digits : plain.startsWith(all))) return true;
             return !sign && (text.includes(word) || r.date.startsWith(`${word}-`));
         };
     }
@@ -61,7 +61,8 @@ function wordTest(word: string): Test {
 /** A test for one search: true for the rows that fit everything typed. */
 export function finder(query: string): (row: Findable) => boolean {
     const { tests, rest } = takeDates(query.toLowerCase().replaceAll('\u2212', '-').replace(/\s+/g, ' ').trim());
-    const all = [...tests, ...rest.split(' ').map(w => w.replace(/[,;]+$/, '')).filter(Boolean).map(wordTest)];
+    // A comma inside a number groups its thousands. Any other one stands between two things.
+    const all = [...tests, ...rest.replace(/,(?!\d)|(?<!\d),|;/g, ' ').split(' ').filter(Boolean).map(wordTest)];
     return row => { if (!all.length) return true; const text = row.text.join('\n').toLowerCase(); return all.every(test => test(row, text)); };
 }
 

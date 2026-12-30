@@ -15,6 +15,16 @@ describe('finding a record by what a person knows about it', () => {
         for (const q of ['2,497.04', '2497.04', 'MYR 2,497.04', 'MYR -2,497.04', 'RM 2,497.04', 'RM2,497.04', 'myr2497.04', '-2497.04', '\u22122,497.04', '2,497', '2497', '2497.0']) expect(finds(q), q).toBe(true);
         for (const q of ['2,497.05', '497.04', '22,497.04', '+2,497.04', 'USD 2,497.04']) expect(finds(q), q).toBe(false);
     });
+    it('a comma that groups thousands makes the ringgit whole, so 2,497 is not the start of 24,971', () => {
+        expect(finds('2,497', { signed: '-24971.00' })).toBe(false); expect(finds('RM 2,497', { signed: '-2497000.00' })).toBe(false);
+        // While somebody still types, the digits so far are enough.
+        for (const q of ['2', '24', '249', '2,4', '2,49', '2497']) expect(finds(q), q).toBe(true);
+    });
+    it('a number after a date is a year only when it can be one, and else an amount', () => {
+        for (const q of ['13 nov 2497', 'nov 13 2497', 'november 2497', '13 November 2025 2497']) expect(finds(q), q).toBe(true);
+        for (const q of ['13 nov 2498', '14 nov 2497', '13 nov 2024']) expect(finds(q), q).toBe(false);
+    });
+    it('a comma between words is as good as a space', () => { for (const q of ['borneo,timber', 'supply,2497.04', '2,497.04,borneo', '13 nov,borneo']) expect(finds(q), q).toBe(true); });
     it('a sign asks for the direction', () => { expect(finds('+2,497.04', { signed: '2497.04' })).toBe(true); expect(finds('-2,497.04', { signed: '2497.04' })).toBe(false); });
     it('RM means ringgit only', () => expect(finds('RM 2,497.04', { currency: 'USD' })).toBe(false));
     it('finds a date as the page prints it, and as people write it', () => {
