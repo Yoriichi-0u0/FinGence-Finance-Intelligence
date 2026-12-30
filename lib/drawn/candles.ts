@@ -22,6 +22,8 @@ const highest = (v: bigint[]) => v.reduce((a, b) => b > a ? b : a), lowest = (v:
 const startOf = (day: string, every: Every) => every === 'MONTH' ? `${day.slice(0, 7)}-01` : iso(at(day) - (new Date(at(day)).getUTCDay() + 6) % 7 * DAY);
 const nextOf = (from: string, every: Every) => every === 'MONTH' ? iso(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 1)) : iso(at(from) + 7 * DAY);
 
+/** Both kinds, or neither: Forecasting draws them only together, and Today names them only then. */
+export function allCandlesOf(c: ProcessingContext): { weeks: Candle[]; months: Candle[] } | null { const weeks = candlesOf(c, 'WEEK'), months = weeks && candlesOf(c, 'MONTH'); return weeks && months ? { weeks, months } : null; }
 export function candlesOf(c: ProcessingContext, every: Every): Candle[] | null {
     const { cashPlan: plan, history } = c.outputs, days = new Map<string, { in: bigint; out: bigint }>();
     if (plan?.status !== 'AVAILABLE' || !history.accepted || !history.rows.length) return null;

@@ -58,7 +58,7 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     it('keeps the cash: in, out, the net, the balance, the plan with its range, and the line', () => {
         const { cash } = t;
         for (const said of [cash.title, cash.closing?.amount ?? cash.net, cash.cashIn, cash.cashOut, cash.net, ...(cash.closing ? [`The bank had this on ${cash.closing.date}.`] : []), ...(cash.next ? [cash.next.month, cash.next.balance ?? cash.next.net, ...(cash.next.range ? [`usually within ${cash.next.range}`] : [])] : [cash.noPlan!])]) expect(text).toContain(said);
-        expect(html).toMatch(/<svg role="img" aria-label="(Month-end cash|Running net movement)/); link('/analytics', 'See where it went'); link('/forecasting');
+        expect(html).toMatch(/<svg role="img" aria-label="(Month-end cash|Running net movement)/); link('/analytics', 'See where it went'); if (cash.candles) link('/forecasting#cash-balance', 'See the candles and the plan'); else link('/forecasting', cash.next ? 'See the plan' : 'Open Forecasting');
     });
     it('keeps every month with how it stands, and both ways to the report', () => {
         if (t.months) { for (const said of [t.months.title, t.months.detail]) expect(text).toContain(said); for (const m of t.months.list) expect(html, m.period).toMatch(new RegExp(`title="${m.name}"[^>]*>${m.name.slice(0, 3)}</abbr>(?:(?!</li>).)*${m.word}`, 's')); }
