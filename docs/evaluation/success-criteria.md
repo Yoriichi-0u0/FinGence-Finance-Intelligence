@@ -30,6 +30,9 @@ Rules only, no AI: version 590fb1e, then 361a2e4. Plain matching on reference an
 
 - **Warnings are careful, not complete.** They found 87 and 86 of 114 planted payments (about 76%). The subtle ones are missed: a payment 2.5 to 3
   times the usual, or a first payment to a new payee that is only a little large.
+- **The rules changed on 30 December 2026,** after both tests. On 1,000 made-up companies by somebody who had not read them, 94.7% of the warnings
+  were right and 80.5% of the planted payments were found; the rules before found 57% there
+  ([goals](../product/GOALS.md)). So the 76% above held only for companies made the way the rules were built on.
 - **Bad payments are rarer in life.** On a simulated business with one a month, 93% of warnings were right; with two a year, 69%.
 - **The forecast that failed is the same one twice:** the income of a company that gets half of its year in ten receipts, about 15%
   low each time. On open made-up data such income missed in 12 of 54 years, as often high as low, and all other figures in 2 of 270. One

@@ -55,7 +55,7 @@
 | Shows where cash went | Building pivot tables by category | 95% of the money has a category when the books name them | Yes: over 99.9% of the money, and 99.4% in the lowest of 60 made-up company-years nobody had seen before. Their books name a category for every entry, so gaps in the books are not tested |
 | Compares with a budget | Putting the budget beside the bank by hand | Every month and category compared, none left out silently | Yes, held by tests |
 | Finds rising spending | Comparing three months with the year before | 85 of 100 warnings are right | Yes, narrowly: 134 of 156 (86%, interval 80 to 90%) on 1,000 made-up companies nobody here had seen. It found 134 of 284 planted rises (47%): careful, not complete |
-| Finds unusual payments | Reading every payment for something odd | 85% of warnings right (SAIC's target), and 80% of planted cases found | 98% right, 76% found |
+| Finds unusual payments | Reading every payment for something odd | 85% of warnings right (SAIC's target), and 80% of planted cases found | Yes, found only just: 94.7% right (interval 94.2 to 95.2%), 80.5% found (79.8 to 81.2%), on 1,000 made-up companies nobody here had seen. The rules before found 57% there. The 76% of 24 December 2026 held only for companies made the way the rules were built on. Weakest: a first payment to a stranger, and 2.5 to 3 times the usual, both about 62% |
 | Plans six months of cash | Building a forecast in a spreadsheet | The year's total within 10% (SAIC's target); a single month can be further off | 5 of 6 yearly figures |
 | Shows revenue ahead | Guessing next month's receipts | The year's total within 10% | Yes: 15 of 15 made-up company-years nobody had seen before; the largest miss was 8.6%. A plain average of twelve months passes 14 of 15. A single month misses by 21 to 25% in the middle case |
 
@@ -82,7 +82,7 @@
 
 ## What is still short of its goal
 
-1. **Below its goal:** finding a record within 10 s (6 of 10), unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
+1. **Below its goal:** finding a record within 10 s (6 of 10), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
 2. **Never measured:** a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the time of the password reset.
 
 ## How four of them were measured, 30 December 2026
