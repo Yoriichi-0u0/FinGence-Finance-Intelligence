@@ -43,6 +43,8 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
         if (t.open.length) expect(shown.length).toBeGreaterThan(0); if (rest) expect(text).toContain(`${rest} more need`);
         for (const n of t.notes) link(n.href, n.title, n.detail, n.count ?? '');
     });
+    // "Your books could not settle it" claims nothing, so only the claim itself is refused.
+    it('never calls settled what is only prepared for Finance to post', () => expect(text).not.toMatch(/\bsettled\b/i));
     it('says what each mark on the cloth means', () => { for (const said of ['Bank and books agree', 'Only the bank has it', 'Only the books have it', ...(t.woven.counts.apart ? ['Not compared'] : [])]) expect(text).toContain(said); });
     it('keeps every count of what was settled, and where each leads', () => {
         for (const s of t.settled) link(s.href, s.label, s.value);

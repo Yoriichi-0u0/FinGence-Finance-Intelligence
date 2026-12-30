@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe('the order', () => {
     it('is the headline, what to check first, the open payments, then the cloth they are tied to', () => {
         const html = draw(all.february), at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('data-cloth'), at('How to read the cloth'), at('Settled without you')];
+        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('data-cloth'), at('How to read the cloth'), at('Done without you')];
         expect(places).toEqual([...places].sort((a, b) => a - b));
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
@@ -70,7 +70,7 @@ describe('what stands open', () => {
     });
     it('keeps each result in sight on the line that folds it', () => {
         const first = atFirst(draw(year));
-        for (const said of ['17 entries are prepared for your books', 'Nothing is posted', 'MYR 417,143.16', '11 of 12 months are settled', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
+        for (const said of ['17 entries are prepared for your books', 'Nothing is posted', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
         for (const waits of ['Debit Bank charges, credit Cash at bank', 'Identified the documents']) { expect(first).not.toContain(waits); expect(words(draw(year))).toContain(waits); }
     });
     // Counted with the words only a screen reader or paper gets; the page before had 561 this way.

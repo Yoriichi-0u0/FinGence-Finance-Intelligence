@@ -33,6 +33,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Compares** | A budget or a management report beside the cash that really moved, when you add one |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
 | **Remembers for the team** | History shows which months are done, who did them, and which are missing. Saved months can be joined into one period |
+| **Shows how it works** | Sixteen use cases, such as an invoice paid twice, told day by day with made-up papers, for showing FinGence to others |
 
 There are three roles: Finance user, Admin and Superadmin. Use fictional or anonymised documents only. The known gaps are in the [requirements](docs/product/PRD.md#known-gaps).
 

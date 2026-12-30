@@ -70,5 +70,6 @@ it('Fin\'s days are days of the calendar, each once, also where the clock change
 });
 it('Fin\'s days have a pixel for each piece of work, and say when the list does not reach back', () => {
     const w = (at: string, byItself: boolean, i: number) => ({ id: `w${i}`, at, byItself }) as Work, draw = (cut: boolean) => renderToStaticMarkup(createElement(FinDays, { works: [w('2026-12-20T03:00:00Z', true, 1), w('2026-12-20T04:00:00Z', false, 2), w('2026-12-22T04:00:00Z', true, 3)], since: '2026-11-28T04:00:00Z', cut, name: 'Mira' }));
-    expect(draw(false).match(/aspect-square/g)).toHaveLength(3); expect(words(draw(false))).toContain('Mira worked on 2 days between 28 Nov and 28 Dec'); expect(draw(true)).toContain('border-dotted'); expect(draw(false)).not.toContain('border-dotted');
+    expect(draw(false).match(/aspect-square/g)).toHaveLength(3); expect(words(draw(false))).toContain('Mira worked on 2 days between 28 Nov and 28 Dec'); expect(words(draw(false))).toContain('most on 20 Dec: 2 times.'); expect(draw(true)).toContain('border-dotted'); expect(draw(false)).not.toContain('border-dotted');
+    expect(words(renderToStaticMarkup(createElement(FinDays, { works: [w('2026-12-20T03:00:00Z', true, 1)], since: '2026-11-28T04:00:00Z', cut: false, name: 'Mira' })))).toContain('most on 20 Dec: 1 time.');
 });

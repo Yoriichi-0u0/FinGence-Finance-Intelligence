@@ -53,7 +53,7 @@ describe('the full year', () => {
     });
     it('Reconciliation opens on what needs a person, whether the books agree, and the entries by group', () => {
         const first = atFirst(page('reconciliation'));
-        for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'The bank shows MYR 9,809.38 less than your books. With the 18 entries FinGence prepared, they agree.', `${c.outputs.resolution!.totals.transactions} agree`, '1 needs you', 'Correcting entries (18)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record, matched']) expect(first).toContain(said);
+        for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'The bank shows MYR 9,809.38 less than your books. With the 18 entries FinGence prepared, they agree. 1 of them still waits for its account.', `${c.outputs.resolution!.totals.transactions} agree`, '1 needs you', 'Correcting entries (18)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record, matched']) expect(first).toContain(said);
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
         expect(first.split(' ').length).toBeLessThan(420);
     });

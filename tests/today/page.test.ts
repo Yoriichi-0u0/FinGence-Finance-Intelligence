@@ -20,7 +20,7 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
         expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
-        expect(headings(html, 2)).toEqual(['Settled without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months are settled', 'How FinGence checked']);
+        expect(headings(html, 2)).toEqual(['Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
@@ -86,7 +86,7 @@ describe('what it must never offer', () => {
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['Settled without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
+        expect(headings(page, 2)).toEqual(['Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
         expect(words(page)).toContain('Nothing hangs loose.');
     });
     it('hangs the first few and says where the rest are', () => {

@@ -44,8 +44,8 @@ export function SidesDrawn({ context, whole, bank, books, difference }: { contex
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
                 <li className="flex items-center gap-2"><Mark kind="agrees" /><span><b className="font-semibold tabular-nums">{n.agrees}</b> agree</span></li>
                 {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span><b className="font-semibold tabular-nums">{n.late}</b> agree across two months</span></li> : null}
-                {n.waits ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{n.waits}</b> settled by a rule</span></li> : null}
-                {n.unsaid ? <li className="flex items-center gap-2"><Mark kind="unsaid" /><span><b className="font-semibold tabular-nums">{n.unsaid}</b> not settled yet</span></li> : null}
+                {n.waits ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{n.waits}</b> explained by a rule</span></li> : null}
+                {n.unsaid ? <li className="flex items-center gap-2"><Mark kind="unsaid" /><span><b className="font-semibold tabular-nums">{n.unsaid}</b> not explained yet</span></li> : null}
                 {n.need ? <li className="flex items-center gap-2"><Mark kind="need" /><span><b className="font-semibold tabular-nums">{n.need}</b> {n.need === 1 ? 'needs' : 'need'} you</span></li> : whole && !n.unsaid ? <li className="flex items-center gap-2"><Check aria-hidden="true" size={17} className="text-[var(--good)]" />Nothing here needs your attention</li> : null}
             </ul>
             <p className="mt-2.5 text-pretty text-[15px] leading-relaxed text-[var(--muted)]">{difference}</p>

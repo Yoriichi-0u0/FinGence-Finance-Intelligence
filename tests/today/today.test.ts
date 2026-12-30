@@ -50,7 +50,7 @@ describe('it never says everything is explained when something was not checked',
         expect(t.headline).not.toMatch(claims);
         expect(t.notes.map(n => [n.title, n.detail, n.href])).toContainEqual(['month not compared', 'March 2026: only the bank statement covers it.', '/reconciliation#not-reconciled']);
         expect(t.months!.list.at(-1)).toMatchObject({ period: '2026-03', state: 'apart', word: 'Not compared' });
-        expect(t.months).toMatchObject({ title: '2 of 3 months are settled', detail: expect.stringMatching(/ March was not compared\.$/) });
+        expect(t.months).toMatchObject({ title: '2 of 3 months agree', detail: expect.stringMatching(/ March was not compared\.$/) });
     });
     it('names a document that was set aside', () => {
         const c: ProcessingContext = { ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] };
@@ -101,7 +101,7 @@ describe('what hangs from the cloth', () => {
     });
 });
 
-describe('settled without you', () => {
+describe('done without you', () => {
     const rows = (t: Today) => Object.fromEntries(t.settled.map(s => [s.label, s.value]));
     it('counts what is on both sides, what has an entry and what is on its way', () => {
         expect(rows(today(march))).toEqual({ 'On both sides': '51', 'Entries prepared': '6', 'On their way to the bank': '2', 'Looked unusual, in your books': '6' });
@@ -203,10 +203,10 @@ describe('cash', () => {
 describe('months', () => {
     it('says which month waits, and for whom', () => {
         const m = today(year).months!;
-        expect(m.title).toBe('11 of 12 months are settled'); expect(m.list).toHaveLength(12);
+        expect(m.title).toBe('11 of 12 months agree'); expect(m.list).toHaveLength(12);
         expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits' }]);
-        expect(m.detail).toBe('With the prepared entries, your books agree with the bank in the settled months. October waits for Kilat Demo Trading.');
-        expect(today(quarter).months!.title).toBe('2 of 3 months are settled'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months are settled', detail: 'With the prepared entries, your books agree with the bank in every month.' });
+        expect(m.detail).toBe('With the prepared entries, your books agree with the bank in 11 months. October waits for Kilat Demo Trading.');
+        expect(today(quarter).months!.title).toBe('2 of 3 months agree'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months agree', detail: 'With the prepared entries, your books agree with the bank in every month.' });
     });
     it('says a month was never compared even when it also has open records, because settling those would not settle the month', async () => {
         const c = await booksStopInFebruary(), m = readToday(c)!;
@@ -215,11 +215,11 @@ describe('months', () => {
     });
     it('does not call a month settled when its own checks failed', () => {
         const r = settled(year).outputs.resolution!, c = withOutputs(settled(year), { resolution: { ...r, periods: r.periods.map((p, i) => (i === 2 ? { ...p, status: 'CHECKS_FAILED' as const } : p)) } });
-        expect(today(c).months!.list[2]).toMatchObject({ period: '2025-03', state: 'loose', word: 'Not settled' });
+        expect(today(c).months!.list[2]).toMatchObject({ period: '2025-03', state: 'loose', word: 'Not confirmed' });
     });
     it('names three months that wait and counts the rest', () => {
         const first = (m: string) => year.outputs.bankRows.find(r => r.date.startsWith(m))!.rowId, m = today(flagging(year, ['2025-01', '2025-02', '2025-03', '2025-04'].map(first))).months!;
-        expect(m.title).toBe('7 of 12 months are settled'); expect(m.detail).toMatch(/ January waits for .+\. February waits for .+\. March waits for .+\. 2 more months wait\.$/);
+        expect(m.title).toBe('7 of 12 months agree'); expect(m.detail).toMatch(/ January waits for .+\. February waits for .+\. March waits for .+\. 2 more months wait\.$/);
     });
     it('has no grid for a single month', () => { expect(today(march).months).toBeNull(); });
 });

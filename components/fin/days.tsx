@@ -16,6 +16,6 @@ export function FinDays({ works, since, cut, name }: { works: Work[]; since: str
             {d.works.slice(0, STACK).map(w => <span key={w.id} className={`mx-auto aspect-square w-full max-w-[11px] shrink-0 ${w.byItself ? 'bg-[var(--fin)]' : 'border-2 border-[var(--fin)]'}`} />)}</span>)}</div>
         <div aria-hidden="true" className="mt-1.5 flex justify-between text-[13px] text-[var(--muted)]"><span>{short(days[0].day)}</span><span>{short(days.at(-1)!.day)}</span></div>
         <div aria-hidden="true" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--muted)]"><span className="flex items-center gap-1.5"><span className="size-2.5 bg-[var(--fin)]" />Started by itself</span><span className="flex items-center gap-1.5"><span className="size-2.5 border-2 border-[var(--fin)]" />Asked for</span></div>
-        <figcaption className="sr-only">{name} worked on {active.length} {active.length === 1 ? 'day' : 'days'} between {short(days[0].day)} and {short(days.at(-1)!.day)}, most on {short(busiest.day)}: {busiest.works.length} times.</figcaption>
+        <figcaption className="sr-only">{name} worked on {active.length} {active.length === 1 ? 'day' : 'days'} between {short(days[0].day)} and {short(days.at(-1)!.day)}, most on {short(busiest.day)}: {busiest.works.length} {busiest.works.length === 1 ? 'time' : 'times'}.</figcaption>
     </figure>;
 }
