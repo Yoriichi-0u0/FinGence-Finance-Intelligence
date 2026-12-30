@@ -42,6 +42,7 @@ describe('a payment that the books miss, where they hold the same one from days 
         expect(JSON.stringify(createManagementReport(c as ReadyReportContext).sections.find(s => /^Management Action/.test(s.title)))).toContain(HINT);
         expect(entryGroups(c.outputs.resolution!.entries, new Map([[SECOND, 'Selangor Demo Hardware']])).map(g => g.check).filter(Boolean)).toEqual([HINT]);
     });
+    it('names its entry on the report, so that two of one amount can be told apart', () => { const e = c.outputs.resolution!.entries.find(x => x.check)!; expect(page(c, 'reports')).toContain(`Prepared entry ${e.id} of 14 May 2025, MYR 1,684.20. ${HINT}`); });
     it('goes into the file people download, whose other columns stay as they are', () => {
         const without = entriesCsv(plain.entries).trimEnd().split('\n'), lines = entriesCsv(c.outputs.resolution!.entries).trimEnd().split('\n');
         expect(without[0]).toBe('Entry,Date,Description,Debit account,Credit account,Amount,Source records'); expect(lines[0]).toBe(`${without[0]},Check before posting`);
@@ -68,10 +69,13 @@ describe('it stays silent', () => {
         expect(note(on(FIRST, { signedAmount: '-1684.21' }))).toEqual([]); expect(note(on(FIRST, { counterparty: 'Johor Demo Hardware' }))).toEqual([]);
         expect(note(r => [FIRST, SECOND].includes(r.rowId) ? { counterparty: COUNTERPARTY_NOT_STATED } : {})).toEqual([]);
     });
+    it('for a name that stands for many payees', () => { for (const counterparty of ['Various', 'Sundry', 'N/A']) expect(note(r => [FIRST, SECOND].includes(r.rowId) ? { counterparty } : {}), counterparty).toEqual([]); });
+    it('and then names no rule either', () => { expect(noteSamePayments(plain, c.outputs.bankRows, new Map(), new Set())).toEqual(plain); });
     it('where the books do not hold the other one either: both may be missing for the same reason', () => { expect(note(() => ({}), { books: id => id !== SECOND && id !== FIRST })).toEqual([]); });
     it('where the two name different invoices, at the bank or in the books', () => {
         expect(note(both('SELANGOR DEMO HARDWARE INV-1041', 'SELANGOR DEMO HARDWARE INV-1042'))).toEqual([]); expect(note(both('SELANGOR DEMO HARDWARE INV-1041', 'SELANGOR DEMO HARDWARE INV-1041'))).toEqual([SECOND]);
         expect(note(on(SECOND, { description: 'SELANGOR DEMO HARDWARE INV-1042' }), { memos: { [FIRST]: 'Materials INV-1041' } })).toEqual([]);
+        expect(note(on(SECOND, { description: 'SELANGOR DEMO HARDWARE JUNE SUPPLIES' }), { memos: { [FIRST]: 'Supplies for May' } })).toEqual([]); expect(note(on(SECOND, { description: 'SELANGOR DEMO HARDWARE MAY SUPPLIES' }), { memos: { [FIRST]: 'Supplies for May' } })).toEqual([SECOND]);
     });
     it('for a payment that is flagged: that one already asks for more', () => { expect(note(() => ({}), { flagged: [SECOND] })).toEqual([]); });
 });

@@ -60,7 +60,7 @@ type Paid = {
 };
 type Payee = { paid: Paid[]; most: Paid | null; byText: Map<string, Paid[]>; byCents: Map<bigint, Paid[]>; byNumber: Map<string, Paid[]>; runs: Paid[][]; ranBefore: boolean; pairs: Set<bigint>; repeats: number; supplier: boolean; says: boolean; /** Its papers' numbers so far: where they change from payment to payment, one that comes back is the same paper. */ numbered: Set<string> };
 
-const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** Where a value belongs in an ascending list. */
 function placeOf(list: bigint[], value: bigint) { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < value) lo = mid + 1; else hi = mid; } return lo; }
 
@@ -136,9 +136,9 @@ function wordsOf(row: SourceRow, memo: string) {
 type Papers = Pick<Paid, 'invoices' | 'papers' | 'months'>;
 /** The two name different invoices, or different months: then they are two payments. */
 const apart = (a: Papers, b: Papers) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.papers.size > 0 && b.papers.size > 0 && !shares(a.papers, b.papers)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
-/** The same question for two bank records of one payee; `books` is what the books say about each. */
+/** The same question for two bank records of one payee; `books` is what the books say about each. A month counts from either of them. */
 export function namesOtherPaper(a: SourceRow, b: SourceRow, books: ReadonlyMap<string, string>): boolean {
-    const papers = (row: SourceRow): Papers => { const { what, said } = wordsOf(row, books.get(row.rowId) ?? ''); return { months: monthsIn(what), ...numbersIn(said, row.reference) }; };
+    const papers = (row: SourceRow): Papers => { const { said } = wordsOf(row, books.get(row.rowId) ?? ''); return { months: monthsIn(said), ...numbersIn(said, row.reference) }; };
     return apart(papers(a), papers(b));
 }
 /** No more than two figures that are not zero: 6,400.00 or 130,000.00. A bill is rarely so round. */
