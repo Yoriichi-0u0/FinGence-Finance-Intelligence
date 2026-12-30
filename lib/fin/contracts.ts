@@ -36,7 +36,7 @@ export const FIN_PAGES = {
     '/reconciliation': { label: 'Reconciliation', about: 'bank against books: what matched, what was resolved by a stated rule, and what is still unexplained' },
     '/analytics': { label: 'Analytics', about: 'what drove your cash: a cash flow statement and the biggest changes, sorted by the categories your own books use, with counterparties and months' },
     '/forecasting': { label: 'Forecasting', about: 'your cash for the coming months, planned category by category from your verified history, with the range past forecasts actually missed by' },
-    '/anomalies': { label: 'Anomalies', about: 'unusual bank records, each checked against your books; a candidate is a reason to review, never a fraud finding. Under them, any kind of spending that has cost clearly more for three months in a row' },
+    '/anomalies': { label: 'Anomalies', about: 'unusual bank records, each checked against your books; a candidate is a reason to review, never a fraud finding. Under them, any kind of spending that has cost clearly more for months in a row' },
     '/reports': { label: 'Reports', about: 'the verified management report and an AI report laid out like a Bursa-listed company\'s quarterly or annual report, with every figure checked' },
     '/chatbot': { label: 'Assistant', about: 'a full-page conversation with your assistant' },
     '/account': { label: 'Your account', about: 'who you are signed in as, and changing your own password' },
