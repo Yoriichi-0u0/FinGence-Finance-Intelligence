@@ -95,7 +95,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </Line> : null}
 
         <Part id="cash" sign="cash" title={cash.title} figure={<CashLine line={cash.line} />}>
-            <p className={soft}>{cash.closing ? `The bank had this on ${cash.closing.date}. ${t.high ? 'Everything here has passed through it, so recording the entries does not move this figure.' : ''}` : `This is how much more came in than went out, ${/ to /.test(t.period) ? 'from' : 'in'} ${t.period}.`}</p>
+            <p className={soft}>{cash.closing ? `The bank had this on ${cash.closing.date}. ${t.high ? 'Everything here passed through it, so recording the entries does not move this figure.' : ''}` : `This is how much more came in than went out, ${/ to /.test(t.period) ? 'from' : 'in'} ${t.period}.`}</p>
             <p className="mt-5 whitespace-nowrap text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums @[46rem]:text-[46px]"><span className="mr-2 text-[20px] font-semibold tracking-normal text-[var(--muted)]">{t.currency}</span>{cash.closing?.amount ?? cash.net}</p>
             {/* Side by side on a phone, and under each other as soon as an amount is too long for that. */}
             <dl className="mt-5 text-[15px] max-sm:mt-4 max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-2 max-sm:text-[13.5px] max-sm:tracking-[-0.02em] max-sm:gap-y-2.5 max-sm:border-y max-sm:border-[var(--border)] max-sm:py-2.5">
@@ -107,7 +107,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </Part>
 
         <Part id="months" sign={months ? 'months' : 'report'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <Months list={months.list} /> : null}>
-            <p className={soft}>{months?.detail} The report sets out the cash, the reconciliation, every unusual record and how it was all checked.</p>
+            <p className={soft}>{months?.detail} The report sets out cash, reconciliation, every unusual record and how it was checked.</p>
             <div className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5"><Link href="/reports?print=1" className={n || notes.length ? button : primaryButton}><FileDown aria-hidden="true" size={17} />Download report</Link><Link href="/reports" className={button}>Open Reports</Link></div>
         </Part>
 

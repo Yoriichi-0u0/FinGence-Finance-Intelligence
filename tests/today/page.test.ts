@@ -26,7 +26,7 @@ describe('the page', () => {
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
         const tag = html.match(/<a [^>]*href="\/anomalies"[^>]*>(?:(?!<\/a>).)*Kilat(?:(?!<\/a>).)*<\/a>/s)![0];
-        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for and enter it there\. Then process the new books here\. See the details/);
+        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for and enter it in your accounting system\. Then upload the new ledger on Documents\. See the details/);
     });
     it('gives cash in, cash out, net movement, the balance and the plan', () => {
         expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');

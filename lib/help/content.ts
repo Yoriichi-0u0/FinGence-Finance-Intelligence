@@ -8,7 +8,7 @@ export const MEANINGS: { term: string; meaning: string; todo: string; href: stri
     { term: 'Held back', href: '/data#held-back', page: 'Documents', meaning: 'One row of a CSV or Excel file could not be read. The rest was processed, and that row is in no total.',
         todo: 'Documents lists the row with its line and the reason. Correct that line in your file, then process it again.' },
     { term: 'Needs you', href: '/', page: 'Today', meaning: 'A record looks unusual, has no explanation, or is missing from your books. It is a reason to look, never a finding of fraud.',
-        todo: 'Compare it with the original papers and correct your books if they are wrong. Then process the new books on Documents.' },
+        todo: 'Compare it with the original papers and correct your books if they are wrong. Then upload the new ledger on Documents.' },
     { term: 'Prepared entry', href: '/reconciliation', page: 'Reconciliation', meaning: 'An entry that would make your books agree with the bank. FinGence prepares it and never posts it anywhere.',
         todo: 'Check it, then enter it in your accounting system yourself.' },
 ];

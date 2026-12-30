@@ -34,6 +34,7 @@ import { GroundedAnswer } from './grounded-answer';
 import { AiReport, priorPeriod, reportKind } from '@/components/ai-report/ai-report';
 import { ReconciliationStatementPanel } from './reconciliation-statement';
 import { ReconciliationOutcomePanel } from './reconciliation-outcome';
+import { howItCloses } from '@/lib/anomalies/explained';
 import { CATEGORY_LABEL as STATEMENT_LABEL } from '@/lib/poc-reconciliation/statement';
 import { AiCommentary } from './commentary';
 import { MlChallenger } from './ml-forecast';
@@ -137,7 +138,7 @@ function Reconciliation({ c }: { c: Ready }) {
         ]} />} />
         <SidesDrawn context={c} whole={whole} bank={money(s.currency, r.cashMovement.bank)} books={money(s.currency, r.cashMovement.ledger)}
             difference={<>{toCents(r.cashMovement.signedDifference) === 0n ? 'Bank and books moved by the same amount.' : <>The bank shows <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{outflow(s.currency, r.cashMovement.signedDifference)}</b> {toCents(r.cashMovement.signedDifference) < 0n ? 'less' : 'more'} than your books.</>} {c.outputs.resolution?.status === 'BALANCED_AFTER_ENTRIES' ? withEntries(c.outputs.resolution.entries.length, waitingEntries(c.outputs.resolution)) : periods.every(p => p.statement.explained) ? 'The items below explain all of it.' : 'Not all of it is explained.'}</>} />
-        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel said={whole} outcome={c.outputs.resolution} processingId={c.processingId} payees={payees} /></div> : null}
+        {c.outputs.resolution ? <div id="reconciliation-outcome" className="mb-5 scroll-mt-20"><ReconciliationOutcomePanel said={whole} outcome={c.outputs.resolution} processingId={c.processingId} payees={payees} closes={i => howItCloses(c, i)} /></div> : null}
         {c.outputs.notReconciled.length ? <p id="not-reconciled" className="mb-5 scroll-mt-20 rounded-2xl card p-4 text-sm">Not reconciled, because only one document covers {c.outputs.notReconciled.length === 1 ? 'this month' : 'these months'}: {c.outputs.notReconciled.map(n => `${periodLabel(n.period)} (${n.side === 'BANK' ? 'bank statement only' : 'books only'}, ${n.records} records)`).join('; ')}. These records are shown, never matched against nothing.</p> : null}
         {statement ? <Fold className="mb-3" title="Bank reconciliation statement (proposed)" about="Every exception classified by a stated rule · nothing posted" say={multi ? unclear ? `${unclear} of ${periods.length} months not fully explained` : `${periods.length} months, every difference explained` : statement.explained ? 'Difference fully explained' : `${money(s.currency, statement.unexplained)} unexplained`}>
             {multi ? <label className="flex flex-wrap items-center gap-2 px-4 pt-4 text-sm font-medium sm:px-5">Statement for<select className={`${field} w-auto pr-8 font-semibold`} value={month} onChange={e => setMonth(Number(e.target.value))}>{periods.map((p, i) => <option key={p.period} value={i}>{periodLabel(p.period)}{p.statement.explained ? '' : ', not fully explained'}</option>)}</select></label> : null}
@@ -197,6 +198,7 @@ function Anomalies({ c }: { c: Ready }) {
     const settled = resolved.filter(x => x.resolution === 'CORROBORATED_BY_BOOKS'), byTeam = (x: (typeof settled)[number]) => 'explained' in x && !!x.explained, explained = settled.filter(byTeam), cleared = settled.filter(x => !byTeam(x));
     const atStake = flagged.reduce((t, x) => t + abs(x.row.signedAmount), 0n);
     const findings = (x: typeof resolved[number]) => <details className="mt-2 text-note text-[var(--muted)]"><summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold text-[var(--brand-ink)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron transition-transform" />Rule findings</summary><p className="mt-1">{x.row.counterparty} · {x.row.description} · <span className="break-all">{x.row.rowId}</span></p><ul className="mt-1 space-y-1">{x.findings.map(f => <li key={f.ruleId}><strong>{ANOMALY_RULES[f.ruleId].title}:</strong> {f.rationale}</li>)}</ul>{x.rule ? <p className="mt-1">Resolution rule: {x.rule}</p> : null}</details>;
+    const closes = (r: Parameters<typeof howItCloses>[1]) => howItCloses(c, r);
     const past = (id: string) => { const p = pastOf(c, id); return p ? <PastDrawn past={p} currency={c.scope.currency} /> : null; };
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="Unusual bank records, checked against your books and against earlier payments. A finding is never a fraud conclusion."
@@ -208,8 +210,8 @@ function Anomalies({ c }: { c: Ready }) {
                     <ol className="space-y-3">{flagged.map((x, i) => <li key={x.row.rowId} className="rise-in" style={{ animationDelay: `${i * 50}ms` }}><FinStop at={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} />
                         <NeedCard who={x.row.counterparty} when={x.row.date} amount={money(x.row.currency, x.row.signedAmount)}
                             tag={<span className={`inline-flex min-h-6 shrink-0 items-center rounded-full px-2.5 text-[14px] font-semibold ${x.severity === 'HIGH' ? 'bg-[var(--attention)] text-[var(--on-solid)] print:text-[var(--ink)] print:ring-[1.5px] print:ring-[var(--attention)]' : 'ring-[1.5px] ring-inset ring-[var(--on-need)]'}`}>{x.severity === 'HIGH' ? 'High' : 'Medium'}</span>}>
-                        <div className="grid items-center gap-x-10 gap-y-4 lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1"><p className="text-pretty text-[16px] leading-relaxed text-[var(--muted-strong)]">{x.summary}</p>{past(x.row.rowId)}</div>
-                        <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} className="mt-2" />
+                        <div className="grid items-center gap-x-10 gap-y-4 lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1"><p className="text-pretty text-[16px] leading-relaxed text-[var(--muted-strong)]">{x.summary} <b className="font-semibold text-[var(--ink)]">{closes({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })}</b></p>{past(x.row.rowId)}</div>
+                        <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} told={closes({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} className="mt-2" />
                         {findings(x)}
                         </NeedCard></li>)}</ol>
                 </section> : <RoutineLine label={rising.length ? 'No record flagged' : 'Nothing flagged'} items={[ar ? besideSpending(ar.summary, rising.length) : 'No rule produced a candidate for these records.']} />}

@@ -81,7 +81,7 @@ describe('it never says everything is explained when something was not checked',
 
 describe('what hangs from the cloth', () => {
     it('shows the payment, what it needs and where to look', () => {
-        expect(today(year).open).toEqual([{ id: 'bank:BANK-FY-0496', item: 'bank:BANK-FY-0496', date: '21 October', payee: 'Kilat Demo Trading', amount: '−7,450.00', needs: 'Not in your books. Find out what it was for and enter it there. Then process the new books here.', href: '/anomalies' }]);
+        expect(today(year).open).toEqual([{ id: 'bank:BANK-FY-0496', item: 'bank:BANK-FY-0496', date: '21 October', payee: 'Kilat Demo Trading', amount: '−7,450.00', needs: 'Not in your books. Find out what it was for and enter it in your accounting system. Then upload the new ledger on Documents.', href: '/anomalies' }]);
         expect(today(quarter).open).toMatchObject([{ payee: 'Lucky Star Trading', date: '19 March', amount: '−1,299.00' }]);
     });
     it('points at the page that holds the record, for each reason', () => {
@@ -90,7 +90,7 @@ describe('what hangs from the cloth', () => {
         expect(today(flagging(year, [booked])).open[0]).toMatchObject({ href: '/anomalies', needs: 'It looks unusual, and your books could not settle it. Check it against the original papers.' });
         const r = year.outputs.resolution!, item = { ...r.periods.flatMap(p => p.items).find(i => i.resolution === 'ENTRY_PREPARED' && i.bankRecordId)!, resolution: 'UNEXPLAINED' as const, entryIds: [] };
         const c = withOutputs(flagging(year, []), { resolution: { ...r, attention: [item] } });
-        expect(today(c).open[0]).toMatchObject({ href: '/reconciliation', needs: 'No rule explains it. Compare it with the original papers and correct your books. Then process the new books here.' });
+        expect(today(c).open[0]).toMatchObject({ href: '/reconciliation', needs: 'No rule explains it. Compare it with the original papers and correct your books. Then upload the new ledger on Documents.' });
     });
     it('says the year when the run crosses one', async () => {
         const c: ProcessingContext = { ...year, scope: { ...year.scope!, months: ['2024-12', ...year.scope!.months] } };

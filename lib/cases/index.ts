@@ -4,9 +4,7 @@
  * colleagues say is what they say in the inbox, and how it ended is read from the checked papers of a later day. Only the title and one sentence
  * about what the case shows are words of ours. Pure and free of the server, so it all runs in the reader's browser, and no AI model is asked.
  */
-import { whyItStays } from '../anomalies/explained';
-import { MADE_TWICE } from '../anomalies/patterns';
-import { patternsOf } from '../anomalies/rules';
+import { whatEndsIt } from '../anomalies/explained';
 import { needsYou, type NeedsYouRecord } from '../demo/attention';
 import { processDocuments, type ProcessingContext } from '../demo/pipeline';
 import { roundOf } from '../fin/guide';
@@ -45,12 +43,7 @@ function broughtBy(c: ProcessingContext, bankId: string): string {
     const back = c.outputs.anomalyResolution?.items.find(a => a.row.rowId === bankId)?.returned;
     return back ? `The same amount came back on ${longDate(back.date)}, and the books hold both. Nobody has to do anything.` : 'The books hold it now, with the same amount as the bank. Nobody has to do anything.';
 }
-function waitsFor(c: ProcessingContext, r: NeedsYouRecord): Ending {
-    const flagged = c.outputs.anomalyResolution?.items.find(a => a.row.rowId === r.bankRecordId), patterns = flagged ? patternsOf(flagged) : [], books = !flagged?.booked, reason = patterns.length > 0;
-    if (!r.bankRecordId || flagged?.disputed) return { how: 'PERSON', books, reason, text: whyItStays(c, r) ?? '' };
-    const until = [...(books ? ['the books hold it'] : []), ...(reason ? ['somebody who knows says that it is right'] : [])].join(' and ');
-    return { how: 'PERSON', books, reason, text: `It stays open until ${until}${patterns.some(p => MADE_TWICE.has(p.ruleId)) ? ', or until the money is back and the books hold both' : ''}.` };
-}
+const waitsFor = (c: ProcessingContext, r: NeedsYouRecord): Ending => ({ how: 'PERSON', ...whatEndsIt(c, r) });
 
 export async function storyOf(kind: CaseKind): Promise<Story> {
     const p = exampleOf(kind), context = await check(p.day), open = openIn(context, p.item), morning = addDays(p.day, 1), base = { kind, day: p.day, morning, payee: p.payee, cents: p.cents, out: p.out, item: p.item, bankId: p.bankId, about: inWords(p), claude: RECORDED[kind] ?? null, context, after: null };
