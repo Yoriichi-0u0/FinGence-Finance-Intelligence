@@ -233,6 +233,11 @@ it('gives every card its tone from one rule, and what lies inside it the next on
     expect(light['--edge']).toBe('var(--border)'); expect(rules.find(r => r.media.includes('screen') && r.tokens['--edge'])!.tokens['--edge']).toBe('transparent');
     for (const file of ['components/ui.tsx', 'components/fold.tsx', 'components/demo/shared.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/[ "'`]card /);
 });
+it('puts what Fin says on the tone of a section, for it lies straight on the page or on the ground of its own column', () => {
+    const fin = readFileSync('components/fin/fin.tsx', 'utf8'), bubbles = [...fin.matchAll(/className=(?:"|\{`)[^"`]*rounded-tl-md[^"`]*/g)].map(m => m[0]);
+    expect(bubbles.length).toBeGreaterThan(2); for (const b of bubbles) { expect(b).toContain('bg-[var(--surface)]'); expect(b).not.toContain('--surface-subtle'); }
+    const moods = /const TONE_OF_MOOD[\s\S]*?\};/.exec(fin)![0]; expect(moods).toContain('bg-[var(--surface)]'); expect(moods).not.toContain('--surface-subtle');
+});
 it('dyes screens only: paper and forced colours take the grounds away, and pale words and threads need them', () => {
     const scopes = rules.filter(r => r.selector === '.dyed');
     expect(scopes.length).toBeGreaterThanOrEqual(1);

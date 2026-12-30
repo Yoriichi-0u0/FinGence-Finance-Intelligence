@@ -333,8 +333,8 @@ export function useFace(): FinMood {
 }
 
 const TONE_OF_MOOD: Record<MoodView['mood'], string> = {
-    found: 'bg-[var(--warn-soft)] text-[var(--warn-ink)]', unsure: 'bg-[var(--surface-subtle)] text-[var(--muted-strong)]',
-    paused: 'bg-[var(--surface-subtle)] text-[var(--muted-strong)]', pleased: 'bg-[var(--good-soft)] text-[var(--good-ink)]',
+    found: 'bg-[var(--warn-soft)] text-[var(--warn-ink)]', unsure: 'bg-[var(--surface)] text-[var(--muted-strong)]',
+    paused: 'bg-[var(--surface)] text-[var(--muted-strong)]', pleased: 'bg-[var(--good-soft)] text-[var(--good-ink)]',
     working: 'bg-[var(--brand-soft)] text-[var(--brand-ink)]', resting: '',
 };
 
@@ -375,17 +375,17 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
     if (!fin) return null;
     // While Fin is answering, Enter keeps what you typed instead of clearing it; send it when the reply is in.
     const submit = () => { if (fin.busy || !draft.trim()) return; const t = draft; setDraft(''); void fin.send(t); };
-    const hasRun = !!(demo.context && groundingIndex(demo.context)), paper = compact ? 'bg-[var(--surface)]' : 'bg-[var(--surface-subtle)]';
+    const hasRun = !!(demo.context && groundingIndex(demo.context));
     return <div className="flex min-h-0 flex-1 flex-col">
         <div ref={talk} onScroll={e => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
-            <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>{finGreeting(fin.name)}</div></div>
+            <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>{finGreeting(fin.name)}</div></div>
             {fin.messages.map(m => m.role === 'user'
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
                 : <div key={m.id} className="flex gap-2.5"><Avatar mood={m.pending || m.grounded === 'PENDING' ? 'thinking' : typeof m.grounded === 'object' && m.grounded.status === 'WITHHELD' ? 'unsure' : 'idle'} />
                     <div className="min-w-0 flex-1 space-y-2">
                         {m.note ? <p className="text-xs leading-snug text-[var(--muted)]">{m.note}</p> : null}
-                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}{m.model ? <span className="block text-xs">{m.model}</span> : null}</span></p>
-                            : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>
+                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md bg-[var(--surface)] px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}{m.model ? <span className="block text-xs">{m.model}</span> : null}</span></p>
+                            : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>
                                 {m.claude ? <ClaudeAnswer reply={m.claude} busy={fin.busy} onAsk={q => void fin.send(q)} onNavigate={href => { if (compact && pathname !== href) stepAside(fin); }} earlier={m.run && m.run.id !== demo.context?.processingId ? m.run.label : null} /> : <p className="whitespace-pre-wrap">{m.text}</p>}
                                 {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => { if (compact && pathname !== href) stepAside(fin); }} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
                             </div>}
