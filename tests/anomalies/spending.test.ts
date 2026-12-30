@@ -18,9 +18,9 @@ describe('spending that runs high', () => {
     it('names the category, what it costs now and what it used to', () => {
         for (const books of [1, 3, 12]) expect(look(12, books, m => m < 9 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
     });
-    it('needs three months in a row, two fifths more in each, and an amount that matters', () => {
+    it('needs three months in a row, 35% more in each, and an amount that matters', () => {
         expect(look(12, 3, m => [9, 10].includes(m) ? 9000 : 2000)).toEqual([]);
-        expect(look(12, 3, m => m < 9 ? 2000 : 2790)).toEqual([]); expect(look(12, 3, m => m < 9 ? 2000 : 2810)).toHaveLength(1);
+        expect(look(12, 3, m => m < 9 ? 2000 : 2690)).toEqual([]); expect(look(12, 3, m => m < 9 ? 2000 : 2710)).toHaveLength(1);
         expect(look(12, 3, m => m < 9 ? 100 : 220)).toEqual([]); expect(look(12, 3, m => m < 9 ? 100 : 400)).toHaveLength(1);
         expect(look(8, 3, m => m < 5 ? 2000 : 4500)).toEqual([]);
     });
@@ -33,6 +33,12 @@ describe('spending that runs high', () => {
         expect(look(24, 12, m => m === 14 ? 30000 : m < 21 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
     });
     it('sees a rise that began up to six months ago, because the months after it are no usual ones', () => { expect(look(24, 12, m => m < 18 ? 2000 : 4500)).toHaveLength(1); });
+    it('asks more of a category that swings than of one that never moves', () => {
+        // Both cost 60% more than their middle month. Repairs between 1,400 and 2,600 do that by chance; a rent of 2,000 does not.
+        const swings = [2000, 1400, 2600, 1700, 2300, 2000, 1500, 2500, 1600, 2400, 1900, 2100];
+        expect(look(24, 12, m => m < 21 ? swings[m % 12] : 3200)).toEqual([]); expect(look(24, 12, m => m < 21 ? 2000 : 3200)).toHaveLength(1);
+        expect(look(24, 12, m => m < 21 ? swings[m % 12] : 4200)).toHaveLength(1);
+    });
     it('leaves alone what goes up and down anyway', () => { expect(look(24, 12, m => [2000, 5000, 1500, 4800][m % 4] + (m > 20 ? 1500 : 0))).toEqual([]); });
     it('is no season that last year had as well, but a season that is much dearer', () => {
         const season = (m: number) => m % 12 > 8 ? 4500 : 2000;
