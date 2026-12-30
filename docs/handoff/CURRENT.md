@@ -287,6 +287,10 @@ A results page opens on what needs a person, the result, and one chart at most. 
 - **Links:** `#results`, `#process`, `#choose`, `#held-back` and `#joined-files` lead to their part, and open it when it is folded.
 - **Tests:** `tests/demo/documents-nothing-lost.test.ts` holds every fact, link and action for eight kinds of run and both roles. `tests/demo/documents-shorter.test.ts` holds the order and what stands open. `tests/demo/documents-turn.test.ts` holds what counts as a finger or button that is down, and which links name a part of the page.
 
+### Finding a record on Transactions
+
+`finder` in `lib/transactions/find.ts` chooses the rows for what was typed: names, the bank's words, references, amounts and dates, and all of it has to fit, in any order. Dates are taken out of the search first, with the day before the month, as in Malaysia; what is left is words and amounts. A word of one or two letters has to start a word. `foundLine` says how many fit and whether the other document has some. It only chooses rows and changes no figure. Tests: `tests/transactions/find.test.ts`.
+
 ### Today, the first page
 
 `/` shows **Today** instead of Overview. Everyone sees the same page (owner's decision), so Customise dashboard is retired.

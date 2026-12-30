@@ -39,7 +39,7 @@
 | --- | --- | --- | --- |
 | Matches bank and books | Ticking off every line by hand | 99% of rows right; SAIC's target of 95% is the floor | 99.9% in two blind tests |
 | Suggests matches | Hunting for the partner of a loose record | 85 of 100 suggestions are right | The rules leave it nothing to do. In 45 made-up company-years, all 1,969 pairs that a suggestion may be about had already been matched by the rules, and all were right. How well the AI picks among them was not measured |
-| Lists every transaction | Scrolling through a spreadsheet | Any record found within 10 s | Not measured |
+| Lists every transaction | Scrolling through a spreadsheet | Any record found within 10 s | **Not yet:** 6 of 10 records chosen by dice, 2 of 10 before the search of 30 December 2026. Any of the ten comes down to one or two rows by its amount, its date, its reference, or a name with a date, and the page answers in 0.05 s. The seconds of a person are an estimate; the four misses take 11 to 15 s, mostly typing a long name |
 
 ## Today
 
@@ -63,7 +63,7 @@
 
 | Feature | The work it takes away | Goal | Today |
 | --- | --- | --- | --- |
-| Makes a PDF report | Copying figures into a report | Ready within 5 s, with the same figures as the pages | The figures match, held by tests; time on the live site not measured |
+| Makes a PDF report | Copying figures into a report | Ready within 5 s, with the same figures as the pages | Yes: 0.3 s at most, in 40 runs on a local copy with the March and the full-year sample, also with the processor slowed four times and at phone size. The figures match, held by tests |
 | Writes an AI report | Writing the commentary | Quality first: all five parts pass their checks. Then as fast as possible | All five parts; 26 to 29 s with fast mode (43 to 63 s before) |
 | Keeps the team's history | Finding last month's file and who made it | Any saved month opens within 3 s with the same figures | The figures match; a full year opened in 1.8 and 2.0 s on the live site, timed twice |
 
@@ -82,8 +82,8 @@
 
 ## What is still short of its goal
 
-1. **Below its goal:** unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
-2. **Never measured:** finding a record, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.
+1. **Below its goal:** finding a record within 10 s (6 of 10), unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
+2. **Never measured:** a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the time of the password reset.
 
 ## How four of them were measured, 30 December 2026
 

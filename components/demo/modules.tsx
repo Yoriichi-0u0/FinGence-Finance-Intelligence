@@ -17,6 +17,7 @@ import { dispositionOf, paidBack } from '@/lib/anomalies/resolve';
 import { ANOMALY_RULES, type AnomalyRuleId } from '@/lib/anomalies/rules';
 import { NO_PAYEE, rankPayees } from '@/lib/payees';
 import { fromCents, namesCounterparty, toCents } from '@/lib/poc-anomalies/source';
+import { finder, foundLine } from '@/lib/transactions/find';
 import { cashTotals } from '@/lib/poc-insights/model';
 import { reconciliationStatuses, type ReconciliationStatus } from '@/lib/poc-reconciliation/contracts';
 import { answerQuestion, suggestions, MAX_QUESTION, type QaAnswer } from '@/lib/poc-finance-qa/answer';
@@ -87,9 +88,10 @@ function monthlyTotals(c: Ready) {
 
 function Transactions({ c }: { c: Ready }) {
     const [tab, setTab] = useState<'bank' | 'ledger'>('bank'), [search, setSearch] = useState(''), [direction, setDirection] = useState(''), [page, setPage] = useState(0);
-    const q = search.trim().toLowerCase(), s = c.scope;
-    const bank = c.outputs.bankRows.filter(r => (!direction || r.direction === direction) && (!q || [r.rowId, r.description, r.counterparty, r.reference].some(v => v.toLowerCase().includes(q))));
-    const ledger = (c.outputs.ledger?.rows ?? []).filter(r => (!direction || (direction === 'Credit') === !r.signedCents.startsWith('-')) && (!q || [r.recordId, r.description, r.reference].some(v => v.toLowerCase().includes(q))));
+    const s = c.scope, fits = finder(search), bankTab = tab === 'bank';
+    const bank = c.outputs.bankRows.filter(r => (!direction || r.direction === direction) && fits({ text: [r.rowId, r.description, r.counterparty, r.reference], date: r.date, currency: r.currency, signed: r.signedAmount }));
+    const ledger = (c.outputs.ledger?.rows ?? []).filter(r => (!direction || (direction === 'Credit') === !r.signedCents.startsWith('-')) && fits({ text: [r.recordId, r.description, r.reference], date: r.date, currency: r.currency, signed: fromCents(BigInt(r.signedCents)) }));
+    const found = search.trim() ? foundLine({ side: tab, here: bankTab ? bank.length : ledger.length, there: bankTab ? ledger.length : bank.length, narrowed: !!direction }) : null;
     const totals = cashTotals(bank), rows = tab === 'bank' ? bank.length : ledger.length;
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Transactions" description="Every bank and ledger record FinGence read and checked." />
@@ -99,10 +101,11 @@ function Transactions({ c }: { c: Ready }) {
             <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 lg:flex-row lg:items-end">
                 <div role="tablist" aria-label="Document" className="flex gap-2">{(['bank', 'ledger'] as const).map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} className={chip(tab === t)} onClick={() => { setTab(t); setPage(0); }}>{t === 'bank' ? 'Bank statement' : 'General ledger'}</button>)}</div>
                 <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-2">
-                    <label className="relative grid min-w-0 gap-1 text-xs font-medium text-[var(--muted-strong)]"><span className="sr-only sm:not-sr-only">Search</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute bottom-3.5 left-3 text-[var(--muted)]" /><input className={`${field} pl-9`} value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} placeholder="ID, description, counterparty or reference" /></label>
+                    <label className="relative grid min-w-0 gap-1 text-xs font-medium text-[var(--muted-strong)]"><span className="sr-only sm:not-sr-only">Search</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute bottom-3.5 left-3 text-[var(--muted)]" /><input className={`${field} pl-9`} value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} placeholder="Name, amount, date or reference" /></label>
                     <label className="grid gap-1 text-xs font-medium text-[var(--muted-strong)]"><span className="sr-only sm:not-sr-only">Direction</span><select className={`${field} w-auto pr-8`} value={direction} onChange={e => { setDirection(e.target.value); setPage(0); }}><option value="">All</option><option value="Credit">Cash in</option><option value="Debit">Cash out</option></select></label>
                 </div>
             </div>
+            <div role="status">{found ? <p className="flex min-h-11 flex-wrap items-center gap-x-3 border-b border-[var(--border)] px-4 py-1 text-sm text-[var(--muted-strong)]"><span className="py-1.5">{found.say}</span>{found.show ? <button type="button" className="min-h-11 font-semibold text-[var(--brand-ink)] underline underline-offset-2" onClick={() => { setTab(bankTab ? 'ledger' : 'bank'); setPage(0); }}>{found.show}</button> : null}</p> : null}</div>
             {tab === 'bank' ? <Table caption="Bank statement records" phone={{ title: 3, sub: 0, value: 4 }} numeric={[4]} columns={['Date', 'Record', 'Description', 'Counterparty', 'Signed amount']} rows={bank.slice(page * PAGE, page * PAGE + PAGE).map(r => [r.date, <span key="i" className="whitespace-nowrap text-xs">{r.rowId}</span>, <span key="d" className="text-xs">{r.description}</span>, r.counterparty, <Amount key="a" currency={r.currency} value={r.signedAmount} />])} />
                 : <Table caption="General ledger cash entries" phone={{ title: 2, sub: 0, value: 4 }} numeric={[4]} columns={['Posting date', 'Entry', 'Memo', 'Reference', 'Signed amount']} rows={ledger.slice(page * PAGE, page * PAGE + PAGE).map(r => [r.date, <span key="i" className="whitespace-nowrap text-xs">{r.recordId}</span>, <span key="d" className="text-xs">{r.description}</span>, <span key="r" className="text-xs">{r.reference}</span>, <Amount key="a" currency={r.currency} value={fromCents(BigInt(r.signedCents))} />])} />}
             <Pager page={page} total={rows} onPage={setPage} />
