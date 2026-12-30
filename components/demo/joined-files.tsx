@@ -19,7 +19,7 @@ export function JoinedFilesPanel({ joined }: { joined: JoinedFiles[] }) {
 
 /** Why several files were not put together, and the one thing to do about it. Nothing was processed. */
 export function NotJoinedPanel({ why }: { why: NotJoined }) {
-    return <Panel className="scroll-mt-20" id="results" title="The months were not joined" eyebrow="Nothing was guessed">
+    return <Panel need sign="aside" className="scroll-mt-20" id="results" title="The months were not joined" eyebrow="Nothing was guessed">
         <div className="space-y-1.5 px-4 py-4 text-sm leading-relaxed sm:px-5">
             <p className="break-words text-[15px] font-semibold">{why.why}</p>
             <p className="text-[var(--muted-strong)]">{why.next}</p>

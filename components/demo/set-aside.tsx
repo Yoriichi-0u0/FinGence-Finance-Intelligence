@@ -22,8 +22,8 @@ export function SetAsideDocuments({ context, inputs, busy, process }: { context:
     const list = context.documents.flatMap(d => { const s = setAside(d); return s ? [{ d, s }] : []; });
     if (!list.length) return null;
     const asked = [...new Set(list.filter(x => x.s.asks === 'CURRENCY').map(x => fileOf(x.d)))], ready = asked.length > 0 && asked.every(f => given[f]);
-    return <Panel className="scroll-mt-20" id="set-aside" title={list.length === 1 ? 'One document was set aside' : `${list.length} documents were set aside`} eyebrow="Nothing was guessed">
-        <ul className="divide-y divide-[var(--border)]">{list.map(({ d, s }, i) => <li key={`${d.name}-${i}`} className="space-y-1.5 px-4 py-4 text-sm sm:px-5">
+    return <Panel need sign="aside" className="scroll-mt-20" id="set-aside" title={list.length === 1 ? 'One document was set aside' : `${list.length} documents were set aside`} eyebrow="Nothing was guessed">
+        <ul className="divide-y divide-[var(--border)]">{list.map(({ d, s }, i) => <li key={`${d.name}-${i}`} className="space-y-1.5 px-4 py-4 text-[15px] sm:px-6 sm:text-[16px]">
             <p className="break-all font-semibold">{d.name}</p>
             <p className="leading-relaxed">{s.why}</p>
             <p className="leading-relaxed text-[var(--muted-strong)]">{s.next}</p>

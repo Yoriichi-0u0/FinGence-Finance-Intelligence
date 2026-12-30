@@ -40,10 +40,13 @@ export function Panel({
   className = "",
   id,
   sign,
+  need = false,
 }: {
   title?: string;
   /** What kind of thing this section is, for the main ones of a page. */
   sign?: SignName;
+  /** The whole section is something that needs a person, such as a document set aside: its head is yellow, as everything that does. */
+  need?: boolean;
   eyebrow?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -51,15 +54,15 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-3xl card ${className}`}>
+    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-3xl card ${need ? "border-2! border-[var(--need-edge)]!" : ""} ${className}`}>
       {title || action ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-1 pt-4 sm:px-6 sm:pt-5">
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 ${need ? "bg-[var(--need)] py-3.5 text-[var(--on-need)] sm:py-4 print:border-b print:border-[var(--ink)]" : "pb-1 pt-4 sm:pt-5"}`}>
           <div className="flex min-w-0 items-center gap-3">
             {sign ? <Sign name={sign} size={36} /> : null}
             {/* The title first and larger, and what it covers under it. */}
             <div className="min-w-0">
-              {title ? <h2 className="text-[19px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] sm:text-[21px]">{title}</h2> : null}
-              {eyebrow ? <p className="text-[14px] leading-snug text-[var(--muted)]">{eyebrow}</p> : null}
+              {title ? <h2 className="text-[19px] font-bold leading-snug tracking-[-0.015em] sm:text-[21px]">{title}</h2> : null}
+              {eyebrow ? <p className={`text-[14px] leading-snug ${need ? "" : "text-[var(--muted)]"}`}>{eyebrow}</p> : null}
             </div>
           </div>
           {action}

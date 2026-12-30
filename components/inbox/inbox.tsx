@@ -4,6 +4,7 @@ import { useId, type ReactNode } from 'react';
 import { ChevronRight, FileText, Power } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { Colleagues } from '@/components/comments/colleague';
+import { Sign } from '@/components/signs';
 import { button, primaryButton } from '@/components/demo/shared';
 import { useFace, useFin, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
@@ -55,6 +56,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
             <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${standing(newest).length && standing(newest).length < newest.things.length ? `${newThings(standing(newest).length)}. ` : ''}${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
             <div className={earlier.length ? 'grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-10">
+            {!inbox && !data.mornings.length ? <section className="card flex items-center gap-5 rounded-3xl p-5 sm:p-7"><Sign name="papers" size={72} className="max-sm:size-14" /><h2 className="text-[20px] font-semibold leading-tight tracking-[-0.015em] sm:text-[24px]">Nothing comes in while it is off</h2></section> : null}
             {inbox && !newest ? <div><MorningLine busy={running} action={<button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>Look now</button>}>
                 {running ? `${name} is reading the papers. When something is new, that takes up to a minute.` : broke ? `${name} could not check the newest papers. You can ask again.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at the newest papers yet.`}
             </MorningLine>{failed ? <Papers m={failed} name={name} /> : null}</div> : null}
@@ -64,7 +66,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
                 {newest.things.length ? <Things morning={newest} {...shown} leads /> : null}
                 <Papers m={newest} name={name} />
             </section> : null}
-            </div>{earlier.length ? <section aria-labelledby={earlierIs}>
+            </div>{earlier.length ? <section aria-labelledby={earlierIs} className="card rounded-3xl p-4 sm:p-6">
                 <h2 id={earlierIs} className="mb-3 text-[22px] font-bold leading-tight tracking-[-0.015em]">Every morning</h2>
                 <Mornings data={data} shown={newest}>{mornings => mornings.map(m => <div key={m.id} data-morning={m.status} className="mt-1"><p className="text-[15px] text-[var(--muted)]">{morningWords(m)}</p>{m.status === 'FOUND' && m.things.length ? <div className="mt-3"><Things morning={m} {...shown} heading="h4" /></div> : null}<Papers m={m} name={name} /></div>)}</Mornings>
                 {/* Paper has no days to choose, so there every morning is a line. */}

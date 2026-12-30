@@ -254,13 +254,13 @@ export default function DemoDataWorkspace() {
                 description={figures ? <><strong className="font-semibold text-[var(--ink)]">{figures.scope.businessName}.</strong> FinGence read {read} {read === 1 ? 'document' : 'documents'} with {figures.totals.rows} bank records. <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>.</>
                     : out?.notJoined ? <>The files do not fit together, so nothing was processed. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</> : <>No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</>}
                 actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={toExplain ? needButton : primaryButton}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
-            <div className="-mt-3 space-y-5 sm:-mt-2">
+            <div className="-mt-1 space-y-4 sm:-mt-2">
                 {pausedNotice}
                 {out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : null}
             {context.documents.some(d => setAside(d)) ? <FinStop at={AT.setAside} /> : null}<SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
             {out?.heldBack.length ? <FinStop at={AT.heldBack} /> : null}
-            {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
+            {out?.heldBack.length ? <Panel need sign="aside" className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
                 <p className="px-4 pt-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">FinGence could not read {out.heldBack.length === 1 ? 'this row' : 'these rows'}, so {out.heldBack.length === 1 ? 'it is' : 'they are'} in no total and no match. Correct {out.heldBack.length === 1 ? 'it' : 'them'} in the original document, then process again. Records {out.heldBack.length === 1 ? 'it' : 'they'} could be the other side of are flagged, not explained away.</p>
                 <div className="p-4 sm:p-5"><Table caption="Rows held back" numeric={[1, 5]} columns={['Document', 'Line', 'Why', 'Record', 'Date', 'Amount']} rows={out.heldBack.map(h => [
                     <span key="d" className="break-all">{h.document}</span>, h.line, h.reason, h.recordId ?? 'Unreadable', h.date ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(scope?.currency ?? '', h.signedAmount),

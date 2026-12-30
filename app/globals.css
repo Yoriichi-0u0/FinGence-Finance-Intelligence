@@ -553,7 +553,8 @@ input[aria-invalid="true"] {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 -100vmax;
+  /* A pixel up, under the piece before it: at an uneven zoom two pieces that only meet show a line between them. */
+  inset: -1px -100vmax 0;
   background: inherit;
 }
 /* The end of a band is a selvedge, the finished edge of a cloth: two more rows of the dye that thin out. */
