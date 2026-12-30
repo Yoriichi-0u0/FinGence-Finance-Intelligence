@@ -1,11 +1,15 @@
 'use client';
+import { useMemo } from 'react';
 import { Fold } from '@/components/fold';
 import { LineChart } from '@/components/charts';
 import { PageHeader, Panel } from '@/components/ui';
 import { toCents } from '@/lib/poc-anomalies/source';
 import { HORIZON, METHOD_LABEL, PATTERN_LABEL, REVENUE_RULE, type CashForecastPlan } from '@/lib/cash-forecast/plan';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
+import { CandlesDrawn } from '@/components/drawn/candles';
 import { MonthsDrawn } from '@/components/drawn/months';
+import { candlesOf } from '@/lib/drawn/candles';
+import { plannedOf } from '@/lib/drawn/candle-view';
 import { monthTick, SourceStrip, Stat, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
 
 type Plan = Extract<CashForecastPlan, { status: 'AVAILABLE' }>;
@@ -24,15 +28,18 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
     const band = (sign: 1 | -1) => p.map((x, i) => x.range === null ? null : projected[i] + sign * Number(x.range));
     const lead = (arr: (number | null)[]) => [...history.map((_, i) => i === history.length - 1 ? startAt : null), ...arr];
 
+    // Candles only where the bank's running balances prove them. Otherwise the line from month end to month end stays.
+    const drawn = useMemo(() => { const weeks = candlesOf(c, 'WEEK'), months = candlesOf(c, 'MONTH'); return weeks && months ? { weeks, months, planned: plannedOf(plan.projection), last: c.outputs.history.rows.reduce((d, r) => r.date > d ? r.date : d, '') } : null; }, [c, plan]);
+
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Forecasting" description={`Your cash for the next ${HORIZON} months, planned category by category from your verified history, with the range past forecasts actually missed by.`} />
         <SourceStrip context={c} />
-        <div><Panel title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`Last 12 months observed · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
-            <div className="p-3 sm:p-4"><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
+        <div><Panel title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`${drawn ? `Until ${new Date(`${drawn.last}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Last 12 months observed'} · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
+            <div className="p-3 sm:p-4">{drawn ? <CandlesDrawn key={c.processingId} {...drawn} currency={currency} /> : <><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
                 { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
                 { label: 'Planned', color: 'var(--chart-net)', dashed: true, values: lead(projected) },
                 ...(p.some(x => x.range) ? [{ label: 'Likely high', color: 'var(--muted)', dashed: true, fine: true, values: lead(band(1)) }, { label: 'Likely low', color: 'var(--muted)', dashed: true, fine: true, values: lead(band(-1)) }] : []),
-            ]} /><MonthsDrawn plan={plan} className="mt-5 border-t border-[var(--border)] pt-5" /></div>
+            ]} /><MonthsDrawn plan={plan} className="mt-5 border-t border-[var(--border)] pt-5" /></>}</div>
         </Panel></div>
 
         <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border)] py-5 xl:grid-cols-4">

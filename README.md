@@ -29,7 +29,7 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and looks into what is open at month end: up to five items by itself, the rest at a click |
 | **Checks the papers each morning** | Turned on by an Admin: the bank and books of a made-up company come in every working day, and Fin says at most three new things before anyone starts. A quiet morning makes no AI call. Three made-up colleagues, marked as such, comment over the following days; they settle nothing, and no AI writes their words |
 | **Tells you on your phone** | FinGence opens from its own icon on a home screen. Turned on by each person for each device, one notification on a working morning says how many new things need someone, and names no amount or company |
-| **Plans ahead** | A six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
+| **Plans ahead** | The balance at the bank as candles, week by week, and a six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
 | **Compares** | A budget or a management report beside the cash that really moved, when you add one |
 | **Reports** | A management report as a PDF, with the same figures as the pages |
 | **Remembers for the team** | History shows which months are done, who did them, and which are missing. Saved months can be joined into one period |
