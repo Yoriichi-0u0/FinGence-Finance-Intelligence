@@ -10,6 +10,9 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Warnings about rising spending are right far more often:** on 1,000 made-up companies FinGence had never seen, 86 of 100 warnings were right, where the old rule reached 39. One very large bill no longer looks like three dear months, nor does it hide a real rise after it, and a cost that swings from month to month has to rise further before it is named. A small bill that doubles now counts too, from 0.5% of all payments. It still finds only about half of all rises. (#275)
+- **See why spending is called high:** Anomalies draws the months behind it, up to a year before and the last three, with a line for the usual month. (#275)
+
 ## [2.4.0] - 2026-12-30
 
 ### Added
