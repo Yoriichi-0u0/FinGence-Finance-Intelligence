@@ -10,12 +10,17 @@ the new version and its date.
 
 ## [Unreleased]
 
-- **Fin, Today and both reports speak of rising spending too:** ask Fin "Why did my costs go up?" and it names the category, what it costs a month now and in a usual month. Today has one calm line about it, and the PDF report and the report on screen show it with the same table. While spending runs high, no page says any more that nothing needs your attention; it is still no open item. (#278)
-- **FinGence finds more payments that may be wrong:** on 1,000 made-up companies it had never seen, it found 80 of 100 planted ones, where the rules before found 57, and 95 of 100 warnings were right, as before. New: an invoice number in more styles, such as "T-80134"; the same exact amount up to five weeks later, where that payee's amounts hardly ever repeat; two and a half times the most ever paid, for a payee who always gets about the same; a first payment of a round sum that no text explains; and three payments just under one round sum. A regular payment that comes again counts within 10 days now, and within 20 for rent, loans and salaries. (#277)
-- **Find a record by what you know about it:** the search on Transactions now understands amounts ("2,921.74" or "RM 2921.74"), dates ("13 Nov", "13/11/2025", "2025-11-13") and several things at once, in any order, such as "showroom 13 Nov". A line under it says how many records fit, and whether the other document has some. Before, it knew only names, the bank's words and references, and people had to turn pages. (#276)
-- **Warnings about rising spending are right far more often:** on 1,000 made-up companies FinGence had never seen, 86 of 100 warnings were right, where the old rule reached 39. One very large bill no longer looks like three dear months, nor does it hide a real rise after it, and a cost that swings from month to month has to rise further before it is named. A small bill that doubles now counts too, from 0.5% of all payments. It still finds only about half of all rises. (#275)
-- **See why spending is called high:** Anomalies draws the months behind it, up to a year before and the last three, with a line for the usual month. (#275)
+## [2.5.0] - 2026-12-30
+
+### Added
 - **Your cash as candles:** Forecasting shows the balance at the bank as solid candles, by week or by month, as traders know them: what a week began with, its highest, its lowest and what it ended with. So a deep dip in the middle of a month can be seen, which the line from month end to month end hid. The average, and the highest and lowest of the weeks before, can be shown or put away. Point at a candle, tap it or use the arrow keys to read its figures. The planned months go on as a dotted line, because nobody knows their highest and lowest. Where the bank's own balances are missing, the line stays. (#274)
+- **Fin, Today and both reports speak of rising spending too:** ask Fin "Why did my costs go up?" and it names the category, what it costs a month now and in a usual month. Today has one calm line about it, and the PDF report and the report on screen show it with the same table. While spending runs high, no page says any more that nothing needs your attention; it is still no open item. (#278)
+- **See why spending is called high:** Anomalies draws the months behind it, up to a year before and the last three, with a line for the usual month. (#275)
+
+### Changed
+- **FinGence finds more payments that may be wrong:** on 1,000 made-up companies it had never seen, it found 80 of 100 planted ones, where the rules before found 57, and 95 of 100 warnings were right, as before. New: an invoice number in more styles, such as "T-80134"; the same exact amount up to five weeks later, where that payee's amounts hardly ever repeat; two and a half times the most ever paid, for a payee who always gets about the same; a first payment of a round sum that no text explains; and three payments just under one round sum. A regular payment that comes again counts within 10 days now, and within 20 for rent, loans and salaries. (#277)
+- **Warnings about rising spending are right far more often:** on 1,000 made-up companies FinGence had never seen, 86 of 100 warnings were right, where the old rule reached 39. One very large bill no longer looks like three dear months, nor does it hide a real rise after it, and a cost that swings from month to month has to rise further before it is named. A small bill that doubles now counts too, from 0.5% of all payments. It still finds only about half of all rises. (#275)
+- **Find a record by what you know about it:** the search on Transactions now understands amounts ("2,921.74" or "RM 2921.74"), dates ("13 Nov", "13/11/2025", "2025-11-13") and several things at once, in any order, such as "showroom 13 Nov". A line under it says how many records fit, and whether the other document has some. Before, it knew only names, the bank's words and references, and people had to turn pages. (#276)
 
 ## [2.4.0] - 2026-12-30
 
@@ -271,7 +276,8 @@ Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026
 - Next.js patched to 16.4.1 (#3).
 - Local scoped backend reads, and private machine-local artefacts kept out of the repository (#11, #12).
 
-[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.4.0...main
+[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.5.0...main
+[2.5.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.1.0...v2.2.0
