@@ -66,11 +66,11 @@ export function SourceStrip({ context, made = true }: { context: ProcessingConte
     </>;
     return <>
         {/* On a phone it is one line that opens. */}
-        <details data-fold="" className="mt-6 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
+        <details data-fold="" className="mt-6 rounded-2xl card text-xs sm:hidden print:hidden">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
         </details>
-        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
+        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl card px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
             {from}
         </div>
     </>;
@@ -78,7 +78,7 @@ export function SourceStrip({ context, made = true }: { context: ProcessingConte
 
 /** The one empty state for results: what is missing, why, and (when there is one) the single thing to do about it. */
 export function Unavailable({ title, detail, action }: { title: string; detail: string; action?: { href: string; label: string } }) {
-    return <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] p-5 text-sm sm:flex-row sm:p-6">
+    return <div className="flex flex-col items-start gap-3 rounded-2xl card border-dashed border-[var(--border-strong)] p-5 text-sm sm:flex-row sm:p-6">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]"><CircleSlash size={17} /></span>
         <div className="min-w-0">
             <p className="font-semibold">{title}</p>

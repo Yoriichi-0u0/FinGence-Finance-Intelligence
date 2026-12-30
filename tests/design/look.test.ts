@@ -233,6 +233,13 @@ it('gives every card its tone from one rule, and what lies inside it the next on
     expect(light['--edge']).toBe('var(--border)'); expect(rules.find(r => r.media.includes('screen') && r.tokens['--edge'])!.tokens['--edge']).toBe('transparent');
     for (const file of ['components/ui.tsx', 'components/fold.tsx', 'components/demo/shared.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/[ "'`]card /);
 });
+it('takes the tone of a message, of an empty state and of the strip at the foot from the one rule, wherever they lie', () => {
+    const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx') && !/^(poc-|obsidian)/.test(f));
+    const messages = files.flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/<p role="(?:status|note)" className="mb-5 [^"]*"/g)].map(m => `${f}: ${m[0]}`)).filter(m => / rounded-/.test(m) && !/bg-\[var\(--[a-z]+-soft\)\]/.test(m)); // a tint is a ground of its own
+    expect(messages.length).toBeGreaterThan(2); for (const m of messages) { expect(m).toMatch(/[ "]card[ "]/); expect(m).not.toContain('bg-[var(--surface'); }
+    const shared = readFileSync('components/demo/shared.tsx', 'utf8'), blocks = [...shared.matchAll(/className="(?:mt-6|flex flex-col items-start gap-3) [^"]*rounded-2xl[^"]*"/g)].map(m => m[0]);
+    expect(blocks).toHaveLength(3); for (const b of blocks) { expect(b).toMatch(/ card /); expect(b).not.toContain('bg-[var(--surface'); }
+});
 it('puts what Fin says on the tone of a section, for it lies straight on the page or on the ground of its own column', () => {
     const fin = readFileSync('components/fin/fin.tsx', 'utf8'), bubbles = [...fin.matchAll(/className=(?:"|\{`)[^"`]*rounded-tl-md[^"`]*/g)].map(m => m[0]);
     expect(bubbles.length).toBeGreaterThan(2); for (const b of bubbles) { expect(b).toContain('bg-[var(--surface)]'); expect(b).not.toContain('--surface-subtle'); }

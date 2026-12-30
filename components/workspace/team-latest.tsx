@@ -49,7 +49,7 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
             {found ? null : <div className="flex flex-wrap gap-2.5">{ways}</div>}
         </header>
         <p role="status" className="sr-only">{found ? morning!.title : ''}</p>
-        {problem ?? mail.problem ? <p role="status" className="mb-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">{problem ?? mail.problem}</p> : null}
+        {problem ?? mail.problem ? <p role="status" className="mb-5 rounded-xl card px-4 py-3 text-sm">{problem ?? mail.problem}</p> : null}
         {morning && !found ? <div className="mb-10"><MorningLine busy={mail.busy === 'LOOK' || !!latest(mail.data!).running} action={morning.waiting ? <button type="button" className={primaryButton} disabled={!!mail.busy} onClick={() => void mail.change({ action: 'LOOK' })}>Look now</button> : inbox}>
             {mail.busy === 'LOOK' ? `${name} is reading the newest papers. When something is new, that takes up to a minute.` : morning.line}</MorningLine></div> : null}
         {found ? <div className="mb-14">

@@ -48,7 +48,7 @@ export function HistoryPage() {
     const said = problem ?? notice;
     return <>
         <PageHeader eyebrow="History" title="The team’s work" description="Everything the team has processed. Check here before you start, and open any period to carry on from it." actions={<Link href="/data" className={primaryButton}>Process documents</Link>} />
-        {said ? <p role="status" className="mb-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">{said}</p> : null}
+        {said ? <p role="status" className="mb-5 rounded-xl card px-4 py-3 text-sm">{said}</p> : null}
         {error && !data ? <Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel>
             : !data ? <Waiting what="Loading the team’s work" shape="rows" />
             : !data.runs.length ? <Panel><p className="p-5 text-[16px] text-[var(--muted)]">Nobody has processed anything yet. The first run appears here by itself, for everyone in {workspace.session?.organization.name ?? 'the team'}.</p></Panel>
