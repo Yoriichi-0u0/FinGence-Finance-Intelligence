@@ -38,7 +38,7 @@
 | Feature | The work it takes away | Goal | Today |
 | --- | --- | --- | --- |
 | Matches bank and books | Ticking off every line by hand | 99% of rows right; SAIC's target of 95% is the floor | 99.9% in two blind tests |
-| Suggests matches | Hunting for the partner of a loose record | 85 of 100 suggestions are right | Not measured |
+| Suggests matches | Hunting for the partner of a loose record | 85 of 100 suggestions are right | The rules leave it nothing to do. In 45 made-up company-years, all 1,969 pairs that a suggestion may be about had already been matched by the rules, and all were right. How well the AI picks among them was not measured |
 | Lists every transaction | Scrolling through a spreadsheet | Any record found within 10 s | Not measured |
 
 ## Today
@@ -52,12 +52,12 @@
 
 | Feature | The work it takes away | Goal | Today |
 | --- | --- | --- | --- |
-| Shows where cash went | Building pivot tables by category | 95% of the money has a category when the books name them | Not measured across datasets |
+| Shows where cash went | Building pivot tables by category | 95% of the money has a category when the books name them | Yes: over 99.9% of the money, and 99.4% in the lowest of 60 made-up company-years nobody had seen before. Their books name a category for every entry, so gaps in the books are not tested |
 | Compares with a budget | Putting the budget beside the bank by hand | Every month and category compared, none left out silently | Yes, held by tests |
-| Finds rising spending | Comparing three months with the year before | 85 of 100 warnings are right | Not measured |
+| Finds rising spending | Comparing three months with the year before | 85 of 100 warnings are right | **No:** 64 of 102 (63%), and 64 of 133 planted rises found (48%), on 400 made-up companies designed by somebody who had not read the rule |
 | Finds unusual payments | Reading every payment for something odd | 85% of warnings right (SAIC's target), and 80% of planted cases found | 98% right, 76% found |
 | Plans six months of cash | Building a forecast in a spreadsheet | The year's total within 10% (SAIC's target); a single month can be further off | 5 of 6 yearly figures |
-| Shows revenue ahead | Guessing next month's receipts | The year's total within 10% | Not measured apart from the cash plan |
+| Shows revenue ahead | Guessing next month's receipts | The year's total within 10% | Yes: 15 of 15 made-up company-years nobody had seen before; the largest miss was 8.6%. A plain average of twelve months passes 14 of 15. A single month misses by 21 to 25% in the middle case |
 
 ## Reports
 
@@ -82,5 +82,13 @@
 
 ## What is still short of its goal
 
-1. **Below its goal:** unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
-2. **Never measured:** match suggestions, finding a record, categories, rising spending, the revenue forecast, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.
+1. **Below its goal:** warnings about rising spending (63% right, against 85%), unusual payments (76% of the planted cases found, against 80%), the cash plan (5 of 6 yearly figures), and a simple question whose first draft fails a check.
+2. **Never measured:** finding a record, a new user's first run, what Fin's own review misses, reading documents it was not improved with, and the times of the PDF report and the password reset.
+
+## How four of them were measured, 30 December 2026
+
+Categories, suggestions, rising spending and revenue ahead, on release 2.4.0, rules only and no AI. The rules of scoring were written before anything ran, FinGence's answers were sealed before a key was opened, and each set was scored once. All data is made up, and private where it is not ours to publish.
+
+- **Categories and revenue:** five new worlds from the generator of the [blind tests](../evaluation/success-criteria.md), each with a new secret seed. The forecast was improved earlier on data of the same three kinds of company, so this shows no more than those kinds.
+- **Rising spending:** a warning is right only when a lasting rise was planted and is active in all of the last three months. Most wrong warnings are one very large bill, or a rise that lasts only a few months. Of the companies without a rise, 32 of 292 got a warning. Some calls can be argued with, such as a rise that is real but only two months old; counting those as right would not reach the goal either.
+- **Suggestions:** counted from the records that the policy lets a suggestion be about, after the rules have run.
