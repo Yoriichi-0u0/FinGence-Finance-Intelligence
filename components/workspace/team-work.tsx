@@ -99,7 +99,7 @@ function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
 
 function Tile({ piece, heading: Heading, threads, wide, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads; /** How many columns it takes, and the size of its title. */ wide: string } & Shown) {
     const { run, copies } = piece, title = titleOf(piece), work = handled(run.processingId);
-    return <li className={`on-loom relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
+    return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
         <Swatch piece={piece} threads={threads} />
         <div className="flex flex-1 flex-col gap-2 p-4 text-[var(--muted)] sm:p-5 [&>:not(h2,h3)]:text-[14px]">
             <Heading className="text-[length:inherit] font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)]">{title}</Heading>
@@ -155,7 +155,7 @@ function Calendar({ businesses, threads, handled, busy, onOpen }: { businesses: 
     useLayoutEffect(() => { const strip = loom.current?.querySelector<HTMLElement>('[aria-pressed="true"]'); if (loom.current && strip) loom.current.scrollLeft += Math.floor(strip.getBoundingClientRect().left - loom.current.getBoundingClientRect().left - 24); }, []);
     const across = { gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` };
     return <>
-        <div ref={loom} role="region" aria-label="The team’s work by month" tabIndex={0} className="on-loom thin-scrollbar relative overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--loom)] py-5 text-[var(--ink)]">
+        <div ref={loom} role="region" aria-label="The team’s work by month" tabIndex={0} className="thin-scrollbar relative overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--loom)] py-5 text-[var(--ink)]">
             <div className="px-5" style={{ minWidth: `${months.length * 3 + 2.5}rem` }}>
                 <div aria-hidden="true" className="grid text-note text-[var(--muted)]" style={across}>{months.filter((_, i) => i % 12 === 0).map((m, i) => <span key={m} className="mb-1" style={{ gridColumn: `${i * 12 + 1} / span 12` }}><span className="sticky left-5 text-[15px] font-semibold text-[var(--ink)]">{m.slice(0, 4)}</span></span>)}{months.map(m => <span key={m} className="pb-2 text-center">{short(m)}</span>)}</div>
                 {rows.map(({ business: b, strips, gaps, lanes }) => <section key={b.key} aria-label={[b.name, b.currency].filter(Boolean).join(', ')} className="border-t border-[var(--warp)] pb-4 pt-3">

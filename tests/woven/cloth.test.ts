@@ -186,6 +186,12 @@ describe('what is tied to the cloth', () => {
     it('leads only as far as the month on a phone, where a string over the narrow cloth hid it and ran on into the menu below', () => {
         for (const t of hang(layOut(w, 326), some(2), { left: 16, right: 16 })) { const end = Number(/V([\d.-]+)$/.exec(t.string)![1]); expect(end).toBeLessThan(-MONTHS + 1); expect(t.ring.y).toBeGreaterThan(0); }
     });
+    it('says what the shapes are before them, marks the month and the stitch in yellow, and reaches both however high the words over the cloth are', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { title: 'All payments and receipts', about: 'A bigger shape is more money.', ids: ['bank:BANK-FY-0496'], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), words: null } }));
+        const places = ['All payments and receipts', 'A bigger shape is more money.', 'aria-label="Thread colours"', 'data-cloth'].map(x => html.indexOf(x)); expect(places[0]).toBeGreaterThan(-1); expect(places).toEqual([...places].sort((a, b) => a - b));
+        expect(/<span class="[^"]*bg-\[var\(--need\)\][^"]*">October<\/span>/.test(html)).toBe(true); expect(html).not.toMatch(/bg-\[var\(--need\)\][^"]*">September/); expect(html).toMatch(/<circle[^>]*fill="var\(--need\)"/);
+        const [t] = hang(layOut(w, 1200), some(1), WIDE, 150); expect(Number(/^M[\d.-]+ ([\d.-]+)/.exec(t.string)![1])).toBe(-(MONTHS + 150 + HOLE));
+    });
     it('never crosses two strings, also when all their stitches are far from the tags', () => {
         // They go sideways at the same heights, so keeping their order at both ends keeps it all the way.
         const l = layOut(w, 1200), early = w.stitches.filter((_, i) => [4, 9, 30].includes(i)).map(x => x.id);

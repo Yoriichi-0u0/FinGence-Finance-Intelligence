@@ -67,9 +67,9 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             above: id => <FinStands at={tags.get(id)!.item} />,
             tag: id => <Tag open={tags.get(id)!} currency={t.currency}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
             words: led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null,
-            title: 'All payments and receipts',
+            title: 'All payments and receipts', about: 'A bigger shape is more money.',
             legend: <>
-                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`} A bigger shape is more money.</p>
+                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
                 <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
                     <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
                 </ul>
@@ -178,7 +178,7 @@ function Sum({ label, value }: { label: ReactNode; value: string }) {
 
 /** What needed nobody: six counts, each a way to where it is shown. */
 /** A section of the page. */
-const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-5 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6';
+const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4.5 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6';
 const SIGN_OF: Record<StitchKind, SignName> = { agrees: 'both', dates: 'both', drafted: 'entry', waiting: 'way', loose: 'unknown', apart: 'aside' };
 function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
