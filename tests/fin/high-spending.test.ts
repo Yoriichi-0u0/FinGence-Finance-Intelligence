@@ -37,6 +37,12 @@ describe('the lookup', () => {
         expect(r.facts[0].sources.length).toBeGreaterThan(0);
         for (const s of r.facts[0].sources) if (s.kind === 'BANK_ROW') expect(rows.get(s.id)?.category).toBe(x.category);
     });
+    it('leads to the largest payments when there are more than it can name', () => {
+        const [x] = spendingOf(high.outputs), all = high.outputs.classification!, paid = all.rows.filter(k => k.category === x.category && x.months.includes(k.period)), top = paid.at(-1)!;
+        const small = Array.from({ length: 60 }, (_, n) => ({ ...top, rowId: `SMALL-${n}`, signedCents: `-${n + 1}` }));
+        const many = { ...index, context: { ...index.context, outputs: { ...high.outputs, classification: { ...all, rows: [...small, ...all.rows] } } } } as GroundingIndex, ids = look(many).facts[0].sources.map(s => s.id);
+        expect(ids).toHaveLength(50); for (const k of paid) expect(ids).toContain(k.rowId); expect(ids).not.toContain('SMALL-0');
+    });
     it('is small: one category costs the model less than 400 characters', () => { expect(JSON.stringify(modelView(look(index).facts)).length).toBeLessThan(400); });
     it('says so in words when nothing runs high, without claiming that it could always tell', () => {
         const r = look(still); expect(spendingOf(calm.outputs)).toEqual([]);
@@ -81,6 +87,7 @@ describe('the checks hold it', () => {
         // "Down", "less" and "lower" do not always say that it fell.
         '{F1.category}, broken down by month, takes {F1.monthNow} a month now.',
         '{F1.category} costs no less than {F1.monthNow} a month now.',
+        '{F1.category} costs {F1.monthNow} a month now, and the price or the volume may have gone up or down.',
         '{F1.category} now takes {F1.monthNow} a month, against a lower usual month of {F1.usualMonth}.',
     ])('a fair sentence passes: %s', text => { const c = check(text); expect(c.ok, c.ok ? '' : c.problem).toBe(true); });
     it.each([
@@ -127,7 +134,7 @@ describe('the fixed-rule answers', () => {
         const [x] = spendingOf(high.outputs), a = answerQuestion(qaFacts(high)!, q);
         expect(a).toMatchObject({ status: 'ANSWERED', intent: 'HIGH_SPENDING' }); expect(a.headline).toContain(x.category); expect(a.headline).toContain('more than usual');
         expect(a.facts.map(f => f.value)).toEqual(expect.arrayContaining([x.category, x.percent.toFixed(0)]));
-        expect(a.interpretation).toMatch(/not why/); expect(`${a.headline} ${a.interpretation}`).not.toMatch(/needs you|overspen|waste|excessive/i);
+        expect(a.interpretation).toMatch(/not why/); expect(a.interpretation).toContain('January 2026 to March 2026'); expect(a.interpretation).not.toMatch(/\d{4}-\d\d/); expect(`${a.headline} ${a.interpretation}`).not.toMatch(/needs you|overspen|waste|excessive/i);
     });
     it('say in words when nothing runs high, or when this source cannot tell', () => {
         expect(answerQuestion(qaFacts(calm)!, 'Why did my costs go up?')).toMatchObject({ status: 'ANSWERED', intent: 'HIGH_SPENDING', facts: [] });

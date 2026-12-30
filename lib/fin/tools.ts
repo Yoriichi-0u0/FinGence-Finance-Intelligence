@@ -352,7 +352,7 @@ export const highSpendingNames = (index: GroundingIndex) => spendingOf(index.con
 function highSpending(index: GroundingIndex): Ran {
     const { currency } = index, rows = index.context.outputs.classification?.rows ?? [], over = (months: string[]): Value => ({ kind: 'PERIOD', ym: periodRange(months) });
     const drafts = spendingOf(index.context.outputs).map((x, n): Draft => {
-        const last = new Set(x.months), paid = rows.filter(r => r.category === x.category && last.has(r.period) && BigInt(r.signedCents) < 0n).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
+        const last = new Set(x.months), paid = rows.filter(r => r.category === x.category && last.has(r.period) && BigInt(r.signedCents) < 0n).sort((a, b) => Number(BigInt(a.signedCents) - BigInt(b.signedCents))).slice(0, /* The largest, where there are more. */ 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
         return {
             label: `${HIGH_SPENDING} #${n + 1}`, primary: 'category',
             fields: { category: text(x.category), monthNow: money(BigInt(x.monthlyCents), currency), usualMonth: money(BigInt(x.usualCents), currency), moreThanUsual: /* A whole number, as the pages and the report print it. */ text(`${x.percent.toFixed(0)}%`), lastMonths: over(x.months), comparedWith: over(x.seen.slice(0, -x.months.length).map(s => s.month)) },

@@ -3,7 +3,7 @@ import { fromCents, toCents } from '../poc-anomalies/source';
 import { PATTERNS, type PatternId } from '../anomalies/patterns';
 import { ANOMALY_RULES, type AnomalyRuleId } from '../anomalies/rules';
 import type { RisingSpending } from '../anomalies/spending';
-import { spendingNamed } from '../anomalies/words';
+import { monthName, spendingNamed } from '../anomalies/words';
 import type { Severity } from '../poc-anomalies/detector';
 import { RECONCILIATION_STATUSES, type ReconciliationStatus, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import type { NextMonth } from '../cash-forecast/next';
@@ -216,7 +216,7 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
         const high = facts.highSpending ?? [], last = high[0]?.months, one = (x: RisingSpending) => `${x.category} costs ${x.percent.toFixed(0)}% more than usual: ${money(c, fromCents(BigInt(x.monthlyCents)))} a month now, against ${money(c, fromCents(BigInt(x.usualCents)))} in a usual month`;
         if (!high.length) return answered(intent, `No category of payments stands out as running high for ${scope}.`, 'Only spending that the books put in a category, with at least nine months in a row, can be judged. Single payments that stand out are on the Anomalies page.', [], [link.anomalies]);
         return answered(intent, `${high.map(one).join('. ')}.`,
-            `Judged by the last three months (${last![0]} to ${last!.at(-1)}) against the months before them. The records show which spending rose, not why: a price, the volume, or an entry in another account can be behind it. It is about a kind of spending, not about one payment.`,
+            `Judged by the last three months (${monthName(last![0])} to ${monthName(last!.at(-1)!)}) against the months before them. The records show which spending rose, not why: a price, the volume, or an entry in another account can be behind it. It is about a kind of spending, not about one payment.`,
             high.flatMap((x, n): Fact[] => [{ id: `high.${n}.category`, label: 'Category', value: x.category, unit: 'TEXT' }, { id: `high.${n}.now`, label: `${x.category}: a month now`, value: fromCents(BigInt(x.monthlyCents)), unit: 'MONEY', currency: c }, { id: `high.${n}.usual`, label: `${x.category}: a usual month`, value: fromCents(BigInt(x.usualCents)), unit: 'MONEY', currency: c }, { id: `high.${n}.percent`, label: `${x.category}: more than usual`, value: x.percent.toFixed(0), unit: 'PERCENT' }]),
             [link.anomalies, link.transactions]);
     }
