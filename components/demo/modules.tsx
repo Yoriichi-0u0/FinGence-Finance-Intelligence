@@ -46,6 +46,7 @@ import { needsYou, openTotal } from '@/lib/demo/attention';
 import { itemOf } from '@/lib/workspace/work';
 import { PaymentComments } from '@/components/comments/comments';
 import { PastDrawn } from '@/components/drawn/past';
+import { RisingDrawn } from '@/components/drawn/rising';
 import { SidesDrawn } from '@/components/drawn/sides';
 import { FinStop } from '@/components/fin/round';
 import { pastOf } from '@/lib/drawn/flows';
@@ -219,9 +220,11 @@ function Anomalies({ c }: { c: Ready }) {
                     </div></li>)}</ol>
                 </section> : <RoutineLine label="Nothing flagged" items={[ar ? ar.summary : 'No rule produced a candidate for these records.']} />}
                 {rising.length ? <Panel title="Spending that runs high" eyebrow={`Higher in each of the last three months, to ${periodLabel(rising[0].months.at(-1)!)}`}>
-                    <ul className="divide-y divide-[var(--border)]">{rising.map(x => <li key={x.category} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">
-                        <div className="min-w-0 flex-[1_1_14rem]"><p className="font-semibold">{x.category}</p><p className="text-sm text-[var(--muted-strong)]">Usually {money(c.scope.currency, fromCents(BigInt(x.usualCents)))} a month. Check whether a price or the volume went up, or entries went to the wrong account.</p></div>
-                        <p className="ml-auto text-right font-bold tabular-nums">{money(c.scope.currency, fromCents(BigInt(x.monthlyCents)))} a month<span className="block text-xs font-medium text-[var(--muted)]">{x.percent.toFixed(0)}% more than usual</span></p>
+                    <p className="border-b border-[var(--border)] px-4 py-3 text-pretty text-[15px] leading-snug text-[var(--muted-strong)] sm:px-5">Check whether a price or the volume went up, or entries went to the wrong account.</p>
+                    <ul className="divide-y divide-[var(--border)]">{rising.map(x => <li key={x.category} className="grid items-center gap-x-10 gap-y-4 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                        <div className="min-w-0"><p className="text-[17px] font-bold leading-snug">{x.category}</p><p className="mt-1 text-[24px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums sm:text-[28px]">{money(c.scope.currency, fromCents(BigInt(x.monthlyCents)))}<span className="text-[15px] font-medium tracking-normal"> a month</span></p>
+                            <p className="mt-1 text-[15px] leading-snug text-[var(--muted-strong)]"><b className="font-semibold text-[var(--ink)]">{x.percent.toFixed(0)}% more</b> than the usual <span className="whitespace-nowrap tabular-nums">{money(c.scope.currency, fromCents(BigInt(x.usualCents)))}</span></p></div>
+                        <RisingDrawn rising={x} currency={c.scope.currency} />
                     </li>)}</ul>
                 </Panel> : null}
                 {explained.length ? <section aria-labelledby="anomalies-explained"><h2 id="anomalies-explained" className="level-label mb-2.5 scroll-mt-24">Explained by the team · {explained.length}</h2>

@@ -247,10 +247,11 @@ Fin leads a person from one thing that needs somebody to the next. `lib/fin/guid
 
 The ground of a page is white or black; what gives it life is drawn on it, from the verified figures and nothing else.
 
-- **Where:** `components/drawn` (the files of a run, a payment beside its payee's past, bank and books as two sides, the river of cash, the planned months), `components/inbox/calendar.tsx` and `components/fin/days.tsx`. What they show is worked out in `lib/drawn`, pure and without a rule of its own: a morning needs somebody when `standing` says so, and the most a payee was paid is the figure the finding names.
+- **Where:** `components/drawn` (the files of a run, a payment beside its payee's past, bank and books as two sides, the river of cash, the planned months, the balance as candles), `components/inbox/calendar.tsx` and `components/fin/days.tsx`. What they show is worked out in `lib/drawn`, pure and without a rule of its own: a morning needs somebody when `standing` says so, and the most a payee was paid is the figure the finding names.
 - **What a drawing has to keep:** every mark is a record or a sum of records; a missing day is a gap; yellow only for what needs somebody; a state differs by shape or pattern as well as color; and a sentence says the same for people who cannot see it.
 - **Heights:** the square root in the cloth and in the files, so small days stay visible. True to each other where the size is the point (`PastDrawn`).
 - **Motion:** `thread-in` and `grow-in` in `app/globals.css`, once, and off with reduced motion.
+- **Candles:** `candlesOf` in `lib/drawn/candles.ts` works out weeks or months from the bank history, and gives null unless every month ends on the balance that was proven against the bank's own and moved as the plan says. Highest and lowest are those of the days' ends, because a statement does not say the order within a day. No candle for a planned month. `lib/drawn/candle-view.ts` lays them out: past and plan go on at the same pace in time, so a phone shows half a year of weeks and three planned months. A new low is told and is no warning, so it is not yellow. Trading signals such as RSI are left out on purpose. Tests: `tests/drawn/candles.test.ts`, held against the balances the bank printed, and `tests/drawn/candle-view.test.ts`.
 - **Left out rows:** `SidesDrawn` says that nothing needs attention only when the figures are whole. With a row held back, a month not reconciled or a check failed, the summary in words stands under it.
 - **Tests:** `tests/drawn/true.test.ts`, `tests/drawn/books.test.ts`: each drawing holds every record once, and counts what its page counts.
 
@@ -338,7 +339,7 @@ The first design's pages and `lib/mock-data.ts` are gone, with the parts only th
 
 - **Revenue received:** `plan.revenue` in `lib/cash-forecast/plan.ts`, the part of the plan whose categories pass `isRevenue`. Money on the day the bank had it, so never call it sales or income earned.
 - **Budget or management report:** a fourth kind of document, `MONTHLY_FIGURES`, read by `lib/monthly-figures` into `outputs.figures` ([design](../architecture/monthly-figures-v1.md)). No other output may read it. It is stored with no role, because the database accepts the three kinds that hold transactions only.
-- **Spending that runs high:** `spendingOf` in `lib/anomalies/spending.ts`, about a category and never about a record, so it is not in `anomalyResolution` and not on Today.
+- **Spending that runs high:** `spendingOf` in `lib/anomalies/spending.ts`, about a category and never about a record, so it is not in `anomalyResolution` and not on Today. Since 30 December 2026 it compares with the middle month and not the average, asks more of a category that swings from month to month, and hands over the months it looked at (`seen`), which `RisingDrawn` in `components/drawn/rising.tsx` draws on Anomalies. `tests/anomalies/spending-exam.test.ts` holds it to 85% right on 1,000 made-up companies.
 - **Fin:** `cash_plan` carries `salesReceipts` and the categories they come from, because Fin's answer checks refuse the words revenue and customer; `budget` is a lookup of its own. `openCheck` lets budget questions and revenue ahead through, and still turns away revenue earned, profit and advice.
 
 ### The experimental forecast
