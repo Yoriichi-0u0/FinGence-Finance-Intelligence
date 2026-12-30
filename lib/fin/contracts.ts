@@ -32,7 +32,7 @@ export const FIN_PAGES = {
     '/inbox': { label: 'Inbox', about: 'papers that come in by themselves every working day, and what was new in them each morning; an Admin turns it on' },
     '/cases': { label: 'Use cases', about: 'things that happen in an office, told day by day from what the papers brought to how it ended, for showing what FinGence does' },
     '/history': { label: 'History', about: 'everything the team has processed, by whom and which months are missing, to reopen exactly as it was' },
-    '/transactions': { label: 'Transactions', about: 'every bank and ledger record FinGence read and checked' },
+    '/transactions': { label: 'Transactions', about: 'every bank and ledger record FinGence read and checked, found by a name, an amount, a date or a reference' },
     '/reconciliation': { label: 'Reconciliation', about: 'bank against books: what matched, what was resolved by a stated rule, and what is still unexplained' },
     '/analytics': { label: 'Analytics', about: 'what drove your cash: a cash flow statement and the biggest changes, sorted by the categories your own books use, with counterparties and months' },
     '/forecasting': { label: 'Forecasting', about: 'your cash for the coming months, planned category by category from your verified history, with the range past forecasts actually missed by' },
