@@ -61,16 +61,16 @@ export function SourceStrip({ context, made = true }: { context: ProcessingConte
     const run = <><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></>, from = <>
         {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
         <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+        {made ? <span className="order-last w-full text-pretty text-[var(--muted)]"><MadeWords context={context} own={usesOwnDocuments(context)} /></span> : null}
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </>;
     return <>
-        {made ? <p className="mt-6 text-pretty text-[14px] text-[var(--muted)]"><MadeWords context={context} own={usesOwnDocuments(context)} /></p> : null}
         {/* On a phone it is one line that opens. */}
-        <details data-fold="" className="mt-3 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
+        <details data-fold="" className="mt-6 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
         </details>
-        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
+        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
             {from}
         </div>
     </>;
