@@ -66,7 +66,7 @@ export function OperationsConsole() {
     return <>
         <PageHeader title="Operations" description={`The controls for ${data.organization}: pause processing, switch the AI, see who is signed in. Processing runs on its own; step in only when something is wrong.`}
             actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
-        {notice ? <p role="status" className="mb-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
+        {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
         <div className="grid gap-5">
             <Panel title="Processing" eyebrow={p.paused ? 'Paused' : 'Running'}>
                 <div className="space-y-3 p-4 text-sm sm:p-5">

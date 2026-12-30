@@ -36,7 +36,7 @@ export function ViewingAs() {
 /** Team and Operations are not part of a Finance user's view, so a preview shows what they would get instead. */
 export function OutsideView({ page }: { page: string }) {
     const { session, setViewAs } = useWorkspace();
-    return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
+    return <section className="rounded-2xl card p-5 text-sm">
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
         <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">

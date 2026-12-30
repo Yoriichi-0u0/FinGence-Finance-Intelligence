@@ -10,7 +10,7 @@ import { plainMessage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './co
 import { ComingLater, PaperFlow } from './paper-flow';
 
 const field = 'mt-1.5 block min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus-visible:border-[var(--brand)]';
-const card = 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-panel)] sm:p-6';
+const card = 'rounded-2xl card p-5 shadow-[var(--shadow-panel)] sm:p-6';
 const errorText = 'rounded-xl bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad-ink)] ring-1 ring-inset ring-[var(--bad-line)]';
 
 const POINTS = [

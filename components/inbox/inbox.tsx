@@ -68,7 +68,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
                 <h2 id={earlierIs} className="mb-3 text-[22px] font-bold leading-tight tracking-[-0.015em]">Every morning</h2>
                 <Mornings data={data} shown={newest}>{mornings => mornings.map(m => <div key={m.id} data-morning={m.status} className="mt-1"><p className="text-[15px] text-[var(--muted)]">{morningWords(m)}</p>{m.status === 'FOUND' && m.things.length ? <div className="mt-3"><Things morning={m} {...shown} heading="h4" /></div> : null}<Papers m={m} name={name} /></div>)}</Mornings>
                 {/* Paper has no days to choose, so there every morning is a line. */}
-                <ol className="hidden divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] print:block">{earlier.map(list => <Row key={list[0].id} list={list} name={name} shown={shown} />)}</ol>
+                <ol className="hidden divide-y divide-[var(--border)] overflow-hidden rounded-2xl card print:block">{earlier.map(list => <Row key={list[0].id} list={list} name={name} shown={shown} />)}</ol>
             </section> : null}</div>
             {inbox && !data.mornings.length ? <p className="text-[16px] leading-relaxed text-[var(--muted)]">What {name} says each morning is kept here.</p> : null}
             {(inbox || data.mornings.length) && data.today >= COLLEAGUES_FROM ? <Colleagues /> : null}

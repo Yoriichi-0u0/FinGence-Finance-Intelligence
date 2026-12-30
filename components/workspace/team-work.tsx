@@ -118,7 +118,7 @@ const COLUMNS: [SortBy, 'ascending' | 'descending'][] = [['period', 'descending'
 /** A table on a wide screen. On a phone the same rows stand as cards, so nothing scrolls sideways; the roles keep it a table there. */
 function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups: (Group & { count: string })[]; view: View; threads: Threads; onSort: (next: Partial<View>) => void } & Shown) {
     const cell = 'min-w-0 md:px-4 md:py-3.5 md:align-middle md:first:pl-5 md:last:pr-5';
-    return <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><table role="table" className="block w-full text-left text-[14px] text-[var(--muted)] md:table">
+    return <div className="overflow-hidden rounded-2xl card"><table role="table" className="block w-full text-left text-[14px] text-[var(--muted)] md:table">
         <caption className="sr-only">The team’s work</caption>
         <thead role="rowgroup" className="hidden md:table-header-group"><tr role="row" className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)]">
             {COLUMNS.map(([k, usual]) => {
@@ -171,6 +171,6 @@ function Calendar({ businesses, threads, handled, busy, onOpen }: { businesses: 
                 {rows.some(r => r.gaps.length) ? <p className="sticky left-5 w-fit max-w-[78vw] text-[14px] text-[var(--muted)]">Dashed months are missing: nobody has processed them, though the months around them are done.</p> : null}
             </div>
         </div>
-        <ol aria-label="The chosen period" aria-live="polite" className="mt-4 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><PieceRow key={chosen.run.processingId} piece={chosen} business handled={handled(chosen.run.processingId)} busy={busy} onOpen={onOpen} /></ol>
+        <ol aria-label="The chosen period" aria-live="polite" className="mt-4 overflow-hidden rounded-2xl card"><PieceRow key={chosen.run.processingId} piece={chosen} business handled={handled(chosen.run.processingId)} busy={busy} onOpen={onOpen} /></ol>
     </>;
 }

@@ -9,7 +9,7 @@ import { landLater } from '@/lib/places/arrival';
  * Never for something that needs a person. On paper every fold is open (`PrintFolds`), so a printed page is complete.
  */
 export function Fold({ title, say, about, children, id, heading: Heading = 'h2', className = '' }: { title: ReactNode; say?: ReactNode; /** What the part covers, above it once it is open. */ about?: ReactNode; children: ReactNode; id?: string; heading?: 'h2' | 'h3'; className?: string }) {
-    return <details id={id} data-fold="" className={`min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${className}`}>
+    return <details id={id} data-fold="" className={`min-w-0 scroll-mt-20 overflow-hidden rounded-2xl card ${className}`}>
         <summary className="grid min-h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 px-4 py-3 hover:bg-[var(--surface-subtle)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-5">
             <Heading className="min-w-0 text-[17px] font-bold leading-snug tracking-[-0.015em]">{title}</Heading>{' '}
             {say ? <span className="min-w-0 text-[14px] leading-snug text-[var(--muted)] tabular-nums max-sm:row-start-2 sm:text-right">{say}</span> : null}

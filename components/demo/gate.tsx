@@ -25,7 +25,7 @@ export function DemoGate({ view }: { view: DemoView }) {
     const start = <>
         <PageHeader title={TITLES[view]} />
         {view === 'today' && idle && !quarantined ? <GettingStarted /> : null}
-        <section className="panel-shadow relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-8">
+        <section className="panel-shadow relative overflow-hidden rounded-3xl card p-5 sm:p-8">
             <div aria-hidden="true" className="ledger-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(120deg,black,transparent_65%)]" />
             <div className="relative">
             {status === 'loading' || status === 'processing' ? <Waiting what={status === 'processing' ? 'Processing your documents' : 'Loading your results'} shape="cards" /> : <>

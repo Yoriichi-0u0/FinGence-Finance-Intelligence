@@ -61,10 +61,10 @@ export function HistoryPage() {
                     <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{b.name}</h2><p className="text-[15px] text-[var(--muted)]">{b.currency}</p></div>
                     <Year business={b} />
                     {b.joinable.map(s => <JoinMonths key={s.map(x => x.run.id).join()} stretch={s} className="mt-5" />)}
-                    <ol className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{rows(b.pieces)}</ol>
+                    <ol className="mt-5 overflow-hidden rounded-2xl card">{rows(b.pieces)}</ol>
                 </section>)}</div>
                 {setAside.length ? <details className="mt-12"><summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">{setAside.length} {setAside.length === 1 ? 'run' : 'runs'} set aside, with no figures</summary>
-                    <ol className="mt-2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{rows(setAside)}</ol></details> : null}
+                    <ol className="mt-2 overflow-hidden rounded-2xl card">{rows(setAside)}</ol></details> : null}
                 <Storage usage={data.usage} admin={admin} />
             </>}
     </>;

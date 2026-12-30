@@ -81,7 +81,7 @@ export function TeamConsole() {
     if (!team) return <><PageHeader title="Team" description="Members, roles and invitations." /><Waiting what="Loading the team" shape="rows" count={5} /></>;
     return <>
         <PageHeader title="Team" description={`Who can sign in to ${team.organization}, and with which role. Finance users process documents and read the results; Admins also manage Finance users and can pause processing; Superadmins also manage Admins and the AI switch.`} />
-        {notice ? <p role="status" className="mb-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
+        {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
         <div className="grid gap-5">
             <Panel title="Members">
                 <Table caption="Members" columns={['Email', 'Role', 'Access', 'Signed in', 'Joined', '']} rows={team.members.map(m => {

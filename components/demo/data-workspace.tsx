@@ -281,7 +281,7 @@ export default function DemoDataWorkspace() {
                     <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">
                     {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
                     </nav>
-                    <div className="mt-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
+                    <div className="mt-1 overflow-hidden rounded-2xl card empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
                 </div> : null}
             </div>
         </section>
@@ -297,7 +297,7 @@ export default function DemoDataWorkspace() {
                 <GettingStarted line />
             </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}
-            {technical ? <details className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-panel)]">
+            {technical ? <details className="group rounded-2xl card shadow-[var(--shadow-panel)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />Technical details<span className="ml-auto text-xs font-normal text-[var(--muted)]">Admins and Superadmins</span></summary>
                 <div className="space-y-5 border-t border-[var(--border)] p-4 sm:p-5">
                     <Panel title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>

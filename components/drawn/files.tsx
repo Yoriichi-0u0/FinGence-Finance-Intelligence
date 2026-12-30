@@ -26,7 +26,7 @@ export function FilesDrawn({ context }: { context: ProcessingContext }) {
     const files = useMemo(() => filesOf(context), [context]), n = files.length;
     if (!n) return null;
     return <figure className="m-0 print:mb-3 print:break-inside-avoid">
-        <ul className="grid gap-2 sm:gap-4" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{files.map(({ role, files: many, flow }) => <li key={role} data-sheet={role} className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+        <ul className="grid gap-2 sm:gap-4" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{files.map(({ role, files: many, flow }) => <li key={role} data-sheet={role} className="min-w-0 rounded-2xl card p-3 sm:p-4">
             <p className="text-[13px] leading-tight text-[var(--muted)] sm:text-[14px]">{many > 1 ? `${many} ${NAME[role][1]}` : NAME[role][0]}</p>
             <p className="mt-0.5 leading-tight"><b className="text-[20px] font-bold tracking-[-0.02em] tabular-nums sm:text-[24px]">{flow.records}</b> <span className="text-[13px] text-[var(--muted)] sm:text-[14px]">{flow.records === 1 ? 'record' : 'records'}</span></p>
             <Bars flow={flow} />

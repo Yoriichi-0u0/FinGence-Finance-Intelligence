@@ -43,7 +43,7 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${className}`}>
+    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-2xl card ${className}`}>
       {title || action ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--border)] px-4 py-3.5 sm:px-5">
           <div className="min-w-0">

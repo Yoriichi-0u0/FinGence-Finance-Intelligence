@@ -225,7 +225,7 @@ export default function AdministrationWorkspace() {
         </Panel>
       ) : (
         <>
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl card p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)]"><ShieldCheck aria-hidden="true" size={20} /></span>
               <div className="min-w-0">
@@ -365,7 +365,7 @@ export default function AdministrationWorkspace() {
 
 function Tile({ label, value, tone }: { label: string; value: number; tone?: "amber" | "red" }) {
   return (
-    <div className="panel-shadow rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+    <div className="panel-shadow rounded-xl card p-4">
       <p className="text-xs font-medium text-[var(--muted)]">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tracking-[-0.02em] ${tone === "amber" ? "text-[var(--amber)]" : tone === "red" ? "text-[var(--red)]" : "text-[var(--ink)]"}`}>{value}</p>
     </div>
