@@ -18,12 +18,22 @@ describe('spending that runs high', () => {
     it('names the category, what it costs now and what it used to', () => {
         for (const books of [1, 3, 12]) expect(look(12, books, m => m < 9 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
     });
-    it('needs three months in a row, half as much again, and an amount that matters', () => {
+    it('needs three months in a row, two fifths more in each, and an amount that matters', () => {
         expect(look(12, 3, m => [9, 10].includes(m) ? 9000 : 2000)).toEqual([]);
-        expect(look(12, 3, m => m < 9 ? 2000 : 2900)).toEqual([]);
-        expect(look(12, 3, m => m < 9 ? 100 : 400)).toEqual([]);
+        expect(look(12, 3, m => m < 9 ? 2000 : 2790)).toEqual([]); expect(look(12, 3, m => m < 9 ? 2000 : 2810)).toHaveLength(1);
+        expect(look(12, 3, m => m < 9 ? 100 : 220)).toEqual([]); expect(look(12, 3, m => m < 9 ? 100 : 400)).toHaveLength(1);
         expect(look(8, 3, m => m < 5 ? 2000 : 4500)).toEqual([]);
     });
+    it('is not fooled by one very large bill, whichever of the three months it fell in', () => {
+        for (const bill of [9, 10, 11]) expect(look(12, 3, m => m === bill ? 30000 : m < 9 ? 2000 : 2100), `month ${bill}`).toEqual([]);
+        expect(look(24, 12, m => m === 21 ? 30000 : m > 21 ? 2200 : 2000)).toEqual([]);
+    });
+    it('still sees a rise when a very large bill came before it', () => {
+        expect(look(12, 3, m => m === 4 ? 30000 : m < 9 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
+        expect(look(24, 12, m => m === 14 ? 30000 : m < 21 ? 2000 : 4500)).toEqual([['Electricity', '450000', '200000', 125, 3]]);
+    });
+    it('sees a rise that began up to six months ago, because the months after it are no usual ones', () => { expect(look(24, 12, m => m < 18 ? 2000 : 4500)).toHaveLength(1); });
+    it('leaves alone what goes up and down anyway', () => { expect(look(24, 12, m => [2000, 5000, 1500, 4800][m % 4] + (m > 20 ? 1500 : 0))).toEqual([]); });
     it('is no season that last year had as well, but a season that is much dearer', () => {
         const season = (m: number) => m % 12 > 8 ? 4500 : 2000;
         expect(look(24, 12, season)).toEqual([]);
