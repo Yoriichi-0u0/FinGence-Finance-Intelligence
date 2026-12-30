@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { spendingOf } from '../../lib/anomalies/spending';
+import { judgesSpending, spendingOf } from '../../lib/anomalies/spending';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { checkAnswer, type AnswerContext } from '../../lib/fin/answer';
@@ -140,6 +140,14 @@ describe('the fixed-rule answers', () => {
         expect(answerQuestion(qaFacts(calm)!, 'Why did my costs go up?')).toMatchObject({ status: 'ANSWERED', intent: 'HIGH_SPENDING', facts: [] });
         // A source without these figures, such as a single uploaded file, answers as it always did.
         expect(answerQuestion({ ...qaFacts(calm)!, highSpending: undefined }, 'Why did my costs go up?')).toMatchObject({ status: 'REFUSED', code: 'CAUSE_NOT_ESTABLISHED' });
+    });
+    it('do not say that nothing stands out where nothing could be judged', async () => {
+        // The month alone, without its bank history: one month in a row, and the rule takes nine.
+        const short = await processDocuments(steadyDocuments().slice(0, 2)), said = answerQuestion(qaFacts(short)!, 'Why did my costs go up?');
+        expect(short.outputs.classification?.booksHaveCategories).toBe(true); expect(judgesSpending(short.outputs)).toBe(false); expect(judgesSpending(calm.outputs)).toBe(true);
+        expect(said).toMatchObject({ status: 'REFUSED', code: 'CAUSE_NOT_ESTABLISHED' }); expect(JSON.stringify(said)).not.toContain('stands out');
+        const [fact, ...more] = look(groundingIndex(short)!).facts; expect(more).toEqual([]);
+        expect(fact).toMatchObject({ label: 'Spending that runs high', primary: 'status', fields: { status: { kind: 'TEXT', text: expect.stringMatching(/cannot be judged .* nine months in a row/) } } }); expect(JSON.stringify(fact)).not.toContain('stands out');
     });
     it('say that no record needs you, and what runs high, where a page would say it too', () => {
         const none = { flagged: [], unexplained: [], unidentified: [] }, ask = (c: ProcessingContext, more: object = {}) => answerQuestion({ ...qaFacts(c)!, needsYou: none, ...more }, 'Which transactions require review?'), x = spendingOf(high.outputs)[0], as = (...names: string[]) => ({ highSpending: names.map(category => ({ ...x, category })) });

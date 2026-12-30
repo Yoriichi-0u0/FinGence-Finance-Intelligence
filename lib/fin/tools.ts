@@ -17,7 +17,7 @@ import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
 import { flaggedOutcome, paidBack, toCheck, type AnomalyOutcome } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
-import { SPENDING_LIMITS, spendingOf } from '../anomalies/spending';
+import { SPENDING_LIMITS, judgesSpending, spendingOf } from '../anomalies/spending';
 import { biggestChanges, cashFlowStatement, notCompared } from '../cash-classification/insights';
 import { summarizeMonths } from '../cash-classification/classify';
 import { addMonths } from '../cash-forecast/plan';
@@ -346,6 +346,8 @@ const HIGH_SPENDING = 'Spending that runs high';
 export const saysHighSpending = (f: Fact) => f.label.startsWith(HIGH_SPENDING) && !!f.fields.monthNow;
 /** Nobody can always tell, so "none" says what it takes. */
 export const NO_HIGH_SPENDING = 'No category of payments stands out as running high. Only spending that the books put in a category, with at least nine months in a row, can be judged.';
+/** Too little to judge by is not the same as no rise. */
+export const SPENDING_NOT_JUDGED = 'Whether spending runs high cannot be judged for this period. It takes the books\' own categories and at least nine months in a row.';
 if (SPENDING_LIMITS.recent + SPENDING_LIMITS.before !== 9) throw Error('NO_HIGH_SPENDING names another number of months than the rule takes.');
 /** The categories by name, for a task to know of before it looks anything up. */
 export const highSpendingNames = (index: GroundingIndex) => spendingOf(index.context.outputs).map(x => x.category);
@@ -359,7 +361,7 @@ function highSpending(index: GroundingIndex): Ran {
             sources: paid.length ? paid : [{ kind: 'HISTORY', id: periodRange(x.months) }],
         };
     });
-    return drafts.length ? { drafts, total: drafts.length } : { drafts: [{ label: HIGH_SPENDING, primary: 'status', fields: { status: text(NO_HIGH_SPENDING) }, sources: [] }], total: 1 };
+    return drafts.length ? { drafts, total: drafts.length } : { drafts: [{ label: HIGH_SPENDING, primary: 'status', fields: { status: text(judgesSpending(index.context.outputs) ? NO_HIGH_SPENDING : SPENDING_NOT_JUDGED) }, sources: [] }], total: 1 };
 }
 
 // ---- Read: the cash plan and the run's confidence ------------------------------------------------------------------

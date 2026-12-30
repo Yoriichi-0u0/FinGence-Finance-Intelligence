@@ -52,7 +52,7 @@ export type QaFacts = {
     forecast: BusinessForecast;
     /** Next month as every page gives it. From a cash plan it is answered with that, not with the average above. */
     next?: NextMonth | null;
-    /** Categories that cost clearly more than they used to, as the rule found them. Absent where the source has no categories to judge. */
+    /** Categories that cost clearly more than they used to, as the rule found them. Absent where there is too little to judge by. */
     highSpending?: RisingSpending[];
     pooled: { businesses: number; backtest: Record<Metric, Omit<MetricBacktest, 'points'>> } | null;
 };

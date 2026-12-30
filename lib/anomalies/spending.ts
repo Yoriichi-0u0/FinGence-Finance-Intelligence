@@ -17,13 +17,18 @@ export const SPENDING_RULE = 'A category of payments is listed when each of the 
 export type RisingSpending = { category: string; months: string[]; monthlyCents: string; usualCents: string; percent: number; beforeMonths: number; /** What this category cost in every month looked at, the last three at the end. Earlier money without a category is not in it. */ seen: { month: string; cents: string }[] };
 
 /** The same for a whole run: over its bank history when that was accepted, else over its own months. */
-export const spendingOf = (o: Pick<ProcessingContext['outputs'], 'classification' | 'history' | 'bankRows'>) => risingSpending(o.classification, o.history.accepted ? o.history.rows : o.bankRows, o.history.accepted ? o.history.months : o.classification?.current.months ?? []);
+type Judged = Pick<ProcessingContext['outputs'], 'classification' | 'history' | 'bankRows'>;
+const monthsOf = (o: Judged) => o.history.accepted ? o.history.months : o.classification?.current.months ?? [];
+export const spendingOf = (o: Judged) => risingSpending(o.classification, o.history.accepted ? o.history.rows : o.bankRows, monthsOf(o));
+/** Whether there is enough to judge by: the books' own categories and nine months in a row. Without it an empty list does not mean that nothing runs high. */
+export const judgesSpending = (o: Judged) => enough(o.classification, monthsOf(o));
+const enough = (k: CashClassification | null, months: string[]): k is CashClassification => !!k?.booksHaveCategories && months.length >= SPENDING_LIMITS.recent + SPENDING_LIMITS.before && months.every((m, i) => i === 0 || addMonths(months[i - 1], 1) === m);
 const abs = (v: bigint) => v < 0n ? -v : v, sum = (v: bigint[]) => v.reduce((t, x) => t + x, 0n);
 /** The middle one of them, or between the two in the middle. One very large bill moves an average and not this. */
 const middle = (v: bigint[]) => { const s = [...v].sort((a, b) => a < b ? -1 : a > b ? 1 : 0), n = s.length; return (s[(n - 1) >> 1] + s[n >> 1]) / 2n; };
 export function risingSpending(k: CashClassification | null, historyRows: SourceRow[], months: string[]): RisingSpending[] {
     const L = SPENDING_LIMITS, n = months.length;
-    if (!k?.booksHaveCategories || n < L.recent + L.before || !months.every((m, i) => i === 0 || addMonths(months[i - 1], 1) === m)) return [];
+    if (!enough(k, months)) return [];
     const series = categorySeries(k, historyRows, months).filter(s => s.direction === 'OUT').map(s => ({ ...s, values: s.values.map(abs) }));
     const last = months.slice(-L.recent), start = Math.max(0, n - L.recent - L.back), before = (v: bigint[]) => v.slice(start, n - L.recent), count = n - L.recent - start;
     const none = series.find(s => s.category === NOT_CLASSIFIED)?.values ?? months.map(() => 0n), all = sum(series.flatMap(s => s.values.slice(start))) / BigInt(n - start);
