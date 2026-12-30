@@ -355,7 +355,7 @@ function highSpending(index: GroundingIndex): Ran {
         const last = new Set(x.months), paid = rows.filter(r => r.category === x.category && last.has(r.period) && BigInt(r.signedCents) < 0n).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
         return {
             label: `${HIGH_SPENDING} #${n + 1}`, primary: 'category',
-            fields: { category: text(x.category), monthNow: money(BigInt(x.monthlyCents), currency), usualMonth: money(BigInt(x.usualCents), currency), moreThanUsual: /* A whole number, as the pages and the report print it. */ text(`${x.percent.toFixed(0)}%`), lastMonths: over(x.months), judgedBy: over(x.seen.map(s => s.month)) },
+            fields: { category: text(x.category), monthNow: money(BigInt(x.monthlyCents), currency), usualMonth: money(BigInt(x.usualCents), currency), moreThanUsual: /* A whole number, as the pages and the report print it. */ text(`${x.percent.toFixed(0)}%`), lastMonths: over(x.months), comparedWith: over(x.seen.slice(0, -x.months.length).map(s => s.month)) },
             sources: paid.length ? paid : [{ kind: 'HISTORY', id: periodRange(x.months) }],
         };
     });

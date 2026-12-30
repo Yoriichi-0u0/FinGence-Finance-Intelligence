@@ -29,7 +29,7 @@ describe('the lookup', () => {
             label: 'Spending that runs high #1', primary: 'category',
             fields: {
                 category: { kind: 'TEXT', text: x.category }, monthNow: { kind: 'MONEY', cents: x.monthlyCents, currency: 'MYR' }, usualMonth: { kind: 'MONEY', cents: x.usualCents, currency: 'MYR' },
-                /* The whole number that the pages and the report print. */ moreThanUsual: { kind: 'TEXT', text: `${x.percent.toFixed(0)}%` }, lastMonths: { kind: 'PERIOD', ym: '2026-01/2026-03' }, judgedBy: { kind: 'PERIOD', ym: `${x.seen[0].month}/2026-03` },
+                /* The whole number that the pages and the report print. */ moreThanUsual: { kind: 'TEXT', text: `${x.percent.toFixed(0)}%` }, lastMonths: { kind: 'PERIOD', ym: '2026-01/2026-03' }, /* Only the months before, so Fin cannot say that three months are compared with themselves. */ comparedWith: { kind: 'PERIOD', ym: `${x.seen[0].month}/2025-12` },
             },
         });
         // It leads to payments of that category in those months, and to nothing else.
