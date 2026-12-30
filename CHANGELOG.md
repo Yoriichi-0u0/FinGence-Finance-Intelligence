@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Warnings about rising spending are right far more often:** on 1,000 made-up companies FinGence had never seen, 86 of 100 warnings were right, where the old rule reached 39. One very large bill no longer looks like three dear months, nor does it hide a real rise after it, and a cost that swings from month to month has to rise further before it is named. A small bill that doubles now counts too, from 0.5% of all payments. It still finds only about half of all rises. (#275)
+- **See why spending is called high:** Anomalies draws the months behind it, up to a year before and the last three, with a line for the usual month. (#275)
 - **Your cash as candles:** Forecasting shows the balance at the bank as solid candles, by week or by month, as traders know them: what a week began with, its highest, its lowest and what it ended with. So a deep dip in the middle of a month can be seen, which the line from month end to month end hid. The average, and the highest and lowest of the weeks before, can be shown or put away. Point at a candle, tap it or use the arrow keys to read its figures. The planned months go on as a dotted line, because nobody knows their highest and lowest. Where the bank's own balances are missing, the line stays. (#274)
 
 ## [2.4.0] - 2026-12-30
