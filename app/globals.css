@@ -44,6 +44,8 @@
   --warp: rgb(17 17 22 / 0.14);
   /* The loom the cloth hangs on is a section like any other. */
   --loom: var(--tone-section);
+  /* Words on a strip dyed in a thread colour. */
+  --on-thread: #ffffff;
   /* The dye of each place: its top bar and the band under it, with white words. `none` is every page outside the five. */
   --place-today: #2b34c4;
   --place-documents: #04585c;
@@ -212,6 +214,7 @@
     --band-good: #70dba8;
     --band-muted: #dcdbe4;
     --need-edge: #ffd60a;
+    --on-thread: #0b0b10;
     --on-warn: #111116;
     --on-good: #111116;
     --press-line: #a5a4b1;
@@ -279,6 +282,7 @@
     --band-good: #70dba8;
     --band-muted: #dcdbe4;
     --need-edge: #ffd60a;
+    --on-thread: #0b0b10;
     --on-warn: #111116;
     --on-good: #111116;
     --press-line: #a5a4b1;

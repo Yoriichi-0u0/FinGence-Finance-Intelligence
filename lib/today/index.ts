@@ -74,8 +74,8 @@ export function periodName(months: string[]): string {
 /** What stands out about a payment pattern, then what to do about it. */
 const whyAndWhat = (p: ReturnType<typeof toCheck>) => p ? `${p.saw[0].toUpperCase()}${p.saw.slice(1)}. ${p.check}` : undefined;
 const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check}${r.reconciliation === 'UNIDENTIFIED' ? ' It is not in your books either: do not record it before you know.' : r.reconciliation === 'UNEXPLAINED' ? ' The entry in your books does not agree with it: compare the two as well.' : ''}`
-    : r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for, record it, then process again.'
-    : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers, correct your books, then process again.'
+    : r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for and enter it there. Then process the new books here.'
+    : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers and correct your books. Then process the new books here.'
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
 
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
@@ -86,7 +86,7 @@ function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, 
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
-waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee} above` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
+waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee}` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
         groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
 }

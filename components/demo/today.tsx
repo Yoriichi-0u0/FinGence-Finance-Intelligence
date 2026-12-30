@@ -173,7 +173,7 @@ function More({ open, shown }: { open: Open[]; shown: number }) {
 
 /** One figure of the cash: a row, or a small column on a phone. */
 function Sum({ label, value }: { label: ReactNode; value: string }) {
-    return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-[13px]">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
+    return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-note">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
 }
 
 /** What needed nobody: six counts, each a way to where it is shown. */

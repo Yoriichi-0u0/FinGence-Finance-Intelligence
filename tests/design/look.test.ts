@@ -221,10 +221,16 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
         expect(value(theme, '--loom')).toBe(value(theme, '--surface'));
         for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(theme, thread), LOOK[look][1], value(theme, '--loom')), value(theme, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
     });
-    it('words read on a strip of the team calendar in every colour, and a missing month is seen on the loom', () => {
-        for (const thread of THREADS) expect(contrast(value(theme, '--loom'), value(theme, thread)), thread).toBeGreaterThanOrEqual(4);
-        expect(Math.max(...['--need', '--need-edge'].map(t => contrast(value(theme, t), value(theme, '--loom'))))).toBeGreaterThanOrEqual(7);
+    it('words read on a strip of the team calendar in every colour, and so does a missing month', () => {
+        for (const thread of THREADS) expect(contrast(value(theme, '--on-thread'), value(theme, thread)), thread).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(value(theme, '--on-need'), value(theme, '--need'))).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--need-edge'), value(theme, '--loom'))).toBeGreaterThanOrEqual(7);
     });
+});
+it('never writes or rules a line in the yellow of what needs a person: on a white section nobody could read it', () => {
+    const files = [...['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).map(f => `${d}/${f}`))].filter(f => f.endsWith('.tsx'));
+    expect(files.filter(f => /\b(?:text|border|ring|outline|decoration)-\[var\(--need\)\]/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    const team = readFileSync('components/workspace/team-work.tsx', 'utf8');
+    expect(team).toMatch(/border-dashed border-\[var\(--on-need\)\] bg-\[var\(--need\)\][^"]*text-\[var\(--on-need\)\]/); expect(team).toContain('text-[var(--on-thread)]'); expect(team).not.toContain('text-[var(--loom)]');
 });
 it('gives every card its tone from one rule, and what lies inside it the next one, so nobody has to choose', () => {
     const rule = /\.card \{([^}]*)\}/.exec(css)![1], inside = /\.card > \* \{([^}]*)\}/.exec(css)![1];

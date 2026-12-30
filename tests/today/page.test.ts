@@ -26,7 +26,7 @@ describe('the page', () => {
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
         const tag = html.match(/<a [^>]*href="\/anomalies"[^>]*>(?:(?!<\/a>).)*Kilat(?:(?!<\/a>).)*<\/a>/s)![0];
-        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for, record it, then process again\. See the details/);
+        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for and enter it there\. Then process the new books here\. See the details/);
     });
     it('gives cash in, cash out, net movement, the balance and the plan', () => {
         expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');
@@ -58,7 +58,7 @@ describe('the page', () => {
     // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
     it('says that an entry which waits for its account is for the payment at the top, without a second yellow', () => {
         const line = (c: ProcessingContext) => { const page = draw(c); return /<a [^>]*href="\/reconciliation#reconciliation-outcome"[^>]*>(?:(?!<\/a>).)*waits?(?:(?!<\/a>).)*<\/a>/s.exec(page)![0]; };
-        expect(line(year)).not.toContain('--need'); expect(words(line(year))).toContain('the payment to Kilat Demo Trading above');
+        expect(line(year)).not.toContain('--need'); expect(words(line(year))).toContain('the payment to Kilat Demo Trading');
         // Hidden behind others on the band, it is not said to be there.
         expect(words(line(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))))).toContain('waits for its account: it is one of those that need you.');
     });
@@ -79,7 +79,7 @@ describe('what it must say', () => {
     });
     it('keeps the limits of bank cash, and that entries are not posted', () => {
         expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.');
-        expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account: the payment to Kilat Demo Trading above.');
+        expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account: the payment to Kilat Demo Trading.');
     });
     it('lists every stage with its own checks', () => {
         const how = words(html.slice(html.indexOf('id="how"')));
