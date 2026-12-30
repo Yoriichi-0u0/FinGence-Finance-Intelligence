@@ -14,7 +14,7 @@ import type { ProcessingContext } from '../demo/pipeline';
 
 export const SPENDING_LIMITS = { recent: 3, before: 6, back: 12, percent: 135n, swing: 4n, season: 125n, share: 200n, alike: 4 } as const;
 export const SPENDING_RULE = 'A category of payments is listed when each of the last three months cost at least 35% more than its usual month, and more than that where the category goes up and down anyway: four times its usual swing. The usual month is the middle one of up to twelve before them, so one very large bill changes nothing, and at most a quarter of them may have cost as much. It takes at least six earlier months, counts earlier payments without a category against the rise, and leaves out a season that last year had as well and anything under 0.5% of all payments.';
-export type RisingSpending = { category: string; months: string[]; monthlyCents: string; usualCents: string; percent: number; beforeMonths: number };
+export type RisingSpending = { category: string; months: string[]; monthlyCents: string; usualCents: string; percent: number; beforeMonths: number; /** What this category cost in every month looked at, the last three at the end. Earlier money without a category is not in it. */ seen: { month: string; cents: string }[] };
 
 /** The same for a whole run: over its bank history when that was accepted, else over its own months. */
 export const spendingOf = (o: Pick<ProcessingContext['outputs'], 'classification' | 'history' | 'bankRows'>) => risingSpending(o.classification, o.history.accepted ? o.history.rows : o.bankRows, o.history.accepted ? o.history.months : o.classification?.current.months ?? []);
@@ -38,6 +38,6 @@ export function risingSpending(k: CashClassification | null, historyRows: Source
         // What is said is what this category itself used to cost.
         const was = middle(own);
         if (was === 0n) return [];
-        return [{ category: s.category, months: last, monthlyCents: much.toString(), usualCents: was.toString(), percent: Number((much * 1000n / was - 1000n)) / 10, beforeMonths: count }];
+        return [{ category: s.category, months: last, monthlyCents: much.toString(), usualCents: was.toString(), percent: Number((much * 1000n / was - 1000n)) / 10, beforeMonths: count, seen: months.slice(start).map((month, i) => ({ month, cents: s.values[start + i].toString() })) }];
     }).sort((a, b) => Number(BigInt(b.monthlyCents) - BigInt(b.usualCents) - BigInt(a.monthlyCents) + BigInt(a.usualCents)));
 }
