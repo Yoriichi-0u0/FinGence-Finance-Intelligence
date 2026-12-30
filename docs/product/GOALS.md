@@ -99,5 +99,5 @@ Categories, suggestions, rising spending and revenue ahead, rules only and no AI
   | By the middle month | B, 400 companies | 78 of 114 (68%): not met | 60% |
   | And by the usual swing | C, 1,000 companies | 134 of 156 (86%) | 47% |
 
-  The rule was tuned on practice companies of A and B, never on the ones that were scored. A draw of 400 companies swings by about ten points, so C had 1,000. What is still wrong is mostly a category that swings a lot anyway. What is missed is mostly a rise in such a category, or one under 1.6 times the usual.
+  The rule was tuned on practice companies of A and B, never on the ones that were scored. A draw of 400 companies swings by about ten points, so C had 1,000. On C the rule of release 2.4.0 would have been right in 119 of 305 (39%). Half of the wrong warnings that are left are about a category that swings a lot anyway. It misses two in three rises under 1.6 times the usual, and about half of the larger ones.
 - **Suggestions:** counted from the records that the policy lets a suggestion be about, after the rules have run.
