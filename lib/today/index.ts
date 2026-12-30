@@ -15,6 +15,7 @@ import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attentio
 import type { ProcessingContext } from '../demo/pipeline';
 import { spendingOf } from '../anomalies/spending';
 import { spendingBriefly } from '../anomalies/words';
+import { allCandlesOf } from '../drawn/candles';
 import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { entryGroups } from '../reconciliation/entry-groups';
@@ -34,6 +35,8 @@ export type Cash = {
     closing: { date: string; amount: string } | null;
     next: { month: string; net: string; range: string | null; balance: string | null } | null;
     noPlan: string | null;
+    /** Forecasting draws this cash as candles, so the way there says so. */
+    candles: boolean;
     line: { of: 'balance' | 'movement'; by: 'month' | 'day'; observed: Point[]; planned: Planned[] };
 };
 export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string };
@@ -94,7 +97,7 @@ function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['out
         for (const r of c.outputs.bankRows) days.set(r.date, (days.get(r.date) ?? 0n) + toCents(r.signedAmount));
         // A point for every day, also the quiet ones, so the same distance on the line is always the same time.
         for (let d = `${c.scope!.months[0]}-01`, running = 0n; d <= last; d = dayAfter(d)) observed.push({ label: format(d, { day: 'numeric', month: 'long' }), value: Number(running += days.get(d) ?? 0n) / 100 });
-        return { title: 'What your cash did', ...flows, closing: null, next: null, noPlan: plan?.reason ?? 'This run has no cash plan.', line: { of: 'movement', by: 'day', observed, planned: [] } };
+        return { title: 'What your cash did', ...flows, closing: null, next: null, noPlan: plan?.reason ?? 'This run has no cash plan.', candles: false, line: { of: 'movement', by: 'day', observed, planned: [] } };
     }
     const last = plan.history.at(-1)!, next = plan.projection[0], history = plan.history.slice(-LOOK_BACK), known = last.balance !== null && last.period === c.scope!.months.at(-1);
     let moved = 0n;
@@ -104,7 +107,7 @@ function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['out
         return { label: monthName(p.period), value: Number(at) / 100, low: range === null ? null : Number(at - range) / 100, high: range === null ? null : Number(at + range) / 100 };
     });
     return {
-        title: !known ? 'What your cash did' : high ? 'Cash is already right' : 'Cash at the bank', ...flows, noPlan: null,
+        title: !known ? 'What your cash did' : high ? 'Cash is already right' : 'Cash at the bank', ...flows, noPlan: null, candles: allCandlesOf(c) !== null,
         closing: known ? { date: format(lastDay(last.period), { day: 'numeric', month: 'long', year: 'numeric' }), amount: groupDigits(last.balance!) } : null,
         next: { month: monthName(next.period), net: signed(next.net), range: next.range && plain(next.range), balance: known && next.balance !== null ? groupDigits(next.balance) : null },
         line: { of: known ? 'balance' : 'movement', by: 'month', observed, planned },
