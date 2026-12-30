@@ -19,7 +19,7 @@ export function PaperFlow() {
 }
 
 export function ComingLater() {
-    return <div className="mt-6 flex flex-wrap items-center gap-1.5 text-[11px] leading-4">
+    return <div className="mt-6 flex flex-wrap items-center gap-1.5 text-xs leading-4">
         <span className="mr-1 font-semibold text-[var(--rail-muted)]">Coming later</span>
         {COMING.map(paper => <span key={paper} className="rounded-md border border-dashed border-white/20 px-2 py-0.5 text-[var(--rail-muted)]">{paper}</span>)}
     </div>;

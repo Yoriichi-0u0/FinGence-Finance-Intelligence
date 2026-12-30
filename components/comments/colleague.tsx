@@ -21,7 +21,7 @@ export function ColleagueFace({ who, size, className = '' }: { who: string; size
 }
 
 /** What tells them from everybody else, wherever a name of theirs stands. Inline, not `inline-block`: Safari counts a box's own line in cut words, and puts "…" behind a whole sentence. */
-export const MadeUp = () => <span data-made-up="" className="whitespace-nowrap rounded border border-dashed border-[var(--border-strong)] px-1.5 text-[12px] font-medium leading-[1.45] text-[var(--muted-strong)]"><span className="sr-only">, </span>made up</span>;
+export const MadeUp = () => <span data-made-up="" className="whitespace-nowrap rounded border border-dashed border-[var(--border-strong)] px-1.5 text-xs font-medium leading-[1.45] text-[var(--muted-strong)]"><span className="sr-only">, </span>made up</span>;
 
 /** Who they are, once and in plain words, on the page of the company they belong to. */
 export function Colleagues({ className = '' }: { className?: string }) {

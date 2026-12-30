@@ -343,7 +343,7 @@ function MoodLine({ className = '', onNavigate }: { className?: string; onNaviga
     const fin = useFin(), here = finPage(usePathname());
     if (!fin || fin.prefs.quiet || !fin.mood.line) return null;
     const { mood, line } = fin.mood, link = fin.mood.link === here ? null : fin.mood.link;
-    return <p className={`rise-in flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-snug ${TONE_OF_MOOD[mood]} ${className}`}>
+    return <p className={`rise-in flex flex-wrap items-center gap-x-2 gap-y-1 text-note leading-snug ${TONE_OF_MOOD[mood]} ${className}`}>
         <span>{line}</span>
         {link ? <Link href={link} onClick={onNavigate} className="inline-flex min-h-8 items-center gap-1 font-semibold underline decoration-current/40 underline-offset-2">Open {FIN_PAGES[link].label}<ArrowUpRight aria-hidden="true" size={13} /></Link> : null}
     </p>;
@@ -378,14 +378,14 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
     const hasRun = !!(demo.context && groundingIndex(demo.context)), paper = compact ? 'bg-[var(--surface)]' : 'bg-[var(--surface-subtle)]';
     return <div className="flex min-h-0 flex-1 flex-col">
         <div ref={talk} onScroll={e => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }} className={`min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ${compact ? 'px-4 py-4' : 'py-2'}`} aria-live="polite">
-            <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>{finGreeting(fin.name)}</div></div>
+            <div className="flex gap-2.5"><Avatar /><div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>{finGreeting(fin.name)}</div></div>
             {fin.messages.map(m => m.role === 'user'
                 ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-[var(--brand-solid)] px-3.5 py-2.5 text-sm leading-relaxed text-white">{m.text}</p></div>
                 : <div key={m.id} className="flex gap-2.5"><Avatar mood={m.pending || m.grounded === 'PENDING' ? 'thinking' : typeof m.grounded === 'object' && m.grounded.status === 'WITHHELD' ? 'unsure' : 'idle'} />
                     <div className="min-w-0 flex-1 space-y-2">
                         {m.note ? <p className="text-xs leading-snug text-[var(--muted)]">{m.note}</p> : null}
-                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}{m.model ? <span className="block text-xs">{m.model}</span> : null}</span></p>
-                            : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--border)]`}>
+                        {m.pending ? <p role="status" className={`rise-in inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md ${paper} px-3.5 py-3 text-sm text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]`}><TypingDots className="text-[var(--brand)]" /><span>{m.step ?? `${fin.name} is thinking`}{m.model ? <span className="block text-xs">{m.model}</span> : null}</span></p>
+                            : !m.text && m.claude?.status !== 'ANSWERED' ? null : <div className={`rounded-2xl rounded-tl-md ${paper} px-3.5 py-2.5 text-sm leading-relaxed ring-1 ring-inset ring-[var(--edge)]`}>
                                 {m.claude ? <ClaudeAnswer reply={m.claude} busy={fin.busy} onAsk={q => void fin.send(q)} onNavigate={href => { if (compact && pathname !== href) stepAside(fin); }} earlier={m.run && m.run.id !== demo.context?.processingId ? m.run.label : null} /> : <p className="whitespace-pre-wrap">{m.text}</p>}
                                 {m.links.length ? <p className="mt-2 flex flex-wrap gap-2">{m.links.map(href => <Link key={href} href={href} onClick={() => { if (compact && pathname !== href) stepAside(fin); }} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]">{FIN_PAGES[href].label}<ArrowUpRight aria-hidden="true" size={13} /></Link>)}</p> : null}
                             </div>}
@@ -394,7 +394,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                         {m.rule ? <div className="rounded-2xl card p-3.5 text-sm"><p className="font-semibold">{m.rule.headline}</p><p className="mt-1 text-[var(--muted-strong)]">{m.rule.interpretation}</p></div> : null}
                     </div>
                 </div>)}
-            {fin.messages.length === 0 ? <div className="flex flex-wrap gap-2 pl-[42px]" aria-label="Suggestions">{suggestionsFor(finPage(pathname), hasRun).map(q => <button key={q} type="button" disabled={fin.busy} onClick={() => void fin.send(q)} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-[13px] font-medium text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)]">{q}</button>)}</div> : null}
+            {fin.messages.length === 0 ? <div className="flex flex-wrap gap-2 pl-[42px]" aria-label="Suggestions">{suggestionsFor(finPage(pathname), hasRun).map(q => <button key={q} type="button" disabled={fin.busy} onClick={() => void fin.send(q)} className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left text-note font-medium text-[var(--muted-strong)] hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)]">{q}</button>)}</div> : null}
         </div>
         <form className={`relative border-t border-[var(--border)] ${compact ? 'p-3' : 'pt-3'}`} onSubmit={e => { e.preventDefault(); submit(); }}>
             <div className="flex items-end gap-2">
@@ -405,7 +405,7 @@ export function FinConversation({ compact = false }: { compact?: boolean }) {
                 <button type="submit" className={`${primaryButton} size-11 shrink-0 px-0`} disabled={!draft.trim() || fin.busy} aria-label="Send">{fin.busy ? <LoaderCircle aria-hidden="true" size={17} className="animate-spin" /> : <Send aria-hidden="true" size={17} />}</button>
             </div>
             <ModelPicker assistant={fin.name} compact={compact} />
-            <p className={`${offered(models) ? '' : 'mt-2 '}text-[11px] leading-snug text-[var(--muted)]`}>{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{current ? `${goesTo(current, { period: hasRun, agent: fin.claude, backup: fin.ai === true })} ` : fin.claude && hasRun ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
+            <p className={`${offered(models) ? '' : 'mt-2 '}text-xs leading-snug text-[var(--muted)]`}>{fin.ai === false && !fin.claude ? `AI is off here, so ${fin.name} answers with fixed rules. ` : ''}{current ? `${goesTo(current, { period: hasRun, agent: fin.claude, backup: fin.ai === true })} ` : fin.claude && hasRun ? 'Your question, the names in this period and the records Claude looks up to answer are sent to Anthropic. ' : ''}{fin.name} is an AI and never types a figure: every number comes from your verified records.</p>
         </form>
     </div>;
 }
@@ -515,9 +515,9 @@ function Switch({ id, checked, label, detail, disabled, onChange }: { id: string
 
 function Choice<T extends string>({ legend, value, options, disabled, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; disabled: boolean; onChange: (next: T) => void }) {
     return <fieldset className="py-2"><legend className="text-sm font-medium">{legend}</legend>
-        <div className="mt-1.5 inline-flex rounded-xl bg-[var(--surface-subtle)] p-1 ring-1 ring-inset ring-[var(--border)]">
+        <div className="mt-1.5 inline-flex rounded-xl bg-[var(--surface-subtle)] p-1 ring-1 ring-inset ring-[var(--edge)]">
             {options.map(o => <button key={o.value} type="button" aria-pressed={value === o.value} disabled={disabled} onClick={() => onChange(o.value)}
-                className={`min-h-9 rounded-lg px-3 text-[13px] font-semibold transition-colors disabled:opacity-50 ${value === o.value ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'text-[var(--muted-strong)] hover:text-[var(--ink)]'}`}>{o.label}</button>)}
+                className={`min-h-9 rounded-lg px-3 text-note font-semibold transition-colors disabled:opacity-50 ${value === o.value ? 'bg-[var(--surface)] text-[var(--ink)] shadow-sm' : 'text-[var(--muted-strong)] hover:text-[var(--ink)]'}`}>{o.label}</button>)}
         </div>
     </fieldset>;
 }

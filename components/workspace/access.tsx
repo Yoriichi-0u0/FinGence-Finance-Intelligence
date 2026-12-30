@@ -26,7 +26,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             <PaperFlow />
             <div className="relative flex items-center gap-3">
                 <Image src="/branding/FinGence_Logo_96.png" width={44} height={44} alt="" unoptimized className="size-10 rounded-xl ring-1 ring-white/10 lg:size-11" />
-                <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-[11px] text-[var(--rail-muted)]">Finance + Intelligence</span></span>
+                <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-xs text-[var(--rail-muted)]">Finance + Intelligence</span></span>
             </div>
             <div className="relative mt-10 hidden max-w-md lg:block">
                 <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Finance and accounting papers, read by AI and checked by code.</h2>

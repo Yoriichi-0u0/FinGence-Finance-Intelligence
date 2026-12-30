@@ -24,7 +24,7 @@ export function Days({ steps, at, onGo, name, fin }: { steps: Step[]; at: number
                 <button type="button" onClick={() => onGo(i)} aria-current={here ? 'step' : undefined} aria-label={`${day(s.day)}: ${stepWords(s, name)}`} className="relative z-[1] flex min-h-11 min-w-11 flex-col items-center rounded-xl text-center">
                     <span className={`grid size-11 place-items-center rounded-full border-2 bg-[var(--canvas)] transition-colors ${here ? 'border-[var(--ink)] shadow-[0_0_0_3px_var(--canvas),0_0_0_5px_var(--ink)]' : done ? 'border-[var(--ink)]' : 'border-[var(--border)]'} ${s.who === 'END' && done ? s.ending.how === 'PERSON' ? '!bg-[var(--need)] !text-[var(--on-need)]' : '!bg-[var(--good)] !text-[var(--on-good)]' : ''}`}>
                         {s.who === 'PAPERS' ? <FileText size={20} /> : s.who === 'BOOKS' ? <BookOpenText size={20} /> : End ? <End size={21} /> : s.who === 'COLLEAGUE' ? <ColleagueFace who={s.name} size={24} /> : <AssistantFace size={27} mood="idle" />}</span>
-                    <span className={`mt-1.5 text-[12px] leading-tight min-[360px]:text-[14px] sm:text-[15px] ${here ? 'font-semibold' : 'text-[var(--muted)]'}`}>{s.who === 'END' && s.ending.how === 'PERSON' ? 'Still open' : day(s.day)}</span>
+                    <span className={`mt-1.5 text-xs leading-tight min-[360px]:text-[14px] sm:text-[15px] ${here ? 'font-semibold' : 'text-[var(--muted)]'}`}>{s.who === 'END' && s.ending.how === 'PERSON' ? 'Still open' : day(s.day)}</span>
                 </button></li>;
         })}</ol>
     </nav>;

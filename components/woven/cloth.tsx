@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { hang, layOut, MONTHS, RISE, outline, stitchAt, type Strand } from '@/lib/woven/layout';
+import { hang, layOut, MONTHS, outline, stitchAt, type Strand } from '@/lib/woven/layout';
 import { KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
 import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
@@ -13,7 +13,7 @@ export const LOOK: Record<Strand['look'], [number, number]> = { strong: [0.76, 1
 const PAPER = 560;
 
 /** What stands on the band over the cloth, tied to it: Fin or its words, then a tag for each open stitch in order of importance and a line for those that do not fit. Under the cloth, what it shows and how to read it. */
-export type Hanging = { ids: string[]; tag: (id: string) => ReactNode; /** What stands on that tag. */ above?: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; words: ReactNode; legend?: ReactNode };
+export type Hanging = { /** What the cloth shows, as the heading of its section. */ title?: string; ids: string[]; tag: (id: string) => ReactNode; /** What stands on that tag. */ above?: (id: string) => ReactNode; more?: (ids: string[]) => ReactNode; words: ReactNode; legend?: ReactNode };
 
 /**
  * The run as woven cloth: every payment and receipt is one stitch, the bank above and the books below, so a gap is
@@ -53,7 +53,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
     const share = (x: number) => `${(x / cloth.width) * 100}%`;
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
-    const colours = <ul aria-label="Thread colours" className="on-loom flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[var(--muted-strong)] sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>;
+    const colours = <ul aria-label="Thread colours" className="on-loom flex flex-wrap gap-x-4 gap-y-1.5 text-note text-[var(--muted-strong)] sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>;
 
     return <figure ref={whole} className={`relative isolate m-0 min-w-0 ${className}`}>
         {/* What is open is the first thing under the headline, on the same band, and as wide as the page. Each tag ends at the same height, so a longer one
@@ -66,12 +66,14 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
             </li>)}</ul></div> : null}
         </div> : null}
         <div className={`card relative z-[1] rounded-3xl px-4 pb-5 sm:px-5 sm:pb-6 ${hanging ? 'mt-[30px] pt-[19px]' : 'pt-4'}`}>
+        {/* One line of a fixed height, as the strings are measured over it; a string passes behind its words. */}
+        {hanging ? <h2 className="relative z-[3] h-9 text-[19px] font-bold leading-7 tracking-[-0.015em] sm:text-[20px]"><span className="bg-[var(--loom)] pr-2 print:bg-transparent">{hanging.title}</span></h2> : null}
         <div className="relative flex gap-4">
-            <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-[13px] leading-4 text-[var(--muted)] sm:block">
+            <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
             </div>
             <div className="min-w-0 flex-1">
-                <div aria-hidden="true" className="on-loom pointer-events-none relative z-[3] text-[13px] text-[var(--muted)]" style={{ height: MONTHS }}>{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: share(m.x), width: share(m.width) }}><span className="bg-[var(--loom)] print:hidden">{names[i].text}</span><span className="hidden print:inline">{onPaper[i].text}</span></span>)}</div>
+                <div aria-hidden="true" className="on-loom pointer-events-none relative z-[3] text-note text-[var(--muted)]" style={{ height: MONTHS }}>{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: share(m.x), width: share(m.width) }}><span className="bg-[var(--loom)] print:hidden">{names[i].text}</span><span className="hidden print:inline">{onPaper[i].text}</span></span>)}</div>
                 <div ref={frame} data-cloth="" className="relative" style={{ height: cloth.height }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
                     <p id={about} className="sr-only">{clothSummary(woven)} Arrow keys move one record at a time, Page Up and Page Down one month.</p>
                     <input type="range" min={1} max={last + 1} value={reading + 1} aria-label="Every payment and receipt, by date" aria-valuetext={spoken(woven.stitches[reading], woven.currency)} aria-describedby={about}
@@ -85,7 +87,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                         {hung.map(t => <g key={t.id} stroke="var(--need)" strokeWidth={2.6} className="print:stroke-[var(--ink)] forced-colors:stroke-[var(--ink)]"><path d={t.string} stroke="var(--on-need)" strokeWidth={6} /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} /></g>)}
                     </svg> : null}
                     {mark ? <svg {...picture} className="on-loom pointer-events-none absolute inset-0 overflow-visible"><path d={outline(mark)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
-                    {mark && words ? <div aria-hidden="true" className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--tone-section)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border-strong)]"
+                    {mark && words ? <div aria-hidden="true" className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--tone-section)] px-3.5 py-2.5 text-note leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border-strong)]"
                         style={{ left: Math.min(Math.max(mark.x, 144), Math.max(144, width - 144)), ...(above ? { bottom: cloth.height - mark.y + mark.half + 12 } : { top: mark.y + mark.half + 12 }) }}>
                         <p className="font-semibold text-[var(--ink)]">{words.payee}</p>
                         {words.sides.map((s, i) => <p key={i} className="tabular-nums">{s}</p>)}
@@ -94,7 +96,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                 </div>
             </div>
         </div>
-        {hanging ? <div className="mt-5 space-y-3 sm:pl-32">{colours}{hanging.legend}</div> : <figcaption className="mt-4 text-[13px] text-[var(--muted-strong)]">
+        {hanging ? <div className="mt-5 space-y-3 sm:pl-32">{colours}{hanging.legend}</div> : <figcaption className="mt-4 text-note text-[var(--muted-strong)]">
             {colours}<ul aria-label="What each stitch means" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 sm:mt-0">{STITCH_KINDS.filter(k => woven.counts[k]).map(k => <li key={k} className="flex items-center gap-2"><Stitch kind={k} />{KIND[k].title} <b className="tabular-nums text-[var(--ink)]">{woven.counts[k]}</b></li>)}</ul>
         </figcaption>}
         </div>

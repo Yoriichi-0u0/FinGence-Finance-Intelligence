@@ -57,7 +57,7 @@ export function TeamWord({ processingId, item, className = '' }: { processingId:
     const said = useMemo(() => here && answers?.length && item.startsWith('bank:') ? answersAbout(here, item.slice('bank:'.length), answers) : [], [here, answers, item]);
     return said.length ? <ul aria-label={`What the team told ${name}`} className={`space-y-2 text-[14px] leading-snug text-[var(--muted)] print:hidden ${className}`}>{said.map(a => <li key={a.id} data-told="" className="flex items-start gap-1.5">
         <MessageSquareQuote aria-hidden="true" size={16} className="mt-px shrink-0 text-[var(--brand)]" />
-        <span className="min-w-0 break-words"><b className="font-semibold text-[var(--ink)]">{whoDid(a)} told {name}</b>, {day(a.at)}: <span className="text-[var(--ink)]">“{a.answer}”</span>{a.about ? <span className="mt-0.5 block text-[13px]">The question then: {a.about}</span> : null}</span>
+        <span className="min-w-0 break-words"><b className="font-semibold text-[var(--ink)]">{whoDid(a)} told {name}</b>, {day(a.at)}: <span className="text-[var(--ink)]">“{a.answer}”</span>{a.about ? <span className="mt-0.5 block text-note">The question then: {a.about}</span> : null}</span>
     </li>)}</ul> : null;
 }
 
@@ -125,7 +125,7 @@ export function AskingShown({ c, answers }: { c: ProcessingContext; answers: Tea
                     <div className="mt-2 flex flex-wrap gap-2"><button type="submit" className={primaryButton} disabled={busy || editing.words.trim().length < 2}>Save</button><button type="button" className={button} onClick={() => setEditing(null)}>Cancel</button></div>
                 </form> : <>
                     {a.answer === null ? null : <p className="mt-1 break-words text-[16px] font-semibold leading-snug">“{a.answer}”</p>}
-                    <p className="mt-0.5 text-[13px] text-[var(--muted)]">{a.answer === null ? `No answer. Set aside by ${who === 'You' ? 'you' : who}` : who === 'You' ? 'You said this' : `${who} said this`}, {day(a.at)}</p>
+                    <p className="mt-0.5 text-note text-[var(--muted)]">{a.answer === null ? `No answer. Set aside by ${who === 'You' ? 'you' : who}` : who === 'You' ? 'You said this' : `${who} said this`}, {day(a.at)}</p>
                     {may ? <div className="-ml-2.5 flex flex-wrap"><button type="button" className={small} disabled={busy} onClick={() => setEditing({ id: a.id, words: a.answer ?? '' })}>{a.answer === null ? 'Answer it' : 'Change'}<span className="sr-only">: {a.question}</span></button>{a.answer === null ? null : <button type="button" className={small} disabled={busy} onClick={() => void change(a.id, null)}>Remove<span className="sr-only">: {a.question}</span></button>}</div> : null}
                 </>}
             </li>; })}</ul>

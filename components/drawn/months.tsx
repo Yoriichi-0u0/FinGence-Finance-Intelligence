@@ -15,7 +15,7 @@ export function MonthsDrawn({ plan, className = '' }: { plan: Plan; className?: 
             <line x1="0" x2="100%" y1={HIGH + 2} y2={HIGH + 2} stroke="var(--ink)" strokeWidth="2" />
             <line x1={`${past.length * w}%`} x2={`${past.length * w}%`} y1="0" y2={HIGH * 2 + 4} stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" />
         </svg>
-        <div aria-hidden="true" className="relative mt-1.5 h-5 text-[13px] text-[var(--muted)]"><span className="absolute left-0">{monthName(all[0].period)}</span><span className="absolute whitespace-nowrap font-semibold text-[var(--ink)]" style={{ left: `${past.length * w}%` }}>Planned</span><span className="absolute right-0 max-sm:hidden">{monthName(all.at(-1)!.period)}</span></div>
+        <div aria-hidden="true" className="relative mt-1.5 h-5 text-note text-[var(--muted)]"><span className="absolute left-0">{monthName(all[0].period)}</span><span className="absolute whitespace-nowrap font-semibold text-[var(--ink)]" style={{ left: `${past.length * w}%` }}>Planned</span><span className="absolute right-0 max-sm:hidden">{monthName(all.at(-1)!.period)}</span></div>
         <figcaption className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)]"><span className="flex items-center gap-2"><span aria-hidden="true" className="size-3 bg-[var(--chart-in)] print:[print-color-adjust:exact]" />Money in</span><span className="flex items-center gap-2"><span aria-hidden="true" className="size-3 bg-[var(--chart-out)] print:[print-color-adjust:exact]" />Money out</span><span className="sr-only">For {past.length} months that happened and {plan.projection.length} planned ones. The figures are in the table under it.</span></figcaption>
     </figure>;
 }

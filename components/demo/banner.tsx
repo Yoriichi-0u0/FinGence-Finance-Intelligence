@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Building2, Cpu, FileText, Fingerprint, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Building2, Cpu, FileText, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { useDemoProcessing } from './context';
 import { usesOwnDocuments } from './shared';
@@ -14,8 +14,8 @@ const TONE = {
     brand: 'bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-[var(--brand-line)]',
     warn: 'bg-[var(--warn-soft)] text-[var(--warn-ink)] ring-[var(--warn-line)]',
 } as const;
-function Chip({ tone = 'plain', icon, title, children }: { tone?: keyof typeof TONE; icon: React.ReactNode; title?: string; children: React.ReactNode }) {
-    return <span className={`${chip} ${TONE[tone]}`} title={title}>{icon}<span className="min-w-0 truncate">{children}</span></span>;
+function Chip({ tone = 'plain', icon, title, wraps = false, children }: { /** Words that have to be read whole, also on a phone. */ wraps?: boolean; tone?: keyof typeof TONE; icon: React.ReactNode; title?: string; children: React.ReactNode }) {
+    return <span className={`${chip} ${TONE[tone]}`} title={title}>{icon}<span className={wraps ? 'min-w-0 text-wrap' : 'min-w-0 truncate'}>{children}</span></span>;
 }
 
 /**
@@ -46,15 +46,14 @@ export function DemoBanner() {
         if (!savedChip && !setAside) return null;
         return <aside aria-label="Processing status" className="mb-5 flex flex-wrap items-center gap-1.5 print:hidden">{savedChip}{setAside}</aside>;
     }
-    return <aside aria-label="Processing status" className="-mx-4 mb-5 [scrollbar-width:none] flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 sm:[&>*]:shrink print:hidden">
+    return <aside aria-label="Processing status" className="-mx-4 mb-3 [scrollbar-width:none] sm:mb-5 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 sm:[&>*]:shrink print:hidden">
         {session ? <Chip tone="brand" icon={<Building2 aria-hidden="true" size={13} />}>{session.organization.name}</Chip>
-            : <Chip icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
+            : <Chip wraps icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
         {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
             <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
         {status === 'ready' && context ? s ? <>
             <Chip icon={<FileText aria-hidden="true" size={13} />}>{usesOwnDocuments(context) ? 'Your documents' : 'Sample documents'}</Chip>
             {method}
-            {technical ? <Chip icon={<Fingerprint aria-hidden="true" size={13} className="text-[var(--brand)]" />} title={context.processingId}>Processing <code className="text-[var(--ink)]">{context.processingId.slice(0, 12)}…</code></Chip> : null}
         </> : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
             // Signed in, a method describes a run, so before there is one only "AI is off" is worth saying.
             // Today and History already offer the team's work; any other page points there.

@@ -183,6 +183,9 @@ describe('what is tied to the cloth', () => {
             expect(t.ring).toMatchObject({ x: expect.closeTo(m.x, 0), y: expect.closeTo(m.y, 0) }); expect(t.ring.r).toBeGreaterThan(m.wide);
         }
     });
+    it('leads only as far as the month on a phone, where a string over the narrow cloth hid it and ran on into the menu below', () => {
+        for (const t of hang(layOut(w, 326), some(2), { left: 16, right: 16 })) { const end = Number(/V([\d.-]+)$/.exec(t.string)![1]); expect(end).toBeLessThan(-MONTHS + 1); expect(t.ring.y).toBeGreaterThan(0); }
+    });
     it('never crosses two strings, also when all their stitches are far from the tags', () => {
         // They go sideways at the same heights, so keeping their order at both ends keeps it all the way.
         const l = layOut(w, 1200), early = w.stitches.filter((_, i) => [4, 9, 30].includes(i)).map(x => x.id);

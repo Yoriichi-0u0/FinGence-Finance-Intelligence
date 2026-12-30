@@ -80,7 +80,7 @@ describe('Signal ledger on the results pages', () => {
         // The same payment when nothing about it is unusual: still one, now from Reconciliation.
         const calm = { ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } } as typeof c;
         expect(view('today', calm)).toContain('One payment in 2025 has no explanation');
-        expect(view('today', calm)).toMatch(/Kilat Demo Trading −7,450\.00/);
+        expect(view('today', calm)).toMatch(/Kilat Demo Trading MYR −7,450\.00/);
         expect(view('today', calm).match(/See the details/g)).toHaveLength(1);
         expect(view('today', calm)).not.toContain('not explained');
     });

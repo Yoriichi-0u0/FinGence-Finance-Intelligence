@@ -132,10 +132,10 @@ export function outline(m: Mark, gap = 5): string {
 
 /** Something open, tied to its stitch: a ring around the stitch, a string, where its tag stands over the cloth, and where along the tag (`tie`) the string is tied. */
 export type Hung = { id: string; left: number; width: number; tie: number; ring: { x: number; y: number; r: number }; string: string };
-/** The room for the month names over the cloth, how far over those the tags end (the foot of the band, its finished edge, and the top of the card the cloth is in), and how far above a tag's lower edge its string is tied. */
-export const MONTHS = 28, RISE = 62, HOLE = 12;
+/** The room for the month names over the cloth, how far over those the tags end (the foot of the band, its finished edge, the top of the card the cloth is in, and its title), and how far above a tag's lower edge its string is tied. */
+export const MONTHS = 28, RISE = 98, HOLE = 12;
 /** The least a tag can be beside others over a wide cloth and on a phone, how near its corner a string is tied, and the gap between two. */
-const CORNER = 40, LEAST = 300, LEAST_NARROW = 140, TAG_GAP = 12, MOST = 3;
+const CORNER = 40, LEAST = 300, LEAST_NARROW = 140, NARROW = 480, TAG_GAP = 12, MOST = 3;
 
 /** Where the note for a point goes: on the side with more room, and never wider than that side. */
 export function notePlace(x: number, width: number): { maxWidth: number; left?: number; right?: number } {
@@ -148,7 +148,7 @@ export function notePlace(x: number, width: number): { maxWidth: number; left?: 
  * what is open is the widest and first thing on the page. They keep the order of their stitches, so no two strings have to cross.
  */
 export function hang(l: Layout, ids: string[], beyond: { left: number; right: number }): Hung[] {
-    const room = l.width + beyond.left + beyond.right, least = l.width < 480 ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
+    const room = l.width + beyond.left + beyond.right, least = l.width < NARROW ? LEAST_NARROW : LEAST, fit = Math.max(1, Math.min(MOST, Math.floor((room + TAG_GAP) / (least + TAG_GAP))));
     const marks = ids.flatMap(id => l.marks.find(m => m.stitch.id === id) ?? []).slice(0, fit).sort((a, b) => a.x - b.x || a.y - b.y);
     const width = (room - TAG_GAP * (marks.length - 1)) / marks.length, left = marks.map((_, i) => i * (width + TAG_GAP) - beyond.left);
     return marks.map((m, i) => {
@@ -157,7 +157,7 @@ export function hang(l: Layout, ids: string[], beyond: { left: number; right: nu
         const x = Math.max(left[i] + CORNER, Math.min(m.x, left[i] + width - CORNER)), y = -(MONTHS + RISE + HOLE), r = Math.max(m.wide, m.half, 6) + 4, across = -MONTHS - 4, bend = (across - y) * 0.6;
         return {
             id: m.stitch.id, left: r1(left[i]), width: r1(width), tie: r1(x), ring: { x: r1(m.x), y: r1(m.y), r: r1(r) },
-            string: `M${r1(x)} ${r1(y)}C${r1(x)} ${r1(y + bend)} ${r1(m.x)} ${r1(across - bend)} ${r1(m.x)} ${r1(across)}V${r1(m.y - r)}`,
+            string: `M${r1(x)} ${r1(y)}C${r1(x)} ${r1(y + bend)} ${r1(m.x)} ${r1(across - bend)} ${r1(m.x)} ${r1(across)}V${r1(l.width < NARROW ? -MONTHS - 2 : m.y - r)}`,
         };
     });
 }

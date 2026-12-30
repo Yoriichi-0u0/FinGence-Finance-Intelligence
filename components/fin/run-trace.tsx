@@ -29,9 +29,9 @@ export function RunTrace({ stages, processing, ended, failed = false }: { stages
         <ol role="log" aria-live="polite" aria-label={`${name}'s narration of this run`} className="mt-3 space-y-2 pl-1">
             {lines.map(line => <TraceItem key={line.id} line={line} />)}
         </ol>
-        {ended ? <div className="rise-in mt-3 space-y-2 rounded-2xl bg-[var(--surface-subtle)] px-3.5 py-3 text-sm ring-1 ring-inset ring-[var(--border)]">
+        {ended ? <div className="rise-in mt-3 space-y-2 rounded-2xl bg-[var(--surface-subtle)] px-3.5 py-3 text-sm ring-1 ring-inset ring-[var(--edge)]">
             <p className="font-semibold">{closingLine(stages, failed)}</p>
-            {showMood && mood ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--muted-strong)]">
+            {showMood && mood ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-[var(--muted-strong)]">
                 <span>{mood.line}</span>
                 {mood.link && mood.link !== '/data' ? <Link href={mood.link} className="inline-flex min-h-8 items-center gap-1 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2">Open {FIN_PAGES[mood.link].label}<ArrowUpRight aria-hidden="true" size={13} /></Link> : null}
             </p> : null}
@@ -54,7 +54,7 @@ function TraceItem({ line }: { line: TraceLine }) {
         <div className="min-w-0 text-sm">
             <p><span className="font-medium">{line.text}</span>{line.checks?.total ? <span className="tabular-nums text-[var(--muted)]"> · {line.checks.passed} of {line.checks.total} {line.checks.total === 1 ? 'check' : 'checks'}</span> : null}
                 <span className="sr-only">{line.state === 'done' ? ', passed' : line.state === 'set-aside' ? ', set aside' : ', not run'}</span></p>
-            {line.detail && line.state !== 'done' ? <p className="mt-0.5 text-[13px] leading-snug text-[var(--muted-strong)]">{line.detail}</p> : null}
+            {line.detail && line.state !== 'done' ? <p className="mt-0.5 text-note leading-snug text-[var(--muted-strong)]">{line.detail}</p> : null}
         </div>
     </li>;
 }

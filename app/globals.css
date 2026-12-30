@@ -40,7 +40,7 @@
   --thread-3: #d8018c;
   --thread-4: #ba5903;
   --thread-5: #7c00f2;
-  --thread-6: #48474e;
+  --thread-6: #56565c;
   --warp: rgb(17 17 22 / 0.14);
   /* The loom the cloth hangs on is a section like any other. */
   --loom: var(--tone-section);
@@ -296,7 +296,7 @@
   :root:not([data-theme="light"]) {
     --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
     --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
-    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-orange-100: #4a2a14; --color-orange-950: #ffe3d1; --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
     --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
     --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
     --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
@@ -311,7 +311,7 @@
   :root[data-theme="dark"] {
     --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
     --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
-    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-orange-100: #4a2a14; --color-orange-950: #ffe3d1; --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
     --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
     --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
     --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
@@ -396,6 +396,20 @@
   --font-weight-bold: 600;
   --font-weight-extrabold: 600;
   --font-weight-black: 600;
+}
+
+/* Small print: never under 14 px on a phone, where it is read at arm's length; a step smaller from 640 px up. */
+@utility text-note {
+  font-size: 14px;
+  @media (width >= 40rem) {
+    font-size: 13px;
+  }
+}
+@media (width < 40rem) {
+  :root {
+    --text-xs: 0.875rem;
+    --text-xs--line-height: calc(1.25 / 0.875);
+  }
 }
 
 @layer base {

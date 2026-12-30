@@ -50,7 +50,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
 
     return <figure className="m-0 min-w-0">
         <div ref={frame} className="relative touch-pan-y" style={{ height: HEIGHT }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
-            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 text-[13px]">
+            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 text-note">
                 <defs>
                     <pattern id={`${id}sewn`} width="8" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H8" stroke="var(--brand)" strokeWidth="1" opacity="0.4" /></pattern>
                     <pattern id={`${id}loose`} width="9" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="var(--brand)" strokeWidth="1" opacity="0.5" /></pattern>
@@ -67,7 +67,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
                 {all.map((o, i) => { const name = named(o, i); return name ? <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor={i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'middle'} fill="var(--muted)">{name}</text> : null; })}
                 {here ? <><path d={`M${x(at!).toFixed(1)} ${TOP}V${HEIGHT - FOOT}`} stroke="var(--border-strong)" /><circle cx={x(at!)} cy={y(here.value)} r={5} fill="var(--here)" stroke="var(--brand)" strokeWidth={2.5} /></> : null}
             </svg>
-            {here ? <div aria-hidden="true" className="pointer-events-none absolute top-8 z-10 w-max rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-[13px] leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]" style={notePlace(x(at!), width)}>
+            {here ? <div aria-hidden="true" className="pointer-events-none absolute top-8 z-10 w-max rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-note leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]" style={notePlace(x(at!), width)}>
                 <p className="font-semibold text-[var(--ink)]">{here.label}</p>
                 <p className="tabular-nums">{plan ? 'Planned' : line.of === 'balance' ? 'Month end' : 'Since the start'} {amount(here.value)}</p>
                 {plan && plan.low !== null ? <p className="tabular-nums">Usually within {amount(plan.value - plan.low)}</p> : null}

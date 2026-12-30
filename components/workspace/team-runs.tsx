@@ -82,7 +82,7 @@ export function useOpenRun() {
 export function Person({ run }: { run: TeamRun }) {
     const name = whoDid(run);
     return <span className="inline-flex min-w-0 items-center gap-1.5" title={run.by ?? undefined}>
-        <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold uppercase ${run.mine ? 'bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-strong)]'}`}>{name[0]}</span>
+        <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full text-xs font-bold uppercase ${run.mine ? 'bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'bg-[var(--surface-sunken)] text-[var(--muted-strong)]'}`}>{name[0]}</span>
         <span className="truncate font-medium text-[var(--muted-strong)]">{name}</span>
     </span>;
 }
@@ -92,7 +92,7 @@ export function Trust({ run }: { run: TeamRun }) {
     const c = run.confidence;
     if (c.status !== 'MEASURED') return <span className="whitespace-nowrap">No confidence figure</span>;
     return c.band === 'HIGH' ? <span className="whitespace-nowrap tabular-nums">{c.percent}% confidence</span>
-        : <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums ${c.band === 'LOW' ? 'bg-[var(--bad-soft)] text-[var(--bad-ink)]' : 'bg-[var(--warn-soft)] text-[var(--warn-ink)]'}`}>{c.percent}% confidence, {c.band === 'LOW' ? 'low' : 'check advised'}</span>;
+        : <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-note font-semibold tabular-nums ${c.band === 'LOW' ? 'bg-[var(--bad-soft)] text-[var(--bad-ink)]' : 'bg-[var(--warn-soft)] text-[var(--warn-ink)]'}`}>{c.percent}% confidence, {c.band === 'LOW' ? 'low' : 'check advised'}</span>;
 }
 
 /** One piece of work on one line: the period, who did it and when, and Open. Everything else waits under Details. */

@@ -10,7 +10,7 @@ export function JoinedFilesPanel({ joined }: { joined: JoinedFiles[] }) {
         <div className="divide-y divide-[var(--border)]">{joined.map(j => <section key={j.side} className="px-4 py-4 text-sm sm:px-5">
             <h3 className="text-[15px] font-semibold">{j.files.length} {j.side === 'BANK' ? 'bank statements' : 'ledgers'} joined, {periodWords(j.months)}</h3>
             <ul className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-                {j.checks.map(k => <li key={k.id} className="flex gap-2"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-[var(--good)]" /><span>{k.label}<span className="block text-[13px] text-[var(--muted)]">{k.detail}</span></span></li>)}
+                {j.checks.map(k => <li key={k.id} className="flex gap-2"><Check aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-[var(--good)]" /><span>{k.label}<span className="block text-note text-[var(--muted)]">{k.detail}</span></span></li>)}
             </ul>
             {j.notes.length ? <ul aria-label="Not checked" className="mt-3 space-y-1.5">{j.notes.map(n => <li key={n} className="flex gap-2 text-[var(--muted-strong)]"><CircleSlash aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-[var(--muted)]" /><span>{n}</span></li>)}</ul> : null}
         </section>)}</div>

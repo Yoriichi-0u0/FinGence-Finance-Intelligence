@@ -6,6 +6,7 @@ import { entriesCsv, RESOLUTION_LABEL, RESOLUTIONS, type ReconciliationOutcome, 
 import { entryGroups } from '@/lib/reconciliation/entry-groups';
 import { Callout, button, money } from './shared';
 import { FinStop } from '@/components/fin/round';
+import { Sign, type SignName } from '@/components/signs';
 import { EarlierCount, EarlierNotes, Handling } from '@/components/workspace/handling';
 import { namesOf } from '@/lib/history/earlier';
 import { BookedTwice } from '@/components/workspace/join-months';
@@ -16,6 +17,7 @@ const NOBODY = new Map<string, string>();
 type Group = Resolution | 'UNIDENTIFIED';
 /** Plain-language order: what needs attention first, then what FinGence did. */
 const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING_OPEN', 'TIMING_CLEARED', 'MATCHED_LATE', 'MATCHED_BY_AMOUNT'];
+const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'way', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
 const HEADING: Record<Resolution, string> = {
     UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: 'On their way: expected on the next statement',
     TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
@@ -37,26 +39,26 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = 
         const url = URL.createObjectURL(new Blob([entriesCsv(o.entries)], { type: 'text/csv' }));
         const a = document.createElement('a'); a.href = url; a.download = `fingence-correcting-entries-${o.scope.periods.replace('/', '-to-')}.csv`; a.click(); URL.revokeObjectURL(url);
     };
-    return <Panel title="What FinGence did" eyebrow="Reconciled automatically · no approval needed">
-        <div className="space-y-4 p-4 sm:p-5">
+    return <Panel sign="compare" title="What FinGence did" eyebrow="Automatic, no approval needed">
+        <div className="space-y-3.5 p-4 sm:space-y-4 sm:px-6 sm:pb-6">
             {said ? null : <Callout role="status" tone={!o.attention.length && !unidentified.size && (o.status === 'BALANCED' || o.status === 'BALANCED_AFTER_ENTRIES') ? 'good' : 'warn'}>{o.summary}</Callout>}
-            <div className="space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} id={needs(g) ? `open-${g.toLowerCase()}` : undefined} data-fold="" open={needs(g)} className="group scroll-mt-20 rounded-xl border border-[var(--border)]">
-                <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold ${needs(g) ? 'text-[var(--warn-ink)]' : ''}`}><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${needs(g) ? 'bg-[var(--warn)]' : g === 'ENTRY_PREPARED' || g === 'TIMING_OPEN' ? 'bg-[var(--brand)]' : 'bg-[var(--good)]'}`} />{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
+            <div className="space-y-1.5 sm:space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} id={needs(g) ? `open-${g.toLowerCase()}` : undefined} data-fold="" open={needs(g)} className="group scroll-mt-20 rounded-xl bg-[var(--surface)]">
+                <summary className="flex min-h-13 cursor-pointer items-center gap-2 px-3 py-1.5"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-[14.5px] leading-snug font-semibold sm:text-[15px]`}>{needs(g) ? <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--need)] ring-2 ring-inset ring-[var(--need-edge)]"><Sign name="unknown" size={20} /></span> : <Sign name={SIGN_OF[g]} size={28} />}{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
                 <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{shown.filter(i => groupOf(i) === g).map(i => <li key={i.id} className="px-3 py-2.5 text-sm leading-relaxed">{needs(g) ? <FinStop at={itemOf(i)} edge={false} /> : null}{i.summary}
                     {!processingId ? null : needs(g) ? <Handling processingId={processingId} item={itemOf(i)} names={names.get(i.id)} about={i.summary} className="mt-1" /> : <EarlierNotes processingId={processingId} names={names.get(i.id)!} className="mt-1.5" />}
                     <details data-fold="" className="mt-0.5 text-xs text-[var(--muted)]"><summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Details</summary><p>{i.date} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {i.description}</p><p>{RESOLUTION_LABEL[i.resolution]}: {i.rule}{i.note ? ` ${i.note}` : ''}</p></details>
                 </li>)}</ul>
             </details>)}</div>
             {o.entries.length ? <section>
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Correcting entries ({o.entries.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download entries (CSV)</button></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Correcting entries ({o.entries.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download<span className="max-sm:sr-only"> entries</span> (CSV)</button></div>
                 {processingId ? <BookedTwice processingId={processingId} /> : null}
-                <ul aria-label="Correcting entries prepared by FinGence" className="mt-3 divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">{entryGroups(o.entries, payees).map(g => <li key={g.key}><details data-fold="">
+                <ul aria-label="Correcting entries prepared by FinGence" className="mt-3 divide-y divide-[var(--border)] overflow-hidden rounded-xl bg-[var(--surface)]">{entryGroups(o.entries, payees).map(g => <li key={g.key}><details data-fold="">
                     <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 hover:bg-[var(--surface-subtle)]">
-                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.what}</span> <span className="block text-[13px] leading-snug text-[var(--muted)]">{g.how}</span></span>{' '}
+                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.what}</span> <span className="block text-note leading-snug text-[var(--muted)]">{g.how}</span></span>{' '}
                         <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums">{currency} {g.amount}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
-                        {g.check ? <span className="block basis-full text-pretty text-[13px] leading-snug">{g.check}</span> : null}
+                        {g.check ? <span className="block basis-full text-pretty text-note leading-snug">{g.check}</span> : null}
                     </summary>
-                    <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-[13px]">{g.entries.map(e => <li key={e.id} className="flex items-start justify-between gap-4 py-2">
+                    <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-note">{g.entries.map(e => <li key={e.id} className="flex items-start justify-between gap-4 py-2">
                         <span className="min-w-0"><span className="block break-words font-medium">{e.description}</span> <span className="block text-[var(--muted)]"><span className="whitespace-nowrap tabular-nums">{e.date}</span>. Debit {e.debit.account}, credit {e.credit.account}</span>{e.check && g.check !== e.check ? <span className="mt-1 block text-pretty leading-snug">{e.check}</span> : null}</span>{' '}
                         <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{money(currency, e.debit.amount)}</span>
                     </li>)}</ul>

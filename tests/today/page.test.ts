@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { createElement, type ReactNode } from 'react';
@@ -20,12 +21,12 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
         expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
-        expect(headings(html, 2)).toEqual(['Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'How FinGence checked']);
+        expect(headings(html, 2)).toEqual(['All payments and receipts', 'Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
         const tag = html.match(/<a [^>]*href="\/anomalies"[^>]*>(?:(?!<\/a>).)*Kilat(?:(?!<\/a>).)*<\/a>/s)![0];
-        expect(words(tag)).toMatch(/21 October Kilat Demo Trading −7,450\.00 Not in your books\. Find out what it was for, record it, then process again\. See the details/);
+        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for, record it, then process again\. See the details/);
     });
     it('gives cash in, cash out, net movement, the balance and the plan', () => {
         expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');
@@ -46,7 +47,13 @@ describe('the page', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
     it('has a sign at each part, so it is known before it is read, and one cloth', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you/.test(heading)) expect(heading).toContain('data-sign='); }
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you|All payments and receipts/.test(heading)) expect(heading).toContain('data-sign='); }
+    });
+    // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
+    it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
+        const band = html.slice(html.indexOf('<h1'), html.indexOf('data-cloth')); expect(band.match(/See the details/g)).toHaveLength(1); expect(readFileSync('components/demo/today.tsx', 'utf8').match(/<FinOffer/g)).toHaveLength(1);
+        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('legend: <>'));
+        expect(text).toContain('Each shape is one of them: the bigger, the more money.');
     });
     // The owner, 30 December 2026: "eye leading on what need helps". One yellow card says it, and the rest of the page only points to it.
     it('has yellow only for what needs a person: one card for each, and small marks where the same thing comes up again', () => {
@@ -93,7 +100,7 @@ describe('what it must never offer', () => {
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
+        expect(headings(page, 2)).toEqual(['All payments and receipts', 'Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
         expect(words(page)).toContain('Nothing hangs loose.');
     });
     it('hangs the first few and says where the rest are', () => {

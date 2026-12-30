@@ -23,9 +23,9 @@ export function Mornings({ data, shown, children }: { data: InboxView; shown: Mo
     if (!all.length) return null;
     const across = { gridTemplateColumns: `2.25rem repeat(${days}, minmax(0, 1fr))` };
     return <div className="print:hidden">
-        <div aria-hidden="true" className="grid gap-1.5 pb-1.5 text-center text-[13px] text-[var(--muted)]" style={across}><span />{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].slice(0, days).map(d => <span key={d}>{d}</span>)}</div>
+        <div aria-hidden="true" className="grid gap-1.5 pb-1.5 text-center text-note text-[var(--muted)]" style={across}><span />{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].slice(0, days).map(d => <span key={d}>{d}</span>)}</div>
         <ol className="grid gap-1.5">{weeks.map((week, w) => { const first = week.find(Boolean)!, month = asDay(first.date, { month: 'short' }), before = weeks[w - 1]?.find(Boolean); return <li key={first.date} className="grid items-center gap-1.5" style={across}>
-            <span aria-hidden="true" className="text-[13px] text-[var(--muted)]">{!before || asDay(before.date, { month: 'short' }) !== month ? month : ''}</span>
+            <span aria-hidden="true" className="text-note text-[var(--muted)]">{!before || asDay(before.date, { month: 'short' }) !== month ? month : ''}</span>
             {week.map((d, i) => {
                 if (!d) return <span key={i} />;
                 const here = d.mornings.includes(shown!), look = `flex h-11 w-full items-center justify-center rounded-[10px] text-[15px] font-semibold tabular-nums ${LOOK[d.state]}`, said = <><span aria-hidden="true">{Number(d.date.slice(8))}</span><span className="sr-only">{asDay(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: {DAY_WORDS[d.state]}{here ? ', shown on this page' : ''}</span></>;
@@ -33,7 +33,7 @@ export function Mornings({ data, shown, children }: { data: InboxView; shown: Mo
                     : <span key={d.date} data-day={d.state} className={look}>{said}</span>;
             })}
         </li>; })}</ol>
-        <ul aria-label="What the days show" className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[var(--muted)]">{kinds.map(k => <Key key={k} of={k} />)}</ul>
+        <ul aria-label="What the days show" className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-note text-[var(--muted)]">{kinds.map(k => <Key key={k} of={k} />)}</ul>
         <div aria-live="polite" className="mt-4 border-t border-[var(--border)] pt-3.5">{chosen ? <><h3 className="text-[17px] font-bold leading-snug">{asDay(chosen.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>{children(besides(chosen, shown))}</> : <p className="text-[15px] text-[var(--muted)]">Choose a day to read what was said.</p>}</div>
     </div>;
 }

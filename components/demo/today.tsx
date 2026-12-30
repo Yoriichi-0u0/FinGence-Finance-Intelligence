@@ -55,7 +55,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
     // Nothing is open and nothing is in doubt: then the page says so before anything else.
     const calm = !n && !notes.length && sound;
     return <div className="@container">
-        <header className="wide-ground dyed pb-4 pt-2 [--ground:var(--place)] @[60rem]:pr-56 print:pr-0">
+        <header className="wide-ground dyed pb-4 [--ground:var(--place)] sm:pt-2">
             {/* The top bar says this on a screen. */}
             <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
             <h1 className="flex items-center gap-3.5 text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:gap-5 @[46rem]:text-[46px]">{calm ? <Sign name="fine" size={56} className="@[46rem]:size-[68px]" /> : null}<span className="max-w-[22ch] @[46rem]:max-w-none">{t.headline}</span></h1>
@@ -64,15 +64,16 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         <Cloth woven={t.woven} still={still} hang={{
             ids: t.open.map(o => o.id), more: ids => <More open={ids.map(id => tags.get(id)!)} shown={n - ids.length} />,
             above: id => <FinStands at={tags.get(id)!.item} />,
-            tag: id => <Tag open={tags.get(id)!}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
-            words: led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" />
-                // There is one Fin: while it is open beside the page, it is not here too. On a phone it is in the bar above.
-                : <div className="mb-3 flex items-center gap-3.5 empty:hidden @[60rem]:absolute @[60rem]:bottom-full @[60rem]:right-0 @[60rem]:mb-3">{fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`hidden shrink-0 @[60rem]:block ${out ? 'invisible' : ''}`}><AssistantFace size={64} mood={face} onBand /></span>}<FinOffer /></div>,
+            tag: id => <Tag open={tags.get(id)!} currency={t.currency}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
+            words: led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null,
+            title: 'All payments and receipts',
             legend: <>
-                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
+                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`} Each shape is one of them: the bigger, the more money.</p>
                 <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
                     <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
                 </ul>
+                {/* Fin offers to lead from here, not beside the card: two buttons there looked like the same thing. There is one Fin: while it is open beside the page, it is not here too. */}
+                <div className="flex items-center gap-3 empty:hidden">{fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}<FinOffer /></div>
             </>,
         }} />
         {/* After what is open: an offer to look into it never pushes it off the first screen. */}
@@ -133,14 +134,14 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
 
 /** One open payment, on a tag that stands over the cloth: who, how much, what to do, and what a person can do about it (`children`). */
-function Tag({ open: o, children }: { open: Open; children: ReactNode }) {
+function Tag({ open: o, currency, children }: { open: Open; currency: string; children: ReactNode }) {
     return <div className="@container text-[var(--on-need)]">
         <div className="overflow-hidden rounded-[22px] border-2 border-[var(--need-edge)] bg-[var(--need)] print:border-[1.5px] print:border-[var(--ink)]">
             {/* Alone it is one row as wide as the page: the sign, who, how much, and one dark button. Narrower, the same things stand under each other. */}
             <Link href={o.href} className="group block p-3.5 focus-visible:-outline-offset-4 focus-visible:outline-[var(--on-need)] @[20rem]:p-4 @[48rem]:grid @[48rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @[48rem]:items-center @[48rem]:gap-x-7 @[48rem]:px-7 @[48rem]:py-6">
                 <Sign name="unknown" size={44} className="float-right ml-3 hidden @[17rem]:block @[48rem]:float-none @[48rem]:row-span-2 @[48rem]:ml-0 @[48rem]:size-[76px]" />
                 <span className="block min-w-0 @[48rem]:self-end"><span className="block text-[14px] @[48rem]:text-[16px]">{o.date}</span> <span className="block text-[17px] font-bold leading-snug @[20rem]:text-[20px] @[48rem]:text-[26px] @[48rem]:leading-tight">{o.payee}</span></span>{' '}
-                <span className="mt-0.5 block whitespace-nowrap text-[23px] font-bold leading-tight tracking-[-0.02em] tabular-nums @[14rem]:text-[30px] @[48rem]:row-span-2 @[48rem]:mt-0 @[48rem]:text-[42px]">{o.amount}</span>{' '}
+                <span className="mt-0.5 block whitespace-nowrap text-[23px] font-bold leading-tight tracking-[-0.02em] tabular-nums @[14rem]:text-[30px] @[48rem]:row-span-2 @[48rem]:mt-0 @[48rem]:text-[42px]"><span className="text-[0.55em] font-semibold tracking-normal">{currency}</span> {o.amount}</span>{' '}
                 <span className="mt-1.5 block text-pretty text-[14px] leading-snug @[20rem]:text-[15px] @[48rem]:col-start-2 @[48rem]:row-start-2 @[48rem]:mt-1 @[48rem]:self-start @[48rem]:text-[17px]">{o.needs}</span>{' '}
                 <span className="mt-3 flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--on-need)] px-2 text-[14px] font-semibold @[17rem]:gap-2 @[17rem]:px-5 @[17rem]:text-[15px] text-[var(--on-solid)] @[48rem]:col-start-4 @[48rem]:row-span-2 @[48rem]:row-start-1 @[48rem]:mt-0 @[48rem]:min-h-14 @[48rem]:text-[17px] print:hidden">See the details<ArrowRight aria-hidden="true" size={18} className="transition-transform group-hover:translate-x-0.5" /></span>
             </Link>
@@ -151,7 +152,7 @@ function Tag({ open: o, children }: { open: Open; children: ReactNode }) {
 
 /** What is not one payment and still needs a person, most serious first, close under the headline. A jump within the page is a plain link. */
 function CheckFirst({ notes }: { notes: Today['notes'] }) {
-    return <section aria-labelledby="check-first" className="mt-4 @[60rem]:-mr-56 print:mr-0">
+    return <section aria-labelledby="check-first" className="mt-4">
         <h2 id="check-first" className="text-[14px] font-semibold">Check first · {notes.length}</h2>
         <ul className="mt-2 grid gap-2">{[...notes].sort((a, b) => Number(b.level === 'attention') - Number(a.level === 'attention')).map(n => { const To = n.href.startsWith('#') ? 'a' : Link; return <li key={n.title}>
             <To href={n.href} className={`group flex min-h-14 items-center gap-3 rounded-2xl border-2 px-3.5 py-2 text-[14px] leading-snug ${n.level === 'attention' ? 'border-[var(--on-solid)] bg-[var(--attention)] text-[var(--on-solid)]' : 'border-[var(--need-edge)] bg-[var(--need)] text-[var(--on-need)]'} print:border-[var(--ink)] print:text-[var(--ink)]`}>
@@ -198,8 +199,8 @@ function Months({ list }: { list: Month[] }) {
     const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
     return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
         <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
-        <p className={`mt-1 font-semibold ${many ? 'text-[12px] @[46rem]:text-[15px]' : 'text-[15px]'}`}><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p>
-        <p className={`text-[13px] ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
+        <p className={`mt-1 font-semibold ${many ? 'text-xs @[46rem]:text-[15px]' : 'text-[15px]'}`}><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p>
+        <p className={`text-note ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
     </li>; })}</ul>
         {many && open.length ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}</div> : null}
     </>;

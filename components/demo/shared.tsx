@@ -20,10 +20,12 @@ export const outflow = (currency: string, value: string) => money(currency, valu
 export const usesOwnDocuments = (context: ProcessingContext) => context.documents.some(d => d.provenance === 'USER_SUPPLIED');
 export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--press-line)] bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
 export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
+/** The button that leads to what needs a person, where no card can stand: yellow, as everything that does. */
+export const needButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-[var(--need-edge)] bg-[var(--need)] px-4 py-2 text-sm font-semibold text-[var(--on-need)] print:text-[var(--ink)]';
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
 /** A pill-shaped choice (tabs, filters, segmented controls); pass the selected state. */
-export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--canvas)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
+export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 text-note font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
 
 const DECISION: Record<Decision, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     AUTO_ACCEPTED: { label: 'Auto-accepted · verified', className: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--good-ink)]', Icon: CheckCircle2 },
@@ -42,11 +44,11 @@ export function PendingBadge() {
 export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--tone-section)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
 /** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
 export function Stat({ label, value, detail, tone, icon, flow, plain = false }: { /** A figure in a row of figures, without a box of its own. */ plain?: boolean; label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
-    return <div className={`@container min-w-0 ${plain ? '' : 'panel-shadow rounded-2xl card p-3.5 sm:p-5'}`}>
-        <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
+    return <div className={`@container min-w-0 ${plain ? '' : 'panel-shadow rounded-3xl card p-3.5 sm:p-5'}`}>
+        <p className="flex items-center gap-2 text-note font-medium text-[var(--muted)]">{flow ? <Flow to={flow} /> : icon}{label}{tone === 'warn' ? <span className="ml-auto shrink-0 text-[var(--warn)]"><ShieldAlert aria-hidden="true" size={15} /><span className="sr-only">Needs a look</span></span>
             : tone === 'bad' ? <span className="ml-auto shrink-0 text-[var(--bad)]"><TriangleAlert aria-hidden="true" size={15} /><span className="sr-only">Problem</span></span> : null}</p>
         <p className="mt-1.5 break-words text-[15px] font-semibold leading-tight tracking-[-0.03em] tabular-nums @[9.75rem]:text-[17px] @[11.5rem]:text-[22px] sm:mt-2 @[13rem]:sm:text-[26px]">{value}</p>
-        {detail ? <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">{detail}</p> : null}
+        {detail ? <p className="mt-1 text-xs leading-snug text-[var(--muted)] sm:mt-1.5 sm:leading-relaxed">{detail}</p> : null}
     </div>;
 }
 
@@ -57,16 +59,16 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
     if (!technical) return null;
     const run = <><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></>, from = <>
         {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
-        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </>;
     return <>
-        {/* On a phone it is one line that opens, so what needs a person stays on the first screen. */}
-        <details data-fold="" className="mb-5 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
+        {/* On a phone it is one line that opens. */}
+        <details data-fold="" className="mt-6 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
         </details>
-        <div className="mb-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
+        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
             {from}
         </div>
     </>;
@@ -75,7 +77,7 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
 /** The one empty state for results: what is missing, why, and (when there is one) the single thing to do about it. */
 export function Unavailable({ title, detail, action }: { title: string; detail: string; action?: { href: string; label: string } }) {
     return <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] p-5 text-sm sm:flex-row sm:p-6">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--muted)] ring-1 ring-inset ring-[var(--border)]"><CircleSlash size={17} /></span>
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]"><CircleSlash size={17} /></span>
         <div className="min-w-0">
             <p className="font-semibold">{title}</p>
             <p className="mt-1 max-w-2xl leading-relaxed text-[var(--muted-strong)]">{detail}</p>
@@ -112,14 +114,14 @@ export function Table({ columns, rows, caption, stack = true, numeric = [], phon
         <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
             <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
                 <caption className="sr-only">{caption}</caption>
-                <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-[12px] text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
+                <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-xs text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
                 <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
         {stack && phone ? <div className="md:hidden">
             <p className="flex justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] py-2 pl-4 pr-11 text-xs font-semibold text-[var(--muted)]"><span>{columns[phone.title]}</span> <span>{columns[phone.value]}</span></p>
             <ul aria-label={caption} className="divide-y divide-[var(--border)]">{rows.map((r, i) => <li key={i} className="text-sm"><details data-fold="">
-                <summary className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-[var(--surface-subtle)]">
+                <summary className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-1.5 hover:bg-[var(--surface-subtle)]">
                     <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{whole(r[phone.title]) || '—'}</span>{phone.sub === undefined ? null : <span className="block text-xs text-[var(--muted)]">{whole(r[phone.sub])}</span>}</span>{' '}
                     <span className="shrink-0 text-right font-semibold tabular-nums">{whole(r[phone.value])}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" />
                 </summary>

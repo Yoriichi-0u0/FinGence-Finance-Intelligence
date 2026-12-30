@@ -45,14 +45,14 @@ const ROW_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-2/3', 'w-1/3', 'w-3/4'];
 /** The outline of what is coming: cards for dashboards, rows for lists, a page for documents. */
 export function Skeleton({ shape, count }: { shape: Exclude<WaitShape, 'none'>; count: number }) {
     if (shape === 'cards') return <div aria-hidden="true" className="wait-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: count }, (_, i) => <div key={i} style={{ '--i': i } as React.CSSProperties} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-inset ring-[var(--border)]">
+        {Array.from({ length: count }, (_, i) => <div key={i} style={{ '--i': i } as React.CSSProperties} className="rounded-3xl bg-[var(--surface)] p-5 ring-1 ring-inset ring-[var(--edge)]">
             <Bar w="w-1/3" h="h-2.5" /><Bar w="w-2/3" h="h-7" className="mt-4" /><Bar w={ROW_WIDTHS[i % ROW_WIDTHS.length]} h="h-2.5" className="mt-4" /><Bar w="w-2/5" h="h-2.5" className="mt-2" />
         </div>)}
     </div>;
-    if (shape === 'page') return <div aria-hidden="true" className="wait-stagger mx-auto max-w-md space-y-3 rounded-2xl bg-[var(--surface)] p-6 ring-1 ring-inset ring-[var(--border)]">
+    if (shape === 'page') return <div aria-hidden="true" className="wait-stagger mx-auto max-w-md space-y-3 rounded-2xl bg-[var(--surface)] p-6 ring-1 ring-inset ring-[var(--edge)]">
         {Array.from({ length: count }, (_, i) => <Bar key={i} w={i === 0 ? 'w-1/2' : ROW_WIDTHS[i % ROW_WIDTHS.length]} h={i === 0 ? 'h-4' : 'h-2.5'} className={i === 0 ? 'mb-5' : ''} />)}
     </div>;
-    return <ul aria-hidden="true" className="wait-stagger divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]">
+    return <ul aria-hidden="true" className="wait-stagger divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]">
         {Array.from({ length: count }, (_, i) => <li key={i} style={{ '--i': i } as React.CSSProperties} className="flex items-center gap-3 px-4 py-3.5">
             <span className="skeleton size-9 shrink-0 rounded-full" />
             <span className="min-w-0 flex-1 space-y-2"><Bar w={ROW_WIDTHS[i % ROW_WIDTHS.length]} /><Bar w="w-1/4" h="h-2.5" /></span>

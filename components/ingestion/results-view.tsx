@@ -204,7 +204,7 @@ export function RecordInspector({ row, result, onClose }: { row: ProcessedRow; r
             ["All validation messages and rule codes", row.issues],
             ["Approved mapping and parsing decisions", { schema_version: result.schema_version, ruleset_version: result.ruleset_version, mapping: result.mapping, options: result.options, context: result.context }],
           ].map(([title, value]) => <details key={String(title)}><summary className="cursor-pointer py-2 font-semibold">{String(title)}</summary>
-            <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-[11px]">{preview(value)}</pre>
+            <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs">{preview(value)}</pre>
           </details>)}
         </div>
       </details>

@@ -86,7 +86,7 @@ export function Field({ id, label, hint, error, inputClassName, className, requi
     const described = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
     return <div className={className}>
         <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-        {hint ? <p id={`${id}-hint`} className="mt-1 text-[13px] leading-snug text-[var(--muted)]">{hint}</p> : null}
+        {hint ? <p id={`${id}-hint`} className="mt-1 text-note leading-snug text-[var(--muted)]">{hint}</p> : null}
         {error ? <p id={`${id}-error`} className="mt-1 flex items-start gap-1.5 text-sm font-medium text-[var(--bad-ink)]"><CircleAlert aria-hidden="true" size={16} className="mt-0.5 shrink-0" />{error}</p> : null}
         <input ref={ref} id={id} aria-required={required || undefined} aria-invalid={error ? true : undefined} aria-describedby={described} className={inputClassName} {...input} />
     </div>;

@@ -36,7 +36,7 @@ function Side({ side, other, to, longest, needs, compared, high }: { high: strin
     const left = to === 'left', share = (cents: number) => `${Math.max(1.5, cents / longest * 100)}%`;
     if (!side.length) return !compared ? <span /> : <span className={`flex flex-col gap-1 ${left ? 'items-end' : 'items-start'}`}><span className="text-[14px] text-[var(--muted)] sm:text-[17px]">Nothing</span><span className={`reach-in block rounded-md border-2 border-dashed border-[var(--border-strong)] ${high}`} style={{ width: share(sum(other)), transformOrigin: left ? 'right' : 'left' }} /></span>;
     return <span className={`flex min-w-0 ${left ? 'flex-row-reverse' : ''}`}>{side.map((p, i) => <span key={p.id} data-piece={p.as} className={`flex min-w-0 shrink-0 flex-col gap-1 ${left || (i && i === side.length - 1) ? 'items-end' : 'items-start'}`} style={{ width: share(p.cents) }}>
-        <span className={`whitespace-nowrap text-[12px] font-semibold leading-tight tabular-nums min-[360px]:text-[15px] sm:text-[19px] ${p.as === 'made' || p.as === 'extra' ? 'text-[var(--muted)]' : ''}`}>{p.as === 'made' ? '+' : p.as === 'extra' ? '−' : p.times ? `${p.times} × ` : ''}{fromCents(BigInt(p.held ?? p.cents)).replace(/\B(?=(\d{3})+\.)/g, ',')}</span>
+        <span className={`whitespace-nowrap text-xs font-semibold leading-tight tabular-nums min-[360px]:text-[15px] sm:text-[19px] ${p.as === 'made' || p.as === 'extra' ? 'text-[var(--muted)]' : ''}`}>{p.as === 'made' ? '+' : p.as === 'extra' ? '−' : p.times ? `${p.times} × ` : ''}{fromCents(BigInt(p.held ?? p.cents)).replace(/\B(?=(\d{3})+\.)/g, ',')}</span>
         <Cloth p={p} dye={dye(p, needs)} from={left ? 'right' : 'left'} high={high} />
     </span>)}</span>;
 }

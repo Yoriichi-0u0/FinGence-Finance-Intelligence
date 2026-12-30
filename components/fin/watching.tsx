@@ -102,13 +102,13 @@ export function Watching({ c }: { c: ProcessingContext }) {
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-2.5">
                         {n ? <BellRing aria-hidden="true" size={19} className="mt-[3px] shrink-0 text-[var(--warn-ink)]" /> : result.status === 'NOT_HERE' ? <CircleSlash aria-hidden="true" size={19} className="mt-[3px] shrink-0 text-[var(--muted)]" /> : <Eye aria-hidden="true" size={19} className="mt-[3px] shrink-0 text-[var(--brand)]" />}
-                        <div className="min-w-0"><h3 className="text-[16px] font-semibold leading-snug">{words}</h3><p className={`mt-0.5 text-[15px] ${n ? 'font-semibold text-[var(--warn-ink)]' : 'text-[var(--muted)]'}`}>{resultWords(result)}</p><p className="mt-0.5 text-[13px] text-[var(--muted)]">{by(t)}</p></div>
+                        <div className="min-w-0"><h3 className="text-[16px] font-semibold leading-snug">{words}</h3><p className={`mt-0.5 text-[15px] ${n ? 'font-semibold text-[var(--warn-ink)]' : 'text-[var(--muted)]'}`}>{resultWords(result)}</p><p className="mt-0.5 text-note text-[var(--muted)]">{by(t)}</p></div>
                     </div>{remove(t, words)}
                 </div>
                 {result.status === 'CHECKED' && n ? <div className="sm:pl-[30px]"><Hits hits={result.hits} currency={currency} /></div> : null}
                 {result.status === 'CHECKED' && result.note ? <p className="mt-1 text-[14px] text-[var(--warn-ink)] sm:pl-[30px]">{result.note}</p> : null}
             </li>; })}
-            {notes.map(t => <li key={t.id} data-watch="NOTE" className="flex items-start justify-between gap-3 py-3.5"><div className="flex min-w-0 items-start gap-2.5"><StickyNote aria-hidden="true" size={19} className="mt-[3px] shrink-0 text-[var(--muted)]" /><div><p className="text-[16px] leading-snug">{t.said}</p><p className="mt-0.5 text-[13px] text-[var(--muted)]">A note{t.mine ? ' of yours' : ` from ${whoDid(t)}`}. Code cannot check it; {name} keeps it in mind for your questions.</p></div></div>{remove(t, 'this note')}</li>)}
+            {notes.map(t => <li key={t.id} data-watch="NOTE" className="flex items-start justify-between gap-3 py-3.5"><div className="flex min-w-0 items-start gap-2.5"><StickyNote aria-hidden="true" size={19} className="mt-[3px] shrink-0 text-[var(--muted)]" /><div><p className="text-[16px] leading-snug">{t.said}</p><p className="mt-0.5 text-note text-[var(--muted)]">A note{t.mine ? ' of yours' : ` from ${whoDid(t)}`}. Code cannot check it; {name} keeps it in mind for your questions.</p></div></div>{remove(t, 'this note')}</li>)}
         </ul> : null}
 
         {may ? <form className="mt-4 border-t border-[var(--border)] pt-4" onSubmit={e => { e.preventDefault(); void add(said); }}>

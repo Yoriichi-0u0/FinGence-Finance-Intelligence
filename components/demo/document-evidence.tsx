@@ -19,7 +19,7 @@ const FIELD: Record<string, { label: string; color: string; fill: string }> = {
     date: { label: 'Date', color: 'bg-sky-100 text-sky-950', fill: 'rgba(14,165,233,0.28)' },
     description: { label: 'Description', color: 'bg-violet-100 text-violet-950', fill: 'rgba(139,92,246,0.24)' },
     amount: { label: 'Amount', color: 'bg-emerald-100 text-emerald-950', fill: 'rgba(16,185,129,0.30)' },
-    reference: { label: 'Reference', color: 'bg-amber-100 text-amber-950', fill: 'rgba(245,158,11,0.28)' },
+    reference: { label: 'Reference', color: 'bg-orange-100 text-orange-950', fill: 'rgba(245,158,11,0.28)' },
     counterparty: { label: 'Counterparty', color: 'bg-rose-100 text-rose-950', fill: 'rgba(244,63,94,0.22)' },
     recordId: { label: 'Record ID', color: 'bg-slate-200 text-slate-900', fill: 'rgba(100,116,139,0.25)' },
     balance: { label: 'Balance', color: 'bg-teal-100 text-teal-950', fill: 'rgba(20,184,166,0.22)' },
@@ -120,7 +120,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
             <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <section aria-label="Document as supplied" className={`defer-block max-sm:[contain-intrinsic-size:auto_none_auto_calc(52vh+2rem)]! min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'records' ? 'hidden lg:block' : ''}`}>
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5">
-                        <h3 className="text-[12px] font-semibold text-[var(--muted)]">Document as supplied</h3>
+                        <h3 className="text-xs font-semibold text-[var(--muted)]">Document as supplied</h3>
                         {drawn ? <div role="group" aria-label="Zoom" className="flex items-center gap-1">
                             <button type="button" className={zoomButton} aria-label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}><ZoomOut aria-hidden="true" size={15} /></button>
                             <button type="button" className={`${zoomButton} w-14 text-xs font-semibold`} aria-label="Fit page width" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
@@ -136,7 +136,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                     {drawn ? <p className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--muted)] lg:hidden">Drag to move around the page. Tap a highlighted line to see its record.</p> : null}
                 </section>
                 <section aria-label="What FinGence read" className={`defer-block max-sm:[contain-intrinsic-size:auto_none_auto_calc(52vh+2rem)]! min-w-0 overflow-hidden rounded-xl border border-[var(--border)] ${view === 'document' ? 'hidden lg:block' : ''}`}>
-                    <h3 className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-[12px] font-semibold text-[var(--muted)]">Verified records</h3>
+                    <h3 className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs font-semibold text-[var(--muted)]">Verified records</h3>
                     <ol data-scroll className="thin-scrollbar max-h-[52vh] sm:max-h-[68vh] divide-y divide-[var(--border)] overflow-auto text-sm lg:max-h-[72vh]">
                         {rows.map(x => <li key={x.id} id={`rec-${doc.sha256.slice(0, 8)}-${x.line}`} tabIndex={0} onMouseEnter={() => setActive(x.line)} onFocus={() => setActive(x.line)} onClick={() => pick(x.line)} onKeyDown={e => { if (e.key === 'Enter') pick(x.line); }}
                             className={`defer-row cursor-pointer px-3 py-2.5 transition-colors ${active === x.line ? 'bg-[var(--brand-soft)] shadow-[inset_3px_0_0_var(--brand)]' : 'hover:bg-[var(--surface-subtle)]'}`}>
@@ -145,7 +145,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${FIELD.amount.color}`}>{money(currency, x.signed)}</span>
                             </div>
                             <p className="mt-1 break-words leading-snug">{x.text}</p>
-                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--muted)]">{x.reference ? <span className={`rounded px-1 ${FIELD.reference.color}`}>{x.reference}</span> : null}<span className="break-all">{x.id}</span><span>· line {x.line + 1}</span></p>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">{x.reference ? <span className={`rounded px-1 ${FIELD.reference.color}`}>{x.reference}</span> : null}<span className="break-all">{x.id}</span><span>· line {x.line + 1}</span></p>
                         </li>)}
                         {!rows.length ? <li className="px-3 py-3 text-[var(--muted)]">No verified records.</li> : null}
                     </ol>
@@ -169,7 +169,7 @@ function Grid({ rows, read, ai, active, setActive, cellField, disputes }: Shared
             const used = read.has(line);
             return <tr key={line} ref={active === line ? ref : undefined} onMouseEnter={() => used && setActive(line)} onClick={() => used && setActive(line)}
                 className={`border-b border-[var(--border)] align-top ${active === line ? 'bg-[var(--teal-soft)]' : ''} ${used ? '' : 'text-[var(--muted)] opacity-80'} ${ai.has(line) ? 'outline outline-1 -outline-offset-1 outline-dashed outline-indigo-400' : ''}`}>
-                <td className="sticky left-0 w-9 select-none bg-[var(--surface-subtle)] px-1.5 py-1 text-right text-[11px] text-[var(--muted)]">{line + 1}</td>
+                <td className="sticky left-0 w-9 select-none bg-[var(--surface-subtle)] px-1.5 py-1 text-right text-xs text-[var(--muted)]">{line + 1}</td>
                 {cells.map((c, k) => { const f = used ? cellField.get(k) : null; return <td key={k} className={`whitespace-nowrap px-1.5 py-1 ${f ? FIELD[f].color : ''} ${disputes.has(`${line}:${k}`) ? 'outline outline-2 -outline-offset-2 outline-red-500' : ''}`}>{c}</td>; })}
             </tr>;
         })}

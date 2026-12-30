@@ -1,4 +1,5 @@
 import { FinHere } from '@/components/fin/round';
+import { Sign, type SignName } from '@/components/signs';
 import { CircleEllipsis } from "lucide-react";
 
 export function PageHeader({
@@ -6,24 +7,28 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  needs,
 }: {
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   eyebrow?: React.ReactNode;
+  /** What needs a person on this page. It stands on the band right under the title, so it is the first thing seen. */
+  needs?: React.ReactNode;
 }) {
   return (
     // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
-    <><header className="wide-ground selvedge dyed mb-11 flex flex-col gap-4 pb-7 [--ground:var(--place)] sm:flex-row sm:items-end sm:justify-between sm:pb-8 print:mb-6 print:pb-0">
+    <><div className="wide-ground selvedge mb-8 pb-5 [--ground:var(--place)] sm:mb-10 print:mb-6 print:pb-0"><header className="dyed flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)]">{eyebrow}</p> : null}
+        {/* On a phone the bar above already says whose figures these are and for when. */}
+        {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)] max-sm:sr-only">{eyebrow}</p> : null}
         <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[40px]">
           {title}
         </h1>
-        {description ? <p className="mt-2.5 max-w-3xl text-[16px] leading-relaxed text-[var(--muted)] sm:text-[17px]">{description}</p> : null}
+        {description ? <p className="mt-2 max-w-3xl text-pretty text-[15px] leading-normal text-[var(--muted)] sm:mt-2.5 sm:text-[17px] sm:leading-relaxed">{description}</p> : null}
       </div>
       {actions ? <div className="min-w-0 max-w-full sm:w-auto sm:shrink-0">{actions}</div> : null}
-    </header><FinHere /></>
+    </header>{needs}</div><FinHere /></>
   );
 }
 
@@ -34,8 +39,11 @@ export function Panel({
   children,
   className = "",
   id,
+  sign,
 }: {
   title?: string;
+  /** What kind of thing this section is, for the main ones of a page. */
+  sign?: SignName;
   eyebrow?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -43,16 +51,16 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-2xl card ${className}`}>
+    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-3xl card ${className}`}>
       {title || action ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--border)] px-4 py-3.5 sm:px-5">
-          <div className="min-w-0">
-            {eyebrow ? (
-              <p className="mb-0.5 text-[12px] font-semibold text-[var(--brand)]">
-                {eyebrow}
-              </p>
-            ) : null}
-            {title ? <h2 className="text-[18px] font-bold tracking-[-0.015em] text-[var(--ink)]">{title}</h2> : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-1 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex min-w-0 items-center gap-3">
+            {sign ? <Sign name={sign} size={36} /> : null}
+            {/* The title first and larger, and what it covers under it. */}
+            <div className="min-w-0">
+              {title ? <h2 className="text-[19px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] sm:text-[21px]">{title}</h2> : null}
+              {eyebrow ? <p className="text-[14px] leading-snug text-[var(--muted)]">{eyebrow}</p> : null}
+            </div>
           </div>
           {action}
         </div>
@@ -81,7 +89,7 @@ const statusTone: Record<string, keyof typeof TONE> = {
 export function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${TONE[statusTone[status] ?? "plain"]}`}
+      className={`inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONE[statusTone[status] ?? "plain"]}`}
     >
       {status}
     </span>

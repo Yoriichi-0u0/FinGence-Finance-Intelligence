@@ -28,7 +28,7 @@ export function SetAsideDocuments({ context, inputs, busy, process }: { context:
             <p className="leading-relaxed">{s.why}</p>
             <p className="leading-relaxed text-[var(--muted-strong)]">{s.next}</p>
             {s.asks === 'CURRENCY' && list.findIndex(x => x.s.asks && fileOf(x.d) === fileOf(d)) === i ? <div className="pt-1.5">
-                <label htmlFor={`${id}-${i}`} className="mb-1 block text-[13px] font-semibold">Currency of {fileOf(d)}</label>
+                <label htmlFor={`${id}-${i}`} className="mb-1 block text-note font-semibold">Currency of {fileOf(d)}</label>
                 <select id={`${id}-${i}`} value={given[fileOf(d)] ?? ''} disabled={busy} onChange={e => setGiven(g => ({ ...g, [fileOf(d)]: e.target.value }))} className="min-h-11 w-full max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]">
                     <option value="">Choose a currency</option>
                     <optgroup label="Most used here">{NEAR.map(c => <option key={c} value={c}>{NAMES.of(c)} ({c})</option>)}</optgroup>

@@ -107,7 +107,7 @@ export function EarlierNotes({ processingId, names, className = '' }: { processi
 /** On a folded group: how many earlier notes wait inside. */
 export function EarlierCount({ processingId, names }: { processingId: string; names: string[][] }) {
     const earlier = useEarlier(processingId), n = earlier ? names.reduce((k, x) => k + earlier(x).length, 0) : 0;
-    return n ? <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--brand-ink)] print:hidden"><History aria-hidden="true" size={14} />{n} earlier {n === 1 ? 'note' : 'notes'}</span> : null;
+    return n ? <span className="inline-flex shrink-0 items-center gap-1 text-note font-semibold text-[var(--brand-ink)] print:hidden"><History aria-hidden="true" size={14} />{n} earlier {n === 1 ? 'note' : 'notes'}</span> : null;
 }
 
 /** How far the team is with one set of documents, in a few words, or nothing. */

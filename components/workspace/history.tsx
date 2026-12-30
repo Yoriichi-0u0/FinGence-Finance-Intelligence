@@ -77,7 +77,7 @@ function Year({ business: b }: { business: BusinessWork }) {
         {b.years.map(y => <div key={y.year} className="grid grid-cols-[1fr] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[3rem_1fr]">
             <p className="text-[15px] font-semibold tabular-nums">{y.year}</p>
             <ol aria-label={`Months of ${y.year}`} className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">{y.months.map((state, i) => {
-                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[13px]';
+                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-note';
                 return <li key={ym}>{state === 'done'
                     ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] hover:outline-2 hover:outline-[var(--brand)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed</span></a>
                         : <span className={`${box} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed by a teammate</span></span>
@@ -103,7 +103,7 @@ function Details({ piece, admin, busy, confirm, setConfirm, onRemove, onReport }
                 {c.mine || admin ? confirm === c.id ? <span className="flex items-center gap-1"><button type="button" className="min-h-11 rounded-lg px-2 font-semibold text-[var(--bad-ink)] hover:bg-[var(--bad-soft)]" disabled={!!busy} onClick={() => onRemove(c)}>Delete for everyone</button><button type="button" className="min-h-11 rounded-lg px-2 font-medium hover:bg-[var(--press)]" onClick={() => setConfirm(null)}>Keep</button></span>
                     : <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-[var(--press)] hover:text-[var(--ink)]" disabled={!!busy} onClick={() => setConfirm(c.id)} aria-label={`Delete the run of ${when(c.at)}`}><Trash2 aria-hidden="true" size={14} />Delete</button> : null}
             </li>)}</ul>
-            {technical ? <p className="mt-3 text-[13px] text-[var(--muted)]">Processing ID <code className="break-all">{run.processingId}</code>{run.businessName ? `, ${periodLabel(run.period)}` : ''}</p> : null}
+            {technical ? <p className="mt-3 text-note text-[var(--muted)]">Processing ID <code className="break-all">{run.processingId}</code>{run.businessName ? `, ${periodLabel(run.period)}` : ''}</p> : null}
         </div>
     </div>;
 }

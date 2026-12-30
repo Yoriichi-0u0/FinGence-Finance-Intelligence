@@ -80,20 +80,20 @@ export function ModelChoices({ list, chosen, assistant, onChoose }: { list: Mode
     };
     return <>
         <div role="radiogroup" aria-label="AI model" onKeyDown={move}>{groupsOf(list).map((g, i) => <div key={g.from} role="group" aria-labelledby={`${base}-${i}`} className="border-t border-[var(--border)] py-2 first:border-t-0 first:pt-0">
-            <p id={`${base}-${i}`} className="px-3 pb-1 pt-1.5 text-[13px] font-semibold text-[var(--muted)]">{g.from}</p>
-            {g.note || g.answersOnly ? <p id={`${base}-${i}-for`} className="text-pretty px-3 pb-1.5 text-[13px] leading-snug text-[var(--muted-strong)]">{g.answersOnly ? `For answers and the AI report. ${usual ? `${assistant}'s own review and the month-end check stay with ${usual.name}. ` : ''}` : ''}{g.note}</p> : null}
+            <p id={`${base}-${i}`} className="px-3 pb-1 pt-1.5 text-note font-semibold text-[var(--muted)]">{g.from}</p>
+            {g.note || g.answersOnly ? <p id={`${base}-${i}-for`} className="text-pretty px-3 pb-1.5 text-note leading-snug text-[var(--muted-strong)]">{g.answersOnly ? `For answers and the AI report. ${usual ? `${assistant}'s own review and the month-end check stay with ${usual.name}. ` : ''}` : ''}{g.note}</p> : null}
             {g.models.map(m => { const on = m.id === now?.id; return <button key={m.id} type="button" role="radio" aria-checked={on} aria-disabled={m.ready ? undefined : true} aria-describedby={g.note || g.answersOnly ? `${base}-${i}-for` : undefined} tabIndex={on || (!now && m === list.models[0]) ? 0 : -1} onClick={() => { if (m.ready) onChoose(m.id); }}
                 className={`flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand)] ${on ? 'bg-[var(--brand-soft)] text-[var(--brand-ink)]' : m.ready ? 'hover:bg-[var(--surface-sunken)]' : 'cursor-not-allowed'}`}>
                 <span className="min-w-0 flex-1">
                     <span className={`block text-[15px] font-semibold leading-snug ${m.ready || on ? '' : 'text-[var(--muted)]'}`}>{m.name}{m.id === list.usual ? <span className="font-normal text-[var(--muted-strong)]"> · usual</span> : null}</span>
-                    {m.ready ? null : <span className="mt-0.5 block text-[13px] font-medium leading-snug text-[var(--warn-ink)]">Not reachable right now</span>}
-                    {g.note ? null : <span className="mt-0.5 block text-pretty text-[13px] leading-snug text-[var(--muted-strong)]">{m.note}</span>}
-                    {m.id === GB10_ID ? <span className="mt-1 block text-pretty text-[13px] leading-snug text-[var(--muted-strong)]">Reading a new file layout and matching suggestions still use Groq.</span> : null}
+                    {m.ready ? null : <span className="mt-0.5 block text-note font-medium leading-snug text-[var(--warn-ink)]">Not reachable right now</span>}
+                    {g.note ? null : <span className="mt-0.5 block text-pretty text-note leading-snug text-[var(--muted-strong)]">{m.note}</span>}
+                    {m.id === GB10_ID ? <span className="mt-1 block text-pretty text-note leading-snug text-[var(--muted-strong)]">Reading a new file layout and matching suggestions still use Groq.</span> : null}
                 </span>
                 {on ? <Check aria-hidden="true" size={19} strokeWidth={2.75} className="mt-0.5 shrink-0" /> : null}
             </button>; })}
         </div>)}</div>
-        {list.left.length ? <details className="border-t border-[var(--border)] pt-1 text-[13px] leading-snug">
+        {list.left.length ? <details className="border-t border-[var(--border)] pt-1 text-note leading-snug">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 font-medium text-[var(--muted-strong)] hover:bg-[var(--surface-sunken)]"><ChevronRight aria-hidden="true" size={15} className="disclosure-chevron shrink-0 transition-transform" />{list.left.length} more Groq {list.left.length === 1 ? 'model' : 'models'} cannot be used here</summary>
             <dl className="space-y-2.5 px-3 pb-3 pt-1">{reasons.map(why => <div key={why}><dt className="font-medium text-[var(--ink)]">{why}</dt><dd className="mt-0.5 break-words text-[var(--muted)]">{list.left.filter(l => l.why === why).map(l => l.name).join(', ')}</dd></div>)}</dl>
         </details> : null}
@@ -124,7 +124,7 @@ export function ModelPicker({ assistant, compact }: { assistant: string; compact
         </button>
         {open ? <div id={id} role="dialog" aria-label="Choose the AI model" className={`absolute ${compact ? 'inset-x-3 max-h-[min(32rem,calc(100dvh-12rem))] xl:max-h-[min(32rem,calc(100dvh-15rem))]' : 'inset-x-0 max-h-[max(7rem,min(32rem,calc(100dvh-24rem)))] max-w-md lg:max-h-[min(32rem,calc(100dvh-15rem))]'} bottom-full z-10 mb-2 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-2 text-[var(--ink)] shadow-[var(--shadow-raise)]`}>
             <ModelChoices list={list} chosen={chosen} assistant={assistant} onChoose={next => { chooseModel(idToKeep(list, next)); close(); }} />
-            <p className="border-t border-[var(--border)] px-3 pb-1.5 pt-3 text-[13px] leading-snug text-[var(--muted)]">Your own choice, kept in this browser.</p>
+            <p className="border-t border-[var(--border)] px-3 pb-1.5 pt-3 text-note leading-snug text-[var(--muted)]">Your own choice, kept in this browser.</p>
         </div> : null}
     </div>;
 }

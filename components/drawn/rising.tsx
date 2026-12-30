@@ -10,7 +10,7 @@ const HIGH = 116, TOP = 6;
 export function RisingDrawn({ rising: x, currency, className = '' }: { rising: RisingSpending; currency: string; className?: string }) {
     const { months, usual } = risingMonths(x), w = 100 / months.length, first = months.findIndex(m => m.now), foot = TOP + HIGH, y = (tall: number) => foot - tall * HIGH, line = y(usual);
     return <figure data-rising={x.category} className={`m-0 print:break-inside-avoid ${className}`}>
-        <p aria-hidden="true" className="mb-1.5 flex items-center gap-2 text-[13px] leading-tight text-[var(--muted)]"><svg width="22" height="4" className="shrink-0"><line x1="0" x2="22" y1="2" y2="2" stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 4" /></svg>Usual month</p>
+        <p aria-hidden="true" className="mb-1.5 flex items-center gap-2 text-note leading-tight text-[var(--muted)]"><svg width="22" height="4" className="shrink-0"><line x1="0" x2="22" y1="2" y2="2" stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 4" /></svg>Usual month</p>
         <div aria-hidden="true">
             {/* Drawn as SVG, because paper keeps its fills. */}
             <svg width="100%" height={foot + 2} className="block overflow-visible">
@@ -21,7 +21,7 @@ export function RisingDrawn({ rising: x, currency, className = '' }: { rising: R
                 {months.map((m, i) => <rect key={m.month} x={`${i * w}%`} width={`${w}%`} y="0" height={foot} fill="transparent"><title>{`${monthTick(m.month)}: ${risingMoney(currency, m.cents)}`}</title></rect>)}
             </svg>
         </div>
-        <div aria-hidden="true" className="relative mt-1.5 h-[1.25em] text-[13px] leading-tight text-[var(--muted)]"><span className="absolute left-0">{monthTick(months[0].month)}</span><span className="absolute right-0 whitespace-nowrap font-semibold text-[var(--ink)]">{monthTick(months[first].month)} to {monthTick(months.at(-1)!.month)}</span></div>
+        <div aria-hidden="true" className="relative mt-1.5 h-[1.25em] text-note leading-tight text-[var(--muted)]"><span className="absolute left-0">{monthTick(months[0].month)}</span><span className="absolute right-0 whitespace-nowrap font-semibold text-[var(--ink)]">{monthTick(months[first].month)} to {monthTick(months.at(-1)!.month)}</span></div>
         <figcaption className="sr-only">{risingWords(x, currency)}</figcaption>
     </figure>;
 }

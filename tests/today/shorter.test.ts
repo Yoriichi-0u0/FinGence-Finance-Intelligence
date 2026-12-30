@@ -41,7 +41,7 @@ describe('the order', () => {
 describe('what stands open', () => {
     it('is everything that needs a person, in every kind of run', () => {
         for (const [name, c] of Object.entries(all)) {
-            const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${o.amount} ${o.needs}`));
+            const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${t.currency} ${o.amount} ${o.needs}`));
             if (t.open.length) expect(shown.length, name).toBeGreaterThan(0); if (t.open.length > shown.length) expect(first, name).toContain(`${t.open.length - shown.length} more need`);
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
             if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account\./);

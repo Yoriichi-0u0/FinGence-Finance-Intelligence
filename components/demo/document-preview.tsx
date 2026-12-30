@@ -64,14 +64,14 @@ export function DocumentPreview({ documents }: { documents: DocumentInput[] }) {
             {!ready ? <Waiting what={`Drawing ${current.name}`} shape="page" />
                 : ready.kind === 'none' ? <p className="flex items-center gap-2 text-sm text-[var(--muted-strong)]"><FileWarning aria-hidden="true" size={16} className="text-[var(--muted)]" />{ready.reason}</p>
                 : ready.kind === 'pages' ? <>
-                    <div className="thin-scrollbar flex max-h-[34rem] gap-3 overflow-auto rounded-xl bg-[var(--surface-sunken)] p-3 ring-1 ring-inset ring-[var(--border)]">
+                    <div className="thin-scrollbar flex max-h-[34rem] gap-3 overflow-auto rounded-xl bg-[var(--surface-sunken)] p-3 ring-1 ring-inset ring-[var(--edge)]">
                         {/* eslint-disable-next-line @next/next/no-img-element -- a local data or blob URL of the user's own page, drawn in this browser */}
                         {ready.pages.map(p => <img key={p.number} src={p.src} alt={`Page ${p.number} of ${current.name}`} className="h-auto w-[min(100%,34rem)] shrink-0 rounded-md bg-white shadow-sm ring-1 ring-black/5" />)}
                     </div>
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-[var(--muted)]"><Eye aria-hidden="true" size={13} />{ready.total > ready.pages.length ? `First ${ready.pages.length} of ${ready.total} pages` : `${ready.total} page${ready.total === 1 ? '' : 's'}`} · as supplied, before processing</p>
                 </>
                 : <>
-                    <div className="thin-scrollbar max-h-[30rem] overflow-auto rounded-xl ring-1 ring-inset ring-[var(--border)]">
+                    <div className="thin-scrollbar max-h-[30rem] overflow-auto rounded-xl ring-1 ring-inset ring-[var(--edge)]">
                         <table className="min-w-full text-left text-xs">
                             <caption className="sr-only">First rows of {current.name}</caption>
                             <tbody>{ready.rows.slice(0, MAX_ROWS + 1).map((r, i) => <tr key={i} className={i === 0 ? 'sticky top-0 bg-[var(--surface-subtle)] font-semibold' : 'border-t border-[var(--border)]'}>

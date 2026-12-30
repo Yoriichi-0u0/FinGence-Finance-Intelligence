@@ -121,5 +121,5 @@ it.each(['FINANCE','ADMIN','SUPERADMIN'] as const)('retains all exact approved n
 });
 
 it('keeps compact status badges on one line on narrow tables',()=>{
- const html=actual();expect(html).toContain('whitespace-nowrap rounded-full');expect(html).toContain('px-2.5 py-1 text-[11px]');expect(html).not.toContain('Verified · Suggested Match');
+ const html=actual();expect(html).toContain('whitespace-nowrap rounded-full');expect(html).toContain('px-2.5 py-1 text-xs');expect(html).not.toContain('Verified · Suggested Match');
 });
