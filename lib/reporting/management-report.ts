@@ -301,6 +301,7 @@ function managementActions(context: ReadyReportContext): ReportSection {
         actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, technical ? 'Finance and technical team' : 'Finance', [...(pattern ? [pattern.check] : []), ...(technical ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
     }
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
+    for (const entry of resolution?.entries ?? []) if (entry.check) actions.push(['Review', 'Proposed ledger entry', `${entry.id}, ${money(context.scope.currency, entry.debit.amount)}. ${entry.check}`, 'Finance', 'Compare the two payments with the invoice. Post the entry only if both were due.']);
     const high = spendingSentence(spendingOf(context.outputs), context.scope.currency);
     if (high) actions.push(['Review', 'Spending that runs high', high, 'Finance', SPENDING_CHECK]);
     const timingOpen = resolution?.totals.resolutions.TIMING_OPEN ?? 0;

@@ -4,6 +4,7 @@ import type { CashSource, FinancePoCReconciliationV1 } from '../poc-reconciliati
 import type { ReconciliationStatement } from '../poc-reconciliation/statement';
 import { NOTHING_OPEN, outcomeOf, reconcile, RECONCILIATION_SCOPE, type ReconciliationOutcome, type ReconciliationResult } from '../reconciliation/reconcile';
 import { identifyEntries } from '../reconciliation/identify';
+import { noteSamePayments } from '../reconciliation/same-payment';
 import { chooseOcrReferences, ocrReferenceAlternatives } from '../reconciliation/ocr-references';
 import { paymentPatterns } from '../anomalies/patterns';
 import { dispositionOf, resolveAnomalies, type AnomalyOutcome } from '../anomalies/resolve';
@@ -432,7 +433,8 @@ export async function processDocuments(inputs: DocumentInput[], digest: Digest =
     outputs.anomalyResolution = resolveAnomalies(outputs.anomalies, layer, { heldBack: heldBank.length });
     outputs.classification = classifyCash({ bankRows, months: scope.months, ledger: ledgerCategories(ledgerRaw), periods: layer.periods, historyRows: outputs.history.accepted ? outputs.history.rows : [] });
     // Money the books do not show is named where the books or the bank's own wording prove what it was for.
-    outputs.resolution = identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId)));
+    const flaggedRows = new Set(outputs.anomalyResolution.items.filter(a => a.resolution === 'FLAGGED').map(a => a.row.rowId));
+    outputs.resolution = noteSamePayments(identifyEntries(outputs.resolution, outputs.classification, booksEntries(ledgerRaw), flaggedRows), bankRows, booksSay, flaggedRows);
     for (const a of outputs.anomalyResolution.items) if (a.resolution === 'FLAGGED') quarantine.push({ kind: 'ANOMALY_CANDIDATE', reference: a.row.rowId, status: a.severity, reason: `${patternsOf(a).length ? `${dispositionOf(a)}. ` : ''}${a.rule} ${a.findings.map(f => f.rationale).join(' ')}` });
     const ar = outputs.anomalyResolution;
     // The books agree, and a payment is still to be checked: then "nothing needs your attention" is not the last word.

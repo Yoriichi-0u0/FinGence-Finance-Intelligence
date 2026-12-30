@@ -43,7 +43,7 @@ describe('naming the account of money the books do not show', () => {
     it('says how it knows, in the item and in the entry', () => {
         const item = (c: ProcessingContext, part: string) => c.outputs.resolution!.periods.flatMap(p => p.items).find(i => i.resolution === 'ENTRY_PREPARED' && i.description.includes(part))!;
         const selangor = item(year, 'SELANGOR'), entry = year.outputs.resolution!.entries.find(e => selangor.entryIds.includes(e.id))!;
-        expect(selangor.summary).toBe('MYR 1,684.20 left the bank but was not in your books. FinGence prepared the entry to add it under Materials, like all 37 payments to Selangor Demo Hardware that match your books.');
+        expect(selangor.summary).toBe('MYR 1,684.20 left the bank but was not in your books. FinGence prepared the entry to add it under Materials, like all 37 payments to Selangor Demo Hardware that match your books. Check before you post: the same amount also went to Selangor Demo Hardware on 13 May 2025, and your books hold that payment.');
         expect(selangor.rule).toContain('all 37 payments to Selangor Demo Hardware that match the books are under Materials, and no entry for that payee is under another account');
         expect(entry.rule).toContain('all 37 payments to Selangor Demo Hardware');
         expect(item(year, 'INTEREST').summary).toContain('under Interest received, because the bank describes it as interest.');
@@ -58,7 +58,7 @@ describe('naming the account of money the books do not show', () => {
         for (const c of [march, quarter, year]) {
             const plain = (o: ReconciliationOutcome) => ({
                 status: o.status, totals: o.totals, checks: o.checks, attention: o.attention,
-                entries: o.entries.map(e => ({ ...e, rule: '', debit: e.debit.amount, credit: e.credit.amount })),
+                entries: o.entries.map(e => ({ ...e, rule: '', /* A sentence too (same-payment.ts, which has its own test for the figures). */ check: undefined, debit: e.debit.amount, credit: e.credit.amount })),
                 periods: o.periods.map(p => ({ ...p, items: p.items.map(i => ({ ...i, summary: '', rule: '' })), entries: p.entries.map(e => e.id) })),
             });
             expect(plain(c.outputs.resolution!)).toEqual(plain(before(c)));

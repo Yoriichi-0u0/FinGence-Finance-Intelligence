@@ -51,12 +51,13 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = 
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Correcting entries ({o.entries.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download entries (CSV)</button></div>
                 {processingId ? <BookedTwice processingId={processingId} /> : null}
                 <ul aria-label="Correcting entries prepared by FinGence" className="mt-3 divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">{entryGroups(o.entries, payees).map(g => <li key={g.key}><details data-fold="">
-                    <summary className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2.5 hover:bg-[var(--surface-subtle)]">
+                    <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 hover:bg-[var(--surface-subtle)]">
                         <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.what}</span> <span className="block text-[13px] leading-snug text-[var(--muted)]">{g.how}</span></span>{' '}
                         <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums">{currency} {g.amount}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
+                        {g.check ? <span className="block basis-full text-pretty text-[13px] leading-snug">{g.check}</span> : null}
                     </summary>
                     <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-[13px]">{g.entries.map(e => <li key={e.id} className="flex items-start justify-between gap-4 py-2">
-                        <span className="min-w-0"><span className="block break-words font-medium">{e.description}</span> <span className="block text-[var(--muted)]"><span className="whitespace-nowrap tabular-nums">{e.date}</span>. Debit {e.debit.account}, credit {e.credit.account}</span></span>{' '}
+                        <span className="min-w-0"><span className="block break-words font-medium">{e.description}</span> <span className="block text-[var(--muted)]"><span className="whitespace-nowrap tabular-nums">{e.date}</span>. Debit {e.debit.account}, credit {e.credit.account}</span>{e.check && g.check !== e.check ? <span className="mt-1 block text-pretty leading-snug">{e.check}</span> : null}</span>{' '}
                         <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{money(currency, e.debit.amount)}</span>
                     </li>)}</ul>
                 </details></li>)}</ul>

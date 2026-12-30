@@ -7,6 +7,7 @@ import { besideSpending, spendingBriefly, spendingNamed, spendingSentence, spend
 import type { ProcessingContext } from '../../lib/demo/pipeline';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
 import { fromCents } from '../../lib/poc-anomalies/source';
+import { NOTHING_OPEN } from '../../lib/reconciliation/reconcile';
 import { readToday } from '../../lib/today';
 import { year } from './dearer';
 
@@ -39,8 +40,9 @@ describe('Anomalies when no record is flagged', () => {
 describe('the report, on paper and on screen', () => {
     it('never says that nothing needs attention while spending runs high', () => {
         for (const said of [JSON.stringify(paper(high)), page(high, 'reports')]) { expect(said).not.toContain('Nothing needs your attention'); expect(said).toContain('No single record needs your attention.'); }
-        // Once for the reconciliation and once for the unusual records, in the summary and in the section of each.
-        expect(JSON.stringify(paper(high)).match(/No single record needs your attention\./g)).toHaveLength(4);
+        // For the unusual records and for the reconciliation, in the summary and in the section of each. This year's books miss a payment that went out twice,
+        // so its reconciliation asks to check that entry instead (same-payment.ts).
+        for (const said of [/No single record needs your attention\./g, /Check 1 prepared entry before you post it\./g]) expect(JSON.stringify(paper(high)).match(said)).toHaveLength(2);
     });
     it('names the spending in the summary, and asks for a look under the actions without accusing anybody', () => {
         const { sections } = paper(high), of = (title: RegExp) => sections.find(s => title.test(s.title))!;
@@ -72,6 +74,7 @@ describe('the words themselves', () => {
     it('write an amount as the pages do', () => { for (const cents of ['5', '222272', '481288', '123456789012']) { const x = { ...one('Delivery', 40), monthlyCents: cents, usualCents: cents }; expect(spendingTable([x], 'MYR').rows[0].slice(1, 3)).toEqual([money('MYR', fromCents(BigInt(cents))), money('MYR', fromCents(BigInt(cents)))]); } });
     const one = (category: string, percent: number): RisingSpending => ({ category, percent, months: ['2025-10', '2025-11', '2025-12'], monthlyCents: '481288', usualCents: '222272', beforeMonths: 12, seen: [] });
     it('are the same as before without rising spending', () => { for (const held of [0, 2]) expect(besideSpending(countAnomalies([], held).summary, 0)).toBe(countAnomalies([], held).summary); });
+    it('speak of single records only, where a reconciliation has nothing open', () => { expect(besideSpending(`All agree. ${NOTHING_OPEN}`, 1)).toBe('All agree. No single record needs your attention.'); expect(besideSpending(`All agree. ${NOTHING_OPEN}`, 0)).toBe(`All agree. ${NOTHING_OPEN}`); });
     it('do not say that no rule found anything, because the spending rule did', () => {
         expect(besideSpending(countAnomalies([], 0).summary, 1)).toBe('No single record looked unusual.');
         expect(besideSpending(countAnomalies([], 1).summary, 1)).toBe('No single record looked unusual. 1 held-back bank line was not checked.');

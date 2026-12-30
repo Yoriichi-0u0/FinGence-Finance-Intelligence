@@ -60,7 +60,7 @@ type Paid = {
 };
 type Payee = { paid: Paid[]; most: Paid | null; byText: Map<string, Paid[]>; byCents: Map<bigint, Paid[]>; byNumber: Map<string, Paid[]>; runs: Paid[][]; ranBefore: boolean; pairs: Set<bigint>; repeats: number; supplier: boolean; says: boolean; /** Its papers' numbers so far: where they change from payment to payment, one that comes back is the same paper. */ numbered: Set<string> };
 
-const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** Where a value belongs in an ascending list. */
 function placeOf(list: bigint[], value: bigint) { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < value) lo = mid + 1; else hi = mid; } return lo; }
 
@@ -128,8 +128,19 @@ const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>) => { for (const 
 function lastLive(list: Paid[], most: number) { const out: Paid[] = []; for (let i = list.length - 1; i >= 0 && out.length < most; i--) if (!list[i].back) out.push(list[i]); return out.reverse(); }
 /** The payments of a list from a day on. Looks no further back than that. */
 function since(list: Paid[], day: number) { let i = list.length; while (i > 0 && list[i - 1].day >= day) i--; return list.slice(i); }
+/** What a payment says it was for, at the bank and in the books, without the payee's own name: that may hold a month ("Mac Hardware") and says nothing about it. */
+function wordsOf(row: SourceRow, memo: string) {
+    const name = row.counterparty.trim().toLowerCase(), without = (text: string) => { const at = name ? text.toLowerCase().indexOf(name) : -1; return at < 0 ? text : `${text.slice(0, at)} ${text.slice(at + name.length)}`; }, what = without(row.description);
+    return { what, said: `${what} ; ${without(memo)}` };
+}
+type Papers = Pick<Paid, 'invoices' | 'papers' | 'months'>;
 /** The two name different invoices, or different months: then they are two payments. */
-const apart = (a: Paid, b: Paid) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.papers.size > 0 && b.papers.size > 0 && !shares(a.papers, b.papers)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
+const apart = (a: Papers, b: Papers) => (a.invoices.size > 0 && b.invoices.size > 0 && !shares(a.invoices, b.invoices)) || (a.papers.size > 0 && b.papers.size > 0 && !shares(a.papers, b.papers)) || (a.months.size > 0 && b.months.size > 0 && !shares(a.months, b.months));
+/** The same question for two bank records of one payee; `books` is what the books say about each. A month counts from either of them. */
+export function namesOtherPaper(a: SourceRow, b: SourceRow, books: ReadonlyMap<string, string>): boolean {
+    const papers = (row: SourceRow): Papers => { const { said } = wordsOf(row, books.get(row.rowId) ?? ''); return { months: monthsIn(said), ...numbersIn(said, row.reference) }; };
+    return apart(papers(a), papers(b));
+}
 /** No more than two figures that are not zero: 6,400.00 or 130,000.00. A bill is rarely so round. */
 const isRound = (cents: bigint) => cents % 10000n === 0n && cents.toString().replace(/0+$/, '').length <= 2;
 const times = (cents: bigint, factor: number) => (cents * BigInt(Math.round(factor * 100))) / 100n;
@@ -168,10 +179,7 @@ export function paymentPatterns(rows: SourceRow[], history: SourceRow[], books: 
     const payees = new Map<string, Payee>(), knownIn = new Set<string>(), known = new Map<string, string[]>(), latest = new Map<string, Paid>(), events: (Paid | { back: true; row: SourceRow; payee: string; cents: bigint; day: number; note: boolean; says: boolean; named: ReturnType<typeof numbersIn> })[] = [], returned = new Map<SourceRow, Returned>();
     for (const { row, day, cents, payee } of all) {
         if (!payee || cents === 0n) continue;
-        // Without the payee's own name, which may hold a month ("Mac Hardware") and says nothing about what was paid for.
-        const name = row.counterparty.trim().toLowerCase(), at = name ? row.description.toLowerCase().indexOf(name) : -1, what = at < 0 ? row.description : `${row.description.slice(0, at)} ${row.description.slice(at + name.length)}`;
-        const memo = books.get(row.rowId) ?? '', inMemo = name ? memo.toLowerCase().indexOf(name) : -1;
-        const said = `${what} ; ${inMemo < 0 ? memo : `${memo.slice(0, inMemo)} ${memo.slice(inMemo + name.length)}`}`, about = row.description;
+        const memo = books.get(row.rowId) ?? '', { what, said } = wordsOf(row, memo), about = row.description;
         if (cents < 0n) { events.push({ back: true, row, payee, cents: -cents, day, note: CREDIT_NOTE.test(about), says: REFUND.test(said), named: numbersIn(said, row.reference) }); continue; }
         const paid: Paid = { row, cents, day, payee, text: plainText(what), months: monthsIn(what), ...numbersIn(said, row.reference), says: saysWhat(said, row.counterparty), part: PART.test(said), due: DUE.test(said) || PAY.test(said), routine: STAFF.test(about) || STAFF.test(memo) || OFFICIAL.test(memo) || STAFF.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), noInvoice: PAY.test(about) || PAY.test(row.counterparty) || OFFICIAL.test(about) || AUTHORITY.test(row.counterparty), back: false, next: null, over: null, byAmount: false };
         const last = latest.get(payee); if (last) last.next = paid;

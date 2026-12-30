@@ -10,6 +10,8 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **Check before you post a payment that may have gone out twice:** where the books miss a payment, but hold one of the same amount to the same payee from less than a week before or after, its prepared entry now says so, with the date. It stands with the entry on Today, on Reconciliation, in both reports and in the downloaded file, which gets one more column only then. It is no warning and opens nothing, because two orders can cost the same. (#280)
+
 ## [2.5.0] - 2026-12-30
 
 ### Added
