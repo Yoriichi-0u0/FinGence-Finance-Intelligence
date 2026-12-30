@@ -26,16 +26,15 @@ describe('a lifelike business, ten times over', () => {
         expect(m.judged).toBe(120);
         expect(m.wrong.length, m.wrong.join('\n')).toBeLessThanOrEqual(12);
     });
-    it('is right in at least 85 of 100 warnings when one payment a month is bad, and in at least 60 when two a year are', () => {
+    it('is right in at least 85 of 100 warnings when one payment a month is bad, and in at least 65 when two a year are', () => {
         const right = sum(bad, m => m.right), found = right / sum(bad, m => m.planted), wrongAMonth = sum(calm, m => m.wrong.length) / sum(calm, m => m.judged);
         expect(right / (right + sum(bad, m => m.wrong.length))).toBeGreaterThanOrEqual(.85);
-        expect((2 * found) / (2 * found + 12 * wrongAMonth)).toBeGreaterThanOrEqual(.6);
+        expect((2 * found) / (2 * found + 12 * wrongAMonth)).toBeGreaterThanOrEqual(.65);
     });
     it.each(STYLES)('finds what was planted, and what it misses is known (%s)', style => {
         const m = bad[STYLES.indexOf(style)], missed = Object.fromEntries([...m.all].flatMap(([k, n]) => { const x = n - (m.found.get(k) ?? 0); return x ? [[k, x]] : []; }));
         expect(m.planted).toBe(120);
-        // An invoice paid again after more than a week, when the second payment is not booked and the bank prints no number, looks like the next
-        // delivery. Where nothing ever names an invoice, a missing one says nothing. One split is said on an ordinary payment of about its size two days later.
-        expect(missed).toEqual({ INVOICES: { SPLIT: 1 }, PLAIN: { STRANGER: 20, INVOICE_TWICE: 8, SPLIT: 1 }, BOOKS: { INVOICE_TWICE: 8, SPLIT: 1 } }[style]);
+        // An invoice paid again weeks later is found by its exact amount, also where no number is printed (30 December). Where nothing ever names an invoice, a missing one says nothing. One split is said on an ordinary payment of about its size two days later.
+        expect(missed).toEqual({ INVOICES: { SPLIT: 1 }, PLAIN: { STRANGER: 20, SPLIT: 1 }, BOOKS: { SPLIT: 1 } }[style]);
     });
 });
