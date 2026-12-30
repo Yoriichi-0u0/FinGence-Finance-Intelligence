@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { judgesSpending, spendingOf } from '../../lib/anomalies/spending';
+import { SPENDING_LIMITS, judgesSpending, spendingOf } from '../../lib/anomalies/spending';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { checkAnswer, type AnswerContext } from '../../lib/fin/answer';
 import { openCheck, periodCategories } from '../../lib/fin/question-filter';
-import { runFinTool } from '../../lib/fin/tools';
+import { NO_HIGH_SPENDING, SPENDING_NOT_JUDGED, runFinTool } from '../../lib/fin/tools';
 import { modelView, type Fact } from '../../lib/grounded-qa/facts';
 import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/grounded-qa/tools';
 import { answerQuestion, route } from '../../lib/poc-finance-qa/answer';
@@ -85,6 +85,7 @@ describe('the checks hold it', () => {
         '{F1.category} runs high at {F1.monthNow} a month. That isn\'t anyone\'s fault.',
         '{F1.category} runs high at {F1.monthNow} a month. The records cannot say whether a price went up or entries went to the wrong account.',
         // "Down", "less" and "lower" do not always say that it fell.
+        '{F1.category} costs {F1.monthNow} a month; the records cannot say whether a price was entered lower before, or the cost can be brought down.',
         '{F1.category}, broken down by month, takes {F1.monthNow} a month now.',
         '{F1.category} costs no less than {F1.monthNow} a month now.',
         '{F1.category} costs {F1.monthNow} a month now, and the price or the volume may have gone up or down.',
@@ -141,6 +142,7 @@ describe('the fixed-rule answers', () => {
         // A source without these figures, such as a single uploaded file, answers as it always did.
         expect(answerQuestion({ ...qaFacts(calm)!, highSpending: undefined }, 'Why did my costs go up?')).toMatchObject({ status: 'REFUSED', code: 'CAUSE_NOT_ESTABLISHED' });
     });
+    it('name the number of months that the rule takes', () => { expect(SPENDING_LIMITS.recent + SPENDING_LIMITS.before).toBe(9); for (const said of [NO_HIGH_SPENDING, SPENDING_NOT_JUDGED, answerQuestion(qaFacts(calm)!, 'Why did my costs go up?').interpretation]) expect(said).toContain('nine months in a row'); });
     it('do not say that nothing stands out where nothing could be judged', async () => {
         // The month alone, without its bank history: one month in a row, and the rule takes nine.
         const short = await processDocuments(steadyDocuments().slice(0, 2)), said = answerQuestion(qaFacts(short)!, 'Why did my costs go up?');

@@ -1,11 +1,11 @@
 import { groupDigits } from '../poc-anomalies/format';
 import { fromCents } from '../poc-anomalies/source';
 import { NOTHING_OPEN } from '../reconciliation/reconcile';
+import { NONE_FOUND } from './resolve';
 import type { RisingSpending } from './spending';
 
 /** What the pages and the reports say about rising spending. Every figure is the rule's own (spending.ts), so they all say the same. */
 export const SPENDING_CHECK = 'Check whether a price or the volume went up, or entries went to the wrong account.';
-const NONE_FOUND = 'No rule found anything unusual in the bank records.';
 export const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const more = (x: RisingSpending) => `${x.percent.toFixed(0)}%`, amount = (currency: string, cents: string) => `${currency} ${groupDigits(fromCents(BigInt(cents)))}`;
 

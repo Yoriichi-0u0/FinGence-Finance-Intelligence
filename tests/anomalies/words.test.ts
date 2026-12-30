@@ -3,15 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { countAnomalies } from '../../lib/anomalies/resolve';
 import { spendingOf, type RisingSpending } from '../../lib/anomalies/spending';
-import { besideSpending, spendingBriefly, spendingNamed, spendingSentence } from '../../lib/anomalies/words';
+import { besideSpending, spendingBriefly, spendingNamed, spendingSentence, spendingTable } from '../../lib/anomalies/words';
 import type { ProcessingContext } from '../../lib/demo/pipeline';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
+import { fromCents } from '../../lib/poc-anomalies/source';
 import { readToday } from '../../lib/today';
 import { year } from './dearer';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/anomalies', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { DemoModule, isReady } = await import('../../components/demo/modules');
+const { money } = await import('../../components/demo/shared');
 
 /** "Nothing needs your attention" stood right above "Spending that runs high", which asks for a look (30 December 2026). */
 const markup = (c: ProcessingContext, view: 'anomalies' | 'reports' | 'today') => { if (!isReady(c)) throw Error('sample did not process'); return renderToStaticMarkup(createElement(DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode, { enabled: true }, createElement(DemoModule, { view, context: c }))); };
@@ -67,6 +69,7 @@ describe('Today', () => {
 });
 
 describe('the words themselves', () => {
+    it('write an amount as the pages do', () => { for (const cents of ['5', '222272', '481288', '123456789012']) { const x = { ...one('Delivery', 40), monthlyCents: cents, usualCents: cents }; expect(spendingTable([x], 'MYR').rows[0].slice(1, 3)).toEqual([money('MYR', fromCents(BigInt(cents))), money('MYR', fromCents(BigInt(cents)))]); } });
     const one = (category: string, percent: number): RisingSpending => ({ category, percent, months: ['2025-10', '2025-11', '2025-12'], monthlyCents: '481288', usualCents: '222272', beforeMonths: 12, seen: [] });
     it('are the same as before without rising spending', () => { for (const held of [0, 2]) expect(besideSpending(countAnomalies([], held).summary, 0)).toBe(countAnomalies([], held).summary); });
     it('do not say that no rule found anything, because the spending rule did', () => {

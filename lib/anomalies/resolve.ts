@@ -48,10 +48,13 @@ function bookings(layer: ReconciliationResult) {
     return booked;
 }
 
+/** How the summary begins when no rule found a record. words.ts looks for it, so both take it from here. */
+export const NONE_FOUND = 'No rule found anything unusual in the bank records.';
+
 /** The counts of a list, and its sentence. `held`: bank lines held back, which were never checked. */
 export function countAnomalies(items: ResolvedAnomaly[], held: number): Pick<AnomalyOutcome, 'corroborated' | 'flagged' | 'summary'> {
     const flagged = items.filter(i => i.resolution === 'FLAGGED').length, explained = items.filter(i => i.explained).length, toCheck = items.filter(i => i.resolution === 'FLAGGED' && patternsOf(i).length).length, technical = flagged - toCheck, corroborated = items.length - flagged - explained, back = items.filter(paidBack).length, known = corroborated - back;
-    const summary = !items.length ? `No rule found anything unusual in the bank records.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`
+    const summary = !items.length ? `${NONE_FOUND}${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`
         : `${items.length} unusual bank record${items.length === 1 ? '' : 's'} checked against your books: ${known} confirmed as known transaction${known === 1 ? '' : 's'}${back ? `, ${back} paid back in full` : ''}${explained ? `, ${explained} explained by your team` : ''}${technical ? `, ${technical} flagged for your technical team` : ''}${toCheck ? `, ${toCheck} payment${toCheck === 1 ? '' : 's'} for you to check` : ''}${flagged || held ? '' : '. Nothing needs your attention'}.${held ? ` ${held} held-back bank line${held === 1 ? ' was' : 's were'} not checked.` : ''}`;
     return { corroborated, flagged, summary };
 }
