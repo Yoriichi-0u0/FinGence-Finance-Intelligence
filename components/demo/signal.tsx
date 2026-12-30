@@ -14,7 +14,7 @@ export type NeedsItem = { level: 'attention' | 'caution'; count?: string; title:
 
 const SOLID = {
     attention: { card: 'bg-[var(--attention)] text-[var(--on-solid)] print:border-2 print:border-[var(--attention)] print:text-[var(--ink)]', verb: 'bg-[var(--on-solid)] text-[var(--on-need)]' },
-    caution: { card: 'bg-[var(--need)] text-[var(--on-need)] shadow-[inset_0_0_0_2px_var(--need-edge)]', verb: 'bg-[var(--on-need)] text-[var(--on-solid)] print:text-[var(--ink)]' },
+    caution: { card: 'bg-[var(--need)] text-[var(--on-need)] shadow-[inset_0_0_0_2px_var(--need-edge)]', verb: 'bg-[var(--on-need)] text-[var(--on-solid)]' },
 };
 
 /** The items a person must act on, most serious first, on the band under the title (`needs` of PageHeader). Nothing to act on: nothing is drawn. A jump within the page is a plain link, so it works every time it is tapped. */
@@ -32,7 +32,7 @@ export function NeedsYou({ items }: { items: NeedsItem[] }) {
                         <span className="block text-[20px] font-bold leading-tight sm:text-[24px]">{it.count ? `${it.count} ` : ''}{it.title}</span>
                         <span className="mt-1 block text-pretty text-[15px] leading-snug sm:text-[16px]">{it.detail}</span>
                     </span>
-                    <span className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-[16px] font-semibold max-sm:w-full ${SOLID[it.level].verb}`}>{it.verb}<ArrowRight aria-hidden="true" size={18} className="transition-transform group-hover:translate-x-0.5" /></span>
+                    <span className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-[16px] font-semibold max-sm:w-full print:hidden ${SOLID[it.level].verb}`}>{it.verb}<ArrowRight aria-hidden="true" size={18} className="transition-transform group-hover:translate-x-0.5" /></span>
                 </To>
             </li>; })}
         </ul>

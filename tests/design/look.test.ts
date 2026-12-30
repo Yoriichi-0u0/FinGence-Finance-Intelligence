@@ -226,6 +226,9 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
         expect(contrast(value(theme, '--on-need'), value(theme, '--need'))).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--need-edge'), value(theme, '--loom'))).toBeGreaterThanOrEqual(7);
     });
 });
+it('leaves the button of what needs a person off paper, where it was a black block with black words', () => {
+    const signal = readFileSync('components/demo/signal.tsx', 'utf8'); expect(signal).toMatch(/className=\{`inline-flex min-h-12 [^`]* print:hidden[^`]*\$\{SOLID\[it\.level\]\.verb\}`\}/);
+});
 it('never writes or rules a line in the yellow of what needs a person: on a white section nobody could read it', () => {
     const files = [...['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).map(f => `${d}/${f}`))].filter(f => f.endsWith('.tsx'));
     expect(files.filter(f => /\b(?:text|border|ring|outline|decoration)-\[var\(--need\)\]/.test(readFileSync(f, 'utf8')))).toEqual([]);

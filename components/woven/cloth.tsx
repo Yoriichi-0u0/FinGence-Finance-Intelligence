@@ -87,7 +87,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                     </svg>
                     {/* What is open lies on a yellow disc, drawn once more in dark, so it is found among the hundreds that are fine. */}
                     {hung.length ? <svg {...picture} className={`pointer-events-none absolute inset-0 z-[2] overflow-visible ${still ? '' : 'hang-in'}`}>
-                        {hung.map(t => <g key={t.id} stroke="var(--need)" strokeWidth={2.6} className="print:stroke-[var(--ink)] forced-colors:stroke-[var(--ink)]"><path d={t.string} stroke="var(--on-need)" strokeWidth={6} /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} fill="var(--need)" stroke="var(--need-edge)" strokeWidth={2} className="print:fill-none print:stroke-[var(--ink)]" />
+                        {hung.map(t => <g key={t.id} stroke="var(--need)" strokeWidth={2.6} className="print:stroke-[var(--ink)] forced-colors:stroke-[var(--ink)]"><path d={t.string} stroke="var(--on-need)" strokeWidth={6} className="print:hidden" /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} fill="var(--need)" stroke="var(--need-edge)" strokeWidth={2} className="print:fill-none print:stroke-[var(--ink)]" />
                             {strandsOf(cloth.marks.filter(m => m.stitch.id === t.id)).map(s => <path key={`${s.thread}${s.look}`} d={s.d} stroke="var(--on-need)" strokeWidth={cloth.pitch * LOOK[s.look][0]} opacity={LOOK[s.look][1]} className="print:hidden" />)}</g>)}
                     </svg> : null}
                     {mark ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={outline(mark)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}

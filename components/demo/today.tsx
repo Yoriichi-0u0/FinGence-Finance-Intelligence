@@ -178,7 +178,7 @@ function Sum({ label, value }: { label: ReactNode; value: string }) {
 
 /** What needed nobody: six counts, each a way to where it is shown. */
 /** A section of the page. */
-const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4.5 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6';
+const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6';
 const SIGN_OF: Record<StitchKind, SignName> = { agrees: 'both', dates: 'both', drafted: 'entry', waiting: 'way', loose: 'unknown', apart: 'aside' };
 function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
