@@ -122,7 +122,8 @@ describe('payments the books cannot settle', () => {
     });
     it('a payment far above anything this payee was paid before', () => {
         expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5600.00', 'PAYMENT FOR INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL']]);
-        expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5599.99', 'PAYMENT FOR INV-901']], YEAR)).toEqual([]);
+        // Just under five times asks for a payee that always gets about the same (./subtle.test.ts). One payment for two invoices is explained.
+        expect(flags([['1', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-5599.99', 'PAYMENT FOR INV-901, INV-902']], YEAR)).toEqual([]);
         // What came back in full was never paid, and is no measure.
         expect(flags([['1', '2026-03-02', 'Alpha Supplies Sdn Bhd', '-60000.00', 'INV-900'], ['1r', '2026-03-04', 'Alpha Supplies Sdn Bhd', '60000.00', 'RETURNED'], ['2', '2026-03-10', 'Alpha Supplies Sdn Bhd', '-6000.00', 'INV-901']], YEAR)).toEqual([['1', 'FAR_ABOVE_USUAL'], ['2', 'FAR_ABOVE_USUAL']]);
         // Five times very little is no reason to look.
@@ -188,7 +189,9 @@ describe('payments the books cannot settle', () => {
         expect(flags(now, [...plain, ['x1', '2025-11-14', 'Beta Trading', '-1612.40', 'IBG']])).toEqual([['2', 'SAME_AMOUNT_AGAIN']]);
         expect(flags([...now, ['3', '2026-03-16', 'Beta Trading', '-1833.15', 'IBG'], ['4', '2026-03-20', 'Beta Trading', '-1833.15', 'IBG']], plain)).toEqual([['2', 'SAME_AMOUNT_AGAIN'], ['4', 'SAME_AMOUNT_AGAIN']]);
         expect(flags([['1', '2026-03-03', 'Toll Card', '-200.00', 'RELOAD TNG60123456789'], ['2', '2026-03-07', 'Toll Card', '-200.00', 'RELOAD TNG60123456789']], YEAR)).toEqual([]);
-        expect(flags([now[0], ['2', '2026-03-11', 'Beta Trading', '-1612.40', 'IBG']], plain)).toEqual([]);
+        // Longer than a week apart it still says something where this payee was never paid one amount twice (30 December), and nothing where it was.
+        expect(flags([now[0], ['2', '2026-03-11', 'Beta Trading', '-1612.40', 'IBG']], plain)).toEqual([['2', 'SAME_AMOUNT_AGAIN']]);
+        expect(flags([now[0], ['2', '2026-03-11', 'Beta Trading', '-1612.40', 'IBG']], [...plain, ['x1', '2025-04-20', 'Beta Trading', '-1500.00', 'IBG']])).toEqual([]);
         // Round sums and fixed prices are often the same.
         expect(flags(now.map(r => [r[0], r[1], r[2], '-1600.00', 'IBG'] as Row), plain)).toEqual([]);
         expect(flags(now, [...plain, ['x1', '2025-09-01', 'Beta Trading', '-1612.40', 'IBG'], ['x2', '2025-09-04', 'Beta Trading', '-1612.40', 'IBG']])).toEqual([]);

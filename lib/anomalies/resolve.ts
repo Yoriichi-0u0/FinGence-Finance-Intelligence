@@ -86,7 +86,7 @@ export function resolveAnomalies(candidates: AnomalyCandidate[], layer: Reconcil
             'Every bank record is screened by transparent rules (duplicate or irregular reference, direction conflict, unusual direction, amount outlier, unverified counterparty, description mismatch). A finding is a reason to look, not a fraud finding.',
             'A finding is resolved when the reconciliation shows the same record in the cash-account ledger with the same signed amount: the business has recorded the transaction.',
             'A record the books do not show, a month without a ledger, or a bank record that contradicts itself is flagged for the technical team.',
-            'Payments are also compared with what the same payee was paid before: the same invoice again, a regular payment twice, the same uneven amount twice in a week, a name close to a known supplier, an amount far above the usual, a large first payment without an invoice, several payments at once. The books cannot settle these, so they are flagged for a person to check whether they are booked or not. A payment made twice is settled once the whole amount came back and the books hold both.',
+            'Payments are also compared with what the same payee was paid before: the same invoice again, a regular payment twice, the same amount twice where the amounts of that payee hardly repeat, a name close to a known supplier, an amount far above the usual, a first payment that nothing explains, several payments at once. The books cannot settle these, so they are flagged for a person to check whether they are booked or not. A payment made twice is settled once the whole amount came back and the books hold both.',
         ],
     };
 }
