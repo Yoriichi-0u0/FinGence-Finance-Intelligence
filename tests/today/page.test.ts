@@ -53,7 +53,14 @@ describe('the page', () => {
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
         const band = html.slice(html.indexOf('<h1'), html.indexOf('data-cloth')); expect(band.match(/See the details/g)).toHaveLength(1); expect(readFileSync('components/demo/today.tsx', 'utf8').match(/<FinOffer/g)).toHaveLength(1);
         const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('legend: <>'));
-        expect(text).toContain('Each shape is one of them: the bigger, the more money.');
+        expect(text).toContain('A bigger shape is more money.');
+    });
+    // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
+    it('says that an entry which waits for its account is for the payment at the top, without a second yellow', () => {
+        const line = (c: ProcessingContext) => { const page = draw(c); return /<a [^>]*href="\/reconciliation#reconciliation-outcome"[^>]*>(?:(?!<\/a>).)*waits?(?:(?!<\/a>).)*<\/a>/s.exec(page)![0]; };
+        expect(line(year)).not.toContain('--need'); expect(words(line(year))).toContain('the payment to Kilat Demo Trading above');
+        // Hidden behind others on the band, it is not said to be there.
+        expect(words(line(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))))).toContain('waits for its account: it is one of those that need you.');
     });
     // The owner, 30 December 2026: "eye leading on what need helps". One yellow card says it, and the rest of the page only points to it.
     it('has yellow only for what needs a person: one card for each, and small marks where the same thing comes up again', () => {
@@ -72,7 +79,7 @@ describe('what it must say', () => {
     });
     it('keeps the limits of bank cash, and that entries are not posted', () => {
         expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.');
-        expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account.');
+        expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account: the payment to Kilat Demo Trading above.');
     });
     it('lists every stage with its own checks', () => {
         const how = words(html.slice(html.indexOf('id="how"')));
@@ -94,7 +101,7 @@ describe('what it must never offer', () => {
     it('has no approval, signature or undo: nothing on this page can be changed', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); expect(words(page)).not.toMatch(/\b(approve|reject|undo|sign|signed|confirm)\b/i); expect(page).not.toMatch(/<(button|textarea|select)/); }
     });
-    it('does not say that AI made what plain rules made', () => { expect(text).not.toMatch(/\bAI\b|\bFin (checked|prepared|drafted|matched)/); });
+    it('does not say that AI made what plain rules made', () => { expect(text).toContain('rule-based processing in your browser, not live AI'); expect(text.replaceAll('not live AI', '')).not.toMatch(/\bAI\b|\bFin (checked|prepared|drafted|matched)/); });
 });
 
 describe('runs of other shapes', () => {

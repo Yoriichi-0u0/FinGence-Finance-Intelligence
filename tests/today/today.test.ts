@@ -122,7 +122,7 @@ describe('done without you', () => {
 describe('entries prepared for the books', () => {
     it('groups them by what they are, with who they were for', () => {
         expect(today(year).entries).toEqual({
-            title: '17 entries are prepared for your books', count: 17, waiting: 1, groups: [
+            title: '17 entries are prepared for your books', count: 17, waiting: 1, waitsFor: 'the payment to Kilat Demo Trading above', groups: [
                 { what: '12 bank charges', how: 'Debit Bank charges, credit Cash at bank', amount: '−300.00' },
                 { what: '4 receipts from Demo Bank Malaysia', how: 'Debit Cash at bank, credit Interest received', amount: '+564.62' },
                 { what: '1 payment to Selangor Demo Hardware', how: 'Debit Materials, credit Cash at bank', amount: '−1,684.20', check: 'Check before you post: the same amount also went to Selangor Demo Hardware on 13 May 2025, and your books hold that payment.' },

@@ -29,7 +29,8 @@ import { traceOf, type TraceLine } from '@/lib/fin/narrate';
 import { inWords, readToday, type Month, type Open, type Today } from '@/lib/today';
 import type { StitchKind } from '@/lib/woven/stitches';
 import { CONFIDENCE_DEFINITION, ConfidenceCard } from './confidence';
-import { button, Flow, primaryButton, SourceStrip, Unavailable } from './shared';
+import { button, Flow, primaryButton, SourceStrip, Unavailable, usesOwnDocuments } from './shared';
+import { MadeWords } from './made';
 import { Handling } from '@/components/workspace/handling';
 
 /** Runs whose cloth has been woven on screen: it plays once for each, not every time you come back to this page. */
@@ -42,8 +43,8 @@ export function TodayPage({ c }: { c: ProcessingContext }) {
 
 const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';
 const soft = 'text-pretty text-[15px] leading-[1.5] text-[var(--muted)] sm:text-[16px] sm:leading-relaxed';
-/** What is said at the top already, where it comes up again: a small yellow mark and quiet words, so the page still leads to one place. */
-const waits = 'card mt-1.5 flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-[15px] font-semibold sm:px-5', mark = 'grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2';
+/** What is said at the top already, where it comes up again: quiet words with the way there, and no yellow, or it would look like a second thing. */
+const waits = 'group mt-1.5 flex min-h-11 items-center gap-3 px-4 text-pretty text-[15px] leading-snug text-[var(--muted)] underline-offset-4 hover:underline sm:px-6';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
     const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
@@ -68,7 +69,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             words: led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null,
             title: 'All payments and receipts',
             legend: <>
-                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`} Each shape is one of them: the bigger, the more money.</p>
+                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`} A bigger shape is more money.</p>
                 <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
                     <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
                 </ul>
@@ -80,7 +81,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} c={c} />
 
-        {entries ? <Line id="entries" sign="entry" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}><span className={mark}><Stitch kind="loose" size={18} /></span>{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
+        {entries ? <Line id="entries" sign="entry" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}>{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}: {entries.waitsFor}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
                 <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.</p>
                 <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-3.5">
@@ -113,20 +114,20 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         {/* When a check fell short this is what "See why" leads to, so then it stands open. */}
         {sound ? <Line id="how" sign="how" title="How FinGence checked" say={`${t.checks.passed} of ${t.checks.total} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`}>
             <div className="grid gap-x-16 gap-y-4 px-4 pb-3 pt-4 sm:px-5 @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                <div><p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact.</p><p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p></div>
+                <div><p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact. <MadeWords context={c} own={usesOwnDocuments(c)} /></p><p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p></div>
                 <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
             </div>
         </Line> : <Part id="how" sign="how" title="How FinGence checked" figure={<>
             {t.high ? null : <ConfidenceCard context={c} className="mb-8" />}
             <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
         </>}>
-            <p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact.</p>
+            <p className={soft}>{t.checks.passed} of {t.checks.total} checks passed. Anything FinGence could not explain is flagged, never treated as fact. <MadeWords context={c} own={usesOwnDocuments(c)} /></p>
             {t.high ? <p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p> : null}
         </Part>}
 
         <footer className="mt-6 space-y-4 text-[14px] text-[var(--muted)]">
             <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.</p>
-            <SourceStrip context={c} />
+            <SourceStrip context={c} made={false} />
         </footer>
     </div>;
 }

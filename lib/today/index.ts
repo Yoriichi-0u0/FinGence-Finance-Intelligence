@@ -18,6 +18,7 @@ import { spendingBriefly } from '../anomalies/words';
 import { allCandlesOf } from '../drawn/candles';
 import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
+import { unidentifiedItems } from '../reconciliation/identify';
 import { entryGroups } from '../reconciliation/entry-groups';
 import { TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { itemOf } from '../workspace/work';
@@ -46,7 +47,7 @@ export type Today = {
     open: Open[]; notes: Note[];
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
-    entries: { title: string; count: number; waiting: number; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
+    entries: { title: string; count: number; waiting: number; /** Which records the waiting ones are for: always some that already need a person, so they are no second thing. */ waitsFor: string; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
     /** Set when a kind of spending has run high for months. It asks for a look and is not among what is open. */
     spending: string | null;
     cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
@@ -79,11 +80,13 @@ const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check
 
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
 
-function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>): Today['entries'] {
+function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
+    const waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`), alone = needing.length === 1 && waits[0] === needing[0].id ? needing[0] : null;
     const all = r?.entries ?? [], open = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account), named = all.filter(e => !open(e));
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
+waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee} above` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
         groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
 }
@@ -175,7 +178,7 @@ export function readToday(c: ProcessingContext | null): Today | null {
         : heldRows ? `${inWords(heldRows)} ${many(heldRows, 'row')} could not be read`
         : explained ? `Every payment and receipt ${during} is explained` : `Most of the money ${during} is accounted for`;
 
-    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
+    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
         business: s.businessName, currency: s.currency, period, headline, woven, open, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },

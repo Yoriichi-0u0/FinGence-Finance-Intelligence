@@ -1,10 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Building2, Cpu, FileText, History, ShieldAlert, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Building2, Cpu, History, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { useDemoProcessing } from './context';
-import { usesOwnDocuments } from './shared';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { whoDid } from '@/lib/history/team';
 
@@ -19,24 +18,17 @@ function Chip({ tone = 'plain', icon, title, wraps = false, children }: { /** Wo
 }
 
 /**
- * One line of status chips above every page: whose workspace this is, whether the documents are samples, and how
- * they were processed. Processing IDs and model names are shown to Admins and Superadmins only.
+ * One line of status chips above every page: whose workspace this is or that it is a public demo, the saved run that is open, and
+ * before there is a run what the pages are made with and where to start.
  */
 export function DemoBanner() {
     const { status, context, savedRun, clear } = useDemoProcessing(), pathname = usePathname(), s = context?.scope;
     const { session, enabled: workspace, loading } = useWorkspace(), technical = useTechnicalDetail();
     /** The button goes with the run it closes, so the person starts again at the top of the page. */
     const close = () => { clear(); arriveAt(pathname); };
-    // Only a model whose proposal was ACCEPTED shaped this processing; quarantined proposals did not.
-    const aiModels = [...new Set(context?.documents.flatMap(d => d.interpretation?.decision === 'AUTO_ACCEPTED' && d.interpretation.receipt ? [d.interpretation.receipt.model] : []) ?? [])];
-    const aiRejected = !aiModels.length && !!context?.documents.some(d => d.interpretation?.receipt);
     // Signed-in workspace still loading its session: show nothing rather than a moment of public-demo wording.
     if (pathname === '/management' || (workspace && loading && !session)) return null;
-    const where = context?.job ? 'Processed on the FinGence server and re-checked in your browser' : 'Processed in your browser';
-    const method = aiModels.length
-        ? <Chip tone="brand" icon={<Sparkles aria-hidden="true" size={13} />} title={where}>{technical ? `AI layout (${aiModels.join(', ')} on Groq), checked by rules` : 'AI read the layout, rules checked every figure'}</Chip>
-        : aiRejected ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />} title={where}>AI proposal quarantined, rules only</Chip>
-        : <Chip icon={<Cpu aria-hidden="true" size={13} />} title={where}>{session ? session.ai.enabled ? 'Rule-based processing' : 'AI is off · rules only' : `rule-based processing ${context?.job ? 'on the FinGence server' : 'in your browser'}, not live AI`}</Chip>;
+    const method = <Chip icon={<Cpu aria-hidden="true" size={13} />}>{session ? 'AI is off · rules only' : 'rule-based processing in your browser, not live AI'}</Chip>;
     // Finance users (Farish, 15 Nov): the status chips are noise. Keep only what they act on: the saved run they opened
     // (with Close) and a warning that the last documents were set aside. Admins and the public demo see every chip.
     if (session && !technical) {
@@ -51,10 +43,8 @@ export function DemoBanner() {
             : <Chip wraps icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
         {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
             <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
-        {status === 'ready' && context ? s ? <>
-            <Chip icon={<FileText aria-hidden="true" size={13} />}>{usesOwnDocuments(context) ? 'Your documents' : 'Sample documents'}</Chip>
-            {method}
-        </> : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
+        {/* Of a run only what a person has to know up here. How it was made stands at the foot of the page (components/demo/made.tsx). */}
+        {status === 'ready' && context ? s ? null : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
             // Signed in, a method describes a run, so before there is one only "AI is off" is worth saying.
             // Today and History already offer the team's work; any other page points there.
             : <>{session?.ai.enabled ? null : method}{pathname !== '/data' && status !== 'loading' && !(session && (pathname === '/' || pathname === '/history')) ? <Link href={session ? '/history' : '/data'} className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>{session ? 'No period is open. Choose one' : 'Nothing processed yet · open Documents'}<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}

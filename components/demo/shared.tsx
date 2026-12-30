@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, CircleDashed, CircleSlash, Fingerprint, Info, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 import type { Decision, ProcessingContext } from '@/lib/demo/pipeline';
+import { MadeWords } from './made';
 import { useTechnicalDetail } from '@/components/workspace/context';
 
 export const money = (currency: string, value: string) => `${currency} ${groupDigits(value)}`;
@@ -53,7 +54,7 @@ export function Stat({ label, value, detail, tone, icon, flow, plain = false }: 
 }
 
 /** For Admins: where every figure on a page comes from (processing ID, business, period and source fingerprints). */
-export function SourceStrip({ context }: { context: ProcessingContext }) {
+export function SourceStrip({ context, made = true }: { context: ProcessingContext; /** False where the page says it itself, as Today does under how FinGence checked. */ made?: boolean }) {
     const s = context.scope, technical = useTechnicalDetail();
     // For a Finance user the status chips above already name the business, period and currency.
     if (!technical) return null;
@@ -63,12 +64,13 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </>;
     return <>
+        {made ? <p className="mt-6 text-pretty text-[14px] text-[var(--muted)]"><MadeWords context={context} own={usesOwnDocuments(context)} /></p> : null}
         {/* On a phone it is one line that opens. */}
-        <details data-fold="" className="mt-6 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
+        <details data-fold="" className="mt-3 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
         </details>
-        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
             {from}
         </div>
     </>;
