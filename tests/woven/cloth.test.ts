@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { hang, HOLE, layOut, MONTHS, RISE, notePlace, outline, stitchAt } from '../../lib/woven/layout';
+import { hang, HOLE, layOut, MONTHS, RISE, notePlace, outline, stitchAt, strandsOf } from '../../lib/woven/layout';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -189,7 +189,10 @@ describe('what is tied to the cloth', () => {
     it('says what the shapes are before them, marks the month and the stitch in yellow, and reaches both however high the words over the cloth are', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { title: 'All payments and receipts', about: 'A bigger shape is more money.', ids: ['bank:BANK-FY-0496'], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), words: null } }));
         const places = ['All payments and receipts', 'A bigger shape is more money.', 'aria-label="Thread colours"', 'data-cloth'].map(x => html.indexOf(x)); expect(places[0]).toBeGreaterThan(-1); expect(places).toEqual([...places].sort((a, b) => a - b));
-        expect(/<span class="[^"]*bg-\[var\(--need\)\][^"]*">October<\/span>/.test(html)).toBe(true); expect(html).not.toMatch(/bg-\[var\(--need\)\][^"]*">September/); expect(html).toMatch(/<circle[^>]*fill="var\(--need\)"/);
+        expect(/<span class="[^"]*bg-\[var\(--need\)\][^"]*">October<\/span>/.test(html)).toBe(true); expect(html).not.toMatch(/bg-\[var\(--need\)\][^"]*">September/); 
+        // The disc lies over the weave with the open payment drawn on it once more, dark: its own colour can be as pale as the yellow.
+        const disc = html.slice(html.indexOf('<circle')); expect(disc).toMatch(/^<circle[^>]*fill="var\(--need\)"/); expect(html.match(/<circle/g)).toHaveLength(1); expect(html.indexOf('<circle')).toBeGreaterThan(html.lastIndexOf('stroke="var(--thread-'));
+        const own = strandsOf(layOut(w, 1000).marks.filter(m => m.stitch.id === 'bank:BANK-FY-0496')); expect(disc.match(/<path[^>]*stroke="var\(--on-need\)"/g)).toHaveLength(own.length); expect(own.length).toBeGreaterThan(0);
         const [t] = hang(layOut(w, 1200), some(1), WIDE, 150); expect(Number(/^M[\d.-]+ ([\d.-]+)/.exec(t.string)![1])).toBe(-(MONTHS + 150 + HOLE));
     });
     it('never crosses two strings, also when all their stitches are far from the tags', () => {

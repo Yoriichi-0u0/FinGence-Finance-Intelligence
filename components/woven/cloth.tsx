@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { hang, layOut, MONTHS, outline, RISE, stitchAt, type Strand } from '@/lib/woven/layout';
+import { hang, layOut, MONTHS, outline, RISE, stitchAt, strandsOf, type Strand } from '@/lib/woven/layout';
 import { dateOf, KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
 import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
@@ -69,7 +69,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         </div> : null}
         <div className={`card relative z-[1] rounded-3xl px-4 pb-5 sm:px-5 sm:pb-6 ${hanging ? 'mt-[30px] pt-[19px]' : 'pt-4'}`}>
         {/* What it shows, how to read it, and on a phone what each colour is: before the picture. A string passes behind the words. */}
-        {hanging ? <div className="relative z-[3] mb-2 w-fit max-w-[15.2rem] bg-[var(--loom)] sm:mb-2.5 sm:max-w-full sm:pr-3 print:bg-transparent"><h2 className="text-[19px] font-bold leading-7 tracking-[-0.015em] sm:text-[20px]">{hanging.title}</h2>{hanging.about ? <p className="text-[14px] leading-snug text-[var(--muted)] sm:text-[15px]">{hanging.about}</p> : null}<div className="mt-1.5 sm:hidden">{colours}</div></div> : null}
+        {hanging ? <div className="relative z-[3] w-fit max-w-[15.2rem] bg-[var(--loom)] pb-2 sm:pb-2.5 sm:max-w-full sm:pr-3 print:bg-transparent"><h2 className="text-[19px] font-bold leading-7 tracking-[-0.015em] sm:text-[20px]">{hanging.title}</h2>{hanging.about ? <p className="text-[14px] leading-snug text-[var(--muted)] sm:text-[15px]">{hanging.about}</p> : null}<div className="mt-1.5 sm:hidden">{colours}</div></div> : null}
         <div className="relative flex gap-4">
             <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
@@ -81,14 +81,14 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
                     <input type="range" min={1} max={last + 1} value={reading + 1} aria-label="Every payment and receipt, by date" aria-valuetext={spoken(woven.stitches[reading], woven.currency)} aria-describedby={about}
                         onChange={e => show(Number(e.target.value) - 1)} onFocus={() => setAt(reading)} onBlur={() => setAt(null)} onKeyDown={key} className="peer pointer-events-none absolute inset-0 size-full opacity-0" />
                     <span aria-hidden="true" className="pointer-events-none absolute -inset-1.5 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--brand)]" />
-                    {/* A yellow ground under what is open, so it is found among the hundreds that are fine. */}
-                    {hung.length ? <svg {...picture} className="absolute inset-0 overflow-visible print:hidden">{hung.map(t => <circle key={t.id} cx={t.ring.x} cy={t.ring.y} r={t.ring.r} fill="var(--need)" />)}</svg> : null}
                     <svg {...picture} className="absolute inset-0"><path d={cloth.warp} stroke="var(--warp)" strokeWidth={cloth.pitch * 0.4} /></svg>
                     <svg {...picture} className={`absolute inset-0 ${still ? '' : 'weave-in'}`}>
                         {cloth.strands.map(s => <path key={`${s.thread}${s.look}`} d={s.d} stroke={colour(s.thread)} strokeWidth={cloth.pitch * LOOK[s.look][0]} opacity={LOOK[s.look][1]} />)}
                     </svg>
+                    {/* What is open lies on a yellow disc, drawn once more in dark, so it is found among the hundreds that are fine. */}
                     {hung.length ? <svg {...picture} className={`pointer-events-none absolute inset-0 z-[2] overflow-visible ${still ? '' : 'hang-in'}`}>
-                        {hung.map(t => <g key={t.id} stroke="var(--need)" strokeWidth={2.6} className="print:stroke-[var(--ink)] forced-colors:stroke-[var(--ink)]"><path d={t.string} stroke="var(--on-need)" strokeWidth={6} /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} stroke="var(--need-edge)" strokeWidth={2} className="print:stroke-[var(--ink)]" /></g>)}
+                        {hung.map(t => <g key={t.id} stroke="var(--need)" strokeWidth={2.6} className="print:stroke-[var(--ink)] forced-colors:stroke-[var(--ink)]"><path d={t.string} stroke="var(--on-need)" strokeWidth={6} /><path d={t.string} /><circle cx={t.ring.x} cy={t.ring.y} r={t.ring.r} fill="var(--need)" stroke="var(--need-edge)" strokeWidth={2} className="print:fill-none print:stroke-[var(--ink)]" />
+                            {strandsOf(cloth.marks.filter(m => m.stitch.id === t.id)).map(s => <path key={`${s.thread}${s.look}`} d={s.d} stroke="var(--on-need)" strokeWidth={cloth.pitch * LOOK[s.look][0]} opacity={LOOK[s.look][1]} className="print:hidden" />)}</g>)}
                     </svg> : null}
                     {mark ? <svg {...picture} className="pointer-events-none absolute inset-0 overflow-visible"><path d={outline(mark)} stroke="var(--ink)" strokeWidth={1.5} strokeLinejoin="round" /></svg> : null}
                     {mark && words ? <div aria-hidden="true" className="pointer-events-none absolute z-10 w-[288px] -translate-x-1/2 rounded-xl bg-[var(--tone-section)] px-3.5 py-2.5 text-note leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border-strong)]"
