@@ -48,7 +48,7 @@ export function DemoBanner() {
     }
     return <aside aria-label="Processing status" className="-mx-4 mb-5 [scrollbar-width:none] flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 sm:[&>*]:shrink print:hidden">
         {session ? <Chip tone="brand" icon={<Building2 aria-hidden="true" size={13} />}>{session.organization.name}</Chip>
-            : <Chip tone="warn" icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
+            : <Chip icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
         {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
             <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
         {status === 'ready' && context ? s ? <>

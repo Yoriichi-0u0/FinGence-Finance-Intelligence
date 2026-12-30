@@ -50,16 +50,16 @@ export function CandlesDrawn({ weeks, months, planned, currency, last }: { weeks
                     <g key={every} className="flow-in">
                         {before ? <g data-before=""><path d={edge('high')} fill="none" {...DOTS} /><path d={edge('low')} fill="none" {...DOTS} /></g> : null}
                         {list.map((k, i) => <Body key={k.from} k={k} x={xOf(i)} wide={body} y={y} />)}
-                        {average && mean ? <g data-average=""><path d={mean} fill="none" stroke="var(--surface)" strokeWidth={small ? 3.5 : 4.5} strokeLinejoin="round" /><path d={mean} fill="none" stroke="var(--ink)" strokeWidth={small ? 2 : 2.5} strokeLinejoin="round" strokeLinecap="round" /></g> : null}
-                        {lows.map(l => <path key={l.i} data-low="" d={`M${l.x} ${l.y + 5}l5.5 9h-11z`} fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.5" />)}
-                        {said.map(l => <text key={l.i} x={l.at} y={l.y + 28 + l.down} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{l.words}</text>)}
+                        {average && mean ? <g data-average=""><path d={mean} fill="none" stroke="var(--here)" strokeWidth={small ? 3.5 : 4.5} strokeLinejoin="round" /><path d={mean} fill="none" stroke="var(--ink)" strokeWidth={small ? 2 : 2.5} strokeLinejoin="round" strokeLinecap="round" /></g> : null}
+                        {lows.map(l => <path key={l.i} data-low="" d={`M${l.x} ${l.y + 5}l5.5 9h-11z`} fill="var(--ink)" stroke="var(--here)" strokeWidth="1.5" />)}
+                        {said.map(l => <text key={l.i} x={l.at} y={l.y + 28 + l.down} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--ink)" stroke="var(--here)" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{l.words}</text>)}
                         {list.map((k, i) => <Flows key={k.from} k={k} x={xOf(i)} wide={body} {...{ zero, tall }} />)}
                     </g>
                     {ahead.length ? <g data-plan="">
-                        <line x1={cut} x2={cut} y1={TOP - 6} y2={bottom} stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" /><text x={cut + 6} y={ahead.at(-1)!.balance > list[n - 1].close ? TOP + high - 6 : TOP + 5} fontSize={small ? 12 : 13} fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" paintOrder="stroke">{ahead.length < planned.length && right - cut > 89 ? `Next ${ahead.length} planned` : 'Planned'}</text>
+                        <line x1={cut} x2={cut} y1={TOP - 6} y2={bottom} stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" /><text x={cut + 6} y={ahead.at(-1)!.balance > list[n - 1].close ? TOP + high - 6 : TOP + 5} fontSize={small ? 12 : 13} fontWeight="600" fill="var(--ink)" stroke="var(--here)" strokeWidth="4" paintOrder="stroke">{ahead.length < planned.length && right - cut > 89 ? `Next ${ahead.length} planned` : 'Planned'}</text>
                         {tested.length ? <path d={`${line([start, ...tested.map((p): [number, number] => [xOf(n + ahead.indexOf(p)), y(p.high!)])])}${line([...tested].reverse().map((p): [number, number] => [xOf(n + ahead.indexOf(p)), y(p.low!)])).replace('M', 'L')}Z`} fill="var(--ink)" opacity=".16" /> : null}
                         <path d={line([start, ...ahead.map((p, i): [number, number] => [xOf(n + i), y(p.balance)])])} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeDasharray="1 6" strokeLinecap="round" />
-                        {ahead.map((p, i) => <circle key={p.period} cx={xOf(n + i)} cy={y(p.balance)} r={small ? 3 : 4} fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />)}
+                        {ahead.map((p, i) => <circle key={p.period} cx={xOf(n + i)} cy={y(p.balance)} r={small ? 3 : 4} fill="var(--here)" stroke="var(--ink)" strokeWidth="2" />)}
                         {flows.map((p, i) => <Flows key={p.period} k={p} x={xOf(n + i)} wide={body} {...{ zero, tall }} pattern={id} />)}
                     </g> : null}
                     <line x1={left} x2={every === 'MONTH' ? right : cut} y1={zero} y2={zero} stroke="var(--ink)" strokeWidth="1.5" />

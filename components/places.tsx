@@ -57,7 +57,7 @@ export function PlaceNav(props: Props) {
 /** The same five along the bottom of a phone. */
 export function PhoneTabs(props: Props) {
     const places = usePlaces(props);
-    return <nav aria-label="Places" style={{ viewTransitionName: 'phone-tabs' }} className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--border-strong)] bg-[var(--canvas)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-5">
+    return <nav aria-label="Places" style={{ viewTransitionName: 'phone-tabs' }} className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--border-strong)] bg-[var(--tone-section)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-5">
         {places.map(p => {
             const Icon = ICON[p.id];
             return <li key={p.id}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={p.turn} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] min-[360px]:text-xs ${p.current ? 'here font-semibold text-[var(--ink)]' : 'font-medium text-[var(--muted)]'}`}>

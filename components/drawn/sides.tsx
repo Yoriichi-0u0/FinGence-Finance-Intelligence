@@ -14,7 +14,7 @@ function monthsOf(from: string, days: number) {
     // A period that starts on the last days of a month would write two names on one place.
     return list.length > 1 && list[1].at < 5 ? list.slice(1) : list;
 }
-const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" width="26" height="14" className="shrink-0">{kind === 'need' ? <line x1="2" x2="18" y1="7" y2="7" stroke="var(--need-edge)" strokeWidth="6" /> : null}<line x1="1" x2={kind === 'agrees' || kind === 'late' ? 25 : 17} y1="7" y2="7" {...STROKE[kind]} />{kind === 'waits' || kind === 'need' || kind === 'unsaid' ? <circle cx="19" cy="7" r="4.5" fill={kind === 'need' ? 'var(--need)' : 'var(--canvas)'} stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth="2" /> : null}</svg>;
+const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" width="26" height="14" className="shrink-0">{kind === 'need' ? <line x1="2" x2="18" y1="7" y2="7" stroke="var(--need-edge)" strokeWidth="6" /> : null}<line x1="1" x2={kind === 'agrees' || kind === 'late' ? 25 : 17} y1="7" y2="7" {...STROKE[kind]} />{kind === 'waits' || kind === 'need' || kind === 'unsaid' ? <circle cx="19" cy="7" r="4.5" fill={kind === 'need' ? 'var(--need)' : 'var(--here)'} stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth="2" /> : null}</svg>;
 
 /**
  * Bank above and books below, from the first day to the last. A thread for every record that both have; where one side has nothing, the thread
@@ -32,11 +32,11 @@ export function SidesDrawn({ context, whole, bank, books, difference }: { contex
         <svg aria-hidden="true" width="100%" height={HIGH + 6} viewBox={`0 -3 100 ${HIGH + 6}`} preserveAspectRatio="none" className="mt-2 block overflow-visible">
             <g className="thread-in">{(['agrees', 'late', 'waits', 'unsaid', 'need'] as const).map(kind => s.threads.filter(t => t.kind === kind).map(t => { const loose = from(t) === null || t.books === null, end = x((t.bank ?? t.books)!), y = t.bank !== null ? HIGH * LOOSE : HIGH * (1 - LOOSE); return <g key={`${kind} ${t.bank} ${t.books} ${t.tied}`}>
                 {kind === 'need' ? <path {...line} d={path(t)} stroke="var(--need-edge)" strokeWidth="7" /> : null}<path {...line} d={path(t)} {...STROKE[kind]} {...(kind === 'agrees' && fine ? { strokeWidth: 1, strokeOpacity: 0.6 } : {})} />
-                {loose ? <><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth={kind === 'need' ? 19 : 12} /><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need)' : 'var(--canvas)'} strokeWidth={kind === 'need' ? 14 : 8} /></> : null}
+                {loose ? <><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth={kind === 'need' ? 19 : 12} /><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need)' : 'var(--here)'} strokeWidth={kind === 'need' ? 14 : 8} /></> : null}
             </g>; }))}</g>
             <path {...line} d={`M0 0H100M0 ${HIGH}H100`} stroke="var(--ink)" strokeWidth="4" />
             {/* The hole on the side that has nothing. */}
-            {s.threads.filter(t => t.kind !== 'agrees' && (from(t) === null || t.books === null)).map(t => <path key={`${t.kind} ${t.bank} ${t.books}`} {...line} d={dot(x((t.bank ?? t.books)!), t.bank === null ? 0 : HIGH)} strokeLinecap="round" stroke="var(--canvas)" strokeWidth="10" />)}
+            {s.threads.filter(t => t.kind !== 'agrees' && (from(t) === null || t.books === null)).map(t => <path key={`${t.kind} ${t.bank} ${t.books}`} {...line} d={dot(x((t.bank ?? t.books)!), t.bank === null ? 0 : HIGH)} strokeLinecap="round" stroke="var(--here)" strokeWidth="10" />)}
         </svg>
         <div aria-hidden="true" className="relative mt-1.5 h-5 text-[12px] text-[var(--muted)] sm:text-[13px]">{months.map((m, i) => <span key={m.iso} className={`absolute whitespace-nowrap ${months.length > 6 && i % 3 ? 'max-sm:hidden' : ''}`} style={{ left: `${m.at}%` }}>{named(m.iso, months.length < 3 || !i)}</span>)}</div>
         <div className="mt-1">{side('Your books', books)}</div>

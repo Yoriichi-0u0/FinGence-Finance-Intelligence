@@ -26,6 +26,8 @@
   --ink: #111116;
   --muted: #3b3b45;
   --muted-strong: #25252d;
+  /* The ground one is on, for what has to be cut out of it: the halo of a label, the ring of a mark. A card sets its own. */
+  --here: var(--canvas);
   /* A line between two things in one section, and the edge of a card: on a screen its tone is enough, on paper it is a line. */
   --border: #c6cad8;
   --edge: var(--border);
@@ -85,6 +87,16 @@
   --press-line: #5b5a66;
   --press: #ffffff;
   --press-hover: #e3e4ff;
+  /* The signs (components/signs.tsx): a dark outline and flat fills. Never yellow, which is for what needs a person. */
+  --sign-line: #16161d;
+  --sign-paper: #ffffff;
+  --sign-blue: #6aa6ff;
+  --sign-sky: #b9dcff;
+  --sign-green: #63d297;
+  --sign-orange: #ff9a62;
+  --sign-red: #ff7f78;
+  --sign-violet: #b7a0ff;
+  --sign-grey: #cbd0df;
   --cyan: #087aa6;
   --violet: #7c2fd0;
 
@@ -176,6 +188,7 @@
     --brand-solid-hover: #424cd8;
     --press: #23242e;
     --press-hover: #2c3178;
+    --sign-line: #08080c;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
     --good: #5fd39f;
@@ -242,6 +255,7 @@
     --brand-solid-hover: #424cd8;
     --press: #23242e;
     --press-hover: #2c3178;
+    --sign-line: #08080c;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
     --good: #5fd39f;
@@ -486,6 +500,7 @@ input[aria-invalid="true"] {
   .card {
     border: 1px solid var(--edge);
     background: var(--surface);
+    --here: var(--surface);
   }
   .card > * {
     --surface: var(--tone-part);

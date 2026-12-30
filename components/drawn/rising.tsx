@@ -17,7 +17,7 @@ export function RisingDrawn({ rising: x, currency, className = '' }: { rising: R
                 <rect data-now="" x={`${first * w}%`} width={`${(months.length - first) * w}%`} y="0" height={foot} fill="var(--ink)" opacity=".09" />
                 <g className="grow-in">{months.map((m, i) => { const wide = m.now ? .74 : .4; return m.cents ? <rect key={m.month} data-month={m.now ? 'NOW' : 'BEFORE'} x={`${(i + (1 - wide) / 2) * w}%`} width={`${wide * w}%`} y={y(m.tall)} height={Math.max(1.5, m.tall * HIGH)} fill="var(--chart-out)" /> : null; })}</g>
                 <line x1="0" x2="100%" y1={foot + 1} y2={foot + 1} stroke="var(--border-strong)" strokeWidth="1.5" />
-                <line data-usual="" x1="0" x2="100%" y1={line} y2={line} stroke="var(--surface)" strokeWidth="4" /><line x1="0" x2="100%" y1={line} y2={line} stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 4" />
+                <line data-usual="" x1="0" x2="100%" y1={line} y2={line} stroke="var(--here)" strokeWidth="4" /><line x1="0" x2="100%" y1={line} y2={line} stroke="var(--ink)" strokeWidth="2" strokeDasharray="6 4" />
                 {months.map((m, i) => <rect key={m.month} x={`${i * w}%`} width={`${w}%`} y="0" height={foot} fill="transparent"><title>{`${monthTick(m.month)}: ${risingMoney(currency, m.cents)}`}</title></rect>)}
             </svg>
         </div>

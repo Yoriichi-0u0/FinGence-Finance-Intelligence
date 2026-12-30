@@ -45,8 +45,15 @@ describe('the page', () => {
     it('has a place on the page for every link within it', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
-    it('has one stitch at each part for the thread to be fastened to', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); expect(page.match(/data-knot/g)).toHaveLength(headings(page, 2).length - 1); }
+    it('has a sign at each part, so it is known before it is read, and one cloth', () => {
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you/.test(heading)) expect(heading).toContain('data-sign='); }
+    });
+    // The owner, 30 December 2026: "eye leading on what need helps". One yellow card says it, and the rest of the page only points to it.
+    it('has yellow only for what needs a person: one card for each, and small marks where the same thing comes up again', () => {
+        const yellow = (page: string) => (page.match(/bg-\[var\(--need\)\]/g) ?? []).length, needs = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('aria-label="Needs you"'), page.indexOf('data-cloth')); };
+        expect(yellow(needs(year))).toBeGreaterThan(0); expect(yellow(draw(march))).toBe(0); expect(draw(march)).toContain('data-sign="fine"'); expect(html).not.toContain('data-sign="fine"');
+        // With something open, no other button on the page is as loud as the one that leads to it.
+        expect(html).not.toMatch(/bg-\[var\(--brand-solid\)\]/); expect(draw(march)).toMatch(/bg-\[var\(--brand-solid\)\]/);
     });
     it('shows no record identifiers to a Finance user', () => { expect(text).not.toMatch(/\b(BANK|GL)-[A-Z0-9]+-\d|\bCE-\d/); });
 });
@@ -91,12 +98,12 @@ describe('runs of other shapes', () => {
     });
     it('hangs the first few and says where the rest are', () => {
         const page = words(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))));
-        expect(page.match(/See the details/g)).toHaveLength(2); expect(page).toMatch(/23 more need you: 22 on Anomalies and 1 on Reconciliation/);
-        expect(page).toMatch(/25 are open\..*The first two are here\./);
+        expect(page.match(/See the details/g)).toHaveLength(3); expect(page).toMatch(/22 more need you: 21 on Anomalies and 1 on Reconciliation/);
+        expect(page).toMatch(/The first three are here\..*25 are open\./);
     });
     it('names the page once when the rest are all on it', () => {
         const page = words(draw(flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId))));
-        expect(page).toMatch(/3 more need you, on Anomalies/); expect(page).toMatch(/Five are open\..*The first two are here\./);
+        expect(page).toMatch(/2 more need you, on Anomalies/); expect(page).toMatch(/The first three are here\..*Five are open\./);
     });
     it('shows the change in cash, and why there is no plan, without a bank history', async () => {
         const page = draw(await run(SAMPLES.march.slice(0, 2)));

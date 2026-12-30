@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useDemoProcessing } from './context';
 import { DemoModule, isReady, type DemoView } from './modules';
 import { primaryButton, Unavailable } from './shared';
+import { Sign } from '@/components/signs';
 import { PageHeader } from '@/components/ui';
 import { Waiting } from '@/components/waiting';
 import { GettingStarted, useGettingStarted } from '@/components/help/getting-started';
@@ -25,17 +26,17 @@ export function DemoGate({ view }: { view: DemoView }) {
     const start = <>
         <PageHeader title={TITLES[view]} />
         {view === 'today' && idle && !quarantined ? <GettingStarted /> : null}
-        <section className="panel-shadow relative overflow-hidden rounded-3xl card p-5 sm:p-8">
-            <div aria-hidden="true" className="ledger-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(120deg,black,transparent_65%)]" />
-            <div className="relative">
-            {status === 'loading' || status === 'processing' ? <Waiting what={status === 'processing' ? 'Processing your documents' : 'Loading your results'} shape="cards" /> : <>
-                <p className="text-[12px] font-semibold text-[var(--brand)]">{quarantined ? 'Nothing to show' : 'Start on Documents'}</p>
-                <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{quarantined ? 'The last documents were quarantined' : 'No documents processed yet'}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted-strong)]">{quarantined ? 'They did not pass identification or verification, so no figures are shown. Open Documents to see the exact checks.' : 'Process a bank statement and general ledger once on the Documents page. This page then shows the checked results.'}</p>
-                {quarantined || (view === 'today' && started.shown) ? null : <ol className="mt-5 grid max-w-3xl gap-2 sm:grid-cols-3">{['Choose a sample or your own files', 'Process them once', 'Every page shows the verified results'].map((step, i) => <li key={step} className="flex items-center gap-3 rounded-xl bg-[var(--surface-subtle)] px-3 py-2.5 text-sm ring-1 ring-inset ring-[var(--border)]"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-xs font-semibold text-[var(--brand)]">{i + 1}</span>{step}</li>)}</ol>}
-                <Link href="/data" className={`${primaryButton} mt-6`}>Open Documents to process them<ArrowRight aria-hidden="true" size={16} /></Link>
-            </>}
-            </div>
+        <section className="card rounded-3xl p-5 sm:p-8">
+            {status === 'loading' || status === 'processing' ? <Waiting what={status === 'processing' ? 'Processing your documents' : 'Loading your results'} shape="cards" /> : <div className="gap-7 sm:flex sm:items-start">
+                {/* What is missing is the one thing on the page: its sign, one sentence, and the button that leads to it. */}
+                <Sign name={quarantined ? 'aside' : 'papers'} size={88} className="max-sm:float-left max-sm:mr-3.5 max-sm:size-[56px]" />
+                <div className="min-w-0">
+                <h2 className="text-balance text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]">{quarantined ? 'The last documents were quarantined' : 'No documents processed yet'}</h2>
+                <p className="mt-3 max-w-2xl text-[15px] leading-normal text-[var(--muted)] sm:mt-2 sm:text-[16px] sm:leading-relaxed">{quarantined ? 'They did not pass identification or verification, so no figures are shown. Open Documents to see the exact checks.' : 'Process a bank statement and general ledger once on the Documents page. This page then shows the checked results.'}</p>
+                {quarantined || (view === 'today' && started.shown) ? null : <ol className="mt-5 grid max-w-3xl gap-2 sm:grid-cols-3">{['Choose a sample or your own files', 'Process them once', 'Every page shows the verified results'].map((step, i) => <li key={step} className="flex items-center gap-3 rounded-xl bg-[var(--surface)] px-3 py-2.5 text-[14px]"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--tone-section)] text-[14px] font-semibold">{i + 1}</span>{step}</li>)}</ol>}
+                <Link href="/data" className={`${primaryButton} mt-4 min-h-12 px-4 text-[15px] sm:mt-6 sm:px-5 sm:text-[16px]`}>Open Documents to process them<ArrowRight aria-hidden="true" size={18} /></Link>
+                </div>
+            </div>}
         </section>
     </>;
     return view === 'today' && idle && !quarantined ? <TeamLatest otherwise={start} /> : start;

@@ -162,23 +162,21 @@ describe('what is tied to the cloth', () => {
     /** Records spread over the year, the first and last day included, so a tag has to make room at both edges. */
     const some = (n: number) => Array.from({ length: n }, (_, i) => w.stitches[n === 1 ? 300 : Math.round((i * (w.stitches.length - 1)) / (n - 1))].id);
 
-    it('hangs nothing when nothing is open', () => { expect(hang(layOut(w, 900), [], 0)).toEqual([]); });
-    it.each([300, 343, 720, 980, 1200])('keeps every tag inside a cloth %i px wide, beside the words and apart from the next one', width => {
-        for (const n of [1, 2, 3, 24]) for (const from of width < 700 ? [0] : [0, 320]) {
-            const l = layOut(w, width), tags = hang(l, some(n), from);
+    const NONE = { left: 0, right: 0 }, WIDE = { left: 148, right: 20 };
+    it('hangs nothing when nothing is open', () => { expect(hang(layOut(w, 900), [], NONE)).toEqual([]); });
+    it.each([300, 343, 720, 980, 1200])('fills the row over a cloth %i px wide with the tags, as far as its card reaches on both sides', width => {
+        for (const n of [1, 2, 3, 24]) for (const [left, right] of [[16, 16], [148, 20]]) {
+            const l = layOut(w, width), tags = hang(l, some(n), { left, right });
             expect(tags.length, `${n} open`).toBeGreaterThan(0); expect(tags.length).toBeLessThanOrEqual(Math.min(n, 3));
-            for (const t of tags) { expect(t.left).toBeGreaterThanOrEqual(from); expect(t.left + t.width).toBeLessThanOrEqual(width + 0.5); expect(t.width).toBeGreaterThanOrEqual(140); }
             const across = [...tags].sort((a, b) => a.left - b.left);
+            expect(across[0].left).toBe(-left); expect(across.at(-1)!.left + across.at(-1)!.width).toBeCloseTo(width + right, 0);
+            for (const t of tags) { expect(t.width).toBeGreaterThanOrEqual(140); expect(t.width).toBeCloseTo(tags[0].width, 1); }
             for (let i = 1; i < across.length; i++) expect(across[i].left - across[i - 1].left - across[i - 1].width).toBeGreaterThanOrEqual(11.5);
         }
     });
-    it('uses the cloth up to its right edge: Ask Fin is in the bar, not over the page', () => {
-        for (const width of [600, 980, 1200]) { const [near] = hang(layOut(w, width), [w.stitches.at(-1)!.id], 0); expect(near.left + near.width).toBe(width); }
-    });
-    it('gives one tag alone the whole width of a phone, where its amount has room beside the name', () => { const [alone] = hang(layOut(w, 343), some(1), 0); expect(alone).toMatchObject({ left: 0, width: 343 }); });
     it('ties each string to its own tag, over the cloth, and lets it fall straight to its own stitch', () => {
         const l = layOut(w, 1200);
-        for (const n of [1, 2, 3]) for (const t of hang(l, some(n), 480)) {
+        for (const n of [1, 2, 3]) for (const t of hang(l, some(n), WIDE)) {
             const m = l.marks.find(x => x.stitch.id === t.id)!, [, x, y] = /^M([\d.-]+) ([\d.-]+)/.exec(t.string)!, [, over, across, end] = /([\d.-]+) ([\d.-]+)V([\d.-]+)$/.exec(t.string)!;
             expect(Number(x)).toBe(t.tie); expect(t.tie).toBeGreaterThanOrEqual(t.left + 39); expect(t.tie).toBeLessThanOrEqual(t.left + t.width - 39); expect(Number(y)).toBe(-(MONTHS + RISE + HOLE));
             expect(Number(over)).toBeCloseTo(m.x, 0); expect(Number(across)).toBeLessThan(-MONTHS); expect(Number(end)).toBeCloseTo(m.y - t.ring.r, 0);
@@ -189,11 +187,11 @@ describe('what is tied to the cloth', () => {
         // They go sideways at the same heights, so keeping their order at both ends keeps it all the way.
         const l = layOut(w, 1200), early = w.stitches.filter((_, i) => [4, 9, 30].includes(i)).map(x => x.id);
         for (const ids of [some(3), early]) {
-            const tags = hang(l, ids, 480), order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
+            const tags = hang(l, ids, WIDE), order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
             expect(order(t => t.ring.x)).toEqual(order(t => t.tie)); expect(new Set(tags.map(t => t.string.replace(/[\d.-]+ (?=[\d.-]+)/g, '').replace(/V.*/, ''))).size).toBe(1);
         }
     });
-    it('puts the words and the tags before the cloth, and how to read it after, outside the picture so a keyboard reaches them', () => {
+    it('puts the words and the tags on the band before the cloth, and how to read it after, outside the picture so a keyboard reaches them', () => {
         const ids = ['bank:BANK-FY-0496'], html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids, tag: id => createElement('a', { href: '/reconciliation' }, `Open ${id}`), words: createElement('p', null, 'FinGence checked'), legend: createElement('p', null, 'How to read it') } }));
         expect(html.match(/<a /g)).toHaveLength(1);
         const places = ['FinGence checked', 'aria-label="Needs you"', 'Open bank:BANK-FY-0496', '<input', 'How to read it'].map(x => html.indexOf(x));
@@ -207,17 +205,14 @@ describe('what is tied to the cloth', () => {
     });
     it('places tags as a share of the width, so they stay on the page when paper is narrower than the screen', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), words: createElement('p', null, 'Words') } }));
-        const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:([\d.]+)%"/.exec(html) ?? [];
-        expect(Number(wide) + Number(from)).toBeCloseTo(100, 1);
-        // The words beside them give way by the same share, so the two never overlap.
-        expect(Number(/style="width:calc\(([\d.]+)% \+ 8rem\)"><p>Words/.exec(html)?.[1])).toBeLessThan(Number(from));
+        const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:(-[\d.]+)%"/.exec(html) ?? [];
+        expect(Number(from)).toBeCloseTo(-100 * 148 / 960, 1); expect(Number(wide) + Number(from)).toBeCloseTo(100 + 100 * 20 / 960, 1);
     });
-    it('puts the words over the tags on paper, where beside them they would be too narrow to read', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), words: createElement('p', null, 'Words') } }));
-        const list = /<div class="([^"]*)" style="width:calc[^"]+"><p>Words/.exec(html)?.[1] ?? '';
-        expect(list).toContain('print:row-start-auto'); expect(list).toContain('print:w-auto!');
-        // A page break never cuts a tag in two.
-        expect(/<div class="([^"]*)"[^>]*><div [^>]*><p>More<\/p><\/div><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
+    it('puts what needs a person on the band and the cloth in a section under it, and never cuts a tag at a page break', () => {
+        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(5), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), words: createElement('p', null, 'Words') } }));
+        const band = html.slice(html.indexOf('data-needs-band'), html.indexOf('class="card ')); expect(band).toContain('aria-label="Needs you"'); expect(band).toContain('More'); expect(band).not.toContain('data-cloth');
+        expect(html.slice(html.indexOf('class="card '))).toContain('data-cloth');
+        expect(/<div class="([^"]*)"[^>]*><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
     });
     it('still shows the words when nothing is open', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, words: createElement('p', null, 'Nothing hangs loose.') } }));
@@ -225,8 +220,8 @@ describe('what is tied to the cloth', () => {
     });
     it('keeps the most serious ones when there is no room for all', () => {
         const ids = some(24);
-        expect(hang(layOut(w, 343), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 2).sort());
-        expect(hang(layOut(w, 1200), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 3).sort());
+        expect(hang(layOut(w, 343), ids, NONE).map(t => t.id).sort()).toEqual(ids.slice(0, 2).sort());
+        expect(hang(layOut(w, 1200), ids, NONE).map(t => t.id).sort()).toEqual(ids.slice(0, 3).sort());
     });
 });
 

@@ -16,7 +16,7 @@ export function PageHeader({
     // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
     <><header className="wide-ground selvedge dyed mb-11 flex flex-col gap-4 pb-7 [--ground:var(--place)] sm:flex-row sm:items-end sm:justify-between sm:pb-8 print:mb-6 print:pb-0">
       <div className="min-w-0">
-        <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)]">{eyebrow ?? "FinGence"}</p>
+        {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)]">{eyebrow}</p> : null}
         <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[40px]">
           {title}
         </h1>

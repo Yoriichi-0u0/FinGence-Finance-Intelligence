@@ -39,7 +39,7 @@ export function PendingBadge() {
 }
 
 /** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
-export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--canvas)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
+export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--tone-section)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
 /** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
 export function Stat({ label, value, detail, tone, icon, flow, plain = false }: { /** A figure in a row of figures, without a box of its own. */ plain?: boolean; label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
     return <div className={`@container min-w-0 ${plain ? '' : 'panel-shadow rounded-2xl card p-3.5 sm:p-5'}`}>
@@ -62,11 +62,11 @@ export function SourceStrip({ context }: { context: ProcessingContext }) {
     </>;
     return <>
         {/* On a phone it is one line that opens, so what needs a person stays on the first screen. */}
-        <details data-fold="" className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
+        <details data-fold="" className="mb-5 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] text-xs sm:hidden print:hidden">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
         </details>
-        <div className="mb-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
+        <div className="mb-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--edge)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
             {from}
         </div>
     </>;
