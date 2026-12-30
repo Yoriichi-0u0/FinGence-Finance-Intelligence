@@ -72,6 +72,16 @@ describe('the checks hold it', () => {
         'In {F1.lastMonths}, {F1.category} cost {F1.moreThanUsual} more than usual: {F1.monthNow} a month.',
         '{F1.category} went from {F1.usualMonth} in a usual month to {F1.monthNow} a month.',
         'The records show that {F1.category} costs {F1.moreThanUsual} more than in a usual month, but not the reason.',
+        // The words our own rules and pages use (lib/server/agent/rules.ts, SPENDING_CHECK).
+        '{F1.category} costs {F1.moreThanUsual} more than usual. It is no open item, and that is not a wrong payment.',
+        '{F1.category} costs {F1.moreThanUsual} more than usual, which is not an open item.',
+        '{F1.category} was not flagged: it costs {F1.moreThanUsual} more than usual.',
+        '{F1.category} runs high at {F1.monthNow} a month. That isn\'t anyone\'s fault.',
+        '{F1.category} runs high at {F1.monthNow} a month. The records cannot say whether a price went up or entries went to the wrong account.',
+        // "Down", "less" and "lower" do not always say that it fell.
+        '{F1.category}, broken down by month, takes {F1.monthNow} a month now.',
+        '{F1.category} costs no less than {F1.monthNow} a month now.',
+        '{F1.category} now takes {F1.monthNow} a month, against a lower usual month of {F1.usualMonth}.',
     ])('a fair sentence passes: %s', text => { const c = check(text); expect(c.ok, c.ok ? '' : c.problem).toBe(true); });
     it.each([
         ['a month\'s figure as the total of three', 'In {F1.lastMonths}, you paid {F1.monthNow} for {F1.category}.'],
@@ -85,6 +95,15 @@ describe('the checks hold it', () => {
         ['a cause', '{F1.category} costs {F1.moreThanUsual} more because the price went up.'],
         ['an open item', '{F1.category} needs you: it takes {F1.monthNow} a month.'],
         ['a flagged one', '{F1.category} was flagged at {F1.monthNow} a month.'],
+        ['an open item with a denial of something else', '{F1.category} is not small: it is an open item at {F1.monthNow} a month.'],
+        ['more than an open item', '{F1.category} is not only an open item: it takes {F1.monthNow} a month.'],
+        ['a wrong account as a fact', '{F1.category} went to the wrong account and takes {F1.monthNow} a month.'],
+        ['an accusation before a wrong account', '{F1.category} takes {F1.monthNow} a month, and we cannot say whether a careless entry went to the wrong account.'],
+        ['somebody who did wrong', 'Someone did wrong with {F1.category}: it takes {F1.monthNow} a month.'],
+        ['a wrong choice, after a denial', 'It is no open item, but {F1.category} was the wrong choice at {F1.monthNow} a month.'],
+        ['a fall in other words', '{F1.category} went down by {F1.moreThanUsual}.'],
+        ['a fall beside a breakdown', '{F1.category}, broken down by month and compared, is down {F1.moreThanUsual}.'],
+        ['a lower month now', '{F1.category} takes a lower {F1.monthNow} a month.'],
     ])('refuses %s', (_, text) => { expect(check(text).ok, text).toBe(false); });
     it('may stand beside what needs a person, which still comes from its own list', () => {
         const q = 'What needs my attention?', both = check('There are {F2.needYou} records that need you. Besides, {F1.category} costs {F1.moreThanUsual} more than usual.', ['F1', 'F2'], q);

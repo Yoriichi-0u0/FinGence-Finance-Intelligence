@@ -120,16 +120,21 @@ function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
  */
 const ACCUSES = /\b(overspen\w*|over[- ]?paid|wast(e|ed|es|eful|ing)\b|excessive\w*|too (much|high|many)|careless\w*|reckless\w*|blam\w*|fault|wrong\w*|abuse\w*|mismanag\w*|suspicious\w*|abnormal\w*|out of control|alarming\w*|worrying\w*)\b/i;
 const CALLS_OPEN = /\bneeds? (?:you|your|a person|someone|attention|review\w*|checking|action|to be)\b|\b(?:waiting|flagged|unresolved|open items?|still open|outstanding)\b/i;
+/** Said fairly, so taken out before the words above are looked for: a denial right before the word, and an account that may be the wrong one. */
+const DENIED = /(?:\b(?:no|not|never|nor|neither|without)|n['’]t)(?: (?!only\b|just\b)(?:an?|any|anyone['’]s|counted as|treated as|one of the|among the)){0,2} (?:open items?|flagged|waiting|unresolved|outstanding|fault|wrong\w*|suspicious|abnormal|excessive|wasteful)\b/gi;
+const MAY_BE_MISPLACED = /(\b(?:whether|if|may|might|could)\b[^.;:]*?)\bwrong (?:account|category)\b/gi;
+/** "Down", "less" and "lower" that do not say it fell: a breakdown, "no less than", and the usual month, which was the lower one. */
+const NO_FALL = /\b(?:broken|break(?:s|ing)?) down\b|\bno(?:t|thing)? less than\b|\blower (?:usual|normal|typical) month\b/gi;
 const A_MONTH = /\b(?:a|per|each|every|one|usual|normal|typical)\s+month\b|\bmonthly\b/i, FALLS = /\b(?:less|lower|fell|fall(?:s|en)?|dropp?(?:s|ed)?|decreas\w*|cheaper|down|sav(?:es?|ed|ing))\b/i;
 function misreadsHighSpending(said: string, cited: Fact[]): string | null {
     const mine = cited.filter(saysHighSpending).map(f => f.id);
     if (!mine.length) return null;
-    const of = (field: string) => `\\{(?:${mine.join('|')})\\.${field}\\}`, has = (p: string) => new RegExp(p, 'i').test(said), accuses = ACCUSES.exec(said), open = CALLS_OPEN.exec(said);
+    const of = (field: string) => `\\{(?:${mine.join('|')})\\.${field}\\}`, has = (p: string) => new RegExp(p, 'i').test(said), claims = said.replace(DENIED, ' ').replace(MAY_BE_MISPLACED, '$1'), accuses = ACCUSES.exec(claims), open = CALLS_OPEN.exec(claims);
     if (accuses) return `"${accuses[0]}" says something against someone, and the records only show what it cost`;
     if (open && !cited.some(saysWhatNeedsYou)) return `"${open[0]}": spending that runs high is no open item. Say only what it costs now and in a usual month`;
     if (has(of('(?:monthNow|usualMonth)')) && !A_MONTH.test(said)) return 'monthNow and usualMonth are amounts for one month, so say "a month"';
     if (has(`\\bfrom ${of('monthNow')}[^.]{0,40}\\bto ${of('usualMonth')}`) || has(`(?<!\\bthan )(?:\\busual(?:ly)?|\\bnormally|\\bused to)\\b(?:(?!\\bto\\b)[^{.,;:]){0,30}${of('monthNow')}`) || has(`\\bnow\\b[^{.,;:]{0,30}${of('usualMonth')}`)) return 'monthNow is what it costs now and usualMonth what it used to cost, and the sentence has them the wrong way round';
-    return said.split(/[,;:]|\b(?:and|but|while|although)\b/i).some(part => new RegExp(of('\\w+')).test(part) && FALLS.test(part)) ? 'this spending went up, and the sentence says that it went down' : null;
+    return said.replace(NO_FALL, ' ').split(/[,;:]|\b(?:and|but|while|although)\b/i).some(part => new RegExp(of('\\w+')).test(part) && FALLS.test(part)) ? 'this spending went up, and the sentence says that it went down' : null;
 }
 
 /** How a sentence passes on what a teammate said: who, when and the words themselves. Only which payment it was about may come before, and nothing after, so no conclusion rests on it. */
