@@ -7,7 +7,7 @@
  *   unsure    the last reply failed FinGence's checks, or this run's confidence is low
  *   found     flagged payments, differences no rule explained, money with no known purpose, documents set aside, or rows held back
  *   pleased   every stage verified, nothing left to look at and confidence high: the only cheerful mood, earned by code
- *   resting   everything else
+ *   resting   everything else, also when nothing is open and a kind of spending runs high: that asks for a look, so it is not all quiet
  *
  * Any count in a line is counted by code (`attentionCounts`), never written by the model.
  */
@@ -34,6 +34,8 @@ export type MoodInput = {
     confidence: 'HIGH' | 'CHECK' | 'LOW' | 'INCOMPLETE' | null;
     /** The run's period in words, for the one cheerful line ("March 2026"). */
     period: string | null;
+    /** Which kind of spending runs high, in the words of lib/anomalies/words.ts. It is no open item, so it is never counted. */
+    spending?: string | null;
 };
 export type MoodView = { mood: Mood; count: number; line: string | null; link: FinPage | null };
 
@@ -56,6 +58,7 @@ export function assistantMood(i: MoodInput): MoodView {
             : `${plural(a.rows, 'row was', 'rows were')} held back.`;
         return { mood: 'found', count, line, link: a.reconciliation ? '/reconciliation' : a.anomalies ? '/anomalies' : '/data' };
     }
+    if (a && i.confidence === 'HIGH' && i.spending) return { mood: 'resting', count: 0, line: `${i.period ?? 'This run'} reconciles: every check passed and no record needs you. ${i.spending}`, link: '/anomalies' };
     if (a && i.confidence === 'HIGH') return { mood: 'pleased', count: 0, line: `${i.period ?? 'This run'} reconciles: every check passed and nothing needs you.`, link: '/' };
     return { mood: 'resting', count: 0, line: null, link: null };
 }

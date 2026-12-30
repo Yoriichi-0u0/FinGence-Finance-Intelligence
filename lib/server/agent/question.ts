@@ -3,6 +3,7 @@ import { recordAiRefusal } from '../../ai-calls/index';
 import type { CheckedAnswer } from '../../fin/answer';
 import type { FinPage, FinTurn, Tone } from '../../fin/contracts';
 import { openCheck, periodCategories, REFUSAL_REPLY, type QuestionRefusal } from '../../fin/question-filter';
+import { highSpendingNames } from '../../fin/tools';
 import { catalogue } from '../../grounded-qa/tools';
 import { afterClaude, CLAUDE_MODEL, type ClaudeDeps, type ClaudeStopReason } from '../ai/claude';
 import { runAgent, type AgentOutcome } from './loop';
@@ -20,10 +21,11 @@ export type QuestionOutcome =
 const MAX_NAMES = 200;
 /** The open period as every task is told about it: its names and months, never an amount. */
 export function periodMessage(env: AgentEnv) {
-    const { index } = env, c = catalogue(index);
+    const { index } = env, c = catalogue(index), high = highSpendingNames(index);
     return {
         period: { business: c.scope.businessName, period: c.scope.period, currency: c.scope.currency, statementMonths: index.statementMonths, verifiedMonths: c.months.filter(m => !m.includes('/')) },
         counterparties: c.counterparties.slice(0, MAX_NAMES), moreCounterparties: Math.max(0, c.counterparties.length - MAX_NAMES), categories: periodCategories(index).slice(0, MAX_NAMES),
+        ...(high.length ? { spendingRunsHigh: high } : {}),
         ...(env.instructions ? { goal: env.instructions.goal, standingInstructions: env.instructions.instructions, ...(env.instructions.answers.length ? { teamAnswersAbout: [...new Set(env.instructions.answers.map(a => a.about))].slice(0, MAX_NAMES) } : {}) } : {}),
     };
 }
@@ -36,7 +38,7 @@ export async function askAgent(env: AgentEnv, q: Question, deps: ClaudeDeps & { 
         await recordAiRefusal({ feature: 'fin-assistant', model: CLAUDE_MODEL }, 'REFUSED_BEFORE_MODEL');
         return { status: 'REFUSED', reason: refused, ...REFUSAL_REPLY[refused] };
     }
-    const run = await runAgent({ feature: 'fin-assistant', env, first: questionMessage(env, q), answer: { question: q.question, catalogue: c, categories, topics: ['question'] }, onStep: deps.onStep, limits: deps.limits }, deps);
+    const run = await runAgent({ feature: 'fin-assistant', env, first: questionMessage(env, q), answer: { question: q.question, catalogue: c, categories, topics: ['question'], runsHigh: highSpendingNames(env.index).length > 0 }, onStep: deps.onStep, limits: deps.limits }, deps);
     if (run.status === 'ANSWERED') return { status: 'ANSWERED', answer: run.answer, run };
     // A model inside SAIC was chosen so that nothing leaves it, so no other provider takes over.
     return { status: 'FALL_BACK', next: deps.engine ? 'RULES' : afterClaude('assistant', run.reason) as 'GROQ' | 'RULES', reason: run.reason, code: run.code, run };

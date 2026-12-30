@@ -1,4 +1,5 @@
 import { spendingOf } from '../anomalies/spending';
+import { SPENDING_CHECK, besideSpending, spendingSentence, spendingTable } from '../anomalies/words';
 import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
@@ -113,15 +114,16 @@ const statementItems = (statement: ReconciliationStatement) => [
 function executiveSummary(context: ReadyReportContext, confidence: Confidence): string[] {
     const { scope, outputs } = context;
     const resolved = outputs.resolution;
-    const anomalies = outputs.anomalyResolution;
+    const anomalies = outputs.anomalyResolution, rising = spendingOf(outputs), high = spendingSentence(rising, scope.currency);
     const confidenceText = confidence.status === 'MEASURED'
         ? `Processing confidence is ${confidence.percent}% (${confidence.band === 'HIGH' ? 'high' : confidence.band === 'CHECK' ? 'check advised' : 'low'}): ${confidence.counted} of ${confidence.records} bank records were read reliably, checked and explained.`
         : `No processing confidence percentage is shown: ${confidence.reason}`;
     return [
         ...heldBackSentence(context),
         `${scope.businessName} recorded bank cash receipts of ${money(scope.currency, outputs.totals.credits)}, payments of ${outflowMoney(scope.currency, outputs.totals.debits)}, and net bank cash movement of ${money(scope.currency, outputs.totals.net)} for ${periodLabel(scope.period)}.`,
-        resolved?.summary ?? 'A completed deterministic reconciliation outcome was not available.',
-        anomalies?.summary ?? `${outputs.anomalies.length} unusual-record candidates were identified by transparent rules.`,
+        resolved ? besideSpending(resolved.summary, rising.length) : 'A completed deterministic reconciliation outcome was not available.',
+        anomalies ? besideSpending(anomalies.summary, rising.length) : `${outputs.anomalies.length} unusual-record candidates were identified by transparent rules.`,
+        ...(high ? [high] : []),
         confidenceText,
         'These figures describe verified bank cash movement and cash-account reconciliation. They are not revenue, expenses, profit, an audited statement, or a statutory cash-flow statement.',
     ];
@@ -240,7 +242,7 @@ function reconciliationSection(context: ReadyReportContext): ReportSection {
     return {
         title: 'Complete Reconciliation Summary and Exception Classification',
         paragraphs: [
-            resolution?.summary ?? 'No completed resolution layer was available.',
+            resolution ? besideSpending(resolution.summary, spendingOf(outputs).length) : 'No completed resolution layer was available.',
             'Correcting entries are proposals for human accounting review. FinGence does not post them to an accounting system.',
         ],
         tables,
@@ -276,15 +278,12 @@ function anomalySection(context: ReadyReportContext): ReportSection {
     const items = outcome?.items ?? [];
     return {
         title: `Schedule of All Screened Unusual Bank Records (${items.length})`,
-        paragraphs: [outcome?.summary ?? 'No anomaly-resolution outcome was available.', 'A rule finding is a reason to inspect a record, never a conclusion of fraud or accounting error.'],
+        paragraphs: [outcome ? besideSpending(outcome.summary, rising.length) : 'No anomaly-resolution outcome was available.', 'A rule finding is a reason to inspect a record, never a conclusion of fraud or accounting error.'],
         tables: [{
             title: 'Every unusual record and its disposition',
             columns: ['Date', 'Record ID', 'Counterparty', 'Reference', 'Amount', 'Reason marked', 'Disposition', 'Evidence'],
             rows: items.map(item => [item.row.date, item.row.rowId, item.row.counterparty, item.row.reference, money(context.scope.currency, item.row.signedAmount), item.findings.map(finding => `${ANOMALY_RULES[finding.ruleId].title}: ${finding.rationale}`).join('; '), dispositionOf(item), item.rule]),
-        }, ...(rising.length ? [{
-            title: `Spending that runs high (${rising.length})`, columns: ['Category', 'A month now', 'A usual month', 'More than usual', 'What to check'],
-            rows: rising.map(x => [x.category, money(cur, fromCents(BigInt(x.monthlyCents))), money(cur, fromCents(BigInt(x.usualCents))), `${x.percent.toFixed(0)}%`, 'Whether a price or the volume went up, or entries went to the wrong account.']),
-        }] : [])],
+        }, ...(rising.length ? [spendingTable(rising, cur)] : [])],
     };
 }
 
@@ -302,6 +301,8 @@ function managementActions(context: ReadyReportContext): ReportSection {
         actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, technical ? 'Finance and technical team' : 'Finance', [...(pattern ? [pattern.check] : []), ...(technical ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
     }
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
+    const high = spendingSentence(spendingOf(context.outputs), context.scope.currency);
+    if (high) actions.push(['Review', 'Spending that runs high', high, 'Finance', SPENDING_CHECK]);
     const timingOpen = resolution?.totals.resolutions.TIMING_OPEN ?? 0;
     if (timingOpen) actions.push(['Monitor', 'Timing items', `${timingOpen} timing item${timingOpen === 1 ? ' remains' : 's remain'} expected on a later statement.`, 'Finance', 'Confirm that each item clears on the next relevant bank statement.']);
     if (!actions.length) actions.push(['Routine', 'Completed review', 'No unresolved reconciliation or unusual-record matter requires escalation.', 'Finance', 'Retain this report and its evidence with the period close records.']);

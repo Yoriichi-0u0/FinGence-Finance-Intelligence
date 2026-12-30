@@ -13,6 +13,8 @@ import { ocrChecks, processingConfidence } from '../confidence';
 import { toCheck } from '../anomalies/resolve';
 import { attentionCounts, needsYou, type NeedsYouRecord } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
+import { spendingOf } from '../anomalies/spending';
+import { spendingBriefly } from '../anomalies/words';
 import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { entryGroups } from '../reconciliation/entry-groups';
@@ -42,6 +44,8 @@ export type Today = {
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
     entries: { title: string; count: number; waiting: number; groups: { what: string; how: string; amount: string }[] } | null;
+    /** Set when a kind of spending has run high for months. It asks for a look and is not among what is open. */
+    spending: string | null;
     cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
 };
 
@@ -179,6 +183,6 @@ export function readToday(c: ProcessingContext | null): Today | null {
             ...(known ? [{ label: 'Looked unusual, in your books', value: String(known), href: '/anomalies' }] : []),
         ],
         confidence: confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'No figure', checks: { passed: checks.filter(x => x.passed).length, total: checks.length },
-        cash: cashOf(c, o.totals, high), months: monthsOf(c, hung.map(h => h.stitch)),
+        spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals, high), months: monthsOf(c, hung.map(h => h.stitch)),
     };
 }

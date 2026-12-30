@@ -24,6 +24,7 @@ THEN WRITE one part for each topic, in this order, two or three short sentences 
 should get the point at once: leave out what the tables already list. Do not say in one section what another already said.
 - "summary": how the period went. Money in, money out and the net, the change that matters most, and whether anything is open.
 - "cash": what money came in from and went out on, and which categories, payees or single payments explain the change from the earlier period.
+  When "spendingRunsHigh" is in the first message, say here what high_spending gives.
 - "reconciliation": how far the bank and the books agree, what the stated rules settled, and what is still open, from needs_you.
 - "review": the unusual records. What stood out and what the books say about it. If a record needs a person, start with that one.
 - "outlook": the cash plan for the coming months, how far it missed on past months, and the planned balance. Say that it is a plan built from

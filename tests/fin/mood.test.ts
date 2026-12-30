@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { assistantMood, issueOf, MASCOT_FACE, type MoodInput } from '../../lib/fin/mood';
+import { spendingNamed } from '../../lib/anomalies/words';
 import { FinMascot, type FinMood } from '../../components/fin/mascot';
 
 const calm: MoodInput = { processing: false, busy: false, ai: true, issue: null, attention: { reconciliation: 0, anomalies: 0, documents: 0, rows: 0 }, confidence: 'HIGH', period: 'March 2026' };
@@ -12,6 +13,14 @@ describe('assistant mood', () => {
         expect(assistantMood(calm)).toEqual({ mood: 'pleased', count: 0, line: 'March 2026 reconciles: every check passed and nothing needs you.', link: '/' });
         expect(assistantMood({ ...calm, confidence: 'CHECK' }).mood).toBe('resting');
         expect(assistantMood({ ...calm, attention: null, confidence: null }).mood).toBe('resting');
+    });
+    it('does not call it quiet while a kind of spending runs high, and counts nothing as open either', () => {
+        const spending = 'Spending on Delivery has run high for three months.';
+        expect(assistantMood({ ...calm, spending })).toEqual({ mood: 'resting', count: 0, line: `March 2026 reconciles: every check passed and no record needs you. ${spending}`, link: '/anomalies' });
+        expect(assistantMood({ ...calm, spending: null })).toEqual(assistantMood(calm));
+        // What needs a person, and doubt about the figures, still come first.
+        const open = { ...calm, attention: { reconciliation: 0, anomalies: 1, documents: 0, rows: 0 } };
+        for (const i of [open, { ...calm, confidence: 'LOW' as const }, { ...calm, ai: false }, { ...calm, processing: true }]) expect(assistantMood({ ...i, spending })).toEqual(assistantMood(i));
     });
     it('found something: counts and wording come from code, most important first', () => {
         expect(assistantMood({ ...calm, attention: { reconciliation: 2, anomalies: 3, documents: 0, rows: 0 } })).toEqual({ mood: 'found', count: 5, line: '2 reconciliation items still need you.', link: '/reconciliation' });
@@ -42,7 +51,7 @@ describe('assistant mood', () => {
         expect(assistantMood({ ...calm, busy: true, confidence: 'LOW' })).toEqual({ mood: 'working', count: 0, line: null, link: null });
     });
     it('never uses guilt, exclamation marks or money in its lines', () => {
-        const inputs: MoodInput[] = [calm, { ...calm, issue: 'WITHHELD' }, { ...calm, issue: 'LIMITED' }, { ...calm, ai: false }, { ...calm, confidence: 'LOW' }, { ...calm, confidence: 'INCOMPLETE' }, { ...calm, processing: true },
+        const inputs: MoodInput[] = [calm, { ...calm, issue: 'WITHHELD' }, { ...calm, issue: 'LIMITED' }, { ...calm, ai: false }, { ...calm, confidence: 'LOW' }, { ...calm, confidence: 'INCOMPLETE' }, { ...calm, processing: true }, { ...calm, spending: spendingNamed([{ category: 'Delivery' }]) },
             { ...calm, attention: { reconciliation: 1, anomalies: 0, documents: 0, rows: 0 } }, { ...calm, attention: { reconciliation: 0, anomalies: 2, documents: 0, rows: 0 } }];
         for (const i of inputs) {
             const line = assistantMood(i).line ?? '';

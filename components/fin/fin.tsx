@@ -24,6 +24,8 @@ import { answerQuestion, type QaAnswer } from '@/lib/poc-finance-qa/answer';
 import { qaFacts } from '@/lib/demo/questions';
 import { attentionCounts } from '@/lib/demo/attention';
 import { processingConfidence } from '@/lib/confidence';
+import { spendingOf } from '@/lib/anomalies/spending';
+import { spendingNamed } from '@/lib/anomalies/words';
 import { assistantMood, issueOf, MASCOT_FACE, type Issue, type MoodView } from '@/lib/fin/mood';
 import { DEFAULT_PREFS, FIN_FALLBACK, FIN_NAME, FIN_PAGES, FIN_VERSION, MAX_MESSAGE, MAX_NAME, MAX_TURNS, cleanAssistantName, finGreeting, finPage, knownLinks, prefsOf, storedPrefs, verifiedContext, verifyFinReply, type AssistantPrefs, type FinPage, type FinRequest, type FinTurn, type Tone } from '@/lib/fin/contracts';
 import { MAX_QUESTION } from '@/lib/grounded-qa/contracts';
@@ -295,6 +297,7 @@ export function FinProvider({ children, panel = true }: { children: React.ReactN
             attention: ready ? attentionCounts(context) : null,
             confidence: !confidence ? null : confidence.status === 'MEASURED' ? confidence.band : 'INCOMPLETE',
             period: context?.scope ? periodLabel(context.scope.period) : null,
+            spending: ready ? spendingNamed(spendingOf(context.outputs)) : null,
         });
     }, [processing, busy, ai, claude, issue, context]);
     // "Pleased" hops once per run, not on every page or panel open: it is meant to be rare.

@@ -13,7 +13,7 @@ import { CLASSIFICATION, namedCounterparties, verifyAnswer, type Segment } from 
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
 import { FIN_LINKS, FIN_PAGES, verifyFinReply, type FinPage } from './contracts';
 import { askedCategories, asksWhatNeedsYou } from './question-filter';
-import { listIsEmpty, saysWhatIsOpen, saysWhatNeedsYou } from './tools';
+import { listIsEmpty, saysHighSpending, saysWhatIsOpen, saysWhatNeedsYou } from './tools';
 
 /** What an answer may suggest doing next. Claude picks one by its key; the words and the page are fixed here. */
 export const NEXT_STEPS = {
@@ -40,6 +40,8 @@ export type AnswerContext = {
     question: string; catalogue: Catalogue; categories: string[]; topics: string[];
     /** Topics that may be left out, for a task that decides itself how much there is to say. */
     optional?: string[];
+    /** Spending runs high in this period, so "nothing needs you" alone would keep it from the person. */
+    runsHigh?: boolean;
     /** What this kind of task asks of a part beyond the checks every part passes: what is wrong with it, or null. */
     partCheck?: (part: CheckedPart, byId: Map<string, Fact>, earlier: CheckedPart[]) => string | null;
 };
@@ -112,6 +114,29 @@ function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
     return null;
 }
 
+/**
+ * Spending that runs high is about a kind of spending. It is no open item, says nothing against anyone, and its two amounts are for one month,
+ * so a sentence that turns them round, or makes a total or a fall of them, is wrong although each figure is right. Null, or what is wrong.
+ */
+const ACCUSES = /\b(overspen\w*|over[- ]?paid|wast(e|ed|es|eful|ing)\b|excessive\w*|too (much|high|many)|careless\w*|reckless\w*|blam\w*|fault|wrong\w*|abuse\w*|mismanag\w*|suspicious\w*|abnormal\w*|out of control|alarming\w*|worrying\w*)\b/i;
+const CALLS_OPEN = /\bneeds? (?:you|your|a person|someone|attention|review\w*|checking|action|to be)\b|\b(?:waiting|flagged|unresolved|open items?|still open|outstanding)\b/i;
+/** Said fairly, so taken out before the words above are looked for: a denial right before the word, and an account that may be the wrong one. */
+const DENIED = /(?:\b(?:no|not|never|nor|neither|without)|n['’]t)(?: (?!only\b|just\b)(?:an?|any|anyone['’]s|counted as|treated as|one of the|among the)){0,2} (?:open items?|flagged|waiting|unresolved|outstanding|fault|wrong\w*|suspicious|abnormal|excessive|wasteful)\b/gi;
+const MAY_BE_MISPLACED = /(\b(?:whether|if|may|might|could)\b[^.;:]*?)\bwrong (?:account|category)\b/gi;
+/** "Down", "less" and "lower" that do not say it fell: a breakdown, "no less than", and the usual month, which was the lower one. */
+const NO_FALL = /\b(?:broken|break(?:s|ing)?) down\b|\bno(?:t|thing)? less than\b|\blower (?:usual|normal|typical) month\b/gi;
+const A_MONTH = /\b(?:a|per|each|every|one|usual|normal|typical)\s+month\b|\bmonthly\b/i, FALLS = /\b(?:less|lower|fell|fall(?:s|en)?|dropp?(?:s|ed)?|decreas\w*|cheaper|down|sav(?:es?|ed|ing))\b/i;
+function misreadsHighSpending(said: string, cited: Fact[]): string | null {
+    const mine = cited.filter(saysHighSpending).map(f => f.id);
+    if (!mine.length) return null;
+    const of = (field: string) => `\\{(?:${mine.join('|')})\\.${field}\\}`, has = (p: string) => new RegExp(p, 'i').test(said), claims = said.replace(DENIED, ' ').replace(MAY_BE_MISPLACED, '$1'), accuses = ACCUSES.exec(claims), open = CALLS_OPEN.exec(claims);
+    if (accuses) return `"${accuses[0]}" says something against someone, and the records only show what it cost`;
+    if (open && !cited.some(saysWhatNeedsYou)) return `"${open[0]}": spending that runs high is no open item. Say only what it costs now and in a usual month`;
+    if (has(of('(?:monthNow|usualMonth)')) && !A_MONTH.test(said)) return 'monthNow and usualMonth are amounts for one month, so say "a month"';
+    if (has(`\\bfrom ${of('monthNow')}[^.]{0,40}\\bto ${of('usualMonth')}`) || has(`(?<!\\bthan )(?:\\busual(?:ly)?|\\bnormally|\\bused to)\\b(?:(?!\\bto\\b)[^{.,;:]){0,30}${of('monthNow')}`) || has(`\\bnow\\b[^{.,;:]{0,30}${of('usualMonth')}`)) return 'monthNow is what it costs now and usualMonth what it used to cost, and the sentence has them the wrong way round';
+    return said.replace(NO_FALL, ' ').split(/[,;:]|\b(?:and|but|while|although)\b/i).some(part => new RegExp(of('\\w+')).test(part) && FALLS.test(part)) ? 'this spending went up, and the sentence says that it went down' : null;
+}
+
 /** How a sentence passes on what a teammate said: who, when and the words themselves. Only which payment it was about may come before, and nothing after, so no conclusion rests on it. */
 const passesOn = (id: string) => new RegExp(`^\\s*(?:About (?:an earlier|that|this) payment(?: to this payee)?, )?\\{${id}\\.toldBy\\} told [\\p{L}\\p{N}' -]{1,40} on \\{${id}\\.toldOn\\}: [“"]\\{${id}(?:\\.answer)?\\}[.]?[”"][.]?\\s*$`, 'u');
 
@@ -149,6 +174,8 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         // A question about rent may only be answered with facts about rent: a correct figure for something else is a wrong answer.
         const about = verdict.cited.flatMap(id => { const f = byId.get(id)!, v = f.fields.category; return v?.kind === 'TEXT' && !f.fields.savedPeriod ? [v.text.toLowerCase()] : []; });
         if (categories.length && !about.some(c => categories.includes(c))) { problems.push({ id: 'RELEVANCE', text: `${part.about}: the question is about ${categories.join(' and ')}, but no cited fact is` }); continue; }
+        const misread = part.sentences.map(s => misreadsHighSpending(s.text, s.cites.flatMap(id => byId.get(id) ?? []))).find(Boolean);
+        if (misread) { problems.push({ id: 'HIGH_SPENDING', text: `${part.about}: ${misread}` }); continue; }
         const open = part.sentences.find(s => STILL_OPEN.test(s.text) && !s.cites.some(id => saysWhatIsOpen(byId.get(id)!)));
         if (open) { problems.push({ id: 'STILL_OPEN', text: `${part.about}: "${STILL_OPEN.exec(open.text)![0]}" needs a fact from needs_you or exceptions in the same sentence. Exceptions of the reconciliation are only what the initial matching left, and the rules may have settled them` }); continue; }
         // What is open is one list, the one Today shows: "none" from the reconciliation alone leaves out the flagged records.
@@ -157,6 +184,7 @@ function checkReply(reply: z.infer<typeof replySchema>, facts: Fact[], ctx: Answ
         if ((none || asksWhatNeedsYou(ctx.question)) && !verdict.cited.some(id => { const f = byId.get(id)!; return saysWhatNeedsYou(f) && !f.fields.savedPeriod; })) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: what still needs a person comes only from the needs_you tool, so call it and cite its facts` }); continue; }
         // Citing the list is not enough: "nothing is open" must also be what it says.
         if (none && !verdict.cited.some(id => listIsEmpty(byId.get(id)!))) { problems.push({ id: 'OPEN_ITEMS', text: `${part.about}: it says that nothing is open, but the needs_you list is not empty` }); continue; }
+        if (none && ctx.runsHigh && !verdict.cited.some(id => saysHighSpending(byId.get(id)!))) { problems.push({ id: 'HIGH_SPENDING', text: `${part.about}: no record needs anyone, but spending runs high. Call high_spending and add one sentence with its category` }); continue; }
         const checked: CheckedPart = { about: part.about, sentences: verdict.sentences!, cited: verdict.cited }, missing = ctx.partCheck?.(checked, byId, passed);
         if (missing) { problems.push({ id: 'TASK', text: `${part.about}: ${missing}` }); continue; }
         passed.push(checked);
