@@ -16,7 +16,7 @@ export const SAME_PAYMENT_RULE = `A payment missing from the books asks to be ch
 
 /** `inBooks`: every bank record the books hold, with what they say about it. `flagged`: the bank records that already ask for a check. */
 export function noteSamePayments(o: ReconciliationOutcome, bankRows: SourceRow[], inBooks: ReadonlyMap<string, string>, flagged: ReadonlySet<string>): ReconciliationOutcome {
-    const missing = o.periods.flatMap(p => p.items).filter(i => i.category === 'PAYMENT_NOT_IN_LEDGER' && i.resolution === 'ENTRY_PREPARED' && i.bankRecordId && !flagged.has(i.bankRecordId));
+    const missing = o.periods.flatMap(p => p.items).filter(i => i.category === 'PAYMENT_NOT_IN_LEDGER' && i.resolution === 'ENTRY_PREPARED' && i.bankRecordId && i.entryIds.length && !flagged.has(i.bankRecordId));
     if (!missing.length) return o;
     const byId = new Map(bankRows.map(r => [r.rowId, r])), booked = new Map<string, SourceRow[]>(), /* Null for a name that stands for many payees, such as "Various". */ key = (r: SourceRow) => { const payee = payeeKeyOf(r.counterparty); return payee && `${r.signedAmount} ${payee}`; };
     for (const r of bankRows) { const k = inBooks.has(r.rowId) ? key(r) : null; if (k) booked.set(k, [...(booked.get(k) ?? []), r]); }

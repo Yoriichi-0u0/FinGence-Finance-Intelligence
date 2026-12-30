@@ -70,6 +70,15 @@ describe('it stays silent', () => {
         expect(note(r => [FIRST, SECOND].includes(r.rowId) ? { counterparty: COUNTERPARTY_NOT_STATED } : {})).toEqual([]);
     });
     it('for a name that stands for many payees', () => { for (const counterparty of ['Various', 'Sundry', 'N/A']) expect(note(r => [FIRST, SECOND].includes(r.rowId) ? { counterparty } : {}), counterparty).toEqual([]); });
+    it('where the item has no entry: there is nothing to post', () => {
+        const none = { ...plain, periods: plain.periods.map(p => ({ ...p, items: p.items.map(i => i.bankRecordId === SECOND ? { ...i, entryIds: [] } : i) })) };
+        expect(noteSamePayments(none, c.outputs.bankRows, new Map([[FIRST, '']]), new Set())).toEqual(none);
+    });
+    it('speaks of money that came back in between as well: both payments did go out', () => {
+        const back = { ...c.outputs.bankRows.find(r => r.rowId === FIRST)!, rowId: 'BACK', signedAmount: '1684.20' }, said = noteSamePayments(plain, [...c.outputs.bankRows, back], new Map([['BACK', '']]), new Set());
+        // A receipt alone is no earlier payment.
+        expect(said).toEqual(plain); expect(noteSamePayments(plain, [...c.outputs.bankRows, back], new Map([['BACK', ''], [FIRST, '']]), new Set()).entries.filter(e => e.check)).toHaveLength(1);
+    });
     it('and then names no rule either', () => { expect(noteSamePayments(plain, c.outputs.bankRows, new Map(), new Set())).toEqual(plain); });
     it('where the books do not hold the other one either: both may be missing for the same reason', () => { expect(note(() => ({}), { books: id => id !== SECOND && id !== FIRST })).toEqual([]); });
     it('where the two name different invoices, at the bank or in the books', () => {
