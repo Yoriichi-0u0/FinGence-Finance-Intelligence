@@ -29,7 +29,8 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 "finding 3" unless each tells the person something they would want to know and the one before it does not.
 - "finding 1" says what still needs a person, from needs_you: the largest record, why it is open, and what you checked about it.
   If the list is empty, say so from its count in one sentence.
-- Each other finding is one thing: an unusual payment and what the books say about it, a large change, or cash planned to run low.
+- Each other finding is one thing: an unusual payment and what the books say about it, spending that runs high (high_spending, when
+  "spendingRunsHigh" is in the first message), a large change, or cash planned to run low.
 - Two to four short sentences each. Say what the records show and what you checked, then what is left to find out.
 - Say why a record is open only with {F.needsYouBecause} from needs_you, as in "It needs a person: {F2.needsYouBecause}." Never write "because".
 - Never give a record's ID: the reader is a finance person, so name a record by its payee, date and amount. Leave out fields that hold
@@ -50,7 +51,8 @@ THEN REPORT what matters most, most important first, one part for each topic. "f
 "finding 3" unless each tells the person something they would want to know and the one before it does not.
 - "finding 1" is one sentence, from the first fact of needs_you, in these words with its fields filled in: "Still waiting for a person in
   {F1.period}: {F1.needYou}, worth {F1.total} in total." Name no record, no payee and no reason.
-- Each other finding is one thing: a large change and what is behind it, cash planned to run low, or a payment that looks unusual but is
+- Each other finding is one thing: spending that runs high (high_spending, when "spendingRunsHigh" is in the first message: look it up
+  in the first turn), a large change and what is behind it, cash planned to run low, or a payment that looks unusual but is
   not open. When an open item is behind it, say the change and leave the item out.
 - Two to four short sentences each for those. Say what the records show and what you checked, then what is left to find out.
 - Never write "because". Never give a record's ID: name a record by its payee, date and amount. Leave out fields that hold an ID, such as

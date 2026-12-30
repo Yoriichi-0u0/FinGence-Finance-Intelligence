@@ -95,6 +95,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                 <Sum label={<><Flow to="in" />Cash in</>} value={cash.cashIn} /><Sum label={<><Flow to="out" />Cash out</>} value={cash.cashOut} />{cash.closing ? <Sum label="Net movement" value={cash.net} /> : null}
             </dl>
             <p className={`${soft} mt-3`}>{cash.next ? <>Planned for the end of {cash.next.month}: <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <>, usually within <span className="whitespace-nowrap tabular-nums">{cash.next.range}</span> of it</> : null}.</> : cash.noPlan}</p>
+            {t.spending ? <Link href="/anomalies#spending-high" className="group mt-4 flex min-h-12 items-center gap-3 border-t border-[var(--border)] pt-2 text-[15px] leading-snug hover:bg-[var(--surface-subtle)]"><span className="min-w-0 flex-1">{t.spending}</span><ArrowRight aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" /></Link> : null}
             <div className="mt-5 flex flex-wrap gap-2.5"><Link href="/analytics" className={button}>See where it went</Link><Link href="/forecasting" className={button}>{cash.next ? 'See the plan' : 'Open Forecasting'}</Link></div>
         </Part>
 

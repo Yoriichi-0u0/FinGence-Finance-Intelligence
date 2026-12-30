@@ -15,6 +15,7 @@ follows the books. This note covers its mood and the person's own controls. How 
 | unsure | the last reply failed `verifyFinReply` or the grounded gate, or confidence is LOW or INCOMPLETE | looking aside, a grey "?" | what failed and where to look |
 | found | `attentionCounts` (one list, `needsYou` in `lib/demo/attention.ts`): flagged payments, differences no rule explained, money with no known purpose, documents set aside | wide eyes, amber "!" | "{n} reconciliation items still need you." |
 | pleased | the run is reconciled, nothing needs a person and confidence is HIGH | happy, one hop under a second | "{period} reconciles: every check passed and nothing needs you." |
+| resting | as pleased, and a kind of spending runs high (`lib/anomalies/spending.ts`): it is no open item and asks for a look | idle | "{period} reconciles: every check passed and no record needs you. Spending on {category} has run high for three months." |
 | resting | everything else | idle | none |
 
 - The model never sets a mood and never writes a mood line.
@@ -78,6 +79,7 @@ grounded Q&A's shape:
 | `candidate_matches` | New pure code that ranks records on the other side by a shared reference token and the amount (exact, within 1%, within 5%), then days apart; labelled as leads, never matches |
 | `anomaly_detail` | One anomaly candidate, the rules it met and what the books say |
 | `categories`, `cash_flow_statement`, `biggest_changes` | Cash classification and its insights (the books' own categories) |
+| `high_spending` (30 December 2026) | Categories that cost clearly more in each of the last three months than in a usual month (`lib/anomalies/spending.ts`). Never an open item |
 | `cash_plan`, `confidence` | The six-month cash plan with its backtest, and processing confidence |
 | `compute` | Sum, difference, percent change or share of amounts already in the task: the only way to derive a new figure |
 

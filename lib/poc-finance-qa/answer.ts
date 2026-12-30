@@ -1,7 +1,9 @@
 import { groupDigits } from '../poc-anomalies/format';
-import { toCents } from '../poc-anomalies/source';
+import { fromCents, toCents } from '../poc-anomalies/source';
 import { PATTERNS, type PatternId } from '../anomalies/patterns';
 import { ANOMALY_RULES, type AnomalyRuleId } from '../anomalies/rules';
+import type { RisingSpending } from '../anomalies/spending';
+import { spendingNamed } from '../anomalies/words';
 import type { Severity } from '../poc-anomalies/detector';
 import { RECONCILIATION_STATUSES, type ReconciliationStatus, type ReconciliationView } from '../poc-anomalies/reconciliation';
 import type { NextMonth } from '../cash-forecast/next';
@@ -27,6 +29,7 @@ export const INTENTS = {
     ANOMALY_EXPLANATION: 'Meaning of an anomaly review flag',
     MONTHLY_HISTORY: 'Observed monthly history',
     CASH_FORECAST: 'Next-month cash baseline',
+    HIGH_SPENDING: 'Spending that runs high',
 } as const;
 export type Intent = keyof typeof INTENTS;
 export type RefusalCode = 'UNSUPPORTED_METRIC' | 'ADVICE_OR_ALLEGATION' | 'CAUSE_NOT_ESTABLISHED' | 'SELECTION_MISMATCH' | 'UNSUPPORTED_QUESTION';
@@ -49,6 +52,8 @@ export type QaFacts = {
     forecast: BusinessForecast;
     /** Next month as every page gives it. From a cash plan it is answered with that, not with the average above. */
     next?: NextMonth | null;
+    /** Categories that cost clearly more than they used to, as the rule found them. Absent where the source has no categories to judge. */
+    highSpending?: RisingSpending[];
     pooled: { businesses: number; backtest: Record<Metric, Omit<MetricBacktest, 'points'>> } | null;
 };
 export type Fact = { id: string; label: string; value: string; unit: 'COUNT' | 'MONEY' | 'PERCENT' | 'PERIOD' | 'TEXT'; currency?: string };
@@ -129,6 +134,18 @@ export function route(question: string): Route {
     return hit ? { kind: 'INTENT', intent: hit[0] } : { kind: 'REFUSED', code: 'UNSUPPORTED_QUESTION' };
 }
 
+/** Every word that a question about rising spending may hold. One other word, such as a payee, an amount or June, and it is another question. */
+const SPENDING_WORDS = new Set('a all any are been before category categories cost costing costs did do does expensive go going gone had has have high higher i in increase increased increasing is it kind kinds lately more much my normal normally now of our outgoings recently risen rise rises rising rose run running runs s so some spend spending spent than the there they this us used usual usually ve was we went were what which why up'.split(' '));
+const COSTS = /\b(costs?|costing|spend|spending|spent|outgoings)\b/, RISES = /\b(go(ne|ing)? up|went up|rise[ns]?|rising|rose|increas(e|ed|ing)|high|higher|more)\b/, THAN = /\bthan\b(?! (usual|normal|before|(it|they|we) (used|usually|normally|did before))\b)/;
+/**
+ * "Why did my costs go up?", "What costs more than usual?": asked of a processed run, it is told which spending runs high. Narrow on purpose,
+ * because an answer to another question is worse than a refusal. `route` does not know it, so the chats that share `route` stay as they are.
+ */
+export function asksHighSpending(question: string): boolean {
+    const q = (normalize(question).match(/[\p{L}\p{N}]+/gu) ?? []).join(' ').replace(/\bused to\b/g, 'used');
+    return COSTS.test(q) && RISES.test(q) && !THAN.test(q) && q.split(' ').every(w => SPENDING_WORDS.has(w));
+}
+
 /** Suggested questions for the selection: a one-month (March-only) source differs from a full-year file. */
 export function suggestions(facts: Pick<QaFacts, 'periods' | 'reconciliation'>): string[] {
     const reconciled = facts.reconciliation.status === 'AVAILABLE';
@@ -158,7 +175,7 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
     const unavailable = (intent: Intent, code: UnavailableCode, headline: string, interpretation: string, evidence: Evidence[] = []): QaAnswer => ({ ...base, status: 'UNAVAILABLE', intent, code, headline, interpretation, evidence });
     const answered = (intent: Intent, headline: string, interpretation: string, facts: Fact[], evidence: Evidence[], records: RecordGroup[] = []): QaAnswer => ({ ...base, status: 'ANSWERED', intent, code: null, headline, interpretation, facts, evidence, records });
 
-    const routed = route(question);
+    const routed: Route = facts.highSpending && asksHighSpending(question) ? { kind: 'INTENT', intent: 'HIGH_SPENDING' } : route(question);
     if (routed.kind === 'REFUSED') return refuse(routed.code, ...REFUSALS[routed.code]);
     const intent = routed.intent;
     const ruleId = routed.ruleId;
@@ -194,6 +211,14 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
             [{ id: 'rule', label: 'Rule', value: rule.title, unit: 'TEXT' }, { id: 'basis', label: 'What the rule checks', value: rule.basis, unit: 'TEXT' }, { id: 'severity', label: 'Rule severity', value: severity, unit: 'TEXT' }, ...(detectedDetails.length ? [{ id: 'detector-detail', label: 'Why these rows were flagged', value: [...new Set(detectedDetails)].join(' '), unit: 'TEXT' as const }] : []), { id: 'affected', label: 'Selected-period flagged records', value: String(affected.length), unit: 'COUNT' }],
             [link.anomalies, link.transactions],
             affected.length ? [{ label: `${rule.title} review candidates`, detail: 'Compare each source row with the other row sharing this reference. The flag itself does not establish an error.', recordIds: affected.map(candidate => candidate.rowId) }] : []);
+    }
+    if (intent === 'HIGH_SPENDING') {
+        const high = facts.highSpending ?? [], last = high[0]?.months, one = (x: RisingSpending) => `${x.category} costs ${x.percent.toFixed(0)}% more than usual: ${money(c, fromCents(BigInt(x.monthlyCents)))} a month now, against ${money(c, fromCents(BigInt(x.usualCents)))} in a usual month`;
+        if (!high.length) return answered(intent, `No category of payments stands out as running high for ${scope}.`, 'Only spending that the books put in a category, with at least nine months in a row, can be judged. Single payments that stand out are on the Anomalies page.', [], [link.anomalies]);
+        return answered(intent, `${high.map(one).join('. ')}.`,
+            `Judged by the last three months (${last![0]} to ${last!.at(-1)}) against the months before them. The records show which spending rose, not why: a price, the volume, or an entry in another account can be behind it. It is about a kind of spending, not about one payment.`,
+            high.flatMap((x, n): Fact[] => [{ id: `high.${n}.category`, label: 'Category', value: x.category, unit: 'TEXT' }, { id: `high.${n}.now`, label: `${x.category}: a month now`, value: fromCents(BigInt(x.monthlyCents)), unit: 'MONEY', currency: c }, { id: `high.${n}.usual`, label: `${x.category}: a usual month`, value: fromCents(BigInt(x.usualCents)), unit: 'MONEY', currency: c }, { id: `high.${n}.percent`, label: `${x.category}: more than usual`, value: x.percent.toFixed(0), unit: 'PERCENT' }]),
+            [link.anomalies, link.transactions]);
     }
     if (intent === 'SOURCE_TOTALS') return answered(intent,
         `${plural(t.rows, 'source record')} for ${scope}: ${plural(t.creditRows, 'credit')} totalling ${money(c, t.credits)} and ${plural(t.debitRows, 'debit')} totalling ${money(c, t.debits)}.`,
@@ -280,8 +305,8 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
     if (facts.needsYou) {
         const groups = ([['flagged', 'Flagged as unusual', 'It stands out, and the books do not settle it'], ['unexplained', 'Not explained', 'No stated rule explains the difference'], ['unidentified', 'No known purpose', 'The books do not show it and nothing says what it was for']] as const)
             .map(([id, label, detail]) => ({ id, label, detail, recordIds: facts.needsYou![id] }));
-        const total = groups.reduce((n, g) => n + g.recordIds.length, 0);
-        return answered(intent, total ? `${plural(total, 'record needs', 'records need')} you in ${scope}.` : `Nothing needs you in ${scope}.`,
+        const total = groups.reduce((n, g) => n + g.recordIds.length, 0), named = spendingNamed(facts.highSpending ?? []), high = named ? ` ${named}` : '';
+        return answered(intent, `${total ? `${plural(total, 'record needs', 'records need')} you` : high ? 'No record needs you' : 'Nothing needs you'} in ${scope}.${high}`,
             'Every other record in the reconciled months was matched or explained by a stated rule. A record is listed once, under its most serious reason. No cause or wrongdoing is inferred.',
             groups.map(g => ({ id: g.id, label: g.label, value: String(g.recordIds.length), unit: 'COUNT' as const })),
             [link.reconciliation, link.anomalies], groups.filter(g => g.recordIds.length).map(({ label, detail, recordIds }) => ({ label, detail, recordIds })));

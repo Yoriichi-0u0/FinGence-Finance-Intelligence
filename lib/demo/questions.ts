@@ -1,3 +1,4 @@
+import { spendingOf } from '../anomalies/spending';
 import { nextMonth } from '../cash-forecast/next';
 import { cashTotals } from '../poc-insights/model';
 import type { QaFacts } from '../poc-finance-qa/answer';
@@ -17,6 +18,6 @@ export function qaFacts(context: ProcessingContext): QaFacts | null {
         series: periods.map(period => ({ period, ...cashTotals(rows.filter(r => r.period === period)) })),
         // Each candidate is resolved against the books: confirmed by the ledger (explained) or flagged to the technical team (escalated).
         candidates: outputs.anomalies.map(c => ({ rowId: c.row.rowId, severity: c.severity, rules: c.findings.map(f => f.ruleId), review: outputs.anomalyResolution?.items.find(a => a.row.rowId === c.row.rowId)?.resolution === 'CORROBORATED_BY_BOOKS' ? 'EXPLAINED' as const : outputs.anomalyResolution ? 'ESCALATED' as const : 'OPEN' as const })),
-        reconciliation: outputs.reconciliationView, reconciliationReviews: null, needsYou: { flagged: ids('FLAGGED'), unexplained: ids('UNEXPLAINED'), unidentified: ids('UNIDENTIFIED') }, forecast: outputs.forecast, next: nextMonth(outputs), pooled: null,
+        reconciliation: outputs.reconciliationView, reconciliationReviews: null, needsYou: { flagged: ids('FLAGGED'), unexplained: ids('UNEXPLAINED'), unidentified: ids('UNIDENTIFIED') }, forecast: outputs.forecast, next: nextMonth(outputs), pooled: null, highSpending: spendingOf(outputs),
     };
 }

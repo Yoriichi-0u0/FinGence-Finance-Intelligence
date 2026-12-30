@@ -17,6 +17,7 @@ import { rankPayees } from '../payees';
 import { toCents } from '../poc-anomalies/source';
 import { flaggedOutcome, paidBack, toCheck, type AnomalyOutcome } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
+import { SPENDING_LIMITS, spendingOf } from '../anomalies/spending';
 import { biggestChanges, cashFlowStatement, notCompared } from '../cash-classification/insights';
 import { summarizeMonths } from '../cash-classification/classify';
 import { addMonths } from '../cash-forecast/plan';
@@ -339,6 +340,28 @@ function changes(index: GroundingIndex, args: { limit: number }): Ran {
     return { drafts: [...list.map((c, n): Draft => ({ label: `Change #${n + 1} against the earlier period`, primary: 'change', fields: { category: text(c.category), current: money(c.current, currency), prior: money(c.prior, currency), change: money(c.change, currency), percent: percentValue(c.percent) }, sources: [{ kind: 'TOTALS', id: index.scope.period }, { kind: 'HISTORY', id: index.scope.period }] })), ...left], total: all.length + left.length };
 }
 
+// ---- Read: spending that runs high ----------------------------------------------------------------------------------
+/** Its own lookup, so no other one changes and what the team has kept stays good. It is about a kind of spending and is never an open item. */
+const HIGH_SPENDING = 'Spending that runs high';
+export const saysHighSpending = (f: Fact) => f.label.startsWith(HIGH_SPENDING) && !!f.fields.monthNow;
+/** Nobody can always tell, so "none" says what it takes. */
+export const NO_HIGH_SPENDING = 'No category of payments stands out as running high. Only spending that the books put in a category, with at least nine months in a row, can be judged.';
+if (SPENDING_LIMITS.recent + SPENDING_LIMITS.before !== 9) throw Error('NO_HIGH_SPENDING names another number of months than the rule takes.');
+/** The categories by name, for a task to know of before it looks anything up. */
+export const highSpendingNames = (index: GroundingIndex) => spendingOf(index.context.outputs).map(x => x.category);
+function highSpending(index: GroundingIndex): Ran {
+    const { currency } = index, rows = index.context.outputs.classification?.rows ?? [], over = (months: string[]): Value => ({ kind: 'PERIOD', ym: periodRange(months) });
+    const drafts = spendingOf(index.context.outputs).map((x, n): Draft => {
+        const last = new Set(x.months), paid = rows.filter(r => r.category === x.category && last.has(r.period) && BigInt(r.signedCents) < 0n).slice(0, 50).map(r => ({ kind: 'BANK_ROW' as const, id: r.rowId }));
+        return {
+            label: `${HIGH_SPENDING} #${n + 1}`, primary: 'category',
+            fields: { category: text(x.category), monthNow: money(BigInt(x.monthlyCents), currency), usualMonth: money(BigInt(x.usualCents), currency), moreThanUsual: /* A whole number, as the pages and the report print it. */ text(`${x.percent.toFixed(0)}%`), lastMonths: over(x.months), judgedBy: over(x.seen.map(s => s.month)) },
+            sources: paid.length ? paid : [{ kind: 'HISTORY', id: periodRange(x.months) }],
+        };
+    });
+    return drafts.length ? { drafts, total: drafts.length } : { drafts: [{ label: HIGH_SPENDING, primary: 'status', fields: { status: text(NO_HIGH_SPENDING) }, sources: [] }], total: 1 };
+}
+
 // ---- Read: the cash plan and the run's confidence ------------------------------------------------------------------
 function cashPlan(index: GroundingIndex): Ran {
     const p = index.context.outputs.cashPlan, currency = index.currency;
@@ -464,6 +487,7 @@ export const FIN_TOOLS = {
     categories: { tier: 'READ', description: 'Cash by category, from the books\' own labels, largest first, with how much was classified.', args: z.strictObject({ limit: z.number().int().min(1).max(MAX_ROWS - 1), category: z.string().min(1).max(60).optional().describe('One category by its exact name'), ...range }), run: categories },
     cash_flow_statement: { tier: 'READ', description: 'The cash flow statement by activity and category, against the earlier period of the same length.', args: z.strictObject({}), run: cashFlow },
     biggest_changes: { tier: 'READ', description: 'The categories that changed most against the earlier period.', args: z.strictObject({ limit: z.number().int().min(1).max(6) }), run: changes },
+    high_spending: { tier: 'READ', description: 'Categories of payments that cost clearly more in each of the last three months than in a usual month. Use it for why costs went up or what costs more. Not an open item.', args: z.strictObject({}), run: highSpending },
     cash_plan: { tier: 'READ', description: 'The six-month cash plan by month, with its tested range and how it scored on past months.', args: z.strictObject({}), run: cashPlan },
     confidence: { tier: 'READ', description: 'How much of the bank movement FinGence read reliably, checked and explained, with what fell short.', args: z.strictObject({}), run: confidence },
     budget: { tier: 'READ', description: 'A budget, or the figures of a management report, against the verified cash of the same months, by category: what was more, less, better or worse. Says so when none was given.', args: z.strictObject({}), run: budget },
