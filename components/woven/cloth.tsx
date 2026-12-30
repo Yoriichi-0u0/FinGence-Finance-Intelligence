@@ -69,7 +69,7 @@ export function Cloth({ woven, hang: hanging, still = false, className = '' }: {
         </div> : null}
         <div className={`card relative z-[1] rounded-3xl px-4 pb-5 sm:px-5 sm:pb-6 ${hanging ? 'mt-[30px] pt-[19px]' : 'pt-4'}`}>
         {/* What it shows, how to read it, and on a phone what each colour is: before the picture. A string passes behind the words. */}
-        {hanging ? <div className="relative z-[3] mb-2 w-fit max-w-[15.75rem] bg-[var(--loom)] pr-1 sm:mb-2.5 sm:max-w-full sm:pr-3 print:bg-transparent"><h2 className="text-[19px] font-bold leading-7 tracking-[-0.015em] sm:text-[20px]">{hanging.title}</h2>{hanging.about ? <p className="text-[14px] leading-snug text-[var(--muted)] sm:text-[15px]">{hanging.about}</p> : null}<div className="mt-1.5 sm:hidden">{colours}</div></div> : null}
+        {hanging ? <div className="relative z-[3] mb-2 w-fit max-w-[15.2rem] bg-[var(--loom)] sm:mb-2.5 sm:max-w-full sm:pr-3 print:bg-transparent"><h2 className="text-[19px] font-bold leading-7 tracking-[-0.015em] sm:text-[20px]">{hanging.title}</h2>{hanging.about ? <p className="text-[14px] leading-snug text-[var(--muted)] sm:text-[15px]">{hanging.about}</p> : null}<div className="mt-1.5 sm:hidden">{colours}</div></div> : null}
         <div className="relative flex gap-4">
             <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
