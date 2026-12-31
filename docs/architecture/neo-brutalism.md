@@ -22,7 +22,7 @@ A black shadow cannot be seen on a black page. So a line and a shadow are light 
 
 ## On paper
 
-None of it: paper keeps thin lines, round corners and no shadows. The line, the corners and the weight of headings are set for screens only.
+Paper keeps thin lines, round corners and no shadows: the heavy line, the square corners and the weight of headings are set for screens only. Small things differ from before: a sign is a little smaller, a button has a thin line, and rows of figures stand closer together. The report from "Download PDF" has a renderer of its own and is unchanged.
 
 ## Where it comes from
 

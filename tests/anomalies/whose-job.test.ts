@@ -88,6 +88,8 @@ describe('nothing says it is with a technical team', () => {
         for (const text of ['The payment of {F2.amount} was flagged for your technical team.', 'The payment of {F2.amount} is with the technical team.', 'The payment of {F2.amount} is open for technical review.']) expect(failed(text, ['F2']), text).toEqual(['outcomes']);
         expect(failed('Your technical team looks at {F1.needYou} records.', ['F1'])).toEqual(['outcomes']);
         for (const text of ['The payment of {F2.amount} was flagged and is for Finance to check.', 'The payment of {F2.amount} was flagged, and the books do not confirm it.']) { const f = facts.find(x => x.fields.outcome && !/books hold it/.test(JSON.stringify(x.fields.outcome)))!; expect(failed(text.replaceAll('F2', f.id), [f.id]), text).toEqual([]); }
+        // Only that phrase is free. The word as a name is checked like any other.
+        for (const text of ['The payment of {F2.amount} was flagged by Finance Global.', 'Finance has flagged the payment of {F2.amount}, and Finance approved it.', 'The payment of {F2.amount} was flagged and went to Demo Finance.']) expect(failed(text, ['F2']), text).toContain('entities');
         const guide = checkAnswer([JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'question', sentences: [{ text: 'What is open goes to your technical team.', cites: [] }] }], links: [], nextStep: null })], facts, { ...ctx, categories: periodCategories(index), topics: ['question'] });
         expect(guide).toMatchObject({ ok: false, code: 'CHECK_UNCITED_CLAIM' });
     });

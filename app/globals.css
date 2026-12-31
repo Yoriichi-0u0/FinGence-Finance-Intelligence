@@ -559,12 +559,12 @@ input[aria-invalid="true"] {
   border-color: var(--bad);
 }
 
-.panel-shadow {
-  box-shadow: var(--shadow-panel);
-}
 /* A section on the page. What lies inside it gets the next tone by itself: a card in a card is a part, and what is subtle in that
    lies deeper still. In a layer, so a utility on the element can still choose another ground. */
 @layer components {
+  .panel-shadow {
+    box-shadow: var(--shadow-panel);
+  }
   .card {
     border: var(--edge-w) solid var(--edge);
     background: var(--surface);
@@ -592,7 +592,7 @@ input[aria-invalid="true"] {
   .need-box {
     border: 2px solid var(--need-edge);
   }
-  /* Equal cells with a line between them, like a page of the books: the lines are the ground that shows through. */
+  /* Equal cells with a line between them, like a page of the books. Each cell draws its own lines, so the place of a missing one stays empty. */
   .ruled {
     display: grid;
     grid-auto-rows: 1fr;
@@ -608,10 +608,12 @@ input[aria-invalid="true"] {
   }
   @media screen {
     .ruled {
-      background: var(--border-strong);
+      overflow: clip;
+      background: var(--tone-section);
     }
     .ruled > * {
       background: var(--tone-section);
+      box-shadow: 0 0 0 2px var(--border-strong);
     }
     .ledger {
       gap: 0;
