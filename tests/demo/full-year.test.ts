@@ -45,7 +45,7 @@ describe('full-year sample', () => {
         // Quarter-end deposits and late-month cheques clear the next month; one deposit and one cheque are open at year end;
         // bank charges, interest and the two payments the books do not show become prepared correcting entries.
         expect(c.outputs.resolution!.totals.resolutions).toEqual({ MATCHED_LATE: 2, MATCHED_BY_AMOUNT: 0, TIMING_CLEARED: 12, TIMING_OPEN: 2, ENTRY_PREPARED: 18, UNEXPLAINED: 0 });
-        expect(c.outputs.resolution!.summary).toMatch(/^January 2025 to December 2025: 609 transactions matched, 8 timing differences identified \(2 expected on the next statement\), 18 correcting entries prepared for your books\./);
+        expect(c.outputs.resolution!.summary).toMatch(/^January 2025 to December 2025: 615 payments and receipts are on both sides, 17 entries are ready to enter, and 2 are not at the bank yet\. 1 payment of MYR 7,450\.00 still needs you/);
         expect(c.outputs.resolution!.entries.every(e => e.debit.amount === e.credit.amount)).toBe(true);
     });
     it('confirms the year’s one-off payments against the books and flags only the unverified payee', () => {

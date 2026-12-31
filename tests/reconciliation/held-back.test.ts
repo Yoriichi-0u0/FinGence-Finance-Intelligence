@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CashSource, CashSourceKind } from '../../lib/poc-reconciliation/contracts';
-import { reconcile, type ReconciliationResult } from '../../lib/reconciliation/reconcile';
+import { outcomeOf, reconcile, summarize, type ReconciliationResult } from '../../lib/reconciliation/reconcile';
 import type { HeldLine } from '../../lib/held-back/rows';
 
 // Issue #191: a record whose partner may sit on a held-back line of the other document is never explained away
@@ -86,5 +86,7 @@ describe('reconciliation aware of held-back lines', () => {
         expect(quiet.summary).not.toContain('Nothing needs your attention');
         expect(quiet.summary).toContain('1 held-back line is not in these figures.');
         expect(run([held('BANK')]).summary).toContain('1 held-back line is not in these figures.');
+        // Naming accounts writes the summary again, and the held line has to survive that.
+        expect(summarize(quiet)).toBe(quiet.summary); expect(summarize(outcomeOf(quiet))).toBe(quiet.summary);
     });
 });
