@@ -19,7 +19,7 @@ import before from '../fixtures/saved-before.json';
 import { envOf, RUNS } from '../fixtures/saved-before';
 
 /** The role "Management (technical)" was retired on 11 November 2026. What is open is Finance's, and every result says what to do. */
-const GONE = /technical[ -](team|review)/i;
+const GONE = /technical[ -](team|review|attention)/i;
 const runs: Record<string, ProcessingContext> = {};
 beforeAll(async () => {
     for (const [name, documents] of Object.entries(RUNS)) runs[name] = await processDocuments(documents());
@@ -80,7 +80,7 @@ describe('nothing says it is with a technical team', () => {
     });
     it('in the code either: only what refuses or translates the old words may hold them', () => {
         const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []);
-        expect(all('lib').filter(f => GONE.test(readFileSync(f, 'utf8'))).sort()).toEqual(['lib/server/agent/kept.ts']);
+        expect(['lib', 'components', 'app'].flatMap(all).filter(f => GONE.test(readFileSync(f, 'utf8'))).sort()).toEqual(['lib/server/agent/kept.ts']);
     });
     it('and Fin may not say it, whatever it cites', () => {
         const c = runs.missing, index = groundingIndex(c)!, needs = runFinTool(index, { name: 'needs_you', arguments: {} }, []), facts: Fact[] = needs.ok ? needs.facts : [], ctx = { question: 'What is open?', catalogue: catalogue(index) };

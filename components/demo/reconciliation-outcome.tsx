@@ -20,13 +20,13 @@ type Group = Resolution | 'UNIDENTIFIED';
 const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING_OPEN', 'TIMING_CLEARED', 'MATCHED_LATE', 'MATCHED_BY_AMOUNT'];
 const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'later', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
 const HEADING: Record<Resolution, string> = {
-    UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: `${KIND.waiting.title}: expected on the next statement`,
+    UNEXPLAINED: 'For you to check', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: `${KIND.waiting.title}: expected on the next statement`,
     TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
 };
 
 /**
  * What the reconciliation layer did, for a Finance user who need not know accounting terms. Every difference is
- * already resolved, except one no rule explains (flagged to the technical team) and money nothing says the purpose of.
+ * already resolved, except one no rule explains (for Finance to check) and money nothing says the purpose of.
  */
 export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = NOBODY, said = false, closes }: { /** How an open item gets closed, in one sentence. */ closes?: (i: ResolvedItem) => string; outcome: ReconciliationOutcome; /** The drawing above it says all that the summary does. */ said?: boolean; processingId?: string; /** Whom each bank record was for, by its id. */ payees?: Map<string, string> }) {
     const currency = o.scope.currency, items = o.periods.flatMap(p => p.items);

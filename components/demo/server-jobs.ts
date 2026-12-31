@@ -25,7 +25,7 @@ export function jobForm(inputs: DocumentInput[]) {
 }
 const tooLarge = (total: number, max?: number) => `These documents total ${megabytes(total)}, more than the FinGence server accepts in one job${max ? ` (${megabytes(max - FORM_OVERHEAD_BYTES)})` : ''}. Nothing was processed. Try fewer files at a time, or smaller scans or photos.`;
 const asStage = (s: StageSummary): Stage => ({ id: s.id, title: s.title, decision: s.decision, method: 'Server processing job', summary: s.summary, checks: s.failedChecks.map(k => ({ ...k, passed: false })) });
-export const pausedMessage = (state: ServerProcessingState) => `Processing is paused by your technical team${state.reason ? `: ${state.reason}` : ''}. Your documents were not processed; please try again later.`;
+export const pausedMessage = (state: ServerProcessingState) => `Processing is paused by your administrator${state.reason ? `: ${state.reason}` : ''}. Your documents were not processed; please try again later.`;
 const REFUSAL: Record<string, string> = {
     DOCUMENT_TOO_LARGE: 'One of the documents is larger than 4 MB.',
     CLIENT_RATE_LIMITED: 'Too many processing requests from this browser in the last minute. Please wait a minute and try again.',
@@ -56,7 +56,7 @@ export async function submitServerJob(inputs: DocumentInput[], onStages: (stages
         if (job) {
             onStages(job.stages.map(asStage));
             if (job.status === 'COMPLETED' && job.processingId) return { job: { id: job.id, processingId: job.processingId, interpretations: job.interpretations ?? {}, extractions: job.extractions ?? {} } };
-            if (job.status === 'FAILED') return { refusal: refusalText(job.error) ?? `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Your technical team can see it in Management.` };
+            if (job.status === 'FAILED') return { refusal: refusalText(job.error) ?? `Processing job ${jobId} stopped on the server (${job.error ?? 'unknown reason'}). No result was kept. Tell an Admin.` };
         }
         if (Date.now() - started > GIVE_UP_MS) return { refusal: `Processing job ${jobId} did not finish in time. No result was kept.` };
     }

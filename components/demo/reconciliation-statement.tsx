@@ -22,7 +22,7 @@ export function ReconciliationStatementPanel({ statement: s }: { statement: Reco
     return <div className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
                 <DecisionBadge decision={s.explained ? 'AUTO_ACCEPTED' : 'QUARANTINED'} label={s.explained ? 'Difference fully explained' : `${money(s.currency, s.unexplained)} unexplained`} />
-                <span className="text-[var(--muted-strong)]">{s.explained ? `Adjusted bank ${money(s.currency, s.bank.adjusted)} equals adjusted ledger ${money(s.currency, s.ledger.adjusted)}.` : 'Items no rule explains stay unexplained with their full effect and are flagged for the technical team.'}</span>
+                <span className="text-[var(--muted-strong)]">{s.explained ? `Adjusted bank ${money(s.currency, s.bank.adjusted)} equals adjusted ledger ${money(s.currency, s.ledger.adjusted)}.` : 'Items no rule explains stay unexplained with their full effect and are for Finance to check.'}</span>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
                 {side('Bank side: timing items the bank has not yet processed', s.bank.movement, s.bank.items, s.bank.adjusted)}

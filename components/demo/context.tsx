@@ -31,7 +31,7 @@ type Value = {
     inputs: DocumentInput[];
     /** Server processing: on when the server runs processing jobs (then the browser only re-checks their result). */
     serverJobs: boolean;
-    /** Whether the technical team paused processing, and why; null while unknown or when server processing is off. */
+    /** Whether an Admin paused processing, and why; null while unknown or when server processing is off. */
     serverState: ServerProcessingState | null;
     /** When the results on screen are a saved run reopened from History: which, and when it was processed. */
     savedRun: SavedRunLabel | null;
@@ -135,7 +135,7 @@ export function DemoProcessingProvider({ enabled, aiGateway = false, serverJobs 
                 job = { id: outcome.job.id, processingId: outcome.job.processingId }; extractions = outcome.job.extractions;
                 result = await browserDemoRunner.run(inputs, undefined, { interpreter: replayInterpreter(outcome.job.interpretations, null), job: { id: outcome.job.id, runner: 'BACKEND_JOB_RUNNER' }, extract: replayExtractor(outcome.job.extractions) });
                 if (current !== run.current) return null;
-                if (result.processingId !== outcome.job.processingId) { setError(`This browser's re-check of server job ${outcome.job.id} did not reach the same result, so it is not shown. Your technical team can see the job in Management.`); setStatus('failed'); return null; }
+                if (result.processingId !== outcome.job.processingId) { setError(`This browser's re-check of server job ${outcome.job.id} did not reach the same result, so it is not shown. Tell an Admin.`); setStatus('failed'); return null; }
                 // The server's progress summaries carry only failed checks; once the re-check agrees, show its full stages.
                 setLiveStages(result.stages);
             } else {
