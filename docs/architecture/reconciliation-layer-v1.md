@@ -88,7 +88,7 @@ It never names a record that is flagged as unusual, and names nothing when the c
 What stays "to be identified" needs a person. `needsYou` in `lib/demo/attention.ts` decides what does: flagged records, unexplained differences and unidentified money, each record once. Today, Reconciliation, Documents, the counts in the menu, the assistant's status, the report's action list and the rule-based answer to "What still needs my review?" count from it. A record that is both flagged and unidentified has its badge on Anomalies; Reconciliation still lists it.
 
 Not covered yet:
-- **Answers the AI writes** read the matcher's raw exceptions (`lib/grounded-qa/tools.ts`), not this list.
+- **Answers the AI writes** list what the first pass left (`lib/grounded-qa/tools.ts`), not this list. Their counts come from `tally()`.
 - **The run's status, a job's stored summary and Management's flagged list** count unexplained and flagged items only.
 - **Analytics, the cash plan and the AI report's notes** keep a named record under "Not in your books", because the books still do not show it.
 
@@ -114,7 +114,8 @@ Not covered yet:
   - `outputs.reconciliation` and `outputs.statement` are its month's snapshot and statement.
   - `outputs.resolution` is the layer outcome.
   - Only unexplained items enter `quarantine` (as `RECONCILIATION_EXCEPTION` / `UNEXPLAINED`).
-- **Phase 1 sample:** 50 matched outcomes and 9 exceptions, all resolved: 2 timing items open, 6 correcting entries prepared, 1 matched by amount, 0 unexplained.
+- **Counts for a person:** `tally()` in `lib/reconciliation/tally.ts`, never `totals` or the matcher's counts. See "One number for what agrees" in [CURRENT.md](../handoff/CURRENT.md).
+- **Phase 1 sample, in the layer's own counts:** 50 matched outcomes and 9 exceptions, all resolved: 2 timing items open, 6 correcting entries prepared, 1 matched by amount, 0 unexplained.
 - **Finance UI:** the Reconciliation page shows "What FinGence did": the summary, what was corrected, what is on its way, the correcting-entries table with a CSV download, and the rules and checks folded away for technical users. Today, Documents and Reports carry the same figures.
 
 ## Limits

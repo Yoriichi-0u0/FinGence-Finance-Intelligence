@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { needsYou } from '../../lib/demo/attention';
@@ -36,6 +36,14 @@ function holds(c: ProcessingContext, name: string) {
     expect(r.summary, name).toContain(r.status === 'CHECKS_FAILED' ? 'FinGence stopped' : `: ${standing(t)}.`);
     return t;
 }
+
+describe('nobody counts by themselves', () => {
+    it('the count of the first matching pass is made where the pass is, and once for what Fin found before', () => {
+        const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? all(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []);
+        // The older workspaces (poc-*) read the first pass of their own uploads and show no processed run.
+        expect(all('lib').filter(f => !f.startsWith('lib/poc-') && /MATCH_EXACT[^\n]{0,40}\+[^\n]{0,40}MATCH_DATE_SHIFT/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['lib/fin/tools.ts', 'lib/reconciliation/reconcile.ts']);
+    });
+});
 
 describe('one count for everything', () => {
     it.each([
