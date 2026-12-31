@@ -10,6 +10,7 @@ import { groupDigits } from '../poc-anomalies/format';
 import { fromCents } from '../poc-anomalies/source';
 import { answerQuestion } from '../poc-finance-qa/answer';
 import type { ItemCategory } from '../poc-reconciliation/statement';
+import { tally } from '../reconciliation/tally';
 import { readToday, type Cash } from '../today';
 import { dateOf, KIND, weave, type Side, type Stitch, type Woven } from '../woven/stitches';
 
@@ -46,8 +47,8 @@ const record = (r: Side) => `${day(r.date)}, ${groupDigits(fromCents(r.cents))}`
 
 /** The page's view of a finished run, or null when there is none to show. */
 export function readShowcase(c: ProcessingContext | null): Showcase | null {
-    const woven = weave(c), o = c?.outputs;
-    if (!c || !woven || !o?.totals || !o.reconciliation || !o.resolution) return null;
+    const woven = weave(c), count = tally(c), o = c?.outputs;
+    if (!c || !woven || !count || !o?.totals || !o.reconciliation || !o.resolution) return null;
     const items = o.resolution.periods.flatMap(p => p.items);
     const differences = woven.stitches.filter(s => s.kind !== 'agrees' && s.kind !== 'dates').map((s: Stitch): Difference => {
         const item = items.find(i => (s.bank ? i.bankRecordId === s.bank.id : s.books.some(b => i.ledgerRecordIds.includes(b.id))));
@@ -73,7 +74,7 @@ export function readShowcase(c: ProcessingContext | null): Showcase | null {
         plan: today?.next ? { month: today.next.month, net: today.next.net, range: today.next.range, line: today.line } : null,
         // The rules name a run by its business and month codes, and a document as uploaded. A visitor knows the month, and uploaded nothing.
         answers: facts ? QUESTIONS.map(q => answerQuestion(facts, q)).map(a => ({ question: a.question, answered: a.status === 'ANSWERED', headline: plain(a.headline), detail: plain(a.interpretation) })) : [],
-        woven, differences, both: woven.counts.agrees + woven.counts.dates, entries: o.resolution.entries.length,
+        woven, differences, both: count.both, entries: count.entries,
         bankRecords: woven.stitches.filter(s => s.bank).length, bookEntries: woven.stitches.reduce((n, s) => n + s.books.length, 0),
         report: {
             month, currency: woven.currency, moneyIn: groupDigits(o.totals.credits), moneyOut: groupDigits(o.totals.debits),

@@ -2,7 +2,8 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { withExplained } from '../../anomalies/explained';
-import type { Fact } from '../../grounded-qa/facts';
+import { countedBefore } from '../../fin/tools';
+import { formatValue, type Fact } from '../../grounded-qa/facts';
 import { groundingIndex, type GroundingIndex } from '../../grounded-qa/tools';
 import { explainedIn, type Comment } from '../../workspace/comments';
 import type { Call } from './loop';
@@ -48,7 +49,7 @@ export const asItWasPut = (text: string) => SINCE.reduce((t, [now, then]) => t.r
 const asBefore = (facts: Fact[]): Fact[] => facts.map(f => ({ ...f, fields: Object.fromEntries(Object.entries(f.fields).map(([k, v]) => [k, v.kind === 'TEXT' ? { ...v, text: asItWasPut(v.text) } : v])) }));
 /** One fact by what it says, whatever number it has. */
 const alone = (f: Fact) => sumOf([{ ...f, id: '' }]);
-const TEAM_ANSWERS = 'team_answers';
+const TEAM_ANSWERS = 'team_answers', /* Only a fact counted the old way has it. */ COUNTED = 'matched';
 
 type KeptContent = z.infer<typeof contentSchema>;
 /** `before`: a kept finding that this one goes on from. Its lookups come first, as they did when the facts were numbered. */
@@ -56,14 +57,27 @@ export const contentOf = (reply: object, calls: Call[], cited: string[], before?
 
 /** A place that keeps its number and says nothing. */
 const gone = (id: string): Fact => ({ id, label: '', primary: 'none', fields: {}, sources: [], query: -1 });
+/** Whether a reply prints a figure that a page now gives otherwise, or works one out of facts that hold such a figure: it would contradict the page beside it. */
+function printsOld(reply: unknown, then: Map<string, Fact>, now: Fact[]): boolean {
+    if (Array.isArray(reply)) return reply.some(x => printsOld(x, then, now));
+    if (!reply || typeof reply !== 'object') return false;
+    const { ref } = reply as { ref?: unknown };
+    if (typeof ref === 'string') {
+        const [id, field] = ref.split('.'), old = then.get(id), same = now.find(f => f.id === id), show = (f: Fact) => { const v = f.fields[field ?? f.primary]; return v && formatValue(v); };
+        if (/^D\d$/.test(id) ? [...then.values()].some(f => COUNTED in f.fields) : old && same && show(old) !== show(same)) return true;
+    }
+    return Object.values(reply).some(x => printsOld(x, then, now));
+}
 /** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
 export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
     const kept = contentSchema.safeParse(content);
     if (!kept.success || OLD_WORDS.test(JSON.stringify(kept.data.reply))) return null;
-    const ledger: Fact[] = [], cited = new Set(kept.data.cited);
+    const ledger: Fact[] = [], cited = new Set(kept.data.cited), then = new Map<string, Fact>();
     for (const call of kept.data.calls) {
         const r = await runAgentTool(env, { name: call.name, arguments: call.arguments }, ledger), facts = r.ok ? r.facts : [], first = ledger.length;
-        if (facts.length === call.facts && (sumOf(facts) === call.sum || sumOf(asBefore(facts)) === call.sum)) { ledger.push(...facts); continue; }
+        if (facts.length === call.facts && sumOf(facts) === call.sum) { ledger.push(...facts); continue; }
+        const before = asBefore(countedBefore(env.index, call, facts));
+        if (facts.length === call.facts && sumOf(before) === call.sum) { ledger.push(...facts); for (const f of before) then.set(f.id, f); continue; }
         const ids = Array.from({ length: call.facts }, (_, n) => `F${first + n + 1}`);
         // People go on writing about a payee. What was relied on still stands as long as it is among what they say now, word for word.
         if (call.each && ids.every((id, n) => !cited.has(id) || facts.some(f => alone(f) === call.each![n]))) {
@@ -74,6 +88,7 @@ export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply:
         // Nobody relied on these, so empty places keep the numbers of the facts after them.
         ledger.push(...ids.map(gone));
     }
+    if (printsOld(kept.data.reply, then, ledger)) return null;
     return [...cited].every(id => ledger.some(f => f.id === id)) ? { reply: kept.data.reply, facts: ledger } : null;
 }
 

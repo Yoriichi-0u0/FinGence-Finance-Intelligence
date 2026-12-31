@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { tally } from '../../lib/reconciliation/tally';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
@@ -139,10 +140,10 @@ describe('cash ratios', () => {
         const without: GroundingIndex = { ...year, context: { ...year.context, outputs: { ...year.context.outputs, cashPlan: null } } };
         expect(only(/Months of cash left/, without).fields.status).toEqual({ kind: 'TEXT', text: 'Not available: these documents have no closing balance that FinGence could verify.' });
     });
-    it('share of bank records matched to the books', () => {
-        const rec = year.context.outputs.reconciliation!, matched = rec.counts.MATCH_EXACT + rec.counts.MATCH_DATE_SHIFT, f = only(/Bank records matched/);
-        expect([n(f.fields.matched), n(f.fields.bankRecords)]).toEqual([matched, rec.rows.bank.length]);
-        expect(f.fields.share).toEqual({ kind: 'PERCENT', tenths: Math.round(matched / rec.rows.bank.length * 1000) });
+    it('share of bank records that are in the books as well, by the number of every page', () => {
+        const { both, bank } = tally(year.context)!, f = only(/Bank records that are in the books as well/);
+        expect([n(f.fields.onBothSides), n(f.fields.bankRecords)]).toEqual([both, bank]); expect([both, bank]).toEqual([615, 633]);
+        expect(f.fields.share).toEqual({ kind: 'PERCENT', tenths: Math.round(both / bank * 1000) });
     });
     it('says which ratios bank and cash records cannot give', () => {
         expect((only(/cannot be worked out/).fields.note as { text: string }).text).toMatch(/Profit margin, current ratio and debt ratio/);

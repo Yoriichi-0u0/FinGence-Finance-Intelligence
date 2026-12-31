@@ -22,7 +22,7 @@ const ideal = (): Sentence[] => {
     const cash = id(/^Cash summary/), rec = id(/^Reconciliation of/), anomalies = id(/^Anomaly review candidates/), forecast = id(/^Cash plan for/);
     return [
         { text: `In {${cash}.period}, money in was {${cash}.moneyIn} and money out was {${cash}.moneyOut}, a net cash movement of {${cash}.net}.`, cites: [cash] },
-        { text: `The bank-versus-ledger difference is {${rec}.difference}, with {${rec}.matched} items matched and {${rec}.exceptions} exceptions still open for review.`, cites: [rec] },
+        { text: `The bank-versus-ledger difference is {${rec}.difference}, with {${rec}.onBothSides} payments and receipts on both sides and {${rec}.entriesReady} entries ready to enter.`, cites: [rec] },
         { text: `There are {${anomalies}.candidates} anomaly review candidates, each a reason to review rather than a finding.`, cites: [anomalies] },
         { text: `The cash plan for {${forecast}.period} is a net {${forecast}.net}, typically off by {${forecast}.typicalMiss}.`, cites: [forecast] },
     ];
@@ -41,7 +41,7 @@ describe('AI management commentary over verified facts', () => {
         expect(seen.map(r => r.stage)).toEqual(['answer']); // one call, no model-chosen plan
         expect(renderedText(run.verdict!.sentences!)).toEqual([
             'In March 2026, money in was MYR 68,633.32 and money out was MYR 40,401.31, a net cash movement of MYR 28,232.01.',
-            expect.stringMatching(/^The bank-versus-ledger difference is −MYR 2,692\.92, with 50 items matched and 9 exceptions still open for review\.$/),
+            expect.stringMatching(/^The bank-versus-ledger difference is −MYR 2,692\.92, with 51 payments and receipts on both sides and 6 entries ready to enter\.$/),
             expect.stringMatching(/^There are \d+ anomaly review candidates/),
             'The cash plan for April 2026 is a net MYR 35,230.80, typically off by MYR 3,788.68.',
         ]);

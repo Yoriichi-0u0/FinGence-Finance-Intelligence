@@ -3,6 +3,7 @@
  * company's quarterly or annual report (MFRS 134 interim statements with explanatory notes), on a cash basis.
  * Everything here is computed by code from the verified run; the AI only words the Part B commentary.
  */
+import { tally } from '../reconciliation/tally';
 import { ACTIVITIES, amountNotKnown, NOT_IN_BOOKS, summarizeMonths, type Activity, type CashClassification, type PeriodSummary } from '../cash-classification/classify';
 import type { ProcessingContext } from '../demo/pipeline';
 import { ANOMALY_RULES } from '../anomalies/rules';
@@ -124,7 +125,7 @@ export function reportDocument(c: ProcessingContext): ReportDocument | null {
             seasonal, unusual,
             investing: statement.find(s => s.activity === 'INVESTING')?.payments ?? [], financing: statement.filter(s => s.activity === 'FINANCING').flatMap(s => [...s.receipts, ...s.payments]),
             segments: statement.find(s => s.activity === 'OPERATING')?.receipts ?? [],
-            reconciliation: { months: periods.length, explained: periods.filter(p => p.status === 'BALANCED' || p.status === 'BALANCED_AFTER_ENTRIES').length, entries: c.outputs.resolution?.totals.entries ?? 0, unexplained: toCents(c.outputs.resolution?.totals.unexplained ?? '0.00'), open: c.outputs.resolution?.totals.resolutions.TIMING_OPEN ?? 0 },
+            reconciliation: { months: periods.length, explained: periods.filter(p => p.status === 'BALANCED' || p.status === 'BALANCED_AFTER_ENTRIES').length, entries: tally(c)?.entries ?? 0, unexplained: toCents(c.outputs.resolution?.totals.unexplained ?? '0.00'), open: c.outputs.resolution?.totals.resolutions.TIMING_OPEN ?? 0 },
         },
     };
 }

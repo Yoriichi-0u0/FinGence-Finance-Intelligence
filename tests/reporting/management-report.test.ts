@@ -46,7 +46,7 @@ describe('deterministic management report download', () => {
             'Executive Summary of Verified Results',
             'Monthly Cash Breakdown and Period Total',
             'Previous-Period Comparison and Historical Cash Trends',
-            'Complete Reconciliation Summary and Exception Classification',
+            'Complete Reconciliation Summary and Every Difference',
             'Proposed Bank Reconciliation Statement - January 2026',
             'Proposed Bank Reconciliation Statement - February 2026',
             'Proposed Bank Reconciliation Statement - March 2026',
@@ -59,7 +59,12 @@ describe('deterministic management report download', () => {
         expect(anomalies.tables?.[0].rows).toHaveLength(9);
         expect(anomalies.tables?.[0].rows.some(row => row.includes('BANK-Q1-0101'))).toBe(true);
         const reconciliation = report.sections.find(section => section.title.startsWith('Complete Reconciliation'))!;
-        expect(reconciliation.tables?.find(table => table.title.startsWith('Proposed correcting entries'))?.rows).toHaveLength(4);
+        // The quarter prepared four entries. One is the payment nobody knows the purpose of, so three are ready, and no line is lost.
+        const rows = (title: string) => reconciliation.tables!.find(table => table.title === title)!.rows;
+        expect(rows('Correcting entries ready to enter (3; prepared, not posted)')).toHaveLength(3); expect(rows('Entries that wait until somebody knows what they were for (1)')).toHaveLength(1);
+        expect(rows('Every difference and how it was settled')).toHaveLength(context.outputs.resolution!.periods.flatMap(p => p.items).length);
+        expect(reconciliation.paragraphs).toContain('2 of 3 months agree. With the ready entries, bank and books agree in 2 months. March waits for Lucky Star Trading.');
+        expect(JSON.stringify(report)).toContain('3 correcting entries are ready to enter. Nothing is posted.');
     });
 
     it('creates a multi-page PDF with report controls and complete schedules', async () => {

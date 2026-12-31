@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/reports', useRouter: () => ({ push: () => undefined }), permanentRedirect: vi.fn() }));
+import { tally } from '../../lib/reconciliation/tally';
 import { readFileSync } from 'node:fs';
 import Papa from 'papaparse';
 import { createElement } from 'react';
@@ -50,11 +51,12 @@ describe('AI report sections', () => {
         expect(q[3].fields).toMatchObject({ change: { cents: '-538751' }, changePercent: { kind: 'PERCENT', tenths: -222 } });
         for (const s of AI_REPORT_SECTIONS) expect(s.queries(qi).map(x => x.tool)).not.toContain('monthly_history');
     });
-    it('states what the reconciliation rules resolved and what is still unexplained, not the matcher\u2019s exceptions as open', () => {
+    it('states how bank and books stand with the numbers of every page, and nothing that the first matching pass counted', () => {
         const fact = resolutionFacts(qi)[0], res = quarter.outputs.resolution!;
         expect(fact.fields.unexplained).toEqual({ kind: 'COUNT', n: res.totals.resolutions.UNEXPLAINED });
-        expect((fact.fields.matcherExceptions as { n: number }).n).toBeGreaterThan(res.totals.resolutions.UNEXPLAINED);
-        expect(fact.fields.timingCleared).toEqual({ kind: 'COUNT', n: res.totals.resolutions.TIMING_CLEARED });
+        const t = tally(quarter)!, n = (k: string) => (fact.fields[k] as { n: number }).n;
+        expect(['onBothSides', 'onDifferentDates', 'bankRecords', 'entriesReady', 'notAtBank', 'openAgainstBooks'].map(n)).toEqual([t.both, t.otherDay, t.bank, t.entries, t.notAtBank, t.open]);
+        expect(Object.keys(fact.fields).filter(k => /matcher|exception|cleared|prepared/i.test(k))).toEqual([]);
         for (const id of ['summary', 'reconciliation'] as const) expect(AI_REPORT_SECTIONS.find(s => s.id === id)!.extra!(qi).map(f => f.label)).toContain(fact.label);
     });
     it('gives no comparison when the history does not cover the preceding months', () => {
