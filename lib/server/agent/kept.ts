@@ -34,6 +34,18 @@ const contentSchema = z.object({
 /** Everything a reader or a check can see of the facts, in a fixed order: labels, values and the records they come from. */
 const sumOf = (facts: Fact[]) => createHash('sha256').update(JSON.stringify(facts.map(f => [f.id, f.label, f.primary, Object.entries(f.fields).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)]), f.sources.map(s => [s.kind, s.id])]))).digest('hex');
 
+/**
+ * Until 31 December 2026 these sentences sent a person to a technical team, a role that is gone. The facts are the same, so a finding from
+ * before is compared in the old words and stays the team's, and nobody pays for it twice. One that says the old words itself is not shown.
+ */
+const OLD_WORDS = /technical (?:team|review)/i, SINCE: [now: RegExp, then: string][] = [
+    [/^(FinGence could not explain .+ here\.) Compare it with the original papers and correct your books\.$/, '$1 It has been flagged for your technical team.'],
+    [/( but did not\.) Compare it with the original papers and correct your books\.$/, '$1 FinGence has flagged it for your technical team.'],
+    [/( may be the other side of it\.) Correct (?:that line|those lines) in the original file and upload it again on Documents\.$/, '$1 FinGence has flagged it for your technical team.'],
+    [/^(Flagged.*); (?:the bank record contradicts itself|its other marks are open) as well$/, '$1; also open for technical review'],
+];
+export const asItWasPut = (text: string) => SINCE.reduce((t, [now, then]) => t.replace(now, then), text);
+const asBefore = (facts: Fact[]): Fact[] => facts.map(f => ({ ...f, fields: Object.fromEntries(Object.entries(f.fields).map(([k, v]) => [k, v.kind === 'TEXT' ? { ...v, text: asItWasPut(v.text) } : v])) }));
 /** One fact by what it says, whatever number it has. */
 const alone = (f: Fact) => sumOf([{ ...f, id: '' }]);
 const TEAM_ANSWERS = 'team_answers';
@@ -47,11 +59,11 @@ const gone = (id: string): Fact => ({ id, label: '', primary: 'none', fields: {}
 /** The kept reply and the facts behind it, or null when one of them is no longer exactly what it was. */
 export async function recheck(env: AgentEnv, content: unknown): Promise<{ reply: Record<string, unknown>; facts: Fact[] } | null> {
     const kept = contentSchema.safeParse(content);
-    if (!kept.success) return null;
+    if (!kept.success || OLD_WORDS.test(JSON.stringify(kept.data.reply))) return null;
     const ledger: Fact[] = [], cited = new Set(kept.data.cited);
     for (const call of kept.data.calls) {
         const r = await runAgentTool(env, { name: call.name, arguments: call.arguments }, ledger), facts = r.ok ? r.facts : [], first = ledger.length;
-        if (facts.length === call.facts && sumOf(facts) === call.sum) { ledger.push(...facts); continue; }
+        if (facts.length === call.facts && (sumOf(facts) === call.sum || sumOf(asBefore(facts)) === call.sum)) { ledger.push(...facts); continue; }
         const ids = Array.from({ length: call.facts }, (_, n) => `F${first + n + 1}`);
         // People go on writing about a payee. What was relied on still stands as long as it is among what they say now, word for word.
         if (call.each && ids.every((id, n) => !cited.has(id) || facts.some(f => alone(f) === call.each![n]))) {

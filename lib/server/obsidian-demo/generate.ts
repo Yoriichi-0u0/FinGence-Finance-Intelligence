@@ -96,7 +96,7 @@ ${counts}
 
 - Rule-based candidates: ${candidateCount}.
 - Confirmed by the books: ${confirmedCount}.
-- Flagged for technical review: ${flaggedCount}.
+- Flagged for Finance to check: ${flaggedCount}.
 - A candidate is a reason to review, not a finding of fraud or misconduct.
 
 ## Monthly history

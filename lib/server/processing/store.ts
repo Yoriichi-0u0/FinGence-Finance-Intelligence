@@ -41,8 +41,8 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>, store: P
 
 /**
  * The Management console has no sign-in yet, so it exists only where that is safe: with the local store on this
- * machine, or on a deployment whose owner explicitly opened it (FINGENCE_MANAGEMENT_CONSOLE=1) until the workspace's
- * Management (Technical) role (#74) guards it.
+ * machine, or on a deployment whose owner explicitly opened it (FINGENCE_MANAGEMENT_CONSOLE=1) until the
+ * workspace's roles (#74) guard it.
  */
 export function managementEnabled(env: Readonly<Record<string, string | undefined>> = process.env) {
     const store = processingStore(env);

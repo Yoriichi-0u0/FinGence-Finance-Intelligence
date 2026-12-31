@@ -6,7 +6,7 @@ It runs **autonomously**, following the owner's decision that FinGence processes
 
 - There is no review queue.
 - Every exception gets exactly one resolution from a stated rule.
-- Only an exception that no rule explains is flagged. It goes to the technical team (Management), not to the Finance user.
+- Only an exception that no rule explains is flagged. It is for Finance to check. When a check of the layer itself fails, no result is shown as final, and the summary says to tell an Admin.
 
 ## Interface
 

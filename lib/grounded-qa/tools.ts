@@ -66,7 +66,7 @@ function rowFields(r: SourceRow, currency: string): Record<string, Value> {
 }
 
 type Draft = Omit<Fact, 'id' | 'query'>;
-/** How FinGence resolved an anomaly candidate: confirmed by the books, or flagged to the technical team. */
+/** How FinGence resolved an anomaly candidate: confirmed by the books, or flagged for Finance to check. */
 function outcomeField(o: ProcessingContext['outputs'], rowId: string): Record<string, Value> {
     const r = o.anomalyResolution?.items.find(i => i.row.rowId === rowId);
     if (!r) return {};
