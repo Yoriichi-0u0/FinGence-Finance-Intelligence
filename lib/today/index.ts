@@ -20,7 +20,7 @@ import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { unidentifiedItems } from '../reconciliation/identify';
 import { entryGroups } from '../reconciliation/entry-groups';
-import { TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome } from '../reconciliation/reconcile';
+import { TO_BE_IDENTIFIED, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { itemOf } from '../workspace/work';
 import { centsOf, dateOf, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
 
@@ -47,7 +47,7 @@ export type Today = {
     open: Open[]; notes: Note[];
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
-    entries: { title: string; count: number; waiting: number; /** Which records the waiting ones are for: always some that already need a person, so they are no second thing. */ waitsFor: string; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
+    entries: { title: string; count: number; waiting: number; /** Which records the waiting ones are for: always some that already need a person, so they are no second thing. Empty where none of them does. */ waitsFor: string; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
     /** Set when a kind of spending has run high for months. It asks for a look and is not among what is open. */
     spending: string | null;
     cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
@@ -80,14 +80,14 @@ const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check
 
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
 
-function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
+export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
     // Every record whose entry waits needs a person as well, so it is never a second thing. It is named only where both are the one and the same.
-    const waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`), alone = needing.length === 1 && waits.length === 1 && waits[0] === needing[0].id ? needing[0] : null;
-    const all = r?.entries ?? [], open = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account), named = all.filter(e => !open(e));
+    const open = new Set(needing.map(o => o.id)), waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`).filter(id => open.has(id)), alone = needing.length === 1 && waits.length === 1 ? needing[0] : null;
+    const all = r?.entries ?? [], named = all.filter(e => !MARKS.has(e.debit.account) && !MARKS.has(e.credit.account));
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
-        waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee}` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
+        waitsFor: !waits.length ? '' : alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee}` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
         groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
 }

@@ -5,7 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ProcessingContext } from '../../lib/demo/pipeline';
 import { unidentifiedItems } from '../../lib/reconciliation/identify';
-import { readToday } from '../../lib/today';
+import { entriesOf, readToday } from '../../lib/today';
 import { CONFIDENCE_DEFINITION } from '../../components/demo/confidence';
 import { booksStopInFebruary, flagging, run, SAMPLES, settled } from './samples';
 
@@ -85,7 +85,7 @@ describe('the page', () => {
     it('has an entry waiting only for records that need somebody, one for each, and names the payee only where there is one of both', () => {
         for (const c of [march, quarter, year, settled(year), flagging(year, year.outputs.bankRows.slice(0, 5).map(r => r.rowId))]) {
             const t = readToday(c)!, waits = unidentifiedItems(c.outputs.resolution).map(i => `bank:${i.bankRecordId}`); for (const id of waits) expect(t.open.map(o => o.id)).toContain(id); if (!t.entries) continue;
-            expect(t.entries.waiting).toBe(waits.length); if (t.entries.waiting) expect(/^the (?:payment to|receipt from) /.test(t.entries.waitsFor)).toBe(t.open.length === 1 && waits.length === 1);
+            expect(t.entries.waiting).toBe(waits.length); expect(entriesOf(c.outputs.resolution, new Map(), [])!.waitsFor, 'nothing open to point at').toBe(''); if (t.entries.waiting) expect(/^the (?:payment to|receipt from) /.test(t.entries.waitsFor)).toBe(t.open.length === 1 && waits.length === 1);
         }
     });
     // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
