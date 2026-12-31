@@ -15,6 +15,7 @@ import { replayRun } from '../../lib/history/replay';
 import { stopped } from '../../lib/reconciliation/reconcile';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
 import { asItWasPut, recheck } from '../../lib/server/agent/kept';
+import { runAgentTool } from '../../lib/server/agent/tools';
 import before from '../fixtures/saved-before.json';
 import { envOf, RUNS } from '../fixtures/saved-before';
 
@@ -120,6 +121,17 @@ describe('a run saved before the words changed', () => {
         ['Flagged for Finance to check: the books do not confirm it; its other marks are open as well', 'Flagged for Finance to check: the books do not confirm it; also open for technical review'],
         ['Flagged: the books do not confirm it', 'Flagged: the books do not confirm it'], ['A person wrote: correct your books.', 'A person wrote: correct your books.'],
     ])('each changed sentence is known in its old words: %s', (now, then) => { expect(asItWasPut(now)).toBe(then); });
+    it('no other reworded sentence reaches a fact, whatever Fin looks up and whatever is open: it would need a way back too', async () => {
+        const NEW = /Find out what (it was|they were) for|Upload the ledger of|Compare (it|them) with the original|ask the bank to correct|upload it again on Documents|Tell an Admin|for you to check|^For Finance to check|(contradicts itself|are open) as well$/, seen: string[] = [];
+        for (const [name, c] of Object.entries(runs)) {
+            const ids = (c.outputs.resolution?.attention ?? []).map(x => x.id), flagged = c.outputs.anomalyResolution!.items.filter(x => x.resolution === 'FLAGGED').map(x => x.row.rowId); expect(ids.length + flagged.length, name).toBeGreaterThan(0);
+            for (const [tool, args] of [['needs_you', {}], ['reconciliation', { status: 'ALL_EXCEPTIONS' }], ['anomalies', { severity: 'ANY' }], ['exceptions', {}], ['cash_summary', {}], ...ids.map(id => ['exception_detail', { id }] as const), ...flagged.map(rowId => ['anomaly_detail', { rowId }] as const)] as const) {
+                const r = await runAgentTool(envOf(c), { name: tool, arguments: args }, []); if (!r.ok) throw Error(`${name}, ${tool}: ${r.error}`);
+                for (const v of r.facts.flatMap(f => Object.values(f.fields))) if (v.kind === 'TEXT' && NEW.test(v.text)) { seen.push(v.text); expect(asItWasPut(v.text), `${name}, ${tool}`).toMatch(GONE); expect(asItWasPut(v.text)).not.toMatch(NEW); }
+            }
+        }
+        expect(seen.length).toBeGreaterThan(0);
+    });
     it('and one whose figures really changed is still not shown', async () => {
         const x = before.unexplained as unknown as { kept: unknown }; expect(await recheck(envOf(runs.missing), x.kept)).toBeNull();
         const other = structuredClone(before.unexplained.kept) as { calls: { sum: string }[] }; other.calls[3].sum = 'f'.repeat(64); expect(await recheck(envOf(runs.unexplained), other)).toBeNull();
