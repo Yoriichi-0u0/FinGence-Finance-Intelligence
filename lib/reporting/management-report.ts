@@ -4,6 +4,7 @@ import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
+import { stageResult } from '../demo/stage-result';
 import { alsoMarked, dispositionOf, toCheck } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
@@ -359,7 +360,7 @@ function evidenceSection(context: ReadyReportContext, confidence: Confidence): R
         ],
         tables: [
             { title: 'Source documents', columns: ['Role', 'Filename', 'Source period', 'SHA-256'], rows: sources.map(source => [source.role.replaceAll('_', ' '), source.name, sourcePeriod(context, source.sha256), source.sha256]) },
-            { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stage.summary]) },
+            { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stageResult(stage)]) },
             ...(context.outputs.heldBack.length ? [{ title: 'Rows held back', columns: ['Document', 'Line', 'Reason', 'Record', 'Amount'], rows: context.outputs.heldBack.map(h => [h.document, h.line, h.reason, h.recordId ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(context.scope.currency, h.signedAmount)]) }] : []),
         ],
         bullets: [
