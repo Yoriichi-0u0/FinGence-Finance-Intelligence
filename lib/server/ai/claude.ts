@@ -1,14 +1,17 @@
 import 'server-only';
+import { unstable_cache } from 'next/cache';
 import Anthropic, { APIConnectionError, APIError } from '@anthropic-ai/sdk';
 import { withAiCall, type AiCallNote, type AiFeature } from '../../ai-calls/index';
 import { claudeUsage } from '../../ai-calls/prices';
+import { CLAUDE_ID } from '../../ai-models/index';
 
 /**
  * FinGence's one way to ask Claude. askClaude sends one turn, retries once where a retry can help, and either returns
  * a complete reply or throws ClaudeStopped with the reason, which decides what answers instead (afterClaude). Every
  * request, retries included, is one line on the Technical log. The reply is UNTRUSTED: code still checks every figure.
  */
-export const CLAUDE_MODEL = 'claude-opus-5-5';
+/** The Opus FinGence is tested with. It answers whenever the newest one is not known or cannot be asked. */
+export const CLAUDE_MODEL = CLAUDE_ID;
 /** If Claude declines a request for safety, Anthropic passes it to another Claude model chosen by the kind of refusal. */
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Thinking counts towards these. The second is for the one retry after an answer was cut off. */
@@ -17,8 +20,10 @@ const LONGEST_WAIT_MS = 20_000;
 /**
  * Fast mode: the same model writes about twice as fast, for twice the price (26 Dec 2026: half the wait, with as many right
  * answers). It has a limit of its own, and an account may not have it, so a request it turns down goes on at normal speed at once.
+ * Only a model named here is asked for it. On 31 Dec 2026 Anthropic's own API had none for Opus 5.6: add a model once their Fast mode page lists it.
  */
-const fastMode = () => process.env.FINGENCE_CLAUDE_SPEED !== 'normal';
+const FAST_MODE_MODELS = new Set(['claude-opus-5-5']);
+const fastMode = (model: string) => FAST_MODE_MODELS.has(model) && process.env.FINGENCE_CLAUDE_SPEED !== 'normal';
 const NO_FAST_MODE = new Set([400, 429, 529]);
 
 export type ClaudeMessage = Anthropic.Beta.BetaMessageParam;
@@ -26,6 +31,33 @@ export type ClaudeTool = Anthropic.Beta.BetaTool;
 export type ClaudeToolCall = Anthropic.Beta.BetaToolUseBlock;
 type Reply = Anthropic.Beta.BetaMessage;
 type Block = Anthropic.Beta.BetaContentBlock;
+
+// ---------------------------------------------------------------- always the newest Opus
+
+type Listed = { id: string; line?: string | null };
+/** The highest version on the Opus line, never older than the tested one. A special edition has more in its name and is left out. */
+export function newestOf(models: Listed[]): string {
+    const version = (id: string) => { const m = /^claude-opus-(\d{1,2})(?:-(\d{1,2}))?$/.exec(id); return m ? Number(m[1]) * 100 + Number(m[2] ?? 0) : 0; };
+    return models.filter(m => m.line === 'opus').reduce((best, m) => version(m.id) > version(best) ? m.id : best, CLAUDE_MODEL);
+}
+const LIST_KEEP_S = 3_600, LIST_AGAIN_MS = 600_000;
+/** Next keeps the list for every server, and gives an old one at once while it asks again, so no question waits for it. Without Next or a key it fails. */
+const listed = () => unstable_cache(async (): Promise<Listed[]> => (await liveClient().models.list({ limit: 100 }, { timeout: 3_000 })).data.map(({ id, line }) => ({ id, line })), ['claude-models'], { revalidate: LIST_KEEP_S })();
+let known: { until: number; id: string } | null = null;
+/** Newer models that Anthropic turned down here. This server does not ask them again. */
+const turnedDown = new Set<string>();
+export const forgetNewest = () => { known = null; turnedDown.clear(); };
+export async function newestOpus(list: () => Promise<Listed[]> = listed): Promise<string> {
+    if (!known || Date.now() >= known.until) {
+        const id = await list().then(newestOf, () => null);
+        known = { id: id ?? known?.id ?? CLAUDE_MODEL, until: Date.now() + (id ? LIST_KEEP_S * 1_000 : LIST_AGAIN_MS) };
+    }
+    return known.id;
+}
+/** The Claude that a new task asks. */
+export async function usualClaude(newest: () => Promise<string> = newestOpus): Promise<string> { const id = await newest(); return turnedDown.has(id) ? CLAUDE_MODEL : id; }
+/** What a model answers with when it cannot be used here, whatever is asked. */
+const NOT_THIS_MODEL = new Set([400, 403, 404]);
 
 // ---------------------------------------------------------------- which parts use Claude, and what comes after it
 
@@ -60,6 +92,8 @@ export function afterClaude(part: ClaudePart, reason: ClaudeStopReason): 'GROQ' 
 /** One task's requests, time and spend. The limits stop a loop that goes nowhere; the spend is only counted, never blocked. */
 export class ClaudeTask {
     requests = 0; inputTokens = 0; outputTokens = 0; usd = 0;
+    /** Chosen at the first request and kept, because another model has a cache of its own and cannot read this one's thinking. */
+    model: string | null = null;
     /** Fast mode turned this task down once. It stays at normal speed, because each speed has a cache of its own. */
     normalSpeed = false;
     /** Requests whose cost is unknown, so `usd` is at least this much short of complete. */
@@ -112,7 +146,7 @@ export type ClaudeTurn = {
  * `moreCorrections` are what one task gets beyond Claude's.
  */
 export type Engine = { model: string; provider: string; keyLabel: string; client: Anthropic; moreCorrections: number; limits: { ms: number; requests: number } };
-export type ClaudeDeps = { client?: Anthropic; engine?: Engine; sleep?: (ms: number) => Promise<void> };
+export type ClaudeDeps = { client?: Anthropic; engine?: Engine; sleep?: (ms: number) => Promise<void>; /** The newest Opus, for tests. */ newest?: () => Promise<string> };
 
 /** Why one request failed. `status` is the HTTP status (or its equal for an error that arrived in mid-answer). */
 class RequestFailed extends Error {
@@ -125,13 +159,15 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: ClaudeDeps = {}): Promise<ClaudeTurn> {
     const client = deps.engine?.client ?? deps.client ?? liveClient();
     let retried = false, maxTokens = MAX_TOKENS;
+    if (!deps.engine) task.model ??= await usualClaude(deps.newest);
     for (;;) {
         task.begin();
-        const fast = fastMode() && !task.normalSpeed && !deps.engine;
-        try { return await request(client, req, task, maxTokens, fast, deps.engine); }
+        const model = deps.engine?.model ?? task.model ?? CLAUDE_MODEL, fast = fastMode(model) && !task.normalSpeed && !deps.engine;
+        try { return await request(client, req, task, model, maxTokens, fast, deps.engine); }
         catch (error) {
             if (!(error instanceof RequestFailed)) throw error;
             if (fast && error.status !== undefined && NO_FAST_MODE.has(error.status)) { task.normalSpeed = true; continue; }
+            if (!deps.engine && model !== CLAUDE_MODEL && error.status !== undefined && NOT_THIS_MODEL.has(error.status)) { turnedDown.add(model); task.model = CLAUDE_MODEL; continue; }
             switch (error.kind) {
                 case 'REFUSED': throw new ClaudeStopped('REFUSED', error.label);
                 case 'LIMIT': throw new ClaudeStopped('LIMIT', error.label);
@@ -152,7 +188,7 @@ export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: Clau
     }
 }
 
-function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTokens: number, fast: boolean, engine?: Engine): Promise<ClaudeTurn> {
+function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, model: string, maxTokens: number, fast: boolean, engine?: Engine): Promise<ClaudeTurn> {
     const run = async (note: AiCallNote): Promise<ClaudeTurn> => {
         const signal = AbortSignal.timeout(task.remainingMs());
         const count = (reply: Reply) => {
@@ -162,7 +198,7 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             Object.assign(note, used, { model: servedBy(reply) });
         };
         const stream = client.beta.messages.stream({
-            model: engine?.model ?? CLAUDE_MODEL, max_tokens: maxTokens, system: req.system, messages: req.messages, ...(req.tools?.length ? { tools: req.tools } : {}),
+            model, max_tokens: maxTokens, system: req.system, messages: req.messages, ...(req.tools?.length ? { tools: req.tools } : {}),
             output_config: { effort: 'high', ...(req.answerSchema ? { format: { type: 'json_schema', schema: req.answerSchema } } : {}) },
             // Caches the conversation so far, so each turn pays in full only for what is new.
             cache_control: { type: 'ephemeral' },
@@ -181,6 +217,8 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
         }
         note.requestId = stream.request_id ?? reply.id;
         count(reply);
+        // From Opus 5.6 on, an answer that never fitted its format ends like this, perhaps cut off. The SDK has no name for it yet.
+        if ((reply.stop_reason as string | null) === 'schema_enforcement_failed') throw new RequestFailed('RETRY', 'SCHEMA_ENFORCEMENT_FAILED');
         switch (reply.stop_reason) {
             case 'end_turn': case 'tool_use': return asTurn(reply, reply.stop_reason);
             case 'refusal': throw new RequestFailed('REFUSED', `SAFETY_REFUSAL${reply.stop_details?.category ? `_${reply.stop_details.category.toUpperCase()}` : ''}`);
@@ -190,7 +228,7 @@ function request(client: Anthropic, req: ClaudeRequest, task: ClaudeTask, maxTok
             default: throw new RequestFailed('GIVE_UP', `STOP_${reply.stop_reason.toUpperCase()}`);
         }
     };
-    return withAiCall({ feature: req.feature, model: engine?.model ?? CLAUDE_MODEL, provider: engine?.provider ?? 'ANTHROPIC', keyLabel: engine?.keyLabel ?? 'claude' }, run, req.judge);
+    return withAiCall({ feature: req.feature, model, provider: engine?.provider ?? 'ANTHROPIC', keyLabel: engine?.keyLabel ?? 'claude' }, run, req.judge);
 }
 
 /** An error that arrives after the answer has started has no HTTP status, only a type. */

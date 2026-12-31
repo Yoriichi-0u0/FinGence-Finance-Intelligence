@@ -4,11 +4,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import { scriptedClaude, type Step } from './claude-script';
 import type { AiCall } from '../../lib/ai-calls/contract';
 const { setAiCallSink } = await import('../../lib/ai-calls');
-const { afterClaude, askClaude, CLAUDE_MODEL, claudeDoes, ClaudeStopped, ClaudeTask, FALLBACK_BETA } = await import('../../lib/server/ai/claude');
+const { afterClaude, askClaude, CLAUDE_MODEL, forgetNewest, newestOf, newestOpus, claudeDoes, ClaudeStopped, ClaudeTask, FALLBACK_BETA } = await import('../../lib/server/ai/claude');
 
 let log: AiCall[] = [];
 /** Outages, retries and waits are told at normal speed; fast mode has its own part, which turns it on. */
-beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); log = []; setAiCallSink(async call => { log.push(call); }); });
+beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); forgetNewest(); log = []; setAiCallSink(async call => { log.push(call); }); });
 afterEach(() => { setAiCallSink(null); vi.unstubAllEnvs(); });
 
 const answer = { type: 'text', text: '{"kind":"ANSWER"}' }, ok: Step = { content: [answer], usage: { input_tokens: 100, output_tokens: 20 } };
@@ -16,10 +16,10 @@ const tool = { type: 'tool_use', id: 'toolu_1', name: 'cash_summary', input: { m
 const thinking = { type: 'thinking', thinking: '', signature: 'sig' };
 const switchTo = (to: string, category: string | null = 'cyber', from: string = CLAUDE_MODEL) => ({ type: 'fallback', from: { model: from }, to: { model: to }, trigger: { type: 'refusal', category } });
 
-async function ask(steps: Step[], task = new ClaudeTask()) {
+async function ask(steps: Step[], task = new ClaudeTask(), newest?: string) {
     const script = scriptedClaude(steps), waits: number[] = [];
     const turn = await askClaude({ feature: 'fin-assistant', system: [{ type: 'text', text: 'Rules' }], messages: [{ role: 'user', content: 'Hello' }] }, task,
-        { client: script.client, sleep: async ms => { waits.push(ms); } }).then(value => ({ value, stopped: null }), error => {
+        { client: script.client, sleep: async ms => { waits.push(ms); }, ...(newest ? { newest: async () => newest } : {}) }).then(value => ({ value, stopped: null }), error => {
         if (!(error instanceof ClaudeStopped)) throw error;
         return { value: null, stopped: error };
     });
@@ -28,17 +28,17 @@ async function ask(steps: Step[], task = new ClaudeTask()) {
 const outcomes = () => log.map(c => [c.status, c.reasonCode]);
 
 describe('what is sent to Claude', () => {
-    it('asks Opus 5.5 at high effort, with the model switch on and nothing the model rejects', async () => {
+    it('asks Opus 5.6 at high effort, with the model switch on and nothing the model rejects', async () => {
         const { sent, value } = await ask([ok]);
-        expect(sent[0].body).toMatchObject({ model: 'claude-opus-5-5', max_tokens: 16_000, stream: true, fallbacks: 'default', output_config: { effort: 'high' }, cache_control: { type: 'ephemeral' } });
+        expect(sent[0].body).toMatchObject({ model: 'claude-opus-5-6', max_tokens: 16_000, stream: true, fallbacks: 'default', output_config: { effort: 'high' }, cache_control: { type: 'ephemeral' } });
         expect(sent[0].betas).toContain(FALLBACK_BETA);
         for (const field of ['thinking', 'temperature', 'top_p', 'tool_choice']) expect(sent[0].body).not.toHaveProperty(field);
-        expect(value).toMatchObject({ servedBy: 'claude-opus-5-5', switched: false, toolCalls: [] });
+        expect(value).toMatchObject({ servedBy: 'claude-opus-5-6', switched: false, toolCalls: [] });
     });
     it('writes one line on the Technical log: Anthropic, the tokens and the exact cost, never the content', async () => {
         await ask([{ content: [answer], usage: { input_tokens: 100, cache_creation_input_tokens: 2_000, cache_read_input_tokens: 10_000, output_tokens: 50 } }]);
         expect(log).toHaveLength(1);
-        expect(log[0]).toMatchObject({ provider: 'ANTHROPIC', model: 'claude-opus-5-5', keyLabel: 'claude', requestId: 'req_1', status: 'OK', inputTokens: 12_100, outputTokens: 50 });
+        expect(log[0]).toMatchObject({ provider: 'ANTHROPIC', model: 'claude-opus-5-6', keyLabel: 'claude', requestId: 'req_1', status: 'OK', inputTokens: 12_100, outputTokens: 50 });
         expect(log[0].estimatedUsd).toBeCloseTo((100 * 4 + 2_000 * 5 + 10_000 * 0.2 + 50 * 20) / 1e6, 12);
         expect(JSON.stringify(log)).not.toMatch(/ANSWER|Hello|Rules/);
     });
@@ -46,31 +46,75 @@ describe('what is sent to Claude', () => {
 
 describe('fast mode', () => {
     beforeEach(() => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', ''); });
+    /** Opus 5.5 has fast mode; Opus 5.6 does not have it at Anthropic itself yet. */
+    const quick = (steps: Step[], task?: InstanceType<typeof ClaudeTask>) => ask(steps, task, 'claude-opus-5-5');
     const speeds = (sent: { body: Record<string, unknown> }[]) => sent.map(s => s.body.speed ?? 'normal'), fast: Step = { content: [answer], usage: { input_tokens: 100, output_tokens: 20, speed: 'fast' } };
     it('is asked for on every request, and costs twice as much on the log', async () => {
-        const { sent } = await ask([fast]); expect(speeds(sent)).toEqual(['fast']);
+        const { sent } = await quick([fast]); expect(speeds(sent)).toEqual(['fast']);
         expect(log[0].estimatedUsd).toBeCloseTo(2 * (100 * 4 + 20 * 20) / 1e6, 12);
     });
-    it('is only billed as fast when it was: a full fast limit can end at normal speed', async () => { await ask([ok]); expect(log[0].estimatedUsd).toBeCloseTo((100 * 4 + 20 * 20) / 1e6, 12); });
+    it('is only billed as fast when it was: a full fast limit can end at normal speed', async () => { await quick([ok]); expect(log[0].estimatedUsd).toBeCloseTo((100 * 4 + 20 * 20) / 1e6, 12); });
     it('goes on at normal speed at once when fast mode is full, not available or overloaded, and stays there for the task', async () => {
         for (const status of [429, 529, 400]) {
-            const task = new ClaudeTask(), first = await ask([{ status, headers: { 'retry-after': '15' } }, ok], task), later = await ask([ok], task);
+            const task = new ClaudeTask(), first = await quick([{ status, headers: { 'retry-after': '15' } }, ok], task), later = await quick([ok], task);
             expect([speeds(first.sent), first.waits, first.stopped, speeds(later.sent)], String(status)).toEqual([['fast', 'normal'], [], null, ['normal']]);
         }
     });
     it('leaves the one retry for a real outage, and never tries again after a wrong key', async () => {
-        const both = await ask([{ status: 429 }, { status: 500 }, ok]); expect([speeds(both.sent), both.stopped]).toEqual([['fast', 'normal', 'normal'], null]);
-        const key = await ask([{ status: 401 }]); expect([speeds(key.sent), key.stopped?.reason]).toEqual([['fast'], 'UNAVAILABLE']);
+        const both = await quick([{ status: 429 }, { status: 500 }, ok]); expect([speeds(both.sent), both.stopped]).toEqual([['fast', 'normal', 'normal'], null]);
+        const key = await quick([{ status: 401 }]); expect([speeds(key.sent), key.stopped?.reason]).toEqual([['fast'], 'UNAVAILABLE']);
     });
-    it('can be turned off', async () => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); expect(speeds((await ask([ok])).sent)).toEqual(['normal']); });
+    it('is not asked of a model that has none, so no request is wasted', async () => {
+        for (const model of [CLAUDE_MODEL, 'claude-opus-9']) { const { sent, value } = await ask([ok], undefined, model); expect([speeds(sent), value === null], model).toEqual([['normal'], false]); }
+    });
+    it('can be turned off', async () => { vi.stubEnv('FINGENCE_CLAUDE_SPEED', 'normal'); expect(speeds((await quick([ok])).sent)).toEqual(['normal']); });
     it('is twice the price for the model that ran fast, and not for one that took over after a refusal', async () => {
-        await ask([{ content: [switchTo('claude-opus-4-8', 'bio'), answer], usage: { input_tokens: 400, output_tokens: 100, speed: 'fast' }, iterations: [{ type: 'message', model: 'claude-opus-5-5', input_tokens: 500 }, { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 400, output_tokens: 100 }] }]);
+        await quick([{ content: [switchTo('claude-opus-4-8', 'bio'), answer], usage: { input_tokens: 400, output_tokens: 100, speed: 'fast' }, iterations: [{ type: 'message', model: 'claude-opus-5-5', input_tokens: 500 }, { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 400, output_tokens: 100 }] }]);
         expect(log[0].estimatedUsd).toBeCloseTo((2 * 500 * 4 + 400 * 5 + 100 * 25) / 1e6, 12);
     });
 });
 
+describe('always the newest Opus', () => {
+    const listed = (...ids: string[]) => ids.map(id => ({ id, line: 'opus' }));
+    it('is the highest version of the Opus line, whatever order Anthropic lists them in', () => {
+        expect(newestOf(listed('claude-opus-5-5', 'claude-opus-5-10', 'claude-opus-5-9'))).toBe('claude-opus-5-10');
+        expect(newestOf(listed('claude-opus-5-9', 'claude-opus-6'))).toBe('claude-opus-6');
+        expect(newestOf([...listed('claude-opus-5-6'), { id: 'claude-sonnet-9', line: 'sonnet' }, { id: 'claude-fable-7', line: 'fable' }])).toBe('claude-opus-5-6');
+    });
+    it('is never older than the one FinGence is tested with, nor a special edition', () => {
+        for (const ids of [[], ['claude-opus-4-8', 'claude-opus-5-5'], ['claude-opus-5-9-fast', 'claude-opus-preview', 'gb10/qwen4']]) expect(newestOf(listed(...ids)), ids.join()).toBe(CLAUDE_MODEL);
+    });
+    it('is what a task asks, and the task stays with it', async () => {
+        const task = new ClaudeTask(), first = await ask([ok], task, 'claude-opus-9'), later = await ask([ok], task, 'claude-opus-10');
+        expect([first.sent[0].body.model, later.sent[0].body.model]).toEqual(['claude-opus-9', 'claude-opus-9']);
+        expect(log[0]).toMatchObject({ provider: 'ANTHROPIC', keyLabel: 'claude' });
+    });
+    it('hands over to the tested one when Anthropic turns the newest down, and is left alone after that', async () => {
+        for (const status of [400, 403, 404]) {
+            forgetNewest(); const first = await ask([{ status }, ok], undefined, 'claude-opus-9'), next = await ask([ok], undefined, 'claude-opus-9');
+            expect([first.sent.map(s => s.body.model), first.stopped, next.sent.map(s => s.body.model)], String(status)).toEqual([['claude-opus-9', CLAUDE_MODEL], null, [CLAUDE_MODEL]]);
+        }
+    });
+    it('does not blame the model for a wrong key, used-up credit or an outage', async () => {
+        for (const status of [401, 402]) { const r = await ask([{ status }, ok], undefined, 'claude-opus-9'); expect([r.sent.length, r.stopped?.reason], String(status)).toEqual([1, 'UNAVAILABLE']); }
+        const r = await ask([{ status: 500 }, ok], undefined, 'claude-opus-9'); expect(r.sent.map(s => s.body.model)).toEqual(['claude-opus-9', 'claude-opus-9']);
+    });
+    it('a model whose price FinGence does not know is counted as unpriced, never guessed', async () => {
+        const { task } = await ask([{ ...ok, model: 'claude-opus-9' }], undefined, 'claude-opus-9'); expect([log[0].model, log[0].estimatedUsd, task.unpriced]).toEqual(['claude-opus-9', null, 1]);
+    });
+    it('asks Anthropic for its list once an hour, and works on with the tested one when there is no list', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            let asked = 0, up = true; const list = async () => { asked++; if (!up) throw new Error('down'); return listed('claude-opus-9'); };
+            expect([await newestOpus(list), await newestOpus(list), asked]).toEqual(['claude-opus-9', 'claude-opus-9', 1]);
+            up = false; vi.setSystemTime(Date.now() + 61 * 60_000); expect([await newestOpus(list), await newestOpus(list), asked]).toEqual(['claude-opus-9', 'claude-opus-9', 2]);
+            forgetNewest(); expect([await newestOpus(list), await newestOpus(list), asked]).toEqual([CLAUDE_MODEL, CLAUDE_MODEL, 3]);
+        } finally { vi.useRealTimers(); }
+    });
+});
+
 describe('a safety refusal: another Claude model tries', () => {
-    const iterations = [{ type: 'message' as const, model: 'claude-opus-5-5', input_tokens: 500 }, { type: 'fallback_message' as const, model: 'claude-opus-4-8', input_tokens: 400, output_tokens: 100 }];
+    const iterations = [{ type: 'message' as const, model: 'claude-opus-5-6', input_tokens: 500 }, { type: 'fallback_message' as const, model: 'claude-opus-4-8', input_tokens: 400, output_tokens: 100 }];
     it('names the model that answered, on the turn and on the log', async () => {
         const { value } = await ask([{ model: 'claude-opus-4-8', content: [switchTo('claude-opus-4-8'), answer], usage: { input_tokens: 400, output_tokens: 100 }, iterations }]);
         expect(value).toMatchObject({ servedBy: 'claude-opus-4-8', switched: true });
@@ -133,6 +177,11 @@ describe('rate limits and outages', () => {
         const failed = await ask([broken, broken, ok]);
         expect([failed.stopped?.reason, failed.sent.length]).toEqual(['UNAVAILABLE', 2]);
         expect(outcomes().filter(([status]) => status === 'FAILED')).toHaveLength(3);
+    });
+    it('an answer that never fitted its format: none of it is used, asked once more, then stops', async () => {
+        const misfit: Step = { content: [tool], stop: 'schema_enforcement_failed', usage: { input_tokens: 100, output_tokens: 20 } }, again = await ask([misfit, ok]);
+        expect([again.value?.toolCalls, again.sent.length, outcomes()]).toEqual([[], 2, [['FAILED', 'SCHEMA_ENFORCEMENT_FAILED'], ['OK', null]]]);
+        expect((await ask([misfit, misfit, ok])).stopped).toMatchObject({ reason: 'UNAVAILABLE', code: 'SCHEMA_ENFORCEMENT_FAILED' });
     });
     it('counts what a broken answer had already used', async () => {
         await ask([{ content: [answer], usage: { input_tokens: 1_000 }, breaks: 'cut' }, ok]);

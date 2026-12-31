@@ -59,7 +59,7 @@ Features that are not ready stay off in Production through environment variables
 - `FINGENCE_WORKSPACE`: sign-in and roles.
 - `FINGENCE_AI_GATEWAY`: AI reading and answers.
 - `FINGENCE_CLAUDE_TASKS`: names the parts that Claude answers. Empty means none. Production has `assistant,review,report,month-end`.
-- `FINGENCE_CLAUDE_SPEED`: `normal` turns off Claude's fast mode, which answers in half the time for twice the price. Unset means fast.
+- `FINGENCE_CLAUDE_SPEED`: `normal` turns off Claude's fast mode, which answers in half the time for twice the price. Unset means fast where the model has it. Opus 5.6 did not have it on 31 December 2026, so the setting changes nothing until Anthropic offers it.
 - `FINGENCE_GB10_URL`: Qwen4 inside SAIC. It is never used on Vercel ([setup](../local/workspace.md#qwen4-on-the-gb10)).
 - `FINGENCE_PROCESSING_JOBS`: processing on the server.
 - `CRON_SECRET`: a long random text that Vercel sends with its two daily calls (`vercel.json`): the morning check, between 6 and 7 in the morning in Malaysia, and the notification of the day, between 8 and 9 on working days. Without it nobody can make those calls: Fin looks only when someone asks, and nobody is notified.
@@ -125,7 +125,7 @@ Processing never needs AI for a layout FinGence knows, and every figure comes fr
 | Reading an unfamiliar layout | Groq | Groq's daily limit | The document is set aside with the reason. Known layouts still work |
 | Matching suggestions | Groq | The same | No suggestion. The reconciliation is complete without it |
 
-- **Claude:** US$100 of credit a month from the owner's plan, on one key for Production only. It does not roll over, and nothing is billed beyond it while the account has no card. In fast mode, which costs twice as much, a question comes to about US$0.03 to US$0.13, a review to US$0.20, a report to US$0.40 and a month-end check to US$0.16 for one open item and US$0.25 to US$0.42 for five. The review and the first five items of the month-end check start by themselves, so a processed run with something open costs about US$0.36 to US$0.62 without a click. The Technical log adds up the estimates.
+- **Claude:** US$100 of credit a month from the owner's plan, on one key for Production only. It does not roll over, and nothing is billed beyond it while the account has no card. With Opus 5.6 at normal speed (31 December 2026, a local copy) a question comes to about US$0.01 to US$0.07, a review to US$0.09 to US$0.18, a report to US$0.18 to US$0.28 and a month-end check with planted mistakes to about US$0.14. The review and the first five items of the month-end check start by themselves. A newer Opus may have another price: FinGence then counts its requests without a cost until the price is in `lib/ai-calls/prices.ts`. The Technical log adds up the estimates.
 - **Groq:** free, with a limit for each key each day. Five keys are used: two for reading and answers, the second taking over from the first, and one each for matching, the local chat and the report. Each network address may make 6 AI requests a minute and 30 a day, and everyone together 300 a day.
 - **Before a demonstration:** check the Claude balance in its Console, and process the samples you will show once.
 - **To stop all AI at once:** a Superadmin turns it off in Operations.

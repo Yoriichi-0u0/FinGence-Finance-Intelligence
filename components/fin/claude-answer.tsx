@@ -28,7 +28,7 @@ export function ClaudeAnswer({ reply, busy, onAsk, onNavigate, earlier }: { repl
         {answer.kind === 'ANSWER' ? <p><ClaudeSentences sentences={answer.sentences} /></p> : <p className="whitespace-pre-wrap">{answer.text}</p>}
         {next ? <p><Link href={next.href} onClick={() => onNavigate(next.href)} className={link}>{next.label}<ArrowUpRight aria-hidden="true" size={13} /></Link></p> : null}
         <details className="text-xs text-[var(--muted)]">
-            <summary className="cursor-pointer py-1">Answered by {reply.by}{reply.switched ? ', standing in for Claude Opus 5.5' : ''}{answer.kind === 'ANSWER' && answer.sentences.flat().some(isFigure) ? ', figures filled in and checked by FinGence' : ', checked by FinGence'}</summary>
+            <summary className="cursor-pointer py-1">Answered by {reply.by}{reply.switched ? ', standing in for the usual Claude model' : ''}{answer.kind === 'ANSWER' && answer.sentences.flat().some(isFigure) ? ', figures filled in and checked by FinGence' : ', checked by FinGence'}</summary>
             <div className="mt-1 space-y-1.5">
                 {values.length ? <ul className="space-y-0.5">{values.map(v => <li key={v.ref}><strong className="text-[var(--muted-strong)]">{v.value}</strong>: {v.label}{v.sourceCount ? `, from ${v.sources.map(x => x.id).join(', ')}${v.sourceCount > v.sources.length ? ` and ${v.sourceCount - v.sources.length} more` : ''}` : ''}</li>)}</ul> : null}
                 <p>{reply.tools.length ? `${stepWords(reply.tools)} took` : 'This took'} {reply.seconds.toFixed(1)} s.</p>

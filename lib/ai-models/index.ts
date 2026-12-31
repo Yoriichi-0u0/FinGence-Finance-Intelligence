@@ -4,8 +4,11 @@
  */
 import { z } from 'zod';
 
-/** What the server asks when nothing is chosen, while FINGENCE_CLAUDE_TASKS turns Claude on. */
-export const CLAUDE_ID = 'claude-opus-5-5';
+/**
+ * Claude, as a choice: what the server asks when nothing is chosen, while FINGENCE_CLAUDE_TASKS turns Claude on. The id is the Opus that
+ * FinGence is tested with; the server asks a newer one by itself as soon as there is one (newestOpus in lib/server/ai/claude.ts).
+ */
+export const CLAUDE_ID = 'claude-opus-5-6';
 /** Qwen4 on the GB10 at SAIC, through a link on the same computer. */
 export const GB10_ID = 'gb10/qwen4';
 /** EVERYTHING: answers, the AI report, Fin's own review and the month-end check. ANSWERS: answers and the AI report. */
