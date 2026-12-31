@@ -57,5 +57,5 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide, line
         <button type="button" onClick={onHide} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[14px] font-medium hover:bg-[var(--surface)]"><X aria-hidden="true" size={16} />Hide<span className="sr-only"> getting started</span></button>
     </>, row = 'flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 text-[15px]';
     return line ? <Fold sign="how" title="Getting started" say={`${steps.filter(s => s.done).length} of ${steps.length} done`}><div className={row}>{inside}</div></Fold>
-        : <section aria-labelledby="getting-started" className={`mb-5 rounded-2xl bg-[var(--brand-soft)] ${row}`}><h2 id="getting-started" className="font-semibold">Getting started</h2>{inside}</section>;
+        : <section aria-labelledby="getting-started" className={`card mb-5 rounded-2xl bg-[var(--brand-soft)] ${row}`}><h2 id="getting-started" className="font-semibold">Getting started</h2>{inside}</section>;
 }

@@ -76,13 +76,13 @@ function Year({ business: b }: { business: BusinessWork }) {
     return <div className="space-y-3">
         {b.years.map(y => <div key={y.year} className="grid grid-cols-[1fr] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[3rem_1fr]">
             <p className="text-[15px] font-semibold tabular-nums">{y.year}</p>
-            <ol aria-label={`Months of ${y.year}`} className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">{y.months.map((state, i) => {
-                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-note';
-                return <li key={ym}>{state === 'done'
-                    ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] hover:outline-2 hover:outline-[var(--brand)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed</span></a>
+            <ol aria-label={`Months of ${y.year}`} className="card ruled grid-cols-6 sm:grid-cols-12">{y.months.map((state, i) => {
+                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 text-note';
+                return <li key={ym} className="p-0!">{state === 'done'
+                    ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] focus-visible:-outline-offset-4 hover:underline`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed</span></a>
                         : <span className={`${box} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed by a teammate</span></span>
                     : state === 'missing' ? <span className={`${box} border-2 border-dashed border-[var(--warn)] font-semibold text-[var(--warn-ink)]`}>{name}<span className="sr-only">, missing</span></span>
-                    : <span className={`${box} bg-[var(--surface)] text-[var(--muted)]`}>{name}<span className="sr-only">, not processed</span></span>}</li>;
+                    : <span className={`${box} text-[var(--muted)]`}>{name}<span className="sr-only">, not processed</span></span>}</li>;
             })}</ol>
         </div>)}
         {b.missing.length ? <p className="text-[15px] font-medium text-[var(--warn-ink)] sm:pl-16">{b.missing.length > 4 ? `${b.missing.length} months in between are missing.` : `${listMonths(b.missing)} ${b.missing.length === 1 ? 'is' : 'are'} missing.`}</p> : null}

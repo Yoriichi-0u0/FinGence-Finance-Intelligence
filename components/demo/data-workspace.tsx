@@ -322,13 +322,13 @@ const STEPS: { n: Step; label: string; href: string }[] = [{ n: 1, label: 'Choos
 /** Where the person is in the three steps; while processing, the second step shows how far it has got. A step links to its panel once that is on the page (`reach`). */
 function Steps({ current, reach, progress }: { current: Step; reach: Step; progress: { done: number; total: number } | null }) {
     return <nav aria-label="Steps" className="mb-5">
-        <ol className="grid grid-cols-3 gap-2">{STEPS.map(({ n, label, href }) => {
+        <ol className="card ruled grid-cols-3">{STEPS.map(({ n, label, href }) => {
             const done = n < current, here = n === current;
-            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center text-sm ring-1 ring-inset transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)] ring-[var(--brand-line)]' : `bg-[var(--surface)] ring-[var(--border)] ${n <= reach ? 'hover:bg-[var(--surface-subtle)]' : ''}`}`, inside = <>
+            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 px-1.5 py-2.5 text-center text-sm transition-colors focus-visible:-outline-offset-4 sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)]' : n <= reach ? 'hover:bg-[var(--tone-part)]' : ''}`, inside = <>
                 <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold ${done ? 'bg-[var(--good)] text-white' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
                 <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-xs text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
             </>;
-            return <li key={n}>{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
+            return <li key={n} className="p-0!">{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
         })}</ol>
     </nav>;
 }

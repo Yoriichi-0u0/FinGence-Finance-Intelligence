@@ -99,7 +99,7 @@ function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
 
 function Tile({ piece, heading: Heading, threads, wide, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads; /** How many columns it takes, and the size of its title. */ wide: string } & Shown) {
     const { run, copies } = piece, title = titleOf(piece), work = handled(run.processingId);
-    return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
+    return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-3xl card text-[var(--ink)] ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--line)]' : ''}`}>
         <Swatch piece={piece} threads={threads} />
         <div className="flex flex-1 flex-col gap-2 p-4 text-[var(--muted)] sm:p-5 [&>:not(h2,h3)]:text-[14px]">
             <Heading className="text-[length:inherit] font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)]">{title}</Heading>

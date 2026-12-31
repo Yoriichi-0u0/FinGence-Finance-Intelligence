@@ -6,7 +6,7 @@
  * section is a pale inset. Corners are square. `.card` carries the tones and the line; `.press`, `.need-box` and `.act` cast the
  * shadows. All of that is for screens: paper keeps thin lines, round corners and no shadow.
  * The line and the shadow without blur, light in the dark, follow neubrutalism.com, and one value each for line, offset and corner
- * follows BoldKit (both MIT, docs/design/neo-brutalism.md).
+ * follows BoldKit (both MIT, docs/architecture/neo-brutalism.md).
  * Colour is kept for what means something: the dye of the place one is in (top bar and band), six thread colours for the
  *   records, blue for money in and orange for money out, green for settled, red for something wrong. Yellow is for what needs a
  *   person and nothing else, not for a caution either, so it is always the first thing seen.

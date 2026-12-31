@@ -72,7 +72,7 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
         <Days steps={steps} at={at} onGo={go} name={name} fin={!panel.open} />
         {/* On a screen one step stands there at a time. Paper has them all. */}
         <div aria-live="polite" className="card mt-3 rounded-3xl p-4 sm:px-7 sm:py-2.5 print:border-0 print:p-0">{steps.map((x, i) => <section key={i} data-step={x.who} className={`print:mt-6 print:block print:break-inside-avoid ${i === at ? '' : 'hidden'}`}><Told s={s} step={x} name={name} /></section>)}</div>
-        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t border-[var(--border)] bg-[var(--tone-section)] px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border-0 sm:py-2.5 lg:bottom-0 print:hidden">
+        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t-[3px] border-[var(--line)] bg-[var(--tone-section)] px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border-[3px] sm:py-2.5 lg:bottom-0 print:hidden">
             <button type="button" className={`${button} max-sm:flex-1`} disabled={!at && !before} onClick={() => go(at - 1)}><ArrowLeft aria-hidden="true" size={18} />Back</button>
             {at < last ? <button type="button" className={`${primaryButton} max-sm:flex-1 sm:min-w-40`} onClick={() => go(at + 1)}>Next<ArrowRight aria-hidden="true" size={18} /></button>
                 : next ? <Link href={`/cases/${next.slug}`} className={`${primaryButton} max-sm:flex-1 sm:min-w-40`}>Next story<ArrowRight aria-hidden="true" size={18} /></Link> : <Link href="/cases" className={`${primaryButton} max-sm:flex-1`}>All use cases</Link>}
