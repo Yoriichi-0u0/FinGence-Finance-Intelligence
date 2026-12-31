@@ -96,11 +96,28 @@ describe('one count for everything', () => {
 
 describe('the sentences every place shares', () => {
     it('what is left once the entries are in', async () => {
-        const say = async (name: string) => afterEntries(tally(await sample(name))!), of = (x: Partial<Tally>) => afterEntries({ entries: 0, open: 0, notAtBank: 0, ...x } as Tally);
+        const say = async (name: string) => afterEntries(tally(await sample(name))!), of = (x: Partial<Tally>) => afterEntries({ entries: 0, open: 0, notAtBank: 0, months: [], ...x } as Tally);
         expect(await say('year')).toBe('Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.');
         expect(await say('month')).toBe('Once you have entered the 6 entries, 2 that are not at the bank yet are left.');
         expect(of({ entries: 1 })).toBe('Once you have entered the entry, they agree.'); expect(of({})).toBe('They agree.'); expect(of({ open: 1 })).toBe('What is left: 1 open record.'); expect(of({ entries: 2, notAtBank: 1 })).toBe('Once you have entered the 2 entries, 1 that is not at the bank yet is left.');
         expect([entriesReady(1), entriesReady(17)]).toEqual(['1 entry ready to enter', '17 entries ready to enter']);
+    });
+    it('never that bank and books agree about a month that was not compared, or where a check of FinGence failed', async () => {
+        const noMarch = tally(await sample('quarter', (f, t) => f.includes('ledger') ? t.split('\n').filter(l => !l.includes('2026-03-')).join('\n') : t))!;
+        expect([noMarch.entries, noMarch.open, noMarch.notAtBank, noMarch.months.at(-1)!.state]).toEqual([3, 0, 0, 'NOT_COMPARED']); expect(noMarch.notCompared).toBeGreaterThan(30);
+        expect(afterEntries(noMarch)).toBe('Once you have entered the 3 entries, the months that were compared agree. March was not compared, because only one document covers it.');
+        const m = noMarch.months, set = (states: string[], x: Partial<Tally> = {}) => afterEntries({ ...noMarch, ...x, months: m.map((y, i) => ({ ...y, state: states[i] })) } as Tally);
+        expect(set(['AGREES', 'NOT_COMPARED', 'NOT_COMPARED'], { entries: 0 })).toBe('The months that were compared agree. February and March were not compared, because only one document covers each.');
+        expect(set(['AGREES', 'WAITS', 'NOT_COMPARED'], { open: 1 })).toBe('Once you have entered the 3 entries, 1 open record is left. March was not compared, because only one document covers it.');
+        for (const x of [{}, { entries: 0 }, { open: 2 }]) { const said = set(['AGREES', 'FAILED', 'NOT_COMPARED'], x); expect(said).toBe('A check of FinGence itself did not pass, so no result here is final.'); expect(said).not.toMatch(/agree/); }
+    });
+    it('names three months and counts the rest, each kind by what it is', async () => {
+        const year = tally(await sample('year'))!, say = (states: Record<number, string>) => { const months = year.months.map((m, i) => ({ ...m, look: [], open: states[i] === 'WAITS' ? year.months[9].open : [], state: states[i] ?? 'AGREES' })); return monthsAgree({ ...year, months, agree: months.filter(m => m.state === 'AGREES').length } as Tally)!; };
+        const all = (from: number, to: number, state: string) => Object.fromEntries(Array.from({ length: to - from }, (_, i) => [from + i, state]));
+        expect(say(all(0, 3, 'WAITS')).detail).toMatch(/ January waits for Kilat Demo Trading\. February waits for Kilat Demo Trading\. March waits for Kilat Demo Trading\.$/);
+        expect(say(all(0, 4, 'WAITS')).detail).toMatch(/ March waits for Kilat Demo Trading\. 1 more month waits\.$/); expect(say(all(0, 5, 'WAITS'))).toEqual({ title: '7 of 12 months agree', detail: expect.stringMatching(/ March waits for Kilat Demo Trading\. 2 more months wait\.$/) });
+        // A month whose check failed waits for nobody, and one that was not compared does not either.
+        expect(say({ ...all(0, 3, 'WAITS'), 3: 'FAILED' }).detail).toMatch(/ The checks for 1 more month did not all pass\.$/); expect(say({ ...all(0, 3, 'WAITS'), 3: 'FAILED', 4: 'WAITS', 5: 'NOT_COMPARED', 6: 'NOT_COMPARED', 7: 'FAILED' }).detail).toMatch(/ March waits for Kilat Demo Trading\. 1 more month waits\. 2 more months were not compared\. The checks for 2 more months did not all pass\.$/);
     });
     it('which months agree, and never as if nothing were left in one that still needs a look', async () => {
         const say = async (name: string, edit?: (f: string, t: string) => string) => monthsAgree(tally(await sample(name, edit))!);

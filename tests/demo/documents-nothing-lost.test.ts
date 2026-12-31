@@ -27,7 +27,7 @@ describe.each(KINDS.flatMap(kind => (['FINANCE', 'ADMIN'] as const).map(role => 
         if (!s || !o.reconciliation || !o.totals) { if (!o.notJoined) has('No figures are shown, because a document was set aside or the documents do not belong together.'); return; }
         const next = nextNet(o), sure = processingConfidence(c), r = o.reconciliation, open = needsYou(c).filter(x => x.reconciliation).length;
         has(s.businessName, periodLabel(s.period), s.currency, 'Net movement', money(s.currency, o.totals.net), `${o.totals.rows} bank records`, 'Bank − ledger difference', money(s.currency, r.cashMovement.signedDifference), `Ledger ${money(s.currency, r.cashMovement.ledger)}`,
-            'On both sides', `${tally(c)!.both} of ${tally(c)!.all}`, `${entriesReady(tally(c)!.entries)} · ${open} need${open === 1 ? 's' : ''} you`,
+            'On both sides', String(tally(c)!.both), [entriesReady(tally(c)!.entries), ...(tally(c)!.notAtBank ? [`${tally(c)!.notAtBank} not at the bank yet`] : []), `${tally(c)!.open} open`].join(' · '),
             'Next month, expected net', ...(next ? [money(s.currency, next.net), next.detail] : ['Unavailable', 'Needs 7 consecutive months']), 'Processing confidence', ...(sure.status === 'MEASURED' ? [`${sure.percent}%`] : ['Incomplete', sure.reason]));
         button('How is this measured?'); link('/', open ? 'See what needs you' : 'See the result on Today');
         for (const [href, name] of [['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']]) link(href, name);

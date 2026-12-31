@@ -89,6 +89,13 @@ describe('the fixed answers', () => {
         expect(a.interpretation).toBe('The amount is the same on both sides, and 7 of them have another date in the books. Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.');
         expect(ask('month', 'How many transactions were matched?').headline).toBe('51 of 57 bank records are in your books as well.');
     });
+    it('never say that bank and books agree about a month that was not compared, or where a check failed', () => {
+        const facts = qaFacts(runs.quarter.context)!, t = tally(runs.quarter.context)!, say = (state: string, q: string) => { const a = answerQuestion({ ...facts, counted: { ...t, open: 0, notAtBank: 0, notCompared: 36, months: t.months.map((m, i) => ({ ...m, open: [], state: i === 2 ? state : 'AGREES' })) } as typeof t }, q); if (a.status !== 'ANSWERED') throw Error(a.status); return a.interpretation; };
+        for (const q of ['How many transactions were matched?', 'What is the bank-versus-ledger difference?']) {
+            expect(say('NOT_COMPARED', q)).toMatch(/the months that were compared agree\. March was not compared, because only one document covers it\.$/); expect(say('NOT_COMPARED', q).match(/only one document covers/g)).toHaveLength(1);
+            expect(say('FAILED', q)).toMatch(/A check of FinGence itself did not pass, so no result here is final\.$/); expect(say('FAILED', q)).not.toMatch(/\bagree/);
+        }
+    });
     it('explain the difference in the same numbers, and quote none of the first pass', () => {
         const a = ask('quarter', 'What is the bank-versus-ledger difference?');
         expect(a.interpretation).toBe('Once you have entered the 3 entries, 1 open record and 1 that is not at the bank yet are left.');

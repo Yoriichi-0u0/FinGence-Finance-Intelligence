@@ -22,7 +22,7 @@ export type ReportDocument = {
     notes: {
         seasonal: string[]; unusual: { when: string; label: string; amount: bigint; why: string }[];
         investing: StatementLine[]; financing: StatementLine[]; segments: StatementLine[];
-        reconciliation: { months: number; explained: number; entries: number; unexplained: bigint; open: number };
+        /** As `tally()` counts it. */ reconciliation: { months: number; agree: number; entries: number; notAtBank: number; open: number; unexplained: bigint };
     };
 };
 
@@ -118,14 +118,14 @@ export function reportDocument(c: ProcessingContext): ReportDocument | null {
     const listed = new Set(k.rows.filter(r => r.category === NOT_IN_BOOKS && months.includes(r.period)).map(r => r.rowId));
     for (const [id, a] of flagged) if (!listed.has(id)) unusual.push({ when: a.row.date, label: a.row.counterparty, amount: toCents(a.row.signedAmount), why: `${a.booked ? 'In the books, and still to be checked' : 'Still flagged after checking the books'}: ${rule(id)}.` });
 
-    const periods = c.outputs.resolution?.periods ?? [];
+    const t = tally(c);
     return {
         kind, groups, columns, statement, netIncrease, opening, closing, highlights,
         notes: {
             seasonal, unusual,
             investing: statement.find(s => s.activity === 'INVESTING')?.payments ?? [], financing: statement.filter(s => s.activity === 'FINANCING').flatMap(s => [...s.receipts, ...s.payments]),
             segments: statement.find(s => s.activity === 'OPERATING')?.receipts ?? [],
-            reconciliation: { months: periods.length, explained: periods.filter(p => p.status === 'BALANCED' || p.status === 'BALANCED_AFTER_ENTRIES').length, entries: tally(c)?.entries ?? 0, unexplained: toCents(c.outputs.resolution?.totals.unexplained ?? '0.00'), open: c.outputs.resolution?.totals.resolutions.TIMING_OPEN ?? 0 },
+            reconciliation: { months: t?.months.length ?? 0, agree: t?.agree ?? 0, entries: t?.entries ?? 0, notAtBank: t?.notAtBank ?? 0, open: t?.open ?? 0, unexplained: toCents(c.outputs.resolution?.totals.unexplained ?? '0.00') },
         },
     };
 }

@@ -275,7 +275,7 @@ export default function DemoDataWorkspace() {
                         <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
                     <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
                     <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
-                    <Stat plain label="On both sides" value={sides ? `${sides.both} of ${sides.all}` : 'Not compared'} detail={sides ? `${entriesReady(sides.entries)} · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : undefined} />
+                    <Stat plain label="On both sides" value={sides ? String(sides.both) : 'Not compared'} detail={sides ? [entriesReady(sides.entries), ...(sides.notAtBank ? [`${sides.notAtBank} not at the bank yet`] : []), `${sides.open} open`].join(' · ') : undefined} />
                     <Stat plain label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
                         </div>
                     </div>

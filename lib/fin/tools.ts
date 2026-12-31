@@ -74,7 +74,7 @@ function within(index: GroundingIndex, args: Range, covers: 'STATEMENT' | 'HISTO
     };
 }
 
-const NOTE = 'onBothSides counts each payment and receipt that bank and books hold with the same amount, whatever its date. The records listed here are what exact matching within one month left; settled says what became of each, and exactMatchingCount how many there are: only ever call it what exact matching found or left. needs_you lists what is still open.';
+const NOTE = 'onBothSides is what is on both sides, whatever the date; entriesReady is ready to enter; notAtBank is not at the bank yet; bankRecords is only the whole, as in "of". The records listed are what exact matching within one month left, and exactMatchingCount says how many: call it that and nothing else. settled says what became of each record. needs_you lists what is still open.';
 /**
  * The records listed are those that the first matching pass, one month at a time, could not match. The rules settled most of them afterwards, so each
  * says how: without that, a list of nine reads as nine things still open.

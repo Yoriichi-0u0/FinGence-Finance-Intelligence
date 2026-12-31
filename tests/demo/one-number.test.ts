@@ -44,6 +44,9 @@ describe('one number', () => {
         // Every place in the pages that prints a stage's own words goes through the one function that names them.
         for (const f of ['demo/data-workspace.tsx', 'demo/modules.tsx']) expect(readFileSync(`components/${f}`, 'utf8'), f).not.toMatch(/\bstage\.summary\b/);
     });
+    it('and never beside what the rules did afterwards, whose 18 entries are 17 for a reader', () => {
+        for (const view of ['reports']) expect(words(page(runs.year, view)).replace(/\s+/g, ' ')).not.toMatch(/exceptions resolved|18 correcting entries prepared/);
+    });
     it('comes from one place: no page counts for itself', () => {
         const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !/^(poc-|ingestion|ai-ingestion|financial-m3)/.test(f));
         expect(files.filter(f => /counts\.MATCH_|reconciliation\.results\.length|r\.results\.length|\b(withEntries|settledDifferences|waitingEntries)\b|totals\.transactions|totals\.resolutions\.(UNEXPLAINED|TIMING_OPEN)/.test(readFileSync(`components/${f}`, 'utf8')))).toEqual([]);

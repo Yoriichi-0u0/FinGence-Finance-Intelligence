@@ -39,7 +39,8 @@ describe('report document (Bursa-style cash report)', () => {
         expect(n.unusual.find(u => u.label === 'Kilat Demo Trading')!.why).toMatch(/^Not recorded in the books and still flagged/);
         expect(n.investing.map(l => [l.category, l.values])).toEqual([['Equipment', [-8600000n, 0n]]]);
         expect(n.financing.map(l => [l.category, l.values])).toEqual([['Loan repayment', [-5040000n, -5040000n]]]);
-        expect(n.reconciliation).toEqual({ months: 12, explained: 12, entries: 17, unexplained: 0n, open: 2 });
+        // As every page counts it: October is open, and 2 payments are not at the bank yet.
+        expect(n.reconciliation).toEqual({ months: 12, agree: 11, entries: 17, notAtBank: 2, open: 1, unexplained: 0n });
     });
 
     it('a quarter compares with the preceding quarter when last year is not in the history', () => {

@@ -9,6 +9,7 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import type { ReadyReportContext } from '@/lib/reporting/management-report';
 import type { Showcase } from '@/lib/showcase';
 import { KIND, STITCH_KINDS } from '@/lib/woven/stitches';
+import { byEntries } from '@/lib/woven/words';
 
 const soft = 'text-[var(--muted)]', line = 'border-b border-[var(--border)] py-2.5 first:pt-0 last:border-0 last:pb-0', figure = 'shrink-0 text-right tabular-nums';
 const press = `${button} min-h-12 px-5 text-base!`;
@@ -39,7 +40,7 @@ export function Journey({ sample, context, meet }: { sample: Showcase | null; co
             {s ? <Pairs rows={[['Bank records', s.read.bank], ['Entries in the books', s.read.books], ...(s.read.history ? [[`Bank history, ${s.read.months} months`, s.read.history] as [string, number]] : []), ['Checks passed', `${s.read.checks.passed} of ${s.read.checks.total}`], ...(s.read.confidence ? [['Confidence', s.read.confidence] as [string, string]] : [])]} /> : null}
         </Stop>
         <Stop n={3} title="The two sides are compared" says="Each payment and receipt is matched across both documents, and each difference gets a reason. Where the books need a correction, the entry is prepared for you to post.">
-            {s ? <><ul aria-label="How the two sides compare">{STITCH_KINDS.filter(k => s.woven.counts[k]).map(k => <li key={k} className={`flex items-center gap-3 ${line}`}><Stitch kind={k} size={26} /><span className="min-w-0 flex-1">{KIND[k].title}</span><span className={`${figure} font-semibold`}>{s.woven.counts[k]}</span></li>)}</ul>
+            {s ? <><ul aria-label="How the two sides compare">{STITCH_KINDS.filter(k => (k === 'agrees' ? s.both : k === 'dates' ? 0 : s.woven.counts[k])).map(k => <li key={k} className={`flex items-center gap-3 ${line}`}><Stitch kind={k} size={26} /><span className="min-w-0 flex-1">{k === 'agrees' ? `On both sides${s.woven.counts.dates ? `, ${s.woven.counts.dates} of them on different dates` : ''}` : `${KIND[k].title}${k === 'drafted' ? byEntries(s.woven) : ''}`}</span><span className={`${figure} font-semibold`}>{k === 'agrees' ? s.both : s.woven.counts[k]}</span></li>)}</ul>
                 <button type="button" onClick={meet} className={`mt-5 ${press}`}>See it in the cloth</button></> : null}
         </Stop>
         <Stop n={4} title="Unusual payments are looked into" says="An odd payment is looked up in your books, and compared with what the same payee was paid before. An invoice paid twice is found even when it was booked twice. A mark is a reason to look, never a finding of fraud.">

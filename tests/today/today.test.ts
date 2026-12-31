@@ -229,7 +229,12 @@ describe('months', () => {
         const first = (m: string) => year.outputs.bankRows.find(r => r.date.startsWith(m))!.rowId, m = today(flagging(year, ['2025-01', '2025-02', '2025-03', '2025-04'].map(first))).months!;
         expect(m.title).toBe('11 of 12 months agree'); expect(m.detail).toMatch(/ October waits for Kilat Demo Trading\. 4 records in the months that agree still need you\.$/);
         expect(m.list.filter(x => x.look).map(x => [x.period, x.state, x.look])).toEqual(['01', '02', '03', '04'].map(n => [`2025-${n}`, 'agrees', 1]));
-        // The names of the months that do wait, and the count of the rest: tests/reconciliation/tally.test.ts.
+    });
+    it('names three months that wait and counts the rest', () => {
+        // Entries of five months whose account nobody knows: then so many payments wait for somebody.
+        const r = year.outputs.resolution!, months = ['2025-01', '2025-02', '2025-03', '2025-04'], ids = new Set(months.map(m => r.entries.find(e => e.period === m && !/be identified$/.test(e.debit.account + e.credit.account))!.id)), to = (l: { account: string; amount: string }) => (l.account.startsWith('Cash at bank') ? l : { ...l, account: 'Payments to be identified' });
+        const m = today(withOutputs(year, { resolution: { ...r, entries: r.entries.map(e => (ids.has(e.id) ? { ...e, debit: to(e.debit), credit: to(e.credit) } : e)) } })).months!;
+        expect(m.title).toBe('7 of 12 months agree'); expect(m.detail).toMatch(/ January waits for .+\. February waits for .+\. March waits for .+\. 2 more months wait\.$/); expect(m.list.filter(x => x.word === 'Waits').map(x => x.period)).toEqual([...months, '2025-10']);
     });
     it('has no grid for a single month', () => { expect(today(march).months).toBeNull(); });
 });

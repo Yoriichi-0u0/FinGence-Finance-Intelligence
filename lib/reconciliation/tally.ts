@@ -70,16 +70,22 @@ const named = (period: string, year: boolean) => new Date(`${period}-01T00:00:00
 const list = (parts: string[]) => parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
 export const entriesReady = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'} ready to enter`;
 
-/** What is left between bank and books once the ready entries are in. */
-export function afterEntries(t: Tally): string {
-    const left = [...(t.open ? [`${t.open} open ${t.open === 1 ? 'record' : 'records'}`] : []), ...(t.notAtBank ? [`${t.notAtBank} that ${t.notAtBank === 1 ? 'is' : 'are'} not at the bank yet`] : [])], one = t.open + t.notAtBank === 1;
-    const once = t.entries ? `Once you have entered the ${t.entries === 1 ? 'entry' : `${t.entries} entries`}, ` : '';
-    if (!left.length) return once ? `${once}they agree.` : 'They agree.';
-    return once ? `${once}${list(left)} ${one ? 'is' : 'are'} left.` : `What is left: ${list(left)}.`;
-}
-
 /** How many months are named before the rest are counted. */
 const NAMED = 3;
+/** The months of one kind, by name: "March", or "February and March". With their year where they span two. */
+const monthsOf = (t: Tally, state: MonthTally['state']) => { const years = new Set(t.months.map(m => m.period.slice(0, 4))).size > 1; return t.months.filter(m => m.state === state).map(m => named(m.period, years)); };
+/**
+ * What is left between bank and books once the ready entries are in. It says that they agree only of what was compared, and says nothing of the
+ * kind when a check of FinGence itself failed.
+ */
+export function afterEntries(t: Tally): string {
+    if (monthsOf(t, 'FAILED').length) return 'A check of FinGence itself did not pass, so no result here is final.';
+    const left = [...(t.open ? [`${t.open} open ${t.open === 1 ? 'record' : 'records'}`] : []), ...(t.notAtBank ? [`${t.notAtBank} that ${t.notAtBank === 1 ? 'is' : 'are'} not at the bank yet`] : [])], one = t.open + t.notAtBank === 1;
+    const once = t.entries ? `Once you have entered the ${t.entries === 1 ? 'entry' : `${t.entries} entries`}, ` : '', alone = monthsOf(t, 'NOT_COMPARED'), who = alone.length ? 'the months that were compared' : 'they';
+    const said = left.length ? once ? `${once}${list(left)} ${one ? 'is' : 'are'} left.` : `What is left: ${list(left)}.` : once ? `${once}${who} agree.` : `${who[0].toUpperCase()}${who.slice(1)} agree.`;
+    return alone.length ? `${said} ${alone.length > NAMED ? `${alone.length} months` : list(alone)} ${alone.length === 1 ? 'was' : 'were'} not compared, because only one document covers ${alone.length === 1 ? 'it' : 'each'}.` : said;
+}
+
 /**
  * How many months agree, and what the others wait for. A month can agree and still hold a payment that somebody has to look at, because both
  * sides have it: that is said too, so nobody reads "agrees" as "nothing left to do". Null for a single month.
@@ -87,13 +93,15 @@ const NAMED = 3;
 export function monthsAgree(t: Tally): { title: string; detail: string } | null {
     const all = t.months.length, years = new Set(t.months.map(m => m.period.slice(0, 4))).size > 1, name = (m: MonthTally) => named(m.period, years), who = (s: Stitch[]) => s.length === 1 ? s[0].payee : `${s.length} records`;
     if (all < 2) return null;
-    const waits = t.months.flatMap(m => m.state === 'NOT_COMPARED' ? [`${name(m)} was not compared.`] : m.state === 'FAILED' ? [`The checks for ${name(m)} did not all pass.`] : m.state === 'WAITS' ? [`${name(m)} waits for ${who(m.open)}.`] : []);
-    const look = t.months.filter(m => m.state === 'AGREES' && m.look.length), looks = look.reduce((n, m) => n + m.look.length, 0), rest = waits.length - NAMED;
+    const waits = t.months.filter(m => m.state !== 'AGREES'), rest = (state: MonthTally['state']) => waits.slice(NAMED).filter(m => m.state === state).length, waiting = rest('WAITS'), alone = rest('NOT_COMPARED'), failed = rest('FAILED');
+    const said = (m: MonthTally) => m.state === 'NOT_COMPARED' ? `${name(m)} was not compared.` : m.state === 'FAILED' ? `The checks for ${name(m)} did not all pass.` : `${name(m)} waits for ${who(m.open)}.`, more = (n: number) => `${n} more ${n === 1 ? 'month' : 'months'}`;
+    const look = t.months.filter(m => m.state === 'AGREES' && m.look.length), looks = look.reduce((n, m) => n + m.look.length, 0);
     return {
         title: t.agree === all ? `All ${all} months agree` : t.agree ? `${t.agree} of ${all} months ${t.agree === 1 ? 'agrees' : 'agree'}` : 'No month agrees yet',
         detail: [
             ...(t.agree ? [`${t.entries ? 'With the ready entries, bank' : 'Bank'} and books agree in ${t.agree === all ? 'every month' : `${t.agree} ${t.agree === 1 ? 'month' : 'months'}`}.`] : []),
-            ...waits.slice(0, NAMED), ...(rest > 0 ? [`${rest} more ${rest === 1 ? 'month waits' : 'months wait'}.`] : []),
+            ...waits.slice(0, NAMED).map(said),
+            ...(waiting ? [`${more(waiting)} ${waiting === 1 ? 'waits' : 'wait'}.`] : []), ...(alone ? [`${more(alone)} ${alone === 1 ? 'was' : 'were'} not compared.`] : []), ...(failed ? [`The checks for ${more(failed)} did not all pass.`] : []),
             ...(looks === 1 ? [`${name(look[0])} agrees, and its ${centsOf(look[0].look[0]) < 0n ? 'payment to' : 'receipt from'} ${look[0].look[0].payee} still needs you.`] : looks ? [`${looks} records in the months that agree still need you.`] : []),
         ].join(' '),
     };

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
 import { layOut, notePlace, outline, stitchAt, strandsOf } from '../../lib/woven/layout';
+import { tally } from '../../lib/reconciliation/tally';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -60,6 +61,14 @@ describe('the cloth', () => {
         expect(clothSummary(w)).toBe('635 payments and receipts, January to December 2025. On both sides: 615, 7 on different dates. Entry prepared: 17. No explanation: 1. Not at the bank yet: 2.');
         expect(text).toContain(clothSummary(w));
     });
+    it('says both numbers where one payment takes two entries, as Reconciliation does', async () => {
+        const csv = (f: string) => readFileSync(`public/demo/${f}`, 'utf8'), ledger = csv('demo-general-ledger-2026-03.csv').split('\n'), at = ledger.findIndex(l => l.includes('GL-DEMO-0006')), thrice = [...ledger.slice(0, at + 1), ...['GL-DEMO-9001'].map(id => ledger[at].replace('GL-DEMO-0006', id)), ...ledger.slice(at + 1)].join('\n');
+        const c = await processDocuments(([['demo-bank-statement-2026-03.csv', csv('demo-bank-statement-2026-03.csv')], ['demo-general-ledger-2026-03.csv', thrice], ['demo-bank-history-2025-04-to-2026-03.csv', csv('demo-bank-history-2025-04-to-2026-03.csv')]] as const).map(([name, body]) => ({ name, bytes: new TextEncoder().encode(body), provenance: 'USER_SUPPLIED' as const })));
+        const t = tally(c)!, cloth = weave(c)!, page = renderToStaticMarkup(createElement(Cloth, { woven: cloth })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(t.entries).toBe(t.corrected + 1);
+        expect(clothSummary(cloth)).toContain(`Entry prepared: ${t.corrected}, corrected by ${t.entries} entries.`); expect(page).toContain(`Entry prepared ${t.corrected} , corrected by ${t.entries} entries`);
+        // Where they are the same, one number is enough.
+        expect(clothSummary(w)).not.toContain('corrected by'); expect(text).not.toContain('corrected by');
+    });
     it('is one stop on the keyboard, not 635, and reads out the record it is on', () => {
         // A real range control, so a phone's screen reader can move it too.
         expect(html.match(/<input/g)).toHaveLength(1); expect(html).not.toMatch(/tabindex/i);
@@ -93,7 +102,7 @@ describe('the cloth', () => {
     });
     it('gives each category room for its name, even when one dwarfs the rest', () => {
         const stitch = (id: string, cents: bigint, thread: number): Record_ => ({ id, kind: 'agrees', bank: { id, date: '2026-03-02', cents }, books: [{ id, date: '2026-03-02', cents }], payee: id, what: id, thread });
-        const uneven: Woven = { stitches: [stitch('a', 900000000n, 0), ...[1, 2, 3, 4, 5].map(i => stitch(`p${i}`, 100n, i))], groups: ['a', 'p1', 'p2', 'p3', 'p4', 'p5'].map((p, i) => ({ name: p, thread: i, payees: [p] })), counts: w.counts, months: ['2026-03'], currency: 'MYR' };
+        const uneven: Woven = { stitches: [stitch('a', 900000000n, 0), ...[1, 2, 3, 4, 5].map(i => stitch(`p${i}`, 100n, i))], groups: ['a', 'p1', 'p2', 'p3', 'p4', 'p5'].map((p, i) => ({ name: p, thread: i, payees: [p] })), counts: w.counts, entries: w.entries, months: ['2026-03'], currency: 'MYR' };
         const l = layOut(uneven, 600), y = l.groups.map(g => g.y);
         for (let i = 1; i < y.length; i++) expect(y[i] - y[i - 1]).toBeGreaterThanOrEqual(18);
         expect(y.at(-1)! + 8).toBeLessThanOrEqual(l.height);
@@ -103,7 +112,7 @@ describe('the cloth', () => {
 describe('pointing at a stitch', () => {
     const side = (id: string, date: string) => ({ id, date, cents: -500000n });
     const stitch = (id: string, kind: StitchKind, bank: string, books: string[]): Record_ => ({ id, kind, bank: side(`${id}-bank`, bank), books: books.map((d, i) => side(`${id}-books${i}`, d)), payee: 'Payee', what: id, thread: 0 });
-    const cloth = (...stitches: Record_[]) => layOut({ stitches, groups: [{ name: 'Payee', thread: 0, payees: ['Payee'] }], counts: { agrees: 0, dates: 0, drafted: 0, loose: 0, waiting: 0, apart: 0 }, months: ['2026-01', '2026-02'], currency: 'MYR' }, 960);
+    const cloth = (...stitches: Record_[]) => layOut({ stitches, groups: [{ name: 'Payee', thread: 0, payees: ['Payee'] }], counts: { agrees: 0, dates: 0, drafted: 0, loose: 0, waiting: 0, apart: 0 }, entries: 0, months: ['2026-01', '2026-02'], currency: 'MYR' }, 960);
     /** Where the threads above or below the row's middle are drawn: the middle of the part the eye sees. */
     const seen = (l: ReturnType<typeof cloth>, y: number, below: boolean) => { const t = l.strands.flatMap(s => [...s.d.matchAll(/M([\d.-]+) ([\d.-]+)H([\d.-]+)/g)]).map(m => ({ x: (Number(m[1]) + Number(m[3])) / 2, y: Number(m[2]) })).filter(p => below ? p.y > y + 2 : p.y < y - 2); return { x: t.reduce((a, p) => a + p.x, 0) / t.length, y: t.reduce((a, p) => a + p.y, 0) / t.length }; };
 
