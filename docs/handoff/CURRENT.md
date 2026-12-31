@@ -316,6 +316,7 @@ A results page opens on what needs a person, the result, and one chart at most. 
 
 - **What opened.** `/welcome` and the three files in `SAMPLE_FILES` (`lib/showcase/files.ts`), all fictional. No API, no other sample and no other page. `tests/showcase/showcase.test.ts` pins this.
 - **The check is real.** The visitor's browser fetches the files and runs `processDocuments`. `readShowcase` (`lib/showcase/index.ts`) only reads the finished run, and each reason is the reconciliation's own sentence. No upload, AI, storage or API call.
+- **The look** is the app's own: a band in the color of Today with the promise and the one button, the two sheets in a section, and each step a `card` with its result in an inset. Yellow marks only the one payment of the sample that needs a person. The page has no app shell, so it clips the band's wings itself (`overflow-x-clip`).
 - **The whole path.** Under the cloth, `components/showcase/journey.tsx` shows eight steps of the same run, from its files to the report. Answers come from the fixed rules (`answerQuestion`), and the PDF is the app's own, made in the browser.
 - **The drawing.** `sheetsOf` (`lib/woven/sheets.ts`) splits the Today cloth into what each side holds. `strandsOf` was taken out of `layOut` for this, with the same output.
 - **Outside the app.** `AppShell` returns the page alone, with no session check, menu or assistant.

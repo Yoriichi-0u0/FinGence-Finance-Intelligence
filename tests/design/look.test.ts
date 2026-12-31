@@ -178,12 +178,13 @@ describe('choosing a theme', () => {
         expect(bar(authViewport)).toBe(value(theme, '--rail'));
         for (const place of PLACE_IDS) expect(bar(placeViewport(place)), place).toBe(value(theme, `--place-${place}`));
     });
-    // The public page has no top bar: it opens on the plain canvas, so the status bar over it is the canvas too.
-    it('keeps the phone status bar of the public page the colour of its canvas', () => {
+    // The public page has no top bar: it opens on its band, so the status bar over it is the colour of that.
+    it('keeps the phone status bar of the public page the colour of its band', () => {
         const page = readFileSync('app/welcome/page.tsx', 'utf8');
         expect(page).toContain('export const viewport = plainViewport;');
         const bars = plainViewport.themeColor as { media: string; color: string }[];
-        for (const [scheme, theme] of Object.entries(THEMES)) expect(bars.find(c => c.media.includes(scheme))!.color, scheme).toBe(value(theme, '--canvas'));
+        for (const [scheme, theme] of Object.entries(THEMES)) expect(bars.find(c => c.media.includes(scheme))!.color, scheme).toBe(value(theme, '--place-today'));
+        expect(readFileSync('components/showcase/welcome.tsx', 'utf8')).toContain('data-place="today"');
     });
     // The top bar is dyed in the colour of the place, so each page says which place it is in: also a page below another one
     // (/data/c1), which the menu does not list. A page outside the places must not claim one.

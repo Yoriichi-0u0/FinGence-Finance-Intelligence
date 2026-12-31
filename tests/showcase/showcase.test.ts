@@ -14,6 +14,7 @@ let path = '/welcome';
 vi.mock('next/navigation', () => ({ usePathname: () => path, useRouter: () => ({ push: () => undefined }) }));
 const { proxy } = await import('../../proxy');
 const { Welcome } = await import('../../components/showcase/welcome');
+const { Journey } = await import('../../components/showcase/journey');
 const { AppShell } = await import('../../components/app-shell');
 
 const read = (name: string): DocumentInput => ({ name, bytes: new Uint8Array(readFileSync(`public/demo/${name}`)), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
@@ -112,6 +113,22 @@ describe('the page itself', () => {
         expect(existsSync('app/welcome/page.tsx')).toBe(true);
         expect(page(true)).toContain('href="/sign-in"'); expect(page(true)).toContain('Check March');
         expect(page(false)).not.toContain('href="/sign-in"'); expect(page(false)).toContain('href="/"');
+    });
+    // The owner, 30 December 2026: "Background color and section shouldn't be the same color." This page was missed at first: everything on it lay straight on the page.
+    it('has a band with the one thing to press, and a section for the sheets, for every step and for what follows', () => {
+        for (const signIn of [true, false]) {
+            const html = page(signIn), band = html.slice(html.indexOf('data-place="today"'), html.indexOf('</header>')); expect(html.match(/<h1/g)).toHaveLength(1); expect(band).toContain('<h1'); expect(band).toContain('Check March'); expect(band).toMatch(/class="[^"]*\bdyed\b/);
+            const steps = html.slice(html.indexOf('<ol'), html.indexOf('</ol>')).split('<li ').slice(1); expect(steps).toHaveLength(8); for (const step of steps) expect(step).toMatch(/^[^>]*class="[^"]*\bcard\b/);
+            const cloth = html.indexOf('id="cloth"'); expect(html.slice(html.indexOf('</header>'), cloth)).toMatch(/class="[^"]*\bcard\b/);
+            // No card inside a card, and nothing on the page chooses a tone by itself.
+            expect(html).not.toMatch(/bg-\[var\(--(canvas|tone-|band\)|surface-subtle)/);
+        }
+    });
+    it('shows a result in an inset of its step, and says in words and yellow only which payment needs a person', async () => {
+        const context = await processDocuments(SAMPLE_FILES.map(read)), s = readShowcase(context)!;
+        const html = renderToStaticMarkup(createElement(Journey, { sample: s, context, meet: () => undefined })), rows = html.split('<li ').filter(x => x.includes('--need')); expect(rows).toHaveLength(1);
+        const open = s.unusual.items.filter(x => !x.explained); expect(open).toHaveLength(1); expect(text(`<li ${rows[0]}`)).toContain(open[0].who); expect(text(`<li ${rows[0]}`)).toContain('Needs a person');
+        expect(html.match(/data-result=""/g)).toHaveLength(8); expect(page(true)).not.toContain('--need');
     });
     it('waits for the sample before it can be checked, so nobody misses the two sides meeting', () => {
         expect(page(true)).toMatch(/<button[^>]*disabled=""[^>]*>Check March/); expect(text(page(true))).toContain('Reading the sample…');
