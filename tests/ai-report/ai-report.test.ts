@@ -8,7 +8,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, clearAiReportCache, comparisonFacts, groundedFeature, resolutionFacts, waitableLimit, previousMonth, writeReportSection } from '../../lib/ai-report/sections';
 import { COMMENTARY_QUESTION, renderedText } from '../../lib/grounded-qa/commentary';
-import { tally } from '../../lib/reconciliation/tally';
 import type { QaModel } from '../../lib/grounded-qa/client';
 import { askRequestSchema, MAX_FACTS, MAX_QUESTION, type AskRequest } from '../../lib/grounded-qa/contracts';
 import { preCheck } from '../../lib/grounded-qa/gates';
