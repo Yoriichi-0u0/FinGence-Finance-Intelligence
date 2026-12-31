@@ -14,7 +14,7 @@ export function ViewSwitch() {
         <Eye aria-hidden="true" size={18} className="shrink-0" />
         <span className="shrink-0">View as</span>
         <select aria-label="Switch view" value={viewRole} onChange={e => setViewAs(e.target.value === session.role ? null : e.target.value as WorkspaceRole)}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-sm font-medium text-[var(--ink)] lg:min-h-10">
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-medium text-[var(--ink)] lg:min-h-10">
             {viewable(session.role).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>
     </label>;

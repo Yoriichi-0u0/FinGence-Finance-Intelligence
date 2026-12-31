@@ -312,3 +312,11 @@ it('keeps every colour of the shared parts in the tokens, where these checks can
         expect([...source.matchAll(/#[0-9a-f]{6}\b|\b(?:text|bg|border|ring)-(?:white|black|slate|blue|green|red|amber|teal)\b[-\d]*/gi)].map(m => m[0]), file).toEqual([]);
     }
 });
+// The line between two rows may be pale, because the tones say where a section ends. What a person presses or fills in needs an edge that can be seen: 3 to 1 (WCAG 1.4.11).
+it('gives everything one can press or fill in the strong edge, never the pale line between rows', () => {
+    const tagsIn = (text: string) => [...text.matchAll(/<(?:input|select|textarea|button|summary|Link|a)\b/g)].map(m => { let depth = 0, i = m.index + m[0].length; for (; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}') depth--; else if (text[i] === '>' && !depth && text[i - 1] !== '=') break; } return text.slice(m.index, i); });
+    const files = ['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).map(f => `${d}/${f}`)); let seen = 0;
+    const pale = files.flatMap(f => tagsIn(readFileSync(f, 'utf8')).filter(tag => { seen++; return /(?<![:\w-])border(?:-2|-\[1\.5px\])?(?![\w-])/.test(tag) && /(?<![:\w-])border-\[var\(--border\)\]/.test(tag); }).map(tag => `${f}: ${tag.replace(/\s+/g, ' ').slice(0, 90)}`));
+    expect(seen).toBeGreaterThan(100); expect(pale).toEqual([]);
+    for (const theme of Object.values(THEMES)) for (const ground of ['--tone-section', '--tone-part']) expect(contrast(value(theme, '--border-strong'), value(theme, ground)), ground).toBeGreaterThanOrEqual(3);
+});
