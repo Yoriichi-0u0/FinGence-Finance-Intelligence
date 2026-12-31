@@ -636,6 +636,10 @@ input[aria-invalid="true"] {
       border: 2px solid var(--press-edge);
       box-shadow: 3px 3px 0 var(--cast);
     }
+    /* A button as dark as its shadow (as light, in the dark) would run into it and look like a cut corner: the ground shows between them. */
+    .press-solid {
+      box-shadow: 2px 2px 0 var(--here), 5px 5px 0 var(--cast);
+    }
     .press:disabled {
       box-shadow: none;
     }

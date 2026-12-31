@@ -22,7 +22,7 @@ export const usesOwnDocuments = (context: ProcessingContext) => context.document
 export const button = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
 export const primaryButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50';
 /** The one next step on a card that needs a person: solid ink, as "See the details" on Today. */
-export const nextButton = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-2 text-[15px] font-semibold text-[var(--tone-section)] print:hidden';
+export const nextButton = 'press press-solid inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-2 text-[15px] font-semibold text-[var(--tone-section)] print:hidden';
 /** The button that leads to what needs a person, where no card can stand: yellow, as everything that does. */
 export const needButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--need)] px-4 py-2 text-sm font-semibold text-[var(--on-need)] print:text-[var(--ink)]';
 /** A text input or select. */

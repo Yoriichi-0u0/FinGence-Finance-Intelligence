@@ -159,9 +159,15 @@ describe('the ink look', () => {
     });
     // Shadows on everything, and none of them leads: this style likes that, and the owner wants the eye to go to what needs help.
     it('casts a hard shadow only from what needs a person, from work that is ready for one, and from what can be pressed', () => {
-        const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.act', '.need-box', '.press']);
+        const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.act', '.need-box', '.press', '.press-solid']);
         for (const name of ['act', 'need-box', 'press']) expect(drawn(name), name).toMatch(/box-shadow: (\d+px|var\(--need-off, 5px\)) \1 0 var\(--cast\)/); expect(drawn('card')).not.toContain('box-shadow');
         const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')); expect(files.filter(f => /className=\{act \? 'act'|["'` ]act rounded/.test(readFileSync(`components/${f}`, 'utf8'))).sort()).toEqual(['demo/today.tsx', 'workspace/account-menu.tsx']);
+    });
+    it('keeps a gap between a solid button and its shadow, which are the same colour', () => {
+        expect(drawn('press-solid')).toContain('2px 2px 0 var(--here), 5px 5px 0 var(--cast)');
+        // Any other button filled with the ink itself would need it as well.
+        const solid = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]press ([^"'`]*bg-\[var\(--(?:ink|on-need)\)\][^"'`]*)/g)].map(m => `${f}: ${m[1]}`));
+        expect(solid.length).toBeGreaterThan(0); for (const s of solid) expect(s).toContain('press-solid');
     });
     it('makes every corner square on a screen, from one place, and leaves paper as it was', () => {
         for (const size of ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']) { expect(onScreen[`--radius-${size}`], size).toBe('0px'); expect(light[`--radius-${size}`], size).toBeUndefined(); }
