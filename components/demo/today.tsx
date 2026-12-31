@@ -72,8 +72,6 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <p className="min-w-0 max-w-[100ch] flex-1 basis-72 text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides. {n || entries ? <span className="sm:block"><b className="font-semibold text-[var(--ink)]">{notes.length ? 'Also left for you:' : 'Left for you:'}</b> {n ? `${t.openAs} to check${entries ? ', and ' : ''}` : null}{entries ? <><a href="#entries" className={link}>{entries.count === 1 ? 'one entry' : `${entries.count} entries`}</a> to enter</> : null}.</span> : notes.length ? null : 'Nothing is open.'}</p>
             <FinOffer keeps className="shrink-0 sm:ml-auto" />
         </div>
-        {/* After what is open: an offer to look into it never pushes it off the first screen. */}
-        <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         {entries ? <Line id="entries" sign="entry" title={entries.title} act say={<b className="font-semibold text-[var(--ink)] sm:inline-block sm:bg-[var(--ink)] sm:px-3.5 sm:py-2 sm:text-[var(--tone-section)] print:p-0 print:text-[var(--ink)]">For you to enter</b>} under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}>{entries.waits}<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
                 <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.</p>
@@ -86,6 +84,8 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                 <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each one and its reason</Link></div>
             </div>
         </Line> : null}
+        {/* After both kinds of work that are left: what Fin offers never stands between them, nor pushes the first off the screen. */}
+        <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} c={c} />
 
         <Part id="cash" sign="cash" title={cash.title} figure={<CashLine line={cash.line} />}>

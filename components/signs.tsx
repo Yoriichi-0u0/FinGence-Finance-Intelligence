@@ -50,6 +50,8 @@ const SIGNS = {
     plan: <><path d="M5 6h38v36H5z" fill={paper} /><path d="M10.5 36.5V27l7-6 7 4.5v11z" fill={blue} /><path d="m27.5 23 3.2-4.5M34 14l3.2-4.5" strokeWidth={3.2} /></>,
     /** A question to a person. */
     ask: <><path d="M5 7h38v26H24l-9 9v-9H5z" fill={sky} /><path d="M15.5 20v.1M24 20v.1M32.5 20v.1" strokeWidth={5} /></>,
+    /** What is watched. */
+    watch: <><path d="M3 24c5.6-10 12.6-15 21-15s15.4 5 21 15c-5.6 10-12.6 15-21 15S8.6 34 3 24z" fill={paper} /><circle cx="24" cy="24" r="8.5" fill={blue} /><path d="M24 24v.1" strokeWidth={5.5} /></>,
     /** Left out, or set aside. */
     aside: <><path d="M8 5h22l10 10v28H8z" fill={grey} /><path d="M30 5v10h10z" fill={paper} /><path d="M16.5 29h15" strokeWidth={3.6} /></>,
     /** How something was worked out, for whoever wants to know. */
@@ -59,7 +61,7 @@ const SIGNS = {
 export type SignName = keyof typeof SIGNS;
 /** The flat ground a sign stands on at the head of a section. A kind of section keeps its colour on every page. */
 const TILE: Record<SignName, 'blue' | 'sky' | 'green' | 'violet' | 'pink' | 'grey'> = {
-    entry: 'sky', plan: 'sky', later: 'pink', cash: 'blue', compare: 'green', papers: 'green', fine: 'grey', both: 'pink', months: 'pink', rising: 'pink', ask: 'pink',
+    entry: 'sky', plan: 'sky', later: 'pink', cash: 'blue', compare: 'green', papers: 'green', fine: 'grey', both: 'pink', months: 'pink', rising: 'pink', ask: 'pink', watch: 'blue',
     bank: 'violet', report: 'violet', books: 'violet', looked: 'blue', sure: 'sky', checks: 'green', how: 'grey', aside: 'grey', unknown: 'grey', problem: 'grey',
 };
 
@@ -70,5 +72,5 @@ export function Sign({ name, size = 32, className = '' }: { name: SignName; size
     return <svg aria-hidden="true" data-sign={name} width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="var(--sign-line)" strokeWidth={size < 28 ? 3 : 2.6} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>{SIGNS[name]}</svg>;
 }
 
-/** The sign of a section on its tile. `small` is for a line that opens. */
-export const SignTile = ({ name, small = false }: { name: SignName; small?: boolean }) => <span aria-hidden="true" data-tile={TILE[name]} className={`tile ${small ? 'size-9 sm:size-10' : 'size-10 sm:size-12'}`} style={{ '--tile': `var(--tile-${TILE[name]})` } as CSSProperties}><Sign name={name} className={small ? 'size-6 sm:size-7' : 'size-7 sm:size-[34px]'} /></span>;
+/** The sign of a section on its tile. `small` is for a line that opens, `fin` for a card of Fin's, in Fin's own colour whatever the sign. */
+export const SignTile = ({ name, small = false, fin = false }: { name: SignName; small?: boolean; fin?: boolean }) => <span aria-hidden="true" data-tile={fin ? 'fin' : TILE[name]} className={`tile ${small ? 'size-9 sm:size-10' : 'size-10 sm:size-12'}`} style={{ '--tile': `var(--tile-${fin ? 'fin' : TILE[name]})` } as CSSProperties}><Sign name={name} className={small ? 'size-6 sm:size-7' : 'size-7 sm:size-[34px]'} /></span>;

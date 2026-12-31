@@ -26,7 +26,7 @@ export const MadeUp = () => <span data-made-up="" className="whitespace-nowrap r
 /** Who they are, once and in plain words, on the page of the company they belong to. */
 export function Colleagues({ className = '' }: { className?: string }) {
     const heading = useId();
-    return <section aria-labelledby={heading} data-colleagues="" className={`border-t border-[var(--border)] pt-6 print:hidden ${className}`}>
+    return <section aria-labelledby={heading} data-colleagues="" className={`card rounded-3xl p-4 print:hidden sm:p-6 ${className}`}>
         <h2 id={heading} className="text-[20px] font-bold leading-tight tracking-[-0.01em]">Three colleagues who are made up</h2>
         <div className="mt-4 flex flex-col gap-x-10 gap-y-5 lg:flex-row lg:items-center">
             <ul className="grid shrink-0 grid-cols-3 gap-3 sm:flex sm:gap-8">{(Object.keys(LOOK) as Colleague[]).map(who => <li key={who} className="flex flex-col items-center gap-2 text-center text-[14px] font-semibold leading-tight"><ColleagueFace who={who} size={48} /><span>{who}<span className="mt-1 block"><MadeUp /></span></span></li>)}</ul>

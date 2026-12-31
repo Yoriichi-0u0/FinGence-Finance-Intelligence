@@ -34,7 +34,9 @@ describe('the order', () => {
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
         const source = readFileSync('components/demo/today.tsx', 'utf8');
-        for (const card of ['<FinReview', '<MonthEndCheck']) expect(source.indexOf(card)).toBeGreaterThan(source.indexOf('</Band>'));
+        for (const card of ['<Asking', '<FinReview', '<MonthEndCheck', '<Watching']) { expect(source.indexOf(card), card).toBeGreaterThan(source.indexOf('</Band>'));
+            // The entries are the second kind of work, so nothing that Fin offers stands between them and the first.
+            expect(source.indexOf(card), card).toBeGreaterThan(source.indexOf('<Line id="entries"')); }
     });
 });
 
