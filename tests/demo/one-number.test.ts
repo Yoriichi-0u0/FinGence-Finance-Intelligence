@@ -39,6 +39,11 @@ describe('one number', () => {
         const all = words(page(runs.year, 'reconciliation')); expect(atFirst(page(runs.year, 'reconciliation'))).toContain('Every record First pass, month by month');
         for (const [label, n] of [['Exact match', 608], ['Bank only', 25], ['Ledger only', 9]] as const) expect(all.replace(/\s+/g, ' ')).toContain(`${label} ${n}`); expect(all).toContain('Not matched in the first pass');
     });
+    it('names the first pass where the evidence of the report and the steps on Documents show what a stage counted', () => {
+        for (const name of ['march', 'quarter', 'year']) for (const view of ['reports']) { const said = words(page(runs[name], view)); expect(said, name).toMatch(/First pass, month by month: [^.]*outcomes matched automatically/); expect(said.replace(/First pass, month by month: [^.]*?outcomes matched automatically/g, ''), name).not.toContain('outcomes matched automatically'); }
+        // Every place in the pages that prints a stage's own words goes through the one function that names them.
+        for (const f of ['demo/data-workspace.tsx', 'demo/modules.tsx']) expect(readFileSync(`components/${f}`, 'utf8'), f).not.toMatch(/\bstage\.summary\b/);
+    });
     it('comes from one place: no page counts for itself', () => {
         const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !/^(poc-|ingestion|ai-ingestion|financial-m3)/.test(f));
         expect(files.filter(f => /counts\.MATCH_|reconciliation\.results\.length|r\.results\.length|\b(withEntries|settledDifferences|waitingEntries)\b|totals\.transactions|totals\.resolutions\.(UNEXPLAINED|TIMING_OPEN)/.test(readFileSync(`components/${f}`, 'utf8')))).toEqual([]);

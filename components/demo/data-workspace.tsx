@@ -11,6 +11,7 @@ import { needsYou } from '@/lib/demo/attention';
 import { MAX_RUN_DOCUMENTS, onceEach, tooManyFiles } from '@/lib/document-ingestion/limits';
 import { JoinedFilesPanel, NotJoinedPanel } from './joined-files';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
+import { stageResult } from '@/lib/demo/stage-result';
 import { entriesReady, tally } from '@/lib/reconciliation/tally';
 import { nextNet, readToday } from '@/lib/today';
 import { fellShort, traceOf } from '@/lib/fin/narrate';
@@ -210,7 +211,7 @@ export default function DemoDataWorkspace() {
                                     {stage ? <DecisionBadge decision={stage.decision} /> : ended || status === 'processing' ? <span className="text-xs text-[var(--muted)]">{status === 'processing' ? 'Waiting' : 'Not run'}</span> : <PendingBadge />}
                                 </div>
                                 {stage ? <details className="mt-1 text-sm">
-                                    <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stage.summary}</span></summary>
+                                    <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stageResult(stage)}</span></summary>
                                     <div className="mt-2 rounded-xl bg-[var(--surface-subtle)] p-3 ring-1 ring-inset ring-[var(--edge)]">
                                         <p className="text-xs text-[var(--muted)]">Method: {stage.method}</p>
                                         <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-md text-xs font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
