@@ -219,12 +219,12 @@ function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     </section>;
 }
 
-/** Every month as one small stitch, in rows of up to twelve, so a year is a glance. One that does not agree yet is yellow; where there is no room for its word under it, a line below says it. */
+/** Every month as one small stitch, in rows of up to twelve, so a year is a glance; on a phone with its letter, as over the picture. One that does not agree yet is yellow; where there is no room for its word under it, a line below says it. */
 function Months({ list }: { list: Month[] }) {
     const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
     return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
         <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
-        <p className={`mt-1 font-semibold ${many ? 'text-xs @[46rem]:text-[15px]' : 'text-[15px]'}`}><abbr title={m.name} className="no-underline">{m.name.slice(0, 3)}</abbr></p>
+        <p data-letter={many ? m.name[0] : undefined} className={`mt-1 font-semibold ${many ? 'text-xs before:content-[attr(data-letter)] @[46rem]:text-[15px] @[46rem]:before:content-none print:before:content-none' : 'text-[15px]'}`}><abbr title={m.name} className={`no-underline ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''}`}>{m.name.slice(0, 3)}</abbr></p>
         <p className={`text-note ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
     </li>; })}</ul>
         {many && open.length ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}</div> : null}

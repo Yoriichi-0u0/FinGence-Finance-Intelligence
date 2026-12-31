@@ -95,6 +95,12 @@ describe('the page', () => {
         // With something open, no other button on the page is as loud as the one that leads to it.
         expect(html).not.toMatch(/bg-\[var\(--brand-solid\)\]/); expect(draw(march)).toMatch(/bg-\[var\(--brand-solid\)\]/);
     });
+    // Twelve short names of 14 px do not fit beside each other on a phone: they ran together. A letter does, as over the picture, and the month that waits is named below.
+    it('gives each month of a year a letter on a phone and its short name where there is room, and always its name to a screen reader', () => {
+        const months = html.slice(html.indexOf('id="months"'), html.indexOf('id="cloth"')), names = [...months.matchAll(/<p data-letter="(.)" class="([^"]*)"><abbr title="([^"]+)" class="([^"]*)">([^<]+)<\/abbr>/g)]; expect(names.map(m => m[1]).join('')).toBe('JFMAMJJASOND');
+        for (const [, letter, row, name, abbr, short] of names) { expect(name.startsWith(short)).toBe(true); expect(short[0]).toBe(letter); expect(row).toContain('before:content-[attr(data-letter)]'); expect(row).toContain('@[46rem]:before:content-none'); expect(abbr).toContain('sr-only @[46rem]:not-sr-only print:not-sr-only'); }
+        expect(words(months)).toContain('Waits: October'); expect(draw(quarter)).not.toContain('data-letter');
+    });
     it('shows no record identifiers to a Finance user', () => { expect(text).not.toMatch(/\b(BANK|GL)-[A-Z0-9]+-\d|\bCE-\d/); });
 });
 
