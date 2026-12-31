@@ -27,14 +27,14 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('the order', () => {
-    it('is the headline, what to check first, the open payments, then the cloth they are tied to', () => {
+    it('is the headline, what to check first, the open payments, then the figures, and the cloth after them', () => {
         const html = draw(all.february), at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('data-cloth'), at('How to read the cloth'), at('Done without you')];
+        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('Done without you'), at('data-cloth'), at('How to read the cloth')];
         expect(places).toEqual([...places].sort((a, b) => a - b));
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
         const source = readFileSync('components/demo/today.tsx', 'utf8');
-        for (const card of ['<FinReview', '<MonthEndCheck']) expect(source.indexOf(card)).toBeGreaterThan(source.indexOf('<Cloth'));
+        for (const card of ['<FinReview', '<MonthEndCheck']) expect(source.indexOf(card)).toBeGreaterThan(source.indexOf('</Band>'));
     });
 });
 

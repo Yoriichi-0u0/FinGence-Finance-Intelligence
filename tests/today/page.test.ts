@@ -4,16 +4,21 @@ vi.mock('server-only', () => ({}));
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ProcessingContext } from '../../lib/demo/pipeline';
+import { readToday } from '../../lib/today';
 import { CONFIDENCE_DEFINITION } from '../../components/demo/confidence';
 import { booksStopInFebruary, flagging, run, SAMPLES, settled } from './samples';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { DemoModule, isReady } = await import('../../components/demo/modules');
+const { cardsIn } = await import('../../components/demo/today');
 const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
 const draw = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'today', context: c }))); };
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const headings = (html: string, level: 1 | 2) => [...html.matchAll(new RegExp(`<h${level}[^>]*>(.*?)</h${level}>`, 'gs'))].map(m => words(m[1]).trim());
+
+/** The colored band under the headline, with what needs a person. */
+const bandOf = (page: string) => page.slice(page.indexOf('data-needs-band'), page.indexOf('FinGence checked <a'));
 
 let march: ProcessingContext, quarter: ProcessingContext, year: ProcessingContext, html: string, text: string;
 beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.march, SAMPLES.quarter, SAMPLES.year].map(f => run(f))); html = draw(year); text = words(html); });
@@ -21,7 +26,7 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
         expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
-        expect(headings(html, 2)).toEqual(['All payments and receipts', 'Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'How FinGence checked']);
+        expect(headings(html, 2)).toEqual(['Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
@@ -47,13 +52,34 @@ describe('the page', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
     it('has a sign at each part, so it is known before it is read, and one cloth', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you|All payments and receipts/.test(heading)) expect(heading).toContain('data-sign='); }
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you/.test(heading)) expect(heading).toContain('data-sign='); }
     });
     // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
-        const band = html.slice(html.indexOf('<h1'), html.indexOf('data-cloth')); expect(band.match(/See the details/g)).toHaveLength(1); expect(readFileSync('components/demo/today.tsx', 'utf8').match(/<FinOffer/g)).toHaveLength(1);
-        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('legend: <>'));
+        const band = bandOf(html); expect(band.match(/See the details/g)).toHaveLength(1); expect(html.match(/See the details/g)).toHaveLength(1);
+        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.match(/<FinOffer/g)).toHaveLength(1); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('</Band>'));
         expect(text).toContain('A bigger shape is more money.');
+    });
+    // The owner, 31 December 2026, about the woven picture: "Move it down". Nobody who saw the page for the first time needed it to find the problem.
+    it('gives the figures before the picture, and keeps near the top what was compared and Fin\'s offer to lead', () => {
+        for (const c of [march, quarter, year, settled(year)]) {
+            const page = draw(c), at = (s: string) => { const i = page.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; }, places = [at('data-needs-band'), at('FinGence checked <a'), at('Done without you'), at('id="cash"'), at('id="months"'), at('data-cloth'), at('How to read the cloth'), at('id="how"')];
+            expect(places).toEqual([...places].sort((a, b) => a - b)); expect(bandOf(page)).not.toContain('data-cloth');
+        }
+        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeLessThan(source.indexOf('<Settled t'));
+    });
+    it('marks every open payment in the picture, also those the band has no room for', () => {
+        const several = flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)), picture = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('id="cloth"'), page.indexOf('id="how"')); };
+        expect(bandOf(draw(several)).match(/See the details/g)).toHaveLength(3); expect(picture(several).match(/<circle/g)).toHaveLength(5); expect(picture(year).match(/<circle/g)).toHaveLength(1); expect(picture(year)).toMatch(/bg-\[var\(--need\)\][^"]*">October</); expect(picture(march)).not.toMatch(/<circle|--need\)/);
+    });
+    it('puts as many cards beside each other as have room to be read, and never more than three', () => {
+        expect([288, 326, 358, 398, 736, 880, 980, 1200, 2000].map(cardsIn)).toEqual([1, 2, 2, 2, 2, 2, 3, 3, 3]);
+        for (let room = 240; room < 1400; room++) { const n = cardsIn(room); expect((room - 12 * (n - 1)) / n, `${room}`).toBeGreaterThanOrEqual(140); expect(n).toBeGreaterThanOrEqual(cardsIn(room - 1)); }
+        // The most serious first, as Fin's round has them, and not by date.
+        const many = flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId)), seen = words(bandOf(draw(many))), first = readToday(many)!.open.slice(0, 3).map(o => seen.indexOf(`${o.payee} MYR ${o.amount}`)); expect(Math.min(...first)).toBeGreaterThan(-1); expect(first).toEqual([...first].sort((a, b) => a - b));
+        // Never cut by a page break, and as high as each other however long their words are.
+        const band = bandOf(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId)))); expect(/<ul [^>]*aria-label="Needs you"[^>]*>/.exec(band)![0]).toContain('print:break-inside-avoid'); expect(band.match(/<li [^>]*grid-rows-subgrid/g)).toHaveLength(3);
+        expect(band.indexOf('22 more need you')).toBeLessThan(band.indexOf('aria-label="Needs you"'));
     });
     // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
     it('says that an entry which waits for its account is for the payment at the top, without a second yellow', () => {
@@ -64,7 +90,7 @@ describe('the page', () => {
     });
     // The owner, 30 December 2026: "eye leading on what need helps". One yellow card says it, and the rest of the page only points to it.
     it('has yellow only for what needs a person: one card for each, and small marks where the same thing comes up again', () => {
-        const yellow = (page: string) => (page.match(/bg-\[var\(--need\)\]/g) ?? []).length, needs = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('aria-label="Needs you"'), page.indexOf('data-cloth')); };
+        const yellow = (page: string) => (page.match(/bg-\[var\(--need\)\]/g) ?? []).length, needs = (c: ProcessingContext) => { const page = draw(c); return bandOf(page); };
         expect(yellow(needs(year))).toBeGreaterThan(0); expect(yellow(draw(march))).toBe(0); expect(draw(march)).toContain('data-sign="fine"'); expect(html).not.toContain('data-sign="fine"');
         // With something open, no other button on the page is as loud as the one that leads to it.
         expect(html).not.toMatch(/bg-\[var\(--brand-solid\)\]/); expect(draw(march)).toMatch(/bg-\[var\(--brand-solid\)\]/);
@@ -93,7 +119,7 @@ describe('what it must say', () => {
     });
     it('names a month that was never compared and draws it as such', async () => {
         const page = words(draw(settled(await booksStopInFebruary())));
-        expect(page).not.toMatch(/Every payment|Nothing hangs loose/); expect(page).toContain('1 month not compared March 2026: only the bank statement covers it.'); expect(page).toContain('Mar Not compared');
+        expect(page).not.toMatch(/Every payment|Nothing is open/); expect(page).toContain('1 month not compared March 2026: only the bank statement covers it.'); expect(page).toContain('Mar Not compared');
     });
 });
 
@@ -107,8 +133,8 @@ describe('what it must never offer', () => {
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['All payments and receipts', 'Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'How FinGence checked']);
-        expect(words(page)).toContain('Nothing hangs loose.');
+        expect(headings(page, 2)).toEqual(['Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
+        expect(words(page)).toContain('Nothing is open.');
     });
     it('hangs the first few and says where the rest are', () => {
         const page = words(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))));

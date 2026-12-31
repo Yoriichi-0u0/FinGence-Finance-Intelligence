@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on tags tied
- * to their place in the cloth, so on a phone both are on the first screen. Then what was done without anybody, the entries, the cash, the
- * months and how it was all checked. What needs nobody waits behind a line that says its result; what is open never does.
+ * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on yellow cards on the
+ * band, so on a phone both are on the first screen. Then what was compared, what was done without anybody, the entries, the cash, the
+ * months, the whole period as a picture and how it was all checked. What needs nobody waits behind a line that says its result; what is
+ * open never does.
  *
  * Every figure and every claim comes from lib/today. Nothing here can be approved or changed: the page shows what FinGence
  * concluded and links to where the detail is.
  */
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, CircleSlash, FileDown, TriangleAlert } from 'lucide-react';
 import { Asking } from '@/components/fin/asking';
 import { useFace, useFinOpen } from '@/components/fin/fin';
@@ -33,8 +34,8 @@ import { button, Flow, primaryButton, SourceStrip, Unavailable, usesOwnDocuments
 import { MadeWords } from './made';
 import { Handling } from '@/components/workspace/handling';
 
-/** Runs whose cloth has been woven on screen: it plays once for each, not every time you come back to this page. */
-const woven = new WeakSet<ProcessingContext>();
+/** Runs whose cards have come up on screen: they do it once for each, not every time you come back to this page. */
+const shown = new WeakSet<ProcessingContext>();
 
 export function TodayPage({ c }: { c: ProcessingContext }) {
     const t = useMemo(() => readToday(c), [c]);
@@ -47,11 +48,11 @@ const soft = 'text-pretty text-[15px] leading-[1.5] text-[var(--muted)] sm:text-
 const waits = 'group mt-1.5 flex min-h-11 items-center gap-3 px-4 text-pretty text-[15px] leading-snug text-[var(--muted)] underline-offset-4 hover:underline sm:px-6';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => woven.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, tags = new Map(t.open.map(o => [o.id, o])), n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => shown.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, n = t.open.length, { cash, entries, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length;
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
     const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
-    useEffect(() => { woven.add(c); }, [c]);
+    useEffect(() => { shown.add(c); }, [c]);
     useOpenedByLink();
     // Nothing is open and nothing is in doubt: then the page says so before anything else.
     const calm = !n && !notes.length && sound;
@@ -62,21 +63,15 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <h1 className="flex items-center gap-3.5 text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:gap-5 @[46rem]:text-[46px]">{calm ? <Sign name="fine" size={56} className="@[46rem]:size-[68px]" /> : null}<span className="max-w-[22ch] @[46rem]:max-w-none">{t.headline}</span></h1>
             {notes.length ? <CheckFirst notes={notes} /> : null}
         </header>
-        <Cloth woven={t.woven} still={still} hang={{
-            ids: t.open.map(o => o.id), more: ids => <More open={ids.map(id => tags.get(id)!)} shown={n - ids.length} />,
-            above: id => <FinStands at={tags.get(id)!.item} />,
-            tag: id => <Tag open={tags.get(id)!} currency={t.currency}><Handling processingId={c.processingId} item={tags.get(id)!.item} about={tags.get(id)!.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>,
-            words: led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null,
-            title: 'All payments and receipts', about: 'A bigger shape is more money.',
-            legend: <>
-                <p className="max-w-[78ch] text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing hangs loose.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
-                <ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
-                    <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
-                </ul>
-                {/* Fin offers to lead from here, not beside the card: two buttons there looked like the same thing. There is one Fin: while it is open beside the page, it is not here too. */}
-                <div className="flex items-center gap-3 empty:hidden">{fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}<FinOffer /></div>
-            </>,
-        }} />
+        <Band open={t.open} still={still} words={led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null}>
+            {o => <Tag open={o} currency={t.currency}><Handling processingId={c.processingId} item={o.item} about={o.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>}
+        </Band>
+        {/* What was compared, and Fin's offer to lead: near the top and quiet, and not on the band, where a second button looked like the same thing. There is one Fin: while it is open beside the page, it is not here too. */}
+        <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:mt-9">
+            {fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden print:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}
+            <p className="min-w-0 max-w-[78ch] flex-1 basis-72 text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides{entries ? <>, and <a href="#entries" className={link}>{entries.count} {entries.count === 1 ? 'entry is' : 'entries are'} prepared</a></> : null}. {n === 0 ? t.notes.length ? '' : 'Nothing is open.' : n === 1 ? 'One is open.' : `${inWords(n)} are open.`}</p>
+            <FinOffer keeps className="shrink-0 sm:ml-auto" />
+        </div>
         {/* After what is open: an offer to look into it never pushes it off the first screen. */}
         <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} c={c} />
@@ -111,6 +106,14 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <div className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5"><Link href="/reports?print=1" className={n || notes.length ? button : primaryButton}><FileDown aria-hidden="true" size={17} />Download report</Link><Link href="/reports" className={button}>Open Reports</Link></div>
         </Part>
 
+        {/* The whole period at a glance, for whoever looks further: what needs a person is said at the top, and marked in it. */}
+        <section id="cloth" aria-labelledby="cloth-title" className={part}>
+            <h2 id="cloth-title" className={`${result} mb-1.5`}><Sign name="bank" size={40} />All payments and receipts</h2>
+            <Cloth woven={t.woven} open={t.open.map(o => o.id)} about="A bigger shape is more money." legend={<ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
+                <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
+            </ul>} />
+        </section>
+
         {/* When a check fell short this is what "See why" leads to, so then it stands open. */}
         {sound ? <Line id="how" sign="how" title="How FinGence checked" say={`${t.checks.passed} of ${t.checks.total} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`}>
             <div className="grid gap-x-16 gap-y-4 px-4 pb-3 pt-4 sm:px-5 @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -134,16 +137,37 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
 
-/** One open payment, on a tag that stands over the cloth: who, how much, what to do, and what a person can do about it (`children`). */
+/** How many cards have room beside each other on the band: up to three, and two on a phone. The rest are counted, with the way to them. */
+export const cardsIn = (room: number) => Math.max(room >= 292 ? 2 : 1, Math.min(3, Math.floor((room + 12) / 312)));
+
+/** What is open is the first thing under the headline, on the same band and as wide as the page: the first few cards, most serious first, and before them how many more there are. */
+function Band({ open, still, words, children }: { open: Open[]; still: boolean; /** What Fin says on its round. */ words: ReactNode; children: (o: Open) => ReactNode }) {
+    const band = useRef<HTMLDivElement>(null), [room, setRoom] = useState(1200), here = open.slice(0, cardsIn(room)), rest = open.slice(here.length);
+    useLayoutEffect(() => {
+        const element = band.current;
+        if (!element) return;
+        const fit = () => setRoom(element.clientWidth), observer = new ResizeObserver(fit);
+        fit(); observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    return <div ref={band} data-needs-band="" className="wide-ground selvedge pb-6 [--ground:var(--place)] print:pb-0">
+        <div className="dyed">{words}</div>
+        {rest.length ? <div className="dyed mb-3"><More open={rest} shown={here.length} /></div> : null}
+        {/* The cards end at the same height. Fin stands in a row of its own above them, so no card grows when it comes. */}
+        {here.length ? <ul aria-label="Needs you" className={`grid grid-rows-[auto_1fr] gap-x-3 print:break-inside-avoid ${still ? '' : 'rise-in'}`} style={{ gridTemplateColumns: `repeat(${here.length}, minmax(0, 1fr))` }}>{here.map(o => <li key={o.id} className="row-span-2 grid grid-rows-subgrid"><div><FinStands at={o.item} /></div>{children(o)}</li>)}</ul> : null}
+    </div>;
+}
+
+/** One open payment on its card: who, how much, what to do, and what a person can do about it (`children`). */
 function Tag({ open: o, currency, children }: { open: Open; currency: string; children: ReactNode }) {
-    return <div className="@container text-[var(--on-need)]">
-        <div className="overflow-hidden rounded-[22px] border-2 border-[var(--need-edge)] bg-[var(--need)] print:border-[1.5px] print:border-[var(--ink)]">
+    return <div className="@container flex min-w-0 flex-col text-[var(--on-need)]">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-[22px] border-2 border-[var(--need-edge)] bg-[var(--need)] print:border-[1.5px] print:border-[var(--ink)]">
             {/* Alone it is one row as wide as the page: the sign, who, how much, and one dark button. Narrower, the same things stand under each other. */}
-            <Link href={o.href} className="group block p-3.5 focus-visible:-outline-offset-4 focus-visible:outline-[var(--on-need)] @[20rem]:p-4 @[48rem]:grid @[48rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @[48rem]:items-center @[48rem]:gap-x-7 @[48rem]:px-7 @[48rem]:py-6">
-                <Sign name="unknown" size={44} className="float-right ml-3 hidden @[17rem]:block @[48rem]:float-none @[48rem]:row-span-2 @[48rem]:ml-0 @[48rem]:size-[76px]" />
+            <Link href={o.href} className="group flex flex-1 flex-col p-3.5 focus-visible:-outline-offset-4 focus-visible:outline-[var(--on-need)] @[20rem]:p-4 @[48rem]:grid @[48rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @[48rem]:items-center @[48rem]:gap-x-7 @[48rem]:px-7 @[48rem]:py-6">
+                <span className="block flex-1 @[48rem]:contents"><Sign name="unknown" size={44} className="float-right ml-3 hidden @[17rem]:block @[48rem]:float-none @[48rem]:row-span-2 @[48rem]:ml-0 @[48rem]:size-[76px]" />
                 <span className="block min-w-0 @[48rem]:self-end"><span className="block text-[14px] @[48rem]:text-[16px]">{o.date}</span> <span className="block text-[17px] font-bold leading-snug @[20rem]:text-[20px] @[48rem]:text-[26px] @[48rem]:leading-tight">{o.payee}</span></span>{' '}
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-[0.25em] text-[23px] font-bold leading-tight tracking-[-0.02em] tabular-nums @[14rem]:text-[30px] @[48rem]:row-span-2 @[48rem]:mt-0 @[48rem]:text-[42px]"><span className="text-[0.55em] font-semibold tracking-normal">{currency}</span> <span className="whitespace-nowrap">{o.amount}</span></span>{' '}
-                <span className="mt-1.5 block text-pretty text-[14px] leading-snug @[20rem]:text-[15px] @[48rem]:col-start-2 @[48rem]:row-start-2 @[48rem]:mt-1 @[48rem]:self-start @[48rem]:text-[17px]">{o.needs}</span>{' '}
+                <span className="mt-1.5 block text-pretty text-[14px] leading-snug @[20rem]:text-[15px] @[48rem]:col-start-2 @[48rem]:row-start-2 @[48rem]:mt-1 @[48rem]:self-start @[48rem]:text-[17px]">{o.needs}</span></span>{' '}
                 <span className="mt-3 flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--on-need)] px-2 text-[14px] font-semibold @[17rem]:gap-2 @[17rem]:px-5 @[17rem]:text-[15px] text-[var(--on-solid)] @[48rem]:col-start-4 @[48rem]:row-span-2 @[48rem]:row-start-1 @[48rem]:mt-0 @[48rem]:min-h-14 @[48rem]:text-[17px] print:hidden">See the details<ArrowRight aria-hidden="true" size={18} className="transition-transform group-hover:translate-x-0.5" /></span>
             </Link>
             {children}
@@ -165,7 +189,7 @@ function CheckFirst({ notes }: { notes: Today['notes'] }) {
     </section>;
 }
 
-/** Before the tags: that these are only the first, how many more there are, and the pages that list them. */
+/** Before the cards: that these are only the first, how many more there are, and the pages that list them. */
 function More({ open, shown }: { open: Open[]; shown: number }) {
     const places = [['/anomalies', 'Anomalies'], ['/reconciliation', 'Reconciliation']].flatMap(([href, name]) => { const n = open.filter(o => o.href === href).length; return n ? [{ href, name, n }] : []; });
     return <p className="text-[15px] leading-relaxed text-[var(--muted)]">{shown === 1 ? 'The first is' : `The first ${inWords(shown).toLowerCase()} are`} here. {open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} -my-2.5 inline-block py-2.5`}>{p.name}</Link></span>)}</p>;
@@ -178,7 +202,7 @@ function Sum({ label, value }: { label: ReactNode; value: string }) {
 
 /** What needed nobody: six counts, each a way to where it is shown. */
 /** A section of the page. */
-const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6';
+const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6', result = 'flex items-center gap-3 text-balance text-[25px] font-bold leading-[1.15] tracking-[-0.02em] @[46rem]:text-[28px]';
 const SIGN_OF: Record<StitchKind, SignName> = { agrees: 'both', dates: 'both', drafted: 'entry', waiting: 'way', loose: 'unknown', apart: 'aside' };
 function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
@@ -220,7 +244,7 @@ function Part({ id, sign, title, children, figure }: { id: string; sign: SignNam
     return <section id={id} aria-labelledby={`${id}-title`} className={part}>
         <div className={`grid gap-x-14 gap-y-5 ${figure ? '@[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
             <div className="min-w-0 max-w-[560px]">
-                <h2 id={`${id}-title`} className="mb-2.5 flex items-center gap-3 text-balance text-[25px] font-bold leading-[1.15] tracking-[-0.02em] @[46rem]:text-[28px]"><Sign name={sign} size={40} />{title}</h2>
+                <h2 id={`${id}-title`} className={`${result} mb-2.5`}><Sign name={sign} size={40} />{title}</h2>
                 {children}
             </div>
             {figure ? <div className="min-w-0">{figure}</div> : null}

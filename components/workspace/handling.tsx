@@ -54,6 +54,9 @@ const small = 'inline-flex min-h-11 items-center rounded-lg px-2.5 text-[14px] f
 /** The steps with a button of their own. An item is finished in the box for comments; while no comment can be written, that has a button too. */
 export const offered = (all: WorkAction[], comments: boolean) => all.filter(a => a !== 'DONE' || !comments);
 
+/** What Fin answers under a comment, unless the page has just said the very same. */
+export const unsaid = (stays: string | null, told?: string) => stays === told ? null : stays;
+
 /** For one open item: who has it, and what this person can do about it. Nothing where nobody signs in. */
 export function Handling({ processingId, item, names = [item], about, told, className = '' }: { /** What the page says already about how it closes, so Fin does not repeat it under a comment. */ told?: string; processingId: string; item: string; /** Every name it may have been noted under before (`namesOf`). */ names?: string[]; about: string; className?: string }) {
     const { viewRole, session } = useWorkspace(), work = useWork(), comments = usePaymentComments(processingId, item), fin = useFin()?.name ?? 'Fin';
@@ -83,7 +86,7 @@ export function Handling({ processingId, item, names = [item], about, told, clas
         </p> : null}
         <TeamWord processingId={processingId} item={item} className="mt-2" />
         <EarlierNotes processingId={processingId} names={names} className="mt-2" />
-        {comments.list.length ? <div className="mt-1.5"><CommentList list={comments.list} stays={comments.stays === told ? null : comments.stays} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} onAgain={id => void comments.again(id)} /></div> : null}
+        {comments.list.length ? <div className="mt-1.5"><CommentList list={comments.list} stays={unsaid(comments.stays, told)} name={fin} admin={comments.admin} busy={stop} onRemove={id => void comments.remove(id)} onAgain={id => void comments.again(id)} /></div> : null}
         {writing && comments.on ? <CommentBox mayBeNormal={comments.mayBeNormal} busy={stop} about={about} onSay={(said, normal) => void say(said, normal, false)} onDone={all.includes('DONE') ? said => void say(said, false, true) : null} onCancel={() => { first.forget(); setWriting(false); }} />
             : <div className={`-ml-2.5 flex flex-wrap ${now ? 'mt-0.5' : ''}`}>{may.map(a => <button key={a} type="button" className={small} disabled={stop} onClick={() => void act(a)}>{LABEL[a]}<span className="sr-only">: {about}</span></button>)}
                 {comments.on ? <button type="button" className={small} disabled={stop} onClick={() => setWriting(true)}>Comment<span className="sr-only">: {about}</span></button> : null}</div>}

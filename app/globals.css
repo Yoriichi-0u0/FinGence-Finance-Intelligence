@@ -562,7 +562,7 @@ input[aria-invalid="true"] {
   background: inherit;
 }
 /* The end of a band is a selvedge, the finished edge of a cloth: two more rows of the dye that thin out. */
-/* It lies over whatever comes next, which on Today is the loom. */
+/* It lies over whatever comes next. */
 .selvedge {
   z-index: 1;
 }
@@ -688,7 +688,7 @@ details[open] > summary .disclosure-chevron {
   animation: rise-in 0.35s ease-out both;
 }
 
-/* The cloth (components/woven/cloth.tsx) is woven once, left to right, the way time runs through it. */
+/* The months a run covers (components/workspace/team-work.tsx) are woven once, left to right, the way time runs. */
 .weave-in {
   animation: weave-in 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
 }
@@ -700,7 +700,7 @@ details[open] > summary .disclosure-chevron {
     clip-path: inset(0 0 0 0);
   }
 }
-/* What is open comes to hang from it once the cloth is there. */
+/* On the public page, what to choose comes once the two halves have met (components/showcase/welcome.tsx). */
 .hang-in {
   animation: hang-in 0.5s ease-out 1.35s both;
 }
