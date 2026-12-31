@@ -1,14 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { useId, useMemo, useRef, useState } from 'react';
-import { CircleAlert, CircleCheck, Gauge, Info } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { BANDS, OCR_MIN_CONFIDENCE, ocrChecks, processingConfidence, type Band } from '@/lib/confidence';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
+import { Sign } from '@/components/signs';
 import { useTechnicalDetail } from '@/components/workspace/context';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 
 const BAND: Record<Band, { label: string; line: string; tone: string; ring: string; bar: string }> = {
-    HIGH: { label: 'High confidence', line: 'Nearly all of the money was read, checked and explained.', tone: 'text-[var(--good-ink)]', ring: 'ring-[var(--good-line)] bg-[var(--good-soft)]', bar: 'bg-[var(--good)]' },
+    HIGH: { label: 'High confidence', line: 'Nearly all of the money was read, checked and explained.', tone: 'text-[var(--good-ink)]', ring: '', bar: 'bg-[var(--good)]' },
     CHECK: { label: 'Check advised', line: 'Most of the money is accounted for. Look at what fell short below.', tone: 'text-[var(--warn-ink)]', ring: 'ring-[var(--warn-line)] bg-[var(--warn-soft)]', bar: 'bg-[var(--warn)]' },
     LOW: { label: 'Low confidence', line: 'A large share of the money could not be fully accounted for. Do not rely on these figures yet.', tone: 'text-[var(--bad-ink)]', ring: 'ring-[var(--bad-line)] bg-[var(--bad-soft)]', bar: 'bg-[var(--bad)]' },
 };
@@ -24,14 +25,14 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
     const [pinned, setPinned] = useState(false), [hover, setHover] = useState(false), open = pinned || hover, id = useId();
     const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
     const band = c.status === 'MEASURED' ? BAND[c.band] : null;
-    return <section aria-label="Processing confidence" className={`relative rounded-2xl p-4 ring-1 ring-inset sm:p-5 ${band ? band.ring : 'bg-[var(--surface-subtle)] ring-[var(--border)]'} ${className}`}
+    return <section aria-label="Processing confidence" className={`card relative rounded-3xl p-4 sm:p-6 ${band?.ring ? `ring-1 ring-inset ${band.ring}` : ''} ${className}`}
         onMouseEnter={() => { if (leave.current) clearTimeout(leave.current); setHover(true); }} onMouseLeave={() => { leave.current = setTimeout(() => setHover(false), 150); }}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)] ${band?.tone ?? 'text-[var(--muted)]'}`}><Gauge aria-hidden="true" size={22} /></span>
+            <Sign name={!band ? 'aside' : c.status === 'MEASURED' && c.band === 'HIGH' ? 'sure' : 'problem'} size={52} />
             <div className="min-w-0 flex-[1_1_14rem]">
-                <p className="text-[12px] font-medium text-[var(--muted)]">Processing confidence</p>
+                <p className="text-[14px] text-[var(--muted)]">Processing confidence</p>
                 {c.status === 'MEASURED'
-                    ? <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[46px] font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-[56px]">{c.percent}%</span><span className={`text-sm font-semibold ${band!.tone}`}>{band!.label}</span></p>
+                    ? <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[38px] font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-[44px]">{c.percent}%</span><span className={`text-sm font-semibold ${band!.tone}`}>{band!.label}</span></p>
                     : <p className="text-xl font-semibold leading-tight">Incomplete</p>}
                 <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status === 'MEASURED' ? band!.line : c.reason}</p>
             </div>
@@ -40,8 +41,8 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
                 <Info aria-hidden="true" size={15} />How is this measured?
             </button>
         </div>
-        {c.status === 'MEASURED' ? <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface)] ring-1 ring-inset ring-[var(--border)]"><span className={`block h-full rounded-full ${band!.bar}`} style={{ width: `${c.percent}%` }} /></div> : null}
-        {open ? <div id={id} role="region" aria-label="How confidence is measured" className="mt-4 space-y-3 rounded-xl bg-[var(--surface)] p-4 text-sm shadow-[var(--shadow-panel)] ring-1 ring-inset ring-[var(--border)]">
+        {c.status === 'MEASURED' ? <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]"><span className={`block h-full rounded-full ${band!.bar}`} style={{ width: `${c.percent}%` }} /></div> : null}
+        {open ? <div id={id} role="region" aria-label="How confidence is measured" className="mt-4 space-y-3 rounded-xl bg-[var(--surface)] p-4 text-sm shadow-[var(--shadow-panel)] ring-1 ring-inset ring-[var(--edge)]">
             <p className="text-[var(--muted-strong)]">{CONFIDENCE_DEFINITION}</p>
             <ul className="space-y-2.5">
                 <Condition ok={c.status === 'MEASURED' && c.read.records === 0} title="Read reliably"

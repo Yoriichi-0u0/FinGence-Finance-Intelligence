@@ -41,7 +41,7 @@ function OneStory({ slug, today, step }: At) {
     useEffect(() => { let here = true; story(c).then(s => { if (!here) return; setTold(s); keepOnly([before, c, next]); if (next) void story(next).catch(() => undefined); }, () => { if (here) setFailed(true); }); return () => { here = false; }; }, [c, next, before, tries]);
     return <div data-story={slug}>
         {/* Lower than the other pages' headers, so a whole step fits on a projector. */}
-        <header className="wide-ground selvedge dyed mb-9 pb-4 [--ground:var(--place)] print:mb-4 print:pb-0">
+        <header className="wide-ground selvedge dyed mb-5 pb-3 [--ground:var(--place)] print:mb-4 print:pb-0">
             <p className="flex flex-wrap items-center gap-x-4 text-[14px] font-bold"><Link href="/cases" className="-my-2 inline-flex min-h-11 items-center gap-1.5 underline decoration-current/50 underline-offset-4 print:hidden"><ArrowLeft aria-hidden="true" size={16} />All use cases</Link><span className="tabular-nums">{n + 1} of {CASES.length}</span></p>
             <div className="mt-1 flex flex-col gap-x-8 gap-y-1.5 lg:flex-row lg:items-baseline"><h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] lg:shrink-0 lg:text-[36px]">{c.title}</h1><p className="text-pretty text-[16px] leading-snug sm:text-[17px]">{c.shows}</p></div>
         </header><FinHere />
@@ -71,8 +71,8 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
     return <div ref={whole} className="scroll-mt-20">
         <Days steps={steps} at={at} onGo={go} name={name} fin={!panel.open} />
         {/* On a screen one step stands there at a time. Paper has them all. */}
-        <div aria-live="polite" className="mt-6">{steps.map((x, i) => <section key={i} data-step={x.who} className={`print:mt-6 print:block print:break-inside-avoid ${i === at ? '' : 'hidden'}`}><Told s={s} step={x} name={name} /></section>)}</div>
-        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-8 flex items-center gap-3 border-t border-[var(--border)] bg-[var(--canvas)] px-4 py-3 sm:mx-0 sm:px-0 lg:bottom-0 print:hidden">
+        <div aria-live="polite" className="card mt-3 rounded-3xl p-4 sm:px-7 sm:py-2.5 print:border-0 print:p-0">{steps.map((x, i) => <section key={i} data-step={x.who} className={`print:mt-6 print:block print:break-inside-avoid ${i === at ? '' : 'hidden'}`}><Told s={s} step={x} name={name} /></section>)}</div>
+        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t border-[var(--border)] bg-[var(--tone-section)] px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border-0 sm:py-2.5 lg:bottom-0 print:hidden">
             <button type="button" className={`${button} max-sm:flex-1`} disabled={!at && !before} onClick={() => go(at - 1)}><ArrowLeft aria-hidden="true" size={18} />Back</button>
             {at < last ? <button type="button" className={`${primaryButton} max-sm:flex-1 sm:min-w-40`} onClick={() => go(at + 1)}>Next<ArrowRight aria-hidden="true" size={18} /></button>
                 : next ? <Link href={`/cases/${next.slug}`} className={`${primaryButton} max-sm:flex-1 sm:min-w-40`}>Next story<ArrowRight aria-hidden="true" size={18} /></Link> : <Link href="/cases" className={`${primaryButton} max-sm:flex-1`}>All use cases</Link>}
@@ -100,7 +100,7 @@ function Told({ s, step: x, name }: { s: Story; step: Step; name: string }) {
     return <div className="grid gap-x-14 gap-y-8 lg:min-h-[19rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"><div className="min-w-0">
         <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] font-semibold leading-snug sm:text-[20px]">{x.who === 'COLLEAGUE' ? <><ColleagueFace who={x.name} size={48} /><span>{x.name} <MadeUp /></span></> : x.who === 'FIN' ? <span className="text-[var(--brand-ink)]">{name}</span> : <span>{stepWords(x, name)}</span>}
             {x.who === 'END' && x.ending.how === 'PERSON' ? null : <span className="font-normal text-[var(--muted)]">{longDay(x.day)}</span>}</h2>
-        <div className="mt-4">{wordsOf(s, x, full)}</div>{full ? said : null}</div>
+        <div className="mt-3">{wordsOf(s, x, full)}</div>{full ? said : null}</div>
         <div className="min-w-0"><Drawing s={s} stage={stageAt(x)} />{full ? null : said}</div></div>;
 }
 /** The rule's reason and what to do stand beside the drawing in one glance. Under it is how the agent put it. */
@@ -112,7 +112,7 @@ function wordsOf(s: Story, x: Step, shares = false): ReactNode {
     if (x.who === 'BOOKS') { const has = pairsOf(s, 'seen')[0].books.map(b => `${COMPANY.currency} ${fromCents(BigInt(b.cents)).replace(/\B(?=(\d{3})+\.)/g, ',')}`); return <p className={big('')}>{!has.length ? 'The books have nothing for it.' : has.length === 1 ? `The books have ${has[0]}.` : has[0] === has[1] ? `The books have it twice: ${has.join(' and ')}.` : `The books have ${has.join(' and ')}.`}</p>; }
     if (x.who === 'COLLEAGUE') return <p className={big(x.comment.said)}>“{x.comment.said}”</p>;
     if (x.who === 'FIN') return <><p className={big(s.asks!.why, shares)}>{s.asks!.why}</p>
-        <p data-say="" className={`${small} border-l-[4px] border-[var(--need)] pl-4`}>{s.asks!.say}</p></>;
+        <p data-say="" className={`${small} border-l-[4px] border-[var(--border-strong)] pl-4`}>{s.asks!.say}</p></>;
     const words = <p className={x.ending.how !== 'PERSON' ? big(x.ending.text) : `text-pretty font-semibold leading-snug ${x.ending.text.length > 115 ? 'text-[20px] sm:text-[25px]' : 'text-[22px] sm:text-[28px]'}`}>{x.ending.text}</p>, Icon = ENDS[x.ending.how].icon;
     return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 rounded-2xl border-2 border-[var(--need-edge)] bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
         {x.later.map(c => <p key={c.id} className="mt-6 flex items-start gap-3 text-[17px] leading-snug sm:text-[19px]"><ColleagueFace who={c.madeUp!} size={36} /><span>“{c.said}”<span className="mt-1 block text-[15px] text-[var(--muted)]"><b className="font-semibold text-[var(--ink)]">{c.madeUp}</b> <MadeUp />, {longDay(dayOfComment(c))}</span></span></p>)}</>;

@@ -30,7 +30,7 @@ const field = "mt-1 block min-h-11 w-full rounded-lg border border-[var(--border
 function Severity({ value }: { value: "HIGH" | "MEDIUM" }) {
   const high = value === "HIGH";
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold ring-1 ring-inset ${high ? "bg-[var(--red-soft)] text-[var(--red)] ring-red-200" : "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200"}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset ${high ? "bg-[var(--red-soft)] text-[var(--red)] ring-red-200" : "bg-[var(--amber-soft)] text-[var(--amber)] ring-amber-200"}`}>
       <AlertTriangle aria-hidden="true" size={12} />{high ? "High" : "Medium"}
     </span>
   );
@@ -252,12 +252,12 @@ export default function AnomalyWorkspace() {
             ["Open reviews", String(analysis.counts.byReview.OPEN), `${analysis.counts.byReview.EXPLAINED} explained · ${analysis.counts.byReview.ESCALATED} escalated`, Flag, "var(--teal)"],
             ["Net signed movement", money(analysis.selection.currency, analysis.cashMovement.net), "Source bank amounts; not revenue or profit", CircleGauge, "var(--teal)"],
           ] as const).map(([label, value, note, Icon, color], index) => (
-            <article key={label} className={`panel-shadow min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 ${index === 3 ? "col-span-2 xl:col-span-1" : ""}`}>
+            <article key={label} className={`panel-shadow min-w-0 rounded-xl card p-4 sm:p-5 ${index === 3 ? "col-span-2 xl:col-span-1" : ""}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><p className="text-xs text-[var(--muted)]">{label}</p><p className="mt-2 break-words text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{value}</p></div>
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-50" style={{ color }}><Icon aria-hidden="true" size={20} /></span>
               </div>
-              <p className="mt-3 text-[11px] text-[var(--muted)]">{note}</p>
+              <p className="mt-3 text-xs text-[var(--muted)]">{note}</p>
             </article>
           ))}
         </section>
@@ -267,15 +267,15 @@ export default function AnomalyWorkspace() {
             {!analysis.candidates.length ? <div className="p-5"><EmptyState title="No review candidates" description="No rule produced a candidate for this business and period." /></div> : (<>
               <div className="thin-scrollbar hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">
+                  <thead className="bg-[var(--surface-subtle)] text-xs text-[var(--muted)]">
                     <tr>{["Severity", "Source row", "Counterparty and rules", "Signed amount", "Review"].map(h => <th key={h} className={`px-3 py-3 font-semibold ${h === "Signed amount" ? "text-right" : ""}`}>{h}</th>)}</tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)]">
                     {analysis.candidates.map(c => (
                       <tr key={c.rowId} className={selected?.rowId === c.rowId ? "bg-[var(--teal-soft)]/60" : "hover:bg-slate-50"}>
                         <td className="px-3 py-3"><Severity value={c.severity} /></td>
-                        <td className="px-3 py-3"><button type="button" onClick={() => setSelectedRow(c.rowId)} className="text-left font-semibold hover:text-[var(--teal)] hover:underline">{c.rowId}<span className="mt-0.5 block text-[11px] font-normal text-[var(--muted)]">{c.date} · Ref {c.reference}</span></button></td>
-                        <td className="px-3 py-3">{c.counterparty}<span className="mt-0.5 block text-[11px] text-[var(--muted)]">{c.findings.map(f => f.title).join(", ")}</span></td>
+                        <td className="px-3 py-3"><button type="button" onClick={() => setSelectedRow(c.rowId)} className="text-left font-semibold hover:text-[var(--teal)] hover:underline">{c.rowId}<span className="mt-0.5 block text-xs font-normal text-[var(--muted)]">{c.date} · Ref {c.reference}</span></button></td>
+                        <td className="px-3 py-3">{c.counterparty}<span className="mt-0.5 block text-xs text-[var(--muted)]">{c.findings.map(f => f.title).join(", ")}</span></td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{money(c.currency, c.signedAmount)}</td>
                         <td className="px-3 py-3"><StatusBadge status={reviewLabels[c.review.state]} /></td>
                       </tr>
@@ -322,7 +322,7 @@ export default function AnomalyWorkspace() {
                   <button type="button" disabled={busy !== null || selected.review.state === "ESCALATED"} onClick={() => review(selected, "ESCALATED")} className={primary}><Flag aria-hidden="true" size={15} /> Escalate</button>
                   <button type="button" disabled={busy !== null || selected.review.state === "OPEN"} onClick={() => review(selected, "OPEN")} className={secondary}><RotateCcw aria-hidden="true" size={15} /> Reopen</button>
                 </div>
-                <p className="mt-3 text-[11px] leading-4 text-[var(--muted)]">A candidate is a reason to review, not a fraud finding. Decisions are recorded with your account and audited; nothing is cleared automatically.</p>
+                <p className="mt-3 text-xs leading-4 text-[var(--muted)]">A candidate is a reason to review, not a fraud finding. Decisions are recorded with your account and audited; nothing is cleared automatically.</p>
               </div>
             )}
           </Panel>
@@ -342,7 +342,7 @@ export default function AnomalyWorkspace() {
                 <a className={primary} href={`${api}?action=report&format=pdf&${reportQuery}`} download><FileText aria-hidden="true" size={16} /> Download PDF</a>
                 <a className={secondary} href={`${api}?action=report&format=json&${reportQuery}`} download><FileJson aria-hidden="true" size={16} /> JSON evidence</a>
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--muted)]"><Download aria-hidden="true" size={12} /> Each download is audited and content-hashed. Separate downloads have their own generation time; source figures and references remain consistent.</p>
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--muted)]"><Download aria-hidden="true" size={12} /> Each download is audited and content-hashed. Separate downloads have their own generation time; source figures and references remain consistent.</p>
             </div>
           </Panel>
           <Panel title="Rules and evaluation" eyebrow={analysis.detectorVersion}>

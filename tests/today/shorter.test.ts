@@ -27,24 +27,24 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('the order', () => {
-    it('is the headline, what to check first, the open payments, then the cloth they are tied to', () => {
+    it('is the headline, what to check first, the open payments, then the figures, and the cloth after them', () => {
         const html = draw(all.february), at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('data-cloth'), at('How to read the cloth'), at('Done without you')];
+        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('Done without you'), at('data-cloth'), at('How to read the cloth')];
         expect(places).toEqual([...places].sort((a, b) => a - b));
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
         const source = readFileSync('components/demo/today.tsx', 'utf8');
-        for (const card of ['<FinReview', '<MonthEndCheck']) expect(source.indexOf(card)).toBeGreaterThan(source.indexOf('<Cloth'));
+        for (const card of ['<FinReview', '<MonthEndCheck']) expect(source.indexOf(card)).toBeGreaterThan(source.indexOf('</Band>'));
     });
 });
 
 describe('what stands open', () => {
     it('is everything that needs a person, in every kind of run', () => {
         for (const [name, c] of Object.entries(all)) {
-            const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${o.amount} ${o.needs}`));
+            const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${t.currency} ${o.amount} ${o.needs}`));
             if (t.open.length) expect(shown.length, name).toBeGreaterThan(0); if (t.open.length > shown.length) expect(first, name).toContain(`${t.open.length - shown.length} more need`);
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
-            if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account\./);
+            if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account: /);
             for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toContain(`${m.name.slice(0, 3)} ${m.word}`);
             // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
             const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));

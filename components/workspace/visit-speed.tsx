@@ -31,7 +31,7 @@ export function VisitSpeed() {
     return <Panel className="mt-5" title="Speed of this visit" eyebrow="This browser tab">
         {pages.length
             ? <Table caption="Speed of each page in this visit" columns={['Page', ...VITALS.map(v => COLUMNS[v])]}
-                rows={pages.map(p => [<code key="path" className="break-all text-[13px]">{p.path}</code>, ...VITALS.map(v => <Figure key={v} name={v} vital={p[v]} />)])} />
+                rows={pages.map(p => [<code key="path" className="break-all text-note">{p.path}</code>, ...VITALS.map(v => <Figure key={v} name={v} vital={p[v]} />)])} />
             : <p className="p-4 text-sm text-[var(--muted-strong)] sm:p-5">No figures yet. Open a few places, then come back here.</p>}
         <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">
             Measured by this browser while you use FinGence, and not sent or saved anywhere: the figures clear when the tab reloads or closes.

@@ -88,7 +88,7 @@ const WIDE = ['', 'text-[26px] sm:col-span-2 sm:text-[36px] xl:col-span-3', 'tex
 /** A tile is a piece of the cloth: the twelve months of its year on the loom, the ones it covers woven in. */
 function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     const years = yearsOf(piece.run.period);
-    return <div aria-hidden="true" className="flex flex-col gap-1.5 px-4 pt-5 text-[12px] font-medium text-[var(--muted)] sm:px-5">
+    return <div aria-hidden="true" className="flex flex-col gap-1.5 px-4 pt-5 text-xs font-medium text-[var(--muted)] sm:px-5">
         {years.map(y => <div key={y.year} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="tabular-nums">{y.year}</span>
             <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-8 sm:h-9' : 'h-14 sm:h-20'}`}><span data-months={`${y.first}/${y.last}`} className="weft weave-in rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
@@ -99,7 +99,7 @@ function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
 
 function Tile({ piece, heading: Heading, threads, wide, handled, busy, onOpen }: { piece: Piece; heading: 'h2' | 'h3'; threads: Threads; /** How many columns it takes, and the size of its title. */ wide: string } & Shown) {
     const { run, copies } = piece, title = titleOf(piece), work = handled(run.processingId);
-    return <li className={`on-loom relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
+    return <li className={`relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[var(--loom)] text-[var(--ink)] print:border print:border-[var(--border)] forced-colors:border ${wide} ${run.filesKept ? 'transition-shadow hover:shadow-[0_0_0_2px_var(--ink)]' : ''}`}>
         <Swatch piece={piece} threads={threads} />
         <div className="flex flex-1 flex-col gap-2 p-4 text-[var(--muted)] sm:p-5 [&>:not(h2,h3)]:text-[14px]">
             <Heading className="text-[length:inherit] font-semibold leading-tight tracking-[-0.025em] text-[var(--ink)]">{title}</Heading>
@@ -118,13 +118,13 @@ const COLUMNS: [SortBy, 'ascending' | 'descending'][] = [['period', 'descending'
 /** A table on a wide screen. On a phone the same rows stand as cards, so nothing scrolls sideways; the roles keep it a table there. */
 function List({ groups, view, threads, onSort, handled, busy, onOpen }: { groups: (Group & { count: string })[]; view: View; threads: Threads; onSort: (next: Partial<View>) => void } & Shown) {
     const cell = 'min-w-0 md:px-4 md:py-3.5 md:align-middle md:first:pl-5 md:last:pr-5';
-    return <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><table role="table" className="block w-full text-left text-[14px] text-[var(--muted)] md:table">
+    return <div className="overflow-hidden rounded-2xl card"><table role="table" className="block w-full text-left text-[14px] text-[var(--muted)] md:table">
         <caption className="sr-only">The team’s work</caption>
         <thead role="rowgroup" className="hidden md:table-header-group"><tr role="row" className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)]">
             {COLUMNS.map(([k, usual]) => {
                 const on = view.sort === k, Icon = !on ? ArrowUpDown : view.reversed ? ArrowUp : ArrowDown;
                 return <th key={k} role="columnheader" scope="col" aria-sort={on ? view.reversed ? usual === 'ascending' ? 'descending' : 'ascending' : usual : undefined} className="p-0 first:pl-1.5">
-                    <button type="button" className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-4 text-[13px] font-semibold hover:text-[var(--brand-ink)] ${on ? 'text-[var(--ink)]' : 'text-[var(--muted-strong)]'}`} onClick={() => onSort(on ? { reversed: !view.reversed } : { sort: k, reversed: false })}>{SORT[k]}<Icon aria-hidden="true" size={14} className={on ? '' : 'opacity-60'} /></button></th>;
+                    <button type="button" className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-4 text-note font-semibold hover:text-[var(--brand-ink)] ${on ? 'text-[var(--ink)]' : 'text-[var(--muted-strong)]'}`} onClick={() => onSort(on ? { reversed: !view.reversed } : { sort: k, reversed: false })}>{SORT[k]}<Icon aria-hidden="true" size={14} className={on ? '' : 'opacity-60'} /></button></th>;
             })}
             <th role="columnheader"><span className="sr-only">Open</span></th>
         </tr></thead>
@@ -155,22 +155,22 @@ function Calendar({ businesses, threads, handled, busy, onOpen }: { businesses: 
     useLayoutEffect(() => { const strip = loom.current?.querySelector<HTMLElement>('[aria-pressed="true"]'); if (loom.current && strip) loom.current.scrollLeft += Math.floor(strip.getBoundingClientRect().left - loom.current.getBoundingClientRect().left - 24); }, []);
     const across = { gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` };
     return <>
-        <div ref={loom} role="region" aria-label="The team’s work by month" tabIndex={0} className="on-loom thin-scrollbar relative overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--loom)] py-5 text-[var(--ink)]">
+        <div ref={loom} role="region" aria-label="The team’s work by month" tabIndex={0} className="thin-scrollbar relative overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--loom)] py-5 text-[var(--ink)]">
             <div className="px-5" style={{ minWidth: `${months.length * 3 + 2.5}rem` }}>
-                <div aria-hidden="true" className="grid text-[13px] text-[var(--muted)]" style={across}>{months.filter((_, i) => i % 12 === 0).map((m, i) => <span key={m} className="mb-1" style={{ gridColumn: `${i * 12 + 1} / span 12` }}><span className="sticky left-5 text-[15px] font-semibold text-[var(--ink)]">{m.slice(0, 4)}</span></span>)}{months.map(m => <span key={m} className="pb-2 text-center">{short(m)}</span>)}</div>
+                <div aria-hidden="true" className="grid text-note text-[var(--muted)]" style={across}>{months.filter((_, i) => i % 12 === 0).map((m, i) => <span key={m} className="mb-1" style={{ gridColumn: `${i * 12 + 1} / span 12` }}><span className="sticky left-5 text-[15px] font-semibold text-[var(--ink)]">{m.slice(0, 4)}</span></span>)}{months.map(m => <span key={m} className="pb-2 text-center">{short(m)}</span>)}</div>
                 {rows.map(({ business: b, strips, gaps, lanes }) => <section key={b.key} aria-label={[b.name, b.currency].filter(Boolean).join(', ')} className="border-t border-[var(--warp)] pb-4 pt-3">
                     <h2 className="sticky left-5 w-fit max-w-[78vw] text-[15px] font-semibold">{[b.name, b.currency].filter(Boolean).join(', ')}</h2>
                     <ul className="warp mt-2 grid gap-y-1.5" style={{ ...across, '--months': months.length, gridTemplateRows: `repeat(${lanes}, 2.75rem)` } as React.CSSProperties}>
                         {strips.map(s => { const { run } = s.piece, [from, to] = [months[s.from], months[s.to]]; return <Mover key={run.processingId} piece={s.piece}><li className="min-w-0 px-px" style={{ gridColumn: `${s.from + 1} / ${s.to + 2}`, gridRow: s.lane + 1 }}>
                             <button type="button" aria-pressed={s.piece === chosen} title={titleOf(s.piece)} onClick={() => setPicked(run.processingId)} style={{ background: threadOf(threads, s.piece) }}
-                                className="flex h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg border-2 border-transparent px-1 text-[13px] font-semibold text-[var(--loom)] aria-pressed:shadow-[inset_0_0_0_3px_var(--loom)] hover:brightness-110">
+                                className="flex h-11 w-full min-w-0 items-center justify-center gap-2 rounded-lg border-2 border-transparent px-1 text-note font-semibold text-[var(--on-thread)] aria-pressed:shadow-[inset_0_0_0_3px_var(--loom)] hover:brightness-110">
                                 <span aria-hidden="true" className="sticky left-6 right-4 truncate">{from === to ? short(from) : `${short(from)} to ${short(to)}`}{s.to - s.from > 4 ? `, ${whoDid(run)}` : ''}</span><span className="sr-only">{titleOf(s.piece)}, {b.name}, {whoDid(run)}</span></button></li></Mover>; })}
-                        {gaps.map(({ from, to }) => <li key={from} className="min-w-0 px-px" style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: 1 }}><span className="flex h-11 items-center justify-center rounded-lg border-2 border-dashed border-[var(--need)] px-1 text-[13px] font-semibold text-[var(--need)]"><span aria-hidden="true" className="truncate">{from === to ? short(months[from]) : `${short(months[from])} to ${short(months[to])}${to - from > 1 ? ' missing' : ''}`}</span><span className="sr-only">{from === to ? `${monthName(months[from])} is missing` : `${periodLabel(`${months[from]}/${months[to]}`)} are missing`}</span></span></li>)}
+                        {gaps.map(({ from, to }) => <li key={from} className="min-w-0 px-px" style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: 1 }}><span className="flex h-11 items-center justify-center rounded-lg border-2 border-dashed border-[var(--on-need)] bg-[var(--need)] px-1 text-note font-semibold text-[var(--on-need)]"><span aria-hidden="true" className="truncate">{from === to ? short(months[from]) : `${short(months[from])} to ${short(months[to])}${to - from > 1 ? ' missing' : ''}`}</span><span className="sr-only">{from === to ? `${monthName(months[from])} is missing` : `${periodLabel(`${months[from]}/${months[to]}`)} are missing`}</span></span></li>)}
                     </ul>
                 </section>)}
                 {rows.some(r => r.gaps.length) ? <p className="sticky left-5 w-fit max-w-[78vw] text-[14px] text-[var(--muted)]">Dashed months are missing: nobody has processed them, though the months around them are done.</p> : null}
             </div>
         </div>
-        <ol aria-label="The chosen period" aria-live="polite" className="mt-4 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"><PieceRow key={chosen.run.processingId} piece={chosen} business handled={handled(chosen.run.processingId)} busy={busy} onOpen={onOpen} /></ol>
+        <ol aria-label="The chosen period" aria-live="polite" className="mt-4 overflow-hidden rounded-2xl card"><PieceRow key={chosen.run.processingId} piece={chosen} business handled={handled(chosen.run.processingId)} busy={busy} onOpen={onOpen} /></ol>
     </>;
 }

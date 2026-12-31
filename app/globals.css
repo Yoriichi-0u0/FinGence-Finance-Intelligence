@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "Woven", dyed.
- * A plain white (or near-black) page with dark words and edges that can be seen. Colour is kept for what means something:
- *   the dye of the place one is in (top bar and band), six thread colours for the records, blue for money in and orange for
- *   money out, green for settled, yellow for what needs a person, red for something wrong.
+ * FinGence design system: "Woven", dyed, on three tones.
+ * The page is a quiet grey, a section on it is white (or lifted out of the dark), and a part inside a section is a pale inset.
+ * So the tone says where something begins and ends, and no line has to. `.card` carries the tones; see there.
+ * Colour is kept for what means something: the dye of the place one is in (top bar and band), six thread colours for the
+ *   records, blue for money in and orange for money out, green for settled, red for something wrong. Yellow is for what needs a
+ *   person and nothing else, not for a caution either, so it is always the first thing seen.
  * None of these is ever the only sign: a word, a count, an arrow or a tick says the same.
  * Every colour is a token, so the whole app has a light and a dark theme: the system setting by default, or the choice saved
  * by the theme switch (data-theme on <html>).
@@ -14,34 +16,36 @@
  */
 :root {
   color-scheme: light;
-  --canvas: #ffffff;
-  --surface: #ffffff;
-  --surface-subtle: #f3f3f6;
-  --surface-sunken: #e4e4ea;
+  --canvas: #dbdfeb;
+  --tone-section: #ffffff;
+  --tone-part: #edeff6;
+  --tone-deep: #d3d8e5;
+  --surface: var(--tone-section);
+  --surface-subtle: var(--tone-part);
+  --surface-sunken: var(--tone-deep);
   --ink: #111116;
   --muted: #3b3b45;
   --muted-strong: #25252d;
-  --border: #aaaab3;
+  /* The ground one is on, for what has to be cut out of it: the halo of a label, the ring of a mark. A card sets its own. */
+  --here: var(--canvas);
+  /* A line between two things in one section, and the edge of a card: on a screen its tone is enough, on paper it is a line. */
+  --border: #c6cad8;
+  --edge: var(--border);
   --border-strong: #5b5a66;
 
   /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
      two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
-  --thread-1: #008bd0;
+  --thread-1: #007ab8;
   --thread-2: #0000aa;
-  --thread-3: #ec0199;
+  --thread-3: #d8018c;
   --thread-4: #ba5903;
   --thread-5: #7c00f2;
-  --thread-6: #48474e;
+  --thread-6: #56565c;
   --warp: rgb(17 17 22 / 0.14);
-  /* The loom the cloth hangs on: dark in both themes, so the threads are bright on it. They are the dark theme's threads. */
-  --loom: #131318;
-  --loom-1: #52d8f2;
-  --loom-2: #597aff;
-  --loom-3: #ef499d;
-  --loom-4: #ee7721;
-  --loom-5: #cd8bfe;
-  --loom-6: #ededf6;
-  --loom-warp: rgb(255 255 255 / 0.13);
+  /* The loom the cloth hangs on is a section like any other. */
+  --loom: var(--tone-section);
+  /* Words on a strip dyed in a thread colour. */
+  --on-thread: #ffffff;
   /* The dye of each place: its top bar and the band under it, with white words. `none` is every page outside the five. */
   --place-today: #2b34c4;
   --place-documents: #04585c;
@@ -85,6 +89,16 @@
   --press-line: #5b5a66;
   --press: #ffffff;
   --press-hover: #e3e4ff;
+  /* The signs (components/signs.tsx): a dark outline and flat fills. Never yellow, which is for what needs a person. */
+  --sign-line: #16161d;
+  --sign-paper: #ffffff;
+  --sign-blue: #6aa6ff;
+  --sign-sky: #b9dcff;
+  --sign-green: #63d297;
+  --sign-orange: #ff9a62;
+  --sign-red: #ff7f78;
+  --sign-violet: #b7a0ff;
+  --sign-grey: #cbd0df;
   --cyan: #087aa6;
   --violet: #7c2fd0;
 
@@ -93,11 +107,12 @@
   --good-ink: #005236;
   --good-soft: #d5f5e1;
   --good-line: #3f9a70;
-  --warn: #7a3e00;
+  /* A caution: orange, never the yellow of what needs a person. */
+  --warn: #8f3300;
   --on-warn: #ffffff;
-  --warn-ink: #5c2e00;
-  --warn-soft: #fff3b8;
-  --warn-line: #a88a00;
+  --warn-ink: #6e2600;
+  --warn-soft: #ffe3d3;
+  --warn-line: #c9703c;
   --bad: #a80f1b;
   --bad-ink: #86000c;
   --bad-soft: #ffe4e1;
@@ -114,12 +129,12 @@
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
   --shadow-panel: 0 0 #0000;
   --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 44px -18px rgb(0 0 0 / 0.24);
-  --chart-grid: #c9c8d2;
+  --chart-grid: #c6cad8;
   --chart-in: var(--thread-1);
   --chart-out: var(--thread-4);
   --chart-net: var(--ink);
   /* Money in, as words. */
-  --in-ink: #004c75;
+  --in-ink: #003f61;
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -143,14 +158,14 @@
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #0b0b0f;
-    --surface: #17171c;
-    --surface-subtle: #202026;
-    --surface-sunken: #33333b;
+    --canvas: #0b0b10;
+    --tone-section: #23242e;
+    --tone-part: #353640;
+    --tone-deep: #43454f;
     --ink: #fafaff;
-    --muted: #d3d2dc;
+    --muted: #dddce6;
     --muted-strong: #ecebf4;
-    --border: #6c6b76;
+    --border: #555662;
     --border-strong: #a5a4b1;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
@@ -162,9 +177,9 @@
     --fin: #3d7bff;
     --fin-edge: #4568dc;
     --attention: #d3302f;
-    --band: #202026;
+    --band: #23242e;
     --band-line: #6b6a77;
-    --routine: #d3d2dc;
+    --routine: #dddce6;
     --tick: #83eab9;
     --brand: #c3c7ff;
     --brand-strong: #dcdeff;
@@ -173,36 +188,37 @@
     --brand-line: #8f96f5;
     --brand-solid: #5560ee;
     --brand-solid-hover: #424cd8;
-    --press: #17171c;
+    --press: #23242e;
     --press-hover: #2c3178;
+    --sign-line: #08080c;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
     --good: #5fd39f;
     --good-ink: #83eab9;
     --good-soft: #143826;
     --good-line: #3f9a70;
-    --warn: #ffd60a;
-    --warn-ink: #ffe97a;
-    --warn-soft: #3b3200;
-    --warn-line: #a88a00;
+    --warn: #ffab7d;
+    --warn-ink: #ffcdb3;
+    --warn-soft: #552a14;
+    --warn-line: #c9703c;
     --bad: #ffb4ab;
     --bad-ink: #ffdad6;
     --bad-soft: #4a1a17;
     --bad-line: #c4685f;
     --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #3d3d47;
+    --chart-grid: #555662;
     --rail-mark: #bec2ff;
     --rail-muted: #c7c5d0;
     --rail-ink: #e4e1e9;
     --band-good: #70dba8;
     --band-muted: #dcdbe4;
     --need-edge: #ffd60a;
+    --on-thread: #0b0b10;
     --on-warn: #111116;
     --on-good: #111116;
     --press-line: #a5a4b1;
-    --in-ink: #52d8f2;
-    --loom: #17171c;
+    --in-ink: #a6eefc;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
   }
@@ -210,14 +226,14 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #0b0b0f;
-    --surface: #17171c;
-    --surface-subtle: #202026;
-    --surface-sunken: #33333b;
+    --canvas: #0b0b10;
+    --tone-section: #23242e;
+    --tone-part: #353640;
+    --tone-deep: #43454f;
     --ink: #fafaff;
-    --muted: #d3d2dc;
+    --muted: #dddce6;
     --muted-strong: #ecebf4;
-    --border: #6c6b76;
+    --border: #555662;
     --border-strong: #a5a4b1;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
@@ -229,9 +245,9 @@
     --fin: #3d7bff;
     --fin-edge: #4568dc;
     --attention: #d3302f;
-    --band: #202026;
+    --band: #23242e;
     --band-line: #6b6a77;
-    --routine: #d3d2dc;
+    --routine: #dddce6;
     --tick: #83eab9;
     --brand: #c3c7ff;
     --brand-strong: #dcdeff;
@@ -240,36 +256,37 @@
     --brand-line: #8f96f5;
     --brand-solid: #5560ee;
     --brand-solid-hover: #424cd8;
-    --press: #17171c;
+    --press: #23242e;
     --press-hover: #2c3178;
+    --sign-line: #08080c;
     --cyan: #2fa9e6;
     --violet: #9a5cf0;
     --good: #5fd39f;
     --good-ink: #83eab9;
     --good-soft: #143826;
     --good-line: #3f9a70;
-    --warn: #ffd60a;
-    --warn-ink: #ffe97a;
-    --warn-soft: #3b3200;
-    --warn-line: #a88a00;
+    --warn: #ffab7d;
+    --warn-ink: #ffcdb3;
+    --warn-soft: #552a14;
+    --warn-line: #c9703c;
     --bad: #ffb4ab;
     --bad-ink: #ffdad6;
     --bad-soft: #4a1a17;
     --bad-line: #c4685f;
     --rail: #0e0e13;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
-    --chart-grid: #3d3d47;
+    --chart-grid: #555662;
     --rail-mark: #bec2ff;
     --rail-muted: #c7c5d0;
     --rail-ink: #e4e1e9;
     --band-good: #70dba8;
     --band-muted: #dcdbe4;
     --need-edge: #ffd60a;
+    --on-thread: #0b0b10;
     --on-warn: #111116;
     --on-good: #111116;
     --press-line: #a5a4b1;
-    --in-ink: #52d8f2;
-    --loom: #17171c;
+    --in-ink: #a6eefc;
     --place-reports: #1a5c1f;
     --place-none: #00528c;
   }
@@ -283,7 +300,7 @@
   :root:not([data-theme="light"]) {
     --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
     --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
-    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-orange-100: #4a2a14; --color-orange-950: #ffe3d1; --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
     --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
     --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
     --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
@@ -298,7 +315,7 @@
   :root[data-theme="dark"] {
     --color-slate-50: #1f1f27; --color-slate-100: #25252d; --color-slate-200: #393841; --color-slate-300: #57565f; --color-slate-400: #86858f; --color-slate-500: #9b9aa4; --color-slate-600: #b7b5bf; --color-slate-700: #cdcbd5; --color-slate-800: #e1dee9; --color-slate-900: #efecf8; --color-slate-950: #f8f5ff;
     --color-amber-50: #341f0f; --color-amber-100: #3b2515; --color-amber-200: #583f2d; --color-amber-300: #755945; --color-amber-700: #ffa35c; --color-amber-800: #ffbb89; --color-amber-900: #ffcdab; --color-amber-950: #ffe3d1;
-    --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
+    --color-orange-100: #4a2a14; --color-orange-950: #ffe3d1; --color-red-50: #311916; --color-red-200: #583b37; --color-red-500: #ff7b6e; --color-red-800: #ff9f94; --color-red-900: #ffbfb8;
     --color-green-50: #152a1f; --color-green-100: #1e3327; --color-green-200: #3d5246; --color-green-800: #6dd8a5;
     --color-emerald-50: #152a1f; --color-emerald-100: #1e3327; --color-emerald-200: #3d5246; --color-emerald-800: #6dd8a5; --color-emerald-900: #81ecb8; --color-emerald-950: #92fdc8;
     --color-teal-50: #22265c; --color-teal-100: #2d3267; --color-teal-200: #444980; --color-teal-300: #696da7; --color-teal-500: #8c94ff; --color-teal-600: #99a1ff; --color-teal-700: #a7adff; --color-teal-800: #b8bcff; --color-teal-900: #ccceff; --color-teal-950: #e3e3ff;
@@ -355,9 +372,9 @@
     --press-hover: rgb(255 255 255 / 0.16);
     --press-line: #ffffff;
     --bad-ink: #ffffff;
-    --warn-soft: var(--need);
-    --warn-ink: var(--on-need);
-    --warn-line: var(--need);
+    --warn-soft: #ffffff;
+    --warn-ink: var(--place);
+    --warn-line: #ffffff;
     --need-edge: var(--on-need);
   }
   /* The sign over Fin's head stands on the band itself: the yellow of what needs a person, and white for the rest. */
@@ -365,25 +382,12 @@
     --fin-alert: var(--need);
     --fin-sign: #ffffff;
   }
-  /* The cloth on its loom: its threads, months, names and outlines. Not the note that opens over it, which is a card. */
-  .on-loom {
-    --thread-1: var(--loom-1);
-    --thread-2: var(--loom-2);
-    --thread-3: var(--loom-3);
-    --thread-4: var(--loom-4);
-    --thread-5: var(--loom-5);
-    --thread-6: var(--loom-6);
-    --warp: var(--loom-warp);
-    --canvas: var(--loom);
-    --ink: #ffffff;
-    --muted: #e6e5ee;
-    --muted-strong: #e6e5ee;
-    --brand: #ffffff;
-    --surface-sunken: #3a3a44;
-    /* A button on the loom, as on the band: its edge and its words are white. */
-    --press: transparent;
-    --press-hover: rgb(255 255 255 / 0.16);
-    --press-line: #ffffff;
+}
+
+/* On a screen the tones say where a card ends. Forced colours draw a transparent edge as a line by themselves. */
+@media screen {
+  :root {
+    --edge: transparent;
   }
 }
 
@@ -396,6 +400,20 @@
   --font-weight-bold: 600;
   --font-weight-extrabold: 600;
   --font-weight-black: 600;
+}
+
+/* Small print: never under 14 px on a phone, where it is read at arm's length; a step smaller from 640 px up. */
+@utility text-note {
+  font-size: 14px;
+  @media (width >= 40rem) {
+    font-size: 13px;
+  }
+}
+@media (width < 40rem) {
+  :root {
+    --text-xs: 0.875rem;
+    --text-xs--line-height: calc(1.25 / 0.875);
+  }
 }
 
 @layer base {
@@ -494,6 +512,19 @@ input[aria-invalid="true"] {
 .panel-shadow {
   box-shadow: var(--shadow-panel);
 }
+/* A section on the page. What lies inside it gets the next tone by itself: a card in a card is a part, and what is subtle in that
+   lies deeper still. In a layer, so a utility on the element can still choose another ground. */
+@layer components {
+  .card {
+    border: 1px solid var(--edge);
+    background: var(--surface);
+    --here: var(--surface);
+  }
+  .card > * {
+    --surface: var(--tone-part);
+    --surface-subtle: var(--tone-deep);
+  }
+}
 
 /* Long lists below the fold (the evidence view on Documents) are laid out only when they come near the screen.
    `auto` remembers each size once drawn, so the scrollbar does not jump. Not for table rows: it has no effect there. */
@@ -526,11 +557,12 @@ input[aria-invalid="true"] {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 -100vmax;
+  /* A pixel up, under the piece before it: at an uneven zoom two pieces that only meet show a line between them. */
+  inset: -1px -100vmax 0;
   background: inherit;
 }
 /* The end of a band is a selvedge, the finished edge of a cloth: two more rows of the dye that thin out. */
-/* It lies over whatever comes next, which on Today is the loom. */
+/* It lies over whatever comes next. */
 .selvedge {
   z-index: 1;
 }
@@ -656,7 +688,7 @@ details[open] > summary .disclosure-chevron {
   animation: rise-in 0.35s ease-out both;
 }
 
-/* The cloth (components/woven/cloth.tsx) is woven once, left to right, the way time runs through it. */
+/* The months a run covers (components/workspace/team-work.tsx) are woven once, left to right, the way time runs. */
 .weave-in {
   animation: weave-in 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
 }
@@ -668,7 +700,7 @@ details[open] > summary .disclosure-chevron {
     clip-path: inset(0 0 0 0);
   }
 }
-/* What is open comes to hang from it once the cloth is there. */
+/* On the public page, what to choose comes once the two halves have met (components/showcase/welcome.tsx). */
 .hang-in {
   animation: hang-in 0.5s ease-out 1.35s both;
 }

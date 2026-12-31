@@ -52,7 +52,7 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     });
     it('keeps the entries: every group with its accounts and amount, what waits, and that nothing is posted', () => {
         if (!t.entries) return;
-        for (const said of [t.entries.title, 'Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.', ...t.entries.groups.flatMap(g => [g.what, g.how, g.amount]), ...(t.entries.waiting ? [`more wait${t.entries.waiting === 1 ? 's for its' : ' for their'} account.`] : [])]) expect(text).toContain(said);
+        for (const said of [t.entries.title, 'Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.', ...t.entries.groups.flatMap(g => [g.what, g.how, g.amount]), ...(t.entries.waiting ? [`more wait${t.entries.waiting === 1 ? 's for its' : ' for their'} account: ${t.entries.waitsFor}.`] : [])]) expect(text).toContain(said);
         link('/reconciliation#reconciliation-outcome', 'See each one and its reason'); link('#entries', `${t.entries.count}`);
     });
     it('keeps the cash: in, out, the net, the balance, the plan with its range, and the line', () => {
@@ -63,7 +63,7 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     it('keeps every month with how it stands, and both ways to the report', () => {
         if (t.months) { for (const said of [t.months.title, t.months.detail]) expect(text).toContain(said); for (const m of t.months.list) expect(html, m.period).toMatch(new RegExp(`title="${m.name}"[^>]*>${m.name.slice(0, 3)}</abbr>(?:(?!</li>).)*${m.word}`, 's')); }
         else expect(text).toContain(`The ${t.period} report is ready`);
-        expect(text).toContain('The report sets out the cash, the reconciliation, every unusual record and how it was all checked.'); link('/reports?print=1', 'Download report'); link('/reports', 'Open Reports');
+        expect(text).toContain('The report sets out cash, reconciliation, every unusual record and how it was checked.'); link('/reports?print=1', 'Download report'); link('/reports', 'Open Reports');
     });
     it('keeps how it was checked: every stage with its checks, what confidence means, and the limits', () => {
         for (const line of traceOf(runs[name].stages, false)) { expect(text).toContain(line.text); if (line.checks?.total) expect(text).toContain(`${line.checks.passed} of ${line.checks.total}`); if (line.state !== 'done' && line.detail) expect(text).toContain(line.detail); }

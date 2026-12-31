@@ -32,7 +32,7 @@ export function CandlesDrawn({ weeks, months, planned, currency, last }: { weeks
     const choose = (v: Every) => { setEvery(v); setAt(null); setOver(null); }, words = now < n ? candleWords(list[now], every, currency, last) : plannedWords(ahead[now - n], currency);
 
     return <figure className="m-0" data-candles={every}>
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-[var(--muted)] sm:gap-x-5 sm:text-[14px]">
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-note text-[var(--muted)] sm:gap-x-5 sm:text-[14px]">
             <div role="group" aria-label="One candle for each" className="mr-1 flex gap-2 print:hidden">{(['WEEK', 'MONTH'] as const).map(v => <button key={v} type="button" aria-pressed={every === v} onClick={() => choose(v)} className={`${chip(every === v)} pointer-coarse:min-h-11`}>{v === 'WEEK' ? 'Weeks' : 'Months'}</button>)}</div>
             <span className="flex items-center gap-3.5"><span className="flex items-center gap-1.5"><Sign turn="GREW" />Grew</span><span className="flex items-center gap-1.5"><Sign turn="FELL" />Fell</span></span>
             <Show on={average} set={setAverage} sample={<line x1="0" x2="20" y1="6" y2="6" stroke="var(--ink)" strokeWidth="2.5" />}>{back}-{one} average</Show>
@@ -50,16 +50,16 @@ export function CandlesDrawn({ weeks, months, planned, currency, last }: { weeks
                     <g key={every} className="flow-in">
                         {before ? <g data-before=""><path d={edge('high')} fill="none" {...DOTS} /><path d={edge('low')} fill="none" {...DOTS} /></g> : null}
                         {list.map((k, i) => <Body key={k.from} k={k} x={xOf(i)} wide={body} y={y} />)}
-                        {average && mean ? <g data-average=""><path d={mean} fill="none" stroke="var(--surface)" strokeWidth={small ? 3.5 : 4.5} strokeLinejoin="round" /><path d={mean} fill="none" stroke="var(--ink)" strokeWidth={small ? 2 : 2.5} strokeLinejoin="round" strokeLinecap="round" /></g> : null}
-                        {lows.map(l => <path key={l.i} data-low="" d={`M${l.x} ${l.y + 5}l5.5 9h-11z`} fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.5" />)}
-                        {said.map(l => <text key={l.i} x={l.at} y={l.y + 28 + l.down} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{l.words}</text>)}
+                        {average && mean ? <g data-average=""><path d={mean} fill="none" stroke="var(--here)" strokeWidth={small ? 3.5 : 4.5} strokeLinejoin="round" /><path d={mean} fill="none" stroke="var(--ink)" strokeWidth={small ? 2 : 2.5} strokeLinejoin="round" strokeLinecap="round" /></g> : null}
+                        {lows.map(l => <path key={l.i} data-low="" d={`M${l.x} ${l.y + 5}l5.5 9h-11z`} fill="var(--ink)" stroke="var(--here)" strokeWidth="1.5" />)}
+                        {said.map(l => <text key={l.i} x={l.at} y={l.y + 28 + l.down} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--ink)" stroke="var(--here)" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{l.words}</text>)}
                         {list.map((k, i) => <Flows key={k.from} k={k} x={xOf(i)} wide={body} {...{ zero, tall }} />)}
                     </g>
                     {ahead.length ? <g data-plan="">
-                        <line x1={cut} x2={cut} y1={TOP - 6} y2={bottom} stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" /><text x={cut + 6} y={ahead.at(-1)!.balance > list[n - 1].close ? TOP + high - 6 : TOP + 5} fontSize={small ? 12 : 13} fontWeight="600" fill="var(--ink)" stroke="var(--surface)" strokeWidth="4" paintOrder="stroke">{ahead.length < planned.length && right - cut > 89 ? `Next ${ahead.length} planned` : 'Planned'}</text>
+                        <line x1={cut} x2={cut} y1={TOP - 6} y2={bottom} stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" /><text x={cut + 6} y={ahead.at(-1)!.balance > list[n - 1].close ? TOP + high - 6 : TOP + 5} fontSize={small ? 12 : 13} fontWeight="600" fill="var(--ink)" stroke="var(--here)" strokeWidth="4" paintOrder="stroke">{ahead.length < planned.length && right - cut > 89 ? `Next ${ahead.length} planned` : 'Planned'}</text>
                         {tested.length ? <path d={`${line([start, ...tested.map((p): [number, number] => [xOf(n + ahead.indexOf(p)), y(p.high!)])])}${line([...tested].reverse().map((p): [number, number] => [xOf(n + ahead.indexOf(p)), y(p.low!)])).replace('M', 'L')}Z`} fill="var(--ink)" opacity=".16" /> : null}
                         <path d={line([start, ...ahead.map((p, i): [number, number] => [xOf(n + i), y(p.balance)])])} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeDasharray="1 6" strokeLinecap="round" />
-                        {ahead.map((p, i) => <circle key={p.period} cx={xOf(n + i)} cy={y(p.balance)} r={small ? 3 : 4} fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />)}
+                        {ahead.map((p, i) => <circle key={p.period} cx={xOf(n + i)} cy={y(p.balance)} r={small ? 3 : 4} fill="var(--here)" stroke="var(--ink)" strokeWidth="2" />)}
                         {flows.map((p, i) => <Flows key={p.period} k={p} x={xOf(n + i)} wide={body} {...{ zero, tall }} pattern={id} />)}
                     </g> : null}
                     <line x1={left} x2={every === 'MONTH' ? right : cut} y1={zero} y2={zero} stroke="var(--ink)" strokeWidth="1.5" />
@@ -99,7 +99,7 @@ function Reading({ candle: k, plan: p, pairs, every, currency, last, back, more 
     return <div data-reading="" aria-hidden="true" className="rounded-xl border border-[var(--border)] px-3.5 py-3 sm:flex sm:items-center sm:gap-8 sm:px-4 print:hidden">
         <p className="min-w-0 sm:w-[17rem] sm:shrink-0"><span className="block text-[16px] font-semibold leading-snug">{k ? spanWords(k, every, last) : p ? monthWords(p.period) : ''}</span>
             <span className="mt-0.5 flex items-center gap-1.5 text-[15px] leading-snug">{k ? <>{turn === 'SAME' ? null : <Icon size={17} strokeWidth={2.6} className={turn === 'FELL' ? 'text-[var(--chart-out)]' : 'text-[var(--chart-in)]'} />}{turnWords(k, currency)}</> : 'Planned, not happened yet'}</span>
-            <span className="mt-0.5 block min-h-[1.25em] text-[13px] leading-tight text-[var(--muted)]">{k ? k.newLow ? `Lower than in the ${back} ${more} before` : k.average === null ? '' : `Average of ${back} ${more}: ${amount(k.average)}` : p?.low === null ? 'Not tested this far ahead' : ''}</span></p>
-        <dl className={`mt-2.5 grid grow gap-x-3 gap-y-2 sm:mt-0 ${pairs ? 'grid-cols-2' : 'grid-flow-col grid-cols-3 grid-rows-2'}`}>{cells.map(([name, v], i) => <div key={i} className="min-w-0"><dt className="min-h-[1.25em] text-[12px] leading-tight text-[var(--muted)] sm:text-[13px]">{name}</dt><dd className="m-0 min-h-[1.3em] text-[14px] font-semibold leading-snug tabular-nums sm:text-[16px]">{v ?? ''}</dd></div>)}</dl>
+            <span className="mt-0.5 block min-h-[1.25em] text-note leading-tight text-[var(--muted)]">{k ? k.newLow ? `Lower than in the ${back} ${more} before` : k.average === null ? '' : `Average of ${back} ${more}: ${amount(k.average)}` : p?.low === null ? 'Not tested this far ahead' : ''}</span></p>
+        <dl className={`mt-2.5 grid grow gap-x-3 gap-y-2 sm:mt-0 ${pairs ? 'grid-cols-2' : 'grid-flow-col grid-cols-3 grid-rows-2'}`}>{cells.map(([name, v], i) => <div key={i} className="min-w-0"><dt className="min-h-[1.25em] text-xs leading-tight text-[var(--muted)] sm:text-[13px]">{name}</dt><dd className="m-0 min-h-[1.3em] text-[14px] font-semibold leading-snug tabular-nums sm:text-[16px]">{v ?? ''}</dd></div>)}</dl>
     </div>;
 }

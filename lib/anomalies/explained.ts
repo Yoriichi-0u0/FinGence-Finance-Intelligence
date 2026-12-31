@@ -1,6 +1,8 @@
 import type { ProcessingContext } from '../demo/pipeline';
 import { formatValue, money } from '../grounded-qa/facts';
+import { MADE_TWICE } from './patterns';
 import { contradictsItself, countAnomalies, type Explained, type ResolvedAnomaly } from './resolve';
+import { patternsOf } from './rules';
 
 /**
  * What a person's reason may settle. "This looks unusual" is a judgement, so someone who knows the payment can answer it, by name. A
@@ -47,4 +49,24 @@ export function whyItStays(c: ProcessingContext, r: { bankRecordId: string | nul
     if (bank && entries.length === 1 && BigInt(entries[0].signedCents) < 0n !== BigInt(bank.signedCents) < 0n) { const way = (cents: string) => BigInt(cents) < 0n ? 'out' : 'in'; return `The bank has it as money ${way(bank.signedCents)} and your books as money ${way(entries[0].signedCents)}, so it stays open until that is corrected.`; }
     if (bank && entries.length === 1 && entries[0].signedCents !== bank.signedCents) return `The bank has ${amount(BigInt(bank.signedCents))} and your books ${amount(BigInt(entries[0].signedCents))}, so it stays open until one of them is corrected.`;
     return entries.length ? 'Your books hold it in a way that does not agree with the bank, so it stays open until that is corrected.' : 'Your books do not hold it, so it stays open until it is entered there.';
+}
+
+/** An open record, as `needsYou` and the reconciliation give it. */
+type OpenRecord = { bankRecordId: string | null; ledgerRecordIds: string[] };
+const anomalyOf = (c: ProcessingContext, r: OpenRecord) => c.outputs.anomalyResolution?.items.find(a => a.row.rowId === r.bankRecordId);
+/** The bank shows it and the books have nothing for it, not even an entry that does not agree. */
+const isMissing = (r: OpenRecord, a?: ResolvedAnomaly) => !!r.bankRecordId && !r.ledgerRecordIds.length && !a?.booked && !a?.disputed;
+/** What ends an open record. `books`: bank or books have to change. `reason`: somebody who knows the payment has to say that it is right. */
+export function whatEndsIt(c: ProcessingContext, r: OpenRecord): { books: boolean; reason: boolean; text: string } {
+    const a = anomalyOf(c, r), patterns = a ? patternsOf(a) : [], books = !a?.booked, reason = patterns.length > 0;
+    // Where the two sides differ, or the bank contradicts itself, its own sentence says more than the general one below.
+    const own = (books && !isMissing(r, a)) || (a && contradictsItself(a)) ? whyItStays(c, r) : null;
+    if (own) return { books, reason, text: own };
+    const until = [...(books ? ['the books hold it'] : []), ...(reason ? ['somebody who knows says that it is right'] : [])].join(' and ');
+    return { books, reason, text: `It stays open until ${until}${patterns.some(p => MADE_TWICE.has(p.ruleId)) ? ', or until the money is back and the books hold both' : ''}.` };
+}
+/** The same for the person who has to act: where an entry in the books is all it takes, nobody has to mark anything as done. */
+export function howItCloses(c: ProcessingContext, r: OpenRecord): string {
+    const a = anomalyOf(c, r), { reason, text } = whatEndsIt(c, r);
+    return isMissing(r, a) && !reason && !(a && contradictsItself(a)) ? 'It closes by itself once the new ledger holds it.' : text;
 }

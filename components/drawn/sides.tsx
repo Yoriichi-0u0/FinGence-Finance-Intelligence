@@ -14,7 +14,7 @@ function monthsOf(from: string, days: number) {
     // A period that starts on the last days of a month would write two names on one place.
     return list.length > 1 && list[1].at < 5 ? list.slice(1) : list;
 }
-const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" width="26" height="14" className="shrink-0">{kind === 'need' ? <line x1="2" x2="18" y1="7" y2="7" stroke="var(--need-edge)" strokeWidth="6" /> : null}<line x1="1" x2={kind === 'agrees' || kind === 'late' ? 25 : 17} y1="7" y2="7" {...STROKE[kind]} />{kind === 'waits' || kind === 'need' || kind === 'unsaid' ? <circle cx="19" cy="7" r="4.5" fill={kind === 'need' ? 'var(--need)' : 'var(--canvas)'} stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth="2" /> : null}</svg>;
+const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" width="26" height="14" className="shrink-0">{kind === 'need' ? <line x1="2" x2="18" y1="7" y2="7" stroke="var(--need-edge)" strokeWidth="6" /> : null}<line x1="1" x2={kind === 'agrees' || kind === 'late' ? 25 : 17} y1="7" y2="7" {...STROKE[kind]} />{kind === 'waits' || kind === 'need' || kind === 'unsaid' ? <circle cx="19" cy="7" r="4.5" fill={kind === 'need' ? 'var(--need)' : 'var(--here)'} stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth="2" /> : null}</svg>;
 
 /**
  * Bank above and books below, from the first day to the last. A thread for every record that both have; where one side has nothing, the thread
@@ -23,32 +23,32 @@ const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" wid
 export function SidesDrawn({ context, whole, bank, books, difference }: { context: ProcessingContext; /** Whether these are all the figures, with nothing left out. */ whole: boolean; bank: string; books: string; difference: ReactNode }) {
     const s = useMemo(() => sidesOf(context), [context]);
     const side = (name: string, value: string) => <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[15px] font-semibold text-[var(--muted-strong)]">{name}</span> <b className="text-[24px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums sm:text-[34px]">{value}</b></p>;
-    if (!s) return <section aria-label="Bank and books" className="mb-8 grid gap-4 sm:grid-cols-2">{side('Your bank', bank)}{side('Your books', books)}<p className="text-[15px] text-[var(--muted)]">{difference}</p></section>;
+    if (!s) return <section aria-label="Bank and books" className="card mb-4 grid gap-4 rounded-3xl p-4 sm:grid-cols-2 sm:p-6">{side('Your bank', bank)}{side('Your books', books)}<p className="text-[15px] text-[var(--muted)]">{difference}</p></section>;
     const x = (d: number) => across(d, s.days), months = monthsOf(s.from, s.days), { counts: n } = s, /* So many that they would melt into a block stand as thin lines. */ fine = new Set(s.threads.filter(t => t.kind === 'agrees').map(t => t.bank)).size > 120;
     const from = (t: Thread) => t.bank ?? t.tied ?? null, path = (t: Thread) => from(t) !== null && t.books !== null ? `M${x(from(t)!)} 0C${x(from(t)!)} ${HIGH * 0.45} ${x(t.books)} ${HIGH * 0.55} ${x(t.books)} ${HIGH}` : t.bank !== null ? `M${x(t.bank)} 0V${HIGH * LOOSE}` : `M${x(t.books!)} ${HIGH}V${HIGH * (1 - LOOSE)}`;
     const dot = (cx: number, y: number) => `M${cx} ${y}h0.001`, line = { fill: 'none', vectorEffect: 'non-scaling-stroke' as const };
-    return <figure aria-label="Bank and books" className="m-0 mb-8 print:break-inside-avoid">
+    return <figure aria-label="Bank and books" className="card m-0 mb-4 rounded-3xl p-4 sm:p-6 print:break-inside-avoid">
         {side('Your bank', bank)}
         <svg aria-hidden="true" width="100%" height={HIGH + 6} viewBox={`0 -3 100 ${HIGH + 6}`} preserveAspectRatio="none" className="mt-2 block overflow-visible">
             <g className="thread-in">{(['agrees', 'late', 'waits', 'unsaid', 'need'] as const).map(kind => s.threads.filter(t => t.kind === kind).map(t => { const loose = from(t) === null || t.books === null, end = x((t.bank ?? t.books)!), y = t.bank !== null ? HIGH * LOOSE : HIGH * (1 - LOOSE); return <g key={`${kind} ${t.bank} ${t.books} ${t.tied}`}>
                 {kind === 'need' ? <path {...line} d={path(t)} stroke="var(--need-edge)" strokeWidth="7" /> : null}<path {...line} d={path(t)} {...STROKE[kind]} {...(kind === 'agrees' && fine ? { strokeWidth: 1, strokeOpacity: 0.6 } : {})} />
-                {loose ? <><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth={kind === 'need' ? 19 : 12} /><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need)' : 'var(--canvas)'} strokeWidth={kind === 'need' ? 14 : 8} /></> : null}
+                {loose ? <><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need-edge)' : 'var(--thread-6)'} strokeWidth={kind === 'need' ? 19 : 12} /><path {...line} d={dot(end, y)} strokeLinecap="round" stroke={kind === 'need' ? 'var(--need)' : 'var(--here)'} strokeWidth={kind === 'need' ? 14 : 8} /></> : null}
             </g>; }))}</g>
             <path {...line} d={`M0 0H100M0 ${HIGH}H100`} stroke="var(--ink)" strokeWidth="4" />
             {/* The hole on the side that has nothing. */}
-            {s.threads.filter(t => t.kind !== 'agrees' && (from(t) === null || t.books === null)).map(t => <path key={`${t.kind} ${t.bank} ${t.books}`} {...line} d={dot(x((t.bank ?? t.books)!), t.bank === null ? 0 : HIGH)} strokeLinecap="round" stroke="var(--canvas)" strokeWidth="10" />)}
+            {s.threads.filter(t => t.kind !== 'agrees' && (from(t) === null || t.books === null)).map(t => <path key={`${t.kind} ${t.bank} ${t.books}`} {...line} d={dot(x((t.bank ?? t.books)!), t.bank === null ? 0 : HIGH)} strokeLinecap="round" stroke="var(--here)" strokeWidth="10" />)}
         </svg>
-        <div aria-hidden="true" className="relative mt-1.5 h-5 text-[12px] text-[var(--muted)] sm:text-[13px]">{months.map((m, i) => <span key={m.iso} className={`absolute whitespace-nowrap ${months.length > 6 && i % 3 ? 'max-sm:hidden' : ''}`} style={{ left: `${m.at}%` }}>{named(m.iso, months.length < 3 || !i)}</span>)}</div>
+        <div aria-hidden="true" className="relative mt-1.5 h-5 text-xs text-[var(--muted)] sm:text-[13px]">{months.map((m, i) => <span key={m.iso} className={`absolute whitespace-nowrap ${months.length > 6 && i % 3 ? 'max-sm:hidden' : ''}`} style={{ left: `${m.at}%` }}>{named(m.iso, months.length < 3 || !i)}</span>)}</div>
         <div className="mt-1">{side('Your books', books)}</div>
-        <figcaption className="mt-4 border-t border-[var(--border)] pt-3.5">
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+        <figcaption className="mt-4">
+            <ul className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 sm:text-[15px]">
                 <li className="flex items-center gap-2"><Mark kind="agrees" /><span><b className="font-semibold tabular-nums">{n.agrees}</b> agree</span></li>
                 {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span><b className="font-semibold tabular-nums">{n.late}</b> agree across two months</span></li> : null}
                 {n.waits ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{n.waits}</b> explained by a rule</span></li> : null}
                 {n.unsaid ? <li className="flex items-center gap-2"><Mark kind="unsaid" /><span><b className="font-semibold tabular-nums">{n.unsaid}</b> not explained yet</span></li> : null}
                 {n.need ? <li className="flex items-center gap-2"><Mark kind="need" /><span><b className="font-semibold tabular-nums">{n.need}</b> {n.need === 1 ? 'needs' : 'need'} you</span></li> : whole && !n.unsaid ? <li className="flex items-center gap-2"><Check aria-hidden="true" size={17} className="text-[var(--good)]" />Nothing here needs your attention</li> : null}
             </ul>
-            <p className="mt-2.5 text-pretty text-[15px] leading-relaxed text-[var(--muted)]">{difference}</p>
+            <p className="mt-2.5 text-pretty text-[15px] leading-normal sm:leading-relaxed text-[var(--muted)]">{difference}</p>
         </figcaption>
     </figure>;
 }

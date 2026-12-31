@@ -134,7 +134,7 @@ function DailyCalls({ daily, days, since }: { daily: Day[]; days: number; since:
                 {b.ok ? <span className={`block bg-[var(--chart-in)] ${b.problem ? 'mt-[2px]' : 'rounded-t-[4px]'}`} style={{ height: `${(b.ok / max) * 100}%` }} /> : null}
             </div>)}
         </div>
-        <div className="mt-2 flex justify-between text-[11px] text-[var(--muted)] tabular-nums"><span>{buckets[0]?.label}</span><span>{buckets.at(-1)?.label}</span></div>
+        <div className="mt-2 flex justify-between text-xs text-[var(--muted)] tabular-nums"><span>{buckets[0]?.label}</span><span>{buckets.at(-1)?.label}</span></div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--muted-strong)]">
             <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--chart-in)]" />Answered</span>
             <span className="inline-flex items-center gap-2"><CircleAlert aria-hidden="true" size={13} className="text-[var(--warn)]" />Refused, failed or withheld</span>
@@ -158,7 +158,7 @@ function EventRow({ event: e }: { event: Event }) {
                     <span className="block text-xs text-[var(--muted)]">{when(beganAt(c))} · {who(c.by)}{c.byItself ? ' · started by itself' : ''} · {(c.latencyMs / 1000).toFixed(1)} s · {usd(c.estimatedUsd)}</span></span>
                 <ChevronRight aria-hidden="true" size={16} className="disclosure-chevron mt-1 shrink-0 text-[var(--muted)] transition-transform" />
             </summary>
-            <dl className="mx-4 mb-4 grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl bg-[var(--surface-subtle)] p-3 text-xs ring-1 ring-inset ring-[var(--border)] sm:mx-5">
+            <dl className="mx-4 mb-4 grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl bg-[var(--surface-subtle)] p-3 text-xs ring-1 ring-inset ring-[var(--edge)] sm:mx-5">
                 {([['Feature', `${featureLabel(c.feature)} (${c.feature})`], ['Started', startedBy(c)], ['Provider and model', `${c.provider} · ${c.model}`], ['Key', c.keyLabel ?? 'not named'], ['Request', c.requestId ?? '—'],
                     ['Tokens', tokens(c.inputTokens, c.outputTokens)], ['Estimated cost', usd(c.estimatedUsd)], ['Time', `${c.latencyMs} ms`], ['Outcome', `${c.status}${c.verdict ? ` · ${c.verdict}` : ''}${c.reasonCode ? ` · ${c.reasonCode}` : ''}`],
                     ...(c.processingId ? [['Processing', c.processingId]] : [])] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt className="text-[var(--muted)]">{k}</dt><dd className="min-w-0 break-all">{v}</dd></div>)}
@@ -186,20 +186,20 @@ function EventRow({ event: e }: { event: Event }) {
             <ChevronRight aria-hidden="true" size={16} className="disclosure-chevron mt-1 shrink-0 text-[var(--muted)] transition-transform" />
         </summary>
         <div className="space-y-3 px-4 pb-4 sm:px-5">
-            <div className="overflow-hidden rounded-xl ring-1 ring-inset ring-[var(--border)]">
+            <div className="overflow-hidden rounded-xl ring-1 ring-inset ring-[var(--edge)]">
                 <Table caption="Documents in this run" numeric={[4, 5]} columns={['Document', 'Read by', 'Decision', 'Checks', 'Tokens', 'Cost']} rows={r.documents.map(d => [
                     <span key="n" className="break-all">{d.name}<span className="block text-xs text-[var(--muted)]">{d.format} · {d.role?.replace('_', ' ').toLowerCase() ?? 'role not identified'}</span></span>,
                     <span key="m">{METHOD[d.method] ?? d.method}{d.model ? <span className="block text-xs text-[var(--muted)]">{d.model}{d.receiptMode === 'REPLAYED' ? ' (replayed, no new call)' : ''}</span> : null}</span>,
                     <span key="d" className={d.decision === 'AUTO_ACCEPTED' ? 'text-[var(--good-ink)]' : 'font-semibold text-[var(--warn-ink)]'}>{d.decision === 'AUTO_ACCEPTED' ? 'Accepted' : d.decision === 'QUARANTINED' ? 'Set aside' : 'Unavailable'}</span>,
                     d.checks ? `${d.checks - d.failedChecks} of ${d.checks}` : <span key="c" className="text-[var(--muted)]">{d.method === 'EXACT_SIGNATURE' ? 'Known layout' : '—'}</span>, tokens(d.inputTokens, d.outputTokens), usd(d.estimatedUsd)])} />
             </div>
-            {stages.length ? <ol aria-label="Stages" className="grid gap-1.5 sm:grid-cols-2">{stages.map((s, i) => <li key={s.title} className="flex min-w-0 items-center gap-2 rounded-lg bg-[var(--surface-subtle)] px-3 py-1.5 text-xs ring-1 ring-inset ring-[var(--border)]">
+            {stages.length ? <ol aria-label="Stages" className="grid gap-1.5 sm:grid-cols-2">{stages.map((s, i) => <li key={s.title} className="flex min-w-0 items-center gap-2 rounded-lg bg-[var(--surface-subtle)] px-3 py-1.5 text-xs ring-1 ring-inset ring-[var(--edge)]">
                 <span className="w-4 text-[var(--muted)] tabular-nums">{i + 1}</span><span className="min-w-0 flex-1 truncate">{s.title}</span>
                 <span className={s.decision === 'AUTO_ACCEPTED' ? 'text-[var(--good-ink)]' : 'font-semibold text-[var(--warn-ink)]'}>{s.decision === 'AUTO_ACCEPTED' ? 'Verified' : s.failedChecks ? `${s.failedChecks} check${s.failedChecks === 1 ? '' : 's'} failed` : 'Set aside'}</span></li>)}</ol> : null}
             {e.calls.length ? <p className="text-xs text-[var(--muted-strong)]">AI calls in this job: {e.calls.map(c => `${featureLabel(c.feature)}${c.byItself ? ', started by itself,' : ''} ${STATUS[c.status]} (${c.model}, ${(c.latencyMs / 1000).toFixed(1)} s, ${usd(c.estimatedUsd)})`).join('; ')}.</p> : null}
             {detail ? detail.documents.map(d => {
                 const failing = d.checks.filter(c => !c.passed);
-                return <details key={d.ordinal} className="rounded-xl bg-[var(--surface-subtle)] p-3 text-xs ring-1 ring-inset ring-[var(--border)]">
+                return <details key={d.ordinal} className="rounded-xl bg-[var(--surface-subtle)] p-3 text-xs ring-1 ring-inset ring-[var(--edge)]">
                     <summary className="cursor-pointer font-semibold">{d.name}: {failing.length ? `${failing.length} check${failing.length === 1 ? '' : 's'} not passed` : d.checks.length ? `all ${d.checks.length} layout checks passed` : 'known layout, read by fixed rules'}</summary>
                     <p className="mt-2 text-[var(--muted-strong)]">{d.reason}</p>
                     <ul className="mt-2 space-y-1">{d.checks.map(c => <li key={c.id} className={c.passed ? '' : 'font-semibold text-[var(--warn-ink)]'}>{c.passed ? '✓' : '✗'} {c.label}: {c.detail}</li>)}{d.disclosures.map((x, i) => <li key={`d${i}`}>• {x}</li>)}{d.notes.map((x, i) => <li key={`n${i}`}>◦ {x}</li>)}</ul>

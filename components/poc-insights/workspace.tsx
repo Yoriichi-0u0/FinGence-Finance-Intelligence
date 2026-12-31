@@ -136,7 +136,7 @@ export default function PocInsightsWorkspace({ view }: { view: 'transactions' | 
 
 function Totals({ data: d }: { data: PocInsights }) {
     const items = [['Source rows', String(d.totals.rows), `${d.selection.businessId} · ${d.selection.period}`], ['Bank credits', money(d.selection.currency, d.totals.credits), `${d.totals.creditRows} credit rows`], ['Bank debits', money(d.selection.currency, d.totals.debits), `${d.totals.debitRows} debit rows`], ['Net signed movement', money(d.selection.currency, d.totals.net), 'Selected month; not revenue or profit']];
-    return <section aria-label="Selected month cash movement" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{items.map(([label, value, hint]) => <div key={label} className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"><p className="text-xs text-[var(--muted-strong)]">{label}</p><p className="my-2 whitespace-nowrap text-xl font-semibold tabular-nums">{value}</p><p className="text-xs text-[var(--muted)]">{hint}</p></div>)}</section>;
+    return <section aria-label="Selected month cash movement" className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{items.map(([label, value, hint]) => <div key={label} className="min-w-0 rounded-xl card p-5"><p className="text-xs text-[var(--muted-strong)]">{label}</p><p className="my-2 whitespace-nowrap text-xl font-semibold tabular-nums">{value}</p><p className="text-xs text-[var(--muted)]">{hint}</p></div>)}</section>;
 }
 function TransactionRows({ data: d }: { data: PocInsights }) {
     return <Panel title="Source transactions" eyebrow={`${d.filteredTotals.rows} filtered rows · net ${money(d.selection.currency, d.filteredTotals.net)}`}>

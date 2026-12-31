@@ -10,7 +10,7 @@ import { plainMessage, ROLE_LABEL, useWorkspace, type WorkspaceRole } from './co
 import { ComingLater, PaperFlow } from './paper-flow';
 
 const field = 'mt-1.5 block min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus-visible:border-[var(--brand)]';
-const card = 'rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-panel)] sm:p-6';
+const card = 'rounded-2xl card p-5 shadow-[var(--shadow-panel)] sm:p-6';
 const errorText = 'rounded-xl bg-[var(--bad-soft)] px-3 py-2 text-sm text-[var(--bad-ink)] ring-1 ring-inset ring-[var(--bad-line)]';
 
 const POINTS = [
@@ -26,7 +26,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             <PaperFlow />
             <div className="relative flex items-center gap-3">
                 <Image src="/branding/FinGence_Logo_96.png" width={44} height={44} alt="" unoptimized className="size-10 rounded-xl ring-1 ring-white/10 lg:size-11" />
-                <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-[11px] text-[var(--rail-muted)]">Finance + Intelligence</span></span>
+                <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-xs text-[var(--rail-muted)]">Finance + Intelligence</span></span>
             </div>
             <div className="relative mt-10 hidden max-w-md lg:block">
                 <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Finance and accounting papers, read by AI and checked by code.</h2>

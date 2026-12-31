@@ -95,9 +95,21 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
     it.each(CONTROLS.flatMap(([mark, grounds]) => grounds.map(ground => [mark, ground])))('%s can be seen on %s', (mark, ground) => {
         expect(contrast(value(theme, mark), value(theme, ground))).toBeGreaterThanOrEqual(3);
     });
-    it('gives a card an edge that can be seen, without making it as loud as a button', () => {
-        for (const ground of ['--canvas', '--surface']) expect(contrast(value(theme, '--border'), value(theme, ground)), ground).toBeGreaterThanOrEqual(2);
-        expect(contrast(value(theme, '--border'), value(theme, '--canvas'))).toBeLessThan(contrast(value(theme, '--border-strong'), value(theme, '--canvas')));
+    // The owner, 30 December 2026: "Background color and section shouldn't be the same color." So the tone says where a section is, and no edge has to.
+    it('has three grounds that anybody can tell apart without a line: the page, a section on it, and a part inside a section', () => {
+        const [page, section, part] = ['--canvas', '--tone-section', '--tone-part'].map(t => value(theme, t));
+        for (const vision of Object.keys(SEEN) as (keyof typeof SEEN)[]) { expect(apart(page, section, vision), `page and section, ${vision}`).toBeGreaterThanOrEqual(8); expect(apart(section, part, vision), `section and part, ${vision}`).toBeGreaterThanOrEqual(4); expect(apart(page, part, vision), `page and part, ${vision}`).toBeGreaterThanOrEqual(4); }
+        expect(contrast(page, section)).toBeGreaterThanOrEqual(1.25); expect(contrast(section, part)).toBeGreaterThanOrEqual(1.12);
+        expect(value(theme, '--surface')).toBe(section); expect(value(theme, '--surface-subtle')).toBe(part);
+    });
+    it('keeps the lines inside a section quieter than the edge of a button', () => {
+        expect(contrast(value(theme, '--border'), value(theme, '--surface'))).toBeGreaterThanOrEqual(1.4);
+        expect(contrast(value(theme, '--border'), value(theme, '--surface'))).toBeLessThan(contrast(value(theme, '--border-strong'), value(theme, '--surface')) / 2);
+    });
+    // Yellow is for what needs a person and nothing else, so a caution has to be another colour at a glance.
+    it('keeps every other colour away from the yellow of what needs a person', () => {
+        const hue = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; }, need = hue(value(theme, '--need'));
+        for (const t of ['--warn', '--warn-soft', '--warn-ink', '--warn-line', '--good', '--good-soft', '--bad', '--bad-soft', ...THREADS]) if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - need), t).toBeGreaterThanOrEqual(20);
     });
     // Yellow alone is lost on white, so what needs a person has a dark edge around the yellow: one of the two always shows.
     it('shows what needs a person on every ground', () => {
@@ -143,7 +155,7 @@ describe.each(Object.entries(THEMES))('Material colour in the %s theme', (name, 
         it.each(OLD_PAGE_GROUNDS)('older pages get a neutral grey for %s too', ground => {
             expect(chroma(value(theme, ground))).toBeLessThan(0.02);
         });
-        it('lifts a surface by making it lighter: page, card, raised, sunken', () => {
+        it('lifts a surface by making it lighter: page, section, part, and what lies in a part', () => {
             const steps = ['--canvas', '--surface', '--surface-subtle', '--surface-sunken'].map(t => lightness(value(theme, t)));
             for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
         });
@@ -188,7 +200,7 @@ describe('choosing a theme', () => {
 
 /**
  * Dyed: each place has a colour of its own, on the top bar and the band under it. Everything on the band is written in the
- * `.dyed` scope, so a button or a badge made for a white page reads there too. The cloth hangs on a dark loom in both themes.
+ * `.dyed` scope, so a button or a badge made for a white section reads there too.
  */
 const scoped = (theme: Record<string, string>, selector: string, more: Record<string, string> = {}) => ({ ...theme, ...more, ...merged(r => r.selector === selector) });
 describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, theme) => {
@@ -204,24 +216,47 @@ describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, them
     });
     it('no two places share a colour', () => { expect(new Set(PLACE_IDS.map(p => value(theme, `--place-${p}`))).size).toBe(PLACE_IDS.length); });
 
-    const loom = scoped(theme, '.on-loom');
-    it('threads stand out on the loom as they are drawn there, and can be told apart', () => {
-        for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(loom, thread), LOOK[look][1], value(loom, '--loom')), value(loom, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
-        for (const [vision, least] of [['everyone', 15], ['red-blind people', 8], ['green-blind people', 8]] as const) expect(THREADS.flatMap((a, i) => THREADS.slice(i + 1).filter(b => apart(value(loom, a), value(loom, b), vision) < least).map(b => `${a} and ${b}, ${vision}`))).toEqual([]);
+    // The cloth hangs in a section like any other, so what is open is the loudest thing on the page and not the weave.
+    it('threads stand out on the loom as they are drawn there', () => {
+        expect(value(theme, '--loom')).toBe(value(theme, '--surface'));
+        for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(theme, thread), LOOK[look][1], value(theme, '--loom')), value(theme, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
     });
-    it('words read on a strip of the team calendar in every colour, and so does a missing month on the loom', () => {
-        for (const thread of THREADS) expect(contrast(value(loom, '--loom'), value(loom, thread)), thread).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(value(loom, '--need'), value(loom, '--loom'))).toBeGreaterThanOrEqual(7);
-    });
-    it('words, the outline of a stitch and the focus ring read on the loom', () => {
-        expect(contrast(value(loom, '--ink'), value(loom, '--surface-sunken'))).toBeGreaterThanOrEqual(7);
-        expect(contrast(value(loom, '--press-line'), value(loom, '--loom'))).toBeGreaterThanOrEqual(3); expect(loom['--press']).toBe('transparent');
-        for (const ink of ['--ink', '--muted', '--muted-strong', '--brand']) expect(contrast(value(loom, ink), value(loom, '--loom')), ink).toBeGreaterThanOrEqual(7);
+    it('words read on a strip of the team calendar in every colour, and so does a missing month', () => {
+        for (const thread of THREADS) expect(contrast(value(theme, '--on-thread'), value(theme, thread)), thread).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(value(theme, '--on-need'), value(theme, '--need'))).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--need-edge'), value(theme, '--loom'))).toBeGreaterThanOrEqual(7);
     });
 });
+it('leaves the button of what needs a person off paper, where it was a black block with black words', () => {
+    const signal = readFileSync('components/demo/signal.tsx', 'utf8'); expect(signal).toMatch(/className=\{`inline-flex min-h-12 [^`]* print:hidden[^`]*\$\{SOLID\[it\.level\]\.verb\}`\}/);
+});
+it('never writes or rules a line in the yellow of what needs a person: on a white section nobody could read it', () => {
+    const files = [...['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).map(f => `${d}/${f}`))].filter(f => f.endsWith('.tsx'));
+    expect(files.filter(f => /\b(?:text|border|ring|outline|decoration)-\[var\(--need\)\]/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    const team = readFileSync('components/workspace/team-work.tsx', 'utf8');
+    expect(team).toMatch(/border-dashed border-\[var\(--on-need\)\] bg-\[var\(--need\)\][^"]*text-\[var\(--on-need\)\]/); expect(team).toContain('text-[var(--on-thread)]'); expect(team).not.toContain('text-[var(--loom)]');
+});
+it('gives every card its tone from one rule, and what lies inside it the next one, so nobody has to choose', () => {
+    const rule = /\.card \{([^}]*)\}/.exec(css)![1], inside = /\.card > \* \{([^}]*)\}/.exec(css)![1];
+    expect(rule).toContain('var(--surface)'); expect(rule).toContain('var(--edge)'); expect(inside).toContain('--surface: var(--tone-part)'); expect(inside).toContain('--surface-subtle: var(--tone-deep)');
+    // Paper has no tones, so there the edge is a line again.
+    expect(light['--edge']).toBe('var(--border)'); expect(rules.find(r => r.media.includes('screen') && r.tokens['--edge'])!.tokens['--edge']).toBe('transparent');
+    for (const file of ['components/ui.tsx', 'components/fold.tsx', 'components/demo/shared.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/[ "'`]card /);
+});
+it('takes the tone of a message, of an empty state and of the strip at the foot from the one rule, wherever they lie', () => {
+    const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx') && !/^(poc-|obsidian)/.test(f));
+    const messages = files.flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/<p role="(?:status|note)" className="mb-5 [^"]*"/g)].map(m => `${f}: ${m[0]}`)).filter(m => / rounded-/.test(m) && !/bg-\[var\(--[a-z]+-soft\)\]/.test(m)); // a tint is a ground of its own
+    expect(messages.length).toBeGreaterThan(2); for (const m of messages) { expect(m).toMatch(/[ "]card[ "]/); expect(m).not.toContain('bg-[var(--surface'); }
+    const shared = readFileSync('components/demo/shared.tsx', 'utf8'), blocks = [...shared.matchAll(/className="(?:mt-6|flex flex-col items-start gap-3) [^"]*rounded-2xl[^"]*"/g)].map(m => m[0]);
+    expect(blocks).toHaveLength(3); for (const b of blocks) { expect(b).toMatch(/ card /); expect(b).not.toContain('bg-[var(--surface'); }
+});
+it('puts what Fin says on the tone of a section, for it lies straight on the page or on the ground of its own column', () => {
+    const fin = readFileSync('components/fin/fin.tsx', 'utf8'), bubbles = [...fin.matchAll(/className=(?:"|\{`)[^"`]*rounded-tl-md[^"`]*/g)].map(m => m[0]);
+    expect(bubbles.length).toBeGreaterThan(2); for (const b of bubbles) { expect(b).toContain('bg-[var(--surface)]'); expect(b).not.toContain('--surface-subtle'); }
+    const moods = /const TONE_OF_MOOD[\s\S]*?\};/.exec(fin)![0]; expect(moods).toContain('bg-[var(--surface)]'); expect(moods).not.toContain('--surface-subtle');
+});
 it('dyes screens only: paper and forced colours take the grounds away, and pale words and threads need them', () => {
-    const scopes = rules.filter(r => ['.dyed', '.on-loom'].includes(r.selector));
-    expect(scopes.length).toBeGreaterThanOrEqual(2);
+    const scopes = rules.filter(r => r.selector === '.dyed');
+    expect(scopes.length).toBeGreaterThanOrEqual(1);
     for (const r of scopes) { expect(r.media, r.selector).toContain('screen'); expect(r.media, r.selector).toContain('(forced-colors: none)'); }
 });
 it('keeps the lines nothing was read from dimmer than the rest, and still readable', () => {
@@ -276,4 +311,12 @@ it('keeps every colour of the shared parts in the tokens, where these checks can
         const source = readFileSync(`components/${file}.tsx`, 'utf8');
         expect([...source.matchAll(/#[0-9a-f]{6}\b|\b(?:text|bg|border|ring)-(?:white|black|slate|blue|green|red|amber|teal)\b[-\d]*/gi)].map(m => m[0]), file).toEqual([]);
     }
+});
+// The line between two rows may be pale, because the tones say where a section ends. What a person presses or fills in needs an edge that can be seen: 3 to 1 (WCAG 1.4.11).
+it('gives everything one can press or fill in the strong edge, never the pale line between rows', () => {
+    const tagsIn = (text: string) => [...text.matchAll(/<(?:input|select|textarea|button|summary|Link|a)\b/g)].map(m => { let depth = 0, i = m.index + m[0].length; for (; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}') depth--; else if (text[i] === '>' && !depth && text[i - 1] !== '=') break; } return text.slice(m.index, i); });
+    const files = ['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).map(f => `${d}/${f}`)); let seen = 0;
+    const pale = files.flatMap(f => tagsIn(readFileSync(f, 'utf8')).filter(tag => { seen++; return /(?<![:\w-])border(?:-2|-\[1\.5px\])?(?![\w-])/.test(tag) && /(?<![:\w-])border-\[var\(--border\)\]/.test(tag); }).map(tag => `${f}: ${tag.replace(/\s+/g, ' ').slice(0, 90)}`));
+    expect(seen).toBeGreaterThan(100); expect(pale).toEqual([]);
+    for (const theme of Object.values(THEMES)) for (const ground of ['--tone-section', '--tone-part']) expect(contrast(value(theme, '--border-strong'), value(theme, ground)), ground).toBeGreaterThanOrEqual(3);
 });

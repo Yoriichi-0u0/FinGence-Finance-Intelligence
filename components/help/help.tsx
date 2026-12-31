@@ -19,7 +19,7 @@ export function HelpPage() {
     const { enabled, session, viewRole } = useWorkspace(), signedIn = enabled;
     return <>
         <PageHeader eyebrow="Help" title="How to use FinGence" description="What each page does, what the words mean, and what happens to your documents." />
-        <nav aria-label="On this page" className="mb-6"><ul className="flex flex-wrap gap-2">{CONTENTS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium hover:bg-[var(--surface-subtle)]">{label}</a></li>)}</ul></nav>
+        <nav aria-label="On this page" className="mb-6"><ul className="flex flex-wrap gap-2">{CONTENTS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-sm font-medium hover:bg-[var(--surface-subtle)]">{label}</a></li>)}</ul></nav>
         <div className="space-y-5">
             <Panel id="start" className="scroll-mt-20" title="Process your documents">
                 <ol className={`${body} list-decimal pl-9 sm:pl-10`}>

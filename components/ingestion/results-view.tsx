@@ -45,8 +45,8 @@ function Pager({ count, page, onPage }: { count: number; page: number; onPage: (
   return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-4 py-3 text-xs sm:px-5">
     <span>{count ? (page * 20 + 1) + "–" + Math.min((page + 1) * 20, count) + " of " + count : "0 records"} · page {page + 1}/{pages}</span>
     <div className="flex gap-2">
-      <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 0} className="min-h-11 rounded border border-[var(--border)] px-3 disabled:opacity-40">Previous</button>
-      <button type="button" onClick={() => onPage(page + 1)} disabled={page + 1 >= pages} className="min-h-11 rounded border border-[var(--border)] px-3 disabled:opacity-40">Next</button>
+      <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 0} className="min-h-11 rounded border border-[var(--border-strong)] px-3 disabled:opacity-40">Previous</button>
+      <button type="button" onClick={() => onPage(page + 1)} disabled={page + 1 >= pages} className="min-h-11 rounded border border-[var(--border-strong)] px-3 disabled:opacity-40">Next</button>
     </div>
   </div>;
 }
@@ -85,13 +85,13 @@ export function ResultsView({ result, onInspect }: { result: IngestionResult; on
     ...(["VALID", "WARNING", "REJECTED"] as const).map(value => ({ value, label: STATUS_LABELS[value] })),
   ];
   const reviewButton = (row: ProcessedRow) => <button type="button" aria-label={"Review source row " + row.provenance.source_row_number}
-    onClick={() => onInspect(row.provenance.source_row_id)} className="min-h-11 rounded border border-[var(--border)] px-3 text-xs font-semibold text-[var(--teal-dark)]">Review row</button>;
+    onClick={() => onInspect(row.provenance.source_row_id)} className="min-h-11 rounded border border-[var(--border-strong)] px-3 text-xs font-semibold text-[var(--teal-dark)]">Review row</button>;
   return <Panel title="5. Review this file's results" className="mt-5" eyebrow={result.dataset.file.name + " · " + (result.dataset.sheet.name ?? "CSV")}>
     <Counts summary={result.summary} />
     <p className="px-4 pb-4 text-xs text-[var(--muted-strong)] sm:px-5">{result.summary.accepted} rows from this file are included. Ready means these checks found no active issues; accounting correctness has not been verified. Warning rows are included and still need attention.</p>
     <div className="flex flex-wrap gap-2 border-t border-[var(--border)] p-4 sm:px-5" role="group" aria-label="Record status filters">
       {filters.map(item => <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPage(0); }}
-        className={"min-h-11 rounded-lg border px-3 text-xs font-semibold " + (filter === item.value ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--border)]")}>
+        className={"min-h-11 rounded-lg border px-3 text-xs font-semibold " + (filter === item.value ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--border-strong)]")}>
         {item.label} · {filterRows(result.records, item.value).length}
       </button>)}
     </div>
@@ -118,7 +118,7 @@ export function CanonicalView({ records, onInspect }: { records: CanonicalTransa
   const visible = records.slice(activePage * 20, activePage * 20 + 20);
   const source = (row: CanonicalTransaction) => row.source_file + " · " + (row.source_sheet ?? "CSV") + " · row " + row.source_row_number;
   const reviewButton = (row: CanonicalTransaction) => <button type="button" onClick={() => onInspect(row.source_row_id)} aria-label={"Review " + source(row)}
-    className="min-h-11 rounded border border-[var(--border)] px-3 text-xs font-semibold text-[var(--teal-dark)]">Review row</button>;
+    className="min-h-11 rounded border border-[var(--border-strong)] px-3 text-xs font-semibold text-[var(--teal-dark)]">Review row</button>;
   return <Panel title="Included records in this session" className="mt-5">
     <p className="px-4 py-4 text-xs text-[var(--muted-strong)] sm:px-5">Ready and Included — needs attention rows are included here and in the included-records CSV. Cannot include rows are excluded. Source dates remain separate in row details. Different amount conventions are preserved; no mixed-source financial total is calculated.</p>
     <div className="hidden overflow-auto lg:block"><table className="w-full table-fixed text-left text-xs">
@@ -204,7 +204,7 @@ export function RecordInspector({ row, result, onClose }: { row: ProcessedRow; r
             ["All validation messages and rule codes", row.issues],
             ["Approved mapping and parsing decisions", { schema_version: result.schema_version, ruleset_version: result.ruleset_version, mapping: result.mapping, options: result.options, context: result.context }],
           ].map(([title, value]) => <details key={String(title)}><summary className="cursor-pointer py-2 font-semibold">{String(title)}</summary>
-            <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-[11px]">{preview(value)}</pre>
+            <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-xs">{preview(value)}</pre>
           </details>)}
         </div>
       </details>

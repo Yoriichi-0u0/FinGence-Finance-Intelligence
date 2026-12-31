@@ -10,7 +10,7 @@ import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { RiverDrawn } from '@/components/drawn/river';
 import { riverOf } from '@/lib/drawn/river';
 import { FiguresView } from './figures';
-import { Amount, monthTick, SourceStrip, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
+import { Amount, monthTick, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
 /** Statement style: payments in brackets, as published accounts show them. */
@@ -78,7 +78,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
     const statementView = <div role="table" aria-label="Statement of cash flows by category" className="text-sm">
         <div role="row" className={`hidden gap-x-4 border-b border-[var(--border)] px-4 py-2.5 text-xs font-semibold text-[var(--muted)] sm:grid sm:px-5 ${grid}`}><span role="columnheader">In {currency}</span><span role="columnheader" className="text-right">{nowName}</span>{prior ? <><span role="columnheader" className="text-right">{priorName}</span><span role="columnheader" className="text-right">Change</span></> : null}</div>
         {lines.map(l => l.tone === 'head'
-            ? <div role="row" key={l.key} className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 pb-2 pt-4 sm:px-5"><span role="rowheader" className="text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--brand-ink)]">{l.label}</span></div>
+            ? <div role="row" key={l.key} className="border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 pb-2 pt-4 sm:px-5"><span role="rowheader" className="text-xs font-semibold uppercase tracking-[0.05em] text-[var(--brand-ink)]">{l.label}</span></div>
             : <div role="row" key={l.key} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 border-b border-[var(--border)] px-4 py-2.5 sm:px-5 ${grid} ${l.tone === 'line' ? '' : 'font-semibold'} ${l.tone === 'grand' ? 'bg-[var(--brand-soft)]' : ''}`}>
                 <span role="rowheader" className={`min-w-0 ${l.tone === 'line' ? 'pl-3 text-[var(--muted-strong)]' : ''}`}>{l.label}</span>
                 <span role="cell" className="text-right tabular-nums">{acct(currency, l.current)}</span>
@@ -91,9 +91,8 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
 
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="What drove your cash, sorted by the categories your own books use." />
-        <SourceStrip context={c} />
-        {river ? <RiverDrawn river={river} currency={currency} className="mb-9" /> : null}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border)] py-5 xl:grid-cols-4">
+        {river ? <RiverDrawn river={river} currency={currency} className="card mb-4 rounded-3xl p-4 sm:p-6" /> : null}
+        <div className="card grid grid-cols-2 gap-x-5 gap-y-3.5 sm:gap-x-6 sm:gap-y-5 rounded-3xl p-4 sm:p-6 xl:grid-cols-4">
             <Stat plain label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
             <Stat plain label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
             <Stat plain label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
@@ -101,7 +100,7 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
         </div>
         {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 
-        {months.length > 1 ? <div className="mt-5"><Panel title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
+        {months.length > 1 ? <div className="mt-4"><Panel sign="cash" title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Operating receipts, payments and net by month" labels={months.map(m => monthTick(m.period))} series={[
                 { label: 'Receipts', color: 'var(--chart-in)', values: months.map(m => Number(m.receipts) / 100) },
                 { label: 'Payments', color: 'var(--chart-out)', values: months.map(m => Number(-m.payments) / 100) },
@@ -118,8 +117,8 @@ export function ClassifiedAnalytics({ c, k }: { c: ProcessingContext & { scope: 
         <div className="mt-5 space-y-3">
         {customers.top || customers.unnamedShare !== null ? <Fold title="Customer concentration" about={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'} say={customers.top ? `${customers.top.name} ${pct(customers.top.share)}` : 'Not known'}>
             <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
-                <div><p className="text-[13px] text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
-                <div>{customers.top ? <><p className="text-[13px] text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-[13px] text-[var(--muted)]">{concentrationNote(customers)}</p></div>
+                <div><p className="text-note text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
+                <div>{customers.top ? <><p className="text-note text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-note text-[var(--muted)]">{concentrationNote(customers)}</p></div>
             </div>
         </Fold> : null}
         <Fold title="Statement of cash flows" about={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`} say={`${net < 0n ? 'Net decrease' : 'Net increase'} of ${money(currency, fromCents(abs(net)))}`}>

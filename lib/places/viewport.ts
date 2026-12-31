@@ -21,7 +21,7 @@ export const placeViewport = (id: Dyed): Viewport => ({
 /** The public page (/welcome) has no top bar: it opens on the canvas, so its status bar is the canvas (--canvas). */
 export const plainViewport: Viewport = {
     themeColor: [
-        { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-        { media: '(prefers-color-scheme: dark)', color: '#0b0b0f' },
+        { media: '(prefers-color-scheme: light)', color: '#dbdfeb' },
+        { media: '(prefers-color-scheme: dark)', color: '#0b0b10' },
     ],
 };

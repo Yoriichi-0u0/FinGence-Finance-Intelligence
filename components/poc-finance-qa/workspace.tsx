@@ -289,7 +289,7 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
             <div className="max-h-[52vh] min-h-[260px] space-y-5 overflow-y-auto bg-[var(--surface-muted)] p-4 sm:p-6" aria-live="polite">
                 {!messages.length && !pending && <div className="flex max-w-3xl items-start gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
-                    <div className="rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
+                    <div className="rounded-2xl rounded-tl-sm card p-4 shadow-sm">
                         <p className="font-semibold">Hi, I’m FinGence.</p>
                         <p className="mt-1 text-sm leading-relaxed text-[var(--muted-strong)]">I can explain the verified summaries for the selected upload and help with general questions. {claudeAvailable ? 'Ask away: I look the figures up and FinGence checks my answer.' : 'I’ll show the exact summary before sending anything to Groq.'}</p>
                     </div>
@@ -297,7 +297,7 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
                 {messages.map(message => <div key={message.id} className="space-y-3">
                     <div className="flex justify-end gap-3">
                         <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-[var(--rail)] px-4 py-3 text-white shadow-sm sm:max-w-[75%]">
-                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-200">You</p>
+                            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-200">You</p>
                             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.question}</p>
                         </div>
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted-strong)]"><UserRound size={17} /></span>
@@ -305,19 +305,19 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
                     {message.note && <p className="pl-12 text-xs text-[var(--muted-strong)]">{message.note}</p>}
                     {message.claude && message.claude.reply.status !== 'FALL_BACK' && <div className="flex items-start gap-3">
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
-                        <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-relaxed shadow-sm sm:max-w-[82%]">
+                        <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm card p-4 text-sm leading-relaxed shadow-sm sm:max-w-[82%]">
                             <ClaudeAnswer reply={message.claude.reply} busy={busy} onAsk={onAsk} onNavigate={() => undefined} earlier={null} />
                             {message.claude.reply.status === 'ANSWERED' && message.claude.reply.answer.links.length > 0 && <p className="mt-2 flex flex-wrap gap-3">{message.claude.reply.answer.links.map(href => <Link key={href} className="text-[var(--teal)] underline underline-offset-2" href={href}>{FIN_PAGES[href].label}</Link>)}</p>}
                         </article>
                     </div>}
-                    {message.claude?.rule && <div className="pl-12"><article className="max-w-[92%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm shadow-sm sm:max-w-[82%]"><p className="font-semibold">{message.claude.rule.headline}</p><p className="mt-1 leading-relaxed text-[var(--muted-strong)]">{message.claude.rule.interpretation}</p></article></div>}
+                    {message.claude?.rule && <div className="pl-12"><article className="max-w-[92%] rounded-2xl card p-4 text-sm shadow-sm sm:max-w-[82%]"><p className="font-semibold">{message.claude.rule.headline}</p><p className="mt-1 leading-relaxed text-[var(--muted-strong)]">{message.claude.rule.interpretation}</p></article></div>}
                     {message.reply && <div className="flex items-start gap-3">
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-[var(--teal)]"><Bot size={18} /></span>
-                        <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:max-w-[82%]">
+                        <article className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm card p-4 shadow-sm sm:max-w-[82%]">
                             <div className="mb-2 flex flex-wrap items-center gap-2">
                                 <strong>{message.reply.answerKind === 'GENERAL_INFORMATION' ? 'General information' : 'FinGence'}</strong>
-                                <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px]">{message.reply.status === 'ANSWERED' ? 'Answered' : message.reply.status === 'FALLBACK' ? 'Source summary' : 'Withheld'}</span>
-                                {message.reply.status === 'FALLBACK' && <span className="text-[11px] text-amber-800">Not model-generated</span>}
+                                <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-xs">{message.reply.status === 'ANSWERED' ? 'Answered' : message.reply.status === 'FALLBACK' ? 'Source summary' : 'Withheld'}</span>
+                                {message.reply.status === 'FALLBACK' && <span className="text-xs text-amber-800">Not model-generated</span>}
                             </div>
                             {message.reply.answer && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.reply.answer}</p>}
                             {message.reply.explanation && <p className="mt-2 text-sm leading-relaxed text-[var(--muted-strong)]">{message.reply.explanation}</p>}
@@ -389,7 +389,7 @@ function FinanceGroqChatPanel({ context, messages, pending, consent, setConsent,
 
 function AnswerCard({ answer: a }: { answer: QaAnswer }) {
     const s = a.selection;
-    return <article className="panel-shadow min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+    return <article className="panel-shadow min-w-0 rounded-xl card">
         <header className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3.5 sm:px-5">
             <p className="flex min-w-0 items-start gap-2 text-sm font-semibold"><MessageSquareText aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-[var(--teal)]" /><span className="min-w-0 break-words">{a.question}</span></p>
             <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${tone[a.status]}`}>{statusLabel[a.status]}{a.code ? ` · ${a.code.replaceAll('_', ' ').toLowerCase()}` : ''}</span>
@@ -400,7 +400,7 @@ function AnswerCard({ answer: a }: { answer: QaAnswer }) {
             {a.facts.length > 0 && <dl className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">{a.facts.map(f => <div key={f.id} className="min-w-0 rounded-lg border border-[var(--border)] px-3 py-2"><dt className="text-xs text-[var(--muted-strong)]">{f.label}</dt><dd className={f.unit === 'TEXT' ? 'break-all font-mono text-xs' : 'break-words font-semibold tabular-nums'}>{display(f)}</dd></div>)}</dl>}
             {a.records.map(g => <details key={g.label} className="min-w-0 rounded-lg border border-[var(--border)] px-3 py-2 text-sm"><summary className="cursor-pointer font-semibold">{g.label} · {g.recordIds.length} record{g.recordIds.length === 1 ? '' : 's'}</summary><p className="mt-1 text-xs text-[var(--muted-strong)]">{g.detail}</p><p className="mt-2 break-all font-mono text-xs leading-relaxed">{g.recordIds.join(', ')}</p></details>)}
             {a.evidence.length > 0 && <div><p className="mb-2 text-xs font-semibold text-[var(--teal)]">Evidence</p><ul className="flex flex-wrap gap-2">{a.evidence.map(e => <li key={e.label} className="min-w-0"><Link className={`${button} max-w-full flex-col items-start gap-0 py-2 text-left`} href={e.href}><span>{e.label}</span><span className="break-all text-xs font-normal text-[var(--muted-strong)]">{e.detail}</span></Link></li>)}</ul></div>}
-            <p className="break-all border-t border-[var(--border)] pt-3 font-mono text-[11px] leading-relaxed text-[var(--muted)]">{a.answerOrigin} · {a.version} · intent {a.intent ?? 'none'} · {s.fileName} · SHA-256 {s.sha256} · {s.businessId} · {s.period} · {s.currency}</p>
+            <p className="break-all border-t border-[var(--border)] pt-3 font-mono text-xs leading-relaxed text-[var(--muted)]">{a.answerOrigin} · {a.version} · intent {a.intent ?? 'none'} · {s.fileName} · SHA-256 {s.sha256} · {s.businessId} · {s.period} · {s.currency}</p>
         </div>
     </article>;
 }

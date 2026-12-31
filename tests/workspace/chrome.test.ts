@@ -57,6 +57,15 @@ describe('before anything is processed', async () => {
     });
 });
 
+/** The banner as it stands over a run that is open. */
+describe('the row over the title of an open run', async () => {
+    const { DemoContext } = await import('../../components/demo/context'), context = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
+    it.each([['ADMIN', 'SAIC'], [null, 'Public demo · do not use confidential or real financial documents']] as const)('says for %s only whose place it is, and how the run was made stands at the foot', (role, whose) => {
+        const value = { enabled: role !== null, loading: false, session: role ? session(role) : null, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
+        expect(renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: { enabled: true, status: 'ready', context, savedRun: null, clear: () => undefined } as never }, createElement(DemoBanner)))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).toBe(whose);
+    });
+});
+
 describe('page chrome by role', async () => {
     const context: ProcessingContext = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
     const fingerprint = context.documents[0].sha256.slice(0, 12);
@@ -69,6 +78,8 @@ describe('page chrome by role', async () => {
             const text = as(role, createElement(SourceStrip, { context }));
             expect(text).toContain(context.processingId);
             expect(text).toContain(fingerprint);
+            // How the figures were made stands here, once, and no longer in the row above the title.
+            expect(text).toMatch(/Sample documents, rule-based processing/);
         }
     });
     it('the report lists its sources by name, with fingerprints for Admins only', async () => {

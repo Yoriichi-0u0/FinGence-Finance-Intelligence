@@ -25,7 +25,7 @@ export function NoticesCard({ here, busy, problem, sent, onAct, onAgain, name = 
         <section ref={all} tabIndex={-1} aria-labelledby={title} data-notices={state ?? 'unknown'} className="flex outline-none flex-col gap-4 p-4 text-[15px] leading-relaxed sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2 id={title} className="text-base font-semibold">Notifications on this device</h2>
-                {state === 'on' ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--good-soft)] px-3 py-0.5 text-[13px] font-semibold text-[var(--good-ink)] ring-1 ring-inset ring-[var(--good-line)]"><BellRing aria-hidden="true" size={14} />On</span> : null}
+                {state === 'on' ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--good-soft)] px-3 py-0.5 text-note font-semibold text-[var(--good-ink)] ring-1 ring-inset ring-[var(--good-line)]"><BellRing aria-hidden="true" size={14} />On</span> : null}
             </div>
             {state === 'off' ? <>
                 <p>At most one a day, sent between 8 and 9 on working mornings, and only when {name} found something new.</p>

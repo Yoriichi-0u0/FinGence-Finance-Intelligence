@@ -5,7 +5,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments } from '../../lib/demo/pipeline';
 import { dateOf, KIND, monthAway, STITCH_KINDS, weave, type Stitch as Record_, type StitchKind, type Woven } from '../../lib/woven/stitches';
-import { hang, HOLE, layOut, MONTHS, RISE, notePlace, outline, stitchAt } from '../../lib/woven/layout';
+import { layOut, notePlace, outline, stitchAt, strandsOf } from '../../lib/woven/layout';
 import { clothSummary, monthNames, spoken, stitchWords } from '../../lib/woven/words';
 import { Cloth } from '../../components/woven/cloth';
 import { Stitch } from '../../components/woven/stitch';
@@ -153,81 +153,44 @@ describe('what a stitch says when you point at it', () => {
     });
 });
 
-describe('what is tied to the cloth', () => {
+describe('what is marked in the cloth', () => {
     let w: Woven;
     beforeAll(async () => {
         const files = ['demo-bank-statement-2025-fy-myr.csv', 'demo-general-ledger-2025-fy-myr.csv'];
         w = weave(await processDocuments(files.map(name => ({ name, bytes: new TextEncoder().encode(readFileSync(`public/demo/full-year/${name}`, 'utf8')), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const }))))!;
     });
-    /** Records spread over the year, the first and last day included, so a tag has to make room at both edges. */
-    const some = (n: number) => Array.from({ length: n }, (_, i) => w.stitches[n === 1 ? 300 : Math.round((i * (w.stitches.length - 1)) / (n - 1))].id);
+    /** Records spread over the year, the first and last day included. */
+    const some = (n: number) => Array.from({ length: n }, (_, i) => w.stitches[Math.round((i * (w.stitches.length - 1)) / (n - 1))].id);
+    const draw = (open: string[]) => renderToStaticMarkup(createElement(Cloth, { woven: w, open, about: 'A bigger shape is more money.', legend: createElement('p', null, 'How to read it') }));
 
-    it('hangs nothing when nothing is open', () => { expect(hang(layOut(w, 900), [], 0)).toEqual([]); });
-    it.each([300, 343, 720, 980, 1200])('keeps every tag inside a cloth %i px wide, beside the words and apart from the next one', width => {
-        for (const n of [1, 2, 3, 24]) for (const from of width < 700 ? [0] : [0, 320]) {
-            const l = layOut(w, width), tags = hang(l, some(n), from);
-            expect(tags.length, `${n} open`).toBeGreaterThan(0); expect(tags.length).toBeLessThanOrEqual(Math.min(n, 3));
-            for (const t of tags) { expect(t.left).toBeGreaterThanOrEqual(from); expect(t.left + t.width).toBeLessThanOrEqual(width + 0.5); expect(t.width).toBeGreaterThanOrEqual(140); }
-            const across = [...tags].sort((a, b) => a.left - b.left);
-            for (let i = 1; i < across.length; i++) expect(across[i].left - across[i - 1].left - across[i - 1].width).toBeGreaterThanOrEqual(11.5);
-        }
-    });
-    it('uses the cloth up to its right edge: Ask Fin is in the bar, not over the page', () => {
-        for (const width of [600, 980, 1200]) { const [near] = hang(layOut(w, width), [w.stitches.at(-1)!.id], 0); expect(near.left + near.width).toBe(width); }
-    });
-    it('gives one tag alone the whole width of a phone, where its amount has room beside the name', () => { const [alone] = hang(layOut(w, 343), some(1), 0); expect(alone).toMatchObject({ left: 0, width: 343 }); });
-    it('ties each string to its own tag, over the cloth, and lets it fall straight to its own stitch', () => {
-        const l = layOut(w, 1200);
-        for (const n of [1, 2, 3]) for (const t of hang(l, some(n), 480)) {
-            const m = l.marks.find(x => x.stitch.id === t.id)!, [, x, y] = /^M([\d.-]+) ([\d.-]+)/.exec(t.string)!, [, over, across, end] = /([\d.-]+) ([\d.-]+)V([\d.-]+)$/.exec(t.string)!;
-            expect(Number(x)).toBe(t.tie); expect(t.tie).toBeGreaterThanOrEqual(t.left + 39); expect(t.tie).toBeLessThanOrEqual(t.left + t.width - 39); expect(Number(y)).toBe(-(MONTHS + RISE + HOLE));
-            expect(Number(over)).toBeCloseTo(m.x, 0); expect(Number(across)).toBeLessThan(-MONTHS); expect(Number(end)).toBeCloseTo(m.y - t.ring.r, 0);
-            expect(t.ring).toMatchObject({ x: expect.closeTo(m.x, 0), y: expect.closeTo(m.y, 0) }); expect(t.ring.r).toBeGreaterThan(m.wide);
-        }
-    });
-    it('never crosses two strings, also when all their stitches are far from the tags', () => {
-        // They go sideways at the same heights, so keeping their order at both ends keeps it all the way.
-        const l = layOut(w, 1200), early = w.stitches.filter((_, i) => [4, 9, 30].includes(i)).map(x => x.id);
-        for (const ids of [some(3), early]) {
-            const tags = hang(l, ids, 480), order = (key: (t: (typeof tags)[number]) => number) => [...tags].sort((a, b) => key(a) - key(b)).map(t => t.id);
-            expect(order(t => t.ring.x)).toEqual(order(t => t.tie)); expect(new Set(tags.map(t => t.string.replace(/[\d.-]+ (?=[\d.-]+)/g, '').replace(/V.*/, ''))).size).toBe(1);
-        }
-    });
-    it('puts the words and the tags before the cloth, and how to read it after, outside the picture so a keyboard reaches them', () => {
-        const ids = ['bank:BANK-FY-0496'], html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids, tag: id => createElement('a', { href: '/reconciliation' }, `Open ${id}`), words: createElement('p', null, 'FinGence checked'), legend: createElement('p', null, 'How to read it') } }));
-        expect(html.match(/<a /g)).toHaveLength(1);
-        const places = ['FinGence checked', 'aria-label="Needs you"', 'Open bank:BANK-FY-0496', '<input', 'How to read it'].map(x => html.indexOf(x));
+    it('says what the shapes are before them and how to read it after, outside the picture', () => {
+        const html = draw(['bank:BANK-FY-0496']), places = ['A bigger shape is more money.', 'aria-label="Thread colours"', 'data-cloth', '<input', 'How to read it'].map(x => html.indexOf(x));
         expect(places[0]).toBeGreaterThan(-1); expect(places).toEqual([...places].sort((x, y) => x - y));
         // The page names each kind with its count, so the cloth's own list would say it twice.
         expect(html).not.toContain('What each stitch means');
     });
+    // Nothing leads here from the card any more, so whoever scrolls to it has to find the month and the payment by themself.
+    it('marks the month and the stitch of what is open in yellow, and no other', () => {
+        const html = draw(['bank:BANK-FY-0496']);
+        expect(/<span class="[^"]*bg-\[var\(--need\)\][^"]*">October<\/span>/.test(html)).toBe(true); expect(html.match(/<span class="[^"]*bg-\[var\(--need\)\]/g)).toHaveLength(1);
+        // Paper keeps no yellow, so there the month is bold.
+        expect(html).toContain('<span class="hidden font-bold text-[var(--ink)] print:inline">Oct</span>'); expect(html).toContain('<span class="hidden print:inline">Sep</span>');
+        // The disc lies over the weave with the open payment drawn on it once more, dark: its own colour can be as pale as the yellow.
+        const disc = html.slice(html.indexOf('<circle')); expect(disc).toMatch(/^<circle[^>]*fill="var\(--need\)"/); expect(html.match(/<circle/g)).toHaveLength(1); expect(html.indexOf('<circle')).toBeGreaterThan(html.lastIndexOf('stroke="var(--thread-'));
+        const own = strandsOf(layOut(w, 1000).marks.filter(m => m.stitch.id === 'bank:BANK-FY-0496')); expect(disc.match(/<path[^>]*stroke="var\(--on-need\)"/g)).toHaveLength(own.length); expect(own.length).toBeGreaterThan(0);
+    });
+    it('marks all of them, each around its own stitch, also at both ends of the year', () => {
+        const ids = some(24), html = draw(ids), circles = [...html.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map(m => m.slice(1).map(Number)); expect(circles).toHaveLength(ids.length);
+        for (const [i, id] of ids.entries()) { const m = layOut(w, 960).marks.find(x => x.stitch.id === id)!, [x, y, r] = circles[i]; expect(x).toBeCloseTo(m.x, 0); expect(y).toBeCloseTo(m.y, 0); expect(r).toBeGreaterThan(Math.max(m.wide, m.half)); }
+    });
+    it('is drawn from nothing but the threads and the discs: no line leads out of it', () => {
+        const html = draw(some(3)); for (const [, d] of html.matchAll(/ d="([^"]+)"/g)) { expect(d).not.toMatch(/[CV]/); for (const [, y] of d.matchAll(/M[\d.-]+ ([\d.-]+)/g)) expect(Number(y)).toBeGreaterThanOrEqual(0); }
+    });
     it('names the months on paper for the width of paper', () => {
         const html = renderToStaticMarkup(createElement(Cloth, { woven: w }));
-        expect(html).toContain('<span class="bg-[var(--loom)] print:hidden">September</span><span class="hidden print:inline">Sep</span>');
+        expect(html).toContain('<span class="print:hidden">September</span><span class="hidden print:inline">Sep</span>');
     });
-    it('places tags as a share of the width, so they stay on the page when paper is narrower than the screen', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [w.stitches.at(-1)!.id], tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), words: createElement('p', null, 'Words') } }));
-        const [, wide, from] = /<li[^>]*style="width:([\d.]+)%;margin-left:([\d.]+)%"/.exec(html) ?? [];
-        expect(Number(wide) + Number(from)).toBeCloseTo(100, 1);
-        // The words beside them give way by the same share, so the two never overlap.
-        expect(Number(/style="width:calc\(([\d.]+)% \+ 8rem\)"><p>Words/.exec(html)?.[1])).toBeLessThan(Number(from));
-    });
-    it('puts the words over the tags on paper, where beside them they would be too narrow to read', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: some(3), tag: () => createElement('a', { href: '/reconciliation' }, 'Open'), more: () => createElement('p', null, 'More'), words: createElement('p', null, 'Words') } }));
-        const list = /<div class="([^"]*)" style="width:calc[^"]+"><p>Words/.exec(html)?.[1] ?? '';
-        expect(list).toContain('print:row-start-auto'); expect(list).toContain('print:w-auto!');
-        // A page break never cuts a tag in two.
-        expect(/<div class="([^"]*)"[^>]*><div [^>]*><p>More<\/p><\/div><ul aria-label="Needs you"/.exec(html)?.[1]).toContain('print:break-inside-avoid');
-    });
-    it('still shows the words when nothing is open', () => {
-        const html = renderToStaticMarkup(createElement(Cloth, { woven: w, hang: { ids: [], tag: () => null, words: createElement('p', null, 'Nothing hangs loose.') } }));
-        expect(html).toContain('Nothing hangs loose.'); expect(html).not.toContain('<circle');
-    });
-    it('keeps the most serious ones when there is no room for all', () => {
-        const ids = some(24);
-        expect(hang(layOut(w, 343), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 2).sort());
-        expect(hang(layOut(w, 1200), ids, 0).map(t => t.id).sort()).toEqual(ids.slice(0, 3).sort());
-    });
+    it('marks nothing when nothing is open', () => { const html = draw([]); expect(html).toContain('How to read it'); expect(html).not.toMatch(/<circle|--need/); });
 });
 
 describe('a note beside a point on a chart', () => {

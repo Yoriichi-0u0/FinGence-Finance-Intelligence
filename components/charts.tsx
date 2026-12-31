@@ -142,7 +142,7 @@ export function LineChart({
                     cx={x(pointIndex)}
                     cy={y(value)}
                     r={hoveredIndex === pointIndex ? 5 : 3}
-                    fill="var(--surface)"
+                    fill="var(--here)"
                     stroke={item.color}
                     strokeWidth="2"
                   />

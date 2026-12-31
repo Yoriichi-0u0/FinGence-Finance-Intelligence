@@ -26,7 +26,7 @@ const points = (value: string | null) => value === null ? "n/a" : `${value.start
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50";
 const field = "mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm";
-const th = "px-3 py-2 text-left text-[12px] font-semibold text-[var(--muted)]", td = "px-3 py-2 text-sm tabular-nums";
+const th = "px-3 py-2 text-left text-xs font-semibold text-[var(--muted)]", td = "px-3 py-2 text-sm tabular-nums";
 
 function ScoreTable({ title, rows, currency }: { title: string; rows: { metric: Metric; methods: MethodScore[]; lowestWape: Method | null }[]; currency: string | null }) {
   return (
@@ -41,10 +41,10 @@ function ScoreTable({ title, rows, currency }: { title: string; rows: { metric: 
             const six = r.methods.find(m => m.method === "MEAN_6")!;
             return (
               <tr key={r.metric} className={r.metric === "net" ? "bg-amber-50/60" : undefined}>
-                <th scope="row" className="px-3 py-2 text-left text-sm font-semibold">{metricLabels[r.metric]}{r.metric === "net" ? <span className="block text-[11px] font-medium text-[var(--amber)]">Experimental · low confidence</span> : null}</th>
+                <th scope="row" className="px-3 py-2 text-left text-sm font-semibold">{metricLabels[r.metric]}{r.metric === "net" ? <span className="block text-xs font-medium text-[var(--amber)]">Experimental · low confidence</span> : null}</th>
                 {r.methods.map(m => (
                   <td key={m.method} className={td}>
-                    <span className={`font-semibold ${r.lowestWape === m.method ? "text-[var(--teal)]" : ""}`}>{percent(m.wape)}</span>{r.lowestWape === m.method ? <span className="ml-1 text-[11px] font-bold uppercase text-[var(--teal)]">lowest</span> : null}
+                    <span className={`font-semibold ${r.lowestWape === m.method ? "text-[var(--teal)]" : ""}`}>{percent(m.wape)}</span>{r.lowestWape === m.method ? <span className="ml-1 text-xs font-bold uppercase text-[var(--teal)]">lowest</span> : null}
                     <span className="block text-xs text-[var(--muted)]">{money(currency, m.mae)} · {m.tests} tests</span>
                   </td>
                 ))}
@@ -265,7 +265,7 @@ export default function ForecastWorkspace() {
               const six = f.backtest[metric].methods.find(m => m.method === "MEAN_6")!, net = metric === "net";
               return (
                 <article key={metric} className={`panel-shadow min-w-0 rounded-xl border p-4 sm:p-5 ${net ? "border-amber-300 bg-amber-50" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-                  <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--muted-strong)]"><Icon aria-hidden="true" size={16} className={net ? "text-amber-700" : "text-[var(--teal)]"} />{title} · {monthLabel(f.period, true)}</p>
+                  <p className="flex items-center gap-2 text-note font-medium text-[var(--muted-strong)]"><Icon aria-hidden="true" size={16} className={net ? "text-amber-700" : "text-[var(--teal)]"} />{title} · {monthLabel(f.period, true)}</p>
                   <p className="mt-2 break-words text-[22px] font-semibold leading-tight tracking-[-0.03em] tabular-nums sm:text-[25px]">{money(currency, value)}</p>
                   <p className="mt-2 text-xs text-[var(--muted)]">Mean of {monthLabel(f.basis.first, true)} – {monthLabel(f.basis.last, true)}{net ? " receipts minus payments" : ""}</p>
                   <p className={`mt-1 text-xs font-medium ${net ? "text-[var(--amber)]" : "text-[var(--muted-strong)]"}`}>Backtest WAPE {percent(six.wape)} · MAE {money(currency, six.mae)} over {six.tests} months{net ? " · experimental, low confidence" : ""}</p>

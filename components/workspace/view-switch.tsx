@@ -10,11 +10,11 @@ import { atLeast, ROLE_LABEL, useWorkspace, viewable, type WorkspaceRole } from 
 export function ViewSwitch() {
     const { session, viewRole, setViewAs } = useWorkspace();
     if (!session || !viewRole || !atLeast(session.role, 'ADMIN')) return null;
-    return <label className="flex items-center gap-2 px-3 text-[13px] text-[var(--muted)]">
+    return <label className="flex items-center gap-2 px-3 text-note text-[var(--muted)]">
         <Eye aria-hidden="true" size={18} className="shrink-0" />
         <span className="shrink-0">View as</span>
         <select aria-label="Switch view" value={viewRole} onChange={e => setViewAs(e.target.value === session.role ? null : e.target.value as WorkspaceRole)}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 text-sm font-medium text-[var(--ink)] lg:min-h-10">
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-medium text-[var(--ink)] lg:min-h-10">
             {viewable(session.role).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
         </select>
     </label>;
@@ -36,7 +36,7 @@ export function ViewingAs() {
 /** Team and Operations are not part of a Finance user's view, so a preview shows what they would get instead. */
 export function OutsideView({ page }: { page: string }) {
     const { session, setViewAs } = useWorkspace();
-    return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm">
+    return <section className="rounded-2xl card p-5 text-sm">
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
         <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">

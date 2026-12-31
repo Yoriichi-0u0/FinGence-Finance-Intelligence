@@ -51,8 +51,8 @@ describe('Fin on the coloured band', () => {
             expect([...outline(svg).matchAll(/fill="([^"]+)"/g)].every(m => m[1] === '#ffffff'), mood).toBe(true);
         }
     });
-    it('is outlined on the headline of Today, and nowhere it stands on a page or a card', () => {
-        expect(readFileSync('components/demo/today.tsx', 'utf8')).toMatch(/<AssistantFace [^>]*onBand/);
+    it('is outlined where it can stand on the band, and nowhere it stands on a page or a card, as beside the cloth on Today', () => {
+        expect(readFileSync('components/fin/round.tsx', 'utf8')).toMatch(/<AssistantFace [^>]*onBand/); expect(readFileSync('components/demo/today.tsx', 'utf8')).not.toMatch(/<AssistantFace [^>]*onBand/);
         for (const mood of MOODS) expect(draw(mood), mood).not.toContain('fin-outline');
     });
 });

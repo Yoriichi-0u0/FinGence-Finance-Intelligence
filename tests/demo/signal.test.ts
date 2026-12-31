@@ -23,7 +23,7 @@ describe('Signal ledger: three levels of loudness', () => {
         expect(html).toContain('bg-[var(--attention)]');
         expect(html).toContain('bg-[var(--need)]');
         // Paper has no red or black ground, so what is white on a screen is dark there.
-        for (const [part] of html.matchAll(/class="[^"]*text-\[var\(--on-solid\)\][^"]*"/g)) expect(part).toContain('print:text-[var(--ink)]');
+        for (const [part] of html.matchAll(/class="[^"]*text-\[var\(--on-solid\)\][^"]*"/g)) expect(part).toMatch(/print:(?:text-\[var\(--ink\)\]|hidden)/);
     });
 
     it('keeps routine information to one quiet line with a tick each', () => {

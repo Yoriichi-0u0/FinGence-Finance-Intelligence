@@ -67,7 +67,7 @@ function Knot({ run, name, year, first, end, on, tied, begins, choose }: { run: 
             {end ? null : <span className={`absolute left-1/2 right-0 top-1/2 -translate-y-1/2 ${on ? whole : loose}`} />}
             <span className={`relative grid size-7 place-items-center rounded-full border-2 transition-colors ${on ? 'border-[var(--brand)] bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'border-[var(--border-strong)] bg-[var(--surface)]'}`}>{on ? <Check size={15} strokeWidth={3} /> : null}</span>
         </span>
-        <span className={`block text-center text-[14px] leading-tight ${on ? 'font-semibold text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{months.length > 1 ? `${short(months[0])} to ${short(months.at(-1)!)}` : short(months[0])}{year ? <span className="block text-[13px] font-normal text-[var(--muted)]">{months.at(-1)!.slice(0, 4)}</span> : null}</span>
+        <span className={`block text-center text-[14px] leading-tight ${on ? 'font-semibold text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{months.length > 1 ? `${short(months[0])} to ${short(months.at(-1)!)}` : short(months[0])}{year ? <span className="block text-note font-normal text-[var(--muted)]">{months.at(-1)!.slice(0, 4)}</span> : null}</span>
     </>;
     return <li className="min-w-0">{choose
         ? <label className="block cursor-pointer rounded-xl py-1.5 hover:bg-[var(--press-hover)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-[var(--brand)] has-[:disabled]:cursor-default"><input type="radio" className="sr-only" name={name} checked={begins} onChange={choose} aria-label={periodLabel(run.period)} />{body}</label>

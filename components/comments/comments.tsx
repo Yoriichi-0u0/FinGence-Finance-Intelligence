@@ -23,7 +23,7 @@ export const Who = ({ x, face = false }: { x: Pick<Comment, 'by' | 'mine' | 'mad
 export const Said = ({ x }: { x: Comment }) => <><Who x={x} />{x.normal ? ` ${!settles(x) ? 'said' : x.mine ? 'say' : 'says'} this is normal` : ''}, <span className="whitespace-nowrap">{whenSaid(x.at)}</span></>;
 
 /** Steps back beside the words: for looking further or taking something back, never the first thing to do. */
-const quiet = 'inline-flex min-h-11 items-center text-[13px] font-medium text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--ink)] disabled:opacity-50';
+const quiet = 'inline-flex min-h-11 items-center text-note font-medium text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--ink)] disabled:opacity-50';
 /** From here on two lines may not be enough. */
 const LONG = 110;
 
@@ -62,7 +62,7 @@ export function CommentBox({ mayBeNormal, busy, about, onSay, onDone, onCancel }
         <label htmlFor={field} className="block text-[14px] font-semibold text-[var(--ink)]">Your comment<span className="sr-only"> on {about}</span></label>
         <textarea id={field} autoFocus required rows={3} maxLength={COMMENT_MAX} value={said} onChange={e => setSaid(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-2.5 text-[16px] leading-snug text-[var(--ink)]" />
         {mayBeNormal ? <div className="mt-1 text-[14px] leading-snug"><label className="flex min-h-11 items-center gap-2.5 font-medium text-[var(--ink)]"><input type="checkbox" checked={ticked} aria-describedby={what} onChange={e => setTicked(e.target.checked)} className="size-[22px] shrink-0 accent-[var(--brand-solid)]" />This is normal, stop asking about it</label>
-            <p id={what} className="-mt-1 pl-8 text-[13px] text-[var(--muted)]">Then nobody has to look at it any more, on any page. Anyone can ask again, and it is back.</p></div> : null}
+            <p id={what} className="-mt-1 pl-8 text-note text-[var(--muted)]">Then nobody has to look at it any more, on any page. Anyone can ask again, and it is back.</p></div> : null}
         <div className="mt-3 flex flex-wrap items-center gap-2.5"><button type="submit" className={primaryButton} disabled={!ready}>{normal ? 'Comment and stop asking' : 'Comment'}</button>{onDone && !normal ? <button type="button" className={button} disabled={!ready} onClick={() => onDone(said.trim())}>Mark as done</button> : null}<button type="button" className="inline-flex min-h-11 items-center px-2 text-[14px] font-medium text-[var(--ink)]" onClick={onCancel}>Cancel</button></div>
     </form>;
 }

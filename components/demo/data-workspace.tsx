@@ -29,7 +29,7 @@ import { AT } from '@/lib/fin/guide';
 import { SetAsideDocuments } from './set-aside';
 import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
-import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, primaryButton, resultsEyebrow } from './shared';
+import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, needButton, primaryButton, resultsEyebrow } from './shared';
 import { RunTrace } from '@/components/fin/run-trace';
 
 const SAMPLE = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
@@ -141,11 +141,11 @@ export default function DemoDataWorkspace() {
             <details className="group open:mt-1 open:overflow-hidden open:rounded-2xl open:border open:border-[var(--border)] open:bg-[var(--surface)]">
                 <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1.5 pr-3 font-medium text-[var(--muted)] hover:text-[var(--ink)] group-open:px-4"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />How your documents are handled</summary>
                 <ul className="grid gap-px border-y border-[var(--border)] bg-[var(--border)] sm:grid-cols-3" aria-label="How your documents are handled">
-                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><Server aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-[13px] leading-snug"><strong className="block text-sm">{serverJobs ? 'Processed on the FinGence server' : 'Processed in this browser'}</strong><span className="text-[var(--muted)]">{workspace.session ? 'This browser re-checks the result.' : serverJobs ? 'Files are not stored there; this browser re-checks the result.' : 'Your own files are not uploaded to a server.'}</span></span></li>
-                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><Sparkles aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-[13px] leading-snug"><strong className="block text-sm">{ai?.available ? 'AI suggests layouts only' : 'Fixed rules, not live AI'}</strong><span className="text-[var(--muted)]">{ai?.available ? 'It sees part of an unfamiliar document and never supplies an amount.' : 'Every figure is computed deterministically.'}</span></span></li>
-                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><HardDrive aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-[13px] leading-snug"><strong className="block text-sm">{workspace.session ? 'Saved to your History' : 'Kept in this tab only'}</strong><span className="text-[var(--muted)]">{workspace.session ? 'With its documents. Some data stays after you delete it.' : 'Until you press Clear results or close the tab.'}</span></span></li>
+                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><Server aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-note leading-snug"><strong className="block text-sm">{serverJobs ? 'Processed on the FinGence server' : 'Processed in this browser'}</strong><span className="text-[var(--muted)]">{workspace.session ? 'This browser re-checks the result.' : serverJobs ? 'Files are not stored there; this browser re-checks the result.' : 'Your own files are not uploaded to a server.'}</span></span></li>
+                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><Sparkles aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-note leading-snug"><strong className="block text-sm">{ai?.available ? 'AI suggests layouts only' : 'Fixed rules, not live AI'}</strong><span className="text-[var(--muted)]">{ai?.available ? 'It sees part of an unfamiliar document and never supplies an amount.' : 'Every figure is computed deterministically.'}</span></span></li>
+                    <li className="flex gap-3 bg-[var(--surface)] px-4 py-3"><HardDrive aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--brand)]" /><span className="text-note leading-snug"><strong className="block text-sm">{workspace.session ? 'Saved to your History' : 'Kept in this tab only'}</strong><span className="text-[var(--muted)]">{workspace.session ? 'With its documents. Some data stays after you delete it.' : 'Until you press Clear results or close the tab.'}</span></span></li>
                 </ul>
-                <div className="space-y-2 px-4 py-3 text-[13px] leading-relaxed text-[var(--muted-strong)]">
+                <div className="space-y-2 px-4 py-3 text-note leading-relaxed text-[var(--muted-strong)]">
                     {workspace.session ? <p><strong>Every run is saved to your team&apos;s History.</strong> Its documents are kept in private storage (once each), with the AI&apos;s accepted readings, so opening the run later recomputes exactly the same results. Everyone in your organization can open it, so nobody repeats the work. It stays there until you delete it on History. The verified records and results stay after you delete the run, with no automatic deletion yet.</p> : null}
                     {serverJobs
                         ? <p><strong>Processing runs on the FinGence server.</strong> Your files are sent to the server for one processing job and are not stored there; the server stores their fingerprints, decisions, verified records, reconciliation and anomaly results. This browser then re-checks the result from the same files. Their contents are kept temporarily in this tab&apos;s sessionStorage so results survive a reload, until you press Clear results or close the tab.</p>
@@ -210,10 +210,10 @@ export default function DemoDataWorkspace() {
                                     {stage ? <DecisionBadge decision={stage.decision} /> : ended || status === 'processing' ? <span className="text-xs text-[var(--muted)]">{status === 'processing' ? 'Waiting' : 'Not run'}</span> : <PendingBadge />}
                                 </div>
                                 {stage ? <details className="mt-1 text-sm">
-                                    <summary className="flex cursor-pointer gap-1 text-[13px] leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stage.summary}</span></summary>
-                                    <div className="mt-2 rounded-xl bg-[var(--surface-subtle)] p-3 ring-1 ring-inset ring-[var(--border)]">
+                                    <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stage.summary}</span></summary>
+                                    <div className="mt-2 rounded-xl bg-[var(--surface-subtle)] p-3 ring-1 ring-inset ring-[var(--edge)]">
                                         <p className="text-xs text-[var(--muted)]">Method: {stage.method}</p>
-                                        <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-full text-[11px] font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
+                                        <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-full text-xs font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
                                     </div>
                                 </details> : null}
                             </div>
@@ -253,14 +253,14 @@ export default function DemoDataWorkspace() {
             <PageHeader eyebrow={scope ? `Documents · ${resultsEyebrow(scope)}` : 'Documents'} title={figures ? readToday(context)?.headline ?? 'Your documents are checked' : 'No result from these files'}
                 description={figures ? <><strong className="font-semibold text-[var(--ink)]">{figures.scope.businessName}.</strong> FinGence read {read} {read === 1 ? 'document' : 'documents'} with {figures.totals.rows} bank records. <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>.</>
                     : out?.notJoined ? <>The files do not fit together, so nothing was processed. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</> : <>No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</>}
-                actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={primaryButton}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
-            <div className="-mt-3 space-y-5 sm:-mt-2">
+                actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={toExplain ? needButton : primaryButton}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
+            <div className="-mt-1 space-y-4 sm:-mt-2">
                 {pausedNotice}
                 {out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : null}
             {context.documents.some(d => setAside(d)) ? <FinStop at={AT.setAside} /> : null}<SetAsideDocuments key={context.processingId} context={context} inputs={inputs} busy={busy} process={files => void process(files)} />
             {/* Rows a reader could not accept (#191): every one listed with its line and why, for everyone, since they are in no total. */}
             {out?.heldBack.length ? <FinStop at={AT.heldBack} /> : null}
-            {out?.heldBack.length ? <Panel className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
+            {out?.heldBack.length ? <Panel need sign="aside" className="scroll-mt-20" id="held-back" title={out.heldBack.length === 1 ? 'Row held back' : `${out.heldBack.length} rows held back`} eyebrow="Left out of every total">
                 <p className="px-4 pt-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">FinGence could not read {out.heldBack.length === 1 ? 'this row' : 'these rows'}, so {out.heldBack.length === 1 ? 'it is' : 'they are'} in no total and no match. Correct {out.heldBack.length === 1 ? 'it' : 'them'} in the original document, then process again. Records {out.heldBack.length === 1 ? 'it' : 'they'} could be the other side of are flagged, not explained away.</p>
                 <div className="p-4 sm:p-5"><Table caption="Rows held back" numeric={[1, 5]} columns={['Document', 'Line', 'Why', 'Record', 'Date', 'Amount']} rows={out.heldBack.map(h => [
                     <span key="d" className="break-all">{h.document}</span>, h.line, h.reason, h.recordId ?? 'Unreadable', h.date ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(scope?.currency ?? '', h.signedAmount),
@@ -271,7 +271,7 @@ export default function DemoDataWorkspace() {
                     <div>
                         <FilesDrawn context={context} />
                         <ConfidenceCard context={context} />
-                        <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-[var(--border-strong)] pt-4 xl:grid-cols-4">
+                        <div className="card mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:gap-x-6 sm:gap-y-5 rounded-3xl p-4 sm:p-6 xl:grid-cols-4">
                     <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
                     <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
                     <Stat plain label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
@@ -281,7 +281,7 @@ export default function DemoDataWorkspace() {
                     <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">
                     {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
                     </nav>
-                    <div className="mt-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
+                    <div className="mt-1 overflow-hidden rounded-2xl card empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
                 </div> : null}
             </div>
         </section>
@@ -297,7 +297,7 @@ export default function DemoDataWorkspace() {
                 <GettingStarted line />
             </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}
-            {technical ? <details className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-panel)]">
+            {technical ? <details className="group rounded-2xl card shadow-[var(--shadow-panel)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />Technical details<span className="ml-auto text-xs font-normal text-[var(--muted)]">Admins and Superadmins</span></summary>
                 <div className="space-y-5 border-t border-[var(--border)] p-4 sm:p-5">
                     <Panel title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>
@@ -326,7 +326,7 @@ function Steps({ current, reach, progress }: { current: Step; reach: Step; progr
             const done = n < current, here = n === current;
             const look = `flex h-full min-h-12 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center text-sm ring-1 ring-inset transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)] ring-[var(--brand-line)]' : `bg-[var(--surface)] ring-[var(--border)] ${n <= reach ? 'hover:bg-[var(--surface-subtle)]' : ''}`}`, inside = <>
                 <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-[var(--good)] text-white' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
-                <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-[11px] text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
+                <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-xs text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
             </>;
             return <li key={n}>{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
         })}</ol>

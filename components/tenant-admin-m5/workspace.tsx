@@ -225,7 +225,7 @@ export default function AdministrationWorkspace() {
         </Panel>
       ) : (
         <>
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl card p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)]"><ShieldCheck aria-hidden="true" size={20} /></span>
               <div className="min-w-0">
@@ -274,7 +274,7 @@ export default function AdministrationWorkspace() {
                       <>
                         <div className="thin-scrollbar hidden overflow-x-auto md:block">
                           <table className="w-full text-left text-sm">
-                            <thead className="bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">
+                            <thead className="bg-[var(--surface-subtle)] text-xs text-[var(--muted)]">
                               <tr><th scope="col" className="px-4 py-3 font-semibold">Member</th><th scope="col" className="px-4 py-3 font-semibold">Role</th><th scope="col" className="px-4 py-3 font-semibold">Membership</th><th scope="col" className="px-4 py-3 font-semibold">Account</th><th scope="col" className="px-4 py-3 font-semibold">Sessions</th><th scope="col" className="px-4 py-3 font-semibold">Actions</th></tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--border)]">
@@ -326,7 +326,7 @@ export default function AdministrationWorkspace() {
                     {!events?.length ? <EmptyState title="No audit events yet" description="Administration, sign-in and access-denial events for this organization appear here." /> : (
                       <div className="thin-scrollbar max-h-[28rem] overflow-auto">
                         <table className="w-full min-w-[640px] text-left text-sm">
-                          <thead className="sticky top-0 bg-[var(--surface-subtle)] text-[11px] text-[var(--muted)]">
+                          <thead className="sticky top-0 bg-[var(--surface-subtle)] text-xs text-[var(--muted)]">
                             <tr><th scope="col" className="px-4 py-3 font-semibold">Time</th><th scope="col" className="px-4 py-3 font-semibold">Event</th><th scope="col" className="px-4 py-3 font-semibold">Outcome</th><th scope="col" className="px-4 py-3 font-semibold">Actor</th><th scope="col" className="px-4 py-3 font-semibold">Target</th></tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--border)]">
@@ -365,7 +365,7 @@ export default function AdministrationWorkspace() {
 
 function Tile({ label, value, tone }: { label: string; value: number; tone?: "amber" | "red" }) {
   return (
-    <div className="panel-shadow rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+    <div className="panel-shadow rounded-xl card p-4">
       <p className="text-xs font-medium text-[var(--muted)]">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tracking-[-0.02em] ${tone === "amber" ? "text-[var(--amber)]" : tone === "red" ? "text-[var(--red)]" : "text-[var(--ink)]"}`}>{value}</p>
     </div>
@@ -376,7 +376,7 @@ function JobCounts({ jobs }: { jobs: { state: string; count: number }[] }) {
   if (!jobs.length) return <p className="text-sm text-[var(--muted)]">No processing operations recorded for this organization yet.</p>;
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {jobs.map(j => <div key={j.state} className="rounded-lg border border-[var(--border)] p-3"><dt className="text-[12px] font-semibold text-[var(--muted)]">{j.state}</dt><dd className="mt-1 text-xl font-semibold">{j.count}</dd></div>)}
+      {jobs.map(j => <div key={j.state} className="rounded-lg border border-[var(--border)] p-3"><dt className="text-xs font-semibold text-[var(--muted)]">{j.state}</dt><dd className="mt-1 text-xl font-semibold">{j.count}</dd></div>)}
     </dl>
   );
 }
@@ -390,7 +390,7 @@ type Actions = {
 function MemberRow({ member: m, self, busy, actions, layout }: { member: AdministrationMember; self: boolean; busy: string | null; actions: Actions; layout: "row" | "card" }) {
   const [role, setRole] = useState<Role>(m.role);
   const disabled = busy !== null;
-  const identity = <><p className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={m.email}>{m.email}</span>{self && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">You</span>}</p><p className="text-xs text-[var(--muted)]">Membership version {m.version}</p></>;
+  const identity = <><p className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={m.email}>{m.email}</span>{self && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">You</span>}</p><p className="text-xs text-[var(--muted)]">Membership version {m.version}</p></>;
   const roleControl = (
     <div className="flex items-center gap-2">
       <select aria-label={`Role for ${m.email}`} className="min-h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm" value={role} disabled={disabled} onChange={e => setRole(e.target.value as Role)}>

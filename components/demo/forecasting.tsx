@@ -10,7 +10,7 @@ import { CandlesDrawn } from '@/components/drawn/candles';
 import { MonthsDrawn } from '@/components/drawn/months';
 import { allCandlesOf } from '@/lib/drawn/candles';
 import { plannedOf } from '@/lib/drawn/candle-view';
-import { monthTick, SourceStrip, Stat, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
+import { monthTick, Stat, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
 
 type Plan = Extract<CashForecastPlan, { status: 'AVAILABLE' }>;
 const abs = (v: string) => v.replace(/^-/, '');
@@ -33,8 +33,7 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
 
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Forecasting" description={`Your cash for the next ${HORIZON} months, planned category by category from your verified history, with the range past forecasts actually missed by.`} />
-        <SourceStrip context={c} />
-        <div><Panel id="cash-balance" className="scroll-mt-20" title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`${drawn ? `Until ${new Date(`${drawn.last}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Last 12 months observed'} · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
+        <div><Panel id="cash-balance" sign="plan" className="scroll-mt-20" title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`${drawn ? `Until ${new Date(`${drawn.last}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Last 12 months observed'} · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
             <div className="p-3 sm:p-4">{drawn ? <CandlesDrawn key={c.processingId} {...drawn} currency={currency} /> : <><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
                 { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
                 { label: 'Planned', color: 'var(--chart-net)', dashed: true, values: lead(projected) },
@@ -42,7 +41,7 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
             ]} /><MonthsDrawn plan={plan} className="mt-5 border-t border-[var(--border)] pt-5" /></>}</div>
         </Panel></div>
 
-        <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border)] py-5 xl:grid-cols-4">
+        <div className="card mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:gap-x-6 sm:gap-y-5 rounded-3xl p-4 sm:p-6 xl:grid-cols-4">
             {hasBalance
                 ? <Stat plain label={`Cash at the end of ${periodLabel(end.period)}`} value={money(currency, end.balance!)} detail={end.low ? `Likely between ${money(currency, end.low)} and ${money(currency, end.high!)}` : `From ${money(currency, plan.history.at(-1)!.balance!)} at the end of ${periodLabel(plan.history.at(-1)!.period)}`} />
                 : <Stat plain label={`Change in cash to ${periodLabel(end.period)}`} value={signed(currency, end.cumulativeNet)} detail="Add a bank history with running balances to see the cash balance" />}

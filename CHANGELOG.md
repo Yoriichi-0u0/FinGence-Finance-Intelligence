@@ -10,6 +10,11 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **FinGence is easier to read:** the page, its sections and the parts inside them now have three clear tones, in light and in dark, where the page and its sections had the same white before. What needs you stands on one yellow card right under the title of every page, with one button, and yellow means nothing else any more. A caution is orange. With nothing open, Today says so with a green tick. (#282)
+- **Today starts with what counts:** the open payment, then what was done without you, the cash and the months. The woven picture of all payments and receipts now follows below, with the open payment and its month marked in yellow. (#282)
+- **An open payment says what to do and how it gets closed:** the card names the places ("enter it in your accounting system", "upload the new ledger on Documents"), and Anomalies and Reconciliation say whether it closes by itself once the new ledger holds it, or waits for somebody who knows the payment. (#282)
+- **Signs that are known before they are read:** 21 drawings of FinGence's own mark the parts of a page, such as a receipt with a question mark for a payment nobody can explain. (#282)
+- **Fixed: words nobody could read:** missing months on the team's calendar were yellow on white, and small print on a phone was under 14 px in many places. Some labels inside charts still are. (#282)
 - **The candles are easier to find:** where a period has them, the button under the cash on Today now says "See the candles and the plan" and leads straight to the chart. Before, it said "See the plan", and nobody could know that the candles were there. (#281)
 - **Check before you post a payment that may have gone out twice:** where the books miss a payment, but hold one of the same amount to the same payee from less than a week before or after, its prepared entry now says so, with the date. It stands with the entry on Today, on Reconciliation, in both reports and in the downloaded file, which gets one more column only then. It is no warning and opens nothing, because two orders can cost the same. (#280)
 

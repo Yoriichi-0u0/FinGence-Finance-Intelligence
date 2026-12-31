@@ -48,7 +48,7 @@ export function HistoryPage() {
     const said = problem ?? notice;
     return <>
         <PageHeader eyebrow="History" title="The team’s work" description="Everything the team has processed. Check here before you start, and open any period to carry on from it." actions={<Link href="/data" className={primaryButton}>Process documents</Link>} />
-        {said ? <p role="status" className="mb-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm">{said}</p> : null}
+        {said ? <p role="status" className="mb-5 rounded-xl card px-4 py-3 text-sm">{said}</p> : null}
         {error && !data ? <Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel>
             : !data ? <Waiting what="Loading the team’s work" shape="rows" />
             : !data.runs.length ? <Panel><p className="p-5 text-[16px] text-[var(--muted)]">Nobody has processed anything yet. The first run appears here by itself, for everyone in {workspace.session?.organization.name ?? 'the team'}.</p></Panel>
@@ -61,10 +61,10 @@ export function HistoryPage() {
                     <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">{b.name}</h2><p className="text-[15px] text-[var(--muted)]">{b.currency}</p></div>
                     <Year business={b} />
                     {b.joinable.map(s => <JoinMonths key={s.map(x => x.run.id).join()} stretch={s} className="mt-5" />)}
-                    <ol className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{rows(b.pieces)}</ol>
+                    <ol className="mt-5 overflow-hidden rounded-2xl card">{rows(b.pieces)}</ol>
                 </section>)}</div>
                 {setAside.length ? <details className="mt-12"><summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">{setAside.length} {setAside.length === 1 ? 'run' : 'runs'} set aside, with no figures</summary>
-                    <ol className="mt-2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">{rows(setAside)}</ol></details> : null}
+                    <ol className="mt-2 overflow-hidden rounded-2xl card">{rows(setAside)}</ol></details> : null}
                 <Storage usage={data.usage} admin={admin} />
             </>}
     </>;
@@ -77,12 +77,12 @@ function Year({ business: b }: { business: BusinessWork }) {
         {b.years.map(y => <div key={y.year} className="grid grid-cols-[1fr] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[3rem_1fr]">
             <p className="text-[15px] font-semibold tabular-nums">{y.year}</p>
             <ol aria-label={`Months of ${y.year}`} className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">{y.months.map((state, i) => {
-                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[13px]';
+                const ym = `${y.year}-${String(i + 1).padStart(2, '0')}`, name = monthName(ym, { month: 'short' }), piece = state === 'done' ? at(ym) : undefined, box = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-note';
                 return <li key={ym}>{state === 'done'
                     ? piece ? <a href={`#work-${piece.run.processingId}`} className={`${box} bg-[var(--brand-soft)] font-semibold text-[var(--brand-ink)] hover:outline-2 hover:outline-[var(--brand)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed</span></a>
                         : <span className={`${box} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><Check aria-hidden="true" size={18} strokeWidth={2.75} />{name}<span className="sr-only">, processed by a teammate</span></span>
                     : state === 'missing' ? <span className={`${box} border-2 border-dashed border-[var(--warn)] font-semibold text-[var(--warn-ink)]`}>{name}<span className="sr-only">, missing</span></span>
-                    : <span className={`${box} bg-[var(--surface-subtle)] text-[var(--muted)]`}>{name}<span className="sr-only">, not processed</span></span>}</li>;
+                    : <span className={`${box} bg-[var(--surface)] text-[var(--muted)]`}>{name}<span className="sr-only">, not processed</span></span>}</li>;
             })}</ol>
         </div>)}
         {b.missing.length ? <p className="text-[15px] font-medium text-[var(--warn-ink)] sm:pl-16">{b.missing.length > 4 ? `${b.missing.length} months in between are missing.` : `${listMonths(b.missing)} ${b.missing.length === 1 ? 'is' : 'are'} missing.`}</p> : null}
@@ -103,7 +103,7 @@ function Details({ piece, admin, busy, confirm, setConfirm, onRemove, onReport }
                 {c.mine || admin ? confirm === c.id ? <span className="flex items-center gap-1"><button type="button" className="min-h-11 rounded-lg px-2 font-semibold text-[var(--bad-ink)] hover:bg-[var(--bad-soft)]" disabled={!!busy} onClick={() => onRemove(c)}>Delete for everyone</button><button type="button" className="min-h-11 rounded-lg px-2 font-medium hover:bg-[var(--press)]" onClick={() => setConfirm(null)}>Keep</button></span>
                     : <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-[var(--press)] hover:text-[var(--ink)]" disabled={!!busy} onClick={() => setConfirm(c.id)} aria-label={`Delete the run of ${when(c.at)}`}><Trash2 aria-hidden="true" size={14} />Delete</button> : null}
             </li>)}</ul>
-            {technical ? <p className="mt-3 text-[13px] text-[var(--muted)]">Processing ID <code className="break-all">{run.processingId}</code>{run.businessName ? `, ${periodLabel(run.period)}` : ''}</p> : null}
+            {technical ? <p className="mt-3 text-note text-[var(--muted)]">Processing ID <code className="break-all">{run.processingId}</code>{run.businessName ? `, ${periodLabel(run.period)}` : ''}</p> : null}
         </div>
     </div>;
 }

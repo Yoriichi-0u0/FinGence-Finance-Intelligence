@@ -106,7 +106,7 @@ function Paragraph({ sentences }: { sentences: Segment[][] }) {
 }
 
 function SectionStatus({ run, writing }: { run?: GroundedRun; writing: boolean }) {
-    const tag = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold print:hidden';
+    const tag = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold print:hidden';
     if (writing) return <span className={`${tag} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><LoaderCircle aria-hidden="true" className="animate-spin" size={13} />Writing</span>;
     if (!run) return null;
     if (run.status === 'ANSWERED') return <span className={`${tag} bg-[var(--good-soft)] text-[var(--good-ink)]`}><CheckCircle2 aria-hidden="true" size={13} />Written by AI · figures checked</span>;
@@ -146,15 +146,15 @@ function CashFlowStatement({ doc, currency }: { doc: ReportDocument; currency: s
     const row = (key: string, text: React.ReactNode, values: (bigint | null)[], tone: 'line' | 'total' | 'grand' = 'line') => <tr key={key} className={tone === 'line' ? '' : tone === 'total' ? 'border-t border-[var(--border-strong)] font-semibold' : 'border-y-2 border-[var(--ink)] font-bold'}>
         <th scope="row" className={`${label} font-normal ${tone === 'line' ? 'pl-4' : 'font-semibold'}`}>{text}</th>{values.map((v, i) => <td key={i} className={cell}>{acct(v)}</td>)}</tr>;
     return <div className="thin-scrollbar overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[34rem] border-collapse text-[13px]">
+        <table className="w-full min-w-[34rem] border-collapse text-note">
             <caption className="sr-only">Statement of cash flows</caption>
             <thead>
-                <tr className="text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]"><th className={label} />{doc.groups.map(g => <th key={g.label} colSpan={g.columns.length} className="px-2 pb-1 text-right font-semibold">{g.label}</th>)}</tr>
-                <tr className="border-b border-[var(--border-strong)] text-[12px]"><th className={`${label} font-semibold text-[var(--muted)]`}>In {currency}</th>{cols.map(c => <th key={c.label + c.months[0]} className={`${cell} font-semibold`}>{c.label}</th>)}</tr>
+                <tr className="text-xs uppercase tracking-[0.06em] text-[var(--muted)]"><th className={label} />{doc.groups.map(g => <th key={g.label} colSpan={g.columns.length} className="px-2 pb-1 text-right font-semibold">{g.label}</th>)}</tr>
+                <tr className="border-b border-[var(--border-strong)] text-xs"><th className={`${label} font-semibold text-[var(--muted)]`}>In {currency}</th>{cols.map(c => <th key={c.label + c.months[0]} className={`${cell} font-semibold`}>{c.label}</th>)}</tr>
             </thead>
             <tbody>
                 {doc.statement.flatMap(s => [
-                    <tr key={`${s.activity}-h`}><th colSpan={n + 1} scope="colgroup" className="pt-4 pb-1 text-left text-[12px] font-bold uppercase tracking-[0.05em]">Cash flows from {s.activity.toLowerCase()} activities</th></tr>,
+                    <tr key={`${s.activity}-h`}><th colSpan={n + 1} scope="colgroup" className="pt-4 pb-1 text-left text-xs font-bold uppercase tracking-[0.05em]">Cash flows from {s.activity.toLowerCase()} activities</th></tr>,
                     ...s.receipts.map(l => row(`${s.activity}-r-${l.category}`, `Received: ${l.category}`, l.values)),
                     ...s.payments.map(l => row(`${s.activity}-p-${l.category}`, `Paid: ${l.category}`, l.values)),
                     row(`${s.activity}-n`, `Net cash ${s.net[0] < 0n ? 'used in' : 'from'} ${s.activity.toLowerCase()} activities`, s.net, 'total'),
@@ -278,24 +278,24 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
         </div>} /></div>
         {navigation}
 
-        {!canWrite ? <p role="note" className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm text-[var(--muted-strong)] print:hidden">AI writing is not switched on here, so each section shows FinGence&apos;s own summary. The figures are the same either way.</p>
+        {!canWrite ? <p role="note" className="mb-5 rounded-xl card p-4 text-sm text-[var(--muted-strong)] print:hidden">AI writing is not switched on here, so each section shows FinGence&apos;s own summary. The figures are the same either way.</p>
             : studying ? <p role="status" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><LoaderCircle aria-hidden="true" className="mt-0.5 shrink-0 animate-spin" size={16} />{studying.length ? `${stepWords(studying.slice(-4))}…` : `${writer} is reading the verified records…`} {studying.length ? writer : 'It'} writes all {AI_REPORT_SECTIONS.length} sections together{writer.startsWith('Claude') ? ', which takes about a minute' : ''}.</p>
             : writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{writer} writes the {AI_REPORT_SECTIONS.length} sections one by one.</p>
             : !attempted && !writing ? <p role="note" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--brand-line)] bg-[var(--brand-soft)] p-4 text-sm text-[var(--brand-ink)] print:hidden"><CircleDashed aria-hidden="true" className="mt-0.5 shrink-0" size={16} />Choose &ldquo;Write with AI&rdquo; to have {name} write the commentary in Part B. {agent ? 'It first looks up what it needs in this period’s checked records, and' : 'It sees only the verified facts for each note, never your full records, and'} any sentence that fails a check is replaced by FinGence&apos;s own summary.</p>
             : attempted && !writing ? <p role="status" className="mb-5 text-sm text-[var(--muted-strong)] print:hidden">{written} of {AI_REPORT_SECTIONS.length} sections written by {by ?? 'AI'}{written < attempted ? '; the rest show FinGence’s own summary' : ''}.</p> : null}
 
-        <article aria-label={`${title} for ${s.businessName}, ${periodLabel(s.period)}`} className="report-doc panel-shadow rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none [&_.report-h2]:text-[14px] [&_.report-h2]:font-bold [&_.report-h2]:uppercase [&_.report-h2]:tracking-[0.06em] [&_.report-h3]:text-[13px] [&_.report-h3]:font-semibold [&_.report-h3]:uppercase [&_.report-h3]:tracking-[0.05em] [&_.report-h3]:text-[var(--brand-ink)]">
+        <article aria-label={`${title} for ${s.businessName}, ${periodLabel(s.period)}`} className="report-doc panel-shadow rounded-3xl card p-5 sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none [&_.report-h2]:text-[14px] [&_.report-h2]:font-bold [&_.report-h2]:uppercase [&_.report-h2]:tracking-[0.06em] [&_.report-h3]:text-[13px] [&_.report-h3]:font-semibold [&_.report-h3]:uppercase [&_.report-h3]:tracking-[0.05em] [&_.report-h3]:text-[var(--brand-ink)]">
             {/* Cover */}
             <header className="report-cover flex flex-col justify-between gap-10 border-b-4 border-[var(--brand)] pb-8">
                 <div>
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--brand-ink)]">{kind}</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--brand-ink)]">{kind}</p>
                     <h2 className="mt-3 text-[30px] font-extrabold uppercase leading-tight tracking-[-0.01em] sm:text-[40px]">{s.businessName}</h2>
                     <p className="mt-3 text-[17px] font-semibold uppercase tracking-[0.04em] text-[var(--muted-strong)]">{title} {periodEnded(s.months)}</p>
                     <p className="mt-1 text-sm text-[var(--muted)]">Cash report · in {cur}</p>
                 </div>
                 {doc ? <div className="report-keep grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4">
                     {doc.highlights.map(h => <div key={h.label} className="rounded-2xl bg-[var(--brand-soft)] p-4 print:p-3 print:border print:border-[var(--border)]">
-                        <p className="text-[12px] font-medium text-[var(--brand-ink)]">{h.label}</p>
+                        <p className="text-xs font-medium text-[var(--brand-ink)]">{h.label}</p>
                         <p className="mt-2 text-[22px] font-bold leading-tight tracking-[-0.02em] tabular-nums print:text-[18px]">{h.label === 'Cash paid' || h.value >= 0n ? money(cur, fromCents(h.value < 0n ? -h.value : h.value)) : `(${money(cur, fromCents(-h.value))})`}</p>
                         <p className="mt-1 text-xs text-[var(--muted-strong)]">{h.prior !== null ? `${variance(h.label === 'Cash paid' ? -h.value : h.value, h.prior === null ? null : h.label === 'Cash paid' ? -h.prior : h.prior)}% · ${h.detail}` : h.detail}</p>
                     </div>)}
@@ -303,11 +303,11 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
                 <p className="text-xs leading-relaxed text-[var(--muted)]">Unaudited · prepared by FinGence from the verified bank statement and ledger{preparedOn ? ` on ${preparedOn}` : ''} · {usesOwnDocuments(c) ? 'from your documents' : 'from the fictional sample documents'} · {confidence.status === 'MEASURED' ? `${confidence.percent}% confidence (${confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low'})` : 'confidence incomplete'} · a draft for review, not for financial publication.</p>
             </header>
             {/* Rows held back (#191): stated by code, never left to the AI's sections. */}
-            {o.heldBack.length ? <p role="note" className="mt-6 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-[13px] leading-6 text-[var(--ink)]">{heldBackNote(o.heldBack, v => money(cur, v), 'listed on Documents')}</p> : null}
+            {o.heldBack.length ? <p role="note" className="mt-6 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-4 text-note leading-6 text-[var(--ink)]">{heldBackNote(o.heldBack, v => money(cur, v), 'listed on Documents')}</p> : null}
 
             {doc ? <section aria-labelledby="report-statement" className="report-break pt-8">
                 <h2 id="report-statement" className="report-h2">Unaudited condensed statement of cash flows</h2>
-                <p className="mt-2 mb-4 text-[13px] leading-6 text-[var(--muted-strong)]">FinGence presents the following unaudited statement of cash flows {periodEnded(s.months)}, prepared on the direct method from the verified bank records and classified by the categories in the business&apos;s own books. It should be read with the explanatory notes that follow.</p>
+                <p className="mt-2 mb-4 text-note leading-6 text-[var(--muted-strong)]">FinGence presents the following unaudited statement of cash flows {periodEnded(s.months)}, prepared on the direct method from the verified bank records and classified by the categories in the business&apos;s own books. It should be read with the explanatory notes that follow.</p>
                 <CashFlowStatement doc={doc} currency={cur} />
                 <p className="mt-3 text-xs text-[var(--muted)]">Payments are shown in brackets. {doc.statement.some(x => [...x.receipts, ...x.payments].some(l => l.values.includes(null))) ? 'A dash means the amount is not known, because some records of that period could not be classified; their money is in “Not classified”. ' : ''}{doc.columns.length > 1 ? `The comparative column (${compareLabel}) is classified by payee from the same books. ` : ''}{doc.closing[0] !== null ? `Balances are the month-end running balances of ${plan?.balanceSource ?? 'the bank history'}, used because every running balance agrees with its records.` : plan ? 'No verified running balance was supplied, so opening and closing balances are not shown.' : 'Opening and closing balances are shown with the cash plan, which this run does not have.'}</p>
             </section> : null}
@@ -315,7 +315,7 @@ export function AiReport({ c, navigation, active = true }: { c: Ready; navigatio
             <section aria-labelledby="report-part-a" className="report-break pt-8">
                 <h2 id="report-part-a" className="report-h2">Part A · Explanatory notes</h2>
                 <Note code="A1" title="Basis of preparation">
-                    <ul className="list-disc space-y-1 pl-5 text-[13px] text-[var(--muted-strong)]">
+                    <ul className="list-disc space-y-1 pl-5 text-note text-[var(--muted-strong)]">
                         <li>Prepared on a cash basis from the bank {c.outputs.joined.length ? 'statements and general ledgers' : 'statement and general ledger'} named here: {c.outputs.joined.length ? sourceWords(rep.sources).join('; ') : rep.sources.map(x => x.name).join(', ')}. It is not audited, and it is not a statement of profit or loss or of financial position.</li>
                         <li>Every bank record takes the category the books give it, through the reconciliation; records the books do not show are named by stated bank rules. Operating, investing and financing follow a published rule.</li>
                         <li>{CONFIDENCE_DEFINITION}</li>
