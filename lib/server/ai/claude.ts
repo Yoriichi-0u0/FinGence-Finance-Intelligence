@@ -40,23 +40,23 @@ export function newestOf(models: Listed[]): string {
     const version = (id: string) => { const m = /^claude-opus-(\d{1,2})(?:-(\d{1,2}))?$/.exec(id); return m ? Number(m[1]) * 100 + Number(m[2] ?? 0) : 0; };
     return models.filter(m => m.line === 'opus').reduce((best, m) => version(m.id) > version(best) ? m.id : best, CLAUDE_MODEL);
 }
-const LIST_KEEP_S = 3_600, LIST_AGAIN_MS = 600_000;
-/** Next keeps the list for every server, and gives an old one at once while it asks again, so no question waits for it. Without Next or a key it fails. */
-const listed = () => unstable_cache(async (): Promise<Listed[]> => (await liveClient().models.list({ limit: 100 }, { timeout: 3_000 })).data.map(({ id, line }) => ({ id, line })), ['claude-models'], { revalidate: LIST_KEEP_S })();
+const HOUR_S = 3_600, KNOWN_MS = 300_000, AGAIN_MS = 600_000;
+/** Next keeps the list for every server. Once it is an hour old, the next question still gets it at once while Next asks again. Without Next or a key it fails. */
+const listed = () => unstable_cache(async (): Promise<Listed[]> => (await liveClient().models.list({ limit: 100 }, { timeout: 3_000 })).data.map(({ id, line }) => ({ id, line })), ['claude-models'], { revalidate: HOUR_S })();
 let known: { until: number; id: string } | null = null;
-/** Newer models that Anthropic turned down here. This server does not ask them again. */
-const turnedDown = new Set<string>();
+/** Newer models that Anthropic turned down where the tested one then answered, and until when this server leaves them alone. */
+const turnedDown = new Map<string, number>();
 export const forgetNewest = () => { known = null; turnedDown.clear(); };
 export async function newestOpus(list: () => Promise<Listed[]> = listed): Promise<string> {
     if (!known || Date.now() >= known.until) {
         const id = await list().then(newestOf, () => null);
-        known = { id: id ?? known?.id ?? CLAUDE_MODEL, until: Date.now() + (id ? LIST_KEEP_S * 1_000 : LIST_AGAIN_MS) };
+        known = { id: id ?? known?.id ?? CLAUDE_MODEL, until: Date.now() + (id ? KNOWN_MS : AGAIN_MS) };
     }
     return known.id;
 }
 /** The Claude that a new task asks. */
-export async function usualClaude(newest: () => Promise<string> = newestOpus): Promise<string> { const id = await newest(); return turnedDown.has(id) ? CLAUDE_MODEL : id; }
-/** What a model answers with when it cannot be used here, whatever is asked. */
+export async function usualClaude(newest: () => Promise<string> = newestOpus): Promise<string> { const id = await newest(); return Date.now() < (turnedDown.get(id) ?? 0) ? CLAUDE_MODEL : id; }
+/** What Anthropic can answer when a model cannot be used here. It can also mean a wrong request or key, so the tested model has to show that it works. */
 const NOT_THIS_MODEL = new Set([400, 403, 404]);
 
 // ---------------------------------------------------------------- which parts use Claude, and what comes after it
@@ -92,7 +92,7 @@ export function afterClaude(part: ClaudePart, reason: ClaudeStopReason): 'GROQ' 
 /** One task's requests, time and spend. The limits stop a loop that goes nowhere; the spend is only counted, never blocked. */
 export class ClaudeTask {
     requests = 0; inputTokens = 0; outputTokens = 0; usd = 0;
-    /** Chosen at the first request and kept, because another model has a cache of its own and cannot read this one's thinking. */
+    /** Chosen at the first request and kept, because another model has a cache of its own and may not read this one's thinking. It changes only when Anthropic turns it down. */
     model: string | null = null;
     /** Fast mode turned this task down once. It stays at normal speed, because each speed has a cache of its own. */
     normalSpeed = false;
@@ -136,7 +136,7 @@ export type ClaudeTurn = {
     echo: { role: 'assistant'; content: Anthropic.Beta.BetaContentBlockParam[] };
     /** The tool calls to run: never one started by a model that then declined. */
     toolCalls: ClaudeToolCall[];
-    /** The written answer. After a switch in mid-answer, the second entry is only what the second model wrote. */
+    /** The ways to read the written answer, each complete by itself: all of it, what came after a switch in mid-answer, and the last piece, because an earlier one can hold an unfinished answer. */
     texts: string[];
     /** The model that answered, and whether it was not the one asked. */
     servedBy: string; switched: boolean;
@@ -158,16 +158,20 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 /** One turn: sends the conversation and returns Claude's complete reply, or throws ClaudeStopped. */
 export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: ClaudeDeps = {}): Promise<ClaudeTurn> {
     const client = deps.engine?.client ?? deps.client ?? liveClient();
-    let retried = false, maxTokens = MAX_TOKENS;
+    let retried = false, maxTokens = MAX_TOKENS, refused: string | null = null;
     if (!deps.engine) task.model ??= await usualClaude(deps.newest);
     for (;;) {
         task.begin();
         const model = deps.engine?.model ?? task.model ?? CLAUDE_MODEL, fast = fastMode(model) && !task.normalSpeed && !deps.engine;
-        try { return await request(client, req, task, model, maxTokens, fast, deps.engine); }
+        try {
+            const turn = await request(client, req, task, model, maxTokens, fast, deps.engine);
+            if (refused) turnedDown.set(refused, Date.now() + HOUR_S * 1_000);
+            return turn;
+        }
         catch (error) {
             if (!(error instanceof RequestFailed)) throw error;
             if (fast && error.status !== undefined && NO_FAST_MODE.has(error.status)) { task.normalSpeed = true; continue; }
-            if (!deps.engine && model !== CLAUDE_MODEL && error.status !== undefined && NOT_THIS_MODEL.has(error.status)) { turnedDown.add(model); task.model = CLAUDE_MODEL; continue; }
+            if (!deps.engine && model !== CLAUDE_MODEL && error.status !== undefined && NOT_THIS_MODEL.has(error.status)) { refused = model; task.model = CLAUDE_MODEL; continue; }
             switch (error.kind) {
                 case 'REFUSED': throw new ClaudeStopped('REFUSED', error.label);
                 case 'LIMIT': throw new ClaudeStopped('LIMIT', error.label);
@@ -261,7 +265,7 @@ function asTurn(reply: Reply, stop: ClaudeTurn['stop']): ClaudeTurn {
     return {
         stop, echo: { role: 'assistant', content: [...before, ...after] as Anthropic.Beta.BetaContentBlockParam[] },
         toolCalls: after.filter((b): b is ClaudeToolCall => b.type === 'tool_use'),
-        texts: [...new Set([textOf([...before, ...after]), textOf(after)])],
+        texts: [...new Set([textOf([...before, ...after]), textOf(after), textOf(after.filter(b => b.type === 'text').slice(-1))])],
         servedBy: servedBy(reply), switched: marker >= 0 || !!reply.usage.iterations?.some(i => i.type === 'fallback_message'),
     };
 }

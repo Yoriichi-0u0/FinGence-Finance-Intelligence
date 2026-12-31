@@ -95,6 +95,17 @@ describe('always the newest Opus', () => {
             expect([first.sent.map(s => s.body.model), first.stopped, next.sent.map(s => s.body.model)], String(status)).toEqual([['claude-opus-9', CLAUDE_MODEL], null, [CLAUDE_MODEL]]);
         }
     });
+    it('is not left alone when the tested one is turned down too: then the request or the key was at fault', async () => {
+        const both = await ask([{ status: 400 }, { status: 400 }, ok], undefined, 'claude-opus-9'), next = await ask([ok], undefined, 'claude-opus-9');
+        expect([both.sent.length, both.stopped?.code, next.sent[0].body.model]).toEqual([2, 'HTTP_400', 'claude-opus-9']);
+    });
+    it('is tried again after an hour, because what Anthropic turned down may work by then', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            await ask([{ status: 404 }, ok], undefined, 'claude-opus-9'); vi.setSystemTime(Date.now() + 59 * 60_000); expect((await ask([ok], undefined, 'claude-opus-9')).sent[0].body.model).toBe(CLAUDE_MODEL);
+            vi.setSystemTime(Date.now() + 2 * 60_000); expect((await ask([ok], undefined, 'claude-opus-9')).sent[0].body.model).toBe('claude-opus-9');
+        } finally { vi.useRealTimers(); }
+    });
     it('does not blame the model for a wrong key, used-up credit or an outage', async () => {
         for (const status of [401, 402]) { const r = await ask([{ status }, ok], undefined, 'claude-opus-9'); expect([r.sent.length, r.stopped?.reason], String(status)).toEqual([1, 'UNAVAILABLE']); }
         const r = await ask([{ status: 500 }, ok], undefined, 'claude-opus-9'); expect(r.sent.map(s => s.body.model)).toEqual(['claude-opus-9', 'claude-opus-9']);
@@ -102,12 +113,12 @@ describe('always the newest Opus', () => {
     it('a model whose price FinGence does not know is counted as unpriced, never guessed', async () => {
         const { task } = await ask([{ ...ok, model: 'claude-opus-9' }], undefined, 'claude-opus-9'); expect([log[0].model, log[0].estimatedUsd, task.unpriced]).toEqual(['claude-opus-9', null, 1]);
     });
-    it('asks Anthropic for its list once an hour, and works on with the tested one when there is no list', async () => {
+    it('asks for the list again after five minutes, and works on with the tested one when there is no list', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         try {
             let asked = 0, up = true; const list = async () => { asked++; if (!up) throw new Error('down'); return listed('claude-opus-9'); };
             expect([await newestOpus(list), await newestOpus(list), asked]).toEqual(['claude-opus-9', 'claude-opus-9', 1]);
-            up = false; vi.setSystemTime(Date.now() + 61 * 60_000); expect([await newestOpus(list), await newestOpus(list), asked]).toEqual(['claude-opus-9', 'claude-opus-9', 2]);
+            up = false; vi.setSystemTime(Date.now() + 6 * 60_000); expect([await newestOpus(list), await newestOpus(list), asked]).toEqual(['claude-opus-9', 'claude-opus-9', 2]);
             forgetNewest(); expect([await newestOpus(list), await newestOpus(list), asked]).toEqual([CLAUDE_MODEL, CLAUDE_MODEL, 3]);
         } finally { vi.useRealTimers(); }
     });
@@ -137,6 +148,10 @@ describe('a safety refusal: another Claude model tries', () => {
         const { value } = await ask([{ content: [thinking, { type: 'redacted_thinking', data: 'x' }, said, tool, marker, thinking, later], iterations }]);
         expect(value!.echo).toEqual({ role: 'assistant', content: [said, marker, thinking, later] });
         expect(value!.toolCalls.map(t => t.id)).toEqual(['toolu_2']);
+    });
+    it('reads the last piece of text by itself too: an earlier one can hold an unfinished answer', async () => {
+        const { value } = await ask([{ content: [{ type: 'text', text: '{"kind":"ANS' }, answer] }]); expect(value!.texts).toContain(answer.text); expect(value!.echo.content).toHaveLength(2);
+        expect((await ask([ok])).value!.texts).toEqual([answer.text]);
     });
     it('without a switch, sends the reply back exactly as it came', async () => {
         const { value } = await ask([{ content: [thinking, tool] }]);
