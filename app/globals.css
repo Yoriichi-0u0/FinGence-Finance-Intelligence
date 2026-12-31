@@ -42,7 +42,7 @@
   /* The line and the shadow on a dyed ground, the same in both themes. */
   --dye-line: #08080c;
   --edge-w: 1px;
-  --press-edge: var(--line);
+  --press-edge: var(--hard);
   --need-line: var(--line);
   /* How heavy a heading is. On paper as before. */
   --heavy: 600;
@@ -189,7 +189,7 @@
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
-    --line: #c9c8d4;
+    --line: #8f8e9c;
     --hard: #fafaff;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
@@ -259,7 +259,7 @@
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
-    --line: #c9c8d4;
+    --line: #8f8e9c;
     --hard: #fafaff;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
@@ -574,7 +574,7 @@ input[aria-invalid="true"] {
     --surface: var(--tone-part);
     --surface-subtle: var(--tone-deep);
     --cast: var(--hard);
-    --press-edge: var(--line);
+    --press-edge: var(--hard);
     --need-line: var(--line);
   }
   /* A part in a section has the thin line of a field, so the section stays the heavier of the two. */
@@ -623,6 +623,32 @@ input[aria-invalid="true"] {
   @media (width >= 40rem) {
     .ruled > * {
       padding: 1.25rem 1.5rem;
+    }
+  }
+  /* A long report on a wide screen: what a part is about on the left, what it says on the right, and a line between two parts. */
+  @media screen {
+    .screen-ledger > section {
+      border-bottom: 2px solid var(--border-strong) !important;
+    }
+    .screen-ledger > section:last-of-type {
+      border-bottom: 0 !important;
+    }
+  }
+  @media screen and (width >= 64rem) {
+    .screen-ledger > section {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 1fr);
+      column-gap: 2rem;
+    }
+    .screen-ledger > section > * {
+      grid-column: 2;
+    }
+    .screen-ledger > section > h3 {
+      grid-column: 1;
+      grid-row: 1 / span 4;
+    }
+    .screen-ledger > p {
+      margin-left: 17rem;
     }
   }
   /* The flat ground of a sign. On paper only the sign is left. */

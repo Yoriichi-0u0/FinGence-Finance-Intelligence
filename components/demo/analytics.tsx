@@ -135,7 +135,7 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
                     </li>;
                 })}</ul>
             </Fold> : null}
-            <Fold sign="compare" title="Key cash ratios" about={prior ? `${nowName} against ${priorName}` : nowName} say={ratios[0] ? `${ratios[0].label} ${ratioText(ratios[0], ratios[0].current)}` : undefined}>
+            <Fold sign="checks" title="Key cash ratios" about={prior ? `${nowName} against ${priorName}` : nowName} say={ratios[0] ? `${ratios[0].label} ${ratioText(ratios[0], ratios[0].current)}` : undefined}>
                 <ul className="divide-y divide-[var(--border)]">{ratios.map(r => <li key={r.id} className="flex items-start justify-between gap-4 px-4 py-3.5 sm:px-5">
                     <div className="min-w-0"><p className="text-sm font-semibold">{r.label}</p><p className="text-xs text-[var(--muted)]">{r.detail}{r.monthly ? ` About ${money(currency, fromCents(r.monthly))} a month.` : ''}</p></div>
                     <div className="shrink-0 text-right"><p className="text-xl font-semibold tabular-nums">{ratioText(r, r.current)}</p>{prior ? <p className="text-xs text-[var(--muted)] tabular-nums">{priorName}: {r.prior === null ? 'not available' : ratioText(r, r.prior)}</p> : null}</div>

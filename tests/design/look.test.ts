@@ -153,7 +153,8 @@ const onScreen = merged(r => r.selector === ':root' && r.media === '@media scree
 const drawn = (name: string) => [...css.matchAll(new RegExp(`\\.${name}(?::[\\w-]+(?:\\([^)]*\\))?)*\\s*\\{([^}]*)\\}`, 'g'))].map(m => m[1]).join(' ');
 describe('the ink look', () => {
     it.each(Object.entries(THEMES))('draws a line and a shadow that can be seen in the %s theme, on the page, on a section and on the band', (_, theme) => {
-        for (const ground of ['--canvas', '--surface']) for (const mark of ['--line', '--hard']) expect(contrast(value(theme, mark), value(theme, ground)), `${mark} on ${ground}`).toBeGreaterThanOrEqual(7);
+        // The shadow leads. In the dark the line around a section is quieter, or every outline is as loud as what is inside it.
+        for (const ground of ['--canvas', '--surface']) { expect(contrast(value(theme, '--hard'), value(theme, ground)), ground).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--line'), value(theme, ground)), ground).toBeGreaterThanOrEqual(4.5); }
         // On the dye the black shadow lies beside a yellow or a white box, which stands out by itself.
         for (const place of PLACE_IDS) { expect(contrast(value(theme, '--need'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(4.5); expect(contrast(value(theme, '--dye-line'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(1.8); }
     });
