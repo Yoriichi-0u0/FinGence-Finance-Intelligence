@@ -37,7 +37,7 @@ export function TypingDots({ className = '' }: { className?: string }) {
 }
 
 function Bar({ w, h = 'h-3', className = '' }: { w: string; h?: string; className?: string }) {
-    return <span className={`skeleton block rounded-full ${h} ${w} ${className}`} />;
+    return <span className={`skeleton block rounded-md ${h} ${w} ${className}`} />;
 }
 
 const ROW_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-2/3', 'w-1/3', 'w-3/4'];
@@ -54,7 +54,7 @@ export function Skeleton({ shape, count }: { shape: Exclude<WaitShape, 'none'>; 
     </div>;
     return <ul aria-hidden="true" className="wait-stagger divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]">
         {Array.from({ length: count }, (_, i) => <li key={i} style={{ '--i': i } as React.CSSProperties} className="flex items-center gap-3 px-4 py-3.5">
-            <span className="skeleton size-9 shrink-0 rounded-full" />
+            <span className="skeleton size-9 shrink-0 rounded-md" />
             <span className="min-w-0 flex-1 space-y-2"><Bar w={ROW_WIDTHS[i % ROW_WIDTHS.length]} /><Bar w="w-1/4" h="h-2.5" /></span>
             <Bar w="w-16" className="hidden sm:block" />
         </li>)}

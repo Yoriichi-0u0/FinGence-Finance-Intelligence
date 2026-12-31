@@ -40,15 +40,15 @@ function Title({ children }: { children: string }) {
 }
 
 function Card({ t, H, busy, onUseful, at, stands }: { /** Fin, while it stands on this card. */ stands?: ReactNode; t: Thing; H: 'h2' | 'h3' | 'h4'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {
-    const talk = useThingComments(at, t.content), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--need-edge)]' : 'border-[var(--brand-line)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
-    return <li data-thing={t.kind} className="mb-4 flex min-w-0 flex-col">{stands}<div className={`flex min-w-0 grow flex-col overflow-hidden rounded-2xl border-2 ${edge} ${open ? 'bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'bg-[var(--surface)]'}`}>
+    const talk = useThingComments(at, t.content), name = useFin()?.name ?? 'Fin', c = t.content, open = t.kind === 'OPEN', edge = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]', rule = open ? 'border-[var(--on-need)]' : 'border-[var(--border)]';
+    return <li data-thing={t.kind} className="mb-4 flex min-w-0 flex-col">{stands}<div className={`flex min-w-0 grow flex-col overflow-hidden rounded-2xl ${open ? 'need-box bg-[var(--need)] text-[var(--on-need)] print:border-[1.5px] print:border-[var(--ink)]' : 'card'}`}>
         <div className="grow p-4 [overflow-wrap:anywhere] sm:px-5">
             {c.asked ? <p className="mb-1 text-[14px] leading-snug text-[var(--muted)]">{c.asked.by ? `${whoDid({ by: c.asked.by, mine: false })} asked ${name}` : `The team asked ${name}`}: “{c.asked.said}”</p> : null}
             <H><Title>{c.title}</Title></H>
             {open ? c.end ? <p className={`mt-3 text-pretty border-t-[1.5px] pt-3 text-[17px] font-semibold leading-snug ${rule}`}>{c.end.kind === 'ASK' ? 'Find: ' : ''}{c.end.text}</p> : null
                 : <p className={`mt-3 text-pretty border-t-[1.5px] pt-3 text-[17px] leading-snug ${rule}`}><ClaudeSentences sentences={c.sentences} plain /></p>}
         </div>
-        <div data-thing-comments={talk?.count} className={`border-t-2 bg-[var(--surface)] text-[var(--ink)] ${open && c.sentences.length ? '' : 'print:hidden'} ${edge}`}><div className="relative min-h-11">
+        <div data-thing-comments={talk?.count} className={`border-t-2 bg-[var(--tone-section)] text-[var(--ink)] ${open && c.sentences.length ? '' : 'print:hidden'} ${edge}`}><div className="relative min-h-11">
             {open && c.sentences.length ? <details data-fold=""><summary className={`min-h-11 cursor-pointer content-center py-2 pl-4 ${talk ? 'pr-[11.5rem] sm:pr-48' : 'pr-28'} [overflow-wrap:anywhere] text-[14px] font-semibold underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 sm:pl-5`}>What {name} saw<span className="sr-only"> in {c.title}</span></summary>
                 <div className="px-4 pb-4 pt-1 sm:px-5"><p className="text-pretty text-[16px] leading-relaxed"><ClaudeSentences sentences={c.sentences} /></p>{c.by ? <p className="mt-2 text-[14px] leading-snug text-[var(--muted)]">Written by {c.by}, checked by FinGence.</p> : null}</div></details> : null}
             <div className="absolute right-0 top-0 flex print:hidden">{talk?.start}<button type="button" className="inline-flex min-h-11 items-center pl-2.5 pr-4 text-[14px] font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:-outline-offset-4 sm:pr-5" disabled={busy} onClick={() => onUseful(t.id, false)}>Not useful<span className="sr-only">: {c.title}</span></button></div></div>
@@ -68,7 +68,7 @@ function Over({ t, busy, onUseful }: { t: Thing } & Doing) {
 /** What there is to say about the newest papers when they hold nothing new, in one row, with the one thing one can do about it. */
 export function MorningLine({ busy, children, action }: { busy: boolean; children: ReactNode; action: ReactNode }) {
     const Icon = busy ? LoaderCircle : Sunrise;
-    return <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-2xl border border-[var(--brand-line)] bg-[var(--surface)] px-4 py-3 sm:px-5">
+    return <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-2xl card px-4 py-3 sm:px-5">
         <p role="status" data-morning-line className="flex min-w-0 flex-1 basis-64 items-start gap-3 text-pretty text-[16px] leading-snug"><Icon aria-hidden="true" size={20} className={`mt-px shrink-0 text-[var(--brand)] ${busy ? 'animate-spin' : ''}`} /><span className="min-w-0">{children}</span></p>{action}
     </div>;
 }

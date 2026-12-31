@@ -38,7 +38,7 @@ function Bars({ title, flow, rows, currency, total, priorLabel }: { title: strin
             const share = total === 0n ? 0 : Number((abs(r.current) * 1000n) / abs(total)) / 10;
             return <li key={r.category} className={n >= FEW && !all ? 'max-sm:hidden print:block' : ''}>
                 <div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-medium">{r.category}</span><span className="shrink-0 tabular-nums"><span className="font-semibold">{money(currency, fromCents(abs(r.current)))}</span><span className="ml-2 text-xs text-[var(--muted)]">{share.toFixed(1)}%</span></span></div>
-                <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><div className={`h-full rounded-full ${flow === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`} style={{ width: `${Number((abs(r.current) * 1000n) / max) / 10}%` }} /></div>
+                <div aria-hidden="true" className="mt-1.5 h-2 overflow-hidden rounded-md bg-[var(--surface-sunken)]"><div className={`h-full rounded-md ${flow === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`} style={{ width: `${Number((abs(r.current) * 1000n) / max) / 10}%` }} /></div>
                 {priorLabel && r.prior !== null ? <p className="mt-1 text-xs text-[var(--muted)]">{priorLabel}: {money(currency, fromCents(abs(r.prior)))} · <Change current={r.current} prior={r.prior} /></p> : null}
             </li>;
         })}{rows.length > FEW && !all ? <li className="sm:hidden print:hidden"><button type="button" className={`${button} w-full`} onClick={() => setAll(true)}>Show all {rows.length}<span className="sr-only"> in {title}</span></button></li> : null}</ul>

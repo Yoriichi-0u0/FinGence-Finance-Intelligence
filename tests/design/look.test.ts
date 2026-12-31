@@ -147,6 +147,43 @@ const lightness = (hex: string) => oklab(hex, 'everyone')[0];
 const GROUNDS = [...PAPER, '--border', '--border-strong', '--rail', '--band', '--loom', '--chart-grid'];
 const OLD_PAGE_GROUNDS = ['--color-slate-50', '--color-slate-100', '--color-slate-200', '--color-slate-300'];
 
+/** What a screen adds to both themes: the heavy line, square corners and heavy headings. */
+const onScreen = merged(r => r.selector === ':root' && r.media === '@media screen');
+/** The declarations of a class as a screen of any size draws it. */
+const drawn = (name: string) => [...css.matchAll(new RegExp(`\\.${name}(?::[\\w-]+(?:\\([^)]*\\))?)*\\s*\\{([^}]*)\\}`, 'g'))].map(m => m[1]).join(' ');
+describe('the ink look', () => {
+    it.each(Object.entries(THEMES))('draws a line and a shadow that can be seen in the %s theme, on the page, on a section and on the band', (_, theme) => {
+        for (const ground of ['--canvas', '--surface']) for (const mark of ['--line', '--hard']) expect(contrast(value(theme, mark), value(theme, ground)), `${mark} on ${ground}`).toBeGreaterThanOrEqual(7);
+        // On the dye the black shadow lies beside a yellow or a white box, which stands out by itself.
+        for (const place of PLACE_IDS) { expect(contrast(value(theme, '--need'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(4.5); expect(contrast(value(theme, '--dye-line'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(1.8); }
+    });
+    // Shadows on everything, and none of them leads: this style likes that, and the owner wants the eye to go to what needs help.
+    it('casts a hard shadow only from what needs a person, from work that is ready for one, and from what can be pressed', () => {
+        const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.act', '.need-box', '.press']);
+        for (const name of ['act', 'need-box', 'press']) expect(drawn(name), name).toMatch(/box-shadow: (\d+px|var\(--need-off, 5px\)) \1 0 var\(--cast\)/); expect(drawn('card')).not.toContain('box-shadow');
+        const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')); expect(files.filter(f => /className=\{act \? 'act'|["'` ]act rounded/.test(readFileSync(`components/${f}`, 'utf8'))).sort()).toEqual(['demo/today.tsx', 'workspace/account-menu.tsx']);
+    });
+    it('makes every corner square on a screen, from one place, and leaves paper as it was', () => {
+        for (const size of ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']) { expect(onScreen[`--radius-${size}`], size).toBe('0px'); expect(light[`--radius-${size}`], size).toBeUndefined(); }
+        expect(light['--heavy']).toBe('600'); expect(light['--bold']).toBe('600'); expect(Number(onScreen['--heavy'])).toBeGreaterThan(Number(onScreen['--bold']));
+        const files = ['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).map(f => `${d}/${f}`)).filter(f => f.endsWith('.tsx') && !f.includes('/poc-'));
+        expect(files.filter(f => /(?<![\w-])rounded-\[/.test(readFileSync(f, 'utf8'))), 'a corner of its own').toEqual([]);
+        // Round: Fin's face, the halo of what is busy, and the ring over the drawing on the public page.
+        expect(files.filter(f => /(?<![\w-])rounded-full/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['components/fin/mascot.tsx', 'components/fin/run-trace.tsx', 'components/showcase/welcome.tsx', 'components/waiting.tsx']);
+    });
+    it('moves a pressed button onto its shadow only for people who have not asked for less motion', () => {
+        const move = css.indexOf('.press:active'), query = css.lastIndexOf('@media', move); expect(css.slice(query, move)).toContain('prefers-reduced-motion: no-preference'); expect(css.slice(move)).toMatch(/^[^}]*translate: 3px 3px;\s*box-shadow: none/); expect(css.match(/\.press:active/g)).toHaveLength(1);
+    });
+    it('gives the buttons of the app that class, so none has a line or a shadow of its own', () => {
+        const shared = readFileSync('components/demo/shared.tsx', 'utf8'); for (const name of ['button', 'primaryButton', 'nextButton', 'needButton']) expect(shared, name).toMatch(new RegExp(`export const ${name} = 'press `));
+    });
+    it('puts signs on flat tiles that are never yellow or near it, dark lines on them always showing', () => {
+        const tiles = Object.keys(light).filter(t => t.startsWith('--tile-')); expect(tiles).toHaveLength(6);
+        const hue = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; };
+        for (const theme of Object.values(THEMES)) for (const t of tiles) { expect(contrast(value(theme, '--sign-line'), value(theme, t)), t).toBeGreaterThanOrEqual(4.5); if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - hue(value(theme, '--need'))), t).toBeGreaterThanOrEqual(40); }
+    });
+});
+
 describe.each(Object.entries(THEMES))('Material colour in the %s theme', (name, theme) => {
     it.each(GROUNDS)('%s is a neutral grey', ground => {
         expect(chroma(value(theme, ground))).toBeLessThan(0.02);
@@ -239,8 +276,8 @@ it('never writes or rules a line in the yellow of what needs a person: on a whit
 it('gives every card its tone from one rule, and what lies inside it the next one, so nobody has to choose', () => {
     const rule = /\.card \{([^}]*)\}/.exec(css)![1], inside = /\.card > \* \{([^}]*)\}/.exec(css)![1];
     expect(rule).toContain('var(--surface)'); expect(rule).toContain('var(--edge)'); expect(inside).toContain('--surface: var(--tone-part)'); expect(inside).toContain('--surface-subtle: var(--tone-deep)');
-    // Paper has no tones, so there the edge is a line again.
-    expect(light['--edge']).toBe('var(--border)'); expect(rules.find(r => r.media.includes('screen') && r.tokens['--edge'])!.tokens['--edge']).toBe('transparent');
+    // On a screen the edge is the heavy line of the ink look (it was transparent while the tones alone said where a card ends). Paper keeps its thin one.
+    expect(light['--edge']).toBe('var(--border)'); expect(light['--edge-w']).toBe('1px'); expect(onScreen['--edge']).toBe('var(--line)'); expect(onScreen['--edge-w']).toBe('3px');
     for (const file of ['components/ui.tsx', 'components/fold.tsx', 'components/demo/shared.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/[ "'`]card /);
 });
 it('takes the tone of a message, of an empty state and of the strip at the foot from the one rule, wherever they lie', () => {
@@ -297,7 +334,8 @@ it('draws its own dropdowns, because Safari ignores the height of a native one, 
 });
 it('shows on the Ask button itself that the assistant is open', () => {
     const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);
-    expect(looks?.[1]).toContain('ring-2 ring-inset ring-[var(--press-line)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
+    // The edge that was a ring of its own comes from the shared class of every button now, and is white on the dye.
+    expect(/id="ask-fin"[\s\S]*?className=\{`dyed press /.test(source)).toBe(true); expect(merged(r => r.selector === '.dyed')['--press-edge']).toBe('#ffffff'); expect(looks?.[1]).toContain('bg-[var(--press)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
 });
 it('writes dark on the teal of the older engines where that is pale, whatever ink they ask for themselves', () => {
     // They write white on it, which was 1.6 to 1 in the dark theme. In a layer before the utilities, or `!text-white` would win.

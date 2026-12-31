@@ -14,7 +14,7 @@ export type NeedsItem = { level: 'attention' | 'caution'; count?: string; title:
 
 const SOLID = {
     attention: { card: 'bg-[var(--attention)] text-[var(--on-solid)] print:border-2 print:border-[var(--attention)] print:text-[var(--ink)]', verb: 'bg-[var(--on-solid)] text-[var(--on-need)]' },
-    caution: { card: 'bg-[var(--need)] text-[var(--on-need)] shadow-[inset_0_0_0_2px_var(--need-edge)]', verb: 'bg-[var(--on-need)] text-[var(--on-solid)]' },
+    caution: { card: 'bg-[var(--need)] text-[var(--on-need)]', verb: 'bg-[var(--on-need)] text-[var(--on-solid)]' },
 };
 
 /** The items a person must act on, most serious first, on the band under the title (`needs` of PageHeader). Nothing to act on: nothing is drawn. A jump within the page is a plain link, so it works every time it is tapped. */
@@ -24,9 +24,9 @@ export function NeedsYou({ items }: { items: NeedsItem[] }) {
     return <section aria-labelledby="needs-you" className="mt-4 sm:mt-5">
         {/* No number here: each card has its own, and how many cards there are is nobody's question. */}
         <h2 id="needs-you" className="sr-only">Needs you</h2>
-        <ul className={`grid gap-3 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+        <ul className={`grid gap-3 sm:gap-x-5 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
             {sorted.map((it, i) => { const To = it.href.startsWith('#') ? 'a' : Link; return <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
-                <To href={it.href} className={`group flex h-full flex-wrap items-center gap-x-4 gap-y-3 rounded-[22px] p-4 focus-visible:outline-[var(--ink)] sm:gap-x-6 sm:px-7 sm:py-5 ${SOLID[it.level].card}`}>
+                <To href={it.href} className={`group flex h-full flex-wrap items-center gap-x-4 gap-y-3 need-box rounded-3xl p-4 focus-visible:outline-[var(--ink)] sm:gap-x-6 sm:px-7 sm:py-5 ${SOLID[it.level].card}`}>
                     <Sign name={it.sign ?? (it.level === 'attention' ? 'problem' : 'unknown')} size={60} className="max-sm:size-11" />
                     <span className="min-w-0 flex-1 basis-48">
                         <span className="block text-[20px] font-bold leading-tight sm:text-[24px]">{it.count ? `${it.count} ` : ''}{it.title}</span>
@@ -41,7 +41,7 @@ export function NeedsYou({ items }: { items: NeedsItem[] }) {
 
 /** One thing that needs a person, with room for why: who and how much on yellow, and under it what stands out and what can be done. */
 export function NeedCard({ sign = 'unknown', who, when, amount, tag, children }: { sign?: SignName; who: ReactNode; when: ReactNode; amount: ReactNode; tag?: ReactNode; children: ReactNode }) {
-    return <div className="card overflow-hidden rounded-[22px] border-2! border-[var(--need-edge)]!">
+    return <div className="card need-box overflow-hidden rounded-3xl">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 bg-[var(--need)] px-4 py-3.5 text-[var(--on-need)] sm:gap-x-5 sm:px-6 sm:py-4 print:border-b print:border-[var(--ink)]">
             <Sign name={sign} size={52} className="max-sm:size-10" />
             <div className="min-w-0 flex-[1_1_9rem]"><p className="text-[19px] font-bold leading-tight sm:text-[23px]">{who}</p><p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] sm:text-[15px]">{when}{tag}</p></div>

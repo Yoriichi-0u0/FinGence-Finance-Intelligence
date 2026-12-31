@@ -59,7 +59,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
         <header data-place="today" className="wide-ground selvedge dyed [--ground:var(--place)]">
             <div className={wrap}>
                 <div className="flex items-center justify-between py-4">
-                    <span className="flex items-center gap-3 text-xl font-bold"><Image src="/branding/FinGence_Mark_96.png" width={36} height={36} alt="" unoptimized priority className="size-9 rounded-[10px] bg-[var(--brand-solid)] p-0.5" />FinGence</span>
+                    <span className="flex items-center gap-3 text-xl font-bold"><Image src="/branding/FinGence_Mark_96.png" width={36} height={36} alt="" unoptimized priority className="size-9 rounded-lg bg-[var(--brand-solid)] p-0.5" />FinGence</span>
                     <a href={way.href} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{way.label}</a>
                 </div>
                 <div className="grid gap-x-16 gap-y-5 pb-8 pt-5 sm:pt-8 min-[820px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] min-[820px]:items-end lg:pb-10">
@@ -140,7 +140,7 @@ function TwoSheets({ sample, met, at, pick }: { sample: Showcase | null; met: bo
     return <div className="flex gap-[18px]">
         <div aria-hidden="true" className="relative hidden w-[118px] shrink-0 min-[820px]:block">
             <p className={`absolute left-0 top-0 ${label}`}>What the bank recorded</p><p className={`absolute left-0 top-[57%] ${label}`}>What the books say</p>
-            {drawn?.cloth.groups.map(g => <span key={g.name} className={`absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2 text-sm ${soft} ${fade} ${met ? '' : 'opacity-0'}`} style={{ top: g.y }}>{g.name}<span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
+            {drawn?.cloth.groups.map(g => <span key={g.name} className={`absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2 text-sm ${soft} ${fade} ${met ? '' : 'opacity-0'}`} style={{ top: g.y }}>{g.name}<span className="h-3 w-1 shrink-0 rounded-md" style={{ background: colour(g.thread) }} /></span>)}
         </div>
         <div className="min-w-0 flex-1">
             <p aria-hidden="true" className={`h-8 text-[15px] min-[820px]:hidden ${label}`}>What the bank recorded</p>

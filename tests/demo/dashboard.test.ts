@@ -35,7 +35,7 @@ describe('results pages share one pattern', () => {
         const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
         if (!isReady(c)) throw Error('sample did not process');
         const html = renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'transactions', context: c })));
-        expect(html).toMatch(/<th scope="col" class="px-4 py-2.5 font-semibold text-right tabular-nums whitespace-nowrap">Signed amount<\/th>/);
+        expect(html).toMatch(/<th scope="col" class="[^"]*\btext-right tabular-nums whitespace-nowrap">Signed amount<\/th>/); // the class before it also says how the column is ruled
     });
     it('Transactions says what can be searched, and has a place that reads the result aloud', async () => {
         const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);

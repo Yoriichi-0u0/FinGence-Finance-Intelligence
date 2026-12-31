@@ -50,7 +50,7 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide, line
     const inside = <>
         <ol className="flex flex-wrap gap-x-5">{steps.map((s, i) => <li key={s.title}>
             <Link href={s.href} title={s.detail} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
-                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-note font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
+                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-md text-note font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
                 {s.title}{s.done ? <span className="sr-only"> (done)</span> : null}<span className="sr-only">. {s.detail}</span>
             </Link></li>)}</ol>
         <Link href="/help" className="inline-flex min-h-11 items-center font-medium text-[var(--brand-ink)] underline underline-offset-4">Read the guide</Link>

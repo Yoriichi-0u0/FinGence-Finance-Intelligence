@@ -2,7 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { VIEW } from '@/components/arrive';
-import { Sign, type SignName } from '@/components/signs';
+import { SignTile, type SignName } from '@/components/signs';
 import { landLater } from '@/lib/places/arrival';
 
 /**
@@ -12,8 +12,8 @@ import { landLater } from '@/lib/places/arrival';
 export function Fold({ title, sign, say, about, children, id, heading: Heading = 'h2', className = '' }: { title: ReactNode; /** What kind of thing it is, before its title. */ sign?: SignName; say?: ReactNode; /** What the part covers, above it once it is open. */ about?: ReactNode; children: ReactNode; id?: string; heading?: 'h2' | 'h3'; className?: string }) {
     return <details id={id} data-fold="" className={`min-w-0 scroll-mt-20 overflow-hidden rounded-2xl card ${className}`}>
         <summary className="grid min-h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 px-4 py-2.5 hover:bg-[var(--surface-subtle)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:py-3">
-            <Heading className={`min-w-0 text-[17px] font-bold leading-snug tracking-[-0.015em] ${sign ? 'flex items-center gap-3' : ''}`}>{sign ? <><Sign name={sign} size={32} /><span className="min-w-0">{title}</span></> : title}</Heading>{' '}
-            {say ? <span className={`min-w-0 text-[14px] leading-snug text-[var(--muted)] tabular-nums max-sm:row-start-2 ${sign ? 'max-sm:pl-11' : ''} sm:text-right`}>{say}</span> : null}
+            <Heading className={`min-w-0 text-[17px] font-bold leading-snug tracking-[-0.015em] ${sign ? 'flex items-center gap-3' : ''}`}>{sign ? <><SignTile name={sign} small /><span className="min-w-0">{title}</span></> : title}</Heading>{' '}
+            {say ? <span className={`min-w-0 text-[14px] leading-snug text-[var(--muted)] tabular-nums max-sm:row-start-2 ${sign ? 'max-sm:pl-12' : ''} sm:text-right`}>{say}</span> : null}
             <ChevronRight aria-hidden="true" size={18} className="disclosure-chevron col-start-2 row-start-1 max-sm:row-end-[span_2] sm:col-start-3 text-[var(--muted)] transition-transform print:hidden" />
         </summary>
         <div className="border-t border-[var(--border)]">{about ? <p className="px-4 pt-3.5 text-note font-semibold text-[var(--brand)] sm:px-5">{about}</p> : null}{children}</div>

@@ -65,7 +65,7 @@ function Knot({ run, name, year, first, end, on, tied, begins, choose }: { run: 
         <span aria-hidden="true" className="relative grid h-8 w-full place-items-center">
             {first ? null : <span className={`absolute left-0 right-1/2 top-1/2 -translate-y-1/2 ${tied ? whole : loose}`} />}
             {end ? null : <span className={`absolute left-1/2 right-0 top-1/2 -translate-y-1/2 ${on ? whole : loose}`} />}
-            <span className={`relative grid size-7 place-items-center rounded-full border-2 transition-colors ${on ? 'border-[var(--brand)] bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'border-[var(--border-strong)] bg-[var(--surface)]'}`}>{on ? <Check size={15} strokeWidth={3} /> : null}</span>
+            <span className={`relative grid size-7 place-items-center rounded-md border-2 transition-colors ${on ? 'border-[var(--brand)] bg-[var(--brand-solid)] text-[var(--on-brand)]' : 'border-[var(--border-strong)] bg-[var(--surface)]'}`}>{on ? <Check size={15} strokeWidth={3} /> : null}</span>
         </span>
         <span className={`block text-center text-[14px] leading-tight ${on ? 'font-semibold text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{months.length > 1 ? `${short(months[0])} to ${short(months.at(-1)!)}` : short(months[0])}{year ? <span className="block text-note font-normal text-[var(--muted)]">{months.at(-1)!.slice(0, 4)}</span> : null}</span>
     </>;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * FinGence's own signs: one dark outline, flat fills, few shapes, so a part of a page is known before it is read. Drawn for this
@@ -57,9 +57,18 @@ const SIGNS = {
 } satisfies Record<string, ReactNode>;
 
 export type SignName = keyof typeof SIGNS;
+/** The flat ground a sign stands on at the head of a section. A kind of section keeps its colour on every page. */
+const TILE: Record<SignName, 'blue' | 'sky' | 'green' | 'violet' | 'pink' | 'grey'> = {
+    entry: 'sky', plan: 'sky', later: 'pink', cash: 'blue', compare: 'green', papers: 'green', fine: 'grey', both: 'pink', months: 'pink', rising: 'pink', ask: 'pink',
+    bank: 'violet', report: 'violet', books: 'violet', looked: 'blue', sure: 'sky', checks: 'green', how: 'grey', aside: 'grey', unknown: 'grey', problem: 'grey',
+};
+
 export const SIGN_NAMES = Object.keys(SIGNS) as SignName[];
 
 export function Sign({ name, size = 32, className = '' }: { name: SignName; size?: number; className?: string }) {
     // The outline stays between 1.5 and 3 px, so a small sign is not a blot and a large one is not thin.
     return <svg aria-hidden="true" data-sign={name} width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="var(--sign-line)" strokeWidth={size < 28 ? 3 : 2.6} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>{SIGNS[name]}</svg>;
 }
+
+/** The sign of a section on its tile. `small` is for a line that opens. */
+export const SignTile = ({ name, small = false }: { name: SignName; small?: boolean }) => <span aria-hidden="true" data-tile={TILE[name]} className={`tile ${small ? 'size-9 sm:size-10' : 'size-10 sm:size-12'}`} style={{ '--tile': `var(--tile-${TILE[name]})` } as CSSProperties}><Sign name={name} className={small ? 'size-6 sm:size-7' : 'size-7 sm:size-[34px]'} /></span>;

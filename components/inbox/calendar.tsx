@@ -9,7 +9,7 @@ const LOOK: Record<DayState, string> = {
     need: 'weft border-2 border-[var(--need-edge)] text-[var(--on-need)] [--loom:var(--on-need)] [--weft:var(--need)]', found: 'weft border-2 border-transparent text-[#0b0b0f] [--loom:#0b0b0f] [--weft:#52d8f2]',
     quiet: 'border-2 border-transparent bg-[var(--surface-sunken)] text-[var(--ink)]', failed: 'border-2 border-dashed border-[var(--border-strong)] text-[var(--ink)]', running: 'animate-pulse border-2 border-[var(--brand)] text-[var(--ink)]', none: 'text-[var(--muted)]',
 };
-const Key = ({ of }: { of: DayState }) => <li className="flex items-center gap-2"><span aria-hidden="true" className={`size-[18px] rounded-[5px] ${LOOK[of]}`} />{DAY_WORDS[of]}</li>;
+const Key = ({ of }: { of: DayState }) => <li className="flex items-center gap-2"><span aria-hidden="true" className={`size-[18px] rounded-sm ${LOOK[of]}`} />{DAY_WORDS[of]}</li>;
 
 /** The mornings of a day that do not stand on the page already: only those have something to open. */
 export const besides = (d: Day, shown: MorningView | null) => d.mornings.filter(m => m !== shown);
@@ -28,7 +28,7 @@ export function Mornings({ data, shown, children }: { data: InboxView; shown: Mo
             <span aria-hidden="true" className="text-note text-[var(--muted)]">{!before || asDay(before.date, { month: 'short' }) !== month ? month : ''}</span>
             {week.map((d, i) => {
                 if (!d) return <span key={i} />;
-                const here = d.mornings.includes(shown!), look = `flex h-11 w-full items-center justify-center rounded-[10px] text-[15px] font-semibold tabular-nums ${LOOK[d.state]}`, said = <><span aria-hidden="true">{Number(d.date.slice(8))}</span><span className="sr-only">{asDay(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: {DAY_WORDS[d.state]}{here ? ', shown on this page' : ''}</span></>;
+                const here = d.mornings.includes(shown!), look = `flex h-11 w-full items-center justify-center rounded-lg text-[15px] font-semibold tabular-nums ${LOOK[d.state]}`, said = <><span aria-hidden="true">{Number(d.date.slice(8))}</span><span className="sr-only">{asDay(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}: {DAY_WORDS[d.state]}{here ? ', shown on this page' : ''}</span></>;
                 return besides(d, shown).length ? <button key={d.date} type="button" data-day={d.state} aria-pressed={d === chosen} onClick={() => setPicked(d === chosen ? null : d.date)} className={`${look} hover:brightness-110 aria-pressed:outline-[3px] aria-pressed:outline-offset-2 aria-pressed:outline-[var(--ink)]`}>{said}</button>
                     : <span key={d.date} data-day={d.state} className={look}>{said}</span>;
             })}

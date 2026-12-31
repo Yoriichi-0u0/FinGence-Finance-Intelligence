@@ -34,7 +34,7 @@ function OneTimeCode({ issued, path, children }: { issued: Issued; path: string;
     useEffect(() => { box.current?.scrollIntoView({ block: 'center' }); }, [issued.code]);
     return <div ref={box} role="status" className="mx-4 mb-4 rounded-lg border border-teal-200 bg-[var(--teal-soft)] p-4 text-sm sm:mx-5">
         <p>Send this one-time code to <strong>{issued.email}</strong> privately. They open <strong className="break-all">{window.location.origin}{path}</strong> and enter it with their email and a new password. It works once, until {when(issued.expiresAt)}. It is shown only now. {children}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-2"><code className="break-all rounded bg-[var(--surface)] text-[var(--ink)] px-2 py-1 font-mono text-xs">{issued.code}</code><button type="button" className={`${button} min-h-9 px-3 py-1 text-xs`} onClick={() => void navigator.clipboard?.writeText(issued.code)}><Copy aria-hidden="true" size={14} />Copy</button></p>
+        <p className="mt-2 flex flex-wrap items-center gap-2"><code className="break-all rounded-sm bg-[var(--surface)] text-[var(--ink)] px-2 py-1 font-mono text-xs">{issued.code}</code><button type="button" className={`${button} min-h-9 px-3 py-1 text-xs`} onClick={() => void navigator.clipboard?.writeText(issued.code)}><Copy aria-hidden="true" size={14} />Copy</button></p>
     </div>;
 }
 

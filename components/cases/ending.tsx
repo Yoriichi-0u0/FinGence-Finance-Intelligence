@@ -10,6 +10,6 @@ export const ENDS: Record<Ending['how'], { icon: typeof Files; short: string; lo
 const SIGN = { PERSON: 'bg-[var(--need)] text-[var(--on-need)] ring-[1.5px] ring-inset ring-[var(--need-edge)]', PAPERS: 'text-[var(--good-ink)] ring-[1.5px] ring-inset ring-[var(--good-line)]', ALONE: 'bg-[var(--good)] text-[var(--on-good)]' };
 /** The sign alone, with its words for whoever cannot see it. The heading above the cards says them to everybody else. */
 export function EndMark({ how, words = false }: { how: Ending['how']; words?: boolean }) {
-    const { icon: Icon, short } = ENDS[how], sign = <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full ${SIGN[how]}`}><Icon size={16} strokeWidth={2.3} /></span>;
+    const { icon: Icon, short } = ENDS[how], sign = <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md ${SIGN[how]}`}><Icon size={16} strokeWidth={2.3} /></span>;
     return words ? <span className="inline-flex items-center gap-2">{sign}{short}</span> : <>{sign}<span className="sr-only">{short}</span></>;
 }

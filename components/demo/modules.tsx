@@ -34,7 +34,7 @@ import { GroundedAnswer } from './grounded-answer';
 import { AiReport, priorPeriod, reportKind } from '@/components/ai-report/ai-report';
 import { ReconciliationStatementPanel } from './reconciliation-statement';
 import { ReconciliationOutcomePanel } from './reconciliation-outcome';
-import { howItCloses } from '@/lib/anomalies/explained';
+import { howItCloses, nextIsLedger } from '@/lib/anomalies/explained';
 import { CATEGORY_LABEL as STATEMENT_LABEL } from '@/lib/poc-reconciliation/statement';
 import { AiCommentary } from './commentary';
 import { MlChallenger } from './ml-forecast';
@@ -54,7 +54,7 @@ import { SidesDrawn } from '@/components/drawn/sides';
 import { FinStop } from '@/components/fin/round';
 import { pastOf } from '@/lib/drawn/flows';
 import { Handling } from '@/components/workspace/handling';
-import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, outflow, periodLabel, primaryButton } from './shared';
+import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, nextButton, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport, heldBackNote } from '@/lib/reporting/management-report';
 import { renderManagementReportPdf } from '@/lib/reporting/management-report-pdf';
 
@@ -168,7 +168,7 @@ function Analytics({ c }: { c: Ready }) {
     const months = monthlyTotals(c), multi = s.months.length > 1;
     const parties = useMemo(() => { const r = rankPayees(o.bankRows, 'ANY'); return [...r.payees.slice(0, 8), ...(r.unnamed ? [{ name: null, ...r.unnamed }] : [])]; }, [o.bankRows]);
     const k = o.classification, classified = !!k && k.booksHaveCategories && k.checks.every(x => x.passed);
-    const counterparties = <div className="mt-3"><Fold title="Largest counterparties" about={multi ? 'Statement period' : 'Statement month'} say={parties[0] ? `${parties[0].name ?? NO_PAYEE} first, of ${parties.length} listed` : undefined}><Table caption="Counterparties" numeric={[1, 2, 3]} columns={['Counterparty', 'Records', 'Cash in', 'Cash out']} rows={parties.map(({ name, rows, moneyIn, moneyOut, volume }) => { const total = Number(volume) || 1; return [<span key="n" className="grid gap-1.5"><span>{name ?? NO_PAYEE}{classified && name ? <span className="ml-2 text-xs text-[var(--muted)]">{categoryOf(k!, name)}</span> : null}</span><span aria-hidden="true" className="flex h-1.5 w-full max-w-56 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><span className="bg-[var(--chart-in)]" style={{ width: `${(Number(moneyIn) / total) * 100}%` }} /><span className="bg-[var(--chart-out)]" style={{ width: `${(Number(moneyOut) / total) * 100}%` }} /></span></span>, rows.length, <span key="i" className="whitespace-nowrap tabular-nums">{money(s.currency, fromCents(moneyIn))}</span>, <span key="o" className="whitespace-nowrap tabular-nums">{outflow(s.currency, fromCents(-moneyOut))}</span>]; })} /></Fold></div>;
+    const counterparties = <div className="mt-3"><Fold title="Largest counterparties" about={multi ? 'Statement period' : 'Statement month'} say={parties[0] ? `${parties[0].name ?? NO_PAYEE} first, of ${parties.length} listed` : undefined}><Table caption="Counterparties" numeric={[1, 2, 3]} columns={['Counterparty', 'Records', 'Cash in', 'Cash out']} rows={parties.map(({ name, rows, moneyIn, moneyOut, volume }) => { const total = Number(volume) || 1; return [<span key="n" className="grid gap-1.5"><span>{name ?? NO_PAYEE}{classified && name ? <span className="ml-2 text-xs text-[var(--muted)]">{categoryOf(k!, name)}</span> : null}</span><span aria-hidden="true" className="flex h-1.5 w-full max-w-56 overflow-hidden rounded-md bg-[var(--surface-sunken)]"><span className="bg-[var(--chart-in)]" style={{ width: `${(Number(moneyIn) / total) * 100}%` }} /><span className="bg-[var(--chart-out)]" style={{ width: `${(Number(moneyOut) / total) * 100}%` }} /></span></span>, rows.length, <span key="i" className="whitespace-nowrap tabular-nums">{money(s.currency, fromCents(moneyIn))}</span>, <span key="o" className="whitespace-nowrap tabular-nums">{outflow(s.currency, fromCents(-moneyOut))}</span>]; })} /></Fold></div>;
     if (classified) return <><ClassifiedAnalytics c={c} k={k!} />{counterparties}</>;
     return <>
         <PageHeader eyebrow={resultsEyebrow(s)} title="Analytics" description="Where cash came from and went, from the checked bank records." />
@@ -188,6 +188,8 @@ function categoryOf(k: NonNullable<Ready['outputs']['classification']>, payee: s
     return [...new Set(k.rows.filter(r => r.counterparty === payee).map(r => r.category))].join(', ');
 }
 
+/** How many flagged payments stand on the band itself. */
+const ON_BAND = 3;
 function Anomalies({ c }: { c: Ready }) {
     const rising = spendingOf(c.outputs);
     const list = c.outputs.anomalies, ids = Object.keys(ANOMALY_RULES) as AnomalyRuleId[], ar = c.outputs.anomalyResolution;
@@ -200,21 +202,26 @@ function Anomalies({ c }: { c: Ready }) {
     const findings = (x: typeof resolved[number]) => <details className="mt-2 text-note text-[var(--muted)]"><summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold text-[var(--brand-ink)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron transition-transform" />Rule findings</summary><p className="mt-1">{x.row.counterparty} · {x.row.description} · <span className="break-all">{x.row.rowId}</span></p><ul className="mt-1 space-y-1">{x.findings.map(f => <li key={f.ruleId}><strong>{ANOMALY_RULES[f.ruleId].title}:</strong> {f.rationale}</li>)}</ul>{x.rule ? <p className="mt-1">Resolution rule: {x.rule}</p> : null}</details>;
     const closes = (r: Parameters<typeof howItCloses>[1]) => howItCloses(c, r);
     const past = (id: string) => { const p = pastOf(c, id); return p ? <PastDrawn past={p} currency={c.scope.currency} /> : null; };
-    return <>
-        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="Unusual bank records, checked against your books and against earlier payments. A finding is never a fraud conclusion."
-            actions={flagged.length ? <div className={`sm:text-right ${/* On a phone one alone says it itself, right below. */ flagged.length > 1 ? '' : 'max-sm:sr-only'}`}><p className="text-[14px] font-semibold text-[var(--muted-strong)]">Money at stake</p><p className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--bad-ink)] tabular-nums sm:text-[34px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} />
-        <div className="grid min-w-0 gap-4">
-            <div className="min-w-0 space-y-4">
-                {flagged.length ? <section aria-labelledby="anomalies-flagged">
-                    <h2 id="anomalies-flagged" className="level-label mb-2.5 text-[var(--ink)]">Needs you · {flagged.length} flagged</h2>
-                    <ol className="space-y-3">{flagged.map((x, i) => <li key={x.row.rowId} className="rise-in" style={{ animationDelay: `${i * 50}ms` }}><FinStop at={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} />
+    const flaggedCard = (x: typeof resolved[number], i: number) => <li key={x.row.rowId} className="rise-in" style={{ animationDelay: `${i * 50}ms` }}><FinStop at={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} />
                         <NeedCard who={x.row.counterparty} when={x.row.date} amount={money(x.row.currency, x.row.signedAmount)}
-                            tag={<span className={`inline-flex min-h-6 shrink-0 items-center rounded-full px-2.5 text-[14px] font-semibold ${x.severity === 'HIGH' ? 'bg-[var(--attention)] text-[var(--on-solid)] print:text-[var(--ink)] print:ring-[1.5px] print:ring-[var(--attention)]' : 'ring-[1.5px] ring-inset ring-[var(--on-need)]'}`}>{x.severity === 'HIGH' ? 'High' : 'Medium'}</span>}>
+                            tag={<span className={`inline-flex min-h-6 shrink-0 items-center rounded-md px-2.5 text-[14px] font-semibold ${x.severity === 'HIGH' ? 'bg-[var(--attention)] text-[var(--on-solid)] print:text-[var(--ink)] print:ring-[1.5px] print:ring-[var(--attention)]' : 'ring-[1.5px] ring-inset ring-[var(--on-need)]'}`}>{x.severity === 'HIGH' ? 'High' : 'Medium'}</span>}>
                         <div className="grid items-center gap-x-10 gap-y-4 lg:grid-cols-2 lg:has-[>:only-child]:grid-cols-1"><p className="text-pretty text-[16px] leading-relaxed text-[var(--muted-strong)]">{x.summary} <b className="font-semibold text-[var(--ink)]">{closes({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })}</b></p>{past(x.row.rowId)}</div>
                         <Handling processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} about={x.row.counterparty} told={closes({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} className="mt-2" />
+                        {nextIsLedger(c, { bankRecordId: x.row.rowId, ledgerRecordIds: [] }) ? <Link href="/data" className={`${nextButton} mt-3 max-sm:w-full`}>Upload the new ledger<ArrowRight aria-hidden="true" size={18} /></Link> : null}
                         {findings(x)}
-                        </NeedCard></li>)}</ol>
-                </section> : <RoutineLine label={rising.length ? 'No record flagged' : 'Nothing flagged'} items={[ar ? besideSpending(ar.summary, rising.length) : 'No rule produced a candidate for these records.']} />}
+                        </NeedCard></li>;
+    return <>
+        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="Unusual bank records, checked against your books and against earlier payments. A finding is never a fraud conclusion."
+            actions={flagged.length ? <div className={`sm:text-right ${/* On a phone one alone says it itself, right below. */ flagged.length > 1 ? '' : 'max-sm:sr-only'}`}><p className="text-[14px] font-semibold text-[var(--muted-strong)]">Money at stake</p><p className="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-[var(--bad-ink)] tabular-nums sm:text-[34px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} 
+            needs={flagged.length ? <section aria-labelledby="anomalies-flagged" className="mt-5 sm:mt-6">
+                <h2 id="anomalies-flagged" className="level-label dyed mb-2.5">Needs you · {flagged.length} flagged</h2>
+                <ol className="space-y-5">{flagged.slice(0, ON_BAND).map(flaggedCard)}</ol>
+            </section> : null} />
+        <div className="grid min-w-0 gap-4">
+            <div className="min-w-0 space-y-4">
+                {/* As on Today, the first few stand on the band; a long list would make the whole page the colour of an alarm. */}
+                {flagged.length > ON_BAND ? <ol start={ON_BAND + 1} aria-label="More that need you" className="space-y-5">{flagged.slice(ON_BAND).map(flaggedCard)}</ol> : null}
+                {flagged.length ? null : <RoutineLine label={rising.length ? 'No record flagged' : 'Nothing flagged'} items={[ar ? besideSpending(ar.summary, rising.length) : 'No rule produced a candidate for these records.']} />}
                 {rising.length ? <Panel id="spending-high" sign="rising" className="scroll-mt-20" title="Spending that runs high" eyebrow={`Higher in each of the last three months, to ${periodLabel(rising[0].months.at(-1)!)}`}>
                     <p className="border-b border-[var(--border)] px-4 py-3 text-pretty text-[15px] leading-snug text-[var(--muted-strong)] sm:px-5">{SPENDING_CHECK}</p>
                     <ul className="divide-y divide-[var(--border)]">{rising.map(x => <li key={x.category} className="grid items-center gap-x-10 gap-y-4 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -224,7 +231,7 @@ function Anomalies({ c }: { c: Ready }) {
                     </li>)}</ul>
                 </Panel> : null}
                 {explained.length ? <section aria-labelledby="anomalies-explained"><h2 id="anomalies-explained" className="level-label mb-2.5 scroll-mt-24">Explained by the team · {explained.length}</h2>
-                    <ul className="divide-y divide-[var(--border)] rounded-[20px] card">{explained.map(x => <li key={x.row.rowId} className="px-4 py-3 sm:px-5"><p className="flex flex-wrap items-baseline justify-between gap-x-4"><b className="min-w-0 text-[16px] font-bold leading-snug">{x.row.counterparty}</b><b className="text-[16px] font-bold tabular-nums">{money(x.row.currency, x.row.signedAmount)}</b></p><p className="text-[14px] text-[var(--muted)]">{x.row.date}</p>
+                    <ul className="divide-y divide-[var(--border)] rounded-3xl card">{explained.map(x => <li key={x.row.rowId} className="px-4 py-3 sm:px-5"><p className="flex flex-wrap items-baseline justify-between gap-x-4"><b className="min-w-0 text-[16px] font-bold leading-snug">{x.row.counterparty}</b><b className="text-[16px] font-bold tabular-nums">{money(x.row.currency, x.row.signedAmount)}</b></p><p className="text-[14px] text-[var(--muted)]">{x.row.date}</p>
                         <PaymentComments processingId={c.processingId} item={itemOf({ bankRecordId: x.row.rowId, ledgerRecordIds: [] })} className="mt-1.5" /></li>)}</ul></section> : null}
                 {resolved.length ? <RoutineLine label="Already settled" items={[`${list.length} of ${c.outputs.bankRows.length} records looked unusual`, `${cleared.length - cleared.filter(paidBack).length} confirmed by your books, no action needed`, ...(cleared.some(paidBack) ? [`${cleared.filter(paidBack).length} paid back in full`] : [])]} /> : null}
                 {cleared.length ? <details className="-mt-3 text-[14px]"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Show the {cleared.length} settled</summary>
@@ -437,7 +444,7 @@ function Ask({ c }: { c: Ready }) {
                     <button type="button" aria-pressed={mode === 'AI'} className={chip(mode === 'AI')} onClick={() => setMode('AI')}><Sparkles aria-hidden="true" size={14} />AI-assisted (verified)</button>
                 </div> : null}
                 <form className="flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); ask(question); }}><label className="sr-only" htmlFor="demo-question">Question</label><input id="demo-question" className={`${field} min-h-12 min-w-0 flex-1 text-[15px]`} maxLength={MAX_QUESTION} value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about this processing, for example: How many transactions were matched?" /><button className={primaryButton} disabled={!question.trim() || busy}><Send aria-hidden="true" size={16} />{busy ? 'Answering…' : 'Ask'}</button></form>
-                <div aria-label="Suggested questions" className="flex flex-wrap gap-2"><span className="w-full text-xs font-semibold text-[var(--muted)]">Try asking</span>{(aiMode ? aiSuggestions(c) : suggestions(facts)).map(q => <button key={q} type="button" className="min-h-10 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 py-2 text-left text-note font-medium text-[var(--muted-strong)] transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)] disabled:opacity-50" disabled={busy} onClick={() => ask(q)}>{q}</button>)}</div>
+                <div aria-label="Suggested questions" className="flex flex-wrap gap-2"><span className="w-full text-xs font-semibold text-[var(--muted)]">Try asking</span>{(aiMode ? aiSuggestions(c) : suggestions(facts)).map(q => <button key={q} type="button" className="press min-h-10 rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-left text-note font-medium text-[var(--muted-strong)] transition-colors hover:border-[var(--brand-line)] hover:bg-[var(--brand-soft)] hover:text-[var(--ink)] disabled:opacity-50" disabled={busy} onClick={() => ask(q)}>{q}</button>)}</div>
             </div>
         </Panel>
         <section aria-label="Answers" className="mt-4 space-y-3">{items.map(item => <article key={item.key} className="panel-shadow rise-in rounded-2xl card p-4 text-sm sm:p-5">

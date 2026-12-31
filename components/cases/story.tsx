@@ -114,7 +114,7 @@ function wordsOf(s: Story, x: Step, shares = false): ReactNode {
     if (x.who === 'FIN') return <><p className={big(s.asks!.why, shares)}>{s.asks!.why}</p>
         <p data-say="" className={`${small} border-l-[4px] border-[var(--border-strong)] pl-4`}>{s.asks!.say}</p></>;
     const words = <p className={x.ending.how !== 'PERSON' ? big(x.ending.text) : `text-pretty font-semibold leading-snug ${x.ending.text.length > 115 ? 'text-[20px] sm:text-[25px]' : 'text-[22px] sm:text-[28px]'}`}>{x.ending.text}</p>, Icon = ENDS[x.ending.how].icon;
-    return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 rounded-2xl border-2 border-[var(--need-edge)] bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
+    return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 need-box rounded-2xl bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
         {x.later.map(c => <p key={c.id} className="mt-6 flex items-start gap-3 text-[17px] leading-snug sm:text-[19px]"><ColleagueFace who={c.madeUp!} size={36} /><span>“{c.said}”<span className="mt-1 block text-[15px] text-[var(--muted)]"><b className="font-semibold text-[var(--ink)]">{c.madeUp}</b> <MadeUp />, {longDay(dayOfComment(c))}</span></span></p>)}</>;
 }
 

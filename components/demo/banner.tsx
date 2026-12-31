@@ -7,7 +7,7 @@ import { useDemoProcessing } from './context';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
 import { whoDid } from '@/lib/history/team';
 
-const chip = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset';
+const chip = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset';
 const TONE = {
     plain: 'bg-[var(--surface)] text-[var(--muted-strong)] ring-[var(--border)]',
     brand: 'bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-[var(--brand-line)]',

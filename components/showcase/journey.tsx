@@ -18,7 +18,7 @@ function Stop({ n, title, says, children }: { n: number; title: string; says: st
     return <li className="card relative rounded-3xl px-4 py-5 sm:p-7">
         {n > 1 ? <span aria-hidden="true" className="absolute bottom-full left-[34px] h-3 w-[3px] sm:left-[46px]" style={{ background: colour((n - 2) % 6) }} /> : null}
         <div className="grid gap-x-10 gap-y-4 min-[820px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <div><h3 className="flex items-start gap-3 text-balance text-[23px] font-bold leading-tight tracking-[-0.02em] sm:text-[26px]"><span aria-hidden="true" className="-my-0.5 grid size-9 shrink-0 place-items-center rounded-full text-[17px] tracking-normal text-[var(--on-thread)] sm:size-10" style={{ background: colour((n - 1) % 6) }}>{n}</span><span className="pt-0.5">{title}</span></h3><p className={`mt-2.5 max-w-[52ch] ${soft}`}>{says}</p></div>
+            <div><h3 className="flex items-start gap-3 text-balance text-[23px] font-bold leading-tight tracking-[-0.02em] sm:text-[26px]"><span aria-hidden="true" className="-my-0.5 grid size-9 shrink-0 place-items-center rounded-md text-[17px] tracking-normal text-[var(--on-thread)] sm:size-10" style={{ background: colour((n - 1) % 6) }}>{n}</span><span className="pt-0.5">{title}</span></h3><p className={`mt-2.5 max-w-[52ch] ${soft}`}>{says}</p></div>
             {children ? <div data-result="" className="min-w-0 self-start rounded-2xl bg-[var(--surface)] p-4 sm:p-5">{children}</div> : null}
         </div>
     </li>;
@@ -47,7 +47,7 @@ export function Journey({ sample, context, meet }: { sample: Showcase | null; co
                 <ul aria-label="Payments that looked unusual">{s.unusual.items.map(a => <li key={a.id} className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-3 ${a.explained ? line : '-mx-2 my-1 rounded-xl border-2 border-[var(--need-edge)] bg-[var(--need)] px-2 py-2 text-[var(--on-need)]'}`}><span className={`text-[15px] ${a.explained ? soft : ''}`}>{a.day}</span><span>{a.who}{a.explained ? null : <b className="flex items-center gap-1.5 text-[15px] font-semibold"><Sign name="unknown" size={20} />Needs a person</b>}</span><span className={figure}>{a.amount}</span></li>)}</ul></> : null}
         </Stop>
         <Stop n={5} title="See where the money went" says="Payments and receipts are grouped by the categories your own books use, never by an AI’s guess. You also get a cash flow statement and what changed most since the period before.">
-            {s ? <ul aria-label="Payments by category">{s.spending.map(x => <li key={x.name} className="py-2 first:pt-0 last:pb-0"><span className="flex items-baseline justify-between gap-6"><span>{x.name}</span><span className={figure}>{x.amount}</span></span><span aria-hidden="true" className="mt-1.5 block h-2 rounded-full" style={{ width: `${Math.max(2, x.share)}%`, background: colour(x.thread) }} /></li>)}</ul> : null}
+            {s ? <ul aria-label="Payments by category">{s.spending.map(x => <li key={x.name} className="py-2 first:pt-0 last:pb-0"><span className="flex items-baseline justify-between gap-6"><span>{x.name}</span><span className={figure}>{x.amount}</span></span><span aria-hidden="true" className="mt-1.5 block h-2 rounded-md" style={{ width: `${Math.max(2, x.share)}%`, background: colour(x.thread) }} /></li>)}</ul> : null}
         </Stop>
         <Stop n={6} title="Plan the months ahead" says="With a year of bank history, FinGence plans the next six months. It tests the plan on months that already happened, and shows how far off it was.">
             {s?.plan ? <><p className="mb-4 text-xl font-bold">{s.plan.month}: {s.plan.net}{s.plan.range ? <span className={`font-normal ${soft}`}>, give or take {s.plan.range}</span> : null}</p><CashLine line={s.plan.line} /></> : null}
@@ -65,7 +65,7 @@ function Questions({ answers }: { answers: Showcase['answers'] }) {
     const [at, setAt] = useState(0), now = answers[at];
     return <>
         <div role="group" aria-label="Questions to try" className="flex flex-wrap gap-2">{answers.map((a, i) => <button key={a.question} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-            className={`min-h-11 rounded-full border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
+            className={`min-h-11 rounded-md border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
         <div aria-live="polite" className="mt-4 min-h-[9rem]"><p className="text-xl font-bold leading-snug">{now.headline}</p><p className={`mt-2 ${soft}`}>{now.detail}</p></div>
     </>;
 }

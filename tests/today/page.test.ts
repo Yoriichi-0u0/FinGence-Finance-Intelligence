@@ -27,7 +27,8 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
         expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
-        expect(headings(html, 2)).toEqual(['What FinGence did', '17 entries are prepared for your books', 'Cash at the bank', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
+        // The entries are the second kind of work, so they stand before what FinGence did: a finance person had to find them further down.
+        expect(headings(html, 2)).toEqual(['17 entries are prepared for your books', 'What FinGence did', 'Cash at the bank', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
@@ -53,7 +54,7 @@ describe('the page', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
     it('has a sign at each part, so it is known before it is read, and one cloth', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/What FinGence did/.test(heading)) expect(heading).toContain('data-sign='); }
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) expect(heading).toContain('data-sign='); }
     });
     // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
@@ -156,10 +157,22 @@ describe('what it must never offer', () => {
     it('does not say that AI made what plain rules made', () => { expect(text).toContain('rule-based processing in your browser, not live AI'); expect(text.replaceAll('not live AI', '')).not.toMatch(/\bAI\b|\bFin (checked|prepared|drafted|matched)/); });
 });
 
+describe('Anomalies', () => {
+    const anomalies = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'anomalies', context: c }))); }, band = (h: string) => h.slice(h.indexOf('selvedge'), h.indexOf('aria-label="Already settled"'));
+    it('shows what is flagged on the band, with the one next step, as Today does', () => {
+        const h = band(anomalies(year)); expect(h).toContain('Needs you · 1 flagged'); expect(h).toContain('need-box'); expect(h).toMatch(/<a [^>]*href="\/data"[^>]*>Upload the new ledger/); expect(h.match(/Upload the new ledger/g)).toHaveLength(1);
+    });
+    it('keeps a long list off the band after the first three, and loses none of it', () => {
+        const flagged = year.outputs.anomalyResolution!.items.find(x => x.resolution === 'FLAGGED')!, more = Array.from({ length: 5 }, (_, i) => ({ ...flagged, row: { ...flagged.row, rowId: `${flagged.row.rowId}-${i}` } }));
+        const h = anomalies({ ...year, outputs: { ...year.outputs, anomalyResolution: { ...year.outputs.anomalyResolution!, items: [...more, ...year.outputs.anomalyResolution!.items.filter(x => x !== flagged)] } } });
+        const [first, rest] = h.split('<ol start="4"'); expect(first.match(/card need-box/g)).toHaveLength(3); expect(rest.match(/card need-box/g)).toHaveLength(2);
+    });
+});
+
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['What FinGence did', '6 entries are prepared for your books', 'Cash at the bank', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
+        expect(headings(page, 2)).toEqual(['6 entries are prepared for your books', 'What FinGence did', 'Cash at the bank', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
         expect(words(page)).toContain('Left for you: 6 entries to enter.');
     });
     it('hangs the first few and says where the rest are', () => {

@@ -19,14 +19,16 @@ export const periodLabel = (period: string) => { const [a, b] = period.split('/'
 export const outflow = (currency: string, value: string) => money(currency, value.replace(/^-/, ''));
 /** True when the current processing includes the visitor's own files rather than only the built-in fictional samples. */
 export const usesOwnDocuments = (context: ProcessingContext) => context.documents.some(d => d.provenance === 'USER_SUPPLIED');
-export const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[var(--press-line)] bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
-export const primaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none';
+export const button = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
+export const primaryButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50';
+/** The one next step on a card that needs a person: solid ink, as "See the details" on Today. */
+export const nextButton = 'press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-2 text-[15px] font-semibold text-[var(--tone-section)] print:hidden';
 /** The button that leads to what needs a person, where no card can stand: yellow, as everything that does. */
-export const needButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-[var(--need-edge)] bg-[var(--need)] px-4 py-2 text-sm font-semibold text-[var(--on-need)] print:text-[var(--ink)]';
+export const needButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--need)] px-4 py-2 text-sm font-semibold text-[var(--on-need)] print:text-[var(--ink)]';
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
-/** A pill-shaped choice (tabs, filters, segmented controls); pass the selected state. */
-export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 text-note font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
+/** A choice (tabs, filters, segmented controls); pass the selected state. */
+export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3.5 py-1.5 text-note font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
 
 const DECISION: Record<Decision, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     AUTO_ACCEPTED: { label: 'Auto-accepted · verified', className: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--good-ink)]', Icon: CheckCircle2 },
@@ -35,10 +37,10 @@ const DECISION: Record<Decision, { label: string; className: string; Icon: typeo
 };
 export function DecisionBadge({ decision, label }: { decision: Decision; label?: string }) {
     const d = DECISION[decision];
-    return <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${d.className}`}><d.Icon aria-hidden="true" size={13} />{label ?? d.label}</span>;
+    return <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold ${d.className}`}><d.Icon aria-hidden="true" size={13} />{label ?? d.label}</span>;
 }
 export function PendingBadge() {
-    return <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]"><CircleDashed aria-hidden="true" size={13} />Waiting</span>;
+    return <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]"><CircleDashed aria-hidden="true" size={13} />Waiting</span>;
 }
 
 /** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
@@ -60,7 +62,7 @@ export function SourceStrip({ context, made = true }: { context: ProcessingConte
     if (!technical) return null;
     const run = <><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></>, from = <>
         {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
-        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-md bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
         {made ? <span className="order-last w-full text-pretty text-[var(--muted)]"><MadeWords context={context} own={usesOwnDocuments(context)} /></span> : null}
         <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
     </>;
@@ -116,8 +118,8 @@ export function Table({ columns, rows, caption, stack = true, numeric = [], phon
         <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
             <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
                 <caption className="sr-only">{caption}</caption>
-                <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-xs text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`px-4 py-2.5 font-semibold ${align(j)}`}>{c}</th>)}</tr></thead>
-                <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`px-4 py-3 align-top ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
+                <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-xs text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`border-l border-[var(--border-strong)] px-4 py-2.5 font-semibold first:border-l-0 ${align(j)}`}>{c}</th>)}</tr></thead>
+                <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`border-l border-[var(--border)] px-4 py-3 align-top first:border-l-0 ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
         {stack && phone ? <div className="md:hidden">

@@ -37,7 +37,7 @@ type Threads = Map<string, number>;
 const titleOf = (p: Piece) => periodLabel(p.run.period);
 const threadOf = (threads: Threads, p: Piece) => `var(--thread-${threads.get(companyKey(p)) ?? PLAIN_THREAD})`;
 const Kept = ({ run }: { run: TeamRun }) => run.filesKept ? null : <p className="text-[14px] font-medium text-[var(--warn-ink)]">Its documents were not kept, so it cannot be opened.</p>;
-const Company = ({ piece, threads }: { piece: Piece; threads: Threads }) => <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[var(--muted-strong)]"><span aria-hidden="true" className="h-3.5 w-1.5 shrink-0 rounded-full border border-transparent" style={{ background: threadOf(threads, piece) }} /><span className="min-w-0 break-words">{companyLabel(piece)}</span></span>;
+const Company = ({ piece, threads }: { piece: Piece; threads: Threads }) => <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[var(--muted-strong)]"><span aria-hidden="true" className="h-3.5 w-1.5 shrink-0 rounded-md border border-transparent" style={{ background: threadOf(threads, piece) }} /><span className="min-w-0 break-words">{companyLabel(piece)}</span></span>;
 const OpenButton = ({ piece: { run }, title, busy, onOpen, className = '' }: { piece: Piece; title: string; busy: string | null; onOpen: Shown['onOpen']; className?: string }) => <button type="button" className={`${button} ${className}`} disabled={!run.filesKept || !!busy} onClick={() => onOpen(run)}>{busy === run.id ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : null}Open<span className="sr-only"> {title}, {run.businessName}</span></button>;
 
 /** The team's work the way this person last chose to see it. Drawn only once the work has been fetched, so never on the server. */
@@ -91,7 +91,7 @@ function Swatch({ piece, threads }: { piece: Piece; threads: Threads }) {
     return <div aria-hidden="true" className="flex flex-col gap-1.5 px-4 pt-5 text-xs font-medium text-[var(--muted)] sm:px-5">
         {years.map(y => <div key={y.year} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="tabular-nums">{y.year}</span>
-            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-8 sm:h-9' : 'h-14 sm:h-20'}`}><span data-months={`${y.first}/${y.last}`} className="weft weave-in rounded-[5px] border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
+            <span className={`warp grid grid-cols-12 ${years.length > 1 ? 'h-8 sm:h-9' : 'h-14 sm:h-20'}`}><span data-months={`${y.first}/${y.last}`} className="weft weave-in rounded-sm border border-transparent" style={{ '--weft': threadOf(threads, piece), gridColumn: `${Number(y.first.slice(5))} / ${Number(y.last.slice(5)) + 1}` } as React.CSSProperties} /></span>
         </div>)}
         <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2"><span /><span className="grid grid-cols-12 text-center">{LETTERS.map((l, i) => <span key={i}>{l}</span>)}</span></div>
     </div>;

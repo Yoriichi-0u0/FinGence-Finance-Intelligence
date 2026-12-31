@@ -37,11 +37,11 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
                 <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status === 'MEASURED' ? band!.line : c.reason}</p>
             </div>
             <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setPinned(p => !p); setHover(false); }}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--press-line)] hover:bg-[var(--canvas)]">
+                className="press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--canvas)]">
                 <Info aria-hidden="true" size={15} />How is this measured?
             </button>
         </div>
-        {c.status === 'MEASURED' ? <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]"><span className={`block h-full rounded-full ${band!.bar}`} style={{ width: `${c.percent}%` }} /></div> : null}
+        {c.status === 'MEASURED' ? <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-md bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]"><span className={`block h-full rounded-md ${band!.bar}`} style={{ width: `${c.percent}%` }} /></div> : null}
         {open ? <div id={id} role="region" aria-label="How confidence is measured" className="mt-4 space-y-3 rounded-xl bg-[var(--surface)] p-4 text-sm shadow-[var(--shadow-panel)] ring-1 ring-inset ring-[var(--edge)]">
             <p className="text-[var(--muted-strong)]">{CONFIDENCE_DEFINITION}</p>
             <ul className="space-y-2.5">
