@@ -67,6 +67,6 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     });
     it('keeps how it was checked: every stage with its checks, what confidence means, and the limits', () => {
         for (const line of traceOf(runs[name].stages, false)) { expect(text).toContain(line.text); if (line.checks?.total) expect(text).toContain(`${line.checks.passed} of ${line.checks.total}`); if (line.state !== 'done' && line.detail) expect(text).toContain(line.detail); }
-        for (const said of [`${t.checks.passed} of ${t.checks.total} checks passed.`, 'Anything FinGence could not explain is flagged, never treated as fact.', t.high ? CONFIDENCE_DEFINITION : 'How is this measured?', 'Bank cash movement is not revenue, expenses or profit.', 'FinGence names an account only when your books or the bank’s own wording prove it.']) expect(text).toContain(said);
+        for (const said of [`${t.checks.passed} of ${t.checks.total} checks passed.`, 'Anything FinGence could not explain is flagged, never treated as fact.', t.high ? CONFIDENCE_DEFINITION : 'How is this measured?', 'Bank cash movement is not revenue, expenses or profit.', 'FinGence names an account only when your books or the bank’s wording prove it.']) expect(text).toContain(said);
     });
 });

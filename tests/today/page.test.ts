@@ -27,7 +27,7 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
         expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
-        expect(headings(html, 2)).toEqual(['Done without you', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
+        expect(headings(html, 2)).toEqual(['What FinGence did', '17 entries are prepared for your books', 'Cash is already right', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
@@ -53,7 +53,7 @@ describe('the page', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
     it('has a sign at each part, so it is known before it is read, and one cloth', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/Done without you/.test(heading)) expect(heading).toContain('data-sign='); }
+        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/What FinGence did/.test(heading)) expect(heading).toContain('data-sign='); }
     });
     // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
@@ -64,7 +64,7 @@ describe('the page', () => {
     // The owner, 31 December 2026, about the woven picture: "Move it down". Nobody who saw the page for the first time needed it to find the problem.
     it('gives the figures before the picture, and keeps near the top what was compared and Fin\'s offer to lead', () => {
         for (const c of [march, quarter, year, settled(year)]) {
-            const page = draw(c), at = (s: string) => { const i = page.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; }, places = [at('data-needs-band'), at('FinGence checked <a'), at('Done without you'), at('id="cash"'), at('id="months"'), at('data-cloth'), at('How to read the cloth'), at('id="how"')];
+            const page = draw(c), at = (s: string) => { const i = page.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; }, places = [at('data-needs-band'), at('FinGence checked <a'), at('What FinGence did'), at('id="cash"'), at('id="months"'), at('data-cloth'), at('How to read the cloth'), at('id="how"')];
             expect(places).toEqual([...places].sort((a, b) => a - b)); expect(bandOf(page)).not.toContain('data-cloth');
         }
         const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeLessThan(source.indexOf('<Settled t'));
@@ -117,7 +117,7 @@ describe('what it must say', () => {
         expect(text).toContain('Anything FinGence could not explain is flagged, never treated as fact.');
     });
     it('keeps the limits of bank cash, and that entries are not posted', () => {
-        expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.');
+        expect(text).toContain('Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s wording prove it.');
         expect(text).toContain('prepared them from stated rules. Nothing is posted.'); expect(text).toContain('One more waits for its account: the payment to Kilat Demo Trading.');
     });
     it('lists every stage with its own checks', () => {
@@ -146,7 +146,7 @@ describe('what it must never offer', () => {
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['Done without you', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
+        expect(headings(page, 2)).toEqual(['What FinGence did', '6 entries are prepared for your books', 'Cash is already right', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
         expect(words(page)).toContain('Nothing is open.');
     });
     it('hangs the first few and says where the rest are', () => {

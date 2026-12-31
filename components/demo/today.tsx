@@ -2,7 +2,7 @@
 
 /**
  * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on yellow cards on the
- * band, so on a phone both are on the first screen. Then what was compared, what was done without anybody, the entries, the cash, the
+ * band, so on a phone both are on the first screen. Then what was compared, what FinGence did, the entries, the cash, the
  * months, the whole period as a picture and how it was all checked. What needs nobody waits behind a line that says its result; what is
  * open never does.
  *
@@ -76,7 +76,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} c={c} />
 
-        {entries ? <Line id="entries" sign="entry" title={entries.title} say="Nothing is posted" under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}>{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}{entries.waitsFor ? `: ${entries.waitsFor}` : ''}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
+        {entries ? <Line id="entries" sign="entry" title={entries.title} say={<b className="font-semibold text-[var(--ink)]">For you to enter</b>} under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}>{inWords(entries.waiting)} more {entries.waiting === 1 ? 'waits for its account' : 'wait for their account'}{entries.waitsFor ? `: ${entries.waitsFor}` : ''}.<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
                 <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.</p>
                 <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-3.5">
@@ -129,7 +129,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </Part>}
 
         <footer className="mt-6 space-y-4 text-[14px] text-[var(--muted)]">
-            <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s own wording prove it.</p>
+            <p>Bank cash movement is not revenue, expenses or profit. FinGence names an account only when your books or the bank’s wording prove it.</p>
             <SourceStrip context={c} made={false} />
         </footer>
     </div>;
@@ -200,15 +200,15 @@ function Sum({ label, value }: { label: ReactNode; value: string }) {
     return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-note">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
 }
 
-/** What needed nobody: six counts, each a way to where it is shown. */
 /** A section of the page. */
 const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6', result = 'flex items-center gap-3 text-balance text-[25px] font-bold leading-[1.15] tracking-[-0.02em] @[46rem]:text-[28px]';
 const SIGN_OF: Record<StitchKind, SignName> = { agrees: 'both', dates: 'both', drafted: 'entry', waiting: 'way', loose: 'unknown', apart: 'aside' };
+/** What FinGence did: six counts, each a way to where it is shown. It does not say "done", because entering the prepared entries is a person's part. */
 function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
     const row = (sign: SignName, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label}><To href={href} className="-mx-2 flex h-full min-h-12 items-center gap-2.5 rounded-xl px-2 py-1 sm:min-h-14 sm:gap-3 transition-colors hover:bg-[var(--surface-subtle)]"><Sign name={sign} size={36} className="max-sm:size-[30px]" /><span className="min-w-0"><span className="block text-[14px] leading-tight text-[var(--muted)]">{label}</span> <b className="block whitespace-nowrap text-[20px] font-semibold leading-tight tabular-nums">{value}</b></span></To></li>; };
     return <section aria-labelledby="settled" className={`${part} @container print:break-inside-avoid`}>
-        <h2 id="settled" className="mb-2.5 text-[20px] font-bold tracking-[-0.01em]">Done without you</h2>
+        <h2 id="settled" className="mb-2.5 text-[20px] font-bold tracking-[-0.01em]">What FinGence did</h2>
         <ul className="grid grid-cols-2 gap-x-5 gap-y-1 @[40rem]:grid-cols-3">
             {t.settled.map(s => row(s.kind ? SIGN_OF[s.kind] : 'looked', s.label, s.value, s.href))}
             {row('sure', 'Processing confidence', t.confidence, '#how')}
@@ -232,7 +232,7 @@ function Months({ list }: { list: Month[] }) {
 }
 
 /** A part whose result is its heading, with the rest behind that line. What is still open in it goes in `under`, which is always in sight. */
-function Line({ id, sign, title, say, under, children }: { id: string; sign: SignName; title: string; say: string; under?: ReactNode; children: ReactNode }) {
+function Line({ id, sign, title, say, under, children }: { id: string; sign: SignName; title: string; say: ReactNode; under?: ReactNode; children: ReactNode }) {
     return <section id={id} aria-label={title} className="relative mt-3 scroll-mt-20 @[46rem]:mt-4">
         <Fold sign={sign} title={title} say={say}>{children}</Fold>
         {under}
