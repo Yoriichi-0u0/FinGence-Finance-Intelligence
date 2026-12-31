@@ -35,9 +35,9 @@ type Block = Anthropic.Beta.BetaContentBlock;
 // ---------------------------------------------------------------- always the newest Opus
 
 type Listed = { id: string; line?: string | null };
-/** The highest version on the Opus line, never older than the tested one. A special edition has more in its name and is left out. */
+/** The highest version on the Opus line, never older than the tested one. A name may end in a date; a special edition has something else there and is left out. */
 export function newestOf(models: Listed[]): string {
-    const version = (id: string) => { const m = /^claude-opus-(\d{1,2})(?:-(\d{1,2}))?$/.exec(id); return m ? Number(m[1]) * 100 + Number(m[2] ?? 0) : 0; };
+    const version = (id: string) => { const m = /^claude-opus-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id); return m ? Number(m[1]) * 100 + Number(m[2] ?? 0) : 0; };
     return models.filter(m => m.line === 'opus').reduce((best, m) => version(m.id) > version(best) ? m.id : best, CLAUDE_MODEL);
 }
 const HOUR_S = 3_600, KNOWN_MS = 300_000, AGAIN_MS = 600_000;
@@ -171,7 +171,11 @@ export async function askClaude(req: ClaudeRequest, task: ClaudeTask, deps: Clau
         catch (error) {
             if (!(error instanceof RequestFailed)) throw error;
             if (fast && error.status !== undefined && NO_FAST_MODE.has(error.status)) { task.normalSpeed = true; continue; }
-            if (!deps.engine && model !== CLAUDE_MODEL && error.status !== undefined && NOT_THIS_MODEL.has(error.status)) { refused = model; task.model = CLAUDE_MODEL; continue; }
+            if (!deps.engine && model !== CLAUDE_MODEL && error.status !== undefined && NOT_THIS_MODEL.has(error.status)) {
+                // Later in a task a 400 can be about what was sent so far. At its first request it is about the model or the settings, which are the same for everyone.
+                if (error.status !== 400 || task.requests === 1) refused = model;
+                task.model = CLAUDE_MODEL; continue;
+            }
             switch (error.kind) {
                 case 'REFUSED': throw new ClaudeStopped('REFUSED', error.label);
                 case 'LIMIT': throw new ClaudeStopped('LIMIT', error.label);

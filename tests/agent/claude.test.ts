@@ -81,6 +81,10 @@ describe('always the newest Opus', () => {
         expect(newestOf(listed('claude-opus-5-9', 'claude-opus-6'))).toBe('claude-opus-6');
         expect(newestOf([...listed('claude-opus-5-6'), { id: 'claude-sonnet-9', line: 'sonnet' }, { id: 'claude-fable-7', line: 'fable' }])).toBe('claude-opus-5-6');
     });
+    it('is known by its version when its name carries a date, and is asked by the name Anthropic gives', () => {
+        expect(newestOf(listed('claude-opus-5-5-20260921', 'claude-opus-5-9-20270301'))).toBe('claude-opus-5-9-20270301'); expect(newestOf(listed('claude-opus-6-20270401', 'claude-opus-5-9'))).toBe('claude-opus-6-20270401');
+        expect(newestOf(listed(`${CLAUDE_MODEL}-20261221`, 'claude-opus-4-20250514'))).toBe(CLAUDE_MODEL);
+    });
     it('is never older than the one FinGence is tested with, nor a special edition', () => {
         for (const ids of [[], ['claude-opus-4-8', 'claude-opus-5-5'], ['claude-opus-5-9-fast', 'claude-opus-preview', 'gb10/qwen4']]) expect(newestOf(listed(...ids)), ids.join()).toBe(CLAUDE_MODEL);
     });
@@ -94,6 +98,10 @@ describe('always the newest Opus', () => {
             forgetNewest(); const first = await ask([{ status }, ok], undefined, 'claude-opus-9'), next = await ask([ok], undefined, 'claude-opus-9');
             expect([first.sent.map(s => s.body.model), first.stopped, next.sent.map(s => s.body.model)], String(status)).toEqual([['claude-opus-9', CLAUDE_MODEL], null, [CLAUDE_MODEL]]);
         }
+    });
+    it('stays the newest for everyone else when one request in the middle of a task is turned down', async () => {
+        const task = new ClaudeTask(); await ask([ok], task, 'claude-opus-9'); const later = await ask([{ status: 400 }, ok], task, 'claude-opus-9'), other = await ask([ok], undefined, 'claude-opus-9');
+        expect([later.sent.map(s => s.body.model), later.stopped, other.sent[0].body.model]).toEqual([['claude-opus-9', CLAUDE_MODEL], null, 'claude-opus-9']);
     });
     it('is not left alone when the tested one is turned down too: then the request or the key was at fault', async () => {
         const both = await ask([{ status: 400 }, { status: 400 }, ok], undefined, 'claude-opus-9'), next = await ask([ok], undefined, 'claude-opus-9');
