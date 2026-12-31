@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ usePathname: () => '/anomalies', useRouter: () => ({}) }));
 vi.mock('server-only', () => ({}));
-import { howItCloses, whyItStays, withExplained } from '../../lib/anomalies/explained';
+import { howItCloses, whatEndsIt, whyItStays, withExplained } from '../../lib/anomalies/explained';
+import { contradictsItself } from '../../lib/anomalies/resolve';
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { papersThrough } from '../../lib/inbox/company';
@@ -31,6 +32,21 @@ describe('how an open item closes', () => {
         for (const { said, open } of seen) expect(said === ALONE, said).toBe(!open);
         expect(new Set(seen.map(s => s.open))).toEqual(new Set([true, false]));
         for (const { said, open } of seen) if (open) expect(said).toMatch(/^It stays open until the books hold it and somebody who knows says that it is right/);
+    }, 60_000);
+    it('never finds a record booked and disputed at once, so each open one has one answer, in every state there is', async () => {
+        const seen = new Set<string>();
+        for (const day of ['2026-12-30', '2027-01-29', '2027-02-25', '2027-04-30']) {
+            const at = day === DAY ? c : await run(papersThrough(day).map(({ name, text }) => ({ name, text }))), items = at.outputs.anomalyResolution!.items;
+            for (const a of items) expect(!!a.booked && !!a.disputed, a.row.rowId).toBe(false);
+            for (const r of needsYou(at)) {
+                const a = items.find(x => x.row.rowId === r.bankRecordId), { books, reason, text } = whatEndsIt(at, r), odd = !!a && contradictsItself(a); expect(text).toMatch(/\.$/); expect(books).toBe(!a?.booked);
+                seen.add(!r.bankRecordId ? 'books only' : a?.disputed ? 'disputed' : a?.booked ? 'booked' : a ? 'flagged and missing' : r.ledgerRecordIds.length ? 'unexplained' : 'missing');
+                // What a sentence about the two amounts, or about the bank itself, has to say is not lost to the general one.
+                if (!r.bankRecordId || a?.disputed || odd) expect(text).toBe(whyItStays(at, r));
+                else if (!r.ledgerRecordIds.length || a?.booked) expect(text).toMatch(new RegExp(`^It stays open until ${[books && 'the books hold it', reason && 'somebody who knows says that it is right'].filter(Boolean).join(' and ')}`));
+            }
+        }
+        for (const state of ['disputed', 'booked', 'flagged and missing', 'missing']) expect([...seen], state).toContain(state);
     }, 60_000);
     it('asks for a reason, and for nothing in the books, where both sides agree', () => {
         const agreed = needsYou(c).filter(r => c.outputs.anomalyResolution!.items.some(a => a.row.rowId === r.bankRecordId && a.booked)); expect(agreed.length).toBeGreaterThan(0);

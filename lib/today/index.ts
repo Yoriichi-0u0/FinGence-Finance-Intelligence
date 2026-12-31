@@ -81,12 +81,13 @@ const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
 
 function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
-    const waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`), alone = needing.length === 1 && waits[0] === needing[0].id ? needing[0] : null;
+    // Every record whose entry waits needs a person as well, so it is never a second thing. It is named only where both are the one and the same.
+    const waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`), alone = needing.length === 1 && waits.length === 1 && waits[0] === needing[0].id ? needing[0] : null;
     const all = r?.entries ?? [], open = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account), named = all.filter(e => !open(e));
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting: all.length - named.length,
-waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee}` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
+        waitsFor: alone ? `the ${alone.amount.startsWith('−') ? 'payment to' : 'receipt from'} ${alone.payee}` : waits.length > 1 ? 'they are among those that need you' : 'it is one of those that need you',
         groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
 }
