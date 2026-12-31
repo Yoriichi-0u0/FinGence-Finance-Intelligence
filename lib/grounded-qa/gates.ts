@@ -69,6 +69,9 @@ export type AnswerVerdict = {
 };
 
 const PLACEHOLDER = /\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}/g;
+/** The counts of `tally()` by the name of their field, with the words that every page uses for them. */
+const COUNT_OF = { onBothSides: /both sides|as well/i, entriesReady: /ready/i, notAtBank: /bank/i };
+const CALLED = /\{(F\d{1,3}|D[1-4])(?:\.([A-Za-z]{1,24}))?\}[^{}.;]*?\b(on both sides|in (?:your|the) books as well|ready to (?:enter|be entered)|not (?:yet )?at the bank)\b/gi;
 /** Count words. "one"/"once" included: "There was one payment" is a count claim; only the idioms "one of" and "no one" are not. */
 const NUMBER_WORDS = /\b(zero|one|once|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|twice|double|triple|percent|per cent)\b/i;
 const COUNT_IDIOMS = /\b(one of)\b/gi;
@@ -262,6 +265,14 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         return [...new Set([...denied, ...ordinary])];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');
+
+    // 5e. "On both sides", "ready to enter" and "not at the bank yet" are counts that every page shows, so only the figure of that name may be
+    // called so: another count that is also about bank and books would be a second number for the same thing. "A of B bank records" is about A.
+    const counts = answer.sentences.flatMap((s, i) => [...(/\.exactMatchingCount\}/.test(s.text) && !/\bexact(?:ly)? match/i.test(s.text) ? [`sentence ${i + 1}: exactMatchingCount is only what exact matching found or left before the rules, so the sentence must say "exact matching"`] : []), ...[...s.text.replace(/\}\s+of\s+(?:the\s+|your\s+)?\{F\d{1,3}\.bankRecords\}/g, '}').matchAll(CALLED)].flatMap(([, id, field, said]) => {
+        const f = byId.get(id), v = f ? fieldOf(f, field) : derivedById.get(id)?.value, name = Object.entries(COUNT_OF).find(([, words]) => words.test(said))![0];
+        return v?.kind !== 'COUNT' || (f && (field ?? f.primary) === name) ? [] : [`sentence ${i + 1}: "${said}" is the figure ${name}, not {${id}${field ? `.${field}` : ''}}`];
+    })]);
+    if (!gate('counts', 'What is on both sides, ready to enter or not at the bank yet is the figure of that name', counts)) return result('WITHHELD');
 
     // 6. What the question names (a counterparty or a month) must be what the cited facts are about.
     const q = ctx.question.toLowerCase(), citedFacts = cited.map(id => byId.get(id)!);

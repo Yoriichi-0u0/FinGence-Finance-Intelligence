@@ -39,7 +39,7 @@ describe('report document (Bursa-style cash report)', () => {
         expect(n.unusual.find(u => u.label === 'Kilat Demo Trading')!.why).toMatch(/^Not recorded in the books and still flagged/);
         expect(n.investing.map(l => [l.category, l.values])).toEqual([['Equipment', [-8600000n, 0n]]]);
         expect(n.financing.map(l => [l.category, l.values])).toEqual([['Loan repayment', [-5040000n, -5040000n]]]);
-        expect(n.reconciliation).toEqual({ months: 12, explained: 12, entries: 18, unexplained: 0n, open: 2 });
+        expect(n.reconciliation).toEqual({ months: 12, explained: 12, entries: 17, unexplained: 0n, open: 2 });
     });
 
     it('a quarter compares with the preceding quarter when last year is not in the history', () => {

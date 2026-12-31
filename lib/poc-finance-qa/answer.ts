@@ -1,3 +1,4 @@
+import { afterEntries, type Tally } from '../reconciliation/tally';
 import { groupDigits } from '../poc-anomalies/format';
 import { fromCents, toCents } from '../poc-anomalies/source';
 import { PATTERNS, type PatternId } from '../anomalies/patterns';
@@ -49,6 +50,8 @@ export type QaFacts = {
     reconciliationReviews?: ReconciliationReviewAggregateV1 | null;
     /** Record IDs that still need a person after FinGence's own rules, each once. Without it, the matcher's exceptions are listed. */
     needsYou?: { flagged: string[]; unexplained: string[]; unidentified: string[] };
+    /** How bank and books stand, as every page counts it. Without it only the first matching pass is known, and the answer says so in its own categories. */
+    counted?: Tally;
     forecast: BusinessForecast;
     /** Next month as every page gives it. From a cash plan it is answered with that, not with the average above. */
     next?: NextMonth | null;
@@ -291,10 +294,15 @@ export function answerQuestion(facts: QaFacts, rawQuestion: string): QaAnswer {
     const counts = RECONCILIATION_STATUSES.map(k => [k, snap.counts[k] ?? 0] as const), categoryFacts: Fact[] = counts.map(([k, n]) => ({ id: `count.${k}`, label: CATEGORY[k].replace(/^./, ch => ch.toUpperCase()), value: String(n), unit: 'COUNT' }));
     const hashFacts: Fact[] = [{ id: 'ledgerSha256', label: 'Ledger source SHA-256', value: snap.sources.ledger.sha256, unit: 'TEXT' }];
     const evidence = [link.reconciliation, link.report], hashes = `bank SHA-256 ${snap.sources.bank.sha256.slice(0, 12)}…, ledger SHA-256 ${snap.sources.ledger.sha256.slice(0, 12)}…`;
+    const stand = facts.counted, movements: Fact[] = [{ id: 'bank', label: 'Bank movement', value: cm.bank, unit: 'MONEY', currency: c }, { id: 'ledger', label: 'Ledger movement', value: cm.ledger, unit: 'MONEY', currency: c }, { id: 'difference', label: 'Bank − ledger', value: cm.signedDifference, unit: 'MONEY', currency: c }];
+    const standFacts: Fact[] = stand ? [['onBothSides', 'On both sides', stand.both], ['bankRecords', 'Bank records', stand.bank], ['entriesReady', 'Entries ready to enter', stand.entries], ['notAtBank', 'Not at the bank yet', stand.notAtBank], ['open', 'Open between bank and books', stand.open], ...(stand.notCompared ? [['notCompared', 'In a month only one document covers', stand.notCompared] as const] : [])].map(([id, label, n]) => ({ id: String(id), label: String(label), value: String(n), unit: 'COUNT' as const })) : [];
+    if (stand && intent === 'RECONCILIATION_DIFFERENCE') return answered(intent, `Bank minus ledger for ${scope} is ${money(c, cm.signedDifference)} (bank ${money(c, cm.bank)}, ledger ${money(c, cm.ledger)}).`, afterEntries(stand), [...movements, ...standFacts, ...hashFacts], evidence);
+    if (stand && intent === 'RECONCILIATION_MATCHES') return answered(intent, `${stand.both} of ${stand.bank} bank records are in your books as well.`,
+        [`The amount is the same on both sides${stand.otherDay ? `, and ${stand.otherDay} of them ${stand.otherDay === 1 ? 'has' : 'have'} another date in the books` : ''}.`, afterEntries(stand), ...(stand.notCompared ? [`${stand.notCompared} more ${stand.notCompared === 1 ? 'is' : 'are'} in a month that only one document covers, so nothing could be compared.`] : [])].join(' '), [...standFacts, ...hashFacts], evidence);
     if (intent === 'RECONCILIATION_DIFFERENCE') return answered(intent,
         `Bank minus ledger for ${scope} is ${money(c, cm.signedDifference)} (bank ${money(c, cm.bank)}, ledger ${money(c, cm.ledger)}).`,
         `From the reconciliation of this exact uploaded bank file and its ledger pair (${hashes}). The row categories show which records differ; the cause of the difference is not inferred.`,
-        [{ id: 'bank', label: 'Bank movement', value: cm.bank, unit: 'MONEY', currency: c }, { id: 'ledger', label: 'Ledger movement', value: cm.ledger, unit: 'MONEY', currency: c }, { id: 'difference', label: 'Bank − ledger', value: cm.signedDifference, unit: 'MONEY', currency: c }, ...categoryFacts, ...hashFacts],
+        [...movements, ...categoryFacts, ...hashFacts],
         evidence);
     const bankRecords = snap.results.filter(x => x.bankRecordId).length, matchedBank = snap.results.filter(x => matched(x.status) && x.bankRecordId).length;
     if (intent === 'RECONCILIATION_MATCHES') return answered(intent,

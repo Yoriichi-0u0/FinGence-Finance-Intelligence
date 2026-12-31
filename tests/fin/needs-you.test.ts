@@ -108,8 +108,8 @@ describe('the same answer by another door', () => {
     });
     it('nor may the answer to a question that did not ask', () => {
         const all = [...facts('quarter', 'reconciliation', { status: 'ALL_EXCEPTIONS' })];
-        expect(check('quarter', 'How many records matched?', all, [{ text: 'There were {F1.matched} matches, and nothing needs your attention.', cites: ['F1'] }])).toBe('CHECK_OPEN_ITEMS');
-        expect(check('quarter', 'How many records matched?', all, [{ text: 'There were {F1.matched} matches.', cites: ['F1'] }])).toBeNull();
+        expect(check('quarter', 'How many records matched?', all, [{ text: 'There were {F1.onBothSides} payments and receipts on both sides, and nothing needs your attention.', cites: ['F1'] }])).toBe('CHECK_OPEN_ITEMS');
+        expect(check('quarter', 'How many records matched?', all, [{ text: 'There were {F1.onBothSides} payments and receipts on both sides.', cites: ['F1'] }])).toBeNull();
     });
     it('nor may an answer that cites the list and contradicts it', () => {
         const q = 'Does anything need my attention?', all = [...facts('quarter', 'exceptions')]; all.push(...facts('quarter', 'needs_you', {}, all));

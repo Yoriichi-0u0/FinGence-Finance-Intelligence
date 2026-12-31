@@ -1,7 +1,7 @@
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import { centsOf, dateOf, weave, type Stitch } from '../woven/stitches';
-import { waitingEntries } from './identify';
+import { isUnidentified } from './reconcile';
 
 export { standing } from './reconcile';
 
@@ -40,23 +40,28 @@ export type Tally = {
 };
 
 const kept = new WeakMap<ProcessingContext, Tally | null>();
-/** Null when nothing was reconciled. The same run gives the same object, so many places may ask. */
-export function tally(c: ProcessingContext | null): Tally | null {
+/**
+ * Null when nothing was reconciled. The same run gives the same object, so many places may ask. `only`: some months of it, where each payment
+ * and receipt counts in the month it is dated, so the months always add up to the whole.
+ */
+export function tally(c: ProcessingContext | null, only?: string[]): Tally | null {
     if (!c) return null;
+    if (only && c.scope!.months.some(m => !only.includes(m))) return count(c, new Set(only));
     if (!kept.has(c)) kept.set(c, count(c));
     return kept.get(c)!;
 }
-function count(c: ProcessingContext): Tally | null {
+function count(c: ProcessingContext, only?: Set<string>): Tally | null {
     const woven = weave(c), o = c.outputs, r = o.resolution;
     if (!woven || !r) return null;
-    const k = woven.counts, drafts = waitingEntries(r), alone = new Set(o.notReconciled.map(n => n.period)), look = new Set(needsYou(c).filter(x => !x.reconciliation).map(x => x.bankRecordId));
-    const months = [...new Set([...c.scope!.months, ...alone])].sort().map((period): MonthTally => {
-        const mine = woven.stitches.filter(s => dateOf(s).startsWith(period)), open = mine.filter(s => s.kind === 'loose'), status = r.periods.find(p => p.period === period)?.status;
+    const inside = (date: string) => !only || only.has(date.slice(0, 7)), stitches = woven.stitches.filter(s => inside(dateOf(s))), n = (kind: Stitch['kind']) => stitches.filter(s => s.kind === kind).length;
+    const entries = r.entries.filter(e => !only || only.has(e.period)), drafts = entries.filter(isUnidentified).length, alone = new Set(o.notReconciled.map(n => n.period)), look = new Set(needsYou(c).filter(x => !x.reconciliation).map(x => x.bankRecordId));
+    const months = [...new Set([...c.scope!.months, ...alone])].filter(inside).sort().map((period): MonthTally => {
+        const mine = stitches.filter(s => dateOf(s).startsWith(period)), open = mine.filter(s => s.kind === 'loose'), status = r.periods.find(p => p.period === period)?.status;
         return { period, open, look: mine.filter(s => s.bank && look.has(s.bank.id)), state: alone.has(period) ? 'NOT_COMPARED' : r.status === 'CHECKS_FAILED' || !status || status === 'CHECKS_FAILED' ? 'FAILED' : open.length ? 'WAITS' : 'AGREES' };
     });
     return {
-        all: woven.stitches.length, both: k.agrees + k.dates, otherDay: k.dates, corrected: k.drafted, notAtBank: k.waiting, open: k.loose, notCompared: k.apart,
-        entries: r.entries.length - drafts, drafts, bank: o.bank!.rows.length, books: o.ledger!.rows.length, months, agree: months.filter(m => m.state === 'AGREES').length,
+        all: stitches.length, both: n('agrees') + n('dates'), otherDay: n('dates'), corrected: n('drafted'), notAtBank: n('waiting'), open: n('loose'), notCompared: n('apart'),
+        entries: entries.length - drafts, drafts, bank: o.bank!.rows.filter(x => inside(x.date)).length, books: o.ledger!.rows.filter(x => inside(x.date)).length, months, agree: months.filter(m => m.state === 'AGREES').length,
     };
 }
 
