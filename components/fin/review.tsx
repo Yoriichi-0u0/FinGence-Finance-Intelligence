@@ -77,7 +77,7 @@ function Found({ reply, kept, name }: { reply: Extract<ReviewState, { status: 'D
         {next ? <p className="pb-4"><Link href={next.href} className={button}>{next.label}<ArrowUpRight aria-hidden="true" size={16} /></Link></p> : null}
         <details className="border-t border-[var(--border)] pt-3 text-[14px] leading-relaxed text-[var(--muted)]">
             <summary className="min-h-11 cursor-pointer content-center font-medium">How {name} worked</summary>
-            <p className="max-w-[75ch] pb-1"><KeptWords kept={kept} />{name} made {reply.lookups} lookup{reply.lookups === 1 ? '' : 's'} in {Math.round(reply.seconds)} seconds. {stepWords(reply.tools)}. Written by {reply.by}{reply.switched ? ', standing in for Claude Opus 5.5' : ''}. FinGence filled in every figure and checked each sentence{reply.partial ? '; one finding did not pass, so it was left out' : ''}. {name} can only read: it changed nothing.</p>
+            <p className="max-w-[75ch] pb-1"><KeptWords kept={kept} />{name} made {reply.lookups} lookup{reply.lookups === 1 ? '' : 's'} in {Math.round(reply.seconds)} seconds. {stepWords(reply.tools)}. Written by {reply.by}{reply.switched ? ', standing in for the usual Claude model' : ''}. FinGence filled in every figure and checked each sentence{reply.partial ? '; one finding did not pass, so it was left out' : ''}. {name} can only read: it changed nothing.</p>
         </details>
     </>;
 }

@@ -117,7 +117,7 @@ describe('words', () => {
         for (const t of AGENT_TOOL_NAMES) { expect(stepWords([t]), t).toMatch(/^Looking at /); expect(stepWords([t]), t).not.toMatch(/_|the records$/); }
         expect(stepWords(['categories', 'needs_you', 'categories'])).toBe('Looking at the categories and what needs a person');
     });
-    it('a model is named as people know it', () => expect(['claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8-20260901', ''].map(modelName)).toEqual(['Claude Opus 5.5', 'Claude Opus 5', 'Claude Opus 4.8', 'Claude']));
+    it('a model is named as people know it', () => expect(['claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8-20260901', ''].map(modelName)).toEqual(['Claude Opus 5.6', 'Claude Opus 5.5', 'Claude Opus 5', 'Claude Opus 4.8', 'Claude']));
     it('a follow-up carries the names of the last answer and none of its figures', () => {
         expect(agentContext(answered)).toBe('Verified answer (figures withheld): You paid Staff Payroll the most: [figure].');
         expect(agentContext(undefined)).toBeNull();

@@ -29,6 +29,14 @@ describe('a sentence becomes a rule', () => {
         const first = JSON.parse(String((r.sent[0].body.messages[0] as { content: string }).content)) as Record<string, unknown>;
         expect(Object.keys(first).sort()).toEqual(['categories', 'currency', 'payees', 'sentence']);
     });
+    it('is read from the last piece of the reply when an earlier one was left unfinished', async () => {
+        const split: Step = { content: [{ type: 'text', text: '{"fits": tr' }, ...(RENT as { content: Record<string, unknown>[] }).content] }, r = await ask(w.finance, 'Tell me if rent is ever above 3,500', [split]);
+        expect(r.sent).toHaveLength(1); expect(r).toMatchObject({ status: 200 }); expect(JSON.stringify(r.body)).toMatch(/3500|3,500/);
+    });
+    it('the last piece counts, also after one that says there is no rule', async () => {
+        const pieces = [says({ fits: false }), RENT].flatMap(s => (s as { content: Record<string, unknown>[] }).content), r = await ask(w.finance, 'Tell me if rent is ever above 3,500', [{ content: pieces }]);
+        expect(r.sent).toHaveLength(1); expect(r.body.told).toMatchObject([{ kind: 'RULE' }]);
+    });
     it('a wrong amount is sent back once, and the corrected reading is used', async () => {
         const wrong = says({ fits: true, kind: 'PAYMENT', by: 'CATEGORY', name: 'Rent', direction: 'OUT', side: 'ABOVE', amount: '35000.00' }), r = await ask(w.finance, 'Tell me if rent is ever above 3,500', [wrong, RENT]);
         expect(r.sent).toHaveLength(2); expect(JSON.stringify(r.sent[1].body.messages)).toContain('the amount 35000.00 is not in the sentence'); expect(r.body.told).toMatchObject([{ kind: 'RULE' }]);

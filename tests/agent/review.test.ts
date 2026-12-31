@@ -70,7 +70,7 @@ describe('Fin reviews a run without being asked a question', () => {
         const all = await events(await review(scriptedClaude([look('needs_you', 'cash_summary'), say(NOTHING, CASH)])));
         expect(all[0]).toEqual({ type: 'step', tools: ['needs_you', 'cash_summary'] });
         const reply = (all.at(-1) as { reply: ReviewReply }).reply;
-        expect(reply).toMatchObject({ status: 'REVIEWED', by: 'Claude Opus 5.5', switched: false, tools: ['needs_you', 'cash_summary'], lookups: 2 });
+        expect(reply).toMatchObject({ status: 'REVIEWED', by: 'Claude Opus 5.6', switched: false, tools: ['needs_you', 'cash_summary'], lookups: 2 });
         expect(words(reply)).toEqual(['For March 2026, 0 records need you.', expect.stringMatching(/^Net cash movement was MYR [\d,]+\.\d\d\.$/)]);
     });
     it('gives Claude the job and the period, and no amount until it looks one up', async () => {

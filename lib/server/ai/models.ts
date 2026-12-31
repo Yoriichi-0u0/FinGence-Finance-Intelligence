@@ -1,6 +1,7 @@
 import 'server-only';
 import { CLAUDE_ID, GB10_ID, type ModelList, type ModelOption } from '../../ai-models/index';
-import { CLAUDE_TASKS, claudeDoes, type ClaudeTaskName } from './claude';
+import { modelName } from '../../fin/agent-wire';
+import { CLAUDE_MODEL, CLAUDE_TASKS, claudeDoes, usualClaude, type ClaudeTaskName } from './claude';
 import { gb10Answers, gb10Config } from './gb10';
 import { GROQ_MODELS, groqKeys, listGroqModels } from './groq';
 import { aiGatewayEnabled } from './groq-interpreter';
@@ -11,12 +12,13 @@ import { aiGatewayEnabled } from './groq-interpreter';
  * passes the same checks, whichever model wrote it.
  */
 type Listed = { id: string; name?: string; active?: boolean; context_window?: number; input_modalities?: string[]; output_modalities?: string[]; supported_features?: string[] };
-type Deps = { fetch?: typeof fetch };
+type Deps = { fetch?: typeof fetch; newest?: () => Promise<string> };
 /** One question with its records needs about 8,000 tokens in and out; the smallest model that holds that easily. */
 const MIN_CONTEXT = 32_000, KEEP_MS = 600_000, AGAIN_MS = 60_000;
 const NAMES: Record<string, string> = { 'openai/gpt-oss-120b': 'GPT OSS 120B', 'openai/gpt-oss-20b': 'GPT OSS 20B', 'qwen/qwen3.8-27b': 'Qwen3.8 27B' };
-/** What FinGence's own test on 25 December 2026 showed: 12 questions each, on the public samples. */
+/** What FinGence's own tests on the public samples showed: Claude on 31 December 2026, Groq's models on 25 December 2026. */
 const TRIED: Record<string, string> = {
+    [CLAUDE_MODEL]: 'Right on 50 of 50 test questions.',
     'openai/gpt-oss-120b': 'Fast. Right on 7 of 12 test questions, and gave no answer to most of the others.',
     'qwen/qwen3.8-27b': 'Fast. Right on 6 of 12 test questions, and gave no answer to most of the others.',
     'openai/gpt-oss-20b': 'Rarely gives an answer FinGence can use: 1 of 12 test questions.',
@@ -68,8 +70,9 @@ export async function groqChoice(id: string, deps: Deps = {}): Promise<GroqChoic
 export const usualFor = (task: ClaudeTaskName) => claudeDoes(task) ? CLAUDE_ID : !CLAUDE_TASKS.some(claudeDoes) && gb10Config() ? GB10_ID : null;
 
 export async function modelList(deps: Deps = {}): Promise<ModelList> {
-    const [groq, gb10] = await Promise.all([groqChoices(deps), gb10Config() ? gb10Answers(deps.fetch) : null]), models: ModelOption[] = [];
-    if (claudeDoes('assistant')) models.push({ id: CLAUDE_ID, name: 'Claude Opus 5.5', from: 'Anthropic', does: 'EVERYTHING', ready: true, note: 'Looks things up step by step. Right on 49 of 50 test questions.' });
+    const claudeOn = claudeDoes('assistant');
+    const [groq, gb10, claude] = await Promise.all([groqChoices(deps), gb10Config() ? gb10Answers(deps.fetch) : null, claudeOn ? usualClaude(deps.newest) : null]), models: ModelOption[] = [];
+    if (claude) models.push({ id: CLAUDE_ID, name: modelName(claude), from: 'Anthropic', does: 'EVERYTHING', ready: true, note: `Looks things up step by step. ${claude === CLAUDE_MODEL ? TRIED[claude] : 'The newest Opus, not tried in FinGence yet. Its answers are checked like any other.'}` });
     if (gb10 !== null) models.push({ id: GB10_ID, name: 'Qwen4 35B', from: 'GB10 at SAIC', does: 'EVERYTHING', ready: gb10, note: 'Runs inside SAIC: the assistant\'s work goes to no outside AI company. Slower. Right on 44 and 45 of 50 test questions.' });
     for (const m of groq.can) models.push({ id: m.id, name: m.name, from: 'Groq', does: 'ANSWERS', ready: true, note: TRIED[m.id] ?? 'Not tried in FinGence yet. Its answers are checked like any other.' });
     // The usual one stays the usual one while it does not answer: another taking over quietly could send the work outside SAIC.

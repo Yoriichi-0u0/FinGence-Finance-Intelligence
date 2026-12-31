@@ -86,7 +86,7 @@ export function MonthEndCard({ state, items: names, name, model = 'Claude', open
             </div> : null}
             <details className="border-t border-[var(--border)] pt-3 text-[14px] leading-relaxed text-[var(--muted)]">
                 <summary className="min-h-11 cursor-pointer content-center font-medium">How {name} worked</summary>
-                <p className="max-w-[75ch] pb-1"><KeptWords kept={done?.kept} />{name} made {found.lookups} lookup{found.lookups === 1 ? '' : 's'} in {Math.round(found.seconds)} seconds. {stepWords(found.tools)}. Written by {found.by}{found.switched ? ', standing in for Claude Opus 5.5' : ''}. FinGence filled in every figure and worked out the last line of each item from the records. Nothing was settled or changed.</p>
+                <p className="max-w-[75ch] pb-1"><KeptWords kept={done?.kept} />{name} made {found.lookups} lookup{found.lookups === 1 ? '' : 's'} in {Math.round(found.seconds)} seconds. {stepWords(found.tools)}. Written by {found.by}{found.switched ? ', standing in for the usual Claude model' : ''}. FinGence filled in every figure and worked out the last line of each item from the records. Nothing was settled or changed.</p>
             </details>
         </> : null}
     </section>;

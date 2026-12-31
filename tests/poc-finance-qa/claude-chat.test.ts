@@ -21,7 +21,7 @@ describe('the finance chatbot, answered by Claude', () => {
     it('answers with figures code filled in, and logs it as the chatbot', async () => {
         const c = chat([look('cash'), say('In {F1.period}, net cash movement was {F1.net}: {F1.moneyIn} came in and {F1.moneyOut} was paid.', ['/transactions', '/data'])]), { reply, rule } = await c.ask(token, selection, 'Can you explain the cash movement for this month?');
         expect(words(reply)).toBe('In March 2026, net cash movement was MYR 380.00: MYR 500.00 came in and MYR 120.00 was paid.');
-        expect(reply).toMatchObject({ by: 'Claude Opus 5.5', answer: { links: ['/transactions'], nextStep: null }, tools: ['source_summary'] });
+        expect(reply).toMatchObject({ by: 'Claude Opus 5.6', answer: { links: ['/transactions'], nextStep: null }, tools: ['source_summary'] });
         expect(rule).toBeNull();
         expect(log.map(l => [l.feature, l.provider, l.verdict])).toEqual([['finance-chat', 'ANTHROPIC', null], ['finance-chat', 'ANTHROPIC', 'ANSWERED']]);
     });

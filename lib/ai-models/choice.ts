@@ -11,7 +11,8 @@ const listeners = new Set<() => void>();
 let here: string | null | undefined;
 export function chosenModel(): string | null {
     if (here !== undefined) return here;
-    try { const v = modelIdSchema.safeParse(localStorage.getItem(KEY)); return v.success ? v.data : null; } catch { return null; }
+    // Someone who chose Claude keeps Claude when its version changes.
+    try { const v = modelIdSchema.safeParse(localStorage.getItem(KEY)); return !v.success ? null : v.data.startsWith('claude-') ? CLAUDE_ID : v.data; } catch { return null; }
 }
 export function chooseModel(id: string | null) {
     here = id;

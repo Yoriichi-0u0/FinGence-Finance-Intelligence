@@ -152,7 +152,7 @@ describe('when Claude cannot finish', () => {
         expect(r.status === 'STOPPED' && [r.reason, r.kept.map(p => p.about)]).toEqual(['LIMIT', ['item-a']]);
     });
     it('says which model wrote the answer when Anthropic switched', async () => {
-        const switched: Step = { content: [{ type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-5' } }, { type: 'text', text: JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'question', sentences: [{ text: 'Open Documents to start.', cites: [] }] }], links: ['/data'], nextStep: 'ADD_DOCUMENTS' }) }], iterations: [{ type: 'message', model: 'claude-opus-5-5' }, { type: 'fallback_message', model: 'claude-opus-5', ...usage }] };
+        const switched: Step = { content: [{ type: 'fallback', from: { model: 'claude-opus-5-6' }, to: { model: 'claude-opus-5' } }, { type: 'text', text: JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'question', sentences: [{ text: 'Open Documents to start.', cites: [] }] }], links: ['/data'], nextStep: 'ADD_DOCUMENTS' }) }], iterations: [{ type: 'message', model: 'claude-opus-5-5' }, { type: 'fallback_message', model: 'claude-opus-5', ...usage }] };
         const r = await askAgent(env(march), ask('How do I start?'), scriptedClaude([switched]));
         expect(r).toMatchObject({ status: 'ANSWERED', answer: { kind: 'GUIDE', nextStep: 'ADD_DOCUMENTS' }, run: { model: 'claude-opus-5', switched: true } });
     });

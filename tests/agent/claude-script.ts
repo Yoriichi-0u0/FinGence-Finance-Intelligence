@@ -19,7 +19,7 @@ const full = (u: Usage = {}) => ({ ...zero, ...u });
 
 function events(reply: Reply): string {
     const out: [string, unknown][] = [], usage = full(reply.usage);
-    out.push(['message_start', { type: 'message_start', message: { id: 'msg_script', type: 'message', role: 'assistant', model: reply.model ?? 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, stop_details: null, usage: { ...usage, output_tokens: 1 } } }]);
+    out.push(['message_start', { type: 'message_start', message: { id: 'msg_script', type: 'message', role: 'assistant', model: reply.model ?? 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, stop_details: null, usage: { ...usage, output_tokens: 1 } } }]);
     reply.content.forEach((block, index) => {
         const start = block.type === 'text' ? { ...block, text: '' } : block.type === 'tool_use' ? { ...block, input: {} } : block;
         out.push(['content_block_start', { type: 'content_block_start', index, content_block: start }]);

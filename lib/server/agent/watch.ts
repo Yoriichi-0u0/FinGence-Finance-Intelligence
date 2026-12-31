@@ -53,7 +53,7 @@ export async function readSentence(said: string, c: ProcessingContext, deps: Cla
     const names = known(c), task = new ClaudeTask({ requests: 4, ms: 45_000 }), messages: ClaudeMessage[] = [{ role: 'user', content: JSON.stringify({ sentence: said, currency: c.scope?.currency, payees: names.payees, categories: names.categories }) }];
     for (let again = false; ; again = true) {
         let read: WatchRule | string | null = null;
-        const verdict = (texts: string[]) => { const r = asRule(texts.join('')); read = r && typeof r === 'object' ? ruleFits(r, said, names) ?? r : r; return read; };
+        const verdict = (texts: string[]) => { const all = texts.map(asRule), r = all[Math.max(all.findIndex(x => typeof x !== 'string'), 0)]; read = r && typeof r === 'object' ? ruleFits(r, said, names) ?? r : r; return read; };
         const turn = await askClaude({ feature: 'fin-watch', system: [{ type: 'text', text: RULES }], messages, answerSchema: FORMAT, judge: t => { const v = verdict(t.texts); return typeof v === 'string' ? { verdict: 'WITHHELD', reasonCode: 'RULE_CHECK' } : { verdict: 'ACCEPTED' }; } }, task, deps);
         if (turn.stop !== 'end_turn') throw new ClaudeStopped('CHECK_FAILED', 'NO_READING');
         const now = verdict(turn.texts);

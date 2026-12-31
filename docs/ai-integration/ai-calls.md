@@ -113,6 +113,7 @@ Production and Preview, then redeploys.
 
 Use `askClaude` from `lib/server/ai/claude.ts`; do not build another Claude client. It sends one turn, and it already:
 
+- asks the newest Opus by itself, and the one FinGence is tested with when that one cannot be used (`newestOpus`);
 - goes through the door, one log line per request, retries included, with provider `ANTHROPIC` and key label `claude`;
 - lets another Claude model answer when the first declines for safety, and logs the model that really answered;
 - counts cached tokens and prices each model tried at its own rate (`claudeUsage` in `lib/ai-calls/prices.ts`);
@@ -144,6 +145,7 @@ Tests use `scriptedClaude` from `tests/agent/claude-script.ts`. A real client is
 | `SAFETY_REFUSAL_…` | Every Claude model declined; the ending is the category |
 | `HTTP_402` or another `HTTP_4…` | Credit used up, or a request or key problem. Not retried |
 | `MAX_TOKENS` | The answer was cut off |
+| `SCHEMA_ENFORCEMENT_FAILED` | The answer never fitted its format. None of it is used, and it is asked for once more |
 | `CONNECTION_DROPPED` | No complete reply arrived. The tokens shown are at least what it used |
 | `TIME_LIMIT` | The task's time ran out |
 | `NOT_CONFIGURED` | No key on this server |
