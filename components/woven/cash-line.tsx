@@ -1,5 +1,6 @@
 'use client';
 
+import { flushSync } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Cash, Planned, Point } from '@/lib/today';
 import { notePlace } from '@/lib/woven/layout';
@@ -19,7 +20,10 @@ export function CashLine({ line }: { line: Cash['line'] }) {
         fit();
         const observer = new ResizeObserver(fit);
         observer.observe(element);
-        return () => observer.disconnect();
+        // On paper it stands under its words, so there it is drawn as low as it may be, before the browser takes the page.
+        const paper = () => flushSync(() => setSize(s => ({ ...s, tall: 0 })));
+        window.addEventListener('beforeprint', paper); window.addEventListener('afterprint', fit);
+        return () => { observer.disconnect(); window.removeEventListener('beforeprint', paper); window.removeEventListener('afterprint', fit); };
     }, []);
     // As on the cloth, a note opened by a finger stays until the next tap, here or anywhere else.
     useEffect(() => {
@@ -51,7 +55,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
     // Beside its words it is as tall as they are; its drawing lies over the frame and never stretches it.
     return <figure className="m-0 h-full min-w-0">
         <div ref={frame} className="relative h-full touch-pan-y" style={{ minHeight: LEAST }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
-            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 text-note">
+            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 h-full text-note">
                 <defs>
                     <pattern id={`${id}sewn`} width="8" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H8" stroke="var(--brand)" strokeWidth="1" opacity="0.4" /></pattern>
                     <pattern id={`${id}loose`} width="9" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="var(--brand)" strokeWidth="1" opacity="0.5" /></pattern>

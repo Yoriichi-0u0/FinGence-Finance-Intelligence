@@ -524,6 +524,13 @@ select {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
+/* A line that opens a section fills it, and the section cuts off what lies outside: so the ring goes inside. The same in a long list. */
+summary:focus-visible,
+.defer-block :focus-visible,
+.defer-row :focus-visible,
+.defer-row:focus-visible {
+  outline-offset: -4px;
+}
 
 ::selection {
   background: color-mix(in srgb, var(--brand) 22%, transparent);
@@ -585,6 +592,39 @@ input[aria-invalid="true"] {
   .need-box {
     border: 2px solid var(--need-edge);
   }
+  /* Equal cells with a line between them, like a page of the books: the lines are the ground that shows through. */
+  .ruled {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: 2px;
+  }
+  .ruled > * {
+    padding: 0.875rem 1rem;
+  }
+  /* Sections that wait behind their line, one under the other: one block with a line between them, not a row of boxes. */
+  .ledger {
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media screen {
+    .ruled {
+      background: var(--border-strong);
+    }
+    .ruled > * {
+      background: var(--tone-section);
+    }
+    .ledger {
+      gap: 0;
+    }
+    .ledger > * + * {
+      margin-top: calc(-1 * var(--edge-w));
+    }
+  }
+  @media (width >= 40rem) {
+    .ruled > * {
+      padding: 1.25rem 1.5rem;
+    }
+  }
   /* The flat ground of a sign. On paper only the sign is left. */
   .tile {
     display: grid;
@@ -618,7 +658,12 @@ input[aria-invalid="true"] {
     }
   }
 }
-/* Pressed, a button goes down onto its shadow. With less motion only its colour answers. */
+/* Pressed, a button darkens and goes down onto its shadow. With less motion only its colour answers. */
+@media screen {
+  .press:active:not(:disabled) {
+    filter: brightness(0.88);
+  }
+}
 @media screen and (prefers-reduced-motion: no-preference) {
   .press:active:not(:disabled) {
     translate: 3px 3px;

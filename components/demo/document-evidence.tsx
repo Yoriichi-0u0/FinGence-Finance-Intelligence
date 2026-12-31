@@ -94,7 +94,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
     const selected = active === null ? null : rows.find(x => x.line === active) ?? null;
     const pick = (line: number) => { setActive(line); setView('document'); };
 
-    return <Panel id="document-evidence" title="What FinGence read" eyebrow="Document and reading, side by side">
+    return <Panel sign="looked" id="document-evidence" title="What FinGence read" eyebrow="Document and reading, side by side">
         <div className="space-y-4 p-4 sm:p-5">
             <div role="tablist" aria-label="Documents" className="thin-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 {docs.map((d, i) => <button key={d.sha256} type="button" role="tab" aria-selected={d === doc} className={`${chip(d === doc)} shrink-0`} onClick={() => { setIndex(i); setActive(null); }}><FileText aria-hidden="true" size={14} />{d.role ? ROLE[d.role] : 'Not identified'} · <span className="max-w-[11rem] truncate font-medium">{d.name}</span></button>)}

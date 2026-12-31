@@ -235,15 +235,15 @@ export default function DemoDataWorkspace() {
         <div className="mb-6">{handled}</div>
         {pausedNotice ? <div className="mb-6">{pausedNotice}</div> : null}
         <div className={`grid min-w-0 items-start gap-5 ${begun ? 'xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}`}>
-            <Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">{chooser}</Panel>
-            {begun ? <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>{processed}</Panel> : null}
+            <Panel sign="papers" className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">{chooser}</Panel>
+            {begun ? <Panel sign="checks" className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>{processed}</Panel> : null}
         </div>
         {preview}
     </>;
 
     // Done: how it went and the way on, then what needs a person, the figures and the documents. The finished steps are a line each.
     const figures = scope && out?.reconciliation && out.totals ? { ...out, scope, totals: out.totals, reconciliation: out.reconciliation } : null, said = `${stageDone} of ${stages.length} stages, ${passed} of ${checks.length} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`, read = context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').length;
-    const checked = <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
+    const checked = <Panel sign="checks" className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
     const again = <div className="space-y-1 pt-1">
         <p className="px-4 pt-3 text-[15px] leading-relaxed text-[var(--muted-strong)] sm:px-5">Bank statements and general ledgers, one file each or one for every month.{figures ? ' The result above stays until you process them.' : ''}</p>
         <div className="px-4 pt-3 sm:px-5">{handled}</div>{chooser}{preview ? <div className="px-4 pb-4 sm:px-5 sm:pb-5 [&>*]:mt-0">{preview}</div> : null}
@@ -271,7 +271,7 @@ export default function DemoDataWorkspace() {
                     <div>
                         <FilesDrawn context={context} />
                         <ConfidenceCard context={context} />
-                        <div className="card mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:gap-x-6 sm:gap-y-5 rounded-3xl p-4 sm:p-6 xl:grid-cols-4">
+                        <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
                     <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
                     <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
                     <Stat plain label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
@@ -287,20 +287,20 @@ export default function DemoDataWorkspace() {
         </section>
         <div className="mt-5 space-y-5">
             {scope && serverJobs && workspace.session ? <JoinFromHere processingId={context.processingId} /> : null}
-            {figures ? short ? checked : null : <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">{checked}<Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Try again">{again}</Panel></div>}
+            {figures ? short ? checked : null : <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">{checked}<Panel sign="papers" className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Try again">{again}</Panel></div>}
             {/* What FinGence read, next to each document as supplied: open at once, as SAIC asked. */}
             <DocumentEvidenceEntry context={context} inputs={inputs} defaultOpen />
-            <div className="space-y-3">
+            <div className="ledger">
                 {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
-                {figures && !short ? <Fold id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
-                {figures ? <Fold id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
+                {figures && !short ? <Fold sign="checks" id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
+                {figures ? <Fold sign="papers" id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
                 <GettingStarted line />
             </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}
             {technical ? <details className="group rounded-2xl card shadow-[var(--shadow-panel)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />Technical details<span className="ml-auto text-xs font-normal text-[var(--muted)]">Admins and Superadmins</span></summary>
                 <div className="space-y-5 border-t border-[var(--border)] p-4 sm:p-5">
-                    <Panel title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>
+                    <Panel sign="papers" title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>
                         <Table caption="Identified documents" columns={['Document', 'Role', 'Decision', 'Records', 'Scope', ...(technical ? ['SHA-256'] : [])]} rows={context.documents.map(d => [
                             <span key="n" className="grid gap-1"><span className="break-all">{d.name}</span>{d.source?.kind === 'WORKSHEET' ? <span className="text-xs font-normal text-[var(--muted)]">Worksheet {d.source.sheetNumber} of {d.source.workbook}{technical ? <> · workbook SHA-256 <code>{d.source.workbookSha256.slice(0, 12)}…</code></> : null}</span>
                                 : d.source ? <span className="text-xs font-normal text-[var(--muted)]">{d.source.kind === 'OCR' ? `Read by OCR ${context.job ? 'on the server' : 'in this browser'} · ${d.source.confidence}% mean confidence` : 'PDF text layer'} · {d.source.pages} page{d.source.pages === 1 ? '' : 's'}{technical ? <> · file SHA-256 <code>{d.source.fileSha256.slice(0, 12)}…</code></> : null}</span> : null}</span>, d.role ? ROLE[d.role] : 'Not identified',

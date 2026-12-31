@@ -6,7 +6,7 @@ import { periodWords, type JoinedFiles, type NotJoined } from '@/lib/document-in
 /** The files that were put together, what proves they belong together, and what could not be checked. */
 export function JoinedFilesPanel({ joined }: { joined: JoinedFiles[] }) {
     const notes = joined.reduce((n, j) => n + j.notes.length, 0);
-    return <Fold id="joined-files" title="Files joined into one period" about="Checked before joining" say={`${joined.map(j => `${j.files.length} ${j.side === 'BANK' ? 'bank statements' : 'ledgers'}`).join(' and ')}${notes ? `, ${notes} ${notes === 1 ? 'thing' : 'things'} not checked` : ''}`}>
+    return <Fold sign="papers" id="joined-files" title="Files joined into one period" about="Checked before joining" say={`${joined.map(j => `${j.files.length} ${j.side === 'BANK' ? 'bank statements' : 'ledgers'}`).join(' and ')}${notes ? `, ${notes} ${notes === 1 ? 'thing' : 'things'} not checked` : ''}`}>
         <div className="divide-y divide-[var(--border)]">{joined.map(j => <section key={j.side} className="px-4 py-4 text-sm sm:px-5">
             <h3 className="text-[15px] font-semibold">{j.files.length} {j.side === 'BANK' ? 'bank statements' : 'ledgers'} joined, {periodWords(j.months)}</h3>
             <ul className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">

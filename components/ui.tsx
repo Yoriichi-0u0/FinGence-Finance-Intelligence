@@ -22,7 +22,7 @@ export function PageHeader({
       <div className="min-w-0">
         {/* On a phone the bar above already says whose figures these are and for when. */}
         {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)] max-sm:sr-only">{eyebrow}</p> : null}
-        <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px]">
+        <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px] print:text-[40px]">
           {title}
         </h1>
         {description ? <p className="mt-2 max-w-3xl text-pretty text-[15px] leading-normal text-[var(--muted)] sm:mt-2.5 sm:text-[17px] sm:leading-relaxed">{description}</p> : null}

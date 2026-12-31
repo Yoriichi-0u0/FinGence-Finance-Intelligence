@@ -172,8 +172,11 @@ describe('the ink look', () => {
         expect(files.filter(f => /(?<![\w-])rounded-full/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['components/fin/mascot.tsx', 'components/fin/run-trace.tsx', 'components/showcase/welcome.tsx', 'components/waiting.tsx']);
     });
     it('moves a pressed button onto its shadow only for people who have not asked for less motion', () => {
-        const move = css.indexOf('.press:active'), query = css.lastIndexOf('@media', move); expect(css.slice(query, move)).toContain('prefers-reduced-motion: no-preference'); expect(css.slice(move)).toMatch(/^[^}]*translate: 3px 3px;\s*box-shadow: none/); expect(css.match(/\.press:active/g)).toHaveLength(1);
+        const rules = [...css.matchAll(/\.press:active[^{]*\{([^}]*)\}/g)].map(m => ({ does: m[1], media: css.slice(css.lastIndexOf('@media', m.index), m.index) })); expect(rules).toHaveLength(2);
+        expect(rules[0].does.trim()).toBe('filter: brightness(0.88);'); expect(rules[1].media).toContain('prefers-reduced-motion: no-preference'); expect(rules[1].does).toMatch(/translate: 3px 3px;\s*box-shadow: none/);
     });
+    // A closed section cuts off what lies outside its line, so a ring around the line was never seen there.
+    it('shows the keyboard ring inside a line that opens a section, and inside the rows of a long list', () => { expect(css.replace(/\s+/g, ' ')).toMatch(/summary:focus-visible, \.defer-block :focus-visible, \.defer-row :focus-visible, \.defer-row:focus-visible \{ outline-offset: -4px; \}/); });
     it('gives the buttons of the app that class, so none has a line or a shadow of its own', () => {
         const shared = readFileSync('components/demo/shared.tsx', 'utf8'); for (const name of ['button', 'primaryButton', 'nextButton', 'needButton']) expect(shared, name).toMatch(new RegExp(`export const ${name} = 'press `));
     });

@@ -26,7 +26,7 @@ export function NeedsYou({ items }: { items: NeedsItem[] }) {
         <h2 id="needs-you" className="sr-only">Needs you</h2>
         <ul className={`grid gap-3 sm:gap-x-5 ${items.length > 1 ? 'lg:grid-cols-2' : ''}`}>
             {sorted.map((it, i) => { const To = it.href.startsWith('#') ? 'a' : Link; return <li key={it.title} className="rise-in" style={{ animationDelay: `${i * 60}ms` }}>
-                <To href={it.href} className={`group flex h-full flex-wrap items-center gap-x-4 gap-y-3 need-box rounded-3xl p-4 focus-visible:outline-[var(--ink)] sm:gap-x-6 sm:px-7 sm:py-5 ${SOLID[it.level].card}`}>
+                <To href={it.href} className={`group flex h-full flex-wrap items-center gap-x-4 gap-y-3 need-box rounded-3xl p-4 focus-visible:-outline-offset-8 focus-visible:outline-current sm:gap-x-6 sm:px-7 sm:py-5 ${SOLID[it.level].card}`}>
                     <Sign name={it.sign ?? (it.level === 'attention' ? 'problem' : 'unknown')} size={60} className="max-sm:size-11" />
                     <span className="min-w-0 flex-1 basis-48">
                         <span className="block text-[20px] font-bold leading-tight sm:text-[24px]">{it.count ? `${it.count} ` : ''}{it.title}</span>

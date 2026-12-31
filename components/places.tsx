@@ -73,7 +73,7 @@ export function PlaceTabs({ workspace, counts }: Props) {
     // A story needs the height for itself where it is shown to others: there "All use cases" leads back, and the top bar still marks Documents.
     const pathname = usePathname(), story = pathname.startsWith(`${USE_CASES.href}/`), place = placesFor(workspace).find(p => p.id === placeOf(pathname)?.id);
     if (!place || place.pages.length < 2) return null;
-    return <nav aria-label={place.label} className={`-mx-2 mb-4 min-[360px]:-mx-3 print:hidden ${story ? 'lg:hidden' : ''}`}><ul className="flex gap-0.5">
+    return <nav aria-label={place.label} className={`mb-4 print:hidden ${story ? 'lg:hidden' : ''}`}><ul className="flex gap-0.5">
         {place.pages.map(p => {
             const current = isAt(pathname, p.href);
             return <li key={p.href}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={turn(pathname, p.href)} aria-current={current ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors min-[360px]:px-3 ${current ? 'here bg-[var(--surface-subtle)] shadow-[inset_0_0_0_1.5px_var(--border-strong)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}<Needs hrefs={[p.href]} counts={counts} /></Link></li>;

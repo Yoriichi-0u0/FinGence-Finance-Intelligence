@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { BANDS, OCR_MIN_CONFIDENCE, ocrChecks, processingConfidence, type Band } from '@/lib/confidence';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
-import { Sign } from '@/components/signs';
+import { SignTile } from '@/components/signs';
 import { useTechnicalDetail } from '@/components/workspace/context';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 
@@ -28,7 +28,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
     return <section aria-label="Processing confidence" className={`card relative rounded-3xl p-4 sm:p-6 ${band?.ring ? `ring-1 ring-inset ${band.ring}` : ''} ${className}`}
         onMouseEnter={() => { if (leave.current) clearTimeout(leave.current); setHover(true); }} onMouseLeave={() => { leave.current = setTimeout(() => setHover(false), 150); }}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Sign name={!band ? 'aside' : c.status === 'MEASURED' && c.band === 'HIGH' ? 'sure' : 'problem'} size={52} />
+            <SignTile name={!band ? 'aside' : c.status === 'MEASURED' && c.band === 'HIGH' ? 'sure' : 'problem'} />
             <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-[14px] text-[var(--muted)]">Processing confidence</p>
                 {c.status === 'MEASURED'
