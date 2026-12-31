@@ -6,7 +6,7 @@
  * - matched late or by amount;
  * - a timing item, cleared by an identified record in a later day or month, or still open;
  * - a correcting entry FinGence prepares for the books;
- * - unexplained, which is the only outcome raised for technical attention.
+ * - unexplained, which is the only outcome that Finance has to look into.
  *
  * Exact cents throughout. Pure: no I/O, model inference or Node-only APIs, so the browser runner and a backend job run
  * the same rules.
@@ -79,7 +79,7 @@ export type ReconciliationResult = {
     /** `resolutions` counts items (a cross-month timing difference is an item in each month); `transactions` and `timing` count transactions. */
     totals: { records: number; matched: number; transactions: number; timing: number; resolutions: Record<Resolution, number>; entries: number; unexplained: string };
     entries: CorrectingEntry[];
-    /** Unexplained items: the only outcome surfaced for technical attention. */
+    /** Unexplained items: the only outcome that is for Finance to check. */
     attention: ResolvedItem[];
     checks: StatementCheck[];
     /** Plain-language outcome for a Finance user. */
@@ -102,6 +102,10 @@ function inPeriod(source: CashSource, period: string): CashSource {
     return { ...source, period, rows, evidence: Object.fromEntries(Object.entries(source.evidence).filter(([, e]) => ids.has(e.recordId))) };
 }
 
+/** What a person does about a difference that no rule explains, in the words that Today uses. */
+const COMPARE = 'Compare it with the original papers and correct your books.';
+/** FinGence's own checks failed. Nothing in the books can mend that, so it is no job for Finance. */
+export const stopped = (span: string) => `FinGence stopped: its own checks on the ${span} reconciliation did not agree, so no result is shown as final. The fault is in FinGence and not in your books. Tell an Admin.`;
 const lineList = (held: HeldLine[]) => {
     const shown = held.slice(0, 3).map(h => `line ${h.line} of ${h.document}`);
     return held.length > 3 ? `${shown.join(', ')} and ${held.length - 3} more held-back lines` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0];
@@ -172,7 +176,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
             const held = heldBack.filter(h => records.some(([row, side]) => couldPartner(row, side, h)));
             const was = held.length === 1 ? 'was' : 'were';
             const notAssumed = (what = amount) => resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Not assumed: ${lineList(held)} ${was} held back and could be the other side of it.`, note: null },
-                'UNEXPLAINED', `${what} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. FinGence has flagged it for your technical team.`);
+                'UNEXPLAINED', `${what} could not be settled: ${lineList(held)} ${was} held back and may be the other side of it. Correct ${held.length === 1 ? 'that line' : 'those lines'} in the original file and upload it again on Documents.`);
             if (self && other) {
                 const link: LinkedRecord = { period: other.period, side: other.side, recordId: other.row.recordId, date: other.row.date };
                 const v = BigInt(self.row.signedCents), receipt = v > 0n, word = receipt ? 'money in' : 'payment', byReference = sameReference(self, other);
@@ -196,7 +200,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     const row = ledgerRows.get(item.ledgerRecordIds[0])!, window = item.category === 'DEPOSIT_IN_TRANSIT' ? CLEARING_DAYS.receipt : CLEARING_DAYS.payment;
                     const due = new Date((day(row.date) + window) * 86400000).toISOString().slice(0, 10);
                     if (due <= coverageEnd) return resolved({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00', rule: `${item.rule} Expected on the bank statement by ${due}; the statements to ${coverageEnd} do not show it.` },
-                        'UNEXPLAINED', `${amount} recorded on ${longDate(row.date)} should have appeared at the bank by ${longDate(due)} but did not. FinGence has flagged it for your technical team.`);
+                        'UNEXPLAINED', `${amount} recorded on ${longDate(row.date)} should have appeared at the bank by ${longDate(due)} but did not. ${COMPARE}`);
                     if (held.length) return notAssumed();
                     return resolved({}, 'TIMING_OPEN', item.category === 'DEPOSIT_IN_TRANSIT' ? `${amount} you recorded on ${longDate(row.date)} had not reached the bank by the end of ${monthName(period)}. FinGence expects it on the next statement.` : `A cheque of ${amount} you recorded on ${longDate(row.date)} had not been cashed by the end of ${monthName(period)}. FinGence expects it on a coming statement.`);
                 }
@@ -208,7 +212,7 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
                     return resolved({}, 'MATCHED_BY_AMOUNT', `One amount at the bank, ${whole}, covers ${item.ledgerRecordIds.length} entries in your books ${several ? 'for the same payee' : 'under the same reference'}. Together they are exactly that amount.`);
                 }
                 case 'DUPLICATE_BANK_MATCHED': return resolved({}, 'MATCHED_BY_AMOUNT', `Found in both the bank statement and your books (${money(abs(cents(bankRows.get(item.bankRecordId!)!.signedCents)), currency)}). The bank shows it more than once; the repeat is listed separately.`);
-                case 'UNEXPLAINED': return resolved({}, 'UNEXPLAINED', `FinGence could not explain ${amount} here. It has been flagged for your technical team.`);
+                case 'UNEXPLAINED': return resolved({}, 'UNEXPLAINED', `FinGence could not explain ${amount} here. ${COMPARE}`);
                 default: {
                     if (held.length) return notAssumed();
                     // A duplicate bank record's entry names the bank copy that matches the books, and that ledger entry.
@@ -274,8 +278,8 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
     const timing = allItems.filter(i => (i.resolution === 'TIMING_CLEARED' || i.resolution === 'TIMING_OPEN') && i.category !== 'CLEARED_PRIOR_PERIOD_ITEM').length;
     const transactions = matched + allItems.filter(i => i.resolution === 'MATCHED_LATE' && i.bankRecordId).length + resolutions.MATCHED_BY_AMOUNT;
     const done = [`${transactions} transaction${transactions === 1 ? '' : 's'} matched`, timing ? `${timing} timing difference${timing === 1 ? '' : 's'} identified${resolutions.TIMING_OPEN ? ` (${resolutions.TIMING_OPEN === timing ? timing === 1 ? 'it is' : 'all' : resolutions.TIMING_OPEN} expected on the next statement)` : ''}` : '', entries.length ? `${entries.length} correcting entr${entries.length === 1 ? 'y' : 'ies'} prepared for your books` : ''].filter(Boolean);
-    const summary = status === 'CHECKS_FAILED' ? `FinGence stopped: its own checks on the ${span} reconciliation did not agree. Your technical team has been alerted; no result is shown as final.`
-        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'has' : 'have'} been flagged for your technical team.` : entries.length ? `With these entries your books agree with the bank. ${heldTail}` : `Your bank and your books agree. ${heldTail}`}${attention.length && heldBack.length ? ` ${heldTail}` : ''}`;
+    const summary = status === 'CHECKS_FAILED' ? stopped(span)
+        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'is' : 'are'} for you to check.` : entries.length ? `With these entries your books agree with the bank. ${heldTail}` : `Your bank and your books agree. ${heldTail}`}${attention.length && heldBack.length ? ` ${heldTail}` : ''}`;
     return {
         version: RECONCILIATION_LAYER_VERSION, origin: 'DETERMINISTIC_RULES',
         scope: { organizationId: options.organizationId, businessId: bank.businessId, currency, periods: periodRange(months), months },

@@ -18,6 +18,9 @@ const ALLEGATION = /\b(fraud\w*|embezzl\w*|launder\w*|theft|steal\w*|stole|crim(
  */
 export const CLASSIFICATION = /\b(outside compan(y|ies)|compan(y|ies)|firms?|organi[sz]ations?|external|third[- ]part(y|ies)|suppliers?|suppl(y|ies|ied) us|vendors?|contractors?|customers?|clients?|employees?|landlords?|tenants?|creditors?|debtors?|shareholders?|directors?|ingredients?|utilit(y|ies)|rents?|rental|salar(y|ies)|wages?|marketing|insurance|inventory|sales|turnover)\b/i;
 
+/** A role that was retired on 11 November 2026. What is open is Finance's, so nothing is with that team, whatever a sentence cites. */
+export const RETIRED_TEAM = /\btechnical[\s-]+(?:team|review\w*|staff|department)\b/i;
+
 /** Catalogue counterparties a text names, by full name or by its distinctive first word (e.g. "Borneo", "GrabFood"). */
 export function namedCounterparties(text: string, counterparties: string[]): string[] {
     const t = text.toLowerCase(), first = (n: string) => n.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, ''), full = new Set(counterparties.filter(n => t.includes(n.toLowerCase())));
@@ -197,7 +200,9 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const known = [ctx.catalogue.scope.businessName, ...ctx.catalogue.counterparties];
     const corpus = [...ctx.ownNames ?? [], ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
     const entityProblems: string[] = [];
-    for (const [i, t] of free.entries()) {
+    for (const [i, said] of free.entries()) {
+        // The role, only in this phrase: alone, the word is a name like any other.
+        const t = said.replace(/\bfor Finance to check\b/g, 'to check');
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);
         const words = (ctx.manySentences ? t.trim().replace(OPENING, (m, before, quote, w) => opensOrdinarily(w) ? before + quote + w.toLowerCase() : m).split(/\s+/) : t.trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
         for (const w of words) if (!VOCABULARY.has(w) && !corpus.includes(w.toLowerCase())) entityProblems.push(`sentence ${i + 1}: unrecognised name "${w}"`);
@@ -231,7 +236,7 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     // something else is not confirmed ("the statement does not confirm the invoice date") claims neither.
     const NOT_CONFIRM = String.raw`\b(?:(?:do|does|did|could)(?: not|n['’]t)|can(?:not| not|['’]t)) (?:yet )?confirm\b`;
     const BOOKS_DO_NOT = new RegExp(String.raw`\b(?:books|ledger)\b[^.,;:]{0,30}?${NOT_CONFIRM}(?=\s*(?:$|[.,;:)]|(?:it|them|either|and|but|or|so)\b|(?:this|that|the|these|those)\s+(?:payments?|receipts?|records?|transactions?|items?|entry|entries|one|ones)\b(?!['’]|\s+(?:date|amount|reference|description|method|terms?|details?|name)\b)))`, 'i');
-    const FLAGGED_WORDS = /\b(flag\w*|unconfirmed|not confirmed|unresolved|unexplained|needs? (attention|review|investigation)|for (your|the) technical team)\b/i;
+    const FLAGGED_WORDS = /\b(flag\w*|unconfirmed|not confirmed|unresolved|unexplained|needs? (attention|review|investigation))\b/i;
     const NEGATED_FLAG = /(\bnot|\bnever|n't|\bno longer)\s+(been\s+|be\s+)?flag\w*/i;
     const CONFIRMED_WORDS = /\b(confirm(ed|s)?|corroborat\w*|known transactions?|recorded in (your|the) books|no action needed)\b/i;
     const outcomeOf = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' ? (v.text.startsWith('Flagged') ? 'FLAGGED' : 'CONFIRMED') : null; };
@@ -243,8 +248,6 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         String.raw`\b(?:missing|absent)\s+(?:from|in)\s+${BOOKS}`, String.raw`\b(?:no|nothing|without an?)\s+(?:(?:matching\s+)?(?:entry|entries|record|records)\s+)?(?:for it\s+)?in\s+${BOOKS}`,
         String.raw`\b(?:books|ledger)\s+(?:do|does|did)\s*${DENY}\s+(?:yet\s+)?(?:show|record|hold|have|contain|list|explain|include)\b`, String.raw`\b(?:books|ledger)\s+(?:never\s+\w+|(?:hold|have|show|contain)s?\s+(?:no|nothing)\b)`,
     ].join('|'), 'i');
-    // A payment that only Finance is to check is not with the technical team.
-    const TECHNICAL = /\btechnical\s+(?:team|review)\b/i, financeOnly = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && /^Flagged(?:: the books hold it| for Finance)/.test(v.text) && !/technical/.test(v.text); };
     const inTheBooks = (id: string) => { const v = byId.get(id)?.fields.outcome; return v?.kind === 'TEXT' && v.text.startsWith('Flagged: the books hold it'); };
     const outcomes = answer.sentences.flatMap((s, i) => {
         const cited = expand(s.cites).map(id => [id, outcomeOf(id)] as const).filter(([, o]) => o);
@@ -254,7 +257,9 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         // "It is recorded in your books" is true of such a payment, and does not call it settled.
         const onlyBooked = says === 'CONFIRMED' && !NEGATED_FLAG.test(t) && !/\b(confirm(ed|s)?|corroborat\w*|known transactions?|no action needed)\b/i.test(t);
         const denied = BOOKS_DO_NOT.test(t) || MISSING.test(t) ? cited.filter(([id]) => inTheBooks(id)).map(([id]) => `sentence ${i + 1}: says that the books do not confirm ${byId.get(id)!.label}, but they hold it`) : [];
-        if (TECHNICAL.test(t)) denied.push(...cited.filter(([id]) => financeOnly(id)).map(([id]) => `sentence ${i + 1}: says that ${byId.get(id)!.label} is with the technical team, but Finance is to check it`));
+        // A payee may be called that, so names are left out first.
+        const team = RETIRED_TEAM.exec(withoutNames(t, ctx.catalogue.counterparties));
+        if (team) denied.push(`sentence ${i + 1}: there is no "${team[0]}". What is open is for Finance to check`);
         const ordinary = says ? cited.filter(([id, o]) => o !== says && !(onlyBooked && inTheBooks(id))).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
         return [...new Set([...denied, ...ordinary])];
     });

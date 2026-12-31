@@ -15,7 +15,7 @@ import {
   type CanonicalField, type ColumnMapping, type Dataset, type IngestionOptions, type IngestionResult, type LoadedFile, type ProcessedRow,
 } from "@/lib/ingestion";
 
-const buttonStyle = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+const buttonStyle = "press inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--surface)] px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
 const inputStyle = "mt-1 min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm";
 type FileFailure = { filename: string; code: string; message: string };
 const samples = [["Load ledger CSV", "ledger.csv"], ["Load bank XLSX", "bank_statement.xlsx"], ["Load edge cases", "edge_cases.csv"]] as const;
@@ -163,7 +163,7 @@ export default function DataPage() {
     </div>
     <Panel title="1. Add financial file" className="mt-5" action={<span className="text-xs text-[var(--muted)]">{files.length} files loaded</span>}>
       <div className="space-y-4 p-4 sm:p-5">
-        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--teal)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--teal-dark)] disabled:cursor-not-allowed disabled:opacity-50"><Upload size={16} aria-hidden="true" />Add CSV or XLSX file</button>
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="press inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--teal)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--teal-dark)] disabled:cursor-not-allowed disabled:opacity-50"><Upload size={16} aria-hidden="true" />Add CSV or XLSX file</button>
         <input ref={fileInput} type="file" aria-label="Choose financial CSV or XLSX file" accept=".csv,.xlsx" disabled={busy} className="hidden" onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -204,7 +204,7 @@ export default function DataPage() {
             : result ? "Next: review this file's results in step 5, then the combined records in step 6."
             : reviewed && !errors.length ? "Next: run Check and add to this session in step 4."
             : "Next: check the file contents and review the column choices and financial conventions."}</p>
-          {recheck && !result && <p role="status" className="rounded bg-amber-50 p-3 text-xs text-amber-900">Settings changed. This worksheet&apos;s previous results have been removed from the combined records. Review and check it again. Other checked datasets remain included.</p>}
+          {recheck && !result && <p role="status" className="rounded-sm bg-amber-50 p-3 text-xs text-amber-900">Settings changed. This worksheet&apos;s previous results have been removed from the combined records. Review and check it again. Other checked datasets remain included.</p>}
           <p className="text-xs text-[var(--muted)]">Unchecked choices are not saved when switching files or worksheets. Checked choices and results are restored when you reopen their dataset.</p>
         </section>}
         <details>
@@ -232,7 +232,7 @@ export default function DataPage() {
         </details>
         {selectionError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{selectionError}</p>}
         {failures.length > 0 && <details><summary className="cursor-pointer py-2 text-sm font-semibold text-red-800">Files that could not be opened · {failures.length} attempts</summary>
-          <ul className="mt-2 space-y-2 text-xs">{failures.map((failure, index) => <li key={index} className="break-words rounded border border-red-200 p-3"><strong>{failure.filename}</strong> · {failure.message}</li>)}</ul>
+          <ul className="mt-2 space-y-2 text-xs">{failures.map((failure, index) => <li key={index} className="break-words rounded-sm border border-red-200 p-3"><strong>{failure.filename}</strong> · {failure.message}</li>)}</ul>
           <details className="mt-3"><summary className="cursor-pointer py-2 text-xs font-semibold">Technical file error codes</summary><ul className="mt-2 text-xs">{failures.map((failure, index) => <li key={index}>{failure.filename} · {failure.code}</li>)}</ul></details>
         </details>}
       </div>

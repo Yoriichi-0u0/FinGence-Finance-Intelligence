@@ -24,7 +24,7 @@ function Needs({ hrefs, counts, className = '' }: { hrefs: string[]; counts: Cou
     const count = hrefs.reduce((n, href) => n + needsAt(href, counts), 0);
     if (!count) return null;
     return <>
-        <span aria-hidden="true" className={`grid h-5 min-w-5 place-items-center rounded-full px-1 bg-[var(--need)] text-xs font-bold tabular-nums text-[var(--on-need)] ring-[1.5px] ring-[var(--need-edge)] ${className}`}>{count > 99 ? '99+' : count}</span>
+        <span aria-hidden="true" className={`grid h-5 min-w-5 place-items-center rounded-md px-1 bg-[var(--need)] text-xs font-bold tabular-nums text-[var(--on-need)] ring-[1.5px] ring-[var(--need-edge)] ${className}`}>{count > 99 ? '99+' : count}</span>
         <span className="sr-only">, {count} need{count === 1 ? 's' : ''} you</span>
     </>;
 }
@@ -57,11 +57,11 @@ export function PlaceNav(props: Props) {
 /** The same five along the bottom of a phone. */
 export function PhoneTabs(props: Props) {
     const places = usePlaces(props);
-    return <nav aria-label="Places" style={{ viewTransitionName: 'phone-tabs' }} className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[var(--border-strong)] bg-[var(--tone-section)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-5">
+    return <nav aria-label="Places" style={{ viewTransitionName: 'phone-tabs' }} className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-[var(--line)] bg-[var(--tone-section)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden"><ul className="mx-auto grid max-w-xl grid-cols-[1fr_1.18fr_1fr_1fr_1fr]">
         {places.map(p => {
             const Icon = ICON[p.id];
-            return <li key={p.id}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={p.turn} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs min-[360px]:text-xs ${p.current ? 'here font-semibold text-[var(--ink)]' : 'font-medium text-[var(--muted)]'}`}>
-                <span aria-hidden="true" className={`grid h-7 w-13 place-items-center rounded-full ${p.current ? 'dyed bg-[var(--place)]' : ''}`}><Icon size={21} strokeWidth={p.current ? 2.3 : 1.8} /></span>
+            return <li key={p.id}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={p.turn} aria-current={p.current} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${p.current ? 'here dyed bg-[var(--place)] font-semibold' : 'font-medium text-[var(--muted)]'}`}>
+                <span aria-hidden="true" className="grid h-7 w-13 place-items-center"><Icon size={21} strokeWidth={p.current ? 2.3 : 1.8} /></span>
                 <span className="relative">{p.label}{p.needs('absolute -top-[32px] left-1/2 ml-2.5')}</span>
             </Link></li>;
         })}
@@ -73,7 +73,7 @@ export function PlaceTabs({ workspace, counts }: Props) {
     // A story needs the height for itself where it is shown to others: there "All use cases" leads back, and the top bar still marks Documents.
     const pathname = usePathname(), story = pathname.startsWith(`${USE_CASES.href}/`), place = placesFor(workspace).find(p => p.id === placeOf(pathname)?.id);
     if (!place || place.pages.length < 2) return null;
-    return <nav aria-label={place.label} className={`-mx-2 mb-4 min-[360px]:-mx-3 print:hidden ${story ? 'lg:hidden' : ''}`}><ul className="flex gap-0.5">
+    return <nav aria-label={place.label} className={`mb-4 print:hidden ${story ? 'lg:hidden' : ''}`}><ul className="flex gap-0.5">
         {place.pages.map(p => {
             const current = isAt(pathname, p.href);
             return <li key={p.href}><Link href={p.href} prefetch={ahead(p.href)} transitionTypes={turn(pathname, p.href)} aria-current={current ? 'page' : undefined} className={`relative flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors min-[360px]:px-3 ${current ? 'here bg-[var(--surface-subtle)] shadow-[inset_0_0_0_1.5px_var(--border-strong)]' : 'hover:bg-[var(--surface-subtle)]'}`}>{p.label}<Needs hrefs={[p.href]} counts={counts} /></Link></li>;

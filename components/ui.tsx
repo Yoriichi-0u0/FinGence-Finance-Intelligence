@@ -1,5 +1,5 @@
 import { FinHere } from '@/components/fin/round';
-import { Sign, type SignName } from '@/components/signs';
+import { Sign, SignTile, type SignName } from '@/components/signs';
 import { CircleEllipsis } from "lucide-react";
 
 export function PageHeader({
@@ -18,11 +18,11 @@ export function PageHeader({
 }) {
   return (
     // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
-    <><div className="wide-ground selvedge mb-8 pb-5 [--ground:var(--place)] sm:mb-10 print:mb-6 print:pb-0"><header className="dyed flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <><div className="wide-ground selvedge mb-6 pb-5 [--ground:var(--place)] sm:mb-8 print:mb-6 print:pb-0"><header className="dyed flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {/* On a phone the bar above already says whose figures these are and for when. */}
         {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)] max-sm:sr-only">{eyebrow}</p> : null}
-        <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[40px]">
+        <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px] print:text-[40px]">
           {title}
         </h1>
         {description ? <p className="mt-2 max-w-3xl text-pretty text-[15px] leading-normal text-[var(--muted)] sm:mt-2.5 sm:text-[17px] sm:leading-relaxed">{description}</p> : null}
@@ -54,11 +54,11 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-3xl card ${need ? "border-2! border-[var(--need-edge)]!" : ""} ${className}`}>
+    <section id={id} className={`panel-shadow min-w-0 overflow-hidden rounded-3xl card ${need ? "need-box" : ""} ${className}`}>
       {title || action ? (
         <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 ${need ? "bg-[var(--need)] py-3.5 text-[var(--on-need)] sm:py-4 print:border-b print:border-[var(--ink)]" : "pb-1 pt-4 sm:pt-5"}`}>
           <div className="flex min-w-0 items-center gap-3">
-            {sign ? <Sign name={sign} size={36} /> : null}
+            {sign ? need ? <Sign name={sign} size={36} /> : <SignTile name={sign} /> : null}
             {/* The title first and larger, and what it covers under it. */}
             <div className="min-w-0">
               {title ? <h2 className="text-[19px] font-bold leading-snug tracking-[-0.015em] sm:text-[21px]">{title}</h2> : null}

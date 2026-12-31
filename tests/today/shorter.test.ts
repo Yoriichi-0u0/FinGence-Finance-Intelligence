@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe('the order', () => {
     it('is the headline, what to check first, the open payments, then the figures, and the cloth after them', () => {
         const html = draw(all.february), at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('Done without you'), at('data-cloth'), at('How to read the cloth')];
+        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('What FinGence did'), at('data-cloth'), at('How to read the cloth')];
         expect(places).toEqual([...places].sort((a, b) => a - b));
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
@@ -44,7 +44,7 @@ describe('what stands open', () => {
             const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${t.currency} ${o.amount} ${o.needs}`));
             if (t.open.length) expect(shown.length, name).toBeGreaterThan(0); if (t.open.length > shown.length) expect(first, name).toContain(`${t.open.length - shown.length} more need`);
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
-            if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account: /);
+            if (t.entries?.waiting) expect(first, name).toMatch(/entr(?:y|ies)\b[^.]* waits? until you know what (?:it was|they were) for/);
             for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toContain(`${m.name.slice(0, 3)} ${m.word}`);
             // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
             const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));
@@ -70,8 +70,12 @@ describe('what stands open', () => {
     });
     it('keeps each result in sight on the line that folds it', () => {
         const first = atFirst(draw(year));
-        for (const said of ['17 entries are prepared for your books', 'Nothing is posted', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
+        for (const said of ['17 entries are prepared for your books For you to enter', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', 'Processing confidence 99.7%']) expect(first).toContain(said);
         for (const waits of ['Debit Bank charges, credit Cash at bank', 'Identified the documents']) { expect(first).not.toContain(waits); expect(words(draw(year))).toContain(waits); }
+    });
+    // "Done without you" over "Entries prepared 17", and "Nothing is posted" below: were they done, or was that work for the reader? People who saw it first asked. The heading claims nothing, and the line says whose part is left.
+    it('says on the closed line that entering the prepared entries is the reader\'s part, and inside that nothing is posted', () => {
+        for (const c of [all.march, year, all.settled]) { const first = atFirst(draw(c)); expect(first).toMatch(/entries are prepared for your books For you to enter/); expect(first).not.toMatch(/\b(settled|booked|posted|done)\b/i); expect(words(draw(c))).toContain('FinGence prepared them from stated rules. Nothing is posted.'); }
     });
     // Counted with the words only a screen reader or paper gets; the page before had 561 this way.
     it('is little enough to take in, by the limit the other results pages keep', () => { expect(atFirst(draw(year).replace(/<svg role="img".*?<\/svg>/gs, '')).split(' ').length).toBeLessThan(420); });

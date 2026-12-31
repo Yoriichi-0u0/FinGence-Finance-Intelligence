@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * FinGence's own signs: one dark outline, flat fills, few shapes, so a part of a page is known before it is read. Drawn for this
@@ -22,8 +22,8 @@ const SIGNS = {
     both: <><path d="M6 8h19v26H6z" fill={sky} /><path d="M20 13h19v26H20z" fill={paper} />{lines(25, 20, 9, 9)}{tick(35, 36)}</>,
     /** An entry FinGence prepared: a page of the books and a pencil. */
     entry: <><path d="M8 6h24v36H8z" fill={paper} />{lines(14, 14, 12, 12, 7)}<path d="m24 34 1.6-6.2L38.4 15l4.6 4.6-12.8 12.8z" fill={orange} /><path d="m35 18.4 4.6 4.6" /></>,
-    /** On its way: it has left one side and not reached the other. */
-    way: <><path d="M5 23 43 7 32.5 41 22 30.5z" fill={sky} /><path d="M22 30.5 43 7 15.5 27v11.5z" fill={blue} /></>,
+    /** The books hold it and the bank has not shown it yet: a clock. Never something that flies off, because FinGence sends nothing. */
+    later: <><circle cx="24" cy="24" r="18.5" fill={sky} /><path d="M24 13.5V24l7.5 5" strokeWidth={3.6} /></>,
     /** Looked at closely and found in order. */
     looked: <>{bar('m31 31 10.5 10.5', orange, 8.4)}<circle cx="20.5" cy="20.5" r="14.5" fill={paper} /><path d="m13.8 21 4.7 4.8 8.7-9.6" strokeWidth={3.2} /></>,
     /** How far the figures can be trusted. */
@@ -57,9 +57,18 @@ const SIGNS = {
 } satisfies Record<string, ReactNode>;
 
 export type SignName = keyof typeof SIGNS;
+/** The flat ground a sign stands on at the head of a section. A kind of section keeps its colour on every page. */
+const TILE: Record<SignName, 'blue' | 'sky' | 'green' | 'violet' | 'pink' | 'grey'> = {
+    entry: 'sky', plan: 'sky', later: 'pink', cash: 'blue', compare: 'green', papers: 'green', fine: 'grey', both: 'pink', months: 'pink', rising: 'pink', ask: 'pink',
+    bank: 'violet', report: 'violet', books: 'violet', looked: 'blue', sure: 'sky', checks: 'green', how: 'grey', aside: 'grey', unknown: 'grey', problem: 'grey',
+};
+
 export const SIGN_NAMES = Object.keys(SIGNS) as SignName[];
 
 export function Sign({ name, size = 32, className = '' }: { name: SignName; size?: number; className?: string }) {
     // The outline stays between 1.5 and 3 px, so a small sign is not a blot and a large one is not thin.
     return <svg aria-hidden="true" data-sign={name} width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="var(--sign-line)" strokeWidth={size < 28 ? 3 : 2.6} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>{SIGNS[name]}</svg>;
 }
+
+/** The sign of a section on its tile. `small` is for a line that opens. */
+export const SignTile = ({ name, small = false }: { name: SignName; small?: boolean }) => <span aria-hidden="true" data-tile={TILE[name]} className={`tile ${small ? 'size-9 sm:size-10' : 'size-10 sm:size-12'}`} style={{ '--tile': `var(--tile-${TILE[name]})` } as CSSProperties}><Sign name={name} className={small ? 'size-6 sm:size-7' : 'size-7 sm:size-[34px]'} /></span>;

@@ -1,5 +1,6 @@
 'use client';
 
+import { flushSync } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Cash, Planned, Point } from '@/lib/today';
 import { notePlace } from '@/lib/woven/layout';
@@ -11,15 +12,18 @@ const stepFor = (span: number) => { const raw = span / 3 || 1, power = 10 ** Mat
 
 /** Cash as one thread: what the bank held, sewn down to the base, then the plan as loose stitches with the range it usually misses by. */
 export function CashLine({ line }: { line: Cash['line'] }) {
-    const frame = useRef<HTMLDivElement>(null), id = useId().replace(/:/g, ''), [width, setWidth] = useState(620), [at, setAt] = useState<number | null>(null);
+    const frame = useRef<HTMLDivElement>(null), id = useId().replace(/:/g, ''), [{ width, tall }, setSize] = useState({ width: 620, tall: 0 }), [at, setAt] = useState<number | null>(null);
     useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
-        const fit = () => setWidth(Math.max(240, Math.round(element.getBoundingClientRect().width)));
+        const fit = () => { const box = element.getBoundingClientRect(); setSize({ width: Math.max(240, Math.round(box.width)), tall: Math.round(box.height) }); };
         fit();
         const observer = new ResizeObserver(fit);
         observer.observe(element);
-        return () => observer.disconnect();
+        // On paper it stands under its words, so there it is drawn as low as it may be, before the browser takes the page.
+        const paper = () => flushSync(() => setSize(s => ({ ...s, tall: 0 })));
+        window.addEventListener('beforeprint', paper); window.addEventListener('afterprint', fit);
+        return () => { observer.disconnect(); window.removeEventListener('beforeprint', paper); window.removeEventListener('afterprint', fit); };
     }, []);
     // As on the cloth, a note opened by a finger stays until the next tap, here or anywhere else.
     useEffect(() => {
@@ -27,7 +31,7 @@ export function CashLine({ line }: { line: Cash['line'] }) {
         document.addEventListener('pointerdown', elsewhere);
         return () => document.removeEventListener('pointerdown', elsewhere);
     }, []);
-    const HEIGHT = width < 520 ? LOW : TALL, { observed, planned } = line, all: (Point | Planned)[] = [...observed, ...planned], now = observed.length - 1, last = observed[now];
+    const LEAST = width < 520 ? LOW : TALL, HEIGHT = Math.max(LEAST, tall), { observed, planned } = line, all: (Point | Planned)[] = [...observed, ...planned], now = observed.length - 1, last = observed[now];
     if (!last) return null;
     const values = all.flatMap(p => [p.value, ...('low' in p ? [p.low ?? p.value, p.high ?? p.value] : [])]), low = Math.min(0, ...values), high = Math.max(0, ...values), span = high - low || 1, step = stepFor(span);
     const x = (i: number) => SIDE + (all.length === 1 ? 0.5 : i / (all.length - 1)) * (width - 2 * SIDE), y = (v: number) => TOP + (1 - (v - low) / span) * (HEIGHT - TOP - FOOT), p = (i: number, v: number) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
@@ -48,9 +52,10 @@ export function CashLine({ line }: { line: Cash['line'] }) {
     const point = (e: PointerEvent<HTMLDivElement>) => { const box = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(all.length - 1, Math.round(((e.clientX - box.left - SIDE) / (width - 2 * SIDE)) * (all.length - 1))))); };
     const here = at === null ? null : all[at], plan = at !== null && at > now ? planned[at - now - 1] : null, before = x(now) > 130;
 
-    return <figure className="m-0 min-w-0">
-        <div ref={frame} className="relative touch-pan-y" style={{ height: HEIGHT }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
-            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 text-note">
+    // Beside its words it is as tall as they are; its drawing lies over the frame and never stretches it.
+    return <figure className="m-0 h-full min-w-0">
+        <div ref={frame} className="relative h-full touch-pan-y" style={{ minHeight: LEAST }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
+            <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 h-full text-note">
                 <defs>
                     <pattern id={`${id}sewn`} width="8" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H8" stroke="var(--brand)" strokeWidth="1" opacity="0.4" /></pattern>
                     <pattern id={`${id}loose`} width="9" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="var(--brand)" strokeWidth="1" opacity="0.5" /></pattern>

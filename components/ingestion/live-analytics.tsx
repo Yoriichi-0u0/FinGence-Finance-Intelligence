@@ -86,7 +86,7 @@ export function LiveAnalytics({ results, onInspect }: {
         <details>
           <summary className="cursor-pointer py-2 text-sm font-semibold">Technical C1 route and current batch references</summary>
           <p className="mt-2 text-xs">createAcceptedDataPayload(currentResults) → analyzeAcceptedDataPayload(payload, warningPolicy). Schema/ruleset 0.1. Persistence and backend supersession are not called by this browser demonstration.</p>
-          <ul className="mt-3 space-y-2 text-xs">{analysis.payload!.datasets.map(dataset => <li key={dataset.dataset_id} className="break-all rounded border border-[var(--border)] p-3">{dataset.source_file} · {dataset.source_sheet ?? "CSV"}<br />Producer batch: {dataset.ingestion_batch_id}<br />Checked at: {dataset.ingested_at}</li>)}</ul>
+          <ul className="mt-3 space-y-2 text-xs">{analysis.payload!.datasets.map(dataset => <li key={dataset.dataset_id} className="break-all rounded-sm border border-[var(--border)] p-3">{dataset.source_file} · {dataset.source_sheet ?? "CSV"}<br />Producer batch: {dataset.ingestion_batch_id}<br />Checked at: {dataset.ingested_at}</li>)}</ul>
         </details>
       </>}
     </div>

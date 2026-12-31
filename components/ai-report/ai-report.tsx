@@ -102,11 +102,11 @@ const share = (part: bigint, whole: string) => { const w = abs(toCents(whole)); 
 /** The accepted AI paragraph: words by the model, every figure rendered by FinGence from a verified fact. */
 function Paragraph({ sentences }: { sentences: Segment[][] }) {
     return <p className="text-[15px] leading-7 text-[var(--ink)]">{sentences.map((segments, i) => <span key={i}>{segments.map((s, j) => 'text' in s ? <span key={j}>{s.text}</span>
-        : <mark key={j} title={s.label ? `${s.label} · from ${s.sources.length} verified record${s.sources.length === 1 ? '' : 's'}` : undefined} className="rounded bg-[var(--teal-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)] print:bg-transparent print:px-0">{s.value}</mark>)} </span>)}</p>;
+        : <mark key={j} title={s.label ? `${s.label} · from ${s.sources.length} verified record${s.sources.length === 1 ? '' : 's'}` : undefined} className="rounded-sm bg-[var(--teal-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)] print:bg-transparent print:px-0">{s.value}</mark>)} </span>)}</p>;
 }
 
 function SectionStatus({ run, writing }: { run?: GroundedRun; writing: boolean }) {
-    const tag = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold print:hidden';
+    const tag = 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold print:hidden';
     if (writing) return <span className={`${tag} bg-[var(--brand-soft)] text-[var(--brand-ink)]`}><LoaderCircle aria-hidden="true" className="animate-spin" size={13} />Writing</span>;
     if (!run) return null;
     if (run.status === 'ANSWERED') return <span className={`${tag} bg-[var(--good-soft)] text-[var(--good-ink)]`}><CheckCircle2 aria-hidden="true" size={13} />Written by AI · figures checked</span>;

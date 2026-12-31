@@ -124,7 +124,7 @@ export function MappingEditor({ mapping, profile, options, errors, reviewed, che
           <span>I have reviewed the column choices, unused columns, dates, amounts, currency and any ledger handling.</span>
         </label>
         <p className="text-xs text-[var(--muted-strong)]">{errors.length ? "Resolve the highlighted choices before checking." : reviewed ? "Review confirmed. You can now run the checks." : "Confirm your review to enable the checks."}</p>
-        <button type="button" disabled={disabled || !reviewed || errors.length > 0} onClick={onRun} className="min-h-11 rounded-lg bg-[var(--teal)] px-4 text-sm font-semibold text-white hover:bg-[var(--teal-dark)] disabled:cursor-not-allowed disabled:opacity-50">Check and add to this session</button>
+        <button type="button" disabled={disabled || !reviewed || errors.length > 0} onClick={onRun} className="press min-h-11 rounded-lg bg-[var(--teal)] px-4 text-sm font-semibold text-white hover:bg-[var(--teal-dark)] disabled:cursor-not-allowed disabled:opacity-50">Check and add to this session</button>
       </fieldset>
     </Panel>
   </>;

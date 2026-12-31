@@ -51,7 +51,7 @@ export function Cloth({ woven, open = [], about: how, legend, className = '' }: 
     const share = (x: number) => `${(x / cloth.width) * 100}%`;
     const picture = { 'aria-hidden': true, width: '100%', height: cloth.height, viewBox: `0 0 ${cloth.width} ${cloth.height}`, preserveAspectRatio: 'none', fill: 'none' } as const;
 
-    const colours = <ul aria-label="Thread colours" className="flex flex-wrap gap-x-3.5 gap-y-1 text-note text-[var(--muted-strong)] sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>;
+    const colours = <ul aria-label="Thread colours" className="flex flex-wrap gap-x-3.5 gap-y-1 text-note text-[var(--muted-strong)] sm:hidden">{woven.groups.map(g => <li key={g.name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-md" style={{ background: colour(g.thread) }} />{g.name}</li>)}</ul>;
 
     return <figure className={`relative isolate m-0 min-w-0 ${className}`}>
         {/* How to read it, and on a phone what each colour is: before the picture. */}
@@ -59,7 +59,7 @@ export function Cloth({ woven, open = [], about: how, legend, className = '' }: 
         {legend ? <div className="mb-2 mt-1.5 sm:mb-0">{colours}</div> : null}
         <div className="relative flex gap-4">
             <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
-                {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-full" style={{ background: colour(g.thread) }} /></span>)}
+                {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-md" style={{ background: colour(g.thread) }} /></span>)}
             </div>
             <div className="min-w-0 flex-1">
                 <div aria-hidden="true" className="pointer-events-none relative text-note text-[var(--muted)]" style={{ height: MONTHS }}>{cloth.months.map((m, i) => <span key={m.month} className="absolute text-center" style={{ left: share(m.x), width: share(m.width) }}><span className={`${marked.has(m.month) ? 'rounded-md bg-[var(--need)] px-1.5 py-0.5 font-semibold text-[var(--on-need)] ring-1 ring-[var(--need-edge)] ' : ''}print:hidden`}>{names[i].text}</span><span className={`hidden ${marked.has(m.month) ? 'font-bold text-[var(--ink)] ' : ''}print:inline`}>{onPaper[i].text}</span></span>)}</div>

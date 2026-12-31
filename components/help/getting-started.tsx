@@ -50,12 +50,12 @@ export function GettingStartedCard({ signedIn, sampleDone, ownDone, onHide, line
     const inside = <>
         <ol className="flex flex-wrap gap-x-5">{steps.map((s, i) => <li key={s.title}>
             <Link href={s.href} title={s.detail} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
-                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-full text-note font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
+                <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center rounded-md text-note font-semibold ${s.done ? 'bg-[var(--good)] text-white' : 'bg-[var(--surface)] text-[var(--muted-strong)]'}`}>{s.done ? <Check size={14} /> : i + 1}</span>
                 {s.title}{s.done ? <span className="sr-only"> (done)</span> : null}<span className="sr-only">. {s.detail}</span>
             </Link></li>)}</ol>
         <Link href="/help" className="inline-flex min-h-11 items-center font-medium text-[var(--brand-ink)] underline underline-offset-4">Read the guide</Link>
         <button type="button" onClick={onHide} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[14px] font-medium hover:bg-[var(--surface)]"><X aria-hidden="true" size={16} />Hide<span className="sr-only"> getting started</span></button>
     </>, row = 'flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 text-[15px]';
-    return line ? <Fold title="Getting started" say={`${steps.filter(s => s.done).length} of ${steps.length} done`}><div className={row}>{inside}</div></Fold>
-        : <section aria-labelledby="getting-started" className={`mb-5 rounded-2xl bg-[var(--brand-soft)] ${row}`}><h2 id="getting-started" className="font-semibold">Getting started</h2>{inside}</section>;
+    return line ? <Fold sign="how" title="Getting started" say={`${steps.filter(s => s.done).length} of ${steps.length} done`}><div className={row}>{inside}</div></Fold>
+        : <section aria-labelledby="getting-started" className={`card mb-5 rounded-2xl bg-[var(--brand-soft)] ${row}`}><h2 id="getting-started" className="font-semibold">Getting started</h2>{inside}</section>;
 }

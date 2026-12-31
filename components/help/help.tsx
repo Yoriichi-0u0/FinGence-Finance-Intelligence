@@ -19,9 +19,9 @@ export function HelpPage() {
     const { enabled, session, viewRole } = useWorkspace(), signedIn = enabled;
     return <>
         <PageHeader eyebrow="Help" title="How to use FinGence" description="What each page does, what the words mean, and what happens to your documents." />
-        <nav aria-label="On this page" className="mb-6"><ul className="flex flex-wrap gap-2">{CONTENTS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-sm font-medium hover:bg-[var(--surface-subtle)]">{label}</a></li>)}</ul></nav>
+        <nav aria-label="On this page" className="mb-6"><ul className="flex flex-wrap gap-2">{CONTENTS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="press inline-flex min-h-11 items-center rounded-md bg-[var(--surface)] px-4 text-sm font-medium hover:bg-[var(--surface-subtle)]">{label}</a></li>)}</ul></nav>
         <div className="space-y-5">
-            <Panel id="start" className="scroll-mt-20" title="Process your documents">
+            <Panel sign="papers" id="start" className="scroll-mt-20" title="Process your documents">
                 <ol className={`${body} list-decimal pl-9 sm:pl-10`}>
                     <li>Open <Link href="/data" className={link}>Documents</Link> and choose a fictional sample, or your own files: your bank statement and your cash ledger, and your bank history if you have it. Separate monthly files are fine: choose them all at once, and FinGence joins them when they are the same account, with no month missing and each balance carried over to the next file. CSV, Excel, PDF, scans and photos all work, up to 30 files, of which at most 8 can be scans or photos, with 20 scanned pages in all.</li>
                     <li>If you have a budget or a management report, add it as a small table of month, category and amount. Analytics then shows it beside the cash that really moved. <strong>Add a budget or a management report</strong> on Documents says how, with examples.</li>
@@ -31,10 +31,10 @@ export function HelpPage() {
                     <li>Open <Link href="/reports" className={link}>Reports</Link> to download the report as a PDF.{signedIn ? <> Your run is saved in <Link href="/history" className={link}>History</Link>, where months that follow each other can be joined into one period.</> : null}</li>
                 </ol>
             </Panel>
-            <Panel id="pages" className="scroll-mt-20" title="What each page is for">
+            <Panel sign="books" id="pages" className="scroll-mt-20" title="What each page is for">
                 <Table caption="What each page is for" columns={['Page', 'Use it for']} rows={placesFor(signedIn).flatMap(p => p.pages).map(p => [<Link key="p" href={p.href} className={link}>{p.label}</Link>, `${upper(FIN_PAGES[p.href as FinPage].about)}.`])} />
             </Panel>
-            <Panel id="confidence" className="scroll-mt-20" title="What confidence means">
+            <Panel sign="sure" id="confidence" className="scroll-mt-20" title="What confidence means">
                 <div className={body}>
                     <p>{CONFIDENCE_DEFINITION}</p>
                     <ul className="list-disc space-y-1 pl-5">
@@ -45,14 +45,14 @@ export function HelpPage() {
                     <p>While a row is held back, the band is at most Check advised.</p>
                 </div>
             </Panel>
-            <Panel id="words" className="scroll-mt-20" title="Words FinGence uses">
+            <Panel sign="ask" id="words" className="scroll-mt-20" title="Words FinGence uses">
                 <dl className="divide-y divide-[var(--border)]">{MEANINGS.map(m => <div key={m.term} className="px-4 py-4 text-sm leading-relaxed sm:px-5">
                     <dt className="font-semibold">{m.term}</dt>
                     <dd className="mt-1 text-[var(--muted-strong)]">{m.meaning}</dd>
                     <dd className="mt-1"><strong>What to do:</strong> <span>{m.todo}</span> <Link href={m.href} className={link}>Open {m.page}</Link></dd>
                 </div>)}</dl>
             </Panel>
-            <Panel id="roles" className="scroll-mt-20" title="Roles">
+            <Panel sign="looked" id="roles" className="scroll-mt-20" title="Roles">
                 <div className={body}>
                     {session && viewRole ? <p>You are signed in as <strong>{ROLE_LABEL[session.role]}</strong> at {session.organization.name}.{viewRole !== session.role ? ` You are viewing FinGence as a ${ROLE_LABEL[viewRole]}.` : ''}</p> : null}
                     <ul className="list-disc space-y-1 pl-5">
@@ -64,13 +64,13 @@ export function HelpPage() {
                     <p><strong>For a forgotten password,</strong> ask an Admin for a reset code, then choose <strong>Forgot your password?</strong> on the sign-in page and enter it. An Admin asks a Superadmin. A Superadmin asks the FinGence team.</p>
                 </div>
             </Panel>
-            <Panel id="limits" className="scroll-mt-20" title="What FinGence does not do">
+            <Panel sign="aside" id="limits" className="scroll-mt-20" title="What FinGence does not do">
                 <ul className={`${body} list-disc pl-9 sm:pl-10`}>
                     {KNOWN_LIMITATIONS.map(([title, detail]) => <li key={title}><strong>{title}</strong> {detail}</li>)}
                     <li><strong>One bad row stops a PDF and a scan.</strong> A CSV or Excel file can have up to one row in ten held back. If its headings are not FinGence&apos;s own, a row that only lacks an ID, a reference or a description still stops it, because AI may have picked the wrong column.</li>
                 </ul>
             </Panel>
-            <Panel id="privacy" className="scroll-mt-20" title="Your data and privacy">
+            <Panel sign="report" id="privacy" className="scroll-mt-20" title="Your data and privacy">
                 <div className={body}>
                     <Callout tone="warn" role="note" title="Use fictional or anonymised documents only.">FinGence has not been approved for real financial or personal data yet.</Callout>
                     {signedIn ? <p>This is what FinGence keeps when you are signed in, and for how long.</p>

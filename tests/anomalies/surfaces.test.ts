@@ -65,20 +65,20 @@ describe('a payment the books hold that still needs a look', () => {
         expect(report).not.toContain('Open for technical review'); expect(report).not.toContain('Nothing needs your attention');
         expect(report).not.toContain('only what the books cannot confirm is flagged');
     });
-    it('may be said to be with the technical team when it is, and only then', () => {
+    it('may never be said to be with a technical team, a role that is gone, also not when the bank record contradicts itself', () => {
         const a = c.outputs.anomalyResolution!, conflict = { ruleId: 'DIRECTION_CONFLICT' as const, severity: 'HIGH' as const, rationale: 'x' };
         const doubted = groundingIndex({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...a, items: a.items.map(i => (i.row.rowId === 'BANK-DEMO-0035' ? { ...i, findings: [...i.findings, conflict] } : i)) } } })!;
-        const check = (x: GroundingIndex) => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text: 'The payment of {F2.amount} was flagged for your technical team.', cites: ['F2'] }], derived: [] } }, runQueries(x, [{ tool: 'anomalies', severity: 'ANY' }]), { question: 'Which payment was flagged?', catalogue: catalogue(x) }).checks.filter(k => !k.passed).map(k => k.id);
-        expect(check(doubted)).toEqual([]); expect(check(index)).toEqual(['outcomes']);
+        const check = (x: GroundingIndex, text = 'The payment of {F2.amount} was flagged for your technical team.') => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text, cites: ['F2'] }], derived: [] } }, runQueries(x, [{ tool: 'anomalies', severity: 'ANY' }]), { question: 'Which payment was flagged?', catalogue: catalogue(x) }).checks.filter(k => !k.passed).map(k => k.id);
+        expect(check(doubted)).toEqual(['outcomes']); expect(check(index)).toEqual(['outcomes']); expect(check(doubted, 'The payment of {F2.amount} was flagged for Finance to check.')).toEqual([]);
     });
-    it('stays with the technical team as well when the bank record contradicts itself, or the books cannot confirm another mark', () => {
+    it('says what else is open when the bank record contradicts itself, or the books cannot confirm another mark', () => {
         const a = c.outputs.anomalyResolution!, item = a.items.find(i => i.row.rowId === 'BANK-DEMO-0035')!, conflict = { ruleId: 'DIRECTION_CONFLICT' as const, severity: 'HIGH' as const, rationale: 'x' };
-        // It is an amount outlier too, which the books do confirm: nothing technical about that.
+        // It is an amount outlier too, which the books do confirm: nothing else is open about that.
         expect(item.findings.map(f => f.ruleId)).toContain('AMOUNT_OUTLIER'); expect(dispositionOf(item)).toBe('For Finance to check, in the books as well');
         const report = (x: typeof item) => JSON.stringify(createManagementReport({ ...c, outputs: { ...c.outputs, anomalyResolution: { ...a, items: [x] } } } as ReadyReportContext));
-        for (const x of [{ ...item, findings: [...item.findings, conflict] }, { ...item, booked: null }]) {
-            expect(dispositionOf(x)).toMatch(/^For Finance to check, .*; also open for technical review$/);
-            expect(report(x)).toContain('Finance and technical team'); expect(report(x)).toContain(`${CHECK} Confirm the transaction with the source owner`);
+        for (const [x, besides] of [[{ ...item, findings: [...item.findings, conflict] }, 'the bank record contradicts itself as well'], [{ ...item, booked: null }, 'its other marks are open as well']] as [typeof item, string][]) {
+            expect(dispositionOf(x)).toMatch(new RegExp(`^For Finance to check, .*; ${besides}$`));
+            expect(report(x)).toMatch(/"Payment to check","[^"]+","Finance",/); expect(report(x)).toContain(`${CHECK} Confirm the transaction with the source owner`);
         }
     });
     it('is gone when the same amount goes to a payee with no usual amount', async () => { expect(needsYou(await run(quiet))).toEqual([]); });

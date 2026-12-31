@@ -5,13 +5,13 @@ import { NEXT_STEPS } from '@/lib/fin/answer';
 import { stepWords, type AgentReply, type ShownSegment } from '@/lib/fin/agent-wire';
 import type { FinPage } from '@/lib/fin/contracts';
 
-const link = 'inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]';
+const link = 'inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--brand-line)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-soft)]';
 const isFigure = (s: ShownSegment) => 'value' in s;
 /** A name, an amount or a date is marked; a reason in words, filled in the same way, reads better as part of the sentence. */
 const MARKED = 40;
 
 /** Checked sentences with each filled-in value marked, or in plain bold where the text is longer. */
-export const ClaudeSentences = ({ sentences, plain = false }: { sentences: ShownSegment[][]; plain?: boolean }) => <>{sentences.map((sentence, i) => <span key={i}>{sentence.map((s, n) => 'text' in s ? <span key={n}>{s.text}</span> : s.value.length > MARKED ? <span key={n} title={s.label || undefined}>{s.value}</span> : plain ? <b key={n} title={s.label || undefined} className="font-semibold tabular-nums">{s.value}</b> : <mark key={n} title={s.label || undefined} className="rounded bg-[var(--brand-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)]">{s.value}</mark>)} </span>)}</>;
+export const ClaudeSentences = ({ sentences, plain = false }: { sentences: ShownSegment[][]; plain?: boolean }) => <>{sentences.map((sentence, i) => <span key={i}>{sentence.map((s, n) => 'text' in s ? <span key={n}>{s.text}</span> : s.value.length > MARKED ? <span key={n} title={s.label || undefined}>{s.value}</span> : plain ? <b key={n} title={s.label || undefined} className="font-semibold tabular-nums">{s.value}</b> : <mark key={n} title={s.label || undefined} className="rounded-sm bg-[var(--brand-soft)] px-1 font-semibold tabular-nums text-[var(--brand-ink)]">{s.value}</mark>)} </span>)}</>;
 
 /**
  * What Claude answered, after FinGence checked it: the sentences with each filled-in value marked, where those values came

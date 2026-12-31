@@ -65,6 +65,8 @@ export function whatEndsIt(c: ProcessingContext, r: OpenRecord): { books: boolea
     const until = [...(books ? ['the books hold it'] : []), ...(reason ? ['somebody who knows says that it is right'] : [])].join(' and ');
     return { books, reason, text: `It stays open until ${until}${patterns.some(p => MADE_TWICE.has(p.ruleId)) ? ', or until the money is back and the books hold both' : ''}.` };
 }
+/** Whether uploading a corrected ledger is what a person can do next: the books have to change, and the bank record itself is sound. */
+export const nextIsLedger = (c: ProcessingContext, r: OpenRecord) => { const a = anomalyOf(c, r); return !!r.bankRecordId && whatEndsIt(c, r).books && !(a && contradictsItself(a)); };
 /** The same for the person who has to act: where an entry in the books is all it takes, nobody has to mark anything as done. */
 export function howItCloses(c: ProcessingContext, r: OpenRecord): string {
     const a = anomalyOf(c, r), { reason, text } = whatEndsIt(c, r);

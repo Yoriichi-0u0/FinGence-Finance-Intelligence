@@ -72,7 +72,7 @@ export function StoryShown({ story: s, today, step, before, next }: { story: Sto
         <Days steps={steps} at={at} onGo={go} name={name} fin={!panel.open} />
         {/* On a screen one step stands there at a time. Paper has them all. */}
         <div aria-live="polite" className="card mt-3 rounded-3xl p-4 sm:px-7 sm:py-2.5 print:border-0 print:p-0">{steps.map((x, i) => <section key={i} data-step={x.who} className={`print:mt-6 print:block print:break-inside-avoid ${i === at ? '' : 'hidden'}`}><Told s={s} step={x} name={name} /></section>)}</div>
-        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t border-[var(--border)] bg-[var(--tone-section)] px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border-0 sm:py-2.5 lg:bottom-0 print:hidden">
+        <div data-bar="" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 mt-4 flex items-center gap-3 border-t-[3px] border-[var(--line)] bg-[var(--tone-section)] px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border-[3px] sm:py-2.5 lg:bottom-0 print:hidden">
             <button type="button" className={`${button} max-sm:flex-1`} disabled={!at && !before} onClick={() => go(at - 1)}><ArrowLeft aria-hidden="true" size={18} />Back</button>
             {at < last ? <button type="button" className={`${primaryButton} max-sm:flex-1 sm:min-w-40`} onClick={() => go(at + 1)}>Next<ArrowRight aria-hidden="true" size={18} /></button>
                 : next ? <Link href={`/cases/${next.slug}`} className={`${primaryButton} max-sm:flex-1 sm:min-w-40`}>Next story<ArrowRight aria-hidden="true" size={18} /></Link> : <Link href="/cases" className={`${primaryButton} max-sm:flex-1`}>All use cases</Link>}
@@ -114,7 +114,7 @@ function wordsOf(s: Story, x: Step, shares = false): ReactNode {
     if (x.who === 'FIN') return <><p className={big(s.asks!.why, shares)}>{s.asks!.why}</p>
         <p data-say="" className={`${small} border-l-[4px] border-[var(--border-strong)] pl-4`}>{s.asks!.say}</p></>;
     const words = <p className={x.ending.how !== 'PERSON' ? big(x.ending.text) : `text-pretty font-semibold leading-snug ${x.ending.text.length > 115 ? 'text-[20px] sm:text-[25px]' : 'text-[22px] sm:text-[28px]'}`}>{x.ending.text}</p>, Icon = ENDS[x.ending.how].icon;
-    return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 rounded-2xl border-2 border-[var(--need-edge)] bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
+    return <>{x.ending.how === 'PERSON' ? <div className="flex gap-4 need-box rounded-2xl bg-[var(--need)] p-5 text-[var(--on-need)] sm:p-6"><Icon aria-hidden="true" size={30} className="mt-1 shrink-0" />{words}</div> : words}
         {x.later.map(c => <p key={c.id} className="mt-6 flex items-start gap-3 text-[17px] leading-snug sm:text-[19px]"><ColleagueFace who={c.madeUp!} size={36} /><span>“{c.said}”<span className="mt-1 block text-[15px] text-[var(--muted)]"><b className="font-semibold text-[var(--ink)]">{c.madeUp}</b> <MadeUp />, {longDay(dayOfComment(c))}</span></span></p>)}</>;
 }
 

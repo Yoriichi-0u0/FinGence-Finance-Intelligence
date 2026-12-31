@@ -4,7 +4,7 @@ import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
-import { alsoTechnical, dispositionOf, toCheck } from '../anomalies/resolve';
+import { alsoMarked, dispositionOf, toCheck } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
@@ -294,11 +294,11 @@ function managementActions(context: ReadyReportContext): ReportSection {
     // Money nothing says the purpose of, unless the same record is already listed as unusual.
     const unnamed = new Set(needsYou(context).filter(record => record.reason === 'UNIDENTIFIED').map(record => record.bankRecordId));
     for (const item of unidentifiedItems(resolution).filter(candidate => unnamed.has(candidate.bankRecordId))) actions.push(['High', 'Reconciliation', item.summary, 'Finance', 'Find the invoice or receipt, or ask who made the transaction, and enter it under the right account.']);
-    for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance and technical team', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
+    for (const item of resolution?.attention ?? []) actions.push(['High', 'Reconciliation', item.summary, 'Finance', 'Investigate the source records and document the resolution before relying on the adjusted position.']);
     for (const item of anomalyOutcome?.items.filter(candidate => candidate.resolution === 'FLAGGED') ?? []) {
         const pattern = toCheck(anomalyOutcome ?? null, item.row.rowId);
-        const technical = !pattern || alsoTechnical(item);
-        actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, technical ? 'Finance and technical team' : 'Finance', [...(pattern ? [pattern.check] : []), ...(technical ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
+        const confirm = !pattern || alsoMarked(item);
+        actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, 'Finance', [...(pattern ? [pattern.check] : []), ...(confirm ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
     }
     if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
     for (const entry of resolution?.entries ?? []) if (entry.check) actions.push(['Review', 'Proposed ledger entry', `${entry.id}, ${money(context.scope.currency, entry.debit.amount)}. ${entry.check}`, 'Finance', 'Compare the two payments with the invoice. Post the entry only if both were due.']);

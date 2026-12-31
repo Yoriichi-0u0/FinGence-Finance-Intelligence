@@ -50,12 +50,12 @@ export function AccountMenu(props: Props) {
     if (!session && !props.about) return null;
     const role = !session ? '' : viewRole && viewRole !== session.role ? `Viewing as ${ROLE_LABEL[viewRole]}` : `${ROLE_LABEL[session.role]} · ${session.organization.name}`;
     return <div className="relative shrink-0">
-        <button type="button" aria-expanded={open} aria-controls={id} popoverTarget={id} style={{ anchorName: '--account' } as React.CSSProperties} title={session ? `${session.email} · ${role}` : 'Settings'} className="dyed grid size-11 place-items-center rounded-full hover:bg-[var(--surface-subtle)]">
-            {session ? <><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[var(--brand-solid)] text-note font-semibold text-[var(--on-brand)]">{initials(session.email)}</span><span className="sr-only">Account menu, {session.email}, {role}</span></>
+        <button type="button" aria-expanded={open} aria-controls={id} popoverTarget={id} style={{ anchorName: '--account' } as React.CSSProperties} title={session ? `${session.email} · ${role}` : 'Settings'} className="dyed grid size-11 place-items-center rounded-md hover:bg-[var(--surface-subtle)]">
+            {session ? <><span aria-hidden="true" className="grid size-9 place-items-center rounded-md bg-[var(--brand-solid)] text-note font-semibold text-[var(--on-brand)]">{initials(session.email)}</span><span className="sr-only">Account menu, {session.email}, {role}</span></>
                 : <><SlidersHorizontal aria-hidden="true" size={19} /><span className="sr-only">Settings</span></>}
         </button>
         <div ref={menu} id={id} popover="auto" role="region" aria-label={session ? 'Account' : 'Settings'} onToggle={e => setOpen((e as unknown as ToggleEvent).newState === 'open')}
             onClick={e => { if ((e.target as Element).closest('a')) close(); }}
-            className="account-pop max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[var(--shadow-raise)] lg:max-h-[calc(100dvh-6rem)]">{open ? <AccountPanel {...props} /> : null}</div>
+            className="account-pop max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain card act rounded-3xl p-3 text-[var(--ink)] lg:max-h-[calc(100dvh-6rem)]">{open ? <AccountPanel {...props} /> : null}</div>
     </div>;
 }

@@ -194,7 +194,7 @@ export default function DemoDataWorkspace() {
     const processed = <>
                 <div className="border-b border-[var(--border)] px-4 py-3 sm:px-5">
                     <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold text-[var(--ink)]">{status === 'processing' ? `Stage ${Math.min(stageDone + 1, stages.length)} of ${stages.length}: ${stages[stageDone]?.title ?? 'finishing'}` : stageDone ? `${stageDone} of ${stages.length} stages · ${passed} of ${checks.length} checks passed` : 'Not started'}</span>{stageDone ? <button type="button" className="min-h-9 shrink-0 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2" aria-expanded={listOpen} onClick={() => setShowStages(v => !v)}>{listOpen ? 'Hide every check' : 'Show every check'}</button> : null}</div>
-                    <div role="progressbar" aria-label="Processing progress" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={stageDone} className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-sunken)]"><span className={`block h-full rounded-full transition-[width] duration-500 ${quarantinedRun ? 'bg-[var(--warn)]' : status === 'ready' ? 'bg-[var(--good)]' : 'bg-[var(--brand)]'}`} style={{ width: `${(stageDone / stages.length) * 100}%` }} /></div>
+                    <div role="progressbar" aria-label="Processing progress" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={stageDone} className="mt-2 h-1.5 overflow-hidden rounded-md bg-[var(--surface-sunken)]"><span className={`block h-full rounded-md transition-[width] duration-500 ${quarantinedRun ? 'bg-[var(--warn)]' : status === 'ready' ? 'bg-[var(--good)]' : 'bg-[var(--brand)]'}`} style={{ width: `${(stageDone / stages.length) * 100}%` }} /></div>
                 </div>
                 <RunTrace stages={liveStages} processing={status === 'processing'} ended={ended && stageDone > 0} failed={status === 'failed'} />
                 {context && technical ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-xs text-[var(--muted)] sm:px-5"><Fingerprint aria-hidden="true" size={14} className="text-[var(--brand)]" /><span>Processing ID <code className="break-all text-[var(--ink)]">{context.processingId}</code> · same documents always give the same ID{context.job ? <> · server job <code className="break-all text-[var(--ink)]">{context.job.id}</code>, results stored, re-checked in this browser</> : null}</span></p> : null}
@@ -203,7 +203,7 @@ export default function DemoDataWorkspace() {
                         const tone = stage ? stage.decision === 'AUTO_ACCEPTED' ? 'bg-[var(--good)] text-white' : stage.decision === 'QUARANTINED' ? 'bg-[var(--warn)] text-white' : 'bg-[var(--border-strong)] text-[var(--ink)]' : status === 'processing' && i === stageDone ? 'bg-[var(--brand-soft)] text-[var(--brand)] ring-2 ring-[var(--brand)]' : 'bg-[var(--surface-sunken)] text-[var(--muted)]';
                         return <li key={id} className="relative flex gap-3 pb-3 last:pb-0">
                             {i < stages.length - 1 ? <span aria-hidden="true" className={`absolute left-[13px] top-8 bottom-0 w-px ${stage ? 'bg-[var(--good-line)]' : 'bg-[var(--border)]'}`} /> : null}
-                            <span aria-hidden="true" className={`relative z-[1] grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${tone}`}>{stage?.decision === 'AUTO_ACCEPTED' ? <Check size={15} strokeWidth={3} /> : status === 'processing' && !stage && i === stageDone ? <LoaderCircle size={14} className="animate-spin" /> : i + 1}</span>
+                            <span aria-hidden="true" className={`relative z-[1] grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold ${tone}`}>{stage?.decision === 'AUTO_ACCEPTED' ? <Check size={15} strokeWidth={3} /> : status === 'processing' && !stage && i === stageDone ? <LoaderCircle size={14} className="animate-spin" /> : i + 1}</span>
                             <div className="min-w-0 flex-1 pt-0.5">
                                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                                     <p className="text-sm font-semibold"><span className="sr-only">{i + 1} </span>{title}</p>
@@ -213,7 +213,7 @@ export default function DemoDataWorkspace() {
                                     <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stage.summary}</span></summary>
                                     <div className="mt-2 rounded-xl bg-[var(--surface-subtle)] p-3 ring-1 ring-inset ring-[var(--edge)]">
                                         <p className="text-xs text-[var(--muted)]">Method: {stage.method}</p>
-                                        <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-full text-xs font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
+                                        <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-md text-xs font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
                                     </div>
                                 </details> : null}
                             </div>
@@ -235,15 +235,15 @@ export default function DemoDataWorkspace() {
         <div className="mb-6">{handled}</div>
         {pausedNotice ? <div className="mb-6">{pausedNotice}</div> : null}
         <div className={`grid min-w-0 items-start gap-5 ${begun ? 'xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : ''}`}>
-            <Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">{chooser}</Panel>
-            {begun ? <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>{processed}</Panel> : null}
+            <Panel sign="papers" className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Step 1">{chooser}</Panel>
+            {begun ? <Panel sign="checks" className="scroll-mt-20" id="process" title="Process and check" eyebrow={`Step 2 · ${serverJobs ? 'on the FinGence server' : 'in this browser'}`}>{processed}</Panel> : null}
         </div>
         {preview}
     </>;
 
     // Done: how it went and the way on, then what needs a person, the figures and the documents. The finished steps are a line each.
     const figures = scope && out?.reconciliation && out.totals ? { ...out, scope, totals: out.totals, reconciliation: out.reconciliation } : null, said = `${stageDone} of ${stages.length} stages, ${passed} of ${checks.length} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`, read = context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').length;
-    const checked = <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
+    const checked = <Panel sign="checks" className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
     const again = <div className="space-y-1 pt-1">
         <p className="px-4 pt-3 text-[15px] leading-relaxed text-[var(--muted-strong)] sm:px-5">Bank statements and general ledgers, one file each or one for every month.{figures ? ' The result above stays until you process them.' : ''}</p>
         <div className="px-4 pt-3 sm:px-5">{handled}</div>{chooser}{preview ? <div className="px-4 pb-4 sm:px-5 sm:pb-5 [&>*]:mt-0">{preview}</div> : null}
@@ -271,7 +271,7 @@ export default function DemoDataWorkspace() {
                     <div>
                         <FilesDrawn context={context} />
                         <ConfidenceCard context={context} />
-                        <div className="card mt-4 grid grid-cols-2 gap-x-5 gap-y-3.5 sm:gap-x-6 sm:gap-y-5 rounded-3xl p-4 sm:p-6 xl:grid-cols-4">
+                        <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
                     <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
                     <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
                     <Stat plain label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
@@ -287,20 +287,20 @@ export default function DemoDataWorkspace() {
         </section>
         <div className="mt-5 space-y-5">
             {scope && serverJobs && workspace.session ? <JoinFromHere processingId={context.processingId} /> : null}
-            {figures ? short ? checked : null : <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">{checked}<Panel className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Try again">{again}</Panel></div>}
+            {figures ? short ? checked : null : <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">{checked}<Panel sign="papers" className="scroll-mt-20" id="choose" title="Choose documents" eyebrow="Try again">{again}</Panel></div>}
             {/* What FinGence read, next to each document as supplied: open at once, as SAIC asked. */}
             <DocumentEvidenceEntry context={context} inputs={inputs} defaultOpen />
-            <div className="space-y-3">
+            <div className="ledger">
                 {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
-                {figures && !short ? <Fold id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
-                {figures ? <Fold id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
+                {figures && !short ? <Fold sign="checks" id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
+                {figures ? <Fold sign="papers" id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
                 <GettingStarted line />
             </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}
             {technical ? <details className="group rounded-2xl card shadow-[var(--shadow-panel)]">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-5"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />Technical details<span className="ml-auto text-xs font-normal text-[var(--muted)]">Admins and Superadmins</span></summary>
                 <div className="space-y-5 border-t border-[var(--border)] p-4 sm:p-5">
-                    <Panel title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>
+                    <Panel sign="papers" title="Documents identified" eyebrow={processedAt ? `Details · processed ${new Date(processedAt).toLocaleString()}${persisted ? '' : ' · not kept after reload'}` : 'Details'}>
                         <Table caption="Identified documents" columns={['Document', 'Role', 'Decision', 'Records', 'Scope', ...(technical ? ['SHA-256'] : [])]} rows={context.documents.map(d => [
                             <span key="n" className="grid gap-1"><span className="break-all">{d.name}</span>{d.source?.kind === 'WORKSHEET' ? <span className="text-xs font-normal text-[var(--muted)]">Worksheet {d.source.sheetNumber} of {d.source.workbook}{technical ? <> · workbook SHA-256 <code>{d.source.workbookSha256.slice(0, 12)}…</code></> : null}</span>
                                 : d.source ? <span className="text-xs font-normal text-[var(--muted)]">{d.source.kind === 'OCR' ? `Read by OCR ${context.job ? 'on the server' : 'in this browser'} · ${d.source.confidence}% mean confidence` : 'PDF text layer'} · {d.source.pages} page{d.source.pages === 1 ? '' : 's'}{technical ? <> · file SHA-256 <code>{d.source.fileSha256.slice(0, 12)}…</code></> : null}</span> : null}</span>, d.role ? ROLE[d.role] : 'Not identified',
@@ -322,13 +322,13 @@ const STEPS: { n: Step; label: string; href: string }[] = [{ n: 1, label: 'Choos
 /** Where the person is in the three steps; while processing, the second step shows how far it has got. A step links to its panel once that is on the page (`reach`). */
 function Steps({ current, reach, progress }: { current: Step; reach: Step; progress: { done: number; total: number } | null }) {
     return <nav aria-label="Steps" className="mb-5">
-        <ol className="grid grid-cols-3 gap-2">{STEPS.map(({ n, label, href }) => {
+        <ol className="card ruled grid-cols-3">{STEPS.map(({ n, label, href }) => {
             const done = n < current, here = n === current;
-            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-center text-sm ring-1 ring-inset transition-colors sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)] ring-[var(--brand-line)]' : `bg-[var(--surface)] ring-[var(--border)] ${n <= reach ? 'hover:bg-[var(--surface-subtle)]' : ''}`}`, inside = <>
-                <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? 'bg-[var(--good)] text-white' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
+            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 px-1.5 py-2.5 text-center text-sm transition-colors focus-visible:-outline-offset-4 sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)]' : n <= reach ? 'hover:bg-[var(--tone-part)]' : ''}`, inside = <>
+                <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold ${done ? 'bg-[var(--good)] text-white' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
                 <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-xs text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
             </>;
-            return <li key={n}>{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
+            return <li key={n} className="p-0!">{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
         })}</ol>
     </nav>;
 }

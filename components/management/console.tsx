@@ -17,7 +17,7 @@ const when = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB',
 const seconds = (a: string | null, b: string | null) => a && b ? `${((Date.parse(b) - Date.parse(a)) / 1000).toFixed(1)} s` : '—';
 const KIND: Record<string, string> = { DOCUMENT: 'Document', RECONCILIATION_EXCEPTION: 'Reconciliation', ANOMALY_CANDIDATE: 'Anomaly', HISTORY: 'Bank history' };
 const STATUS: Record<string, string> = { COMPLETED: 'text-emerald-800 bg-emerald-50', RUNNING: 'text-sky-900 bg-sky-50', QUEUED: 'text-slate-700 bg-slate-100', FAILED: 'text-red-800 bg-red-50' };
-const badge = (status: string, label = status) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[status] ?? 'text-amber-900 bg-amber-50'}`}>{label}</span>;
+const badge = (status: string, label = status) => <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${STATUS[status] ?? 'text-amber-900 bg-amber-50'}`}>{label}</span>;
 const scopeText = (s: Scope) => s ? `${s.businessId} · ${periodLabel(s.period)} · ${s.currency}` : '—';
 
 /** Management (Technical): every server processing job, the items FinGence flagged, and the switch that pauses processing. */
@@ -52,14 +52,14 @@ export function ManagementConsole() {
     const p = data?.processing;
 
     return <>
-        <PageHeader eyebrow="Technical team · Management" title="Management" description="For your technical team: every server processing job, the items FinGence could not resolve or wants a person to check, and the switch that pauses processing." actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
+        <PageHeader eyebrow="This FinGence server" title="Management" description="For whoever runs this server: every processing job, the items FinGence could not resolve or wants a person to check, and the switch that pauses processing." actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
         <p role="note" className="mb-6 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed">FinGence processes every document on its own; nothing here waits for approval. Flagged items are what its rules could not settle, for you to investigate. Those that begin with “For Finance to check” are payments that Finance looks into. This console has no sign-in yet and is only switched on locally (or where the owner opened it) until the workspace roles are turned on.</p>
         {error ? <p role="alert" className="mb-5 rounded-2xl border border-[var(--bad-line)] bg-[var(--bad-soft)] px-4 py-3 text-sm text-[var(--bad-ink)]">{error}</p> : null}
         {data && p ? <div className="space-y-5">
             <Panel title="Processing" eyebrow={p.paused ? 'Paused' : 'Running'}>
                 <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                     <div className="space-y-2 text-sm">
-                        <p className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.01em]"><span aria-hidden="true" className={`size-2.5 rounded-full ${p.paused ? 'bg-[var(--warn)] shadow-[0_0_0_4px_var(--warn-soft)]' : 'bg-[var(--good)] shadow-[0_0_0_4px_var(--good-soft)]'}`} />{p.paused ? <CirclePause aria-hidden="true" className="text-[var(--warn)]" size={20} /> : <CirclePlay aria-hidden="true" className="text-[var(--good)]" size={20} />}{p.paused ? 'Processing is paused' : 'Processing is on'}</p>
+                        <p className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.01em]"><span aria-hidden="true" className={`size-2.5 rounded-md ${p.paused ? 'bg-[var(--warn)] shadow-[0_0_0_4px_var(--warn-soft)]' : 'bg-[var(--good)] shadow-[0_0_0_4px_var(--good-soft)]'}`} />{p.paused ? <CirclePause aria-hidden="true" className="text-[var(--warn)]" size={20} /> : <CirclePlay aria-hidden="true" className="text-[var(--good)]" size={20} />}{p.paused ? 'Processing is paused' : 'Processing is on'}</p>
                         <p className="text-[var(--muted-strong)]">{p.paused ? <>Since {when(p.changedAt)}. Reason shown to Finance users: <strong>{p.reason}</strong></> : p.changedAt ? `Last resumed ${when(p.changedAt)}.` : 'Never paused.'} New jobs are {p.paused ? 'refused' : 'accepted'}; a job already running finishes.</p>
                     </div>
                     {p.paused

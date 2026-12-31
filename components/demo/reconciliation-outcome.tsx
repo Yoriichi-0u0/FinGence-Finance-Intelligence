@@ -11,21 +11,22 @@ import { EarlierCount, EarlierNotes, Handling } from '@/components/workspace/han
 import { namesOf } from '@/lib/history/earlier';
 import { BookedTwice } from '@/components/workspace/join-months';
 import { itemOf } from '@/lib/workspace/work';
+import { KIND } from '@/lib/woven/stitches';
 
 const NOBODY = new Map<string, string>();
 /** A correction whose account is still "to be identified" is listed apart from the ones that need nobody. */
 type Group = Resolution | 'UNIDENTIFIED';
 /** Plain-language order: what needs attention first, then what FinGence did. */
 const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING_OPEN', 'TIMING_CLEARED', 'MATCHED_LATE', 'MATCHED_BY_AMOUNT'];
-const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'way', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
+const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'later', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
 const HEADING: Record<Resolution, string> = {
-    UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: 'On their way: expected on the next statement',
+    UNEXPLAINED: 'For you to check', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: `${KIND.waiting.title}: expected on the next statement`,
     TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
 };
 
 /**
  * What the reconciliation layer did, for a Finance user who need not know accounting terms. Every difference is
- * already resolved, except one no rule explains (flagged to the technical team) and money nothing says the purpose of.
+ * already resolved, except one no rule explains (for Finance to check) and money nothing says the purpose of.
  */
 export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = NOBODY, said = false, closes }: { /** How an open item gets closed, in one sentence. */ closes?: (i: ResolvedItem) => string; outcome: ReconciliationOutcome; /** The drawing above it says all that the summary does. */ said?: boolean; processingId?: string; /** Whom each bank record was for, by its id. */ payees?: Map<string, string> }) {
     const currency = o.scope.currency, items = o.periods.flatMap(p => p.items);
@@ -43,7 +44,7 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = 
         <div className="space-y-2.5 p-3.5 sm:space-y-4 sm:p-4 sm:px-6 sm:pb-6">
             {said ? null : <Callout role="status" tone={!o.attention.length && !unidentified.size && (o.status === 'BALANCED' || o.status === 'BALANCED_AFTER_ENTRIES') ? 'good' : 'warn'}>{o.summary}</Callout>}
             <div className="space-y-1 sm:space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} id={needs(g) ? `open-${g.toLowerCase()}` : undefined} data-fold="" open={needs(g)} className="group scroll-mt-20 rounded-xl bg-[var(--surface)]">
-                <summary className="flex min-h-13 cursor-pointer items-center gap-2 px-3 py-1.5"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-[14.5px] leading-snug font-semibold sm:text-[15px]`}>{needs(g) ? <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--need)] ring-2 ring-inset ring-[var(--need-edge)]"><Sign name="unknown" size={20} /></span> : <Sign name={SIGN_OF[g]} size={28} />}{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-full bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
+                <summary className="flex min-h-13 cursor-pointer items-center gap-2 px-3 py-1.5"><h3 className={`flex min-w-0 flex-1 items-center gap-2 text-[14.5px] leading-snug font-semibold sm:text-[15px]`}>{needs(g) ? <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--need)] ring-2 ring-inset ring-[var(--need-edge)]"><Sign name="unknown" size={20} /></span> : <Sign name={SIGN_OF[g]} size={28} />}{heading(g)}</h3>{processingId ? <EarlierCount processingId={processingId} names={shown.filter(i => groupOf(i) === g).map(i => names.get(i.id)!)} /> : null}<span className="rounded-md bg-[var(--surface-sunken)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--muted-strong)]">{shown.filter(i => groupOf(i) === g).length}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform" /></summary>
                 <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{shown.filter(i => groupOf(i) === g).map(i => <li key={i.id} className="px-3 py-2.5 text-sm leading-relaxed">{needs(g) ? <FinStop at={itemOf(i)} edge={false} /> : null}{i.summary}{needs(g) && closes ? <b className="font-semibold"> {closes(i)}</b> : null}
                     {!processingId ? null : needs(g) ? <Handling processingId={processingId} item={itemOf(i)} names={names.get(i.id)} about={i.summary} told={closes?.(i)} className="mt-1" /> : <EarlierNotes processingId={processingId} names={names.get(i.id)!} className="mt-1.5" />}
                     <details data-fold="" className="mt-0.5 text-xs text-[var(--muted)]"><summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-[var(--brand-ink)]">Details</summary><p>{i.date} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {i.description}</p><p>{RESOLUTION_LABEL[i.resolution]}: {i.rule}{i.note ? ` ${i.note}` : ''}</p></details>

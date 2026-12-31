@@ -33,7 +33,7 @@ The `/data` pipeline (`lib/demo/pipeline.ts`) used to read one month in MYR. It 
 | Resolution | Rule |
 | --- | --- |
 | `CORROBORATED_BY_BOOKS` | The reconciliation shows the same bank record in the cash-account ledger with the same signed amount: matched, matched late, matched by amount, or cleared as a timing difference in another month. The business has recorded the transaction, so no action is needed. |
-| `FLAGGED` | The books do not record it, no ledger covers its month, or the bank record contradicts itself (direction conflict). It is flagged to the technical team, not to Finance. |
+| `FLAGGED` | The books do not record it, no ledger covers its month, or the bank record contradicts itself (direction conflict). It is for Finance to check, and the summary says what to do. |
 
 - Only `FLAGGED` candidates enter `quarantine`.
 - **Spending that runs high** (`lib/anomalies/spending.ts`) is about a category, not a record: each of the last three months costs at least 35% more than the usual one, and more than that where the category swings anyway. It is shown apart, flags no record and never enters `quarantine`. How often it is right is in the [goals](../product/GOALS.md).

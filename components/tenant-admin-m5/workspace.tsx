@@ -227,7 +227,7 @@ export default function AdministrationWorkspace() {
         <>
           <div className="flex flex-col gap-3 rounded-xl card p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)]"><ShieldCheck aria-hidden="true" size={20} /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[var(--teal-soft)] text-[var(--teal-dark)]"><ShieldCheck aria-hidden="true" size={20} /></span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{overview?.organization.name ?? "Your organization"}</p>
                 <p className="text-xs text-[var(--muted)]">Signed in as <StatusBadge status={principal.role} /> · membership version {principal.membershipVersion}</p>
@@ -390,7 +390,7 @@ type Actions = {
 function MemberRow({ member: m, self, busy, actions, layout }: { member: AdministrationMember; self: boolean; busy: string | null; actions: Actions; layout: "row" | "card" }) {
   const [role, setRole] = useState<Role>(m.role);
   const disabled = busy !== null;
-  const identity = <><p className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={m.email}>{m.email}</span>{self && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">You</span>}</p><p className="text-xs text-[var(--muted)]">Membership version {m.version}</p></>;
+  const identity = <><p className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={m.email}>{m.email}</span>{self && <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">You</span>}</p><p className="text-xs text-[var(--muted)]">Membership version {m.version}</p></>;
   const roleControl = (
     <div className="flex items-center gap-2">
       <select aria-label={`Role for ${m.email}`} className="min-h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm" value={role} disabled={disabled} onChange={e => setRole(e.target.value as Role)}>

@@ -94,7 +94,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
     const selected = active === null ? null : rows.find(x => x.line === active) ?? null;
     const pick = (line: number) => { setActive(line); setView('document'); };
 
-    return <Panel id="document-evidence" title="What FinGence read" eyebrow="Document and reading, side by side">
+    return <Panel sign="looked" id="document-evidence" title="What FinGence read" eyebrow="Document and reading, side by side">
         <div className="space-y-4 p-4 sm:p-5">
             <div role="tablist" aria-label="Documents" className="thin-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 {docs.map((d, i) => <button key={d.sha256} type="button" role="tab" aria-selected={d === doc} className={`${chip(d === doc)} shrink-0`} onClick={() => { setIndex(i); setActive(null); }}><FileText aria-hidden="true" size={14} />{d.role ? ROLE[d.role] : 'Not identified'} · <span className="max-w-[11rem] truncate font-medium">{d.name}</span></button>)}
@@ -145,7 +145,7 @@ export function DocumentEvidence({ context, inputs }: { context: ProcessingConte
                                 <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${FIELD.amount.color}`}>{money(currency, x.signed)}</span>
                             </div>
                             <p className="mt-1 break-words leading-snug">{x.text}</p>
-                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">{x.reference ? <span className={`rounded px-1 ${FIELD.reference.color}`}>{x.reference}</span> : null}<span className="break-all">{x.id}</span><span>· line {x.line + 1}</span></p>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">{x.reference ? <span className={`rounded-sm px-1 ${FIELD.reference.color}`}>{x.reference}</span> : null}<span className="break-all">{x.id}</span><span>· line {x.line + 1}</span></p>
                         </li>)}
                         {!rows.length ? <li className="px-3 py-3 text-[var(--muted)]">No verified records.</li> : null}
                     </ol>
@@ -231,7 +231,7 @@ function Pages({ input, coords, geometry, read, ai, active, setActive, cellField
                 return boxes.map(([b, k]) => {
                     const f = used ? cellField.get(k) : null, [x0, y0, x1, y1] = b!, on = active === line;
                     return <div key={`${line}:${k}`} ref={on && k === boxes[0][1] ? ref : undefined} onMouseEnter={() => used && setActive(line)} onClick={() => used && setActive(line)}
-                        className={`absolute rounded-[2px] ${disputes.has(`${line}:${k}`) ? 'outline outline-2 outline-red-500' : ''} ${on ? 'ring-2 ring-[var(--teal)]' : ''}`}
+                        className={`absolute rounded-sm ${disputes.has(`${line}:${k}`) ? 'outline outline-2 outline-red-500' : ''} ${on ? 'ring-2 ring-[var(--teal)]' : ''}`}
                         style={{ left: pct(x0 - 2, p.width), top: pct(y0 - 2, p.height), width: pct(x1 - x0 + 4, p.width), height: pct(y1 - y0 + 4, p.height), background: f ? FIELD[f].fill : 'transparent', opacity: active === null || on ? 1 : 0.55 }} />;
                 });
             })}

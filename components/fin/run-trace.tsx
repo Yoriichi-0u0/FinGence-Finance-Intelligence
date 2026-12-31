@@ -40,9 +40,9 @@ export function RunTrace({ stages, processing, ended, failed = false }: { stages
 }
 
 const ICON = {
-    done: <span className="grid size-5 place-items-center rounded-full bg-[var(--good-soft)] text-[var(--good)]"><Check size={12} strokeWidth={3} /></span>,
-    'set-aside': <span className="grid size-5 place-items-center rounded-full bg-[var(--warn-soft)] text-[var(--warn)]"><TriangleAlert size={12} strokeWidth={2.4} /></span>,
-    'not-run': <span className="grid size-5 place-items-center rounded-full bg-[var(--surface-sunken)] text-[var(--muted)]"><CircleSlash size={12} strokeWidth={2.4} /></span>,
+    done: <span className="grid size-5 place-items-center rounded-md bg-[var(--good-soft)] text-[var(--good)]"><Check size={12} strokeWidth={3} /></span>,
+    'set-aside': <span className="grid size-5 place-items-center rounded-md bg-[var(--warn-soft)] text-[var(--warn)]"><TriangleAlert size={12} strokeWidth={2.4} /></span>,
+    'not-run': <span className="grid size-5 place-items-center rounded-md bg-[var(--surface-sunken)] text-[var(--muted)]"><CircleSlash size={12} strokeWidth={2.4} /></span>,
 } as const;
 
 function TraceItem({ line }: { line: TraceLine }) {

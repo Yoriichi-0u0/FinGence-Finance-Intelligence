@@ -21,7 +21,7 @@ export function Modal({
         onClick={onClose}
         aria-label="Close dialog"
       />
-      <div className="panel-shadow relative max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <div className="panel-shadow relative max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl card">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5 py-4">
           <div>
             <h2 id="modal-title" className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>

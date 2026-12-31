@@ -86,7 +86,7 @@ export function Watching({ c }: { c: ProcessingContext }) {
     const mayDrop = (t: Told) => t.mine || atLeast(viewRole ?? undefined, 'ADMIN'), remove = (t: Told, about: string) => mayDrop(t) ? <button type="button" className={`${small} -mr-2.5 shrink-0`} disabled={!!busy} onClick={() => drop(t)}>Remove<span className="sr-only"> {about}</span></button> : null;
     const by = (t: Told) => <>“{t.said}”, {whoDid(t) === 'You' ? 'you said' : `said ${whoDid(t)}`}</>;
 
-    return <section id="watched" aria-labelledby={heading} className="mt-5 scroll-mt-24 rounded-3xl border border-[var(--brand-line)] bg-[var(--surface)] p-5 sm:p-7 print:hidden">
+    return <section id="watched" aria-labelledby={heading} className="mt-5 scroll-mt-24 rounded-3xl card p-5 sm:p-7 print:hidden">
         <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><Eye aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />What {name} watches for the team</h2>
 
         {goal === null ? <div className="mt-2 flex items-center justify-between gap-3">
@@ -114,7 +114,7 @@ export function Watching({ c }: { c: ProcessingContext }) {
         {may ? <form className="mt-4 border-t border-[var(--border)] pt-4" onSubmit={e => { e.preventDefault(); void add(said); }}>
             <label htmlFor={field} className="block text-[16px] font-semibold">Tell {name} what to watch for</label>
             <div className="mt-2 flex flex-wrap gap-2"><input id={field} value={said} maxLength={SAID_MAX} disabled={busy === 'WATCH'} onChange={e => setSaid(e.target.value)} placeholder="In your own words" className="min-h-11 min-w-0 flex-1 basis-64 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[16px]" /><button type="submit" className={primaryButton} disabled={!!busy || said.trim().length < 3}>Watch this</button></div>
-            {busy === 'WATCH' ? <p role="status" className="mt-3 flex items-center gap-2 text-[15px] text-[var(--muted)]"><TypingDots />{name} is reading your sentence</p> : list.length + notes.length ? null : <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map(x => <button key={x} type="button" className="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-left text-[14px] hover:bg-[var(--press-hover)]" onClick={() => setSaid(x)}>{x}</button>)}</div>}
+            {busy === 'WATCH' ? <p role="status" className="mt-3 flex items-center gap-2 text-[15px] text-[var(--muted)]"><TypingDots />{name} is reading your sentence</p> : list.length + notes.length ? null : <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map(x => <button key={x} type="button" className="press min-h-11 rounded-md px-4 text-left text-[14px] hover:bg-[var(--press-hover)]" onClick={() => setSaid(x)}>{x}</button>)}</div>}
         </form> : null}
         {problem ? <p role="alert" className="mt-3 text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : news ? <p role="status" className="mt-3 text-[15px] font-medium">{news}</p> : null}
     </section>;

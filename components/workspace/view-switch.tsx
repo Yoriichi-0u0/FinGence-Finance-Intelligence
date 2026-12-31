@@ -27,7 +27,7 @@ export function ViewingAs() {
     return <aside role="status" aria-label="Switch view notice" className="mb-5 flex flex-col gap-2 rounded-2xl border border-[var(--brand-line)] bg-[var(--brand-soft)] px-4 py-3 text-sm text-[var(--ink)] sm:flex-row sm:items-center">
         <Eye aria-hidden="true" size={18} className="hidden shrink-0 text-[var(--brand)] sm:block" />
         <span className="min-w-0 flex-1">You are viewing FinGence as <strong>{ROLE_LABEL[viewRole]}</strong>. Anything you do is still done as yourself ({ROLE_LABEL[session.role]}).</span>
-        <button type="button" onClick={() => setViewAs(null)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--brand-line)] hover:bg-[var(--canvas)]">
+        <button type="button" onClick={() => setViewAs(null)} className="press inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 font-semibold text-[var(--brand-ink)] hover:bg-[var(--canvas)]">
             <Undo2 aria-hidden="true" size={15} />Back to {ROLE_LABEL[session.role]} view
         </button>
     </aside>;
@@ -40,7 +40,7 @@ export function OutsideView({ page }: { page: string }) {
         <h1 className="text-lg font-semibold">{page} is not part of this view</h1>
         <p className="mt-2 text-[var(--muted-strong)]">A Finance user does not see {page}. Their menu shows only the finance pages.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/data" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--brand-solid)] px-3 font-semibold text-[var(--on-brand)]">Open Documents</Link>
+            <Link href="/data" className="press inline-flex min-h-10 items-center rounded-xl bg-[var(--brand-solid)] px-3 font-semibold text-[var(--on-brand)]">Open Documents</Link>
             {session ? <button type="button" onClick={() => setViewAs(null)} className="inline-flex min-h-10 items-center rounded-xl px-3 font-semibold text-[var(--brand-ink)] ring-1 ring-inset ring-[var(--brand-line)]">Back to {ROLE_LABEL[session.role]} view</button> : null}
         </div>
     </section>;

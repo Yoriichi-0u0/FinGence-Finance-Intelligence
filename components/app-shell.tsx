@@ -25,7 +25,7 @@ import { isAt, placeOf, USE_CASES } from "@/lib/places";
 /** What this server runs. The local ones are for a developer's own computer; the pages themselves check access. */
 type Flags = { localFinancialConsumers?: boolean; localAdministration?: boolean; localReconciliation?: boolean; syntheticDemo?: boolean; serverJobs?: boolean; management?: boolean };
 
-const textButton = "dyed flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-[var(--surface-subtle)]";
+const textButton = "dyed flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold hover:bg-[var(--surface-subtle)]";
 
 /** The last button in the bar, by whether anybody signs in here. */
 function Account({ localFinancialConsumers, localAdministration, syntheticDemo, serverJobs, management }: Flags) {
@@ -57,10 +57,10 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
     <div data-place={placeOf(pathname)?.id ?? "none"} className="min-h-dvh bg-[var(--canvas)]">
       <PrintFolds />
       <Arrive />
-      <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 bg-[var(--place)] pt-[env(safe-area-inset-top)] print:hidden">
+      <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 border-b-[3px] border-[var(--dye-line)] bg-[var(--place)] pt-[env(safe-area-inset-top)] print:hidden">
         <div className="mx-auto flex h-[3.875rem] max-w-[1480px] items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:h-[4.5rem] lg:gap-2 xl:px-10">
           <Link href="/" aria-label="FinGence, open Today" className="dyed flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">
-            <Image src="/branding/FinGence_Mark_96.png" width={32} height={32} alt="" unoptimized priority className="size-9 rounded-[10px] bg-[var(--brand-solid)] p-0.5" />
+            <Image src="/branding/FinGence_Mark_96.png" width={32} height={32} alt="" unoptimized priority className="size-9 rounded-lg bg-[var(--brand-solid)] p-0.5" />
             <span className="hidden text-lg font-semibold tracking-[-0.02em] xl:block">FinGence</span>
           </Link>
           <PlaceNav {...places} />

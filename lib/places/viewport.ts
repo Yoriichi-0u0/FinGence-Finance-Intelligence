@@ -18,10 +18,5 @@ export const placeViewport = (id: Dyed): Viewport => ({
     ],
 });
 
-/** The public page (/welcome) has no top bar: it opens on the canvas, so its status bar is the canvas (--canvas). */
-export const plainViewport: Viewport = {
-    themeColor: [
-        { media: '(prefers-color-scheme: light)', color: '#dbdfeb' },
-        { media: '(prefers-color-scheme: dark)', color: '#0b0b10' },
-    ],
-};
+/** The public page (/welcome) has no top bar and is no place of the app: it opens on a band in the colour of Today, so its status bar has that. */
+export const plainViewport: Viewport = placeViewport('today');

@@ -30,7 +30,7 @@ export function ProfileView({ dataset, profile }: { dataset: Dataset; profile: D
         </details>
         <details>
           <summary className="cursor-pointer py-2 text-sm font-semibold">Blank cells by column</summary>
-          <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">{profile.columns.map((column, index) => <li key={index} className="flex justify-between gap-3 rounded border border-[var(--border)] p-3"><span className="min-w-0 break-words">{column.name}</span><span>{column.missing} blank</span></li>)}</ul>
+          <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">{profile.columns.map((column, index) => <li key={index} className="flex justify-between gap-3 rounded-sm border border-[var(--border)] p-3"><span className="min-w-0 break-words">{column.name}</span><span>{column.missing} blank</span></li>)}</ul>
         </details>
         <details>
           <summary className="cursor-pointer py-2 text-sm font-semibold">Technical file details</summary>

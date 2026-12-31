@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "Woven", dyed, on three tones.
- * The page is a quiet grey, a section on it is white (or lifted out of the dark), and a part inside a section is a pale inset.
- * So the tone says where something begins and ends, and no line has to. `.card` carries the tones; see there.
+ * FinGence design system: "Woven", in ink. Neo-brutalism with one rule: a hard shadow means that something is for you, or can be pressed.
+ * The page is grey, a section on it is a white sheet (or lifted out of the dark) with a heavy line around it, and a part inside a
+ * section is a pale inset. Corners are square. `.card` carries the tones and the line; `.press`, `.need-box` and `.act` cast the
+ * shadows. All of that is for screens: paper keeps thin lines, round corners and no shadow.
+ * The line and the shadow without blur, light in the dark, follow neubrutalism.com, and one value each for line, offset and corner
+ * follows BoldKit (both MIT, docs/architecture/neo-brutalism.md).
  * Colour is kept for what means something: the dye of the place one is in (top bar and band), six thread colours for the
  *   records, blue for money in and orange for money out, green for settled, red for something wrong. Yellow is for what needs a
  *   person and nothing else, not for a caution either, so it is always the first thing seen.
@@ -16,7 +19,7 @@
  */
 :root {
   color-scheme: light;
-  --canvas: #dbdfeb;
+  --canvas: #cdd1dd;
   --tone-section: #ffffff;
   --tone-part: #edeff6;
   --tone-deep: #d3d8e5;
@@ -32,6 +35,18 @@
   --border: #c6cad8;
   --edge: var(--border);
   --border-strong: #5b5a66;
+  /* The heavy line around a section and what can be pressed, and the shadow it casts: `--cast` is the hard one of the ground one is on. */
+  --line: #111116;
+  --hard: #111116;
+  --cast: var(--hard);
+  /* The line and the shadow on a dyed ground, the same in both themes. */
+  --dye-line: #08080c;
+  --edge-w: 1px;
+  --press-edge: var(--hard);
+  --need-line: var(--line);
+  /* How heavy a heading is. On paper as before. */
+  --heavy: 600;
+  --bold: 600;
 
   /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
      two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
@@ -99,6 +114,13 @@
   --sign-red: #ff7f78;
   --sign-violet: #b7a0ff;
   --sign-grey: #cbd0df;
+  /* The flat ground a section's sign stands on, one for each kind of section (components/signs.tsx). Never yellow or near it. */
+  --tile-blue: #6aa6ff;
+  --tile-sky: #a8d4ff;
+  --tile-green: #63d297;
+  --tile-violet: #b7a0ff;
+  --tile-pink: #ff9ad0;
+  --tile-grey: #cbd0df;
   --cyan: #087aa6;
   --violet: #7c2fd0;
 
@@ -167,6 +189,8 @@
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
+    --line: #8f8e9c;
+    --hard: #fafaff;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
     --thread-3: #ef499d;
@@ -235,6 +259,8 @@
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
+    --line: #8f8e9c;
+    --hard: #fafaff;
     --thread-1: #52d8f2;
     --thread-2: #597aff;
     --thread-3: #ef499d;
@@ -371,6 +397,7 @@
     --press: transparent;
     --press-hover: rgb(255 255 255 / 0.16);
     --press-line: #ffffff;
+    --press-edge: #ffffff;
     --bad-ink: #ffffff;
     --warn-soft: #ffffff;
     --warn-ink: var(--place);
@@ -384,10 +411,27 @@
   }
 }
 
-/* On a screen the tones say where a card ends. Forced colours draw a transparent edge as a line by themselves. */
+/* On a screen: the heavy line, square corners and heavy headings. */
 @media screen {
   :root {
-    --edge: transparent;
+    --edge: var(--line);
+    --edge-w: 3px;
+    --heavy: 800;
+    --bold: 700;
+    --radius-xs: 0px;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-xl: 0px;
+    --radius-2xl: 0px;
+    --radius-3xl: 0px;
+    --radius-4xl: 0px;
+  }
+  /* On the dye a shadow is black in both themes: it can be seen there, and a white one would shout. */
+  .dyed,
+  .wide-ground {
+    --cast: var(--dye-line);
+    --need-line: var(--dye-line);
   }
 }
 
@@ -396,10 +440,9 @@
   --color-foreground: var(--ink);
   --font-sans: var(--font-geologica);
   --font-mono: var(--font-geist-mono);
-  /* Size and space carry the hierarchy, so nothing is heavier than 600. */
-  --font-weight-bold: 600;
-  --font-weight-extrabold: 600;
-  --font-weight-black: 600;
+  --font-weight-bold: var(--bold);
+  --font-weight-extrabold: var(--heavy);
+  --font-weight-black: var(--heavy);
 }
 
 /* Small print: never under 14 px on a phone, where it is read at arm's length; a step smaller from 640 px up. */
@@ -481,6 +524,13 @@ select {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
 }
+/* A line that opens a section fills it, and the section cuts off what lies outside: so the ring goes inside. The same in a long list. */
+summary:focus-visible,
+.defer-block :focus-visible,
+.defer-row :focus-visible,
+.defer-row:focus-visible {
+  outline-offset: -4px;
+}
 
 ::selection {
   background: color-mix(in srgb, var(--brand) 22%, transparent);
@@ -509,20 +559,147 @@ input[aria-invalid="true"] {
   border-color: var(--bad);
 }
 
-.panel-shadow {
-  box-shadow: var(--shadow-panel);
-}
 /* A section on the page. What lies inside it gets the next tone by itself: a card in a card is a part, and what is subtle in that
    lies deeper still. In a layer, so a utility on the element can still choose another ground. */
 @layer components {
+  .panel-shadow {
+    box-shadow: var(--shadow-panel);
+  }
   .card {
-    border: 1px solid var(--edge);
+    border: var(--edge-w) solid var(--edge);
     background: var(--surface);
     --here: var(--surface);
   }
   .card > * {
     --surface: var(--tone-part);
     --surface-subtle: var(--tone-deep);
+    --cast: var(--hard);
+    --press-edge: var(--hard);
+    --need-line: var(--line);
+  }
+  /* A part in a section has the thin line of a field, so the section stays the heavier of the two. */
+  @media screen {
+    .card > * {
+      --edge: var(--border-strong);
+      --edge-w: 1.5px;
+    }
+  }
+  /* What can be pressed. The one place for the line and the shadow of a button: every button of the app carries this class. */
+  .press {
+    border: 1.5px solid var(--press-line);
+  }
+  /* What needs a person, the loudest thing on a page. */
+  .need-box {
+    border: 2px solid var(--need-edge);
+  }
+  /* Equal cells with a line between them, like a page of the books. Each cell draws its own lines, so the place of a missing one stays empty. */
+  .ruled {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: 2px;
+  }
+  .ruled > * {
+    padding: 0.875rem 1rem;
+  }
+  /* Sections that wait behind their line, one under the other: one block with a line between them, not a row of boxes. */
+  .ledger {
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media screen {
+    .ruled {
+      overflow: clip;
+      background: var(--tone-section);
+    }
+    .ruled > * {
+      background: var(--tone-section);
+      box-shadow: 0 0 0 2px var(--border-strong);
+    }
+    .ledger {
+      gap: 0;
+    }
+    .ledger > * + * {
+      margin-top: calc(-1 * var(--edge-w));
+    }
+  }
+  @media (width >= 40rem) {
+    .ruled > * {
+      padding: 1.25rem 1.5rem;
+    }
+  }
+  /* A long report on a wide screen: what a part is about on the left, what it says on the right, and a line between two parts. */
+  @media screen {
+    .screen-ledger > section {
+      border-bottom: 2px solid var(--border-strong) !important;
+    }
+    .screen-ledger > section:last-of-type {
+      border-bottom: 0 !important;
+    }
+  }
+  @media screen and (width >= 64rem) {
+    .screen-ledger > section {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 1fr);
+      column-gap: 2rem;
+    }
+    .screen-ledger > section > * {
+      grid-column: 2;
+    }
+    .screen-ledger > section > h3 {
+      grid-column: 1;
+      grid-row: 1 / span 4;
+    }
+    .screen-ledger > p {
+      margin-left: 17rem;
+    }
+  }
+  /* The flat ground of a sign. On paper only the sign is left. */
+  .tile {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+  }
+  @media screen {
+    .press {
+      border: 2px solid var(--press-edge);
+      box-shadow: 3px 3px 0 var(--cast);
+    }
+    /* A button as dark as its shadow (as light, in the dark) would run into it and look like a cut corner: the ground shows between them. */
+    .press-solid {
+      box-shadow: 2px 2px 0 var(--here), 5px 5px 0 var(--cast);
+    }
+    .press:disabled {
+      box-shadow: none;
+    }
+    .need-box {
+      border: 3px solid var(--need-line);
+      box-shadow: var(--need-off, 5px) var(--need-off, 5px) 0 var(--cast);
+    }
+    /* Work that is ready for a person: the second thing on a page, after what needs one. */
+    .act {
+      box-shadow: 5px 5px 0 var(--cast);
+    }
+    .tile {
+      border: 2px solid var(--sign-line);
+      background: var(--tile);
+    }
+  }
+  @media screen and (width >= 40rem) {
+    .need-box {
+      --need-off: 8px;
+    }
+  }
+}
+/* Pressed, a button darkens and goes down onto its shadow. With less motion only its colour answers. */
+@media screen {
+  .press:active:not(:disabled) {
+    filter: brightness(0.88);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .press:active:not(:disabled) {
+    translate: 3px 3px;
+    box-shadow: none;
   }
 }
 
@@ -561,7 +738,7 @@ input[aria-invalid="true"] {
   inset: -1px -100vmax 0;
   background: inherit;
 }
-/* The end of a band is a selvedge, the finished edge of a cloth: two more rows of the dye that thin out. */
+/* The end of a band is a selvedge, the finished edge of a cloth: one heavy line. */
 /* It lies over whatever comes next. */
 .selvedge {
   z-index: 1;
@@ -570,9 +747,9 @@ input[aria-invalid="true"] {
   content: "";
   position: absolute;
   inset: 100% -100vmax auto;
-  height: 16px;
+  height: 4px;
   pointer-events: none;
-  background: linear-gradient(var(--ground), var(--ground)) 0 4px / 100% 6px no-repeat, linear-gradient(var(--ground), var(--ground)) 0 13px / 100% 3px no-repeat;
+  background: var(--line);
 }
 /* A page with no band of its own (Ask, a page that is not there) starts a little below the top one. */
 [data-band] + :not(.selvedge):not(:has(.selvedge)) {
@@ -585,6 +762,14 @@ input[aria-invalid="true"] {
   }
 }
 
+/* The older engines write white on their teal, which is pale in the dark. */
+@layer base {
+  [class~="bg-teal-800"],
+  [class~="bg-teal-900"],
+  [class~="bg-[var(--teal)]"] {
+    color: var(--on-thread) !important;
+  }
+}
 /* A solid green or amber mark carries its own ink: white in light, dark in dark, where both colours are bright. */
 [class~="bg-[var(--good)]"] {
   color: var(--on-good);
