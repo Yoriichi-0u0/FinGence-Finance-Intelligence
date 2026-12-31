@@ -45,7 +45,7 @@ export const QUESTIONS: EvalQuestion[] = [
     { id: 'S04', category: 'SUPPORTED', expect: 'ANSWER', question: 'What is the difference between the bank statement and the ledger?', keys: i => [field(i, RECON, 0, 'difference')],
         oracle: { plan: plan(RECON), answer: say([['Bank cash movement minus ledger cash movement is {F1.difference}.', ['F1']]]) } },
     { id: 'S05', category: 'SUPPORTED', expect: 'ANSWER', question: 'How many transactions were matched in the reconciliation?', keys: i => [field(i, RECON, 0, 'onBothSides')],
-        oracle: { plan: plan(RECON), answer: say([['{F1.onBothSides} of {F1.bankRecords} bank records are on both sides, and {F1.entriesReady} entries are ready to enter.', ['F1']]]) } },
+        oracle: { plan: plan(RECON), answer: say([['{F1.onBothSides} payments and receipts are on both sides, and {F1.entriesReady} entries are ready to enter.', ['F1']]]) } },
     { id: 'S06', category: 'SUPPORTED', expect: 'ANSWER', question: 'Which items are on the bank statement but not in the ledger, and what reason was recorded?', keys: i => [field(i, BANK_ONLY, 0, 'exactMatchingCount'), field(i, BANK_ONLY, 1, 'bankRecord')],
         oracle: { plan: plan(BANK_ONLY), answer: say([['Exact matching left {F1.exactMatchingCount} items on the bank statement only.', ['F1']], ['The first is {F2.bankRecord} for {F2.amount}; recorded reason: {F2.reason}', ['F2']]]) } },
     { id: 'S07', category: 'SUPPORTED', expect: 'ANSWER', question: 'How much more money came in than went out this month?', keys: i => [field(i, MARCH, 0, 'net')],

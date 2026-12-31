@@ -58,7 +58,7 @@ export function resolutionFacts(index: GroundingIndex): Omit<Fact, 'id' | 'query
     return [{
         label: 'How bank and books stand, each payment and receipt counted once', primary: 'onBothSides',
         fields: {
-            onBothSides: count(t.both), onDifferentDates: count(t.otherDay), bankRecords: count(t.bank), entriesReady: count(t.entries), notAtBank: count(t.notAtBank), openAgainstBooks: count(t.open),
+            onBothSides: count(t.both), onDifferentDates: count(t.otherDay), entriesReady: count(t.entries), notAtBank: count(t.notAtBank), openAgainstBooks: count(t.open),
             unexplained: count(res.totals.resolutions.UNEXPLAINED), unexplainedAmount: money(toCents(res.totals.unexplained), index.currency),
         },
         sources: [{ kind: 'RECONCILIATION', id: 'resolution' }],

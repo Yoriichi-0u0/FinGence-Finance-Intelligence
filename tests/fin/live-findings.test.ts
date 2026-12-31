@@ -41,18 +41,18 @@ describe('what the first matching pass left is not what is still open', () => {
     const q = 'What is the difference between the bank statement and the ledger?';
     it('the reconciliation counts as every page does, and says of each record it lists what became of it', () => {
         const [head, ...items] = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
-        const shown = (f: Fact) => ['onBothSides', 'bankRecords', 'entriesReady', 'notAtBank'].map(k => formatValue(f.fields[k]));
-        expect(shown(head)).toEqual(['51', '57', '6', '2']);
+        const shown = (f: Fact) => ['onBothSides', 'entriesReady', 'notAtBank'].map(k => formatValue(f.fields[k]));
+        expect(shown(head)).toEqual(['51', '6', '2']);
         // The quarter's flagged payment has a prepared entry and still needs a person, so its entry is not among the three that are ready.
         const [q1, ...rows] = facts(quarter, 'reconciliation', { status: 'BANK_ONLY' });
-        expect(shown(q1)).toEqual(['107', '111', '3', '1']);
+        expect(shown(q1)).toEqual(['107', '3', '1']);
         expect(rows.filter(f => formatValue(f.fields.settled) === 'Still needs a person').map(f => formatValue(f.fields.bankRecord))).toEqual(['BANK-Q1-0101']);
         for (const f of items) expect(formatValue(f.fields.settled), f.label).toMatch(/^(Matched|Timing difference|Correcting entry)/);
     });
     it('"9 items are still unexplained" no longer passes', () => {
         const all = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
         for (const text of ['{F1.onBothSides} records are on both sides, and {F1.notAtBank} items are still unexplained.', '{F1.notAtBank} items are still exceptions.', 'The largest unexplained item is {F2.bankRecord}.']) expect(check(month, q, all, text, 'F1', 'F2'), text).toMatch(/^CHECK_STILL_OPEN/);
-        for (const text of ['{F1.onBothSides} of {F1.bankRecords} bank records are on both sides, and {F1.entriesReady} entries are ready to enter.', '{F1.notAtBank} payments are not at the bank yet.']) expect(check(month, q, all, text, 'F1'), text).toBeNull();
+        for (const text of ['{F1.onBothSides} payments and receipts are on both sides, and {F1.entriesReady} entries are ready to enter.', '{F1.notAtBank} payments are not at the bank yet.']) expect(check(month, q, all, text, 'F1'), text).toBeNull();
         const open = facts(month, 'exceptions', {});
         expect(check(month, q, open, 'There are {F1.items} unexplained differences.', 'F1')).toBeNull();
     });

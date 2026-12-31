@@ -31,12 +31,18 @@ const n = (f: Fact, k: string) => (f.fields[k] as { n: number }).n;
 describe('Fin has the numbers of the pages', () => {
     it('for the whole period, and month by month they add up to it', () => {
         for (const [name, i] of Object.entries(runs)) {
-            const t = tally(i.context)!, keys = ['onBothSides', 'bankRecords', 'entriesReady', 'notAtBank'], read = (args: object) => keys.map(k => n(facts(i, 'reconciliation', { ...ALL, ...args })[0], k));
-            expect(read({}), name).toEqual([t.both, t.bank, t.entries, t.notAtBank]);
+            const t = tally(i.context)!, keys = ['onBothSides', 'entriesReady', 'notAtBank'], read = (args: object) => keys.map(k => n(facts(i, 'reconciliation', { ...ALL, ...args })[0], k));
+            expect(read({}), name).toEqual([t.both, t.entries, t.notAtBank]);
             const months = i.statementMonths.map(m => read({ from: m, to: m })); expect(keys.map((_, k) => months.reduce((s, m) => s + m[k], 0)), name).toEqual(read({}));
         }
     });
     it('and a list that is cut short says so, as before', () => { const r = runFinTool(runs.year, { name: 'reconciliation', arguments: ALL }, []); expect(r).toMatchObject({ ok: true, truncated: true, total: 35 }); });
+    it('and the counts that were mixed up with them stand elsewhere, so a sentence cannot be written with them by mistake', () => {
+        for (const i of Object.values(runs)) {
+            const [all] = facts(i, 'reconciliation', ALL), [kind] = facts(i, 'reconciliation', { status: 'BANK_ONLY' }); expect(Object.entries(all.fields).filter(([, v]) => v.kind === 'COUNT').map(([k]) => k).sort()).toEqual(['entriesReady', 'notAtBank', 'onBothSides']);
+            expect(n(kind, 'exactMatchingCount')).toBe(i.context.outputs.reconciliation!.counts.BANK_ONLY); expect(n(facts(i, 'cash_ratios', {}).find(f => f.fields.onBothSides)!, 'bankRecords')).toBe(tally(i.context)!.bank);
+        }
+    });
     it('and none that the first matching pass counted, but how many it lists, by its own name', () => {
         for (const i of Object.values(runs)) for (const f of [...facts(i, 'reconciliation', ALL), ...facts(i, 'cash_ratios', {})]) expect(Object.keys(f.fields).filter(k => /^matched$|exception|settledBy|selected|^bankOnly$|^ledgerOnly$/i.test(k)), f.label).toEqual([]);
     });
@@ -56,7 +62,7 @@ describe('an old number for the new words does not pass', () => {
     ])('%s', text => { expect(say(text)).not.toBeNull(); });
     it.each([
         '{F1.onBothSides} payments and receipts are on both sides, {F1.entriesReady} entries are ready to enter, and {F1.notAtBank} are not at the bank yet.',
-        '{F1.onBothSides} of {F1.bankRecords} bank records are in your books as well.', 'Exact matching left {F1.exactMatchingCount} records, and the rules settled them afterwards.', 'The bank and the books differ by {F1.difference}, and {F1.entriesReady} entries are ready to enter.',
+        '{F1.onBothSides} payments and receipts are in your books as well.', 'The bank and the books differ by {F1.difference}, and {F1.entriesReady} entries are ready to enter.',
     ])('and the right one does: %s', text => { expect(say(text)).toBeNull(); });
 });
 

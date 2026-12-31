@@ -9,15 +9,15 @@ import { wrongCounts, type Figure } from '../../lib/grounded-qa/count-words';
 import { verifyAnswer } from '../../lib/grounded-qa/gates';
 import { catalogue, groundingIndex, type GroundingIndex } from '../../lib/grounded-qa/tools';
 
-/** B, W, R, N, X: on both sides 615, the whole 633, ready to enter 17, not at the bank yet 2, what exact matching left 34. O: records that need a person. U: unusual ones. S: the share that FinGence works out. */
-let index: GroundingIndex, facts: Fact[]; const NAMES: Record<string, string> = { B: '{F1.onBothSides}', W: '{F1.bankRecords}', R: '{F1.entriesReady}', N: '{F1.notAtBank}', X: '{F1.exactMatchingCount}', M: '{F1.difference}' };
+/** B, W, R, N, X: on both sides 615, the whole 633, ready to enter 17, not at the bank yet 2, what exact matching left on the bank statement only 25. O: records that need a person. U: unusual ones. S: the share that FinGence works out. */
+let index: GroundingIndex, facts: Fact[]; const NAMES: Record<string, string> = { B: '{F1.onBothSides}', R: '{F1.entriesReady}', N: '{F1.notAtBank}', M: '{F1.difference}' };
 beforeAll(async () => {
     const doc = (n: string): DocumentInput => ({ name: `demo-${n}.csv`, bytes: new Uint8Array(readFileSync(`public/demo/full-year/demo-${n}.csv`)), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' });
     index = groundingIndex(await processDocuments(['bank-statement-2025-fy-myr', 'general-ledger-2025-fy-myr', 'bank-history-2024-01-to-2025-12-myr'].map(doc)))!; facts = [];
-    for (const [name, args] of [['reconciliation', { status: 'ALL_EXCEPTIONS' }], ['needs_you', {}], ['cash_ratios', {}], ['anomalies', { severity: 'ANY' }]] as [string, object][]) { const r = runFinTool(index, { name, arguments: args }, facts); if (!r.ok) throw Error(r.error); facts.push(...r.facts); }
+    for (const [name, args] of [['reconciliation', { status: 'ALL_EXCEPTIONS' }], ['needs_you', {}], ['cash_ratios', {}], ['anomalies', { severity: 'ANY' }], ['reconciliation', { status: 'BANK_ONLY' }]] as [string, object][]) { const r = runFinTool(index, { name, arguments: args }, facts); if (!r.ok) throw Error(r.error); facts.push(...r.facts); }
     const id = (field: string, also = field) => facts.find(f => f.fields[field] && f.fields[also])!.id;
-    NAMES.O = `{${id('needYou')}.needYou}`; NAMES.S = `{${id('share', 'onBothSides')}.share}`; NAMES.P = `{${facts.find(f => f.fields.share && !f.fields.onBothSides)!.id}.share}`; NAMES.U = `{${id('candidates')}.candidates}`;
-    expect(['B', 'W', 'R', 'N', 'X'].map(k => formatValue(facts[0].fields[NAMES[k].slice(4, -1)]))).toEqual(['615', '633', '17', '2', '34']);
+    NAMES.T = '{F9.transactions}'; NAMES.W = `{${id('bankRecords')}.bankRecords}`; NAMES.X = `{${id('exactMatchingCount')}.exactMatchingCount}`; NAMES.O = `{${id('needYou')}.needYou}`; NAMES.S = `{${id('share', 'onBothSides')}.share}`; NAMES.P = `{${facts.find(f => f.fields.share && !f.fields.onBothSides)!.id}.share}`; NAMES.U = `{${id('candidates')}.candidates}`;
+    expect(['B', 'W', 'R', 'N', 'X'].map(k => { const [f, field] = NAMES[k].slice(1, -1).split('.'); return formatValue(facts.find(x => x.id === f)!.fields[field]); })).toEqual(['615', '633', '17', '2', '25']);
 }, 60_000);
 /** What the gate says of one sentence, where [B] stands for the figure B. */
 const put = (text: string) => text.replace(/\[([A-Z])\]/g, (_, k: string) => NAMES[k]), cited = (text: string) => [...new Set([...text.matchAll(/\{(F\d+)/g)].map(m => m[1]))];
@@ -57,6 +57,16 @@ const WRONG = [
 ];
 /** Shapes that no rule was written for: thought up afterwards, to break it. */
 const MORE_WRONG = [
+    // The second and last round of someone who had not seen the rules: what several of the sentences had in common.
+    '[R] payments have not cleared yet.', '[R] payments are in transit: the books have them, the bank does not.', '[R] payments recorded in the books are pending at the bank.', '[R] payments are awaiting clearance at the bank.', 'How many payments has the bank not seen yet? [R].',
+    '[W] bank records tie out to the books.', 'Bank and ledger tie out for [R] payments and receipts.', '[W] records have been reconciled, so nothing is open.', 'Only [N] entries still have to be booked.',
+    'On both sides\n[R]\nReady to enter\n[B]', '**Ready to enter**\n[N] entries\n\n**Not at the bank yet**\n[R] payments', 'Ready to enter and not at the bank yet are [N] and [R] respectively.',
+    // From someone who had not seen the rules.
+    '[B] entries are ready to enter in the books.', '[O] entry is ready to enter in the books.', '[N] bank records are missing from the books.', '[R] payments in the books have not reached the bank yet.', '[O] payment in the books is not at the bank yet.',
+    '[B] of [W] are on both sides, which leaves [N] ready to enter in the books and [O] for you to look at.', 'The [R] payments not at the bank yet are already in the books.', 'How many are on both sides? [R] of [W].',
+    // The same faults in other words.
+    '[N] entries in your books are ready to enter.', '[W] payments in the books are on both sides.', 'How many entries are ready to enter? [N].', 'What is not at the bank yet? [R] payments.', '[B] bank records are missing from your books.', '[W] records are not in the books.',
+    'On both sides ([W]), ready to enter ([R]), not at the bank yet ([N]).', 'On both sides ([B]), ready to enter ([N]), not at the bank yet ([R]).', 'On both sides — [B]; ready to enter — [N]; not at the bank yet — [N].', '[W] payments, all on both sides ([R] entries).',
     '[W] bank records were read, and your books hold them as well.',
     'Of [W] bank records, [R] appear in both the bank statement and the ledger.',
     'The books and the bank agree on [W] payments and receipts.',
@@ -101,6 +111,10 @@ const MORE_WRONG = [
     'The bank shows [W] records. They are in your books as well.',
     '[W] bank records were read. Each one is on both sides.',
 ], MORE_RIGHT = [
+    'On both sides\n[B]\nReady to enter\n[R]', '**Ready to enter**\n[R] entries\n\n**Not at the bank yet**\n[N] payments', 'Ready to enter and not at the bank yet are [R] and [N] respectively.', 'The counts on both sides, ready to enter and not at the bank yet are [B], [R] and [N] respectively.', 'The entries ready to enter and the payments on both sides number [R] and [B] respectively.',
+    '[O] record is pending your review, and it is not ready to enter.', '[N] payments have not cleared yet.', '[N] payments are in transit.', '[B] payments and receipts tie out between the bank and the books.', '[R] entries still have to be booked.', '[R] entries are prepared but not posted.', '[B] of the [T] bank transactions are on both sides.', '[O] payment has not been recorded in your books.',
+    'Ready to enter in the books ([R]), not at the bank yet ([N]), on both sides ([B]).', 'On both sides — [B]; ready to enter — [R]; not at the bank yet — [N].', '[R] entries are ready to enter in the books.', '[N] payments in the books have not reached the bank yet.', 'The [N] payments not at the bank yet are already in the books.',
+    'How many are on both sides? [B] of [W].', 'How many entries are ready to enter? [R].', '[R] records are missing from the books, and their entries are prepared.', '[O] payment is missing from your books.', '[N] payments do not match a bank record yet.', 'On both sides ([B] payments and receipts), ready to enter ([R] entries), not at the bank yet ([N] payments).', '[B] of [W] are on both sides, which leaves [R] ready to enter in the books and [O] for you to look at.',
     'Of [W] bank records, [B] appear in both the bank statement and the ledger.',
     '[B] payments and receipts agree between the bank and the books.',
     '[B] of [W] bank records match the books, and [R] entries are ready to enter to correct the rest.',
@@ -149,6 +163,16 @@ const MORE_WRONG = [
     '[O] record needs you. Everything else is fine.',
     'The two sides differ by [M]. Enter the [R] entries that are ready.',
 ];
+/**
+ * Known, and left as they are (31 December 2026). Of the last 80 false and 80 true sentences 24 passed and 7 were refused, before the fixes above.
+ * A pattern for each of these would refuse more true sentences than it stops false ones. What stands under the words is always a real count of
+ * the run, and the lookup hands Fin no other count beside the three, which stops more than any pattern.
+ */
+const KNOWN_TO_PASS = [
+    'Some payments are not at the bank yet. After going through all [W] bank records, I count [R] of them.', 'A few entries are ready to enter in the books. The bank has [W] records in total, and the number you still have to add is [N].', 'Ready to enter is the group you should start with. It holds [B] entries.', 'First the entries that are ready to enter. You have [O] of them.',
+    'Payments that you recorded and that the bank had not processed by year end, which is why they are not at the bank yet, number [R].', '[B] of the [W] are on both sides. The rest are ready to enter, [N] in all.', 'The books need [N] new entries and the bank still has to process [R] payments.', 'There is [O] outstanding payment that the books show and the bank does not.',
+    '[R] bank records also appear in the ledger, and no others do.', '[N] bank records have not been posted to the ledger yet.', '[B] bank transactions still have to be posted to the books.', 'The books lack [N] transactions that the bank already has.', 'Is anything ready to enter? Yes, [O] entry.',
+], KNOWN_TO_BE_REFUSED = ['All [W] bank records are on both sides except for [R] that are ready to enter and [O] that needs you.'];
 /** True sentences about something else, in words that FinGence itself uses for them. */
 const OTHER = [
     '[O] payment needs you: find out what it was for and enter it in your accounting system.', '[O] payment needs you. Enter it in your books.', '[O] payment needs you: enter it in your books when you know.', '[O] record still needs a person, so compare it with the original papers and correct your books.',
@@ -159,16 +183,17 @@ describe('the words of the three counts belong to the figure of that name', () =
     it.each(WRONG)('refused: %s', text => { expect(gate(text), put(text)).toMatch(/^counts: /); });
     it.each(RIGHT)('passes: %s', text => { expect(gate(text), put(text)).toBeNull(); });
     // Asked of the check itself, because some of these also trip over another gate.
-    const figure = (_: string, field: string | undefined): Figure | null => { const v = facts[0].fields[field!] ?? (field === 'needYou' ? { kind: 'COUNT', n: 1 } : undefined); return v ? { field: field!, kind: v.kind, n: v.kind === 'COUNT' ? v.n : null } : null; };
+    const figure = (_: string, field: string | undefined): Figure | null => { const v = facts.find(f => f.fields[field!])?.fields[field!] ?? (field === 'needYou' ? { kind: 'COUNT', n: 1 } : field === 'transactions' ? { kind: 'COUNT', n: 633 } : undefined); return v ? { field: field!, kind: v.kind, n: v.kind === 'COUNT' ? v.n : null } : null; };
     it.each(MORE_WRONG)('refused as well: %s', text => { expect(wrongCounts([put(text)], figure), put(text)).not.toEqual([]); });
     it.each(MORE_RIGHT)('passes as well: %s', text => { expect(wrongCounts([put(text)], figure), put(text)).toEqual([]); });
     const about = (id: string, field: string | undefined): Figure | null => { const f = facts.find(x => x.id === id)!, v = f.fields[field!]; return { field: field!, kind: v.kind, n: v.kind === 'COUNT' ? v.n : null, unusual: !!f.fields.candidates }; };
     it.each(OTHER)('leaves alone: %s', text => { expect(wrongCounts([put(text)], about), put(text)).toEqual([]); });
+    it('what is known and left: a change here is good news, or a sign that something else moved', () => { expect(KNOWN_TO_PASS.filter(t => wrongCounts([put(t)], figure).length)).toEqual([]); expect(KNOWN_TO_BE_REFUSED.filter(t => !wrongCounts([put(t)], figure).length)).toEqual([]); });
     it('across two sentences of an answer', () => { expect(wrongCounts([put('There are [W] bank records.'), 'All of them are on both sides.'], figure)).toHaveLength(1); expect(wrongCounts([put('There are [W] bank records.'), put('[B] of them are on both sides.')], figure)).toEqual([]); });
     it('also for a figure that the answer works out', () => {
-        const d = (op: string, aField: string, bField: string) => [{ id: 'D1', op, a: 'F1', aField, b: 'F1', bField }], say = (text: string, x: object[]) => gate(text, x, ['D1', 'F1']);
+        const d = (op: string, aField: string, bField: string) => [{ id: 'D1', op, a: NAMES.W.slice(1).split('.')[0], aField, b: NAMES.W.slice(1).split('.')[0], bField }], mixed = (op: string, aField: string, bField: string) => { const of = (field: string) => (field === 'bankRecords' ? NAMES.W.slice(1).split('.')[0] : 'F1'); return [{ id: 'D1', op, a: of(aField), aField, b: of(bField), bField }]; }, say = (text: string, x: object[]) => gate(text, x, ['D1', 'F1', NAMES.W.slice(1).split('.')[0]]);
         expect(say('{D1} of the bank records are on both sides.', d('SHARE_PERCENT', 'onBothSides', 'bankRecords'))).toBeNull(); expect(say('{D1} bank records are not on both sides.', d('DIFFERENCE', 'bankRecords', 'onBothSides'))).toBeNull();
-        expect(say('{D1} of the bank records are on both sides.', d('SHARE_PERCENT', 'entriesReady', 'bankRecords'))).toMatch(/^counts/); expect(say('{D1} payments are on both sides.', d('SUM', 'onBothSides', 'entriesReady'))).toMatch(/^counts/); expect(say('{D1} bank records are not on both sides.', d('DIFFERENCE', 'bankRecords', 'entriesReady'))).toMatch(/^counts/);
+        expect(say('{D1} of the bank records are on both sides.', mixed('SHARE_PERCENT', 'entriesReady', 'bankRecords'))).toMatch(/^counts/); expect(say('{D1} payments are on both sides.', mixed('SUM', 'onBothSides', 'entriesReady'))).toMatch(/^counts/); expect(say('{D1} bank records are not on both sides.', mixed('DIFFERENCE', 'bankRecords', 'entriesReady'))).toMatch(/^counts/);
     });
     it('and Fin is refused and let through the same way', () => {
         const say = (text: string) => { const t = put(text), r = checkAnswer([JSON.stringify({ kind: 'ANSWER', parts: [{ about: 'question', sentences: [{ text: t, cites: cited(t) }] }], links: [], nextStep: null })], facts, { question: 'How do the bank and the books compare?', catalogue: catalogue(index), categories: periodCategories(index), topics: ['question'] }); return r.ok ? null : r.code; };

@@ -55,7 +55,7 @@ describe('AI report sections', () => {
         const fact = resolutionFacts(qi)[0], res = quarter.outputs.resolution!;
         expect(fact.fields.unexplained).toEqual({ kind: 'COUNT', n: res.totals.resolutions.UNEXPLAINED });
         const t = tally(quarter)!, n = (k: string) => (fact.fields[k] as { n: number }).n;
-        expect(['onBothSides', 'onDifferentDates', 'bankRecords', 'entriesReady', 'notAtBank', 'openAgainstBooks'].map(n)).toEqual([t.both, t.otherDay, t.bank, t.entries, t.notAtBank, t.open]);
+        expect(['onBothSides', 'onDifferentDates', 'entriesReady', 'notAtBank', 'openAgainstBooks'].map(n)).toEqual([t.both, t.otherDay, t.entries, t.notAtBank, t.open]);
         expect(Object.keys(fact.fields).filter(k => /matcher|exception|cleared|prepared/i.test(k))).toEqual([]);
         for (const id of ['summary', 'reconciliation'] as const) expect(AI_REPORT_SECTIONS.find(s => s.id === id)!.extra!(qi).map(f => f.label)).toContain(fact.label);
     });

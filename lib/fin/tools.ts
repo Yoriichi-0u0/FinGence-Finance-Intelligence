@@ -10,7 +10,7 @@
  */
 import { variance } from '../monthly-figures';
 import { z } from 'zod';
-import { catalogue, runQueries, type GroundingIndex } from '../grounded-qa/tools';
+import { catalogue, listedFor, runQueries, type GroundingIndex } from '../grounded-qa/tools';
 import { RECONCILIATION_FILTERS, toolCallSchema, type ToolCall } from '../grounded-qa/contracts';
 import { count, money, text, type Fact, type SourceRef, type Value } from '../grounded-qa/facts';
 import { rankPayees } from '../payees';
@@ -74,7 +74,7 @@ function within(index: GroundingIndex, args: Range, covers: 'STATEMENT' | 'HISTO
     };
 }
 
-const NOTE = 'onBothSides is what is on both sides, whatever the date; entriesReady is ready to enter; notAtBank is not at the bank yet; bankRecords is only the whole, as in "of". The records listed are what exact matching within one month left, and exactMatchingCount says how many: call it that and nothing else. settled says what became of each record. needs_you lists what is still open.';
+const NOTE = 'onBothSides is what is on both sides, whatever the date; entriesReady is ready to enter; notAtBank is not at the bank yet. The share of the bank records is in cash_ratios. The records listed are what exact matching within one month left; exactMatchingCount is how many of the one kind asked for, and nothing else. settled says what became of each. needs_you lists what is still open.';
 /**
  * The records listed are those that the first matching pass, one month at a time, could not match. The rules settled most of them afterwards, so each
  * says how: without that, a list of nine reads as nine things still open.
@@ -130,7 +130,7 @@ const grounded = (tool: ToolCall['tool'], covers: 'STATEMENT' | 'HISTORY' = 'STA
     const countOf = (field: string) => { const v = drafts[0]?.fields[field]; return v?.kind === 'COUNT' ? v.n : drafts.length - 1; };
     // The unnamed total follows the ranked payees and is not one of them.
     const ranking = call.tool === 'counterparties' ? rankPayees(index.rows, call.direction) : null;
-    const matching = call.tool === 'transactions' ? countOf('matching') : call.tool === 'reconciliation' ? countOf('exactMatchingCount') : call.tool === 'anomalies' ? countOf('candidates')
+    const matching = call.tool === 'transactions' ? countOf('matching') : call.tool === 'reconciliation' ? index.context.outputs.reconciliation ? listedFor(index.context.outputs.reconciliation, call.status).length : drafts.length - 1 : call.tool === 'anomalies' ? countOf('candidates')
         : ranking ? ranking.payees.length : null;
     if (matching === null) return { drafts, total: drafts.length };
     const listed = ranking ? drafts.length - (ranking.unnamed ? 1 : 0) : drafts.length - 1;
@@ -513,7 +513,7 @@ export const FIN_TOOLS = {
     cash_plan: { tier: 'READ', description: 'The six-month cash plan by month, with its tested range and how it scored on past months.', args: z.strictObject({}), run: cashPlan },
     confidence: { tier: 'READ', description: 'How much of the bank movement FinGence read reliably, checked and explained, with what fell short.', args: z.strictObject({}), run: confidence },
     budget: { tier: 'READ', description: 'A budget, or the figures of a management report, against the verified cash of the same months, by category: what was more, less, better or worse. Says so when none was given.', args: z.strictObject({}), run: budget },
-    cash_ratios: { tier: 'READ', description: 'Money in against money out, months of cash left, the share of the largest payer and payee, and the share of bank records matched. Also says which ratios bank and cash records cannot give.', args: z.strictObject({}), run: cashRatios },
+    cash_ratios: { tier: 'READ', description: 'Money in against money out, months of cash left, the share of the largest payer and payee, and the share of the bank records that are in the books as well. Also says which ratios bank and cash records cannot give.', args: z.strictObject({}), run: cashRatios },
     record_source: { tier: 'READ', description: 'The document and line a bank or ledger record was read from.', args: z.strictObject({ recordId: id }), run: recordSource },
     compute: { tier: 'COMPUTE', description: 'Sum, difference, percent change or share of amounts already in this task\'s facts, cited as F3.net. The only way to derive a new figure.', args: z.strictObject({ op: z.enum(['sum', 'difference', 'percent_change', 'share']), refs: z.array(z.string().regex(REF)).min(2).max(12) }), run: compute },
 } satisfies Record<string, Tool>;
