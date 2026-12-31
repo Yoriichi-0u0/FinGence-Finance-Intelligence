@@ -57,7 +57,7 @@ describe('the cloth', () => {
     });
 
     it('says what the picture shows, for anyone who cannot see it', () => {
-        expect(clothSummary(w)).toBe('635 payments and receipts from January 2025 to December 2025. On both sides: 615, 7 of them on different dates. Entry prepared: 17. No explanation: 1. Not at the bank yet: 2.');
+        expect(clothSummary(w)).toBe('635 payments and receipts, January to December 2025. On both sides: 615, 7 on different dates. Entry prepared: 17. No explanation: 1. Not at the bank yet: 2.');
         expect(text).toContain(clothSummary(w));
     });
     it('is one stop on the keyboard, not 635, and reads out the record it is on', () => {

@@ -9,7 +9,7 @@ const monthAndYear = (month: string) => format(`${month}-01`, { month: 'long', y
 export function clothSummary(w: Woven): string {
     // One number, as `tally()` has it: a payment that both hold is on both sides, whatever the date.
     const from = monthAndYear(w.months[0]), to = monthAndYear(w.months.at(-1)!), both = w.counts.agrees + w.counts.dates;
-    return [`${w.stitches.length} payments and receipts ${from === to ? `in ${from}` : `from ${from} to ${to}`}.`, ...(both ? [`On both sides: ${both}${w.counts.dates ? `, ${w.counts.dates} of them on different dates` : ''}.`] : []), ...STITCH_KINDS.filter(k => k !== 'agrees' && k !== 'dates' && w.counts[k]).map(k => `${KIND[k].title}: ${w.counts[k]}.`)].join(' ');
+    return [`${w.stitches.length} payments and receipts${from === to ? ` in ${from}` : `, ${from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from} to ${to}`}.`, ...(both ? [`On both sides: ${both}${w.counts.dates ? `, ${w.counts.dates} on different dates` : ''}.`] : []), ...STITCH_KINDS.filter(k => k !== 'agrees' && k !== 'dates' && w.counts[k]).map(k => `${KIND[k].title}: ${w.counts[k]}.`)].join(' ');
 }
 
 /** The month names for a cloth this wide: whole, short, or one letter. A single month also says its year. */
