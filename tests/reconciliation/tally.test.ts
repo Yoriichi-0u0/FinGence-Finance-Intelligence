@@ -128,3 +128,7 @@ describe('the sentences every place shares', () => {
         const flat = tally(await sample('quarter'))!; expect(monthsAgree({ ...flat, agree: 3, months: flat.months.map(m => ({ ...m, state: 'AGREES', open: [] })) })).toMatchObject({ title: 'All 3 months agree', detail: expect.stringContaining('still needs you') });
     });
 });
+it('is null for documents that were never compared, whole or for some months', () => {
+    const c = { scope: null, outputs: { bank: null, ledger: null, resolution: null, reconciliation: null, bankRows: [], notReconciled: [] } } as unknown as Parameters<typeof tally>[0];
+    expect(tally(c)).toBeNull(); expect(tally(c, ['2026-03'])).toBeNull(); expect(tally(null, ['2026-03'])).toBeNull();
+});

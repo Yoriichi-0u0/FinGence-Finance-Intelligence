@@ -42,10 +42,10 @@ const RULES: [RegExp, string][] = [
     // "Your books hold it as well" is about the payment just named, and no count of what agrees.
     [new RegExp(String.raw`\b${BOOKS} (?:(?:also|already|both|do) )*(?:have|hold|show|contain|list) (?:it|them|this|that)\b(?: (?:as well|too))?`, 'gi'), '⟦S⟧'],
     [new RegExp(`${NOT}${BOTH}`, 'gi'), '⟦b⟧'], [new RegExp(BOTH, 'gi'), '⟦B⟧'],
-    // To enter it, or an invoice, is what somebody does about a payment. Only entries are counted as ready.
+    // To enter it, or an invoice, is what somebody does about a payment. Only entries are counted as ready: "ready for review" is another thing.
     [/\benter(?:ed|ing)? (?:it|them|this|that|these|those)\b/gi, 'record it'], [/\b(?:not|never|n['’]t)(?: yet| been)* entered(?: yet)?/gi, '⟦R⟧'],
     [new RegExp(`${NOT}ready(?: to (?:be )?(?:enter|entered|post|posted|book|booked|record|recorded))?`, 'gi'), '⟦r⟧'],
-    [/\bready(?: for you)?(?: to (?:be )?(?:enter|entered|post|posted|book|booked|record|recorded))?\b/gi, '⟦R⟧'], [/\b(?:left|still|waiting|for you|need|needs|have|has|remain|remains) to (?:be )?enter(?:ed)?\b|\benter(?:ed|ing)?\b(?=[^,;:]*\b(?:entr(?:y|ies)|corrections?)\b)|(?<=\b(?:entr(?:y|ies)|corrections?)\b[^,;:]*)\benter(?:ed|ing)?\b/gi, '⟦R⟧'],
+    [/\bready(?: for you)? to (?:be )?(?:enter|entered|post|posted|book|booked|record|recorded)\b|\bready for (?:entry|posting|booking)\b|\bready(?: for you)?(?! (?:for|to)\b)/gi, '⟦R⟧'], [/\b(?:left|still|waiting|for you|need|needs|have|has|remain|remains) to (?:be )?enter(?:ed)?\b|\benter(?:ed|ing)?\b(?=[^,;:]*\b(?:entr(?:y|ies)|corrections?)\b)|(?<=\b(?:entr(?:y|ies)|corrections?)\b[^,;:]*)\benter(?:ed|ing)?\b/gi, '⟦R⟧'],
     [/\b(?:still |yet )?(?:have |has |need |needs )?to be (?:posted|booked|added|recorded)\b(?=[^,;:]*\bentr(?:y|ies)\b)|(?<=\bentr(?:y|ies)\b[^,;:]*)\b(?:have |has |need |needs )?to be (?:posted|booked|added|recorded)\b/gi, '⟦R⟧'], [/\bprepared\b(?=[^,;]*\bentr(?:y|ies)\b)|(?<=\bentr(?:y|ies)\b[^,;]*)\bprepared\b/gi, '⟦R⟧'],
     [new RegExp(`${NOT}in ${BOOKS}|\\b(?:missing|absent) (?:from|in) ${BOOKS}`, 'gi'), '⟦s⟧'], [new RegExp(`${NOT}(?:agree|match)`, 'gi'), '⟦t⟧'], [new RegExp(String.raw`\bin ${BOOKS}`, 'gi'), '⟦S⟧'], [/\b(?:agrees?|match(?:es|ed)?|ties? out|reconciled?)\b/gi, '⟦T⟧'],
     // Two words for one thing: no new clause begins there.

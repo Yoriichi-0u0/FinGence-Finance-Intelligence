@@ -45,8 +45,8 @@ const kept = new WeakMap<ProcessingContext, Tally | null>();
  * and receipt counts in the month it is dated, so the months always add up to the whole.
  */
 export function tally(c: ProcessingContext | null, only?: string[]): Tally | null {
-    if (!c) return null;
-    if (only && c.scope!.months.some(m => !only.includes(m))) return count(c, new Set(only));
+    if (!c?.scope) return null;
+    if (only && c.scope.months.some(m => !only.includes(m))) return count(c, new Set(only));
     if (!kept.has(c)) kept.set(c, count(c));
     return kept.get(c)!;
 }
@@ -57,7 +57,7 @@ function count(c: ProcessingContext, only?: Set<string>): Tally | null {
     const entries = r.entries.filter(e => !only || only.has(e.period)), drafts = entries.filter(isUnidentified).length, alone = new Set(o.notReconciled.map(n => n.period)), look = new Set(needsYou(c).filter(x => !x.reconciliation).map(x => x.bankRecordId));
     const months = [...new Set([...c.scope!.months, ...alone])].filter(inside).sort().map((period): MonthTally => {
         const mine = stitches.filter(s => dateOf(s).startsWith(period)), open = mine.filter(s => s.kind === 'loose'), status = r.periods.find(p => p.period === period)?.status;
-        return { period, open, look: mine.filter(s => s.bank && look.has(s.bank.id)), state: alone.has(period) ? 'NOT_COMPARED' : r.status === 'CHECKS_FAILED' || !status || status === 'CHECKS_FAILED' ? 'FAILED' : open.length ? 'WAITS' : 'AGREES' };
+        return { period, open, look: mine.filter(s => s.bank && look.has(s.bank.id)), state: alone.has(period) || !status ? 'NOT_COMPARED' : r.status === 'CHECKS_FAILED' || status === 'CHECKS_FAILED' ? 'FAILED' : open.length ? 'WAITS' : 'AGREES' };
     });
     return {
         all: stitches.length, both: n('agrees') + n('dates'), otherDay: n('dates'), corrected: n('drafted'), notAtBank: n('waiting'), open: n('loose'), notCompared: n('apart'),
