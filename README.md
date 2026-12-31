@@ -24,11 +24,11 @@ It never posts to an accounting system, never calls anything fraud, and gives no
 | --- | --- |
 | **Reads documents** | CSV, Excel, PDF, scans and photos, with no setup. Each figure points back to its line in the document |
 | **Explains every difference** | Bank against books, by stated rules. Correcting entries are prepared, never posted |
-| **Shows what needs you** | Today opens on the payments nobody can explain yet. One person can take each one, and the team sees who |
+| **Shows what needs you** | Today opens on the payments nobody can explain yet, then the entries that are ready to enter. One person can take each one, and the team sees who |
 | **Warns** | A payment that may be wrong, such as an invoice paid twice, and a kind of spending that has run high for three months. A warning asks for a look and accuses nobody. The rules are careful and do not find everything, so a quiet page is no proof that all is well |
 | **Finds a record** | By name, amount, date or several at once, in the bank or the books |
 | **Listens to the team** | People comment on a payment, and the words stay with it. A reason settles what only looks unusual, by name; a difference between bank and books stays open |
-| **Looks into it** | Fin, the assistant (Claude), reviews a run, answers questions, and looks into what is open at month end: up to five items by itself, the rest at a click |
+| **Looks into it** | Fin, the assistant (always the newest Claude Opus), reviews a run, answers questions, and looks into what is open at month end: up to five items by itself, the rest at a click |
 | **Checks the papers each morning** | Turned on by an Admin: the bank and books of a made-up company come in every working day, and Fin says at most three new things before anyone starts. A quiet morning makes no AI call. Three made-up colleagues, marked as such, comment over the following days; they settle nothing, and no AI writes their words |
 | **Tells you on your phone** | FinGence opens from its own icon on a home screen. Turned on by each person for each device, one notification on a working morning says how many new things need someone, and names no amount or company |
 | **Plans ahead** | The balance at the bank as candles, week by week, and a six-month cash plan with its tested range, when there is enough history, and how much of it comes from customers |
