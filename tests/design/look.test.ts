@@ -299,6 +299,12 @@ it('shows on the Ask button itself that the assistant is open', () => {
     const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);
     expect(looks?.[1]).toContain('ring-2 ring-inset ring-[var(--press-line)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
 });
+it('writes dark on the teal of the older engines where that is pale, whatever ink they ask for themselves', () => {
+    // They write white on it, which was 1.6 to 1 in the dark theme. In a layer before the utilities, or `!text-white` would win.
+    expect(css.replace(/\s+/g, ' ')).toMatch(/@layer base \{ \[class~="bg-teal-800"\], \[class~="bg-teal-900"\], \[class~="bg-\[var\(--teal\)\]"\] \{ color: var\(--on-thread\) !important; \} \}/);
+    for (const theme of Object.values(THEMES)) expect(contrast(value(theme, '--on-thread'), value(theme, '--teal'))).toBeGreaterThanOrEqual(4.5);
+    const pale = [...css.matchAll(/--color-teal-[89]00: (#[0-9a-f]{6})/g)].map(m => m[1]); expect(pale.length).toBeGreaterThan(0); for (const teal of pale) expect(contrast(value(THEMES.dark, '--on-thread'), teal)).toBeGreaterThanOrEqual(4.5);
+});
 it('gives the ink of a solid green or amber mark to solid marks only, never to a tint or a hover', () => {
     const sheet = readFileSync('app/globals.css', 'utf8');
     for (const name of ['good', 'warn']) {

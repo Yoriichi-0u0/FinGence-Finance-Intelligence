@@ -585,6 +585,14 @@ input[aria-invalid="true"] {
   }
 }
 
+/* The older engines write white on their teal, which is pale in the dark. */
+@layer base {
+  [class~="bg-teal-800"],
+  [class~="bg-teal-900"],
+  [class~="bg-[var(--teal)]"] {
+    color: var(--on-thread) !important;
+  }
+}
 /* A solid green or amber mark carries its own ink: white in light, dark in dark, where both colours are bright. */
 [class~="bg-[var(--good)]"] {
   color: var(--on-good);

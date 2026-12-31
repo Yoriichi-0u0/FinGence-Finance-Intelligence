@@ -63,10 +63,10 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
     const byWhom = paused ? whoDid(paused) : '';
     return <>
         <Header name={name} />
-        <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]"><div className="lg:sticky lg:top-28">
-        {/* It is about Fin, so Fin is here and not a box about Fin. */}
+        <div className="grid items-start gap-x-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]"><div className="card rounded-3xl px-4 py-5 sm:p-6 lg:sticky lg:top-28">
+        {/* It is about Fin, so Fin is here, with the button that stops it and what it did in all. */}
         <section aria-labelledby={heading} data-fin-paused={!!paused} className={paused ? 'rounded-3xl border border-[var(--warn-line)] bg-[var(--warn-soft)] p-5' : ''}>
-            <div className="flex items-start gap-4 lg:flex-col lg:pt-4">
+            <div className="flex items-start gap-4 lg:flex-col">
                 <AssistantFace size={72} mood={face} onBand={!paused} className="lg:hidden" /><AssistantFace size={144} mood={face} onBand={!paused} className="hidden lg:block" />
                 <div className="min-w-0 flex-1">
                     <h2 id={heading} className="text-[24px] font-bold leading-tight tracking-[-0.02em] lg:text-[30px]">{paused ? `${name} is paused` : `${name} works by itself`}</h2>
@@ -80,7 +80,7 @@ export function FinWorkView({ data, name, busy, problem, onPause }: { data: FinW
 
         <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t border-[var(--border)] pt-3.5"><Sum label="Started by itself" total={totals.byItself} /><Sum label="Asked for" total={totals.asked} /></dl><FinDays works={data.works} since={data.since} cut={totals.byItself.works + totals.asked.works > data.works.length} name={name} /></div><div>
 
-        <div role="group" aria-label="Show" className="mb-5 mt-7 flex flex-wrap gap-2 lg:mt-0">{([[false, 'Everything'], [true, 'Started by itself']] as const).map(([k, label]) => <button key={label} type="button" aria-pressed={only === k} className={`${chip(only === k)} min-h-11`} onClick={() => setOnly(k)}>{label}</button>)}</div>
+        <div role="group" aria-label="Show" className="mb-4 mt-5 flex flex-wrap gap-2 lg:mt-0">{([[false, 'Everything'], [true, 'Started by itself']] as const).map(([k, label]) => <button key={label} type="button" aria-pressed={only === k} className={`${chip(only === k)} min-h-11`} onClick={() => setOnly(k)}>{label}</button>)}</div>
         {days.length ? <>{days.slice(0, OPEN_DAYS).map(d => <section key={d.day} aria-label={d.day} className="mb-5"><h2 className="mb-2 text-[15px] font-bold text-[var(--muted)]">{d.day}</h2>
             <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl card">{d.works.map(w => <Line key={w.id} w={w} />)}</ul></section>)}
             {days.length > OPEN_DAYS ? <div className="space-y-2">{days.slice(OPEN_DAYS).map(d => <Fold key={d.day} title={d.day} say={dayWords(d.works)}><ul className="divide-y divide-[var(--border)]">{d.works.map(w => <Line key={w.id} w={w} />)}</ul></Fold>)}</div> : null}</>

@@ -31,6 +31,10 @@ describe('the page', () => {
         const said = words(draw(page())); expect(said).toMatch(/What Biru did/); expect(said).toMatch(/Looked into the open items/); expect(said).toMatch(/Demo Kitchen, March 2026/); expect(said).toMatch(/By itself, after Finance processed it/); expect(said).toMatch(/26 s/); expect(said).toMatch(/US\$0\.21/);
         expect(words(draw(page({ works: [work({ byItself: false, mine: true })] })))).toMatch(/You asked/);
     });
+    it('has a section for Fin with its button, totals and days, and none of it straight on the page', () => {
+        const html = draw(page()), at = html.indexOf('data-fin-paused'), open = html.lastIndexOf('<div class="card ', at); expect(open).toBeGreaterThan(html.indexOf('<h1')); expect(html.slice(html.indexOf('</header>'), open)).not.toMatch(/<p|<h2/);
+        expect(html.slice(open, html.indexOf('aria-label="Show"'))).toMatch(/Pause Biru.*Started by itself.*Asked for/s);
+    });
     it('one button pauses, and says what that does and what still works', () => {
         const html = draw(page()); expect(html.match(/<button[^>]*data-pause/g)).toHaveLength(1); expect(words(html)).toMatch(/Pause Biru/); expect(words(html)).toMatch(/your questions and every button still work/i);
     });
