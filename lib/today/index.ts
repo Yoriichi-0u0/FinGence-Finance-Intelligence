@@ -23,7 +23,7 @@ import { entryGroups } from '../reconciliation/entry-groups';
 import { isUnidentified, type ReconciliationOutcome } from '../reconciliation/reconcile';
 import { monthsAgree, tally, type MonthTally, type Tally } from '../reconciliation/tally';
 import { itemOf } from '../workspace/work';
-import { centsOf, dateOf, KIND, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
+import { centsOf, dateOf, KIND, weave, type StitchKind, type Woven } from '../woven/stitches';
 
 /** Something to know that is not one payment, so it has no place on the cloth. */
 export type Note = { level: 'attention' | 'caution'; count?: string; title: string; detail: string; href: string; verb: string };

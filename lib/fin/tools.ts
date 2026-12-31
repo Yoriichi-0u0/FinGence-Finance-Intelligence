@@ -91,6 +91,7 @@ function settledAfterwards(whole: GroundingIndex, index: GroundingIndex, drafts:
     }
 }
 
+const SINCE_THEN = new Set(['onBothSides', 'bankRecords', 'entriesReady', 'notAtBank', 'exactMatchingCount']);
 /**
  * The facts of `reconciliation` and `cash_ratios` as they were counted until 31 December 2026: by the first matching pass. Only what Fin found
  * before then is compared with them (lib/server/agent/kept.ts). Nothing shows them.
@@ -104,7 +105,7 @@ export function countedBefore(whole: GroundingIndex, call: { name: string; argum
     const open = new Set(needsYou(whole.context).flatMap(r => [r.bankRecordId, ...r.ledgerRecordIds])), settled = left.filter(r => ![r.bankRecordId, ...r.ledgerRecordIds].some(id => id && open.has(id)));
     return facts.map(f => {
         if (!f.fields.onBothSides) return f;
-        const { onBothSides: _both, bankRecords: _bank, entriesReady: _ready, notAtBank: _waits, exactMatchingCount: _listed, ...same } = f.fields;
+        const same = Object.fromEntries(Object.entries(f.fields).filter(([k]) => !SINCE_THEN.has(k)));
         return { ...f, fields: { ...same, matched: count(matched), exceptions: count(left.length), selected: count(args.status === 'ALL_EXCEPTIONS' ? left.length : rec.results.filter(r => r.status === args.status).length),
             ...Object.fromEntries(Object.entries(rec.counts).map(([s, n]) => [s.toLowerCase().replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), count(n)])), settledByRules: count(settled.length),
             note: text('Exceptions are what the initial matching left. settledByRules counts those a stated rule settled afterwards; needs_you lists what is still open.') } };
