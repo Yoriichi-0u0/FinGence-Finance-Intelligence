@@ -10,6 +10,10 @@ the new version and its date.
 
 ## [Unreleased]
 
+- **The same thing has the same number everywhere:** Today, Reconciliation, Documents, the reports, the PDF and Fin now give one number each for the payments and receipts on both sides, for the entries ready to enter, and for what is not at the bank yet. Before, one year could show 615, 609 and 608 for the same thing, and 17 or 18 entries. The list of every record keeps all its lines. (#285)
+- **A month agrees when bank and books agree:** a payment that both sides hold and that only looks unusual no longer keeps its month from agreeing. It still stands under what needs you, and the month says so. (#285)
+- **Reports mark what is open:** the unusual record that somebody has to check is yellow in the table, where it looked like the settled ones. (#285)
+- **Today and the Inbox in the new look:** the entries to enter stand before Fin's cards, Fin's cards have signs of their own, and the parts of the Inbox stand in sections. (#285)
 - **FinGence has a bold new look on every page:** heavy black lines, square corners, large headings and a band in the color of each place, in the style called neo-brutalism. It follows one rule: only what is for you, or can be pressed, casts a hard shadow. What needs a person stays yellow, and nothing else is. Figures stand in equal boxes, tables have lines between their columns, and dark mode has light lines and shadows. Paper keeps its thin lines, and the design of the PDF is unchanged. (#284)
 - **Today says what is left for you:** "one payment to check, and 17 entries to enter", with the entries right under it. "Done without you" is now "What FinGence did", because somebody still has to enter them. "On their way to the bank" sounded as if FinGence had sent payments; it now says "Not at the bank yet". (#284)
 - **Open records say what to do, and that it is for Finance:** for example "Find out what it was for and enter it in your accounting system" or "Upload the ledger of that month on Documents", where they said "Flagged for your technical team", a role that no longer exists. Saved runs open as before, with the same figures. (#284)
