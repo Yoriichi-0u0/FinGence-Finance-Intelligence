@@ -97,6 +97,9 @@ describe('nothing says it is with a technical team', () => {
         for (const text of ['The payment of {F2.amount} was flagged by Finance Global.', 'Finance has flagged the payment of {F2.amount}, and Finance approved it.', 'The payment of {F2.amount} was flagged and went to Demo Finance.']) expect(failed(text, ['F2']), text).toContain('entities');
         const guide = checkAnswer([JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'question', sentences: [{ text: 'What is open goes to your technical team.', cites: [] }] }], links: [], nextStep: null })], facts, { ...ctx, categories: periodCategories(index), topics: ['question'] });
         expect(guide).toMatchObject({ ok: false, code: 'CHECK_UNCITED_CLAIM' });
+        // Somebody asks about a payee with such a name: the reply may say it back, and still sends nobody to that team.
+        const reply = (text: string) => checkAnswer([JSON.stringify({ kind: 'CANNOT', parts: [{ about: 'question', sentences: [{ text, cites: [] }] }], links: [], nextStep: null })], facts, { ...named, question: 'Who owns Demo Technical Staff Services?', categories: periodCategories(index), topics: ['question'] });
+        expect(reply('The records do not say who owns Demo Technical Staff Services.')).toMatchObject({ ok: true }); expect(reply('The records do not say who owns Demo Technical Staff Services, so ask your technical team.')).toMatchObject({ ok: false });
     });
 });
 

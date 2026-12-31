@@ -82,8 +82,8 @@ const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
 
 export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
     // Every record whose entry waits needs a person as well, so it is never a second thing. It is named only where both are the one and the same.
-    const open = new Set(needing.map(o => o.id)), waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`).filter(id => open.has(id)), alone = needing.length === 1 && waits.length === 1 ? needing[0] : null;
-    const all = r?.entries ?? [], named = all.filter(e => !MARKS.has(e.debit.account) && !MARKS.has(e.credit.account)), waiting = all.length - named.length;
+    const open = new Set(needing.map(o => o.id)), waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`).filter(id => open.has(id));
+    const all = r?.entries ?? [], named = all.filter(e => !MARKS.has(e.debit.account) && !MARKS.has(e.credit.account)), waiting = all.length - named.length, alone = needing.length === 1 && waits.length === 1 && waiting === 1 ? needing[0] : null;
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting,
