@@ -3,6 +3,7 @@
  * reported (its decision, its checks and its own summary). No model is involved, so the narration cannot claim more than
  * the pipeline did. The run is the month-end close in miniature: read, check, reconcile, analyse, plan, report.
  */
+import { stageResult } from '../demo/stage-result';
 import { STAGE_TITLES, type Stage, type StageId } from '../demo/pipeline';
 
 export const STAGE_ORDER = Object.keys(STAGE_TITLES) as StageId[];
@@ -34,9 +35,9 @@ const checksOf = (stage: Stage) => ({ passed: stage.checks.filter(c => c.passed)
 /** One stage as the assistant tells it: passed, set aside (with the stage's own reason) or not run (and why). */
 export function narrateStage(stage: Stage): TraceLine {
     const checks = checksOf(stage);
-    if (stage.decision === 'AUTO_ACCEPTED') return { id: stage.id, state: 'done', text: DONE[stage.id], detail: stage.summary, checks };
-    if (stage.decision === 'QUARANTINED') return { id: stage.id, state: 'set-aside', text: `Set aside at "${STAGE_TITLES[stage.id]}"`, detail: stage.summary, checks };
-    return { id: stage.id, state: 'not-run', text: NOT_RUN[stage.id], detail: stage.summary, checks };
+    if (stage.decision === 'AUTO_ACCEPTED') return { id: stage.id, state: 'done', text: DONE[stage.id], detail: stageResult(stage), checks };
+    if (stage.decision === 'QUARANTINED') return { id: stage.id, state: 'set-aside', text: `Set aside at "${STAGE_TITLES[stage.id]}"`, detail: stageResult(stage), checks };
+    return { id: stage.id, state: 'not-run', text: NOT_RUN[stage.id], detail: stageResult(stage), checks };
 }
 
 /** The run so far: every finished stage, then the one running now while processing; nothing invented beyond that. */

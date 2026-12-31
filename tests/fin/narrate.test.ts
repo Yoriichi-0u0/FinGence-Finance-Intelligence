@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { stageResult } from '../../lib/demo/stage-result';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { processDocuments, type DocumentInput, type Stage } from '../../lib/demo/pipeline';
@@ -27,7 +28,7 @@ describe('the assistant narrates a run from the pipeline itself', () => {
             const stage = c.stages[i];
             expect(line.checks).toEqual({ passed: stage.checks.filter(k => k.passed).length, total: stage.checks.length });
             expect(line.state).toBe(stage.decision === 'AUTO_ACCEPTED' ? 'done' : stage.decision === 'QUARANTINED' ? 'set-aside' : 'not-run');
-            expect(line.detail).toBe(stage.summary);
+            expect(line.detail).toBe(stageResult(stage));
         }
         const passed = c.stages.flatMap(s => s.checks).filter(k => k.passed).length, total = c.stages.flatMap(s => s.checks).length;
         expect(closingLine(c.stages)).toContain(`${passed} of ${total} checks passed`);

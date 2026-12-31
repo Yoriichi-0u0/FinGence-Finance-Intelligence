@@ -80,11 +80,5 @@ export function unidentifiedItems(o: ReconciliationOutcome | null): ResolvedItem
     const open = new Set(o.entries.filter(isOpen).map(e => e.id));
     return o.periods.flatMap(p => p.items).filter(i => i.entryIds.some(id => open.has(id)));
 }
-/** Prepared entries whose account nobody knows yet. Today counts them apart from the others, so Reconciliation has to say how many they are. */
-export const waitingEntries = (o: ReconciliationOutcome) => o.entries.filter(isOpen).length;
 /** An entry whose account nobody knows waits for one thing: that somebody finds out what the money was for. Today and Reconciliation say it in these words. */
 export const untilKnown = (n: number) => n === 1 ? 'waits until you know what it was for' : 'wait until you know what they were for';
-/** That bank and books agree once the prepared entries are posted, and how many of those wait until somebody knows what they were for. */
-export const withEntries = (all: number, waiting: number) => `With the ${all === 1 ? 'entry' : `${all} entries`} FinGence prepared, they agree.${!waiting ? '' : all === 1 ? ` It ${untilKnown(1)}.` : ` ${waiting === all ? 'All' : waiting} of them ${untilKnown(waiting)}.`}`;
-/** Differences settled without a person: timing items, and corrections whose account is known. */
-export const settledDifferences = (o: ReconciliationOutcome) => o.totals.timing + o.totals.resolutions.ENTRY_PREPARED - unidentifiedItems(o).length;
