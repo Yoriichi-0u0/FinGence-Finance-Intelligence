@@ -85,6 +85,8 @@ export type ReconciliationResult = {
     /** Plain-language outcome for a Finance user. */
     summary: string;
     rules: string[];
+    /** Lines held back, which are in no figure here. Absent when there are none. */
+    held?: number;
 };
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -272,21 +274,15 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
     const resolutions = Object.fromEntries(RESOLUTIONS.map(r => [r, allItems.filter(i => i.resolution === r).length])) as Record<Resolution, number>;
     const matched = periods.reduce((n, p) => n + p.matched, 0), attention = allItems.filter(i => i.resolution === 'UNEXPLAINED');
     const status: PeriodStatus = !checks.every(c => c.passed) ? 'CHECKS_FAILED' : attention.length ? 'UNEXPLAINED_DIFFERENCE' : entries.length ? 'BALANCED_AFTER_ENTRIES' : 'BALANCED';
-    // With rows held back (#191) the figures are not the whole documents, so the summary never ends "nothing needs your attention".
-    const heldTail = heldBack.length ? `${heldBack.length} held-back line${heldBack.length === 1 ? ' is' : 's are'} not in these figures.` : NOTHING_OPEN;
-    const currency = bank.currency, span = months.length > 1 ? `${monthName(months[0])} to ${monthName(months.at(-1)!)}` : monthName(months[0]);
     const timing = allItems.filter(i => (i.resolution === 'TIMING_CLEARED' || i.resolution === 'TIMING_OPEN') && i.category !== 'CLEARED_PRIOR_PERIOD_ITEM').length;
     const transactions = matched + allItems.filter(i => i.resolution === 'MATCHED_LATE' && i.bankRecordId).length + resolutions.MATCHED_BY_AMOUNT;
-    const done = [`${transactions} transaction${transactions === 1 ? '' : 's'} matched`, timing ? `${timing} timing difference${timing === 1 ? '' : 's'} identified${resolutions.TIMING_OPEN ? ` (${resolutions.TIMING_OPEN === timing ? timing === 1 ? 'it is' : 'all' : resolutions.TIMING_OPEN} expected on the next statement)` : ''}` : '', entries.length ? `${entries.length} correcting entr${entries.length === 1 ? 'y' : 'ies'} prepared for your books` : ''].filter(Boolean);
-    const summary = status === 'CHECKS_FAILED' ? stopped(span)
-        : `${span}: ${done.join(', ')}. ${attention.length ? `${money(abs(unexplained), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'is' : 'are'} for you to check.` : entries.length ? `With these entries your books agree with the bank. ${heldTail}` : `Your bank and your books agree. ${heldTail}`}${attention.length && heldBack.length ? ` ${heldTail}` : ''}`;
-    return {
+    const result: Omit<ReconciliationResult, 'summary'> = {
         version: RECONCILIATION_LAYER_VERSION, origin: 'DETERMINISTIC_RULES',
-        scope: { organizationId: options.organizationId, businessId: bank.businessId, currency, periods: periodRange(months), months },
+        scope: { organizationId: options.organizationId, businessId: bank.businessId, currency: bank.currency, periods: periodRange(months), months },
         sources: { bank: { sha256: bank.sha256, period: bank.period, rows: bank.rows.length }, ledger: { sha256: ledger.sha256, period: ledger.period, rows: ledger.rows.length } },
         status, periods, notReconciled,
         totals: { records: inScope.length, matched, transactions, timing, resolutions, entries: entries.length, unexplained: formatCents(unexplained) },
-        entries, attention, checks, summary,
+        entries, attention, checks, ...(heldBack.length ? { held: heldBack.length } : {}),
         rules: [
             'Each calendar month is matched by the unchanged deterministic matcher: a unique reference, currency and signed amount within two days.',
             `An unmatched record is linked to one on the other side with the same reference and amount when each is the other's only candidate: receipts up to ${SAME_REFERENCE_DAYS.receipt} days and payments up to ${SAME_REFERENCE_DAYS.payment} days after they were booked, and late ledger bookings within ${CLEARING_DAYS.ledgerLate} days.`,
@@ -299,6 +295,34 @@ export function reconcile(bank: CashSource, ledger: CashSource, options: { organ
             ...(heldBack.length ? [`${heldBack.length} line${heldBack.length === 1 ? ' was' : 's were'} held back because a reader could not accept ${heldBack.length === 1 ? 'it' : 'them'}. A record such a line could be the other side of, by amount and within the clearing windows, is never assumed in transit or missing from the books: it is unexplained.`] : []),
         ],
     };
+    return { ...result, summary: summarize(result) };
+}
+
+// ---- What the outcome says in words ------------------------------------------------------------------------------------
+const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
+/** An entry whose account nobody knows yet. */
+export const isUnidentified = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account);
+/** How much is on both sides, ready to enter and not at the bank yet. Every page and report says it in these words, and `tally()` (tally.ts) has the numbers. */
+export function standing({ both, entries, notAtBank }: { both: number; entries: number; notAtBank: number }): string {
+    const parts = [`${both} ${both === 1 ? 'payment or receipt is' : 'payments and receipts are'} on both sides`, ...(entries ? [`${entries} ${entries === 1 ? 'entry is' : 'entries are'} ready to enter`] : []), ...(notAtBank ? [`${notAtBank} ${notAtBank === 1 ? 'is' : 'are'} not at the bank yet`] : [])];
+    return parts.length < 3 ? parts.join(', and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
+}
+type Told = Pick<ReconciliationResult, 'scope' | 'status' | 'totals' | 'entries' | 'attention' | 'held'> & { periods: { items: ResolvedItem[] }[] };
+/** The outcome in a few sentences. Written again once accounts are named (identify.ts), because only then is it known which entries are ready. */
+export function summarize(o: Told): string {
+    const { months, currency } = o.scope, span = months.length > 1 ? `${monthName(months[0])} to ${monthName(months.at(-1)!)}` : monthName(months[0]);
+    if (o.status === 'CHECKS_FAILED') return stopped(span);
+    const drafts = new Set(o.entries.filter(isUnidentified).map(e => e.id)), unnamed = o.periods.flatMap(p => p.items).filter(i => i.entryIds.some(id => drafts.has(id))), { attention } = o, ready = o.entries.length - drafts.size;
+    const receipts = unnamed.filter(i => i.category === 'RECEIPT_NOT_IN_LEDGER').length, what = receipts === 0 ? 'payment' : receipts === unnamed.length ? 'receipt' : null, total = money(sum(unnamed.map(i => abs(cents(i.effect)))), currency);
+    return [
+        // A timing item that cleared is one payment with a record on both sides, in two months.
+        `${span}: ${standing({ both: o.totals.transactions + o.totals.timing - o.totals.resolutions.TIMING_OPEN, entries: ready, notAtBank: o.totals.resolutions.TIMING_OPEN })}.`,
+        ...(attention.length ? [`${money(abs(cents(o.totals.unexplained)), currency)} across ${attention.length} item${attention.length === 1 ? '' : 's'} could not be explained and ${attention.length === 1 ? 'is' : 'are'} for you to check.`] : []),
+        ...(unnamed.length === 1 ? [`1 ${what} of ${total} still needs you: nothing in your books says what it was for.`] : unnamed.length ? [`${unnamed.length} ${what ? `${what}s` : 'payments and receipts'} (${total} in total) still need you: nothing in your books says what they were for.`] : []),
+        ...(attention.length || unnamed.length ? [] : [ready ? 'With these entries your books agree with the bank.' : 'Your bank and your books agree.']),
+        // With rows held back (#191) the figures are not the whole documents, so the summary never ends "nothing needs your attention".
+        ...(o.held ? [`${o.held} held-back line${o.held === 1 ? ' is' : 's are'} not in these figures.`] : attention.length || unnamed.length ? [] : [NOTHING_OPEN]),
+    ].join(' ');
 }
 
 const statementItem = (i: ResolvedItem): StatementItem => ({

@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 import { needsYou } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput, type ProcessingContext } from '../../lib/demo/pipeline';
 import { papersThrough } from '../../lib/inbox/company';
-import { afterEntries, entriesReady, monthsAgree, tally, type Tally } from '../../lib/reconciliation/tally';
+import { afterEntries, entriesReady, monthsAgree, standing, tally, type Tally } from '../../lib/reconciliation/tally';
 import { weave } from '../../lib/woven/stitches';
 import { business } from '../anomalies/business';
 import { months as monthlyFiles } from '../document-ingestion/monthly';
@@ -32,6 +32,8 @@ function holds(c: ProcessingContext, name: string) {
     expect(t.entries, name).toBeGreaterThanOrEqual(t.corrected); expect(t.corrected === 0, name).toBe(t.entries === 0);
     expect(t.months.reduce((n, m) => n + m.open.length, 0), name).toBe(t.open); expect(t.agree, name).toBe(t.months.filter(m => m.state === 'AGREES').length);
     for (const m of t.months) if (m.state === 'AGREES') expect(m.open, `${name} ${m.period}`).toEqual([]);
+    // The summary is written from the matcher's side, the tally from the cloth's: one number all the same.
+    expect(r.summary, name).toContain(r.status === 'CHECKS_FAILED' ? 'FinGence stopped' : `: ${standing(t)}.`);
     return t;
 }
 

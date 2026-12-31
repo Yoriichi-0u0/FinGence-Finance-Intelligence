@@ -3,6 +3,8 @@ import type { ProcessingContext } from '../demo/pipeline';
 import { centsOf, dateOf, weave, type Stitch } from '../woven/stitches';
 import { waitingEntries } from './identify';
 
+export { standing } from './reconcile';
+
 /**
  * How much agrees, how much there is to enter and what is open: the one count that every page, report and answer gives. Nobody counts by
  * themselves, because each way of counting is right in its own terms and a reader who meets two of them trusts neither.
