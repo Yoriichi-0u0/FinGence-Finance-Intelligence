@@ -15,6 +15,7 @@ import { replayRun } from '../../lib/history/replay';
 import { stopped } from '../../lib/reconciliation/reconcile';
 import { createManagementReport, type ReadyReportContext } from '../../lib/reporting/management-report';
 import { asItWasPut, recheck } from '../../lib/server/agent/kept';
+import { runAgentTool } from '../../lib/server/agent/tools';
 import before from '../fixtures/saved-before.json';
 import { envOf, RUNS } from '../fixtures/saved-before';
 
@@ -88,10 +89,17 @@ describe('nothing says it is with a technical team', () => {
         for (const text of ['The payment of {F2.amount} was flagged for your technical team.', 'The payment of {F2.amount} is with the technical team.', 'The payment of {F2.amount} is open for technical review.']) expect(failed(text, ['F2']), text).toEqual(['outcomes']);
         expect(failed('Your technical team looks at {F1.needYou} records.', ['F1'])).toEqual(['outcomes']);
         for (const text of ['The payment of {F2.amount} was flagged and is for Finance to check.', 'The payment of {F2.amount} was flagged, and the books do not confirm it.']) { const f = facts.find(x => x.fields.outcome && !/books hold it/.test(JSON.stringify(x.fields.outcome)))!; expect(failed(text.replaceAll('F2', f.id), [f.id]), text).toEqual([]); }
+        // A payee may be called that. Its name sends nobody anywhere, and beside it the words are still refused.
+        const cat = catalogue(index), named = { ...ctx, catalogue: { ...cat, counterparties: [...cat.counterparties, 'Demo Technical Staff Services'] } }, about = facts.find(x => x.id === 'F2')!, theirs = [{ ...about, fields: { ...about.fields, counterparty: { kind: 'TEXT' as const, text: 'Demo Technical Staff Services' } } }];
+        const said = (text: string) => verifyAnswer({ answer: { kind: 'ANSWERED', sentences: [{ text, cites: ['F2'] }], derived: [] } }, theirs, named).checks.filter(k => !k.passed).map(k => k.id);
+        expect(said('The payment of {F2.amount} went to Demo Technical Staff Services.')).toEqual([]); expect(said('The payment of {F2.amount} to Demo Technical Staff Services is with the technical staff.')).toEqual(['outcomes']);
         // Only that phrase is free. The word as a name is checked like any other.
         for (const text of ['The payment of {F2.amount} was flagged by Finance Global.', 'Finance has flagged the payment of {F2.amount}, and Finance approved it.', 'The payment of {F2.amount} was flagged and went to Demo Finance.']) expect(failed(text, ['F2']), text).toContain('entities');
         const guide = checkAnswer([JSON.stringify({ kind: 'GUIDE', parts: [{ about: 'question', sentences: [{ text: 'What is open goes to your technical team.', cites: [] }] }], links: [], nextStep: null })], facts, { ...ctx, categories: periodCategories(index), topics: ['question'] });
         expect(guide).toMatchObject({ ok: false, code: 'CHECK_UNCITED_CLAIM' });
+        // Somebody asks about a payee with such a name: the reply may say it back, and still sends nobody to that team.
+        const reply = (text: string) => checkAnswer([JSON.stringify({ kind: 'CANNOT', parts: [{ about: 'question', sentences: [{ text, cites: [] }] }], links: [], nextStep: null })], facts, { ...named, question: 'Who owns Demo Technical Staff Services?', categories: periodCategories(index), topics: ['question'] });
+        expect(reply('The records do not say who owns Demo Technical Staff Services.')).toMatchObject({ ok: true }); expect(reply('The records do not say who owns Demo Technical Staff Services, so ask your technical team.')).toMatchObject({ ok: false });
     });
 });
 
@@ -120,6 +128,17 @@ describe('a run saved before the words changed', () => {
         ['Flagged for Finance to check: the books do not confirm it; its other marks are open as well', 'Flagged for Finance to check: the books do not confirm it; also open for technical review'],
         ['Flagged: the books do not confirm it', 'Flagged: the books do not confirm it'], ['A person wrote: correct your books.', 'A person wrote: correct your books.'],
     ])('each changed sentence is known in its old words: %s', (now, then) => { expect(asItWasPut(now)).toBe(then); });
+    it('no other reworded sentence reaches a fact, whatever Fin looks up and whatever is open: it would need a way back too', async () => {
+        const NEW = /Find out what (it was|they were) for|Upload the ledger of|Compare (it|them) with the original|ask the bank to correct|upload it again on Documents|Tell an Admin|for you to check|^For Finance to check|(contradicts itself|are open) as well$/, seen: string[] = [];
+        for (const [name, c] of Object.entries(runs)) {
+            const ids = (c.outputs.resolution?.attention ?? []).map(x => x.id), flagged = c.outputs.anomalyResolution!.items.filter(x => x.resolution === 'FLAGGED').map(x => x.row.rowId); expect(ids.length + flagged.length, name).toBeGreaterThan(0);
+            for (const [tool, args] of [['needs_you', {}], ['reconciliation', { status: 'ALL_EXCEPTIONS' }], ['anomalies', { severity: 'ANY' }], ['exceptions', {}], ['cash_summary', {}], ...ids.map(id => ['exception_detail', { id }] as const), ...flagged.map(rowId => ['anomaly_detail', { rowId }] as const)] as const) {
+                const r = await runAgentTool(envOf(c), { name: tool, arguments: args }, []); if (!r.ok) throw Error(`${name}, ${tool}: ${r.error}`);
+                for (const v of r.facts.flatMap(f => Object.values(f.fields))) if (v.kind === 'TEXT' && NEW.test(v.text)) { seen.push(v.text); expect(asItWasPut(v.text), `${name}, ${tool}`).toMatch(GONE); expect(asItWasPut(v.text)).not.toMatch(NEW); }
+            }
+        }
+        expect(seen.length).toBeGreaterThan(0);
+    });
     it('and one whose figures really changed is still not shown', async () => {
         const x = before.unexplained as unknown as { kept: unknown }; expect(await recheck(envOf(runs.missing), x.kept)).toBeNull();
         const other = structuredClone(before.unexplained.kept) as { calls: { sum: string }[] }; other.calls[3].sum = 'f'.repeat(64); expect(await recheck(envOf(runs.unexplained), other)).toBeNull();

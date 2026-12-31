@@ -260,7 +260,9 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         // "It is recorded in your books" is true of such a payment, and does not call it settled.
         const onlyBooked = says === 'CONFIRMED' && !NEGATED_FLAG.test(t) && !/\b(confirm(ed|s)?|corroborat\w*|known transactions?|no action needed)\b/i.test(t);
         const denied = BOOKS_DO_NOT.test(t) || MISSING.test(t) ? cited.filter(([id]) => inTheBooks(id)).map(([id]) => `sentence ${i + 1}: says that the books do not confirm ${byId.get(id)!.label}, but they hold it`) : [];
-        if (RETIRED_TEAM.test(t)) denied.push(`sentence ${i + 1}: there is no "${RETIRED_TEAM.exec(t)![0]}". What is open is for Finance to check`);
+        // A payee may be called that, so names are left out first.
+        const team = RETIRED_TEAM.exec(withoutNames(t, ctx.catalogue.counterparties));
+        if (team) denied.push(`sentence ${i + 1}: there is no "${team[0]}". What is open is for Finance to check`);
         const ordinary = says ? cited.filter(([id, o]) => o !== says && !(onlyBooked && inTheBooks(id))).map(([id]) => `sentence ${i + 1}: calls ${byId.get(id)!.label} ${says === 'FLAGGED' ? 'flagged' : 'confirmed'}, but it was ${says === 'FLAGGED' ? 'confirmed by the books' : 'flagged'}`) : [];
         return [...new Set([...denied, ...ordinary])];
     });

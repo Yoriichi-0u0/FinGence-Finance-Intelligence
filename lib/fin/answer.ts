@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import type { Catalogue } from '../grounded-qa/contracts';
 import type { Fact } from '../grounded-qa/facts';
-import { CLASSIFICATION, namedCounterparties, RETIRED_TEAM, verifyAnswer, type Segment } from '../grounded-qa/gates';
+import { CLASSIFICATION, namedCounterparties, RETIRED_TEAM, verifyAnswer, withoutNames, type Segment } from '../grounded-qa/gates';
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
 import { FIN_LINKS, FIN_PAGES, verifyFinReply, type FinPage } from './contracts';
 import { askedCategories, asksWhatNeedsYou } from './question-filter';
@@ -105,7 +105,7 @@ function uncitedClaim(reply: string, ctx: AnswerContext): string | null {
         // A category's name is a claim about its payments. A general word such as "rent" may still say what the records cannot show.
         const category = askedCategories(part, ctx.categories).find(c => !asked.includes(c));
         if (category && !CLASSIFICATION.test(category)) return category;
-        const team = RETIRED_TEAM.exec(part);
+        const team = RETIRED_TEAM.exec(withoutNames(part, ctx.catalogue.counterparties));
         if (team) return team[0];
         if (LIMIT.test(part)) continue;
         const open = NOTHING_OPEN.exec(part);

@@ -102,6 +102,10 @@ describe('the page', () => {
             expect(t.entries.waiting).toBe(waits.length); expect(entriesOf(c.outputs.resolution, new Map(), [])!.waits, 'nothing open to point at').not.toMatch(/need you|^The entry for/); expect(t.entries.waits === '').toBe(!t.entries.waiting); expect(/^The entry for /.test(t.entries.waits)).toBe(t.open.length === 1 && waits.length === 1);
         }
     });
+    it('never speaks of one entry where more of them wait', () => {
+        const r = year.outputs.resolution!, draft = r.entries.find(e => /to be identified/i.test(`${e.debit.account} ${e.credit.account}`))!, two = entriesOf({ ...r, entries: [...r.entries, draft] }, new Map(), readToday(year)!.open)!;
+        expect(two.waiting).toBe(2); expect(two.waits).toMatch(/^Two more entries wait until you know what they were for/);
+    });
     // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
     it('says that an entry which waits is for the payment at the top, without a second yellow', () => {
         const line = (c: ProcessingContext) => { const page = draw(c); return /<a [^>]*href="\/reconciliation#reconciliation-outcome"[^>]*>(?:(?!<\/a>).)*waits?(?:(?!<\/a>).)*<\/a>/s.exec(page)![0]; };
