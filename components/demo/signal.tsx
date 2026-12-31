@@ -51,6 +51,9 @@ export function NeedCard({ sign = 'unknown', who, when, amount, tag, children }:
     </div>;
 }
 
+/** What needs a person inside a table: its words on the same yellow. On paper the words are enough. */
+export const NeedsMark = ({ children }: { children: ReactNode }) => <span data-needs-mark="" className="inline-block bg-[var(--need)] px-2 py-1 font-semibold leading-snug text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] print:inline print:p-0 print:font-normal print:text-[var(--ink)] print:ring-0">{children}</span>;
+
 export type Figure = { label: string; value: string; detail?: string };
 
 /** What is already fine: a tick and one quiet line each, with the detail one click away. */

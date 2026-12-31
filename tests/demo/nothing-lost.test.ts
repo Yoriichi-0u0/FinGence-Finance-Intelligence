@@ -40,7 +40,7 @@ describe('the full year, page by page', () => {
     });
     it('Reconciliation: the outcome of every record is one step away', () => {
         const text = page('reconciliation');
-        for (const said of ['Every record, matched', 'Matcher exceptions', 'All outcomes', 'Exact match 608', 'Bank only 25', 'Ledger only 9', 'Matcher rule:', 'Inspect']) expect(text).toContain(said);
+        for (const said of ['Every record', 'Not matched in the first pass', 'All', 'Exact match 608', 'Bank only 25', 'Ledger only 9', 'Matcher rule:', 'Inspect']) expect(text).toContain(said);
     });
     it('Forecasting: every planned month and category, the payments, the one-offs and the test', () => {
         const text = page('forecasting'), plan = c.outputs.cashPlan!; if (plan.status !== 'AVAILABLE') throw Error('no plan');

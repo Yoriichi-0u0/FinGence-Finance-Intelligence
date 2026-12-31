@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { sidesOf, type Thread } from '@/lib/drawn/sides';
+import { tally } from '@/lib/reconciliation/tally';
 
 const HIGH = 150, LOOSE = 0.56, STROKE: Record<Thread['kind'], { stroke: string; strokeWidth: number; strokeDasharray?: string }> = { agrees: { stroke: 'var(--thread-1)', strokeWidth: 1.5 }, late: { stroke: 'var(--thread-5)', strokeWidth: 2 }, waits: { stroke: 'var(--thread-6)', strokeWidth: 2, strokeDasharray: '4 4' }, unsaid: { stroke: 'var(--ink)', strokeWidth: 2, strokeDasharray: '1 4' }, need: { stroke: 'var(--need)', strokeWidth: 4 } };
 const MONTH = 86_400_000, named = (iso: string, year: boolean) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
@@ -21,7 +22,7 @@ const Mark = ({ kind }: { kind: Thread['kind'] }) => <svg aria-hidden="true" wid
  * hangs loose and the other side has a hole. `bank` and `books` are the two movements as the page states them.
  */
 export function SidesDrawn({ context, whole, bank, books, difference }: { context: ProcessingContext; /** Whether these are all the figures, with nothing left out. */ whole: boolean; bank: string; books: string; difference: ReactNode }) {
-    const s = useMemo(() => sidesOf(context), [context]);
+    const s = useMemo(() => sidesOf(context), [context]), t = tally(context);
     const side = (name: string, value: string) => <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[15px] font-semibold text-[var(--muted-strong)]">{name}</span> <b className="text-[24px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums sm:text-[34px]">{value}</b></p>;
     if (!s) return <section aria-label="Bank and books" className="card mb-4 grid gap-4 rounded-3xl p-4 sm:grid-cols-2 sm:p-6">{side('Your bank', bank)}{side('Your books', books)}<p className="text-[15px] text-[var(--muted)]">{difference}</p></section>;
     const x = (d: number) => across(d, s.days), months = monthsOf(s.from, s.days), { counts: n } = s, /* So many that they would melt into a block stand as thin lines. */ fine = new Set(s.threads.filter(t => t.kind === 'agrees').map(t => t.bank)).size > 120;
@@ -41,10 +42,12 @@ export function SidesDrawn({ context, whole, bank, books, difference }: { contex
         <div aria-hidden="true" className="relative mt-1.5 h-5 text-xs text-[var(--muted)] sm:text-[13px]">{months.map((m, i) => <span key={m.iso} className={`absolute whitespace-nowrap ${months.length > 6 && i % 3 ? 'max-sm:hidden' : ''}`} style={{ left: `${m.at}%` }}>{named(m.iso, months.length < 3 || !i)}</span>)}</div>
         <div className="mt-1">{side('Your books', books)}</div>
         <figcaption className="mt-4">
-            <ul className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 sm:text-[15px]">
-                <li className="flex items-center gap-2"><Mark kind="agrees" /><span><b className="font-semibold tabular-nums">{n.agrees}</b> agree</span></li>
-                {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span><b className="font-semibold tabular-nums">{n.late}</b> agree across two months</span></li> : null}
-                {n.waits ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{n.waits}</b> explained by a rule</span></li> : null}
+            <ul className="grid gap-y-1.5 text-[14px] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 sm:text-[15px]">
+                <li className="flex items-center gap-2"><Mark kind="agrees" /><span><b className="font-semibold tabular-nums">{t?.both ?? n.agrees}</b> on both sides</span></li>
+                {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span>some of these across two months</span></li> : null}
+                {/* One payment can take two entries. Where the two numbers differ, both stand here, so the list below does not contradict it. */}
+                {t?.corrected ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{t.corrected}</b> corrected by {t.corrected === t.entries ? 'a ready entry' : `${t.entries} ready ${t.entries === 1 ? 'entry' : 'entries'}`}</span></li> : null}
+                {t?.notAtBank ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{t.notAtBank}</b> not at the bank yet</span></li> : null}
                 {n.unsaid ? <li className="flex items-center gap-2"><Mark kind="unsaid" /><span><b className="font-semibold tabular-nums">{n.unsaid}</b> not explained yet</span></li> : null}
                 {n.need ? <li className="flex items-center gap-2"><Mark kind="need" /><span><b className="font-semibold tabular-nums">{n.need}</b> {n.need === 1 ? 'needs' : 'need'} you</span></li> : whole && !n.unsaid ? <li className="flex items-center gap-2"><Check aria-hidden="true" size={17} className="text-[var(--good)]" />Nothing here needs your attention</li> : null}
             </ul>

@@ -2,7 +2,7 @@
 import { ChevronRight, Download } from 'lucide-react';
 import { Panel } from '@/components/ui';
 import { unidentifiedItems } from '@/lib/reconciliation/identify';
-import { entriesCsv, RESOLUTION_LABEL, RESOLUTIONS, type ReconciliationOutcome, type ResolvedItem, type Resolution } from '@/lib/reconciliation/reconcile';
+import { entriesCsv, isUnidentified, RESOLUTION_LABEL, RESOLUTIONS, type CorrectingEntry, type ReconciliationOutcome, type ResolvedItem, type Resolution } from '@/lib/reconciliation/reconcile';
 import { entryGroups } from '@/lib/reconciliation/entry-groups';
 import { Callout, button, money } from './shared';
 import { FinStop } from '@/components/fin/round';
@@ -21,7 +21,7 @@ const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING
 const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'later', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
 const HEADING: Record<Resolution, string> = {
     UNEXPLAINED: 'For you to check', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: `${KIND.waiting.title}: expected on the next statement`,
-    TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
+    TIMING_CLEARED: 'Timing differences that have already cleared, a line in each month', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
 };
 
 /**
@@ -40,7 +40,20 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = 
         const url = URL.createObjectURL(new Blob([entriesCsv(o.entries)], { type: 'text/csv' }));
         const a = document.createElement('a'); a.href = url; a.download = `fingence-correcting-entries-${o.scope.periods.replace('/', '-to-')}.csv`; a.click(); URL.revokeObjectURL(url);
     };
-    return <Panel sign="compare" title="What FinGence did" eyebrow="Automatic, no approval needed">
+    // What can be entered now, and what waits because nobody knows yet what the money was for. The file holds both.
+    const ready = o.entries.filter(e => !isUnidentified(e)), drafts = o.entries.filter(isUnidentified);
+    const entryList = (entries: CorrectingEntry[], label: string) => <ul aria-label={label} className="mt-3 divide-y divide-[var(--border)] overflow-hidden rounded-xl bg-[var(--surface)]">{entryGroups(entries, payees).map(g => <li key={g.key}><details data-fold="">
+                    <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 hover:bg-[var(--surface-subtle)]">
+                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.what}</span> <span className="block text-note leading-snug text-[var(--muted)]">{g.how}</span></span>{' '}
+                        <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums">{currency} {g.amount}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
+                        {g.check ? <span className="block basis-full text-pretty text-note leading-snug">{g.check}</span> : null}
+                    </summary>
+                    <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-note">{g.entries.map(e => <li key={e.id} className="flex items-start justify-between gap-4 py-2">
+                        <span className="min-w-0"><span className="block break-words font-medium">{e.description}</span> <span className="block text-[var(--muted)]"><span className="whitespace-nowrap tabular-nums">{e.date}</span>. Debit {e.debit.account}, credit {e.credit.account}</span>{e.check && g.check !== e.check ? <span className="mt-1 block text-pretty leading-snug">{e.check}</span> : null}</span>{' '}
+                        <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{money(currency, e.debit.amount)}</span>
+                    </li>)}</ul>
+                </details></li>)}</ul>;
+    return <Panel sign="compare" title="What FinGence did" eyebrow={shown.some(i => needs(groupOf(i))) ? 'By fixed rules. What needs you comes first.' : 'By fixed rules, with nothing to approve.'}>
         <div className="space-y-2.5 p-3.5 sm:space-y-4 sm:p-4 sm:px-6 sm:pb-6">
             {said ? null : <Callout role="status" tone={!o.attention.length && !unidentified.size && (o.status === 'BALANCED' || o.status === 'BALANCED_AFTER_ENTRIES') ? 'good' : 'warn'}>{o.summary}</Callout>}
             <div className="space-y-1 sm:space-y-2">{ORDER.filter(g => shown.some(i => groupOf(i) === g)).map(g => <details key={g} id={needs(g) ? `open-${g.toLowerCase()}` : undefined} data-fold="" open={needs(g)} className="group scroll-mt-20 rounded-xl bg-[var(--surface)]">
@@ -51,19 +64,10 @@ export function ReconciliationOutcomePanel({ outcome: o, processingId, payees = 
                 </li>)}</ul>
             </details>)}</div>
             {o.entries.length ? <section>
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Correcting entries ({o.entries.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download<span className="max-sm:sr-only"> entries</span> (CSV)</button></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Ready to enter ({ready.length})</h3><button type="button" className={button} onClick={download}><Download size={16} aria-hidden="true" />Download<span className="max-sm:sr-only"> entries</span> (CSV)</button></div>
                 {processingId ? <BookedTwice processingId={processingId} /> : null}
-                <ul aria-label="Correcting entries prepared by FinGence" className="mt-3 divide-y divide-[var(--border)] overflow-hidden rounded-xl bg-[var(--surface)]">{entryGroups(o.entries, payees).map(g => <li key={g.key}><details data-fold="">
-                    <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 hover:bg-[var(--surface-subtle)]">
-                        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.what}</span> <span className="block text-note leading-snug text-[var(--muted)]">{g.how}</span></span>{' '}
-                        <span className="shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums">{currency} {g.amount}</span><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron shrink-0 text-[var(--muted)] transition-transform print:hidden" />
-                        {g.check ? <span className="block basis-full text-pretty text-note leading-snug">{g.check}</span> : null}
-                    </summary>
-                    <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-note">{g.entries.map(e => <li key={e.id} className="flex items-start justify-between gap-4 py-2">
-                        <span className="min-w-0"><span className="block break-words font-medium">{e.description}</span> <span className="block text-[var(--muted)]"><span className="whitespace-nowrap tabular-nums">{e.date}</span>. Debit {e.debit.account}, credit {e.credit.account}</span>{e.check && g.check !== e.check ? <span className="mt-1 block text-pretty leading-snug">{e.check}</span> : null}</span>{' '}
-                        <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{money(currency, e.debit.amount)}</span>
-                    </li>)}</ul>
-                </details></li>)}</ul>
+                {ready.length ? entryList(ready, 'Entries ready to enter') : null}
+                {drafts.length ? <><h3 className="mt-4 text-sm font-semibold">Waits until you know what {drafts.length === 1 ? 'it was' : 'they were'} for ({drafts.length})</h3>{entryList(drafts, 'Entries that wait')}</> : null}
                 <p className="mt-1 text-xs text-[var(--muted)]">Prepared for your books. FinGence does not post them to an accounting system.</p>
             </section> : null}
             <details data-fold="" className="text-xs text-[var(--muted)]"><summary className="cursor-pointer font-medium">How FinGence decided (for technical users)</summary>

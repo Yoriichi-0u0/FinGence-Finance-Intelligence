@@ -9,6 +9,7 @@ import { across, SidesDrawn } from '../../components/drawn/sides';
 import { riverOf, shareOf, type Branch } from '../../lib/drawn/river';
 import { sidesOf } from '../../lib/drawn/sides';
 import { papersThrough } from '../../lib/inbox/company';
+import { tally } from '../../lib/reconciliation/tally';
 import { settledDifferences, unidentifiedItems, waitingEntries, withEntries } from '../../lib/reconciliation/identify';
 import { readToday } from '../../lib/today';
 
@@ -51,9 +52,9 @@ it('a record that nothing speaks of is never called explained by a rule, and the
     expect(sidesOf(c)!.counts.unsaid).toBe(0); expect(sidesOf(without)!.counts).toMatchObject({ unsaid: 1, waits: sidesOf(c)!.counts.waits - 1 });
     const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not explained yet'); expect(words(without)).not.toContain('Nothing here needs');
 });
-it('says that a rule explained a difference, never that it settled one: a prepared entry is posted by Finance', () => each((c, name) => {
+it('says that an entry is ready, never that FinGence settled anything: a prepared entry is entered by Finance', () => each((c, name) => {
     const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(sidesOf(c)!.counts.waits, name).toBeGreaterThan(0); expect(said, name).toContain(`${sidesOf(c)!.counts.waits} explained by a rule`); expect(said, name).not.toMatch(/settle/i);
+    const t = tally(c)!; expect(sidesOf(c)!.counts.waits, name).toBe(t.corrected + t.notAtBank); expect(said, name).toContain(t.corrected === t.entries ? `${t.corrected} corrected by a ready entry` : `${t.corrected} corrected by ${t.entries} ready entries`); if (t.notAtBank) expect(said, name).toContain(`${t.notAtBank} not at the bank yet`); expect(said, name).not.toMatch(/settle/i);
 }));
 it('says how many of the prepared entries wait until somebody knows what they were for, in the words of Today', () => {
     each((c, name) => { const r = c.outputs.resolution!, today = readToday(c)!.entries; expect(waitingEntries(r), name).toBe(r.entries.length - (today?.count ?? 0)); if (today) expect(waitingEntries(r), name).toBe(today.waiting); });

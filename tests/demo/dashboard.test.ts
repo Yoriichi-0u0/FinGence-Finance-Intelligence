@@ -72,7 +72,7 @@ describe('Reconciliation: saved GPT matching suggestions (#121)', () => {
         const c = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
         if (!isReady(c)) throw Error('sample did not process');
         const finance = text(asRole('FINANCE', createElement(DemoModule, { view: 'reconciliation', context: c })));
-        expect(finance).toContain('Every record, matched');
+        expect(finance).toContain('Every record');
         expect(finance).not.toContain('GPT Matching Suggestions');
         expect(text(asRole('ADMIN', createElement(DemoModule, { view: 'reconciliation', context: c })))).toContain('GPT Matching Suggestions');
     });

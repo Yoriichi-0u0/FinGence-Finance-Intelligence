@@ -53,7 +53,7 @@ describe('the full year', () => {
     });
     it('Reconciliation opens on what needs a person, whether the books agree, and the entries by group', () => {
         const first = atFirst(page('reconciliation'));
-        for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'The bank shows MYR 9,809.38 less than your books. With the 18 entries FinGence prepared, they agree. 1 of them waits until you know what it was for.', `${c.outputs.resolution!.totals.transactions} agree`, '1 needs you', 'Correcting entries (18)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record, matched']) expect(first).toContain(said);
+        for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'The bank shows MYR 9,809.38 less than your books. Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.', '615 on both sides', '1 needs you', 'Ready to enter (17)', 'Waits until you know what it was for (1)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record']) expect(first).toContain(said);
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
         expect(first.split(' ').length).toBeLessThan(420);
     });
@@ -62,18 +62,18 @@ describe('the full year', () => {
     });
     it('Reports keeps every heading, verdict and open record in sight, and its long tables one step away', () => {
         const first = atFirst(page('reports'));
-        for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', 'All 12 months are fully explained', 'For Finance to check, not in the books', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
+        for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', '11 of 12 months agree. With the ready entries, bank and books agree in 11 months. October waits for Kilat Demo Trading.', 'For Finance to check, not in the books', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
         for (const waits of ['Reconciliation statement (proposed) · January 2025', 'Checks passed']) expect(first).not.toContain(waits);
     });
     it('Reports never folds a month that no rule fully explains', () => {
         const [one, ...rest] = c.outputs.periods, open = { ...c, outputs: { ...c.outputs, periods: [{ ...one, statement: { ...one.statement, explained: false, unexplained: '12.34' } }, ...rest] } } as typeof c, first = atFirst(page('reports', open));
-        expect(first).toContain('Reconciliation statement (proposed) · January 2025 MYR 12.34 of the difference is not explained by any rule.'); expect(first).toContain('The other 11 months are fully explained');
+        expect(first).toContain('Reconciliation statement (proposed) · January 2025 MYR 12.34 of the difference is not explained by any rule.'); expect(first).not.toContain('Reconciliation statement (proposed) · February 2025');
     });
     it('the yellow card leads to the open item itself, which stands open', () => {
         const html = page('reconciliation'), id = /href="#(open-[a-z]+)"/.exec(html)?.[1];
         expect(id).toBe('open-unidentified'); expect(html).toMatch(new RegExp(`<details id="${id}"[^>]*\\sopen=""`));
     });
-    it('Reconciliation says on the closed statement how it stands', () => { expect(atFirst(page('reconciliation'))).toMatch(/Bank reconciliation statement \(proposed\) 12 months, every difference explained/); });
+    it('Reconciliation says on the closed statement how it stands', () => { expect(atFirst(page('reconciliation'))).toMatch(/Bank reconciliation statement \(proposed\) 11 of 12 months agree/); });
     it('Forecasting and Analytics open on their figures and one chart, and name the result on every closed line', () => {
         const forecast = atFirst(page('forecasting')), analytics = atFirst(page('analytics'));
         for (const said of ['Cash balance, and where it is heading', 'Month by month', 'What the plan assumes', 'How well this has worked']) expect(forecast).toContain(said);

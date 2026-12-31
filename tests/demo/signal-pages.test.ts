@@ -70,7 +70,7 @@ describe('Signal ledger on the results pages', () => {
         // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
         expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
         expect(reconciliation).not.toContain('not explained');
-        expect(reconciliation).toContain('609 agree 6 agree across two months 19 explained by a rule 1 needs you');
+        expect(reconciliation).toContain('615 on both sides some of these across two months 17 corrected by a ready entry 2 not at the bank yet 1 needs you');
         expect(reconciliation).not.toContain('Nothing needs your attention');
         // The open payment is listed on its own, before the seventeen corrections that need nobody.
         const open = reconciliation.indexOf('Needs you: nothing says what this was for 1'), settled = reconciliation.indexOf('Corrections FinGence prepared for your books 17');

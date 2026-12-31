@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AI_REPORT_SECTIONS, AI_REPORT_STORE, clearAiReportCache, comparisonFacts, groundedFeature, resolutionFacts, waitableLimit, previousMonth, writeReportSection } from '../../lib/ai-report/sections';
 import { COMMENTARY_QUESTION, renderedText } from '../../lib/grounded-qa/commentary';
+import { tally } from '../../lib/reconciliation/tally';
 import type { QaModel } from '../../lib/grounded-qa/client';
 import { askRequestSchema, MAX_FACTS, MAX_QUESTION, type AskRequest } from '../../lib/grounded-qa/contracts';
 import { preCheck } from '../../lib/grounded-qa/gates';
@@ -158,8 +159,8 @@ describe('AI report page', async () => {
         expect(text).toContain('Quarterly report · Q1 2026');
         expect(text).toContain('for the first quarter ended 31 March 2026');
         expect(text).toContain('Cash by month');
-        const unexplained = quarter.outputs.resolution!.totals.resolutions.UNEXPLAINED;
-        expect(text).toContain(`${unexplained} unexplained after rules`);
+        const t = tally(quarter)!;
+        expect(text).toContain(`Still open ${t.open} record`); expect(text).toContain(`On both sides ${t.both} of ${t.bank} bank records`);
         // Only the flagged payments are said to be open: the one the books do not show, and the one far too large.
         expect(text.match(/\d+ remains? open/g)).toEqual([`${quarter.outputs.anomalyResolution!.flagged} remain open`]);
     });
