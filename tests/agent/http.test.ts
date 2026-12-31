@@ -60,7 +60,7 @@ describe('a question to Claude over a saved run', () => {
         expect([r.status, r.headers.get('cache-control')]).toEqual([200, 'no-store, no-transform']);
         const [step, done] = await events(r);
         expect(step).toEqual({ type: 'step', tools: ['cash_summary'] });
-        expect(done).toMatchObject({ type: 'done', reply: { status: 'ANSWERED', by: 'Claude Opus 5.5', switched: false, tools: ['cash_summary'], answer: { kind: 'ANSWER', links: ['/analytics'], sentences: [[{ text: 'Net cash movement was ' }, { value: expect.stringMatching(/MYR [\d,]+\.\d\d$/), sourceCount: expect.any(Number) }, { text: '.' }]] } } });
+        expect(done).toMatchObject({ type: 'done', reply: { status: 'ANSWERED', by: 'Claude Opus 5.6', switched: false, tools: ['cash_summary'], answer: { kind: 'ANSWER', links: ['/analytics'], sentences: [[{ text: 'Net cash movement was ' }, { value: expect.stringMatching(/MYR [\d,]+\.\d\d$/), sourceCount: expect.any(Number) }, { text: '.' }]] } } });
     });
     it('puts every request on the Technical log under the person who asked, also from inside the stream', async () => {
         await replyOf(await ask(scriptedClaude([look, good])));
@@ -146,7 +146,7 @@ describe('another model in Claude\'s place', () => {
     });
     it('Claude stays the usual one, and a model that is not here is refused before anything is asked', async () => {
         const script = scriptedClaude([look, good]), gb10 = chat(LOOK, SAY);
-        expect(await replyOf(await with10(gb10, body(), script))).toMatchObject({ by: 'Claude Opus 5.5' }); expect(gb10.asked).toBe(0);
+        expect(await replyOf(await with10(gb10, body(), script))).toMatchObject({ by: 'Claude Opus 5.6' }); expect(gb10.asked).toBe(0);
         for (const model of ['openai/gpt-oss-120b', 'claude-opus-9']) { const r = await with10(gb10, body(undefined, { model })); expect([r.status, (await r.json() as { code: string }).code]).toEqual([400, 'MODEL_NOT_AVAILABLE']); }
         vi.stubEnv('FINGENCE_GB10_URL', ''); expect((await with10(gb10, body(undefined, { model: 'gb10/qwen4' }))).status).toBe(400); expect(gb10.asked).toBe(0);
     });

@@ -24,6 +24,9 @@ describe('the choice', () => {
         chooseModel(GROQ); expect([groqField(), agentField(), chosenName()]).toEqual([{ model: GROQ }, {}, 'Claude']);
         localStorage.setItem('fingence-ai-model-v1', '<script>'); expect(chosenModel()).toBeNull();
     });
+    it('someone who chose Claude keeps Claude when a newer one takes over', () => {
+        localStorage.setItem('fingence-ai-model-v1', 'claude-opus-5-5'); expect([chosenModel(), groqField(), agentField()]).toEqual([CLAUDE_ID, {}, { model: CLAUDE_ID }]);
+    });
     it('is never taken back by itself: one that is not offered now is shown as such, or the next question would go to another company', async () => {
         answer = () => Response.json({ usual: CLAUDE_ID, models: [{ id: CLAUDE_ID, ready: true }], left: [] });
         for (const id of [GB10_ID, GROQ]) { chooseModel(id); expect((await loadModels())!.models.at(-1)).toMatchObject({ id, ready: false }); expect(chosenModel()).toBe(id); }

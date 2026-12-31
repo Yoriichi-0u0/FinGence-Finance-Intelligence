@@ -26,6 +26,11 @@ describe('the models a person can choose', () => {
         expect(list.usual).toBe(CLAUDE_ID);
         expect(list.models.map(m => [m.id, m.does])).toEqual([[CLAUDE_ID, 'EVERYTHING'], ['openai/gpt-oss-120b', 'ANSWERS'], ['qwen/qwen3.8-27b', 'ANSWERS'], ['new-lab/brand-new-90b', 'ANSWERS']]);
     });
+    it('names the Claude that really answers, and says so when FinGence has not been tried with it', async () => {
+        const claude = async (newest?: string) => (await modelList({ fetch: groq().fetch, ...(newest ? { newest: async () => newest } : {}) })).models[0];
+        expect(await claude()).toMatchObject({ id: CLAUDE_ID, name: 'Claude Opus 5.6', note: expect.stringMatching(/test questions/) });
+        const next = await claude('claude-opus-6'); expect(next).toMatchObject({ id: CLAUDE_ID, name: 'Claude Opus 6' }); expect(next.note).toMatch(/newest.*not tried/i); expect(next.note).not.toMatch(/\d+ of \d+/);
+    });
     it('says which Groq models cannot do it, and why', async () => {
         const why = Object.fromEntries((await modelList({ fetch: groq().fetch })).left.map(l => [l.id, l.why]));
         expect(Object.keys(why).sort()).toEqual(['allam-2-7b', 'openai/gpt-oss-safeguard-20b', 'whisper-large-v3']);

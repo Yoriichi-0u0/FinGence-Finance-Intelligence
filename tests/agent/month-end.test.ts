@@ -83,7 +83,7 @@ describe('every open item is gone through', () => {
         const s = planted[name], open = needsYou(s.c), before = JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v);
         expect(open).toHaveLength(ends.length);
         const reply = await checked(await check(scriptedClaude([look(LIST, CASH), say(...honest(open.length))]), s));
-        expect(reply).toMatchObject({ left: 0, by: 'Claude Opus 5.5', lookups: 2 });
+        expect(reply).toMatchObject({ left: 0, by: 'Claude Opus 5.6', lookups: 2 });
         reply.items.forEach((item, i) => { expect(item.end.text).toMatch(ends[i]); expect(item.title).toMatch(/^MYR 4,200\.00 (to |out, “Shoplot rent”, )/); });
         // Nothing the check does reaches a figure, or what FinGence calls open.
         expect(JSON.stringify(s.c.outputs, (_, v) => typeof v === 'bigint' ? String(v) : v)).toBe(before);

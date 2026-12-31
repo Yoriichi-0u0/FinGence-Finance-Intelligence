@@ -43,7 +43,7 @@ describe('Claude writes the commentary of the report', () => {
         const all = await events(await report(scriptedClaude([look, say()])));
         expect(all[0]).toEqual({ type: 'step', tools: LOOK });
         const reply = all.at(-1)!.reply!;
-        expect(reply).toMatchObject({ status: 'WRITTEN', by: 'Claude Opus 5.5', lookups: 5, sections: AI_REPORT_SECTIONS.map(s => ({ id: s.id })) });
+        expect(reply).toMatchObject({ status: 'WRITTEN', by: 'Claude Opus 5.6', lookups: 5, sections: AI_REPORT_SECTIONS.map(s => ({ id: s.id })) });
         expect(words(reply).cash).toBe('Money in was MYR 68,633.32 and money out MYR 40,401.31.');
         expect(words(reply).outlook).toMatch(/^For April 2026, the plan is a net cash movement of MYR [\d,.]+\./);
     });
