@@ -44,7 +44,7 @@ describe('what stands open', () => {
             const first = atFirst(draw(c)), t = readToday(c)!, shown = t.open.filter(o => first.includes(`${o.payee} ${t.currency} ${o.amount} ${o.needs}`));
             if (t.open.length) expect(shown.length, name).toBeGreaterThan(0); if (t.open.length > shown.length) expect(first, name).toContain(`${t.open.length - shown.length} more need`);
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
-            if (t.entries?.waiting) expect(first, name).toMatch(/more waits? for (its|their) account: /);
+            if (t.entries?.waiting) expect(first, name).toMatch(/entr(?:y|ies)\b[^.]* waits? until you know what (?:it was|they were) for/);
             for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toContain(`${m.name.slice(0, 3)} ${m.word}`);
             // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
             const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));

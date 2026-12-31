@@ -101,12 +101,20 @@ describe('what hangs from the cloth', () => {
     });
 });
 
-describe('done without you', () => {
+describe('what is left for the reader', () => {
+    it('names the open ones as the headline does, so the sentence and the headline are about the same', () => {
+        expect(today(year).openAs).toBe('one payment'); expect(today(settled(year)).openAs).toBeNull();
+        const paid = year.outputs.bankRows.filter(r => r.signedAmount.startsWith('-')).map(r => r.rowId), got = year.outputs.bankRows.find(r => !r.signedAmount.startsWith('-'))!.rowId;
+        expect(today(flagging(year, [paid[0], paid[1]])).openAs).toBe('three payments'); expect(today(flagging(year, [got])).openAs).toBe('two records'); expect(today(flagging(year, paid.slice(0, 12))).openAs).toBe('13 payments');
+    });
+});
+
+describe('what FinGence did', () => {
     const rows = (t: Today) => Object.fromEntries(t.settled.map(s => [s.label, s.value]));
-    it('counts what is on both sides, what has an entry and what is on its way', () => {
-        expect(rows(today(march))).toEqual({ 'On both sides': '51', 'Entries prepared': '6', 'On their way to the bank': '2', 'Looked unusual, in your books': '6' });
-        expect(rows(today(quarter))).toMatchObject({ 'On both sides': '107', 'Entries prepared': '3', 'On their way to the bank': '1' });
-        expect(rows(today(year))).toEqual({ 'On both sides': '615', 'Entries prepared': '17', 'On their way to the bank': '2', 'Looked unusual, in your books': '3' });
+    it('counts what is on both sides, what has an entry and what the bank has not shown yet', () => {
+        expect(rows(today(march))).toEqual({ 'On both sides': '51', 'Entries prepared': '6', 'Not at the bank yet': '2', 'Looked unusual, in your books': '6' });
+        expect(rows(today(quarter))).toMatchObject({ 'On both sides': '107', 'Entries prepared': '3', 'Not at the bank yet': '1' });
+        expect(rows(today(year))).toEqual({ 'On both sides': '615', 'Entries prepared': '17', 'Not at the bank yet': '2', 'Looked unusual, in your books': '3' });
     });
     it('leaves out what there is none of', () => { expect(rows(today(flagging(march, [])))).not.toHaveProperty('Looked unusual, in your books'); });
     it('adds up, with what is open, to every stitch there is', () => {
@@ -122,7 +130,7 @@ describe('done without you', () => {
 describe('entries prepared for the books', () => {
     it('groups them by what they are, with who they were for', () => {
         expect(today(year).entries).toEqual({
-            title: '17 entries are prepared for your books', count: 17, waiting: 1, waitsFor: 'the payment to Kilat Demo Trading', groups: [
+            title: '17 entries are prepared for your books', count: 17, waiting: 1, waits: 'The entry for Kilat Demo Trading waits until you know what it was for.', groups: [
                 { what: '12 bank charges', how: 'Debit Bank charges, credit Cash at bank', amount: '−300.00' },
                 { what: '4 receipts from Demo Bank Malaysia', how: 'Debit Cash at bank, credit Interest received', amount: '+564.62' },
                 { what: '1 payment to Selangor Demo Hardware', how: 'Debit Materials, credit Cash at bank', amount: '−1,684.20', check: 'Check before you post: the same amount also went to Selangor Demo Hardware on 13 May 2025, and your books hold that payment.' },
@@ -153,7 +161,7 @@ describe('entries prepared for the books', () => {
 
 describe('cash', () => {
     it('gives the balance, what moved it and the plan for next month', () => {
-        expect(today(year).cash).toMatchObject({ title: 'Cash is already right', closing: { date: '31 December 2025', amount: '417,143.16' }, net: '+193,902.90', next: { month: 'January 2026', balance: '467,257.62', net: '+50,114.46', range: '23,765.67' }, noPlan: null });
+        expect(today(year).cash).toMatchObject({ title: 'Cash at the bank', closing: { date: '31 December 2025', amount: '417,143.16' }, net: '+193,902.90', next: { month: 'January 2026', balance: '467,257.62', net: '+50,114.46', range: '23,765.67' }, noPlan: null });
         expect(today(march).cash).toMatchObject({ closing: { date: '31 March 2026', amount: '467,143.34' }, net: '+28,232.01', next: { month: 'April 2026', balance: '502,374.14', net: '+35,230.80', range: '3,788.68' } });
         expect(today(quarter).cash).toMatchObject({ closing: { amount: '121,816.06' }, net: '+18,877.08', next: { balance: '129,226.59', net: '+7,410.53', range: '1,616.79' } });
     });
@@ -205,8 +213,8 @@ describe('months', () => {
         const m = today(year).months!;
         expect(m.title).toBe('11 of 12 months agree'); expect(m.list).toHaveLength(12);
         expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits' }]);
-        expect(m.detail).toBe('With the prepared entries, your books agree with the bank in 11 months. October waits for Kilat Demo Trading.');
-        expect(today(quarter).months!.title).toBe('2 of 3 months agree'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months agree', detail: 'With the prepared entries, your books agree with the bank in every month.' });
+        expect(m.detail).toBe('With the prepared entries, books and bank agree in 11 months. October waits for Kilat Demo Trading.');
+        expect(today(quarter).months!.title).toBe('2 of 3 months agree'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months agree', detail: 'With the prepared entries, books and bank agree in every month.' });
     });
     it('says a month was never compared even when it also has open records, because settling those would not settle the month', async () => {
         const c = await booksStopInFebruary(), m = readToday(c)!;

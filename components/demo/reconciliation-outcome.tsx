@@ -11,15 +11,16 @@ import { EarlierCount, EarlierNotes, Handling } from '@/components/workspace/han
 import { namesOf } from '@/lib/history/earlier';
 import { BookedTwice } from '@/components/workspace/join-months';
 import { itemOf } from '@/lib/workspace/work';
+import { KIND } from '@/lib/woven/stitches';
 
 const NOBODY = new Map<string, string>();
 /** A correction whose account is still "to be identified" is listed apart from the ones that need nobody. */
 type Group = Resolution | 'UNIDENTIFIED';
 /** Plain-language order: what needs attention first, then what FinGence did. */
 const ORDER: Group[] = ['UNEXPLAINED', 'UNIDENTIFIED', 'ENTRY_PREPARED', 'TIMING_OPEN', 'TIMING_CLEARED', 'MATCHED_LATE', 'MATCHED_BY_AMOUNT'];
-const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'way', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
+const SIGN_OF: Record<Group, SignName> = { UNEXPLAINED: 'unknown', UNIDENTIFIED: 'unknown', ENTRY_PREPARED: 'entry', TIMING_OPEN: 'later', TIMING_CLEARED: 'both', MATCHED_LATE: 'both', MATCHED_BY_AMOUNT: 'both' };
 const HEADING: Record<Resolution, string> = {
-    UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: 'On their way: expected on the next statement',
+    UNEXPLAINED: 'Flagged for your technical team', ENTRY_PREPARED: 'Corrections FinGence prepared for your books', TIMING_OPEN: `${KIND.waiting.title}: expected on the next statement`,
     TIMING_CLEARED: 'Timing differences that have already cleared', MATCHED_LATE: 'Matched, recorded days apart or under another reference', MATCHED_BY_AMOUNT: 'Matched by amount',
 };
 

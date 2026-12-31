@@ -53,7 +53,7 @@ describe('what the sample check shows', async () => {
             ['29 Mar', 'Borneo Fresh Supplies', '733.20', 'A cheque has not been cashed'],
             ['30 Mar', 'GrabFood Marketplace Payout', '1,319.77', 'The books missed a receipt'],
             ['31 Mar', 'Demo Bank Berhad', '18.50', 'The bank took a fee'],
-            ['31 Mar', 'Cash deposit in transit', '2,145.60', 'A deposit is on its way'],
+            ['31 Mar', 'Cash deposit in transit', '2,145.60', 'A deposit is not at the bank yet'],
         ]);
         const items = context.outputs.resolution!.periods.flatMap(p => p.items);
         for (const d of s.differences) expect(items.map(i => i.summary)).toContain(d.reason);

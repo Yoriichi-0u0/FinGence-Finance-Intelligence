@@ -55,12 +55,12 @@ it('says that a rule explained a difference, never that it settled one: a prepar
     const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(sidesOf(c)!.counts.waits, name).toBeGreaterThan(0); expect(said, name).toContain(`${sidesOf(c)!.counts.waits} explained by a rule`); expect(said, name).not.toMatch(/settle/i);
 }));
-it('says how many of the prepared entries still wait for their account, as Today does', () => {
+it('says how many of the prepared entries wait until somebody knows what they were for, in the words of Today', () => {
     each((c, name) => { const r = c.outputs.resolution!, today = readToday(c)!.entries; expect(waitingEntries(r), name).toBe(r.entries.length - (today?.count ?? 0)); if (today) expect(waitingEntries(r), name).toBe(today.waiting); });
     expect(waitingEntries(runs.inbox.outputs.resolution!)).toBeGreaterThan(0);
-    expect(withEntries(1, 0)).toBe('With the entry FinGence prepared, they agree.'); expect(withEntries(1, 1)).toBe('With the entry FinGence prepared, they agree. It still waits for its account.');
-    expect(withEntries(4, 0)).toBe('With the 4 entries FinGence prepared, they agree.'); expect(withEntries(18, 1)).toBe('With the 18 entries FinGence prepared, they agree. 1 of them still waits for its account.');
-    expect(withEntries(4, 3)).toBe('With the 4 entries FinGence prepared, they agree. 3 of them still wait for their account.'); expect(withEntries(2, 2)).toBe('With the 2 entries FinGence prepared, they agree. All of them still wait for their account.');
+    expect(withEntries(1, 0)).toBe('With the entry FinGence prepared, they agree.'); expect(withEntries(1, 1)).toBe('With the entry FinGence prepared, they agree. It waits until you know what it was for.');
+    expect(withEntries(4, 0)).toBe('With the 4 entries FinGence prepared, they agree.'); expect(withEntries(18, 1)).toBe('With the 18 entries FinGence prepared, they agree. 1 of them waits until you know what it was for.');
+    expect(withEntries(4, 3)).toBe('With the 4 entries FinGence prepared, they agree. 3 of them wait until you know what they were for.'); expect(withEntries(2, 2)).toBe('With the 2 entries FinGence prepared, they agree. All of them wait until you know what they were for.');
 });
 describe('the river of money', () => {
     it('is never wider than what flows through it, however many small ones there are, and tells a category from the balance by more than its name', () => {

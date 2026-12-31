@@ -18,7 +18,7 @@ export { SAMPLE_FILES } from './files';
 const TITLE: Partial<Record<ItemCategory, string>> = {
     LEDGER_AMOUNT_ERROR: 'The books have the wrong amount', DUPLICATE_LEDGER_POSTING: 'The books have it twice',
     BANK_CHARGE_NOT_IN_LEDGER: 'The bank took a fee', RECEIPT_NOT_IN_LEDGER: 'The books missed a receipt',
-    UNPRESENTED_CHEQUE: 'A cheque has not been cashed', DEPOSIT_IN_TRANSIT: 'A deposit is on its way',
+    UNPRESENTED_CHEQUE: 'A cheque has not been cashed', DEPOSIT_IN_TRANSIT: 'A deposit is not at the bank yet',
 };
 
 export type Difference = { id: string; day: string; who: string; gap: string; title: string; bank: string; books: string; reason: string };

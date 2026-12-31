@@ -22,8 +22,8 @@ const SIGNS = {
     both: <><path d="M6 8h19v26H6z" fill={sky} /><path d="M20 13h19v26H20z" fill={paper} />{lines(25, 20, 9, 9)}{tick(35, 36)}</>,
     /** An entry FinGence prepared: a page of the books and a pencil. */
     entry: <><path d="M8 6h24v36H8z" fill={paper} />{lines(14, 14, 12, 12, 7)}<path d="m24 34 1.6-6.2L38.4 15l4.6 4.6-12.8 12.8z" fill={orange} /><path d="m35 18.4 4.6 4.6" /></>,
-    /** On its way: it has left one side and not reached the other. */
-    way: <><path d="M5 23 43 7 32.5 41 22 30.5z" fill={sky} /><path d="M22 30.5 43 7 15.5 27v11.5z" fill={blue} /></>,
+    /** The books hold it and the bank has not shown it yet: a clock. Never something that flies off, because FinGence sends nothing. */
+    later: <><circle cx="24" cy="24" r="18.5" fill={sky} /><path d="M24 13.5V24l7.5 5" strokeWidth={3.6} /></>,
     /** Looked at closely and found in order. */
     looked: <>{bar('m31 31 10.5 10.5', orange, 8.4)}<circle cx="20.5" cy="20.5" r="14.5" fill={paper} /><path d="m13.8 21 4.7 4.8 8.7-9.6" strokeWidth={3.2} /></>,
     /** How far the figures can be trusted. */
