@@ -33,6 +33,7 @@ describe('reconciliation aware of held-back lines', () => {
         const item = r.attention.find(i => i.ledgerRecordIds[0] === 'L2')!;
         expect(item).toMatchObject({ category: 'UNEXPLAINED', side: 'NONE', adjustment: '0.00' });
         expect(item.summary).toContain('line 9 of bank.csv');
+        expect(item.summary).toMatch(/ could not be settled: line 9 of bank\.csv was held back and may be the other side of it\. Correct that line in the original file and upload it again on Documents\.$/);
         expect(item.rule).toContain('line 9 of bank.csv');
         expect(r.status).toBe('UNEXPLAINED_DIFFERENCE');
         expect(allPassed(r)).toBe(true);

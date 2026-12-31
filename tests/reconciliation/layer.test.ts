@@ -105,7 +105,8 @@ describe('several months, any one currency', () => {
         expect(r.status).toBe('UNEXPLAINED_DIFFERENCE');
         expect(r.attention.map(i => i.ledgerRecordIds)).toEqual([['L2']]);
         expect(r.totals.unexplained).toBe('-250.00');
-        expect(r.summary).toMatch(/SGD 250\.00 across 1 item could not be explained and has been flagged for your technical team\.$/);
+        expect(r.summary).toMatch(/SGD 250\.00 across 1 item could not be explained and is for you to check\.$/);
+        expect(r.attention[0].summary).toBe('SGD 250.00 recorded on 30 January 2026 should have appeared at the bank by 6 February 2026 but did not. Compare it with the original papers and correct your books.');
         expect(allPassed(r)).toBe(true);
     });
     it('links nothing when a record has more than one candidate', () => {

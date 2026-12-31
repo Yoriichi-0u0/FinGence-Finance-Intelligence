@@ -48,7 +48,7 @@ describe('several months and another currency, end to end', () => {
         const flagged = a.items.filter(i => i.resolution === 'FLAGGED');
         expect(flagged.map(i => [i.row.rowId, i.row.counterparty, !!i.booked])).toEqual([['BANK-Q1-0059', 'Tiong Flour Mills', true], ['BANK-Q1-0101', 'Lucky Star Trading', false]]);
         expect(flagged[0].summary).toBe('Payment of SGD 4,860.00 to Tiong Flour Mills on 16 February 2026: it is 7.3 times the most FinGence has seen paid to Tiong Flour Mills before (SGD 658.19). Check the amount against the invoice from Tiong Flour Mills. Your books hold it as well (GL-Q1-0058).');
-        expect(flagged[1].summary).toBe('Payment of SGD 1,299.00 to Lucky Star Trading on 19 March 2026 looked unusual (unverified counterparty, amount outlier) and your books do not record it. Flagged for your technical team.');
+        expect(flagged[1].summary).toBe('Payment of SGD 1,299.00 to Lucky Star Trading on 19 March 2026 looked unusual (unverified counterparty, amount outlier) and your books do not record it. Find out what it was for and enter it in your accounting system.');
         // A record cleared across months is still confirmed by the books (the February deposit booked in January).
         expect(a.items.find(i => i.row.rowId === 'BANK-Q1-0038')).toMatchObject({ resolution: 'CORROBORATED_BY_BOOKS', booked: { how: 'TIMING_CLEARED' } });
         expect(c.quarantine.map(q => [q.kind, q.reference])).toEqual([['ANOMALY_CANDIDATE', 'BANK-Q1-0059'], ['ANOMALY_CANDIDATE', 'BANK-Q1-0101']]);

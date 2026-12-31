@@ -62,7 +62,7 @@ describe('the full year', () => {
     });
     it('Reports keeps every heading, verdict and open record in sight, and its long tables one step away', () => {
         const first = atFirst(page('reports'));
-        for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', 'All 12 months are fully explained', 'Open for technical review', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
+        for (const said of ['Report scope and purpose', 'Sources', 'Monthly cash breakdown and period total', 'Show all 12 months', 'Reconciliation statements (proposed)', 'All 12 months are fully explained', 'For Finance to check, not in the books', 'Verification and processing evidence', 'Limitations']) expect(first).toContain(said);
         for (const waits of ['Reconciliation statement (proposed) · January 2025', 'Checks passed']) expect(first).not.toContain(waits);
     });
     it('Reports never folds a month that no rule fully explains', () => {
