@@ -82,7 +82,7 @@ const MONTH_WORDS = /\b(january|february|march|april|june|july|august|september|
 const MONTH_NAMES = [['january', 'januari'], ['february', 'februari'], ['march', 'mac'], ['april'], ['may', 'mei'], ['june', 'jun'], ['july', 'julai'], ['august', 'ogos'], ['september'], ['october', 'oktober'], ['november'], ['december', 'disember']];
 /** Accounting conclusions, causes, advice and allegations the cash records cannot support. */
 const CONCLUSIONS = /\b(profit\w*|loss[- ]making|revenues?|income|earnings|margins?|ebitda|expenses?|tax(es|ation)?|vat|gst|sst|solven\w*|insolven\w*|bankrupt\w*|liquidity|healthy|unhealthy|fraud\w*|embezzl\w*|launder\w*|theft|stole|steal\w*|illegal|crim(e|es|inal)|guilty|errors?|mistakes?|intentional\w*|deliberate\w*|because|caused|causes?|due to|likely|probably|perhaps|presumably|possibly|should|recommend\w*|advi[cs]e\w*|must|ought|invest\w*)\b/i;
-const VOCABULARY = new Set(['MYR', 'RM', 'I', 'AI', 'The', 'This', 'These', 'There', 'It', 'In', 'Of', 'On', 'At', 'For', 'From', 'To', 'And', 'With', 'Bank', 'Ledger', 'Money', 'Net', 'Total', 'No', 'None', 'Your', 'All', 'Each', 'A', 'An', 'By', 'As', 'Over', /* The role, as in "for Finance to check". */ 'Finance']);
+const VOCABULARY = new Set(['MYR', 'RM', 'I', 'AI', 'The', 'This', 'These', 'There', 'It', 'In', 'Of', 'On', 'At', 'For', 'From', 'To', 'And', 'With', 'Bank', 'Ledger', 'Money', 'Net', 'Total', 'No', 'None', 'Your', 'All', 'Each', 'A', 'An', 'By', 'As', 'Over']);
 
 /**
  * Ordinary words that may open a sentence. A capital there is only grammar for these; any other opening word may be a name,
@@ -200,7 +200,9 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
     const known = [ctx.catalogue.scope.businessName, ...ctx.catalogue.counterparties];
     const corpus = [...ctx.ownNames ?? [], ctx.question, ...facts.map(f => f.label), ...citedText, ...known].join(' ').toLowerCase();
     const entityProblems: string[] = [];
-    for (const [i, t] of free.entries()) {
+    for (const [i, said] of free.entries()) {
+        // The role, only in this phrase: alone, the word is a name like any other.
+        const t = said.replace(/\bfor Finance to check\b/g, 'to check');
         for (const name of ctx.catalogue.counterparties) if (t.toLowerCase().includes(name.toLowerCase()) && !citedText.some(v => v.includes(name.toLowerCase()))) entityProblems.push(`sentence ${i + 1}: names ${name} without citing a fact about it`);
         const words = (ctx.manySentences ? t.trim().replace(OPENING, (m, before, quote, w) => opensOrdinarily(w) ? before + quote + w.toLowerCase() : m).split(/\s+/) : t.trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z'&]+$/g, '')).filter(w => /^[A-Z]/.test(w));
         for (const w of words) if (!VOCABULARY.has(w) && !corpus.includes(w.toLowerCase())) entityProblems.push(`sentence ${i + 1}: unrecognised name "${w}"`);

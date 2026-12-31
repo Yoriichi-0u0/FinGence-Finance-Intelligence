@@ -161,6 +161,8 @@ describe('the ink look', () => {
     // Shadows on everything, and none of them leads: this style likes that, and the owner wants the eye to go to what needs help.
     it('casts a hard shadow only from what needs a person, from work that is ready for one, and from what can be pressed', () => {
         const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.act', '.need-box', '.press', '.press-solid']);
+        // A rule outside the layers would beat the shadow of what needs a person, whatever it says: a yellow panel on Documents once lost it that way.
+        const outside = css.replace(/@layer [\w, ]+\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\}/g, ''); expect([...outside.matchAll(/([^{}]+)\{[^{}]*box-shadow:(?! none)/g)].map(m => m[1].trim()).filter(s => /^\.[\w-]+$/.test(s))).toEqual(['.paper-flow-paper']); // a drawn sheet of paper, never on a section
         for (const name of ['act', 'need-box', 'press']) expect(drawn(name), name).toMatch(/box-shadow: (\d+px|var\(--need-off, 5px\)) \1 0 var\(--cast\)/); expect(drawn('card')).not.toContain('box-shadow');
         const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')); expect(files.filter(f => /className=\{act \? 'act'|["'` ]act rounded/.test(readFileSync(`components/${f}`, 'utf8'))).sort()).toEqual(['demo/today.tsx', 'workspace/account-menu.tsx']);
     });
@@ -346,6 +348,10 @@ it('shows on the Ask button itself that the assistant is open', () => {
     const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);
     // The edge that was a ring of its own comes from the shared class of every button now, and is white on the dye.
     expect(/id="ask-fin"[\s\S]*?className=\{`dyed press /.test(source)).toBe(true); expect(merged(r => r.selector === '.dyed')['--press-edge']).toBe('#ffffff'); expect(looks?.[1]).toContain('bg-[var(--press)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
+});
+it('leaves the place of a missing cell empty: each cell draws its own lines, and no dark ground shows through', () => {
+    const flat = css.replace(/\s+/g, ' '), grounds = [...flat.matchAll(/\.ruled \{([^}]*)\}/g)].map(m => m[1]).join(' ');
+    expect(grounds).toContain('background: var(--tone-section)'); expect(grounds).toContain('overflow: clip'); expect(flat).toMatch(/\.ruled > \* \{ [^}]*box-shadow: 0 0 0 2px var\(--border-strong\)/);
 });
 it('writes dark on the teal of the older engines where that is pale, whatever ink they ask for themselves', () => {
     // They write white on it, which was 1.6 to 1 in the dark theme. In a layer before the utilities, or `!text-white` would win.
