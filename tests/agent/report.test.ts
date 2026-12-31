@@ -27,7 +27,7 @@ const say = (change: (f: Record<keyof typeof FACT, string>) => Said = () => ({})
     const f = Object.fromEntries(Object.entries(FACT).map(([k, label]) => [k, factOf(sent, label)])) as Record<keyof typeof FACT, string>;
     const all: Said = {
         summary: [`Net cash movement was {${f.cash}.net}.`, f.cash], cash: [`Money in was {${f.cash}.moneyIn} and money out {${f.cash}.moneyOut}.`, f.cash],
-        reconciliation: [`The rules settled {${f.books}.settledByRules} of {${f.books}.exceptions} differences.`, f.books], review: [`{${f.unusual}.candidates} records looked unusual.`, f.unusual],
+        reconciliation: [`{${f.books}.onBothSides} payments and receipts are on both sides, and {${f.books}.entriesReady} entries are ready to enter.`, f.books], review: [`{${f.unusual}.candidates} records looked unusual.`, f.unusual],
         outlook: [`For {${f.plan}.period}, the plan is a net cash movement of {${f.plan}.net}. It is a plan, not a promise.`, f.plan], ...change(f),
     };
     return { usage, content: [{ type: 'text', text: JSON.stringify({ kind: 'ANSWER', parts: Object.entries(all).filter(([, v]) => v[0]).map(([about, [text, cite]]) => ({ about, sentences: [{ text, cites: [cite] }] })), links: [], nextStep: null }) }] };

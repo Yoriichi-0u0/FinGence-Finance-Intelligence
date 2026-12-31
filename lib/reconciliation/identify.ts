@@ -13,8 +13,7 @@
  */
 import { INTEREST_RECEIVED, payeeKey, type BooksEntry, type CashClassification } from '../cash-classification/classify';
 import { comparableName as sameName, COUNTERPARTY_NOT_STATED, namesCounterparty } from '../poc-anomalies/source';
-import { money } from '../poc-reconciliation/statement';
-import { NOTHING_OPEN, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome, type ResolvedItem } from './reconcile';
+import { isUnidentified as isOpen, summarize, TO_BE_IDENTIFIED, type CorrectingEntry, type ReconciliationOutcome, type ResolvedItem } from './reconcile';
 
 /** How many matched entries a payee needs before the books' account for it counts: one could be a one-off. */
 export const EARLIER_RECORDS = 2;
@@ -22,12 +21,9 @@ export const IDENTIFY_RULE = `A receipt or payment missing from the books takes 
 
 type Purpose = { account: string; summary: string; rule: string };
 const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
-const cents = (value: string) => BigInt(value.replace('.', ''));
-const abs = (v: bigint) => (v < 0n ? -v : v);
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** The payee the bank states, or null: a record without one shares a placeholder with every other, which is not a payee. */
 const payeeOf = (row: CashClassification['rows'][number]) => namesCounterparty(row) ? row.counterparty.trim() : null;
-const isOpen = (e: CorrectingEntry) => MARKS.has(e.debit.account) || MARKS.has(e.credit.account);
 
 /**
  * Bank record → what it was for, for every record the books or the bank's own wording can name.
@@ -75,7 +71,7 @@ export function identifyEntries(o: ReconciliationOutcome, k: CashClassification,
         return { ...i, summary: `${i.summary} The bank shows it ${payee ? `${row.signedCents.startsWith('-') ? 'to' : 'from'} ${payee} ${when}` : `${when} without a name`}.` };
     };
     const named = { ...o, entries: o.entries.map(entry), periods: o.periods.map(p => ({ ...p, items: p.items.map(item), entries: p.entries.map(entry) })), rules: [...o.rules, IDENTIFY_RULE] };
-    return { ...named, summary: withOpen(named) };
+    return { ...named, summary: summarize(named) };
 }
 
 /** The items whose entry is still "to be identified": nothing says what the money was for. */
@@ -84,22 +80,5 @@ export function unidentifiedItems(o: ReconciliationOutcome | null): ResolvedItem
     const open = new Set(o.entries.filter(isOpen).map(e => e.id));
     return o.periods.flatMap(p => p.items).filter(i => i.entryIds.some(id => open.has(id)));
 }
-/** Prepared entries whose account nobody knows yet. Today counts them apart from the others, so Reconciliation has to say how many they are. */
-export const waitingEntries = (o: ReconciliationOutcome) => o.entries.filter(isOpen).length;
 /** An entry whose account nobody knows waits for one thing: that somebody finds out what the money was for. Today and Reconciliation say it in these words. */
 export const untilKnown = (n: number) => n === 1 ? 'waits until you know what it was for' : 'wait until you know what they were for';
-/** That bank and books agree once the prepared entries are posted, and how many of those wait until somebody knows what they were for. */
-export const withEntries = (all: number, waiting: number) => `With the ${all === 1 ? 'entry' : `${all} entries`} FinGence prepared, they agree.${!waiting ? '' : all === 1 ? ` It ${untilKnown(1)}.` : ` ${waiting === all ? 'All' : waiting} of them ${untilKnown(waiting)}.`}`;
-/** Differences settled without a person: timing items, and corrections whose account is known. */
-export const settledDifferences = (o: ReconciliationOutcome) => o.totals.timing + o.totals.resolutions.ENTRY_PREPARED - unidentifiedItems(o).length;
-
-/** The summary with what is still open, in place of "nothing needs your attention". */
-function withOpen(o: ReconciliationOutcome): string {
-    const open = unidentifiedItems(o);
-    if (!open.length || o.status === 'CHECKS_FAILED') return o.summary;
-    const total = money(open.reduce((t, i) => t + abs(cents(i.effect)), 0n), o.scope.currency), receipts = open.filter(i => i.category === 'RECEIPT_NOT_IN_LEDGER').length;
-    const what = receipts === 0 ? 'payment' : receipts === open.length ? 'receipt' : null;
-    const still = open.length === 1 ? `1 ${what} of ${total} still needs you: nothing in your books says what it was for.`
-        : `${open.length} ${what ? `${what}s` : 'payments and receipts'} (${total} in total) still need you: nothing in your books says what they were for.`;
-    return `${o.summary.endsWith(NOTHING_OPEN) ? o.summary.slice(0, -NOTHING_OPEN.length).trimEnd() : o.summary} ${still}`;
-}

@@ -128,6 +128,8 @@ describe('the page itself', () => {
         const context = await processDocuments(SAMPLE_FILES.map(read)), s = readShowcase(context)!;
         const html = renderToStaticMarkup(createElement(Journey, { sample: s, context, meet: () => undefined })), rows = html.split('<li ').filter(x => x.includes('--need')); expect(rows).toHaveLength(1);
         const open = s.unusual.items.filter(x => !x.explained); expect(open).toHaveLength(1); expect(text(`<li ${rows[0]}`)).toContain(open[0].who); expect(text(`<li ${rows[0]}`)).toContain('Needs a person');
+        // The number that stands at the top of the page, not split into those of the same day and the others.
+        const sides = text(html.slice(html.indexOf('How the two sides compare'), html.indexOf('See it in the cloth'))); expect(sides).toMatch(/On both sides, 4 of them on different dates\s+51/); expect(sides).toMatch(/Entry prepared\s+6/); expect(sides).not.toMatch(/Agrees|\b47\b/);
         expect(html.match(/data-result=""/g)).toHaveLength(8); expect(page(true)).not.toContain('--need');
     });
     it('waits for the sample before it can be checked, so nobody misses the two sides meeting', () => {

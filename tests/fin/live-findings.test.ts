@@ -39,19 +39,20 @@ describe('every lookup says which months it covers', () => {
 
 describe('what the first matching pass left is not what is still open', () => {
     const q = 'What is the difference between the bank statement and the ledger?';
-    it('the reconciliation says how many of its exceptions the rules settled afterwards, and how each one was', () => {
+    it('the reconciliation counts as every page does, and says of each record it lists what became of it', () => {
         const [head, ...items] = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
-        expect(Object.fromEntries(['exceptions', 'settledByRules'].map(k => [k, formatValue(head.fields[k])]))).toEqual({ exceptions: '9', settledByRules: '9' });
-        // The quarter's flagged payment has a prepared entry and still needs a person, so it does not count as settled.
+        const shown = (f: Fact) => ['onBothSides', 'entriesReady', 'notAtBank'].map(k => formatValue(f.fields[k]));
+        expect(shown(head)).toEqual(['51', '6', '2']);
+        // The quarter's flagged payment has a prepared entry and still needs a person, so its entry is not among the three that are ready.
         const [q1, ...rows] = facts(quarter, 'reconciliation', { status: 'BANK_ONLY' });
-        expect([formatValue(q1.fields.exceptions), formatValue(q1.fields.settledByRules)]).toEqual(['13', '12']);
+        expect(shown(q1)).toEqual(['107', '3', '1']);
         expect(rows.filter(f => formatValue(f.fields.settled) === 'Still needs a person').map(f => formatValue(f.fields.bankRecord))).toEqual(['BANK-Q1-0101']);
         for (const f of items) expect(formatValue(f.fields.settled), f.label).toMatch(/^(Matched|Timing difference|Correcting entry)/);
     });
     it('"9 items are still unexplained" no longer passes', () => {
         const all = facts(month, 'reconciliation', { status: 'ALL_EXCEPTIONS' });
-        for (const text of ['{F1.matched} records matched, and {F1.exceptions} items are still unexplained.', '{F1.exceptions} items are still exceptions.', 'The largest unexplained item is {F2.bankRecord}.']) expect(check(month, q, all, text, 'F1', 'F2'), text).toMatch(/^CHECK_STILL_OPEN/);
-        for (const text of ['{F1.matched} records matched, and {F1.settledByRules} differences were settled by a stated rule.', '{F1.exceptions} records did not match in the initial pass.']) expect(check(month, q, all, text, 'F1'), text).toBeNull();
+        for (const text of ['{F1.onBothSides} records are on both sides, and {F1.notAtBank} items are still unexplained.', '{F1.notAtBank} items are still exceptions.', 'The largest unexplained item is {F2.bankRecord}.']) expect(check(month, q, all, text, 'F1', 'F2'), text).toMatch(/^CHECK_STILL_OPEN/);
+        for (const text of ['{F1.onBothSides} payments and receipts are on both sides, and {F1.entriesReady} entries are ready to enter.', '{F1.notAtBank} payments are not at the bank yet.']) expect(check(month, q, all, text, 'F1'), text).toBeNull();
         const open = facts(month, 'exceptions', {});
         expect(check(month, q, open, 'There are {F1.items} unexplained differences.', 'F1')).toBeNull();
     });

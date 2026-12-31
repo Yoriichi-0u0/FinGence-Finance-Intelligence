@@ -4,6 +4,7 @@
  * model only words sentences with placeholders, and the same answer gate as every grounded answer fills each figure
  * from the records or withholds the paragraph. Works for any run the Data page processed, whatever the document format.
  */
+import { tally } from '../reconciliation/tally';
 import type { AiFeature } from '../ai-calls/features';
 import type { GroundedRun, QaModel } from '../grounded-qa/client';
 import { COMMENTARY_QUESTION, writeFixed } from '../grounded-qa/commentary';
@@ -50,20 +51,15 @@ export function comparisonFacts(index: GroundingIndex): Omit<Fact, 'id' | 'query
     ];
 }
 
-/**
- * What the reconciliation layer did with the matcher's exceptions: matched late or by amount, cleared as timing,
- * resolved by a prepared correcting entry, or still unexplained. The matcher's own exception count is not what
- * remains open, so the report states both, from the completed reconciliation.
- */
+/** How bank and books stand, each payment and receipt counted once: the numbers every page gives. */
 export function resolutionFacts(index: GroundingIndex): Omit<Fact, 'id' | 'query'>[] {
-    const o = index.context.outputs, res = o.resolution, rec = o.reconciliation;
-    if (!res || !rec) return [];
-    const n = res.totals.resolutions, exceptions = rec.results.filter(r => r.status !== 'MATCH_EXACT' && r.status !== 'MATCH_DATE_SHIFT').length;
+    const res = index.context.outputs.resolution, t = tally(index.context);
+    if (!res || !t) return [];
     return [{
-        label: 'Reconciliation outcome after FinGence\u2019s stated rules (exception items, not transactions)', primary: 'unexplained',
+        label: 'How bank and books stand, each payment and receipt counted once', primary: 'onBothSides',
         fields: {
-            matcherExceptions: count(exceptions), matchedLate: count(n.MATCHED_LATE + n.MATCHED_BY_AMOUNT), timingCleared: count(n.TIMING_CLEARED), timingNextStatement: count(n.TIMING_OPEN),
-            entriesPrepared: count(res.totals.entries), unexplained: count(n.UNEXPLAINED), unexplainedAmount: money(toCents(res.totals.unexplained), index.currency),
+            onBothSides: count(t.both), onDifferentDates: count(t.otherDay), entriesReady: count(t.entries), notAtBank: count(t.notAtBank), openAgainstBooks: count(t.open),
+            unexplained: count(res.totals.resolutions.UNEXPLAINED), unexplainedAmount: money(toCents(res.totals.unexplained), index.currency),
         },
         sources: [{ kind: 'RECONCILIATION', id: 'resolution' }],
     }];
@@ -105,7 +101,7 @@ export const AI_REPORT_SECTIONS: readonly AiReportSection[] = [
     },
     {
         id: 'reconciliation', title: 'Reconciliation with the books',
-        question: 'Describe the reconciliation of the bank statement with the books in up to three short sentences, each citing at most three facts: the bank and ledger difference, how many records matched, and how many matcher exceptions the stated rules resolved and how many remain unexplained.',
+        question: 'Describe the reconciliation of the bank statement with the books in up to three short sentences, each citing at most three facts: the difference, how many payments and receipts are on both sides, how many entries are ready to enter, and how many records are open between bank and books.',
         queries: () => [{ tool: 'reconciliation', status: 'ALL_EXCEPTIONS' }],
         extra: resolutionFacts,
     },

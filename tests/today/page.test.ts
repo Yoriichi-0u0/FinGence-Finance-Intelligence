@@ -161,6 +161,16 @@ describe('what it must never offer', () => {
     it('does not say that AI made what plain rules made', () => { expect(text).toContain('rule-based processing in your browser, not live AI'); expect(text.replaceAll('not live AI', '')).not.toMatch(/\bAI\b|\bFin (checked|prepared|drafted|matched)/); });
 });
 
+describe('a month that agrees and still holds something to look at', () => {
+    it('carries a small yellow count, says so in words, and stays a month that agrees', () => {
+        const c = flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)), list = readToday(c)!.months!.list, held = list.filter(m => m.look && m.state === 'agrees'), html = draw(c), part = html.slice(html.indexOf('id="months"'), html.indexOf('id="cloth"'));
+        expect(held.length).toBeGreaterThan(0); for (const m of held) expect(words(part)).toMatch(new RegExp(`${m.name.slice(0, 3)} Agrees ${m.look} , ${m.look} ${m.look === 1 ? 'needs' : 'need'} you`));
+        // On a phone, where the words under a month are left out, a line below names it.
+        expect(words(part)).toContain(`To check: ${held.map(m => m.name).join(', ')}`);
+        const calm = draw(settled(year)), months = calm.slice(calm.indexOf('id="months"'), calm.indexOf('id="cloth"')); expect(words(months)).not.toMatch(/To check|needs? you/);
+    });
+});
+
 describe('Anomalies', () => {
     const anomalies = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'anomalies', context: c }))); }, band = (h: string) => h.slice(h.indexOf('selvedge'), h.indexOf('aria-label="Already settled"'));
     it('shows what is flagged on the band, with the one next step, as Today does', () => {

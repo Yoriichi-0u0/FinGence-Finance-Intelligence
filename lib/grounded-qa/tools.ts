@@ -9,6 +9,7 @@ import { ANOMALY_RULES } from '../anomalies/rules';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 import { toCents, type SourceRow } from '../poc-anomalies/source';
 import { rankPayees, type PayeeTotal } from '../payees';
+import { tally } from '../reconciliation/tally';
 import { QA_VERSION, MAX_FACTS, CATALOGUE_MONTHS, type Catalogue, type ToolCall } from './contracts';
 import { count, money, text, type Fact, type SourceRef, type Value } from './facts';
 
@@ -17,6 +18,8 @@ const STATUS_LABEL: Record<string, string> = {
     AMOUNT_MISMATCH_REVIEW: 'Amount mismatch (review)', AMBIGUOUS_DUPLICATE_LEDGER: 'Ambiguous duplicate ledger entry', REFERENCE_MISMATCH_REVIEW: 'Reference mismatch (review)',
 };
 const MATCHED = new Set(['MATCH_EXACT', 'MATCH_DATE_SHIFT']);
+/** The records the reconciliation lookup reads its list from: one kind, or all that exact matching left. */
+export const listedFor = (rec: NonNullable<ProcessingContext['outputs']['reconciliation']>, status: string) => rec.results.filter(r => status === 'ALL_EXCEPTIONS' ? !MATCHED.has(r.status) : r.status === status);
 
 export type GroundingIndex = {
     processingId: string; scope: Catalogue['scope']; currency: string;
@@ -101,11 +104,11 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
         case 'reconciliation': {
             const rec = o.reconciliation;
             if (!rec) return [{ label: 'Reconciliation', primary: 'status', fields: { status: text(o.reconciliationView.status === 'UNAVAILABLE' ? o.reconciliationView.reason : 'Unavailable') }, sources: [] }];
-            const items = rec.results.filter(r => q.status === 'ALL_EXCEPTIONS' ? !MATCHED.has(r.status) : r.status === q.status);
+            const items = listedFor(rec, q.status);
             const bank = new Map(rec.rows.bank.map(r => [r.recordId, r])), ledger = new Map(rec.rows.ledger.map(r => [r.recordId, r]));
             // The reconciliation covers only the months both documents cover: label it with those months, and disclose
             // any statement month left out, so a partial reconciliation is never presented as the whole period's.
-            const reconciled = o.periods.length ? o.periods.map(p => p.period) : [rec.scope.period];
+            const stand = tally(index.context, index.statementMonths), reconciled = o.periods.length ? o.periods.map(p => p.period) : [rec.scope.period];
             // Bounded: the label stays within the gateway's 160 characters; the months left out go in a field (≤ 400).
             const side = (k: 'BANK' | 'LEDGER') => o.notReconciled.filter(n => n.side === k).map(n => n.period);
             const left = [['bank statement only', side('BANK')], ['books only', side('LEDGER')]] as const, omitted = o.notReconciled.length;
@@ -114,8 +117,10 @@ function run(index: GroundingIndex, q: ToolCall): Draft[] {
                 fields: {
                     reconciledMonths: text(reconciled.join(', ')), ...(omitted ? { notReconciled: text(`Not in these figures, because only one document covers ${omitted === 1 ? 'it' : 'them'}: ${left.filter(([, m]) => m.length).map(([who, m]) => `${who} ${m.join(', ')}`).join('; ')}`) } : {}),
                     difference: money(toCents(rec.cashMovement.signedDifference), currency), bankMovement: money(toCents(rec.cashMovement.bank), currency), ledgerMovement: money(toCents(rec.cashMovement.ledger), currency),
-                    matched: count(rec.counts.MATCH_EXACT + rec.counts.MATCH_DATE_SHIFT), exceptions: count(rec.results.filter(r => !MATCHED.has(r.status)).length), selected: count(items.length),
-                    ...Object.fromEntries(Object.entries(rec.counts).map(([s, n]) => [s.toLowerCase().replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()), count(n)])),
+                    // The numbers every page gives, and no other count beside them: a figure that is not here cannot stand under their words. How many bank
+                    // records there are is with the share of them (cash_ratios). What exact matching left is told only for the one kind that was asked for.
+                    ...(stand ? { onBothSides: count(stand.both), entriesReady: count(stand.entries), notAtBank: count(stand.notAtBank) } : {}),
+                    ...(q.status === 'ALL_EXCEPTIONS' ? {} : { exactMatchingCount: count(items.length) }),
                 },
                 sources: [{ kind: 'RECONCILIATION', id: 'summary' }],
             };

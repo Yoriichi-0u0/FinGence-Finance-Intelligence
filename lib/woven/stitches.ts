@@ -13,7 +13,7 @@ import { NOT_IN_BOOKS } from '../cash-classification/classify';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
 import type { CashSourceRow } from '../poc-reconciliation/contracts';
-import type { ResolvedItem } from '../reconciliation/reconcile';
+import { isUnidentified, type ResolvedItem } from '../reconciliation/reconcile';
 import { namesCounterparty } from '../poc-anomalies/source';
 
 export const STITCH_KINDS = ['agrees', 'dates', 'drafted', 'loose', 'waiting', 'apart'] as const;
@@ -38,7 +38,7 @@ export type Stitch = {
     payee: string; what: string; thread: number;
 };
 export type Group = { name: string; thread: number; payees: string[] };
-export type Woven = { stitches: Stitch[]; groups: Group[]; counts: Record<StitchKind, number>; months: string[]; currency: string };
+export type Woven = { stitches: Stitch[]; groups: Group[]; counts: Record<StitchKind, number>; /** Entries that are ready, which can be more than the payments they correct: one that is booked three times takes two. */ entries: number; months: string[]; currency: string };
 
 /** The five largest categories get a thread each; everything smaller shares the sixth. */
 const NAMED = 5;
@@ -112,7 +112,7 @@ export function weave(c: ProcessingContext | null): Woven | null {
     }).sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || a.id.localeCompare(b.id));
     const counts = Object.fromEntries(STITCH_KINDS.map(k => [k, stitches.filter(s => s.kind === k).length])) as Record<StitchKind, number>;
     const months = [...new Set(stitches.flatMap(s => [...(s.bank ? [s.bank] : []), ...s.books].map(x => x.date.slice(0, 7))))].sort();
-    return { stitches, groups, counts, months, currency: c.scope.currency };
+    return { stitches, groups, counts, entries: o.resolution?.entries.filter(e => !isUnidentified(e)).length ?? 0, months, currency: c.scope.currency };
 }
 
 /** The day a stitch sits on: the bank's when the bank holds it, otherwise the books'. */

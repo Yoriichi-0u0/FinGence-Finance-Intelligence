@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { qaFacts } from '../../lib/demo/questions';
+import { stageResult } from '../../lib/demo/stage-result';
+import { narrateStage } from '../../lib/fin/narrate';
 import { answerQuestion } from '../../lib/poc-finance-qa/answer';
 
 const text = (name: string) => readFileSync(join('public/demo', name), 'utf8');
@@ -51,6 +53,14 @@ describe('one-action processing of the public synthetic documents', () => {
         expect(c.outputs.resolution!.totals.resolutions).toEqual({ MATCHED_LATE: 0, MATCHED_BY_AMOUNT: 1, TIMING_CLEARED: 0, TIMING_OPEN: 2, ENTRY_PREPARED: 6, UNEXPLAINED: 0 });
         expect(c.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION')).toEqual([]);
         expect(c.stages.find(s => s.id === 'RECONCILE')!.summary).toBe('50 outcomes matched automatically; 9 exceptions resolved by stated rules (6 correcting entries prepared); 0 unexplained.');
+        // A page and the report name it as the first pass, or its 50 would stand beside the 51 that are on both sides.
+        expect(c.stages.filter(s => stageResult(s) !== s.summary).map(s => [s.id, stageResult(s)])).toEqual([['RECONCILE', 'First pass, month by month: 50 outcomes matched automatically. Stated rules then took up the rest.']]);
+        // What the rules did afterwards is not the first pass, and its entries are counted otherwise. Months that were not compared stay.
+        const say = (summary: string) => stageResult({ id: 'RECONCILE', summary });
+        expect(say('12 months reconciled (2025-01/2025-12); 608 outcomes matched automatically; 34 exceptions resolved by stated rules (18 correcting entries prepared); 0 unexplained.')).toBe('12 months reconciled (2025-01/2025-12). First pass, month by month: 608 outcomes matched automatically. Stated rules then took up the rest.');
+        expect(say('2 months reconciled (2026-01/2026-02); 60 outcomes matched automatically; 5 exceptions resolved by stated rules (2 correcting entries prepared); 1 unexplained and flagged. Not reconciled, one side only: 2026-03 (bank only, 37 records).')).toBe('2 months reconciled (2026-01/2026-02). First pass, month by month: 60 outcomes matched automatically. Stated rules then took up the rest. Not reconciled, one side only: 2026-03 (bank only, 37 records).');
+        expect(say('Not run: no ledger.')).toBe('Not run: no ledger.');
+        expect(narrateStage(c.stages.find(s => s.id === 'RECONCILE')!).detail).toMatch(/^First pass, month by month: 50 outcomes matched automatically\. /);
         const ambiguous = snapshot.results.find(r => r.status === 'AMBIGUOUS_DUPLICATE_LEDGER')!;
         expect(ambiguous.ledgerRecordIds).toHaveLength(2);
         // The six anomaly candidates are all recorded in the books with the same amounts. That settles five; an amount far above all others does not become usual by being booked.

@@ -20,9 +20,10 @@ import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { unidentifiedItems, untilKnown } from '../reconciliation/identify';
 import { entryGroups } from '../reconciliation/entry-groups';
-import { TO_BE_IDENTIFIED, type ReconciliationOutcome } from '../reconciliation/reconcile';
+import { isUnidentified, type ReconciliationOutcome } from '../reconciliation/reconcile';
+import { monthsAgree, tally, type MonthTally, type Tally } from '../reconciliation/tally';
 import { itemOf } from '../workspace/work';
-import { centsOf, dateOf, KIND, weave, type Stitch, type StitchKind, type Woven } from '../woven/stitches';
+import { centsOf, dateOf, KIND, weave, type StitchKind, type Woven } from '../woven/stitches';
 
 /** Something to know that is not one payment, so it has no place on the cloth. */
 export type Note = { level: 'attention' | 'caution'; count?: string; title: string; detail: string; href: string; verb: string };
@@ -40,7 +41,7 @@ export type Cash = {
     candles: boolean;
     line: { of: 'balance' | 'movement'; by: 'month' | 'day'; observed: Point[]; planned: Planned[] };
 };
-export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string };
+export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string; /** Payments and receipts that both sides hold and somebody still has to look at. They hold no month back, so a month that agrees can have some. */ look: number };
 export type Today = {
     business: string; currency: string; period: string; headline: string; woven: Woven;
     compared: { bank: number; books: number; both: number };
@@ -78,12 +79,10 @@ const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check
     : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers and correct your books. Then upload the new ledger on Documents.'
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
 
-const MARKS: ReadonlySet<string> = new Set(Object.values(TO_BE_IDENTIFIED));
-
 export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
     // Every record whose entry waits needs a person as well, so it is never a second thing. It is named only where both are the one and the same.
     const open = new Set(needing.map(o => o.id)), waits = unidentifiedItems(r).map(i => `bank:${i.bankRecordId}`).filter(id => open.has(id));
-    const all = r?.entries ?? [], named = all.filter(e => !MARKS.has(e.debit.account) && !MARKS.has(e.credit.account)), waiting = all.length - named.length, alone = needing.length === 1 && waits.length === 1 && waiting === 1 ? needing[0] : null;
+    const all = r?.entries ?? [], named = all.filter(e => !isUnidentified(e)), waiting = all.length - named.length, alone = needing.length === 1 && waits.length === 1 && waiting === 1 ? needing[0] : null;
     if (!named.length) return null;
     return {
         title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting,
@@ -124,25 +123,10 @@ export function nextNet(o: ProcessingContext['outputs']): { net: string; detail:
     return next && { net: next.net, detail: `${monthName(next.period)}, ${next.from === 'CASH_PLAN' ? 'from the cash plan' : 'six-month average'}` };
 }
 
-/** How many months that do not agree yet are named before the rest are counted. */
-const NAMED_MONTHS = 3;
-function monthsOf(c: ProcessingContext, open: Stitch[]): Today['months'] {
-    const r = c.outputs.resolution, alone = new Set(c.outputs.notReconciled.map(n => n.period)), all = [...new Set([...c.scope!.months, ...alone])].sort();
-    if (!r || all.length < 2) return null;
-    const said: string[] = [];
-    const list = all.map((period): Month => {
-        const waits = open.filter(s => dateOf(s).startsWith(period)), status = r.periods.find(p => p.period === period)?.status, name = monthName(period, !oneYear(all));
-        if (alone.has(period)) { said.push(`${name} was not compared.`); return { period, name, state: 'apart', word: 'Not compared' }; }
-        if (waits.length) { said.push(`${name} waits for ${waits.length === 1 ? waits[0].payee : `${waits.length} records`}.`); return { period, name, state: 'loose', word: 'Waits' }; }
-        if (r.status !== 'CHECKS_FAILED' && (status === 'BALANCED' || status === 'BALANCED_AFTER_ENTRIES')) return { period, name, state: 'agrees', word: 'Agrees' };
-        said.push(`The checks for ${name} did not all pass.`);
-        return { period, name, state: 'loose', word: 'Not confirmed' };
-    });
-    const done = list.filter(m => m.state === 'agrees').length, rest = said.length - NAMED_MONTHS, where = done === all.length ? 'every month' : `${done} ${many(done, 'month')}`;
-    return {
-        title: done === all.length ? `All ${done} months agree` : done ? `${done} of ${all.length} months ${many(done, 'agrees', 'agree')}` : 'No month agrees yet', list,
-        detail: [...(done ? [`${r.entries.length ? 'With the prepared entries, books' : 'Books'} and bank agree in ${where}.`] : []), ...said.slice(0, NAMED_MONTHS), ...(rest > 0 ? [`${rest} more ${many(rest, 'month waits', 'months wait')}.`] : [])].join(' '),
-    };
+const MONTH: Record<MonthTally['state'], Pick<Month, 'state' | 'word'>> = { AGREES: { state: 'agrees', word: 'Agrees' }, WAITS: { state: 'loose', word: 'Waits' }, NOT_COMPARED: { state: 'apart', word: 'Not compared' }, FAILED: { state: 'loose', word: 'Not confirmed' } };
+function monthsOf(t: Tally | null): Today['months'] {
+    const said = t && monthsAgree(t), year = !!t && !oneYear(t.months.map(m => m.period));
+    return said && { ...said, list: t!.months.map(m => ({ period: m.period, name: monthName(m.period, year), ...MONTH[m.state], look: m.look.length })) };
 }
 
 /** Everything Today shows for a run, or null when the run has no results to show. */
@@ -179,17 +163,17 @@ export function readToday(c: ProcessingContext | null): Today | null {
         : heldRows ? `${inWords(heldRows)} ${many(heldRows, 'row')} could not be read`
         : explained ? `Every payment and receipt ${during} is explained` : `Most of the money ${during} is accounted for`;
 
-    const k = woven.counts, both = k.agrees + k.dates, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
+    const count = tally(c), both = count?.both ?? 0, waiting = count?.notAtBank ?? 0, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
         business: s.businessName, currency: s.currency, period, headline, woven, open, openAs: n ? `${inWords(n).toLowerCase()} ${many(n, kind)}` : null, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },
         settled: [
             { label: 'On both sides', value: String(both), kind: 'agrees' as const, href: '/transactions' },
             ...(entries ? [{ label: 'Entries prepared', value: String(entries.count), kind: 'drafted' as const, href: '#entries' }] : []),
-            ...(k.waiting ? [{ label: KIND.waiting.title, value: String(k.waiting), kind: 'waiting' as const, href: '/reconciliation#reconciliation-outcome' }] : []),
+            ...(waiting ? [{ label: KIND.waiting.title, value: String(waiting), kind: 'waiting' as const, href: '/reconciliation#reconciliation-outcome' }] : []),
             ...(known ? [{ label: 'Looked unusual, in your books', value: String(known), href: '/anomalies' }] : []),
         ],
         confidence: confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'No figure', checks: { passed: checks.filter(x => x.passed).length, total: checks.length },
-        spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals), months: monthsOf(c, hung.map(h => h.stitch)),
+        spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals), months: monthsOf(count),
     };
 }

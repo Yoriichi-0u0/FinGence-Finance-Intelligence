@@ -72,8 +72,6 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <p className="min-w-0 max-w-[100ch] flex-1 basis-72 text-pretty text-[15px] leading-[1.55] text-[var(--muted)] @[46rem]:text-[16px]">FinGence checked <Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. {t.compared.both} are on both sides. {n || entries ? <span className="sm:block"><b className="font-semibold text-[var(--ink)]">{notes.length ? 'Also left for you:' : 'Left for you:'}</b> {n ? `${t.openAs} to check${entries ? ', and ' : ''}` : null}{entries ? <><a href="#entries" className={link}>{entries.count === 1 ? 'one entry' : `${entries.count} entries`}</a> to enter</> : null}.</span> : notes.length ? null : 'Nothing is open.'}</p>
             <FinOffer keeps className="shrink-0 sm:ml-auto" />
         </div>
-        {/* After what is open: an offer to look into it never pushes it off the first screen. */}
-        <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         {entries ? <Line id="entries" sign="entry" title={entries.title} act say={<b className="font-semibold text-[var(--ink)] sm:inline-block sm:bg-[var(--ink)] sm:px-3.5 sm:py-2 sm:text-[var(--tone-section)] print:p-0 print:text-[var(--ink)]">For you to enter</b>} under={entries.waiting ? <Link href="/reconciliation#reconciliation-outcome" className={waits}>{entries.waits}<ArrowRight aria-hidden="true" size={16} className="ml-auto shrink-0" /></Link> : null}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
                 <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank, so FinGence prepared them from stated rules. Nothing is posted.</p>
@@ -86,6 +84,8 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                 <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each one and its reason</Link></div>
             </div>
         </Line> : null}
+        {/* After both kinds of work that are left: what Fin offers never stands between them, nor pushes the first off the screen. */}
+        <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <Settled t={t} c={c} />
 
         <Part id="cash" sign="cash" title={cash.title} figure={<CashLine line={cash.line} />}>
@@ -219,15 +219,17 @@ function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
     </section>;
 }
 
-/** Every month as one small stitch, in rows of up to twelve, so a year is a glance; on a phone with its letter, as over the picture. One that does not agree yet is yellow; where there is no room for its word under it, a line below says it. */
+/** Every month as one small stitch, in rows of up to twelve, so a year is a glance; on a phone with its letter, as over the picture. One that does not agree yet is yellow, and one that agrees and still holds something to look at carries a small count; where there is no room for its word under it, a line below says it. */
 function Months({ list }: { list: Month[] }) {
-    const many = list.length > 4, open = list.filter(m => m.state !== 'agrees');
-    return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
+    const many = list.length > 4, open = list.filter(m => m.state !== 'agrees'), look = list.filter(m => m.state === 'agrees' && m.look);
+    return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`relative min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
         <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
         <p data-letter={many ? m.name[0] : undefined} className={`mt-1 font-semibold ${many ? 'text-xs before:content-[attr(data-letter)] @[46rem]:text-[15px] @[46rem]:before:content-none print:before:content-none' : 'text-[15px]'}`}><abbr title={m.name} className={`no-underline ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''}`}>{m.name.slice(0, 3)}</abbr></p>
         <p className={`text-note ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
+        {/* Bank and books agree about it, and somebody still has to look: the count of the menu, not the yellow of a month that waits. */}
+        {!waits && m.look ? <><span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 grid h-5 min-w-5 place-items-center rounded-md bg-[var(--need)] px-1 text-xs font-bold tabular-nums text-[var(--on-need)] ring-[1.5px] ring-[var(--need-edge)] @[46rem]:top-0 @[46rem]:ml-4 @[46rem]:translate-x-0">{m.look}</span><span className="sr-only">, {m.look} {m.look === 1 ? 'needs' : 'need'} you</span></> : null}
     </li>; })}</ul>
-        {many && open.length ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}</div> : null}
+        {many && (open.length || look.length) ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}{look.length ? <p><b className="font-semibold">To check:</b> {look.map(m => m.name).join(', ')}</p> : null}</div> : null}
     </>;
 }
 

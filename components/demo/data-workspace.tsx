@@ -11,7 +11,8 @@ import { needsYou } from '@/lib/demo/attention';
 import { MAX_RUN_DOCUMENTS, onceEach, tooManyFiles } from '@/lib/document-ingestion/limits';
 import { JoinedFilesPanel, NotJoinedPanel } from './joined-files';
 import { STAGE_TITLES, type DocumentInput, type StageId } from '@/lib/demo/pipeline';
-import { settledDifferences } from '@/lib/reconciliation/identify';
+import { stageResult } from '@/lib/demo/stage-result';
+import { entriesReady, tally } from '@/lib/reconciliation/tally';
 import { nextNet, readToday } from '@/lib/today';
 import { fellShort, traceOf } from '@/lib/fin/narrate';
 import { keepsRun, useDemoProcessing } from './context';
@@ -94,7 +95,7 @@ export default function DemoDataWorkspace() {
     }
     const stages = (Object.keys(STAGE_TITLES) as StageId[]).map(id => ({ id, title: STAGE_TITLES[id], stage: liveStages.find(s => s.id === id) }));
     const ended = status === 'ready' || status === 'failed';
-    const scope = context?.scope, out = context?.outputs, next = out ? nextNet(out) : null, toExplain = needsYou(context).filter(x => x.reconciliation).length;
+    const scope = context?.scope, out = context?.outputs, next = out ? nextNet(out) : null, sides = tally(context), toExplain = needsYou(context).filter(x => x.reconciliation).length;
 
     const stageDone = stages.filter(x => x.stage).length;
     const quarantinedRun = ended && (status === 'failed' || context?.status === 'QUARANTINED');
@@ -210,7 +211,7 @@ export default function DemoDataWorkspace() {
                                     {stage ? <DecisionBadge decision={stage.decision} /> : ended || status === 'processing' ? <span className="text-xs text-[var(--muted)]">{status === 'processing' ? 'Waiting' : 'Not run'}</span> : <PendingBadge />}
                                 </div>
                                 {stage ? <details className="mt-1 text-sm">
-                                    <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stage.summary}</span></summary>
+                                    <summary className="flex cursor-pointer gap-1 text-note leading-snug text-[var(--muted-strong)]"><ChevronRight aria-hidden="true" size={14} className="disclosure-chevron mt-0.5 shrink-0 transition-transform" /><span>{stageResult(stage)}</span></summary>
                                     <div className="mt-2 rounded-xl bg-[var(--surface-subtle)] p-3 ring-1 ring-inset ring-[var(--edge)]">
                                         <p className="text-xs text-[var(--muted)]">Method: {stage.method}</p>
                                         <ul className="mt-2 space-y-1.5 text-xs">{stage.checks.map(c => <li key={c.id} className="flex gap-2"><span aria-hidden="true" className={`mt-px grid size-4 shrink-0 place-items-center rounded-md text-xs font-bold ${c.passed ? 'bg-[var(--good-soft)] text-[var(--good)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>{c.passed ? '✓' : '!'}</span><span><strong>{c.label}</strong> <span className="sr-only">{c.passed ? 'passed' : 'not passed'}</span>· {c.detail}</span></li>)}</ul>
@@ -274,7 +275,7 @@ export default function DemoDataWorkspace() {
                         <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
                     <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
                     <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
-                    <Stat plain label="Matched automatically" value={`${figures.reconciliation.counts.MATCH_EXACT + figures.reconciliation.counts.MATCH_DATE_SHIFT} of ${figures.reconciliation.results.length}`} detail={figures.resolution ? `${settledDifferences(figures.resolution)} differences resolved · ${toExplain} need${toExplain === 1 ? 's' : ''} you` : `${context.quarantine.filter(q => q.kind === 'RECONCILIATION_EXCEPTION').length} exceptions flagged`} />
+                    <Stat plain label="On both sides" value={sides ? String(sides.both) : 'Not compared'} detail={sides ? [entriesReady(sides.entries), ...(sides.notAtBank ? [`${sides.notAtBank} not at the bank yet`] : []), `${sides.open} open`].join(' · ') : undefined} />
                     <Stat plain label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
                         </div>
                     </div>

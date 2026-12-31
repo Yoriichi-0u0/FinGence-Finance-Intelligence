@@ -1,6 +1,7 @@
 'use client';
+import { SignTile } from '@/components/signs';
 import { useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, MessageCircleQuestion, MessageSquareQuote } from 'lucide-react';
+import { ChevronDown, MessageSquareQuote } from 'lucide-react';
 import { DemoContext, useDemoProcessing } from '@/components/demo/context';
 import { button, primaryButton } from '@/components/demo/shared';
 import { atLeast, useWorkspace } from '@/components/workspace/context';
@@ -104,7 +105,7 @@ export function AskingShown({ c, answers }: { c: ProcessingContext; answers: Tea
     const change = async (id: string, words: string | null) => { if (!busy && await send('PATCH', async () => ({ id, answer: words && words.trim() }), words === null ? `Removed. ${name} will not ask that again.` : 'Saved for the whole team.')) setEditing(null); };
 
     return <div className="mt-5 [.selvedge+&]:mt-11">{/* It stays when the last question is gone, or Fin would be gone with it while its round goes on. Without a round it draws nothing. */}<FinStop at={AT.question} /><section id="asked" aria-labelledby={heading} data-asking={open.length} className="scroll-mt-24 rounded-3xl card p-5 sm:p-7 print:hidden">
-        <h2 id={heading} className="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em]"><MessageCircleQuestion aria-hidden="true" size={21} className="shrink-0 text-[var(--brand)]" />{ask ? `${name} has a question` : `What the team told ${name}`}{more > 0 ? <span className="text-[15px] font-medium tracking-normal text-[var(--muted)]">and {more} more after it</span> : null}</h2>
+        <h2 id={heading} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[20px] font-bold leading-tight tracking-[-0.01em]"><SignTile name="ask" fin />{ask ? `${name} has a question` : `What the team told ${name}`}{more > 0 ? <span className="text-[15px] font-medium tracking-normal text-[var(--muted)]">and {more} more after it</span> : null}</h2>
         {/* Above the next question, or it would read as if it were about that one. */}
         {news && !problem ? <p ref={result} tabIndex={-1} role="status" className="mt-2 text-[15px] font-medium outline-none">{news}</p> : null}
         {ask ? <form key={ask.key} className="mt-3" onSubmit={e => { e.preventDefault(); void answer(said); }}>

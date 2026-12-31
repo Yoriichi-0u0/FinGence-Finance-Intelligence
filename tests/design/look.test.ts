@@ -189,8 +189,17 @@ describe('the ink look', () => {
     it('gives the buttons of the app that class, so none has a line or a shadow of its own', () => {
         const shared = readFileSync('components/demo/shared.tsx', 'utf8'); for (const name of ['button', 'primaryButton', 'nextButton', 'needButton']) expect(shared, name).toMatch(new RegExp(`export const ${name} = 'press `));
     });
+    it('gives every card of Fin a tile, in the one colour that is Fin\'s', () => {
+        for (const card of ['asking', 'month-end', 'review', 'watching']) expect(readFileSync(`components/fin/${card}.tsx`, 'utf8'), card).toMatch(/<h2 id=\{heading\}[^>]*><SignTile name="[a-z]+" fin \/>/);
+        // Fin's colour stands for Fin only.
+        expect(readFileSync('components/signs.tsx', 'utf8')).toContain("fin ? 'fin' : TILE[name]"); expect(readFileSync('components/signs.tsx', 'utf8')).not.toMatch(/: 'fin'[,\s]/);
+    });
+    it('lays nothing of the Inbox straight on the page: the newest morning, the colleagues and the notifications have a section', () => {
+        const inbox = readFileSync('components/inbox/inbox.tsx', 'utf8'), colleagues = readFileSync('components/comments/colleague.tsx', 'utf8'), invite = readFileSync('components/notify/invite.tsx', 'utf8');
+        expect(inbox).toMatch(/<section aria-labelledby=\{newestIs\} data-morning=\{newest\.status\} className="card /); expect(colleagues).toMatch(/data-colleagues="" className=\{`card /); expect(invite).toMatch(/data-notices-invite className="card /);
+    });
     it('puts signs on flat tiles that are never yellow or near it, dark lines on them always showing', () => {
-        const tiles = Object.keys(light).filter(t => t.startsWith('--tile-')); expect(tiles).toHaveLength(6);
+        const tiles = Object.keys(light).filter(t => t.startsWith('--tile-')); expect(tiles).toHaveLength(7); expect(new Set(tiles.map(t => value(light, t))).size).toBe(7);
         const hue = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; };
         for (const theme of Object.values(THEMES)) for (const t of tiles) { expect(contrast(value(theme, '--sign-line'), value(theme, t)), t).toBeGreaterThanOrEqual(4.5); if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - hue(value(theme, '--need'))), t).toBeGreaterThanOrEqual(40); }
     });

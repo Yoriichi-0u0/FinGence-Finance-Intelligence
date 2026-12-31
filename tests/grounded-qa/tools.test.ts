@@ -38,7 +38,9 @@ describe('tools reproduce the verified Phase 1 figures', () => {
         const index = groundingIndex(await phase1())!;
         const [summary, rec] = runQueries(index, [{ tool: 'cash_summary', period: '2026-03' }, { tool: 'reconciliation', status: 'ALL_EXCEPTIONS' }]);
         expect([show(summary, 'moneyIn'), show(summary, 'moneyOut'), show(summary, 'net'), show(summary, 'transactions')]).toEqual(['MYR 68,633.32', 'MYR 40,401.31', 'MYR 28,232.01', '57']);
-        expect([show(rec, 'difference'), show(rec, 'matched'), show(rec, 'exceptions'), show(rec, 'bankOnly'), show(rec, 'ledgerOnly')]).toEqual(['−MYR 2,692.92', '50', '9', '3', '2']);
+        expect([show(rec, 'difference'), show(rec, 'onBothSides'), show(rec, 'entriesReady'), show(rec, 'notAtBank')]).toEqual(['−MYR 2,692.92', '51', '6', '2']);
+        // What the first matching pass counted (50 and 9) would be a second number for the same thing.
+        expect(Object.keys(rec.fields).filter(k => /match|exception|only|selected|bankRecords/i.test(k))).toEqual([]);
     });
     it('the forecast and monthly history equal the forecast page', async () => {
         const index = groundingIndex(await phase1())!, [f] = runQueries(index, [{ tool: 'forecast' }]);

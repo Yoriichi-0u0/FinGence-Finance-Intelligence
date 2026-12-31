@@ -7,6 +7,7 @@
 import { ADVICE, UNSUPPORTED } from '../poc-finance-qa/answer';
 import { answerSchema, planSchema, type Answer, type Catalogue, type Refusal, type ToolCall } from './contracts';
 import { formatValue, type Fact, type SourceRef, type Value } from './facts';
+import { wrongCounts, type Figure } from './count-words';
 
 export type GateCheck = { id: string; label: string; passed: boolean; detail: string };
 const ALLEGATION = /\b(fraud\w*|embezzl\w*|launder\w*|theft|steal\w*|stole|crim(e|es|inal)|guilty)\b/;
@@ -264,6 +265,18 @@ export function verifyAnswer(raw: unknown, facts: Fact[], ctx: { question: strin
         return [...new Set([...denied, ...ordinary])];
     });
     if (!gate('outcomes', 'A record called flagged or confirmed was resolved that way', outcomes)) return result('WITHHELD');
+
+    // 5e. "On both sides", "ready to enter" and "not at the bank yet" are counts that every page shows, so only the figure of that name may be
+    // called so (count-words.ts): another count that is also about bank and books would be a second number for the same thing.
+    const from = (id: string, field: string | null | undefined) => { const f = byId.get(id); return f ? field ?? f.primary : null; };
+    const figureOf = (id: string, field: string | undefined): Figure | null => {
+        const f = byId.get(id), d = f ? undefined : answer.derived.find(x => x.id === id), v = f ? fieldOf(f, field) : derivedById.get(id)?.value;
+        if (!v) return null;
+        const a = d && from(d.a, d.aField), b = d && from(d.b, d.bField);
+        return { field: f ? field ?? f.primary : null, kind: v.kind, n: v.kind === 'COUNT' ? v.n : null, unusual: !!f?.fields.candidates, share: f ? v.kind === 'PERCENT' && !!f.fields.onBothSides : d?.op === 'SHARE_PERCENT' && a === 'onBothSides' && b === 'bankRecords', rest: d?.op === 'DIFFERENCE' && a === 'bankRecords' && b === 'onBothSides' };
+    };
+    const counts = wrongCounts(answer.sentences.map(s => s.text), figureOf);
+    if (!gate('counts', 'What is on both sides, ready to enter or not at the bank yet is the figure of that name', counts)) return result('WITHHELD');
 
     // 6. What the question names (a counterparty or a month) must be what the cited facts are about.
     const q = ctx.question.toLowerCase(), citedFacts = cited.map(id => byId.get(id)!);

@@ -3,7 +3,7 @@ vi.mock('server-only', () => ({}));
 import { readFileSync } from 'node:fs';
 import { processDocuments, type ProcessingContext } from '../../lib/demo/pipeline';
 import { needsYou } from '../../lib/demo/attention';
-import { settledDifferences } from '../../lib/reconciliation/identify';
+import { unidentifiedItems } from '../../lib/reconciliation/identify';
 import { toCents } from '../../lib/poc-anomalies/source';
 import { weave, type Woven } from '../../lib/woven/stitches';
 import { layOut } from '../../lib/woven/layout';
@@ -42,7 +42,8 @@ describe.each(Object.entries(SAMPLES))('the stitches of %s', (name, files) => {
     });
     it('agrees with Reconciliation: what matched, what was resolved and what needs you are all the stitches there are', () => {
         const r = c.outputs.resolution!, open = needsYou(c).filter(x => x.reconciliation).length, k = w.counts;
-        expect(r.totals.transactions + settledDifferences(r) + open).toBe(w.stitches.length);
+        const settled = r.totals.timing + r.totals.resolutions.ENTRY_PREPARED - unidentifiedItems(r).length; // by the layer's own counts, not by the weave's
+        expect(r.totals.transactions + settled + open).toBe(w.stitches.length);
         expect(k.agrees + k.dates).toBe(r.totals.transactions + r.totals.timing - r.totals.resolutions.TIMING_OPEN);
         expect(k.drafted).toBe(r.totals.entries - open);
         expect(k.waiting).toBe(r.totals.resolutions.TIMING_OPEN);

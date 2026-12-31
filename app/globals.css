@@ -121,6 +121,8 @@
   --tile-violet: #b7a0ff;
   --tile-pink: #ff9ad0;
   --tile-grey: #cbd0df;
+  /* Fin's own, for what Fin asks, offers and watches. No section has it. */
+  --tile-fin: #4fdcd2;
   --cyan: #087aa6;
   --violet: #7c2fd0;
 

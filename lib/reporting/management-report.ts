@@ -4,13 +4,15 @@ import { monthsWords, variance } from '../monthly-figures';
 import { processingConfidence, type Confidence } from '../confidence';
 import { needsYou } from '../demo/attention';
 import type { ProcessingContext } from '../demo/pipeline';
+import { stageResult } from '../demo/stage-result';
 import { alsoMarked, dispositionOf, toCheck } from '../anomalies/resolve';
 import { ANOMALY_RULES } from '../anomalies/rules';
 import { cashTotals, type BankTotals } from '../poc-insights/model';
 import { CATEGORY_LABEL, type ReconciliationStatement } from '../poc-reconciliation/statement';
 import { reconciliationStatuses } from '../poc-reconciliation/contracts';
 import { unidentifiedItems } from '../reconciliation/identify';
-import { RESOLUTION_LABEL } from '../reconciliation/reconcile';
+import { isUnidentified, RESOLUTION_LABEL } from '../reconciliation/reconcile';
+import { monthsAgree, tally } from '../reconciliation/tally';
 import { fromCents, toCents } from '../poc-anomalies/source';
 
 export type ReadyReportContext = ProcessingContext & {
@@ -200,6 +202,7 @@ function reconciliationSection(context: ReadyReportContext): ReportSection {
     const { scope, outputs } = context;
     const reconciliation = outputs.reconciliation;
     const resolution = outputs.resolution;
+    const count = tally(context), months = count && monthsAgree(count);
     const matcherRows = reconciliationStatuses.map(status => [STATUS_LABEL[status], reconciliation.counts[status]]);
     const resolutionRows = resolution ? Object.entries(resolution.totals.resolutions).map(([status, count]) => [RESOLUTION_LABEL[status as keyof typeof RESOLUTION_LABEL], count]) : [];
     const tables: ReportTable[] = [
@@ -213,8 +216,8 @@ function reconciliationSection(context: ReadyReportContext): ReportSection {
                 ['Unexplained after stated rules', money(scope.currency, resolution?.totals.unexplained ?? reconciliation.cashMovement.signedDifference)],
             ],
         },
-        { title: 'Initial matcher outcomes', columns: ['Outcome', 'Records'], rows: matcherRows },
-        ...(resolutionRows.length ? [{ title: 'Resolution outcomes', columns: ['Resolution', 'Items'], rows: resolutionRows }] : []),
+        { title: 'First pass, month by month', columns: ['Outcome', 'Lines'], rows: matcherRows },
+        ...(resolutionRows.length ? [{ title: 'What the first pass left, and what the rules did with it', columns: ['Resolution', 'Lines'], rows: resolutionRows }] : []),
     ];
 
     if (resolution?.periods.length) {
@@ -228,22 +231,26 @@ function reconciliationSection(context: ReadyReportContext): ReportSection {
             RESOLUTION_LABEL[item.resolution],
             item.summary,
         ]));
-        tables.push({ title: `Complete exception schedule (${resolvedRows.length} items)`, columns: ['Month', 'Category', 'Date', 'Reference', 'Description', 'Effect', 'Resolution', 'Explanation'], rows: resolvedRows });
+        tables.push({ title: 'Every difference and how it was settled', columns: ['Month', 'Category', 'Date', 'Reference', 'Description', 'Effect', 'Resolution', 'Explanation'], rows: resolvedRows });
     }
 
-    if (resolution?.entries.length) {
+    // An entry whose account nobody knows is the open payment itself, so it stands apart and is not counted with those to enter.
+    const waits = resolution?.entries.filter(isUnidentified) ?? [], ready = resolution?.entries.filter(entry => !isUnidentified(entry)) ?? [];
+    for (const [title, entries] of [[`Correcting entries ready to enter (${ready.length}; prepared, not posted)`, ready], [`Entries that wait until somebody knows what they were for (${waits.length})`, waits]] as const) if (entries.length) {
         tables.push({
-            title: `Proposed correcting entries (${resolution.entries.length}; prepared, not posted)`,
+            title,
             columns: ['Entry', 'Month', 'Date', 'Description', 'Debit', 'Credit', 'Cash effect', 'Source records'],
-            rows: resolution.entries.map(entry => [entry.id, monthLabel(entry.period), entry.date, entry.description, `${entry.debit.account}: ${money(scope.currency, entry.debit.amount)}`, `${entry.credit.account}: ${money(scope.currency, entry.credit.amount)}`, money(scope.currency, entry.cashEffect), entry.sourceRecordIds.join(', ')]),
+            rows: entries.map(entry => [entry.id, monthLabel(entry.period), entry.date, entry.description, `${entry.debit.account}: ${money(scope.currency, entry.debit.amount)}`, `${entry.credit.account}: ${money(scope.currency, entry.credit.amount)}`, money(scope.currency, entry.cashEffect), entry.sourceRecordIds.join(', ')]),
         });
     }
 
     return {
-        title: 'Complete Reconciliation Summary and Exception Classification',
+        title: 'Complete Reconciliation Summary and Every Difference',
         paragraphs: [
             resolution ? besideSpending(resolution.summary, spendingOf(outputs).length) : 'No completed resolution layer was available.',
+            ...(months ? [`${months.title}. ${months.detail}`] : []),
             'Correcting entries are proposals for human accounting review. FinGence does not post them to an accounting system.',
+            'The first pass matches one month at a time and by exact reference, amount and date, so it counts lines and leaves more open than there is. The rules settle the rest, and every line of it is listed below.',
         ],
         tables,
     };
@@ -300,7 +307,8 @@ function managementActions(context: ReadyReportContext): ReportSection {
         const confirm = !pattern || alsoMarked(item);
         actions.push(['High', pattern ? 'Payment to check' : 'Unusual record', item.summary, 'Finance', [...(pattern ? [pattern.check] : []), ...(confirm ? ['Confirm the transaction with the source owner and supporting documentation.'] : [])].join(' ')]);
     }
-    if (resolution?.entries.length) actions.push(['Review', 'Proposed ledger entries', `${resolution.entries.length} correcting entries were prepared but not posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
+    const ready = tally(context)?.entries ?? 0;
+    if (ready) actions.push(['Review', 'Proposed ledger entries', `${ready} correcting ${ready === 1 ? 'entry is' : 'entries are'} ready to enter. Nothing is posted.`, 'Finance', 'Review the source records and approve, amend, or reject each proposed entry in the accounting system.']);
     for (const entry of resolution?.entries ?? []) if (entry.check) actions.push(['Review', 'Proposed ledger entry', `${entry.id}, ${money(context.scope.currency, entry.debit.amount)}. ${entry.check}`, 'Finance', 'Compare the two payments with the invoice. Post the entry only if both were due.']);
     const high = spendingSentence(spendingOf(context.outputs), context.scope.currency);
     if (high) actions.push(['Review', 'Spending that runs high', high, 'Finance', SPENDING_CHECK]);
@@ -352,7 +360,7 @@ function evidenceSection(context: ReadyReportContext, confidence: Confidence): R
         ],
         tables: [
             { title: 'Source documents', columns: ['Role', 'Filename', 'Source period', 'SHA-256'], rows: sources.map(source => [source.role.replaceAll('_', ' '), source.name, sourcePeriod(context, source.sha256), source.sha256]) },
-            { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stage.summary]) },
+            { title: 'Processing stages', columns: ['Stage', 'Decision', 'Checks passed', 'Result'], rows: context.stages.map(stage => [stage.title, stage.decision, `${stage.checks.filter(check => check.passed).length} of ${stage.checks.length}`, stageResult(stage)]) },
             ...(context.outputs.heldBack.length ? [{ title: 'Rows held back', columns: ['Document', 'Line', 'Reason', 'Record', 'Amount'], rows: context.outputs.heldBack.map(h => [h.document, h.line, h.reason, h.recordId ?? 'Unreadable', h.signedAmount === null ? 'Unknown' : money(context.scope.currency, h.signedAmount)]) }] : []),
         ],
         bullets: [

@@ -23,7 +23,8 @@ Tools (choose 1 to 4; use only values listed in the catalogue):
 - transactions {direction IN|OUT|ANY, counterparty or null, sort LARGEST|EARLIEST|LATEST, limit 1-8}: bank transactions in the
   statement period, with the matching count and total. Use a counterparty only if the question names it (match the catalogue spelling).
 - counterparties {direction, limit 1-10}: counterparties ranked by money received (IN), paid (OUT) or total movement (ANY).
-- reconciliation {status}: bank-versus-ledger result: difference, matched and exception counts, and up to 8 items with their recorded reason.
+- reconciliation {status}: bank-versus-ledger result: difference, how many payments and receipts are on both sides, how many entries are
+  ready to enter and how many payments are not at the bank yet, and up to 8 items with their recorded reason.
   ALL_EXCEPTIONS = everything not matched.
 - anomalies {severity ANY|HIGH|MEDIUM}: review candidates with the detector's recorded rules and rationale.
 - monthly_history {}: money in/out/net for every month of the history.

@@ -40,7 +40,8 @@ describe('reconciliation layer v1 on the Phase 1 month', () => {
         expect(r.attention).toEqual([]);
         expect(r.totals).toMatchObject({ records: 114, matched: 50, entries: 6, unexplained: '0.00' });
         expect(allPassed(r)).toBe(true);
-        expect(r.summary).toBe('March 2026: 51 transactions matched, 2 timing differences identified (all expected on the next statement), 6 correcting entries prepared for your books. With these entries your books agree with the bank. Nothing needs your attention.');
+        // The matching alone does not know what a receipt was for: naming accounts comes after it (identify.ts), and then this one is ready as well.
+        expect(r.summary).toBe('March 2026: 51 payments and receipts are on both sides, 5 entries are ready to enter, and 2 are not at the bank yet. 1 receipt of MYR 1,319.77 still needs you: nothing in your books says what it was for.');
     });
     it('prepares balanced correcting entries that carry exactly the ledger corrections', () => {
         expect(r.entries.map(e => [e.category, e.cashEffect, e.debit.account, e.credit.account])).toEqual([
@@ -97,7 +98,7 @@ describe('several months, any one currency', () => {
         const r = run([['B1', '2026-03-09', 'R7', '75.10']], [['L1', '2026-03-04', 'R7', '75.10']]);
         expect(items(r)).toEqual([['2026-03', 'LATE_MATCH', 'MATCHED_LATE', '0.00'], ['2026-03', 'LATE_MATCH', 'MATCHED_LATE', '0.00']]);
         expect(r.status).toBe('BALANCED');
-        expect(r.summary).toMatch(/^March 2026: 1 transaction matched\. Your bank and your books agree/);
+        expect(r.summary).toMatch(/^March 2026: 1 payment or receipt is on both sides\. Your bank and your books agree/);
     });
     it('flags a deposit that should have reached the bank and did not, and raises only that for attention', () => {
         const r = run([['B1', '2026-01-10', 'R1', '100.00'], ['B2', '2026-02-10', 'R3', '5.00']], [['L1', '2026-01-10', 'R1', '100.00'], ['L2', '2026-01-30', 'R2', '250.00'], ['L3', '2026-02-10', 'R3', '5.00']]);

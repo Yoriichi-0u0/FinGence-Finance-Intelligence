@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { discOf, layOut, outline, stitchAt, strandsOf, type Strand } from '@/lib/woven/layout';
 import { dateOf, KIND, monthAway, STITCH_KINDS, type Woven } from '@/lib/woven/stitches';
-import { clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
+import { byEntries, clothSummary, monthNames, spoken, stitchWords } from '@/lib/woven/words';
 import { Stitch } from './stitch';
 
 export const colour = (thread: number) => `var(--thread-${thread + 1})`;
@@ -88,7 +88,7 @@ export function Cloth({ woven, open = [], about: how, legend, className = '' }: 
             </div>
         </div>
         {legend ? <figcaption className="mt-4 sm:mt-5 sm:pl-32">{legend}</figcaption> : <figcaption className="mt-4 text-note text-[var(--muted-strong)]">
-            {colours}<ul aria-label="What each stitch means" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 sm:mt-0">{STITCH_KINDS.filter(k => woven.counts[k]).map(k => <li key={k} className="flex items-center gap-2"><Stitch kind={k} />{KIND[k].title} <b className="tabular-nums text-[var(--ink)]">{woven.counts[k]}</b></li>)}</ul>
+            {colours}<ul aria-label="What each stitch means" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 sm:mt-0">{STITCH_KINDS.filter(k => woven.counts[k] && !(k === 'dates' && woven.counts.agrees)).map(k => <li key={k} className="flex items-center gap-2"><Stitch kind={k} />{k === 'agrees' || k === 'dates' ? <span>On both sides <b className="tabular-nums text-[var(--ink)]">{woven.counts.agrees + woven.counts.dates}</b>{woven.counts.dates ? `, ${woven.counts.dates} of them on different dates` : ''}</span> : <>{KIND[k].title} <b className="tabular-nums text-[var(--ink)]">{woven.counts[k]}</b>{k === 'drafted' ? byEntries(woven) : ''}</>}</li>)}</ul>
         </figcaption>}
     </figure>;
 }

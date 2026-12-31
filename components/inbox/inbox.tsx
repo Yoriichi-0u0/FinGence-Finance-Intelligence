@@ -52,15 +52,15 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
         <Header title={inbox && newest && standing(newest).length ? `${newThings(standing(newest).length)} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
             : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
-        <div className="space-y-10 [&>.sr-only+*]:mt-0">
+        <div className="space-y-5 [&>.sr-only+*]:mt-0">
             <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${standing(newest).length && standing(newest).length < newest.things.length ? `${newThings(standing(newest).length)}. ` : ''}${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
-            <div className={earlier.length ? 'grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-10">
+            <div className={earlier.length ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_25rem] print:block' : ''}><div className="min-w-0 space-y-5">
             {!inbox && !data.mornings.length ? <section className="card flex items-center gap-5 rounded-3xl p-5 sm:p-7"><Sign name="papers" size={72} className="max-sm:size-14" /><h2 className="text-[20px] font-semibold leading-tight tracking-[-0.015em] sm:text-[24px]">Nothing comes in while it is off</h2></section> : null}
             {inbox && !newest ? <div><MorningLine busy={running} action={<button type="button" data-look className={primaryButton} disabled={!!busy || running} onClick={() => onChange({ action: 'LOOK' })}>Look now</button>}>
                 {running ? `${name} is reading the papers. When something is new, that takes up to a minute.` : broke ? `${name} could not check the newest papers. You can ask again.` : paused ? `${name} is paused, so nothing is looked at by itself. You can still ask.` : `${name} has not looked at the newest papers yet.`}
             </MorningLine>{failed ? <Papers m={failed} name={name} /> : null}</div> : null}
-            {newest ? <section aria-labelledby={newestIs} data-morning={newest.status}>
+            {newest ? <section aria-labelledby={newestIs} data-morning={newest.status} className="card rounded-3xl p-4 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center gap-x-3.5 gap-y-2.5">{home ? <span data-fin-home={led ? undefined : ''} className={`shrink-0 ${led ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} onBand /></span> : null}<div className="min-w-0 flex-1 basis-56"><h2 id={newestIs} className="text-[22px] font-bold leading-tight tracking-[-0.015em]">{newest.day === data.today ? `Today, ${longDay(newest.day)}` : longDay(newest.day)}</h2>
                 <p className="mt-1 text-[16px] text-[var(--muted)]">{newestWords(newest)}</p></div><FinOffer keeps className={`shrink-0 ${home ? 'max-sm:ml-[70px]' : ''}`} /></div>
                 {newest.things.length ? <Things morning={newest} {...shown} leads /> : null}

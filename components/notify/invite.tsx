@@ -8,5 +8,5 @@ import { useDevice } from './use-device';
 export function Invite() { return <InviteFor state={useDevice().here?.state} />; }
 export function InviteFor({ state }: { state: DeviceState | undefined }) {
     if (state !== 'off' && state !== 'home-first') return null;
-    return <p data-notices-invite className="flex items-center gap-2.5 text-[16px] print:hidden"><Bell aria-hidden="true" size={18} className="shrink-0 text-[var(--muted)]" /><Link href="/account#notifications" className="inline-flex min-h-11 items-center underline underline-offset-4">Get notifications on this device</Link></p>;
+    return <p data-notices-invite className="card flex items-center gap-2.5 rounded-2xl px-4 py-1.5 text-[16px] print:hidden sm:px-6"><Bell aria-hidden="true" size={18} className="shrink-0 text-[var(--muted)]" /><Link href="/account#notifications" className="inline-flex min-h-11 items-center underline underline-offset-4">Get notifications on this device</Link></p>;
 }

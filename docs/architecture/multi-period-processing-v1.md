@@ -48,7 +48,7 @@ The `/data` pipeline (`lib/demo/pipeline.ts`) used to read one month in MYR. It 
 | `public/demo/quarter/` (`scripts/generate-quarter-documents.mjs`) | DEMO-002 | 2026-01 to 2026-03 | SGD | See below. |
 
 The quarter sample:
-- **Reconciliation:** 3 months reconciled and 104 transactions matched. Timing differences clear across months: a January deposit reaches the bank in February, and a February cheque and a late booking clear in March. One deposit is still in transit at the end of March. 4 correcting entries are prepared.
+- **Reconciliation:** 3 months reconciled, with 107 payments and receipts on both sides. Timing differences clear across months: a January deposit reaches the bank in February, and a February cheque and a late booking clear in March. One deposit is still in transit at the end of March. 3 correcting entries are ready to enter, and a fourth waits until somebody knows what the payment was for.
 - **Anomalies:** 9 candidates, 7 confirmed by the books. 2 are flagged: a payment to an unverified payee that the books never recorded, and since 24 December a booked payment 7.3 times the most ever paid to that payee.
 - **Forecast:** an April 2026 baseline from 12 months of SGD history.
 

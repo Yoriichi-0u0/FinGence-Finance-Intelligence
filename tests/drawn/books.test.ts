@@ -9,7 +9,8 @@ import { across, SidesDrawn } from '../../components/drawn/sides';
 import { riverOf, shareOf, type Branch } from '../../lib/drawn/river';
 import { sidesOf } from '../../lib/drawn/sides';
 import { papersThrough } from '../../lib/inbox/company';
-import { settledDifferences, unidentifiedItems, waitingEntries, withEntries } from '../../lib/reconciliation/identify';
+import { tally } from '../../lib/reconciliation/tally';
+import { unidentifiedItems } from '../../lib/reconciliation/identify';
 import { readToday } from '../../lib/today';
 
 /** The two sides and the river hold every record and every cent, and count what the pages count. */
@@ -25,7 +26,7 @@ const each = (check: (c: ProcessingContext, name: string) => void) => { for (con
 describe('bank and books as two sides', () => {
     it('hold every record of both once', () => each((c, name) => { const s = sidesOf(c)!, n = (side: 'bank' | 'books') => s.threads.reduce((t, x) => t + (x[side] === null ? 0 : x.n), 0); expect([n('bank'), n('books')], name).toEqual([c.outputs.reconciliation!.rows.bank.length, c.outputs.reconciliation!.rows.ledger.length]); }));
     it('count as many threads as the page says are matched, and as many loose ends as need somebody', () => each((c, name) => { const s = sidesOf(c)!, r = c.outputs.resolution!; expect(s.counts.agrees, name).toBe(r.totals.transactions); expect(s.counts.late, name).toBe(r.totals.timing - r.totals.resolutions.TIMING_OPEN); expect(s.counts.need, name).toBe(new Set([...r.attention, ...unidentifiedItems(r)].map(i => i.id)).size); }));
-    it('count as settled what the page counts as settled', () => each((c, name) => { const s = sidesOf(c)!; expect(s.counts.waits + s.counts.late, name).toBe(settledDifferences(c.outputs.resolution!)); expect(s.counts.unsaid, name).toBe(0); }));
+    it('count as settled what the page counts as settled', () => each((c, name) => { const s = sidesOf(c)!; const t = tally(c)!; expect([s.counts.agrees + s.counts.late, s.counts.waits], name).toEqual([t.both, t.corrected + t.notAtBank]); expect(s.counts.unsaid, name).toBe(0); }));
     it('tie a thread at both ends, and stay within the period', () => each((c, name) => { const s = sidesOf(c)!; for (const t of s.threads) { if (t.kind === 'agrees' || t.kind === 'late') expect([t.bank, t.books], name).not.toContain(null); for (const d of [t.bank, t.books]) if (d !== null) { expect(d).toBeGreaterThanOrEqual(0); expect(d).toBeLessThanOrEqual(s.days); } } }));
 });
 describe('a bank record against two entries in the books', () => {
@@ -51,16 +52,13 @@ it('a record that nothing speaks of is never called explained by a rule, and the
     expect(sidesOf(c)!.counts.unsaid).toBe(0); expect(sidesOf(without)!.counts).toMatchObject({ unsaid: 1, waits: sidesOf(c)!.counts.waits - 1 });
     const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not explained yet'); expect(words(without)).not.toContain('Nothing here needs');
 });
-it('says that a rule explained a difference, never that it settled one: a prepared entry is posted by Finance', () => each((c, name) => {
+it('says that an entry is ready, never that FinGence settled anything: a prepared entry is entered by Finance', () => each((c, name) => {
     const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(sidesOf(c)!.counts.waits, name).toBeGreaterThan(0); expect(said, name).toContain(`${sidesOf(c)!.counts.waits} explained by a rule`); expect(said, name).not.toMatch(/settle/i);
+    const t = tally(c)!; expect(sidesOf(c)!.counts.waits, name).toBe(t.corrected + t.notAtBank); expect(said, name).toContain(t.corrected === t.entries ? `${t.corrected} corrected by a ready entry` : `${t.corrected} corrected by ${t.entries} ready entries`); if (t.notAtBank) expect(said, name).toContain(`${t.notAtBank} not at the bank yet`); expect(said, name).not.toMatch(/settle/i);
 }));
 it('says how many of the prepared entries wait until somebody knows what they were for, in the words of Today', () => {
-    each((c, name) => { const r = c.outputs.resolution!, today = readToday(c)!.entries; expect(waitingEntries(r), name).toBe(r.entries.length - (today?.count ?? 0)); if (today) expect(waitingEntries(r), name).toBe(today.waiting); });
-    expect(waitingEntries(runs.inbox.outputs.resolution!)).toBeGreaterThan(0);
-    expect(withEntries(1, 0)).toBe('With the entry FinGence prepared, they agree.'); expect(withEntries(1, 1)).toBe('With the entry FinGence prepared, they agree. It waits until you know what it was for.');
-    expect(withEntries(4, 0)).toBe('With the 4 entries FinGence prepared, they agree.'); expect(withEntries(18, 1)).toBe('With the 18 entries FinGence prepared, they agree. 1 of them waits until you know what it was for.');
-    expect(withEntries(4, 3)).toBe('With the 4 entries FinGence prepared, they agree. 3 of them wait until you know what they were for.'); expect(withEntries(2, 2)).toBe('With the 2 entries FinGence prepared, they agree. All of them wait until you know what they were for.');
+    each((c, name) => { const r = c.outputs.resolution!, today = readToday(c)!.entries; const t = tally(c)!; expect([t.entries, t.drafts], name).toEqual([today?.count ?? 0, r.entries.length - (today?.count ?? 0)]); if (today) expect(t.drafts, name).toBe(today.waiting); });
+    expect(tally(runs.inbox)!.drafts).toBeGreaterThan(0);
 });
 describe('the river of money', () => {
     it('is never wider than what flows through it, however many small ones there are, and tells a category from the balance by more than its name', () => {
