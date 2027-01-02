@@ -100,7 +100,7 @@ describe('the card', async () => {
     const { MonthEndCard } = await import('../../components/fin/month-end');
     const card = (state: object, open = 3, onStart: (() => void) | null = () => undefined) => renderToStaticMarkup(createElement(MonthEndCard, { state: state as never, name: 'Fin', open, onStart })).replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/\s+/g, ' ');
     it('says what it will do before it starts, and lists the steps while it works', () => {
-        expect(card({ status: 'IDLE' })).toMatch(/changes nothing.*Check 3 open items/); expect(card({ status: 'IDLE' }, 1)).toMatch(/Check 1 open item\b(?!s)/);
+        expect(card({ status: 'IDLE' })).toMatch(/It uses .*Check 3 open items/); expect(card({ status: 'IDLE' }, 1)).toMatch(/Check 1 open item\b(?!s)/);
         expect(card({ status: 'RUNNING', tools: [], steps: [['needs_you'], ['transactions']] })).toMatch(/going through 3 open items.*Looking at what needs a person.*Looking at the transactions/);
     });
     it('shows each item, what was found, its ending, and how many it did not cover', () => {

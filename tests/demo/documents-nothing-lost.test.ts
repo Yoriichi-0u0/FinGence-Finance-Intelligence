@@ -29,8 +29,9 @@ describe.each(KINDS.flatMap(kind => (['FINANCE', 'ADMIN'] as const).map(role => 
         has(s.businessName, periodLabel(s.period), s.currency, 'Net movement', money(s.currency, o.totals.net), `${o.totals.rows} bank records`, 'Bank − ledger difference', money(s.currency, r.cashMovement.signedDifference), `Ledger ${money(s.currency, r.cashMovement.ledger)}`,
             'On both sides', String(tally(c)!.both), [entriesReady(tally(c)!.entries), ...(tally(c)!.notAtBank ? [`${tally(c)!.notAtBank} not at the bank yet`] : []), `${tally(c)!.open} open`].join(' · '),
             'Next month, expected net', ...(next ? [money(s.currency, next.net), next.detail] : ['Unavailable', 'Needs 7 consecutive months']), 'Processing confidence', ...(sure.status === 'MEASURED' ? [`${sure.percent}%`] : ['Incomplete', sure.reason]));
-        button('How is this measured?'); link('/', open ? 'See what needs you' : 'See the result on Today');
-        for (const [href, name] of [['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']]) link(href, name);
+        button('How is this measured?'); link('/', open ? 'See what needs you' : 'Open Today');
+        // The seven pages are in the bar above every page (tests/places/shell.test.ts). Finance Q&A is in no menu, so its way stays here.
+        link('/ask', 'Finance Q&A');
     });
     it('tells every step of the run with its checks, how it ended, and offers every check', () => {
         const checks = c.stages.flatMap(s => s.checks), passed = checks.filter(k => k.passed).length;
@@ -48,13 +49,13 @@ describe.each(KINDS.flatMap(kind => (['FINANCE', 'ADMIN'] as const).map(role => 
     });
     it('shows each document beside what was read from it, open at once', () => {
         const read = c.documents.filter(d => d.reading); if (!read.length) return;
-        has('What FinGence read', 'Document as supplied', 'Verified records', 'Lines nothing was read from (headings, totals, page text) stay dim.'); for (const d of read) has(d.name); for (const cell of read[0].reading!.rows[1].filter(Boolean)) has(cell);
+        has('What FinGence read', 'Document as supplied', 'Verified records', 'Dim lines hold no record.'); for (const d of read) has(d.name); for (const cell of read[0].reading!.rows[1].filter(Boolean)) has(cell);
         const at = html.indexOf('id="document-evidence"'), before = html.slice(0, at); expect(before.match(/<details/g)?.length ?? 0, 'not inside anything folded').toBe(before.match(/<\/details>/g)?.length ?? 0);
     });
     it('still offers new documents: files, samples, what they may be, how they are handled, processing again and clearing', () => {
-        has('Choose files', 'CSV, Excel, PDF, or a scan or photo · up to 30 files · no labels needed', 'one file each or one for every month', 'Or try a fictional sample:', 'About the samples and your own files', 'a fictional bank statement and cash-account ledger for March 2026', 'Use only fictional or non-confidential test data.',
+        has('Choose files', 'Bank statement and general ledger, one file each or one for every month · CSV, Excel, PDF, scan or photo · up to 30 files', 'Or try a fictional sample:', 'About the samples and your own files', 'a fictional bank statement and cash-account ledger for March 2026', 'Use only fictional or non-confidential test data.',
             'Test version for SAIC: use the sample documents or test files, not confidential records.', 'The built-in samples are fictional.', 'How your documents are handled', 'Processed in this browser', 'Fixed rules, not live AI', 'Saved to your History', "Every run is saved to your team's History.", 'they are read and processed locally in this browser', 'This is not live AI inference.');
-        expect(html).toMatch(/<input[^>]*type="file"[^>]*multiple/); for (const b of ['One month', 'A quarter', 'A full year', 'Process Financial Documents', 'Clear results']) button(b); link('/help#privacy', 'See everything that is kept, for how long, and what AI sees');
+        expect(html).toMatch(/<input[^>]*type="file"[^>]*multiple/); for (const b of ['One month', 'A quarter', 'A full year', 'Process', 'Clear results']) button(b); link('/help#privacy', 'See everything that is kept, for how long, and what AI sees');
     });
     it('has each part its links lead to, once', () => { for (const id of ['choose', 'process', 'results']) expect(html.match(new RegExp(`id="${id}"`, 'g')), id).toHaveLength(1); link('#choose'); link('#process'); link('#results'); });
     it('keeps the technical details for Admins only', () => {

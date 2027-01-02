@@ -7,7 +7,7 @@ autonomous: no job waits for approval, and nothing in the console approves anyth
 
 ## Flow
 
-1. **Documents page (`/data`).** With server processing on, *Process Financial Documents* sends the documents to `POST /api/processing/jobs`.
+1. **Documents page (`/data`).** With server processing on, *Process* sends the documents to `POST /api/processing/jobs`.
    - The request must be same-origin, bounded, schema-checked and rate-limited per client.
    - It is refused with **423** and the stated reason while processing is paused. The pause is checked by the store in the statement that creates the job.
    - Otherwise the server answers **202** with the job ID straight away.

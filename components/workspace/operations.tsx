@@ -59,12 +59,12 @@ export function OperationsConsole() {
         await Promise.all([load(), workspace.refresh()]);
     }
 
-    if (error) return <><PageHeader title="Operations" description="Backend processing, sessions and controls." /><Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
-    if (!data) return <><PageHeader title="Operations" description="Backend processing, sessions and controls." /><Waiting what="Loading operations" shape="rows" /></>;
+    if (error) return <><PageHeader title="Operations" /><Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
+    if (!data) return <><PageHeader title="Operations" /><Waiting what="Loading operations" shape="rows" /></>;
     // The AI switch and audit trail follow the role being viewed ("Switch view"); the server still checks the real role.
     const viewRole = workspace.viewRole ?? data.role, superadmin = viewRole === 'SUPERADMIN', p = data.processing, ai = data.ai;
     return <>
-        <PageHeader title="Operations" description={`The controls for ${data.organization}: pause processing, switch the AI, see who is signed in. Processing runs on its own; step in only when something is wrong.`}
+        <PageHeader title="Operations" description={`Processing runs on its own. Step in only when something is wrong.`}
             actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
         {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
         <div className="grid gap-5">

@@ -61,7 +61,7 @@ export function ReviewCard({ state, name, model = 'Claude', paused = false, left
             <p className="mt-1 text-[14px] text-[var(--muted)]">{model} is working{model.startsWith('Claude') ? ', which takes about half a minute' : ''}. You can read on, or open another page.</p>
         </div> : null}
         {state.status === 'IDLE' || state.status === 'ENDED' ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${whyItWaits(name, paused, left)}${name} decides what to check, follows up on what stands out and tells you what matters. It uses ${model}, changes nothing, and every figure is checked by FinGence.`}</p>
+            <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} Everything else on this page is FinGence's own check and is complete.` : `${whyItWaits(name, paused, left)}${name} decides what to check, follows up on what stands out and tells you what matters. It uses ${model}.`}</p>
             {onStart ? <button type="button" onClick={onStart} className={state.status === 'ENDED' ? button : primaryButton}>{state.status === 'ENDED' ? 'Try again' : 'Look into this run'}</button> : null}
         </div> : null}
         {state.status === 'DONE' ? <Found reply={state.reply} kept={state.kept} name={name} /> : null}

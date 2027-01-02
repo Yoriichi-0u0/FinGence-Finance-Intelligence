@@ -18,14 +18,14 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function HelpPage() {
     const { enabled, session, viewRole } = useWorkspace(), signedIn = enabled;
     return <>
-        <PageHeader eyebrow="Help" title="How to use FinGence" description="What each page does, what the words mean, and what happens to your documents." />
+        <PageHeader eyebrow="Help" title="How to use FinGence" />
         <nav aria-label="On this page" className="mb-6"><ul className="flex flex-wrap gap-2">{CONTENTS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="press inline-flex min-h-11 items-center rounded-md bg-[var(--surface)] px-4 text-sm font-medium hover:bg-[var(--surface-subtle)]">{label}</a></li>)}</ul></nav>
         <div className="space-y-5">
             <Panel id="start" className="scroll-mt-20" title="Process your documents">
                 <ol className={`${body} list-decimal pl-9 sm:pl-10`}>
                     <li>Open <Link href="/data" className={link}>Documents</Link> and choose a fictional sample, or your own files: your bank statement and your cash ledger, and your bank history if you have it. Separate monthly files are fine: choose them all at once, and FinGence joins them when they are the same account, with no month missing and each balance carried over to the next file. CSV, Excel, PDF, scans and photos all work, up to 30 files, of which at most 8 can be scans or photos, with 20 scanned pages in all.</li>
                     <li>If you have a budget or a management report, add it as a small table of month, category and amount. Analytics then shows it beside the cash that really moved. <strong>Add a budget or a management report</strong> on Documents says how, with examples.</li>
-                    <li>Choose <strong>Process Financial Documents</strong>. FinGence works out which file is which and checks every record.</li>
+                    <li>Choose <strong>Process</strong>. FinGence works out which file is which and checks every record.</li>
                     <li>Read the confidence figure, then open <Link href="/" className={link}>Today</Link> to see what needs you. Fin may ask there what a payment was for: answer in your own words and it remembers for the whole team, or skip the question. At the end of Fin&apos;s part you can tell Fin what to watch for. To process other documents, press <strong>Choose new files</strong> at the top of Documents.</li>
                     <li>Ask your assistant anything about the period. Where more than one AI model is available, the name under the message box lets you choose which one answers you.</li>
                     <li>Open <Link href="/reports" className={link}>Reports</Link> to download the report as a PDF.{signedIn ? <> Your run is saved in <Link href="/history" className={link}>History</Link>, where months that follow each other can be joined into one period.</> : null}</li>

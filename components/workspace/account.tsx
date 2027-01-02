@@ -39,7 +39,7 @@ export function AccountPage() {
     }
 
     return <>
-        <PageHeader eyebrow="Workspace" title="Your account" description="Who you are signed in as, your notifications and your password." />
+        <PageHeader eyebrow="Workspace" title="Your account" />
         <div className="grid items-start gap-5 lg:grid-cols-2">
             <div className="grid gap-5">{session ? <Panel>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 text-[15px] sm:p-5">

@@ -65,7 +65,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
                     <h1 className="text-balance text-[42px] font-extrabold leading-[0.95] tracking-[-0.05em] sm:text-[60px] xl:text-[76px]">Your bank and your books should agree. <span className="block">See where they don’t.</span></h1>
                     <p className="mt-5 max-w-[44ch] text-[18px] leading-snug sm:text-[20px]">FinGence gives the reason for every difference it can explain. Try it on one month of a made-up restaurant.</p>
                     <button type="button" onClick={() => setMet(m => !m)} disabled={!sample} className={`${nextButton} mt-6 min-h-14 px-8 text-[20px]! disabled:opacity-50`}>{met ? 'Pull them apart' : 'Check March'}</button>
-                    <p role="status" className="mt-4 min-h-[3em] max-w-[44ch] font-semibold leading-snug">{status}</p>
+                    <p role="status" className="mt-4 min-h-[3em] max-w-[44ch] font-semibold leading-snug">{/* Until the halves meet, they say the two numbers themselves. */}{sample && !met ? <span className="sr-only">{status}</span> : status}</p>
                 </div>
                 <TwoHalves sample={sample} met={met} />
             </div>
@@ -120,7 +120,9 @@ export function Welcome({ signIn }: { signIn: boolean }) {
 /** The bank's records and the books' entries as the two halves of one circle. They meet when a person asks for it, and then show how many are on both sides. */
 function TwoHalves({ sample, met }: { sample: Showcase | null; met: boolean }) {
     const go = 'transition-transform duration-[900ms] ease-[cubic-bezier(0.3,0.9,0.3,1.12)] motion-reduce:transition-none', together = met && sample;
-    return <div aria-hidden="true" className="-mx-4 grid place-items-center border-t-[3px] border-[var(--dye-line)] bg-[var(--flat-violet)] sm:-mx-8 min-[960px]:ml-0 min-[960px]:border-l-[3px] min-[960px]:border-t-0 lg:-mr-12 min-[1240px]:mr-[calc(-3rem_-_(100vw_-_1240px)_/_2)] print:hidden">
+    return <div aria-hidden="true" className="-mx-4 grid place-items-center border-t-[3px] border-[var(--dye-line)] bg-[var(--flat-violet)] sm:-mx-8 min-[960px]:ml-0 min-[960px]:border-l-[3px] min-[960px]:border-t-0 lg:-mr-12 relative print:hidden">
+        {/* On a wide screen the ground goes on to the edge; the page cuts it off there. */}
+        <span className="absolute inset-y-0 left-full hidden w-screen bg-[var(--flat-violet)] min-[960px]:block" />
         <svg viewBox="-170 -170 340 340" className="block max-h-[34rem] w-full max-[959px]:max-h-[18rem]">
             <g className={go} style={{ transform: together ? 'none' : 'translateY(-16px)' }}><path d="M-132 0A132 132 0 0 1 132 0Z" fill="var(--flat-yellow)" /></g>
             <g className={go} style={{ transform: together ? 'none' : 'translateY(16px)' }}><path d="M132 0A132 132 0 0 1-132 0Z" fill="var(--flat-cyan)" /></g>

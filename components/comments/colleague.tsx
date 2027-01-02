@@ -30,7 +30,7 @@ export function Colleagues({ className = '' }: { className?: string }) {
         <h2 id={heading} className="text-[20px] font-bold leading-tight tracking-[-0.01em]">Three colleagues who are made up</h2>
         <div className="mt-4 flex flex-col gap-x-10 gap-y-5 lg:flex-row lg:items-center">
             <ul className="grid shrink-0 grid-cols-3 gap-3 sm:flex sm:gap-8">{(Object.keys(LOOK) as Colleague[]).map(who => <li key={who} className="flex flex-col items-center gap-2 text-center text-[14px] font-semibold leading-tight"><ColleagueFace who={who} size={48} /><span>{who}<span className="mt-1 block"><MadeUp /></span></span></li>)}</ul>
-            <p className="max-w-[62ch] text-pretty text-[16px] leading-relaxed text-[var(--muted)]">They write beside some payments here, as people in an office do. Like their company, they are invented: no AI writes their words, and they never settle anything. As soon as a real person writes about a payment, they say nothing more about it.</p>
+            <p className="max-w-[62ch] text-pretty text-[16px] leading-relaxed text-[var(--muted)]">They write beside some payments, as people in an office do. Like their company they are invented: no AI writes their words, and they never settle anything. Once a real person writes about a payment, they stop.</p>
         </div>
     </section>;
 }

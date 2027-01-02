@@ -113,7 +113,7 @@ export function AskingShown({ c, answers }: { c: ProcessingContext; answers: Tea
             <p className={`${quiet} mt-1`} id={`${field}-why`}>{ask.why}</p>
             <textarea id={field} aria-describedby={`${field}-why ${field}-note`} rows={2} value={said} maxLength={ANSWER_MAX} disabled={busy} onChange={e => setDraft({ key: ask.key, words: e.target.value })} placeholder="In your own words" className={box} />
             <div className="mt-3 flex flex-wrap items-center gap-2"><button type="submit" className={primaryButton} disabled={busy || said.trim().length < 2}>Tell {name}</button><button type="button" className={button} disabled={busy} onClick={() => void answer(null)}>Skip</button></div>
-            <p id={`${field}-note`} className="mt-2.5 text-[14px] leading-relaxed text-[var(--muted)]">{name} remembers it for the whole team. It closes nothing and changes no figure.</p>
+            <p id={`${field}-note`} className="mt-2.5 text-[14px] leading-relaxed text-[var(--muted)]">{name} remembers it for the whole team.</p>
         </form> : null}
         {problem ? <p role="alert" className="mt-3 text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
         {answers.length ? <details className={`group ${ask ? 'mt-4 border-t border-[var(--border)] pt-2' : 'mt-1'}`}>

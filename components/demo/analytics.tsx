@@ -91,13 +91,13 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
     </div>;
 
     return <>
-        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="What drove your cash, sorted by the categories your own books use." />
+        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="Bank cash, not profit." />
         {river ? <RiverDrawn river={river} currency={currency} className="card mb-4 rounded-3xl p-4 sm:p-6" /> : null}
         <div className="card ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
             <Stat plain label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
             <Stat plain label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
             <Stat plain label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
-            <Stat plain label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% of cash classified by your books`} />
+            <Stat plain label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% classified`} />
         </div>
         {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 

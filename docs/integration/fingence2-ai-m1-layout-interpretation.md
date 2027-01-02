@@ -94,7 +94,7 @@ FINGENCE_AI_CLIENT_DAILY_CALLS=30
 FINGENCE_AI_GLOBAL_DAILY_CALLS=300
 ```
 
-Then run `pnpm dev`, open `/data`, choose **Use unfamiliar-layout samples (AI)** and press **Process Financial Documents**. The results must equal the Phase 1 sample exactly:
+Then run `pnpm dev`, open `/data`, choose **Use unfamiliar-layout samples (AI)** and press **Process**. The results must equal the Phase 1 sample exactly:
 
 | Result | Value |
 | --- | --- |

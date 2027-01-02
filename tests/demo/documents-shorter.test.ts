@@ -58,8 +58,8 @@ describe('what needs a person stands open', () => {
 
 describe('the page before and while a run is processed stays as it was', () => {
     it('asks one thing first, then shows both steps side by side, in the same order', () => {
-        const before = drawDocuments(null, 'FINANCE'); inOrder(before, 'Process documents', 'aria-label="Steps"', 'not confidential records', 'id="choose"'); expect(before).not.toContain('id="process"');
-        const during = drawDocuments(null, 'FINANCE', { status: 'processing', liveStages: runs['a full year'].context.stages.slice(0, 2) }); inOrder(during, 'Process documents', 'aria-label="Steps"', 'id="choose"', 'id="process"'); expect(during).toContain('Stage 3 of 8');
+        const before = drawDocuments(null, 'FINANCE'); inOrder(before, '<h1', 'aria-label="Steps"', 'not confidential records', 'id="choose"'); expect(before).not.toContain('id="process"');
+        const during = drawDocuments(null, 'FINANCE', { status: 'processing', liveStages: runs['a full year'].context.stages.slice(0, 2) }); inOrder(during, '<h1', 'aria-label="Steps"', 'id="choose"', 'id="process"'); expect(during).toContain('Stage 3 of 8');
         expect(during).not.toContain('data-fold');
     });
     it('keeps a failed run where it happened, with why', () => { const html = drawDocuments(null, 'FINANCE', { status: 'failed', error: 'Processing stopped unexpectedly.' }); inOrder(html, 'id="choose"', 'id="process"', 'Processing stopped unexpectedly.'); });

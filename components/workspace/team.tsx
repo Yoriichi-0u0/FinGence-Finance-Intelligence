@@ -77,8 +77,8 @@ export function TeamConsole() {
         if (result.ok && typeof result.body?.code === 'string') setReset({ email: m.email, code: result.body.code, expiresAt: String(result.body.expiresAt) });
     }
 
-    if (error) return <><PageHeader title="Team" description="Members, roles and invitations." /><Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
-    if (!team) return <><PageHeader title="Team" description="Members, roles and invitations." /><Waiting what="Loading the team" shape="rows" count={5} /></>;
+    if (error) return <><PageHeader title="Team" /><Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
+    if (!team) return <><PageHeader title="Team" /><Waiting what="Loading the team" shape="rows" count={5} /></>;
     return <>
         <PageHeader title="Team" description={`Who can sign in to ${team.organization}, and with which role. Finance users process documents and read the results; Admins also manage Finance users and can pause processing; Superadmins also manage Admins and the AI switch.`} />
         {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}

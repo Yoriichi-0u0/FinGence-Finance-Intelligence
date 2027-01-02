@@ -33,7 +33,7 @@ describe('a made-up colleague', () => {
 describe('the Inbox page', () => {
     const page = (today: string, more: Partial<InboxView> = {}) => text(renderToStaticMarkup(createElement(InboxShown, { data: { inbox: { company: 'DEMO-004', since: '2026-12-01T00:00:00Z', by: 'a@example.invalid', mine: false }, today, due: today, mornings: [], ...more } as InboxView, name: 'Fin', admin: false, paused: false, busy: null, problem: null, opening: null, onChange: act, onOpen: act })));
     it('says who the three are and what they never do, from their first day on', () => {
-        const shown = page(COLLEAGUES_FROM); for (const who of COLLEAGUES) expect(shown).toContain(`${who}, made up`); for (const fact of ['Three colleagues who are made up', 'no AI writes their words', 'they never settle anything', 'As soon as a real person writes about a payment, they say nothing more about it']) expect(shown).toContain(fact);
+        const shown = page(COLLEAGUES_FROM); for (const who of COLLEAGUES) expect(shown).toContain(`${who}, made up`); for (const fact of ['Three colleagues who are made up', 'no AI writes their words', 'they never settle anything', 'Once a real person writes about a payment, they stop.']) expect(shown).toContain(fact);
         expect(page('2026-12-29')).not.toContain('made up,'); expect(page('2026-12-29')).not.toContain('Three colleagues');
     });
     it('says nothing of them where the inbox was never on', () => expect(page('2027-01-10', { inbox: null })).not.toContain('Three colleagues'));

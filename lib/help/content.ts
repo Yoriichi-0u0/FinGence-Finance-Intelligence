@@ -62,6 +62,7 @@ export const KNOWN_LIMITATIONS: [string, string][] = [
     ['Cash records only.', 'FinGence works from bank statements and the cash ledger. It does not produce profit, revenue, tax or balance-sheet figures, and says so when asked.'],
     ['One business and one currency per run.', 'Amounts stay in the documents’ own currency; nothing is converted.'],
     ['Correcting entries are prepared, not posted.', 'FinGence never writes to an accounting system.'],
+    ['Your assistant changes nothing.', 'It finds, asks and explains. It closes no open item, changes no figure, posts nothing and says nothing twice on its own. FinGence works out and checks every figure it shows.'],
     ['The cash plan is not a promise.', 'It is built from past months, category by category. With less than a year of history, next month is a plain average.'],
     ['AI may hold back a paragraph.', 'When AI-written text fails a check, FinGence shows its own summary instead. The figures are the same either way.'],
     ['AI speed and daily limits.', 'The AI runs on a free service tier. A busy minute can make the AI report pause and retry, and each network address has a daily allowance of AI requests, shared by everyone in the same office.'],

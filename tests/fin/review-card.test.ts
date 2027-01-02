@@ -1,3 +1,4 @@
+import { KNOWN_LIMITATIONS } from '../../lib/help/content';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
@@ -14,7 +15,8 @@ const done = (n: number, more: object = {}): ReviewState => ({ status: 'DONE', r
 describe('the review on Today', () => {
     it('offers to look, and says what that means, before anything is sent', () => {
         const text = words(draw({ status: 'IDLE' }));
-        expect(text).toMatch(/Biru can look into this run/); expect(text).toMatch(/uses Claude, changes nothing/); expect(text).toMatch(/Look into this run$/);
+        expect(text).toMatch(/Biru can look into this run/); expect(text).toMatch(/uses Claude\./); // That it changes nothing is said once for all of its cards, in Help.
+        expect(KNOWN_LIMITATIONS.find(([head]) => head === 'Your assistant changes nothing.')![1]).toMatch(/closes no open item, changes no figure, posts nothing/); expect(text).toMatch(/Look into this run$/);
         expect(draw({ status: 'IDLE' }, false)).not.toContain('<button');
     });
     it('says what it is looking at while it works, to a screen reader too', () => {

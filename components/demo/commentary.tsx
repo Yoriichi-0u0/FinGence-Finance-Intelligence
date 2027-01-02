@@ -29,7 +29,7 @@ export function AiCommentary({ context, onResult }: { context: ProcessingContext
         const next = await writeCommentary(index!, gatewayQaModel);
         setResult({ processingId: context.processingId, run: next }); onResult(next.status === 'ANSWERED' ? next : null); setBusy(false);
     }
-    return <div className="mb-5"><Panel title="AI management commentary" eyebrow={inside ? 'Not written' : `${current?.does === 'ANSWERS' ? current.name : ai.model} on Groq · every figure filled in by FinGence`}>
+    return <div className="mb-5"><Panel title="AI management commentary" eyebrow={inside ? 'Not written' : `${current?.does === 'ANSWERS' ? current.name : ai.model} on Groq`}>
         <div className="space-y-3 p-4 text-sm sm:p-5">
             {inside && !run ? <p className="text-[var(--muted-strong)]">Only Groq writes this part, and Qwen4 works for you, so nothing is sent. FinGence&apos;s own summary is below.</p>
                 : run ? <GroundedAnswer run={run} heading="Commentary on the verified figures below" fallback="The management summary below is computed without AI and is unaffected." />

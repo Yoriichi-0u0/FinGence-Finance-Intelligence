@@ -34,7 +34,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
                 {c.status === 'MEASURED'
                     ? <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-[38px] font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-[44px]">{c.percent}%</span><span className={`text-sm font-semibold ${band!.tone}`}>{band!.label}</span></p>
                     : <p className="text-xl font-semibold leading-tight">Incomplete</p>}
-                <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status === 'MEASURED' ? band!.line : c.reason}</p>
+                <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status !== 'MEASURED' ? c.reason : c.band === 'HIGH' ? null : band!.line}</p>
             </div>
             <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setPinned(p => !p); setHover(false); }}
                 className="press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--canvas)]">
@@ -43,7 +43,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
         </div>
         {c.status === 'MEASURED' ? <div aria-hidden="true" className="mt-4 h-2 overflow-hidden rounded-md bg-[var(--surface)] ring-1 ring-inset ring-[var(--edge)]"><span className={`block h-full rounded-md ${band!.bar}`} style={{ width: `${c.percent}%` }} /></div> : null}
         {open ? <div id={id} role="region" aria-label="How confidence is measured" className="mt-4 space-y-3 rounded-xl bg-[var(--surface)] p-4 text-sm shadow-[var(--shadow-panel)] ring-1 ring-inset ring-[var(--edge)]">
-            <p className="text-[var(--muted-strong)]">{CONFIDENCE_DEFINITION}</p>
+            <p className="text-[var(--muted-strong)]">{c.status === 'MEASURED' && c.band === 'HIGH' ? `${band!.line} ` : ''}{CONFIDENCE_DEFINITION}</p>
             <ul className="space-y-2.5">
                 <Condition ok={c.status === 'MEASURED' && c.read.records === 0} title="Read reliably"
                     detail={c.status !== 'MEASURED' ? '—' : c.read.records === 0 ? 'Every bank record came from a document read by a known layout, by an AI layout that passed every check, or by OCR at 90% confidence or more with its amounts confirmed.' : `${money(c.currency, c.read.cents)} across ${c.read.records} record${c.read.records === 1 ? '' : 's'} not counted: ${c.read.reasons.join('; ')}.`} />

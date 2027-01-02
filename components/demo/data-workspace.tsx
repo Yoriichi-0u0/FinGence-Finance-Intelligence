@@ -164,7 +164,7 @@ export default function DemoDataWorkspace() {
     const chooser = <div className="space-y-4 p-4 sm:p-5">
                     <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-4 text-center text-sm transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
                         <span className="inline-flex items-center gap-2 text-[17px] font-semibold text-[var(--brand-ink)]"><Upload aria-hidden="true" size={19} />Choose files</span>
-                        <span className="text-[14px] text-[var(--muted)]">CSV, Excel, PDF, or a scan or photo · up to {MAX_RUN_DOCUMENTS} files · no labels needed</span>
+                        <span className="text-[14px] text-[var(--muted)]">Bank statement and general ledger, one file each or one for every month · CSV, Excel, PDF, scan or photo · up to {MAX_RUN_DOCUMENTS} files</span>
                         <input className="sr-only" type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg" multiple disabled={busy} onChange={e => { void choose(e.target.files); e.target.value = ''; }} />
                     </label>
                     <div role="group" aria-label="Samples" className="flex flex-wrap items-center gap-2">
@@ -191,7 +191,7 @@ export default function DemoDataWorkspace() {
                     </div> : null}
                     {workspace.session && selected.length && !sameDocuments(selected, inputs) ? <AlreadyDone documents={selected} /> : null}
                     {begun ? <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4 sm:flex-row">
-                        <button type="button" className={`${primaryButton} sm:flex-1`} disabled={busy || !selected.length || !!paused} onClick={() => void process(selected)}>{status === 'processing' ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Play aria-hidden="true" size={16} />}Process Financial Documents</button>
+                        <button type="button" className={`${primaryButton} sm:flex-1`} disabled={busy || !selected.length || !!paused} onClick={() => void process(selected)}>{status === 'processing' ? <LoaderCircle aria-hidden="true" className="animate-spin" size={16} /> : <Play aria-hidden="true" size={16} />}Process</button>
                         <button type="button" className={button} disabled={busy || (status !== 'ready' && status !== 'failed')} onClick={() => { clear(); setSelected([]); startAtTop(); }}><RotateCcw aria-hidden="true" size={16} />Clear results</button>
                     </div> : null}
                 </div>;
@@ -223,7 +223,7 @@ export default function DemoDataWorkspace() {
                             </div>
                         </li>;
                     })}
-                </ol> : stageDone || status === 'processing' ? null : <p className="px-4 py-4 text-sm leading-relaxed text-[var(--muted-strong)] sm:px-5">Press <strong className="text-[var(--ink)]">Process Financial Documents</strong>. FinGence identifies them, checks every record in {stages.length} stages and reconciles the bank against the ledger. It takes a few seconds.</p>}
+                </ol> : stageDone || status === 'processing' ? null : <p className="px-4 py-4 text-[16px] text-[var(--muted-strong)] sm:px-5">{stages.length} stages, a few seconds.</p>}
                 {aiWait && status === 'processing' ? <Callout role="status" tone="warn" className="m-4"><span className="inline-flex items-center gap-2"><LoaderCircle aria-hidden="true" className="shrink-0 animate-spin" size={16} />Waiting about {aiWait} s for the AI provider&apos;s per-minute limit before interpreting the next document.</span></Callout> : null}
                 {error ? <Callout role="alert" tone="bad" className="m-4">{error}</Callout> : null}
     </>;
@@ -232,7 +232,7 @@ export default function DemoDataWorkspace() {
     const pausedNotice = paused ? <Callout role="alert" tone="bad" title="Processing is paused by your administrator.">You can still look at earlier results; new documents cannot be processed until they resume it.{paused.reason ? ` Their note: ${paused.reason}` : ''}</Callout> : null;
     if (waiting) return <><PageHeader eyebrow="Documents" title="Documents" />{pausedNotice ? <div className="mb-6">{pausedNotice}</div> : null}<Waiting what="Loading your results" shape="cards" /></>;
     if (!done) return <>
-        <PageHeader eyebrow="Documents" title="Process documents" description={`Choose your bank statements and general ledgers, one file each or one for every month. Process them once, and every page shows the checked results.`} />
+        <PageHeader eyebrow="Documents" title="Documents" />
         {restoring ? <Waiting className="mb-6" what="Loading your results. You can choose other files meanwhile" shape="none" /> : null}
         <GettingStarted />
         <Steps current={current} reach={context ? 3 : begun ? 2 : 1} progress={status === 'processing' ? { done: stageDone, total: stages.length } : null} />
@@ -246,18 +246,18 @@ export default function DemoDataWorkspace() {
     </>;
 
     // Done: how it went and the way on, then what needs a person, the figures and the documents. The finished steps are a line each.
-    const figures = scope && out?.reconciliation && out.totals ? { ...out, scope, totals: out.totals, reconciliation: out.reconciliation } : null, said = `${stageDone} of ${stages.length} stages, ${passed} of ${checks.length} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`, read = context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').length;
+    const figures = scope && out?.reconciliation && out.totals ? { ...out, scope, totals: out.totals, reconciliation: out.reconciliation } : null, said = `${stageDone} of ${stages.length} stages, ${passed} of ${checks.length} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`;
     const checked = <Panel className="scroll-mt-20" id="process" title="Process and check" eyebrow={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Panel>;
     const again = <div className="space-y-1 pt-1">
-        <p className="px-4 pt-3 text-[15px] leading-relaxed text-[var(--muted-strong)] sm:px-5">Bank statements and general ledgers, one file each or one for every month.{figures ? ' The result above stays until you process them.' : ''}</p>
+        {figures ? <p className="px-4 pt-3 text-[15px] leading-relaxed text-[var(--muted-strong)] sm:px-5">The result above stays until you process them.</p> : null}
         <div className="px-4 pt-3 sm:px-5">{handled}</div>{chooser}{preview ? <div className="px-4 pb-4 sm:px-5 sm:pb-5 [&>*]:mt-0">{preview}</div> : null}
     </div>;
     return <div className={settling ? 'pointer-events-none' : undefined}>
         <section id={out?.notJoined ? undefined : 'results'} className="scroll-mt-20">
-            <PageHeader eyebrow={scope ? `Documents · ${resultsEyebrow(scope)}` : 'Documents'} title={figures ? readToday(context)?.headline ?? 'Your documents are checked' : 'No result from these files'}
-                description={figures ? <><strong className="font-semibold text-[var(--ink)]">{figures.scope.businessName}.</strong> FinGence read {read} {read === 1 ? 'document' : 'documents'} with {figures.totals.rows} bank records. <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>.</>
+            <PageHeader eyebrow={scope ? `${scope.businessName} · ${resultsEyebrow(scope)}` : 'Documents'} title={figures ? readToday(context)?.headline ?? 'Your documents are checked' : 'No result from these files'}
+                description={figures ? <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>
                     : out?.notJoined ? <>The files do not fit together, so nothing was processed. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</> : <>No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</>}
-                actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={toExplain ? needButton : primaryButton}>{toExplain ? 'See what needs you' : 'See the result on Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
+                actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={toExplain ? needButton : primaryButton}>{toExplain ? 'See what needs you' : 'Open Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
             <div className="-mt-1 space-y-4 sm:-mt-2">
                 {pausedNotice}
                 {out?.notJoined ? <NotJoinedPanel why={out.notJoined} /> : null}
@@ -283,7 +283,7 @@ export default function DemoDataWorkspace() {
                         </div>
                     </div>
                     <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">
-                    {([['/transactions', 'Transactions'], ['/reconciliation', 'Reconciliation'], ['/analytics', 'Analytics'], ['/anomalies', 'Anomalies'], ['/forecasting', 'Forecasting'], ['/reports', 'Reports'], ['/ask', 'Finance Q&A']] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">{label}</Link>)}
+                    {/* The other pages are in the bar above. */}<Link href="/ask" className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">Finance Q&A</Link>
                     </nav>
                     <div className="mt-1 overflow-hidden rounded-2xl card empty:hidden [&>*]:border-t-0 [&>*]:py-2.5">{context.job ? <SavedToHistory processingId={context.processingId} /> : <SaveRun context={context} />}</div>
                 </div> : null}
@@ -297,7 +297,7 @@ export default function DemoDataWorkspace() {
             <div className="ledger">
                 {out?.joined.length ? <JoinedFilesPanel joined={out.joined} /> : null}
                 {figures && !short ? <Fold id="process" title="Process and check" say={said} about={serverJobs ? 'On the FinGence server' : 'In this browser'}>{processed}</Fold> : null}
-                {figures ? <Fold id="choose" title="Choose new files" say="Sample or test files only. Or clear these results">{again}</Fold> : null}
+                {figures ? <Fold id="choose" title="Choose new files" say="Sample or test files only">{again}</Fold> : null}
                 <GettingStarted line />
             </div>
             {/* The documents table, the AI layout panel (model, tokens, cost) and the like are for Admins; a Finance user has the confidence above. */}

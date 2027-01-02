@@ -43,7 +43,7 @@ export function FinWorkPage() {
     return <FinWorkView data={data} name={name} busy={busy} problem={problem} onPause={paused => void pause(paused)} />;
 }
 
-const Header = ({ name }: { name: string }) => <PageHeader eyebrow="Your assistant" title={`What ${name} did`} description={`Everything ${name} did in the last ${WORK_DAYS} days, with how long it took and what it cost.`} />;
+const Header = ({ name }: { name: string }) => <PageHeader eyebrow="Your assistant" title={`What ${name} did`} description={`The last ${WORK_DAYS} days.`} />;
 const when = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const quiet = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]';

@@ -36,7 +36,7 @@ export function InboxPage() {
     if (!data) return <><Header />{failed ? <Panel><div className="flex flex-wrap items-center justify-between gap-4 p-5"><p role="alert" className="text-[16px]">The inbox could not be loaded.</p><button type="button" className={button} onClick={() => void reload()}>Try again</button></div></Panel> : <Waiting what="Opening the inbox" shape="rows" count={4} />}</>;
     return <InboxShown data={data} name={name} admin={atLeast(viewRole ?? undefined, 'ADMIN')} paused={!!session?.fin?.paused} busy={busy} problem={problem ?? notOpened} opening={opening} onChange={c => void change(c).then(() => { if (c.action === 'TURN') arriveAt('/inbox'); })} onOpen={run => void open({ id: run, mine: false, by: null })} />;
 }
-const Header = ({ title = 'Inbox', description, actions }: { /** What this morning came to, once that is known. */ title?: string; description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow={title === 'Inbox' ? 'Every working day' : 'Inbox'} title={title} description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} />;
+const Header = ({ title = 'Inbox', description, actions }: { /** What this morning came to, once that is known. */ title?: string; description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow="Inbox" title={title} description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} />;
 const asDay = (iso: string, how: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { ...how, timeZone: 'UTC' });
 const longDay = (iso: string) => asDay(iso, { weekday: 'long', day: 'numeric', month: 'long' }), shortDay = (iso: string) => asDay(iso, { day: 'numeric', month: 'long' });
 /** From the first to the last of them, newest first in the list: "15 to 19 January". */
@@ -51,7 +51,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
         <Header title={inbox && newest && standing(newest).length ? `${newThings(standing(newest).length)} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
-            : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. ${name} looks at them each morning and says at most three things on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
+            : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. Each morning ${name} says at most three things about them on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
         <div className="space-y-5 [&>.sr-only+*]:mt-0">
             <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${standing(newest).length && standing(newest).length < newest.things.length ? `${newThings(standing(newest).length)}. ` : ''}${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}
@@ -76,7 +76,7 @@ export function InboxShown({ data, name, admin, paused, busy, problem, opening, 
             {(inbox || data.mornings.length) && data.today >= COLLEAGUES_FROM ? <Colleagues /> : null}
             {inbox ? <Invite /> : null}
             <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-[14px] leading-relaxed text-[var(--muted)]">
-                <p className="max-w-[75ch]">{data.mornings.length ? `The last 31 mornings. ${name} says nothing twice. Every figure is worked out and checked by FinGence. ` : ''}<Link href="/fin" className="underline underline-offset-4 [overflow-wrap:anywhere]">What {name} did, and its cost</Link></p>
+                <p className="max-w-[75ch]">{data.mornings.length ? `The last 31 mornings. ` : ''}<Link href="/fin" className="underline underline-offset-4 [overflow-wrap:anywhere]">What {name} did, and its cost</Link></p>
                 {inbox && admin ? turn(false) : null}
             </footer>
         </div>

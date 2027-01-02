@@ -77,7 +77,7 @@ export function TechnicalLog() {
         return true;
     });
 
-    const header = <PageHeader eyebrow="Administration" title="Technical log" description={`What FinGence and its AI did${data ? ` for ${data.organization}` : ''}: every run, document and AI call. Never the documents' contents.`}
+    const header = <PageHeader eyebrow="Administration" title="Technical log" description={`Every run, document and AI call. Never the documents' contents.`}
         actions={<div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={() => void load(days)} disabled={loading}>{loading ? <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> : <RefreshCw aria-hidden="true" size={16} />}Refresh</button>
             {data ? <button type="button" className={button} onClick={() => exportCsv(data)}><Download aria-hidden="true" size={16} />Export CSV</button> : null}</div>} />;
     if (error) return <>{header}<Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
