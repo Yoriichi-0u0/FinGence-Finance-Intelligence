@@ -10,24 +10,31 @@ the new version and its date.
 
 ## [Unreleased]
 
-- **The same thing has the same number everywhere:** Today, Reconciliation, Documents, the reports, the PDF and Fin now give one number each for the payments and receipts on both sides, for the entries ready to enter, and for what is not at the bank yet. Before, one year could show 615, 609 and 608 for the same thing, and 17 or 18 entries. The list of every record keeps all its lines. (#285)
-- **A month agrees when bank and books agree:** a payment that both sides hold and that only looks unusual no longer keeps its month from agreeing. It still stands under what needs you, and the month says so. (#285)
-- **Reports mark what is open:** the unusual record that somebody has to check is yellow in the table, where it looked like the settled ones. (#285)
-- **Today and the Inbox in the new look:** the entries to enter stand before Fin's cards, Fin's cards have signs of their own, and the parts of the Inbox stand in sections. (#285)
+## [2.6.0] - 2027-01-02
+
+### Added
 - **FinGence has a bold new look on every page:** heavy black lines, square corners, large headings and a band in the color of each place, in the style called neo-brutalism. It follows one rule: only what is for you, or can be pressed, casts a hard shadow. What needs a person stays yellow, and nothing else is. Figures stand in equal boxes, tables have lines between their columns, and dark mode has light lines and shadows. Paper keeps its thin lines, and the design of the PDF is unchanged. (#284)
 - **Today says what is left for you:** "one payment to check, and 17 entries to enter", with the entries right under it. "Done without you" is now "What FinGence did", because somebody still has to enter them. "On their way to the bank" sounded as if FinGence had sent payments; it now says "Not at the bank yet". (#284)
-- **Open records say what to do, and that it is for Finance:** for example "Find out what it was for and enter it in your accounting system" or "Upload the ledger of that month on Documents", where they said "Flagged for your technical team", a role that no longer exists. Saved runs open as before, with the same figures. (#284)
 - **The next step on Anomalies has a button:** where a corrected ledger closes a payment, "Upload the new ledger" leads to Documents. (#284)
-- **The public page shows how FinGence works step by step:** each step stands in a section of its own, and the one sample payment that needs a person is marked. (#284)
-- **Fixed:** white words on pale buttons in the dark theme of the older pages could hardly be read, and a payment in a month without a ledger was called "not in the books". (#284)
+- **Check before you post a payment that may have gone out twice:** where the books miss a payment, but hold one of the same amount to the same payee from less than a week before or after, its prepared entry now says so, with the date. It stands with the entry on Today, on Reconciliation, in both reports and in the downloaded file, which gets one more column only then. It is no warning and opens nothing, because two orders can cost the same. (#280)
+- **Signs that are known before they are read:** 21 drawings of FinGence's own mark the parts of a page, such as a receipt with a question mark for a payment nobody can explain. (#282)
+
+### Changed
+- **The same thing has the same number everywhere:** Today, Reconciliation, Documents, the reports, the PDF and Fin now give one number each for the payments and receipts on both sides, for the entries ready to enter, and for what is not at the bank yet. Before, one year could show 615, 609 and 608 for the same thing, and 17 or 18 entries. The list of every record keeps all its lines. (#285)
 - **Fin always works with the newest Claude Opus:** it now runs on Claude Opus 5.6, and a newer Opus takes over by itself, usually within an hour or two of its release while people use FinGence. If that one cannot be used, the one FinGence was tested with answers. On FinGence's 50 test questions Opus 5.6 got all 50 right, where Opus 5.5 got 49, and a question costs about a third of what it did. A simple answer takes about 3 seconds instead of 2; Fin's review, the month-end check and the AI report take longer, about 20 to 45 seconds, because Anthropic does not offer its fast mode for this model yet. (#283)
+- **Open records say what to do, and that it is for Finance:** for example "Find out what it was for and enter it in your accounting system" or "Upload the ledger of that month on Documents", where they said "Flagged for your technical team", a role that no longer exists. Saved runs open as before, with the same figures. (#284)
+- **An open payment says what to do and how it gets closed:** the card names the places ("enter it in your accounting system", "upload the new ledger on Documents"), and Anomalies and Reconciliation say whether it closes by itself once the new ledger holds it, or waits for somebody who knows the payment. (#282)
+- **A month agrees when bank and books agree:** a payment that both sides hold and that only looks unusual no longer keeps its month from agreeing. It still stands under what needs you, and the month says so. (#285)
 - **FinGence is easier to read:** the page, its sections and the parts inside them now have three clear tones, in light and in dark, where the page and its sections had the same white before. What needs you stands on one yellow card right under the title of every page, with one button, and yellow means nothing else any more. A caution is orange. With nothing open, Today says so with a green tick. (#282)
 - **Today starts with what counts:** the open payment, then what was done without you, the cash and the months. The woven picture of all payments and receipts now follows below, with the open payment and its month marked in yellow. (#282)
-- **An open payment says what to do and how it gets closed:** the card names the places ("enter it in your accounting system", "upload the new ledger on Documents"), and Anomalies and Reconciliation say whether it closes by itself once the new ledger holds it, or waits for somebody who knows the payment. (#282)
-- **Signs that are known before they are read:** 21 drawings of FinGence's own mark the parts of a page, such as a receipt with a question mark for a payment nobody can explain. (#282)
-- **Fixed: words nobody could read:** missing months on the team's calendar were yellow on white, and small print on a phone was under 14 px in many places. Some labels inside charts still are. (#282)
+- **Today and the Inbox in the new look:** the entries to enter stand before Fin's cards, Fin's cards have signs of their own, and the parts of the Inbox stand in sections. (#285)
+- **Reports mark what is open:** the unusual record that somebody has to check is yellow in the table, where it looked like the settled ones. (#285)
+- **The public page shows how FinGence works step by step:** each step stands in a section of its own, and the one sample payment that needs a person is marked. (#284)
 - **The candles are easier to find:** where a period has them, the button under the cash on Today now says "See the candles and the plan" and leads straight to the chart. Before, it said "See the plan", and nobody could know that the candles were there. (#281)
-- **Check before you post a payment that may have gone out twice:** where the books miss a payment, but hold one of the same amount to the same payee from less than a week before or after, its prepared entry now says so, with the date. It stands with the entry on Today, on Reconciliation, in both reports and in the downloaded file, which gets one more column only then. It is no warning and opens nothing, because two orders can cost the same. (#280)
+
+### Fixed
+- **Fixed:** white words on pale buttons in the dark theme of the older pages could hardly be read, and a payment in a month without a ledger was called "not in the books". (#284)
+- **Fixed: words nobody could read:** missing months on the team's calendar were yellow on white, and small print on a phone was under 14 px in many places. Some labels inside charts still are. (#282)
 
 ## [2.5.0] - 2026-12-30
 
@@ -295,7 +302,8 @@ Everything from the 16 October 2026 SAIC demonstration (`fingence-saic-demo-2026
 - Next.js patched to 16.4.1 (#3).
 - Local scoped backend reads, and private machine-local artefacts kept out of the repository (#11, #12).
 
-[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.5.0...main
+[Unreleased]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.6.0...main
+[2.6.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Yoriichi-0u0/FinGence-Finance-Intelligence/compare/v2.2.0...v2.3.0
