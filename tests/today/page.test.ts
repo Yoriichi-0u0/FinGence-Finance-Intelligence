@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { DemoModule, isReady } = await import('../../components/demo/modules');
 const { cardsIn } = await import('../../components/demo/today');
+const { MonthsMosaic } = await import('../../components/drawn/mosaic');
 const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
 const draw = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'today', context: c }))); };
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
@@ -26,14 +27,14 @@ beforeAll(async () => { [march, quarter, year] = await Promise.all([SAMPLES.marc
 
 describe('the page', () => {
     it('reads from the one thing to know to how it was checked', () => {
-        expect(headings(html, 1)).toEqual(['One payment in 2025 has no explanation']);
+        expect(headings(html, 1)).toEqual(['One payment has no explanation']);
         // The entries are the second kind of work, so they stand before what FinGence did: a finance person had to find them further down.
-        expect(headings(html, 2)).toEqual(['17 entries to enter', 'What FinGence found', 'Cash at the bank', '11 of 12 months agree', 'All payments and receipts', 'How FinGence checked']);
+        expect(headings(html, 2)).toEqual(['17 entries to enter', 'Cash at the bank, 31 December 2025', 'Where each 100 that came in went', 'In and out', 'The 2025 report', 'All payments and receipts', 'How FinGence checked']);
     });
     it('says whose figures these are, for when, and in what currency', () => { expect(text).toContain('Rimba Demo Furniture (Synthetic) · 2025 · MYR'); });
     it('hangs the open payment as a link to the page that holds it', () => {
         const tag = html.match(/<a [^>]*href="\/anomalies"[^>]*>(?:(?!<\/a>).)*Kilat(?:(?!<\/a>).)*<\/a>/s)![0];
-        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for and enter it in your accounting system\. Then upload the new ledger on Documents\. See the details/);
+        expect(words(tag)).toMatch(/21 October Kilat Demo Trading MYR −7,450\.00 Not in your books\. Find out what it was for and enter it in your accounting system\. Then upload the new ledger on Documents\. See details/);
     });
     it('gives cash in, cash out, net movement, the balance and the plan', () => {
         expect(text).toContain('MYR 417,143.16'); expect(text).toMatch(/Cash in 1,[\d,]+\.\d\d/); expect(text).toMatch(/Cash out 1,[\d,]+\.\d\d/); expect(text).toContain('Net movement +193,902.90');
@@ -41,11 +42,11 @@ describe('the page', () => {
     });
     it('draws the range for every planned month that has a tested one, also when the history only tests the first few', () => {
         /** The months the shaded range covers: it starts at today's point and has an upper and a lower one for each month. */
-        const ranged = (c: ProcessingContext) => { const d = /<path d="([^"]+)" fill="var\(--brand\)" opacity="0\.12"/.exec(draw(c))?.[1]; return d ? (d.match(/[ML]/g)!.length - 1) / 2 : 0; };
+        const ranged = (c: ProcessingContext) => { const d = /<path data-range="" d="([^"]+)"/.exec(draw(c))?.[1]; return d ? (d.match(/[ML]/g)!.length - 1) / 2 : 0; };
         const tested = (c: ProcessingContext) => { const plan = c.outputs.cashPlan!; return plan.status === 'AVAILABLE' ? plan.projection.filter(p => p.range !== null).length : 0; };
         expect([march, quarter, year].map(tested)).toEqual([3, 3, 6]); expect([march, quarter, year].map(ranged)).toEqual([3, 3, 6]);
     });
-    it('gives how far to trust the figures before the money itself (SAIC, 12 November)', () => { expect(text.indexOf('Confidence 99.7%')).toBeGreaterThan(0); expect(text.indexOf('Confidence 99.7%')).toBeLessThan(text.indexOf('Cash in ')); });
+    it('gives how far to trust the figures before the money itself (SAIC, 12 November)', () => { expect(text.indexOf('99.7% confidence')).toBeGreaterThan(0); expect(text.indexOf('99.7% confidence')).toBeLessThan(text.indexOf('Cash in ')); });
     it('links the report and every page its figures come from', () => {
         expect(words(html.match(/<a [^>]*href="\/reports\?print=1"[^>]*>.*?<\/a>/s)![0])).toContain('Download report');
         for (const page of ['/transactions', '/reconciliation', '/analytics', '/forecasting', '/anomalies']) expect(html, page).toMatch(new RegExp(`href="${page}(#[a-z-]+)?"`));
@@ -53,39 +54,44 @@ describe('the page', () => {
     it('has a place on the page for every link within it', () => {
         for (const c of [march, quarter, year]) { const page = draw(c); for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page, id).toContain(`id="${id}"`); }
     });
-    it('has a sign at each part, so it is known before it is read, and one cloth', () => {
-        for (const c of [march, year]) { const page = draw(c); expect(page.match(/data-cloth/g)).toHaveLength(1); for (const [, heading] of page.matchAll(/<h2[^>]*>(.*?)<\/h2>/gs)) if (!/^What FinGence found$/.test(heading)) expect(heading).toContain('data-sign='); }
+    // The brief, 2 January 2027: figures are the picture. Before, a small tile with a sign stood at each part.
+    it('has one circle for each month, one dot for each check, and one cloth', () => {
+        for (const c of [march, quarter, year]) { const page = draw(c), t = readToday(c)!; expect(page.match(/data-cloth/g)).toHaveLength(1); expect(page).not.toContain('data-tile'); expect(page.match(/class="half-bank"/g)).toHaveLength(t.circles.length); expect(page.match(/viewBox="0 0 20 20"/g)).toHaveLength(t.checks.total); }
+    });
+    it('closes the circles of the months that agree and no other, and leaves the half open that has nothing', () => {
+        const list = (c: ProcessingContext) => readToday(c)!.circles; expect(list(settled(year)).every(m => m.mark === 'closed' && !m.missing)).toBe(true);
+        expect(list(year).filter(m => m.mark !== 'closed').map(m => [m.name, m.missing])).toEqual([['October', 'books']]); const html = draw(year); expect(html.match(/class="half-bank"/g)).toHaveLength(12); expect(html.match(/class="half-books"/g)).toHaveLength(11); expect(html.slice(html.indexOf('The months, bank and books')).match(/stroke-dasharray="7 6"/g)).toHaveLength(1);
     });
     // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
-        const band = bandOf(html); expect(band.match(/See the details/g)).toHaveLength(1); expect(html.match(/See the details/g)).toHaveLength(1);
+        const band = bandOf(html); expect(band.match(/See details/g)).toHaveLength(1); expect(html.match(/See details/g)).toHaveLength(1);
         const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.match(/<FinOffer/g)).toHaveLength(1); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('</Band>'));
         expect(text).toContain('A bigger shape is more money.');
     });
     // The owner, 31 December 2026, about the woven picture: "Move it down". Nobody who saw the page for the first time needed it to find the problem.
     it('gives the figures before the picture, and keeps near the top what was compared and Fin\'s offer to lead', () => {
         for (const c of [march, quarter, year, settled(year)]) {
-            const page = draw(c), at = (s: string) => { const i = page.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; }, places = [at('data-needs-band'), at('data-after-band'), at('What FinGence found'), at('id="cash"'), at('id="months"'), at('data-cloth'), at('How to read the cloth'), at('id="how"')];
+            const page = draw(c), at = (s: string) => { const i = page.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; }, places = [at('data-needs-band'), at('data-after-band'), at('On both sides'), at('id="cash"'), at('data-cloth'), at('How to read the cloth'), at('id="how"')];
             expect(places).toEqual([...places].sort((a, b) => a - b)); expect(bandOf(page)).not.toContain('data-cloth');
         }
-        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeLessThan(source.indexOf('<Settled t'));
+        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.indexOf('<FinOffer')).toBeLessThan(source.indexOf('<Counts t'));
     });
     // A finance person who saw the page first took the headline for all there was to do, and found the 17 entries further down.
     // The sentence that named both kinds is gone: the card is the first, and the entries themselves stand right under it as the second.
     it('has the second kind of work, the entries, right under the card, by its number', () => {
-        const near = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('data-after-band'), page.indexOf('What FinGence found')); };
+        const near = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('data-after-band'), page.indexOf('On both sides')); };
         expect(words(near(year))).toMatch(/^[^>]*> 17 entries to enter 1 to check first, 1 waits /); expect(near(year)).toContain('id="entries"');
         expect(words(near(settled(year)))).toContain(' 18 entries to enter '); expect(words(near(flagging(year, year.outputs.bankRows.slice(0, 5).map(r => r.rowId))))).toContain(' 17 entries to enter ');
         expect(words(near({ ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] }))).toContain(' 6 entries to enter ');
-        const none = { ...march, outputs: { ...march.outputs, resolution: { ...march.outputs.resolution!, entries: [] } } }; expect(words(near(none))).not.toContain('to enter'); expect(headings(draw(none), 1)[0]).toMatch(/^Every payment and receipt .* is explained$/);
+        const none = { ...march, outputs: { ...march.outputs, resolution: { ...march.outputs.resolution!, entries: [] } } }; expect(words(near(none))).not.toContain('to enter'); expect(headings(draw(none), 1)[0]).toBe('Every payment and receipt is explained');
     });
     // FinGence never sends money, and what the bank had says nothing about the books.
     it('never sounds as if FinGence had sent money, or as if the books were right', () => {
-        for (const c of [march, quarter, year]) { const page = draw(c); expect(words(page)).not.toMatch(/on (its|their) way|already right|\b(sent|paid out) by FinGence/i); expect(words(page)).toContain('Not at the bank yet'); expect(page).not.toContain('data-sign="way"'); expect(words(page)).toMatch(/Cash at the bank On \d+ \w+ \d{4} /); }
+        for (const c of [march, quarter, year]) { const page = draw(c); expect(words(page)).not.toMatch(/on (its|their) way|already right|\b(sent|paid out) by FinGence/i); expect(words(page)).toContain('Not at the bank yet'); expect(page).not.toContain('data-sign="way"'); expect(words(page)).toMatch(/Cash at the bank, \d+ \w+ \d{4} /); }
     });
     it('marks every open payment in the picture, also those the band has no room for', () => {
         const several = flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)), picture = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('id="cloth"'), page.indexOf('id="how"')); };
-        expect(bandOf(draw(several)).match(/See the details/g)).toHaveLength(3); expect(picture(several).match(/<circle/g)).toHaveLength(5); expect(picture(year).match(/<circle/g)).toHaveLength(1); expect(picture(year)).toMatch(/bg-\[var\(--need\)\][^"]*">October</); expect(picture(march)).not.toMatch(/<circle|--need\)/);
+        expect(bandOf(draw(several)).match(/See details/g)).toHaveLength(3); expect(picture(several).match(/<circle/g)).toHaveLength(5); expect(picture(year).match(/<circle/g)).toHaveLength(1); expect(picture(year)).toMatch(/bg-\[var\(--need\)\][^"]*">October</); expect(picture(march)).not.toMatch(/<circle|--need\)/);
     });
     it('puts as many cards beside each other as have room to be read, and never more than three', () => {
         expect([288, 326, 358, 398, 736, 880, 980, 1200, 2000].map(cardsIn)).toEqual([1, 2, 2, 2, 2, 2, 3, 3, 3]);
@@ -107,24 +113,26 @@ describe('the page', () => {
         expect(two.waiting).toBe(2); expect(two.waits).toMatch(/^Two more entries wait until you know what they were for/);
     });
     // The entry that waits is always for a record that already needs somebody (unidentifiedItems is a part of needsYou), so it must not look like a second thing.
-    it('says that an entry which waits is for the payment at the top, without a second yellow', () => {
-        const line = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('id="entries"'), page.indexOf('What FinGence found')); };
-        expect(line(year)).not.toContain('--need'); expect(words(line(year))).toContain('The entry for Kilat Demo Trading waits until you know what it was for.'); expect(words(line(year))).not.toMatch(/\bmore entr/);
+    it('says that an entry which waits is for the payment at the top, without a second coral', () => {
+        const line = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('id="entries"'), page.indexOf('See each reason')); };
+        expect(line(year)).not.toMatch(/--need\b|flat-coral/); expect(words(line(year))).toContain('The entry for Kilat Demo Trading waits until you know what it was for.'); expect(words(line(year))).not.toMatch(/\bmore entr/);
         // Hidden behind others on the band, it is not said to be there.
         expect(words(line(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))))).toContain('One more entry waits until you know what it was for: it is one of those that need you.');
     });
-    // The owner, 30 December 2026: "eye leading on what need helps". One yellow card says it, and the rest of the page only points to it.
-    it('has yellow only for what needs a person: one card for each, and small marks where the same thing comes up again', () => {
-        const yellow = (page: string) => (page.match(/bg-\[var\(--need\)\]/g) ?? []).length, needs = (c: ProcessingContext) => { const page = draw(c); return bandOf(page); };
-        expect(yellow(needs(year))).toBeGreaterThan(0); expect(yellow(draw(march))).toBe(0); expect(draw(march)).toContain('data-sign="fine"'); expect(html).not.toContain('data-sign="fine"');
+    // The owner, 30 December 2026: "eye leading on what need helps". One coral block says it, and the rest of the page only points to it.
+    it('has coral only for what needs a person: one block for it, and small marks where the same thing comes up again', () => {
+        const coral = (page: string) => (page.match(/--need\b(?!-)|flat-coral/g) ?? []).length;
+        expect(coral(bandOf(html))).toBeGreaterThan(0); expect(coral(draw(march))).toBe(0); expect(coral(draw(settled(year)))).toBe(0);
         // With something open, no other button on the page is as loud as the one that leads to it.
-        expect(html).not.toMatch(/bg-\[var\(--brand-solid\)\]/); expect(draw(march)).toMatch(/bg-\[var\(--brand-solid\)\]/);
+        expect(html.match(/press-solid/g)).toHaveLength(1); expect(draw(march).match(/press-solid/g)).toHaveLength(1); expect(words(draw(march).slice(draw(march).indexOf('press-solid')))).toMatch(/^[^>]*> ?Download report/);
     });
-    // Twelve short names of 14 px do not fit beside each other on a phone: they ran together. A letter does, as over the picture, and the month that waits is named below.
-    it('gives each month of a year a letter on a phone and its short name where there is room, and always its name to a screen reader', () => {
-        const months = html.slice(html.indexOf('id="months"'), html.indexOf('id="cloth"')), names = [...months.matchAll(/<p data-letter="(.)" class="([^"]*)"><abbr title="([^"]+)" class="([^"]*)">([^<]+)<\/abbr>/g)]; expect(names.map(m => m[1]).join('')).toBe('JFMAMJJASOND');
-        for (const [, letter, row, name, abbr, short] of names) { expect(name.startsWith(short)).toBe(true); expect(short[0]).toBe(letter); expect(row).toContain('before:content-[attr(data-letter)]'); expect(row).toContain('@[46rem]:before:content-none'); expect(abbr).toContain('sr-only @[46rem]:not-sr-only print:not-sr-only'); }
-        expect(words(months)).toContain('Waits: October'); expect(draw(quarter)).not.toContain('data-letter');
+    it('names each month under its circle, in full to a screen reader, and says in words which one waits', () => {
+        const months = html.slice(html.indexOf('The months, bank and books'), html.indexOf('data-needs-band')), names = [...months.matchAll(/<abbr title="([^"]+)"[^>]*>([^<]+)<\/abbr>/g)]; expect(names.map(m => m[2][0]).join('')).toBe('JFMAMJJASOND');
+        for (const [, name, short] of names) expect(name.startsWith(short)).toBe(true); expect(words(months)).toContain('Oct Waits'); expect(months).toMatch(/<span class="block">Waits<\/span>/); expect(months).toMatch(/<span class="sr-only">Agrees<\/span>/);
+    });
+    it('keeps the months readable for one month, a quarter and more than a year', () => {
+        const of = (n: number) => renderToStaticMarkup(createElement(MonthsMosaic, { list: Array.from({ length: n }, (_, i) => ({ ...readToday(year)!.circles[0], period: `20${25 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}` })) }));
+        for (const [n, columns, fill] of [[1, 1, 0], [3, 3, 0], [5, 3, 1], [7, 4, 1], [12, 6, 0], [15, 12, 9], [24, 12, 0]]) { const html = of(n); expect(html, `${n}`).toContain(`grid-cols-${columns} `); expect(html.match(/<li aria-hidden/g) ?? [], `${n}`).toHaveLength(fill); }
     });
     it('shows no record identifiers to a Finance user', () => { expect(text).not.toMatch(/\b(BANK|GL)-[A-Z0-9]+-\d|\bCE-\d/); });
 });
@@ -150,7 +158,7 @@ describe('what it must say', () => {
     });
     it('names a month that was never compared and draws it as such', async () => {
         const page = words(draw(settled(await booksStopInFebruary())));
-        expect(page).not.toMatch(/Every payment|Nothing is open|\. Left for you/); expect(page).toContain('1 month not compared March 2026: only the bank statement covers it.'); expect(page).toContain('Mar Not compared');
+        expect(page).not.toMatch(/Every payment|Nothing is open|\. Left for you/); expect(page).toContain('1 month not compared March 2026: only the bank statement covers it.'); expect(page).toContain('March Not compared');
     });
 });
 
@@ -162,12 +170,10 @@ describe('what it must never offer', () => {
 });
 
 describe('a month that agrees and still holds something to look at', () => {
-    it('carries a small yellow count, says so in words, and stays a month that agrees', () => {
-        const c = flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)), list = readToday(c)!.months!.list, held = list.filter(m => m.look && m.state === 'agrees'), html = draw(c), part = html.slice(html.indexOf('id="months"'), html.indexOf('id="cloth"'));
-        expect(held.length).toBeGreaterThan(0); for (const m of held) expect(words(part)).toMatch(new RegExp(`${m.name.slice(0, 3)} Agrees ${m.look} , ${m.look} ${m.look === 1 ? 'needs' : 'need'} you`));
-        // On a phone, where the words under a month are left out, a line below names it.
-        expect(words(part)).toContain(`To check: ${held.map(m => m.name).join(', ')}`);
-        const calm = draw(settled(year)), months = calm.slice(calm.indexOf('id="months"'), calm.indexOf('id="cloth"')); expect(words(months)).not.toMatch(/To check|needs? you/);
+    it('carries a small coral count, says so in words, and stays a month that agrees', () => {
+        const c = flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)), held = readToday(c)!.circles.filter(m => m.look && m.state === 'agrees'), months = (x: ProcessingContext) => { const page = draw(x); return page.slice(page.indexOf('The months, bank and books'), page.indexOf('data-needs-band')); };
+        expect(held.length).toBeGreaterThan(0); for (const m of held) expect(words(months(c))).toMatch(new RegExp(`${m.name.slice(0, 3)} Agrees , ${m.look} ${m.look === 1 ? 'needs' : 'need'} you ${m.look} `));
+        expect(words(draw(c))).toContain(readToday(c)!.months!.waits); expect(words(months(settled(year)))).not.toMatch(/needs? you/);
     });
 });
 
@@ -179,18 +185,18 @@ describe('Anomalies', () => {
     it('keeps a long list off the band after the first three, and loses none of it', () => {
         const flagged = year.outputs.anomalyResolution!.items.find(x => x.resolution === 'FLAGGED')!, more = Array.from({ length: 5 }, (_, i) => ({ ...flagged, row: { ...flagged.row, rowId: `${flagged.row.rowId}-${i}` } }));
         const h = anomalies({ ...year, outputs: { ...year.outputs, anomalyResolution: { ...year.outputs.anomalyResolution!, items: [...more, ...year.outputs.anomalyResolution!.items.filter(x => x !== flagged)] } } });
-        const [first, rest] = h.split('<ol start="4"'); expect(first.match(/card need-box/g)).toHaveLength(3); expect(rest.match(/card need-box/g)).toHaveLength(2);
+        const [first, rest] = h.split('<ol start="4"'); expect(first.match(/class="need-box/g)).toHaveLength(3); expect(rest.match(/class="need-box/g)).toHaveLength(2);
     });
 });
 
 describe('runs of other shapes', () => {
     it('ends a single month with its report instead of a grid of one', () => {
         const page = draw(march);
-        expect(headings(page, 2)).toEqual(['6 entries to enter', 'What FinGence found', 'Cash at the bank', 'The March 2026 report is ready', 'All payments and receipts', 'How FinGence checked']);
+        expect(headings(page, 2)).toEqual(['6 entries to enter', 'Cash at the bank, 31 March 2026', 'Where each 100 that came in went', 'In and out', 'The March 2026 report', 'All payments and receipts', 'How FinGence checked']);
     });
     it('hangs the first few and says where the rest are', () => {
         const page = words(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId))));
-        expect(page.match(/See the details/g)).toHaveLength(3); expect(page).toMatch(/22 more need you: 21 on Anomalies and 1 on Reconciliation/);
+        expect(page.match(/See details/g)).toHaveLength(3); expect(page).toMatch(/22 more need you: 21 on Anomalies and 1 on Reconciliation/);
         expect(page).toMatch(/The first three are here\..* 17 entries to enter /);
     });
     it('names the page once when the rest are all on it', () => {

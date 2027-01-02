@@ -25,7 +25,7 @@ import { isAt, placeOf, USE_CASES } from "@/lib/places";
 /** What this server runs. The local ones are for a developer's own computer; the pages themselves check access. */
 type Flags = { localFinancialConsumers?: boolean; localAdministration?: boolean; localReconciliation?: boolean; syntheticDemo?: boolean; serverJobs?: boolean; management?: boolean };
 
-const textButton = "dyed flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold hover:bg-[var(--surface-subtle)]";
+const textButton = "flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-semibold hover:bg-[var(--surface-subtle)]";
 
 /** The last button in the bar, by whether anybody signs in here. */
 function Account({ localFinancialConsumers, localAdministration, syntheticDemo, serverJobs, management }: Flags) {
@@ -57,15 +57,15 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
     <div data-place={placeOf(pathname)?.id ?? "none"} className="min-h-dvh bg-[var(--canvas)]">
       <PrintFolds />
       <Arrive />
-      <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 border-b-[3px] border-[var(--dye-line)] bg-[var(--place)] pt-[env(safe-area-inset-top)] print:hidden">
+      <header style={{ viewTransitionName: "site-header" }} className="sticky top-0 z-30 on-rail bg-[var(--rail)] text-[var(--ink)] pt-[env(safe-area-inset-top)] print:hidden">
         <div className="mx-auto flex h-[3.875rem] max-w-[1480px] items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:h-[4.5rem] lg:gap-2 xl:px-10">
-          <Link href="/" aria-label="FinGence, open Today" className="dyed flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">
-            <Image src="/branding/FinGence_Mark_96.png" width={32} height={32} alt="" unoptimized priority className="size-9 rounded-lg bg-[var(--brand-solid)] p-0.5" />
-            <span className="hidden text-lg font-semibold tracking-[-0.02em] xl:block">FinGence</span>
+          <Link href="/" aria-label="FinGence, open Today" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl lg:mr-2">
+            <Image src="/branding/FinGence_Mark_96.png" width={40} height={40} alt="" unoptimized priority className="size-10" />
+            <span className="hidden text-[20px] font-bold tracking-[-0.03em] xl:block">FinGence</span>
           </Link>
           <PlaceNav {...places} />
           <div className="ml-auto flex min-w-0 flex-1 items-center gap-1 lg:justify-end lg:gap-2">
-            <div className="dyed flex min-w-0 max-lg:flex-1"><Company scope={context?.scope ?? null} runs={!!session} /></div>
+            <div className="flex min-w-0 max-lg:flex-1"><Company scope={context?.scope ?? null} runs={!!session} /></div>
             {flags.syntheticDemo ? <FinButton />
               : flags.localReconciliation ? <Link href="/chatbot" aria-current={pathname === "/chatbot" ? "page" : undefined} className={textButton}><MessageSquareText aria-hidden="true" size={18} />Ask Fin</Link> : null}
             <Account {...flags} />
@@ -74,10 +74,10 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
       </header>
 
       <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
-        {/* The dyed band and the loom are as wide as this column, which cuts them off beside Fin. */}
+        {/* The band is as wide as this column, which cuts it off beside Fin. */}
         <main className="min-w-0 overflow-x-clip"><div className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-24 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 xl:px-10">
           {/* The top of the band: it stays while the pages under it change. The page's own header continues it (components/ui.tsx). */}
-          <div data-band="" className="wide-ground pb-1 pt-2 [--ground:var(--place)] lg:pt-3 print:pb-0">
+          <div data-band="" className="wide-ground [--ground:var(--place)] has-[nav,aside]:pb-1 has-[nav,aside]:pt-3 print:p-0">
             <div className="dyed">
               <PlaceTabs {...places} />
               {flags.syntheticDemo && ![...AUTH_PAGES, "/team", "/operations", "/log"].includes(pathname) && !isAt(pathname, USE_CASES.href) ? <DemoBanner /> : null}

@@ -1,5 +1,5 @@
 'use client';
-import { SignTile } from '@/components/signs';
+import { Sign } from '@/components/signs';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { Check, FileSearch, Scale } from 'lucide-react';
 import { useDemoProcessing } from '@/components/demo/context';
@@ -65,7 +65,7 @@ export function MonthEndCard({ state, items: names, name, model = 'Claude', open
     const heading = useId(), checked = (r?: MonthEndDone) => r?.status === 'CHECKED' ? stillOpen(r, names) : null, found = checked(state.status === 'DONE' ? state.reply : state.status === 'RUNNING' ? state.shown : undefined);
     const running = state.status === 'RUNNING', done = state.status === 'DONE' ? state : null, more = found?.more ?? 0, first = running && state.part === 'FIRST' && open > FIRST_ITEMS;
     return <section aria-labelledby={heading} data-month-end={state.status} className="mt-5 [.selvedge+&]:mt-11 rounded-3xl card p-5 sm:p-7 print:hidden">
-        <h2 id={heading} className="flex items-center gap-3 text-[20px] font-bold leading-tight tracking-[-0.01em]"><SignTile name="checks" fin />{running ? `${name} is going through ${found ? `the other ${more}` : first ? `the first ${FIRST_ITEMS} of ${items(open)}` : items(open)}` : found ? found.left ? `${found.items.length} of ${items(open)}, looked into` : 'Every open item, looked into' : 'Ready to close the month?'}</h2>
+        <h2 id={heading} className="flex items-center gap-3 text-[20px] font-bold leading-tight tracking-[-0.01em]"><Sign name="checks" size={32} />{running ? `${name} is going through ${found ? `the other ${more}` : first ? `the first ${FIRST_ITEMS} of ${items(open)}` : items(open)}` : found ? found.left ? `${found.items.length} of ${items(open)}, looked into` : 'Every open item, looked into' : 'Ready to close the month?'}</h2>
         {state.status === 'IDLE' || state.status === 'ENDED' ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
             <p className={`${quiet} max-w-[60ch]`} role={state.status === 'ENDED' ? 'status' : undefined}>{state.status === 'ENDED' ? `${state.note} The open items are the same as before.` : `${whyItWaits(name, paused, left)}${name} looks into ${open === 1 ? 'the open item' : `each of the ${open} open items`} and tells you what to compare or which paper to find. It uses ${model} and changes nothing.`}</p>
             {onStart ? <button type="button" onClick={onStart} className={state.status === 'ENDED' ? button : primaryButton}>{state.status === 'ENDED' ? 'Try again' : `Check ${items(open)}`}</button> : null}

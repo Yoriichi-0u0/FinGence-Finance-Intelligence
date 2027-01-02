@@ -1,14 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import type { Viewport } from 'next';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LineChart } from '../../components/charts';
 import { Callout, Stat } from '../../components/demo/shared';
 import { LOOK } from '../../components/woven/cloth';
-import { authViewport } from '../../components/workspace/auth-viewport';
-import { placeOf, PLACES } from '../../lib/places';
-import { PLACE_IDS, placeViewport, plainViewport } from '../../lib/places/viewport';
+import { PLACES } from '../../lib/places';
+import { BAR, barViewport } from '../../lib/places/viewport';
 
 /**
  * The look lives in app/globals.css as tokens, so every page follows it without being edited. These checks read that file:
@@ -36,6 +34,8 @@ const light = merged(r => r.selector === ':root' && !r.media);
 const byDevice = merged(r => r.selector === ':root:not([data-theme="light"])' && r.media.includes('prefers-color-scheme: dark'));
 const bySwitch = merged(r => r.selector === ':root[data-theme="dark"]');
 const THEMES = { light, dark: { ...light, ...bySwitch } };
+/** A theme as it is inside a block of one colour: every rule that names its class, in order. */
+const scopeOf = (theme: Record<string, string>, flat: string) => ({ ...theme, ...merged(r => r.selector.split(/,\s*/).includes(`.flat-${flat}`)) });
 
 const value = (theme: Record<string, string>, name: string): string => {
     const v = theme[name]; if (!v) throw new Error(`${name} is not set`);
@@ -76,8 +76,7 @@ const TEXT: [string, string[]][] = [
     ['--brand', ['--canvas', '--surface', '--surface-subtle', '--brand-soft']], ['--brand-ink', [...PAPER, '--brand-soft']],
     ['--good-ink', [...PAPER, '--good-soft']], ['--warn-ink', [...PAPER, '--warn-soft']], ['--bad-ink', [...PAPER, '--bad-soft']],
     ['--good', ['--surface']], ['--warn', ['--surface', '--warn-soft']], ['--bad', ['--surface', '--bad-soft']], ['--tick', PAPER],
-    ['--on-solid', ['--attention', '--brand-solid', '--brand-solid-hover']], ['--on-brand', ['--brand-solid', '--brand-solid-hover']], ['--on-need', ['--need']], ['--on-good', ['--good']], ['--on-warn', ['--warn']],
-    ['--ink', ['--press', '--press-hover']],
+    ['--on-solid', ['--brand-solid', '--brand-solid-hover']], ['--on-attention', ['--attention']], ['--on-done', ['--done']], ['--on-press', ['--press', '--press-hover']], ['--on-brand', ['--brand-solid', '--brand-solid-hover']], ['--on-need', ['--need']], ['--on-good', ['--good']], ['--on-warn', ['--warn']],
     ['--band-ink', ['--band']], ['--band-muted', ['--band']], ['--rail-ink', ['--rail']], ['--rail-muted', ['--rail']], ['--rail-good', ['--rail']],
 ];
 const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
@@ -85,7 +84,7 @@ const THREADS = [1, 2, 3, 4, 5, 6].map(n => `--thread-${n}`);
 /** The edges and fills that say "this can be pressed" or "look here". WCAG 1.4.11: 3 to 1 against what they sit on. */
 const CONTROLS: [string, string[]][] = [
     ['--border-strong', PAPER], ['--press-line', ['--canvas', '--surface', '--surface-subtle']], ['--brand', ['--canvas', '--surface', '--surface-subtle']],
-    ['--brand-solid', ['--canvas', '--surface']], ['--attention', ['--canvas', '--surface']], ['--chart-in', ['--canvas', '--surface']], ['--chart-out', ['--canvas', '--surface']], ['--chart-net', ['--canvas', '--surface']],
+    ['--brand-solid', ['--canvas', '--surface']], ['--chart-in', ['--canvas', '--surface']], ['--chart-out', ['--canvas', '--surface']], ['--chart-net', ['--canvas', '--surface']],
 ];
 
 describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
@@ -99,21 +98,23 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
     it('has three grounds that anybody can tell apart without a line: the page, a section on it, and a part inside a section', () => {
         const [page, section, part] = ['--canvas', '--tone-section', '--tone-part'].map(t => value(theme, t));
         for (const vision of Object.keys(SEEN) as (keyof typeof SEEN)[]) { expect(apart(page, section, vision), `page and section, ${vision}`).toBeGreaterThanOrEqual(8); expect(apart(section, part, vision), `section and part, ${vision}`).toBeGreaterThanOrEqual(4); expect(apart(page, part, vision), `page and part, ${vision}`).toBeGreaterThanOrEqual(4); }
-        expect(contrast(page, section)).toBeGreaterThanOrEqual(1.25); expect(contrast(section, part)).toBeGreaterThanOrEqual(1.12);
+        // The pale yellow page differs from a white section by color and by the heavy line around it; the dark page by its depth, for there the line is the page itself.
+        if (theme === light) { expect(contrast(page, section)).toBeGreaterThanOrEqual(1.1); for (const side of [page, section]) expect(contrast(value(theme, '--line'), side)).toBeGreaterThanOrEqual(7); } else expect(contrast(page, section)).toBeGreaterThanOrEqual(1.25);
+        expect(contrast(section, part)).toBeGreaterThanOrEqual(1.12);
         expect(value(theme, '--surface')).toBe(section); expect(value(theme, '--surface-subtle')).toBe(part);
     });
     it('keeps the lines inside a section quieter than the edge of a button', () => {
         expect(contrast(value(theme, '--border'), value(theme, '--surface'))).toBeGreaterThanOrEqual(1.4);
         expect(contrast(value(theme, '--border'), value(theme, '--surface'))).toBeLessThan(contrast(value(theme, '--border-strong'), value(theme, '--surface')) / 2);
     });
-    // Yellow is for what needs a person and nothing else, so a caution has to be another colour at a glance.
-    it('keeps every other colour away from the yellow of what needs a person', () => {
+    // Coral is for what needs a person and nothing else, so a caution, an error and every kind of money have to be another colour at a glance.
+    it('keeps every other colour away from the coral of what needs a person', () => {
         const hue = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; }, need = hue(value(theme, '--need'));
-        for (const t of ['--warn', '--warn-soft', '--warn-ink', '--warn-line', '--good', '--good-soft', '--bad', '--bad-soft', ...THREADS]) if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - need), t).toBeGreaterThanOrEqual(20);
+        for (const t of ['--warn', '--warn-soft', '--warn-ink', '--warn-line', '--good', '--good-soft', '--bad', '--bad-soft', '--done', '--brand', '--sign-done', '--sign-violet', ...THREADS, ...['yellow', 'blue', 'cyan', 'violet'].map(c => `--flat-${c}`)]) if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - need), t).toBeGreaterThanOrEqual(20);
     });
-    // Yellow alone is lost on white, so what needs a person has a dark edge around the yellow: one of the two always shows.
+    // Coral is hard to tell from yellow for some, so what needs a person has a dark edge: one of the two always shows.
     it('shows what needs a person on every ground', () => {
-        for (const ground of [...PAPER, '--loom']) expect(Math.max(...['--need', '--on-need'].map(t => contrast(value(theme, t), value(theme, ground)))), ground).toBeGreaterThanOrEqual(3);
+        for (const ground of [...PAPER, '--loom', '--flat-yellow']) expect(Math.max(...['--need', '--on-need'].map(t => contrast(value(theme, t), value(theme, ground)))), ground).toBeGreaterThanOrEqual(3);
     });
     it.each(TEXT.flatMap(([ink, grounds]) => grounds.map(ground => [ink, ground])))('%s is readable on %s', (ink, ground) => {
         expect(contrast(value(theme, ink), value(theme, ground))).toBeGreaterThanOrEqual(4.5);
@@ -136,11 +137,9 @@ describe.each(Object.entries(THEMES))('the %s theme', (_, theme) => {
 });
 
 /**
- * Material Design 3 (m3.material.io, colour roles and dark theme): the page and every surface on it are neutral greys from
- * the neutral tonal palette, with only a trace of the brand hue. Colour is kept for what means something: the band of the
- * place one is in, the threads, a state, and the yellow of what needs a person. In dark, a surface that
- * sits higher is lighter instead of casting a shadow, and the accent is the light tone 80, not a saturated mid tone.
- * Chroma here is OKLCH chroma; Material's neutral palette stays under 0.02.
+ * Colour fills whole blocks and nothing else (2 January 2027): the grounds a person reads tables and lists on stay neutral, so the eye rests there. Only the
+ * page itself is pale yellow in the light theme. In dark, a surface that sits higher is lighter instead of casting a shadow, and the accent is a
+ * light tone, not a saturated mid tone. Chroma here is OKLCH chroma; a warm grey stays under 0.025.
  */
 const chroma = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return Math.hypot(a, b); };
 const lightness = (hex: string) => oklab(hex, 'everyone')[0];
@@ -151,26 +150,56 @@ const OLD_PAGE_GROUNDS = ['--color-slate-50', '--color-slate-100', '--color-slat
 const onScreen = merged(r => r.selector === ':root' && r.media === '@media screen');
 /** The declarations of a class as a screen of any size draws it. */
 const drawn = (name: string) => [...css.matchAll(new RegExp(`\\.${name}(?::[\\w-]+(?:\\([^)]*\\))?)*\\s*\\{([^}]*)\\}`, 'g'))].map(m => m[1]).join(' ');
-describe('the ink look', () => {
-    it.each(Object.entries(THEMES))('draws a line and a shadow that can be seen in the %s theme, on the page, on a section and on the band', (_, theme) => {
-        // The shadow leads. In the dark the line around a section is quieter, or every outline is as loud as what is inside it.
-        for (const ground of ['--canvas', '--surface']) { expect(contrast(value(theme, '--hard'), value(theme, ground)), ground).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--line'), value(theme, ground)), ground).toBeGreaterThanOrEqual(4.5); }
-        // On the dye the black shadow lies beside a yellow or a white box, which stands out by itself.
-        for (const place of PLACE_IDS) { expect(contrast(value(theme, '--need'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(4.5); expect(contrast(value(theme, '--dye-line'), value(theme, `--place-${place}`)), place).toBeGreaterThanOrEqual(1.8); }
+const files = () => readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx'));
+describe('the mosaic look', () => {
+    it.each(Object.entries(THEMES))('draws a shadow that can be seen under a button in the %s theme, and a button that can be seen itself', (_, theme) => {
+        for (const ground of ['--canvas', '--surface']) { expect(contrast(value(theme, '--hard'), value(theme, ground)), ground).toBeGreaterThanOrEqual(3); expect(Math.max(contrast(value(theme, '--press'), value(theme, ground)), contrast(value(theme, '--press-edge'), value(theme, ground))), ground).toBeGreaterThanOrEqual(7); }
+        for (const flat of ['yellow', 'cyan', 'coral', 'white']) expect(contrast(value(theme, '--dye-line'), value(theme, `--flat-${flat}`)), flat).toBeGreaterThanOrEqual(4.5);
     });
-    // Shadows on everything, and none of them leads: this style likes that, and the owner wants the eye to go to what needs help.
-    it('casts a hard shadow only from what needs a person, from work that is ready for one, and from what can be pressed', () => {
-        const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.act', '.need-box', '.press', '.press-solid']);
-        // A rule outside the layers would beat the shadow of what needs a person, whatever it says: a yellow panel on Documents once lost it that way.
+    // The brief, 2 January 2027: "Hard shadow only on what can be pressed. A text tile has none."
+    it('casts a hard shadow only from what can be pressed', () => {
+        const casting = [...css.matchAll(/([^{}]+)\{[^{}]*box-shadow:[^;}]*var\(--cast\)/g)].map(m => m[1].trim()); expect(casting.sort()).toEqual(['.press', '.press-solid']);
         const outside = css.replace(/@layer [\w, ]+\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\}/g, ''); expect([...outside.matchAll(/([^{}]+)\{[^{}]*box-shadow:(?! none)/g)].map(m => m[1].trim()).filter(s => /^\.[\w-]+$/.test(s))).toEqual(['.paper-flow-paper']); // a drawn sheet of paper, never on a section
-        for (const name of ['act', 'need-box', 'press']) expect(drawn(name), name).toMatch(/box-shadow: (\d+px|var\(--need-off, 5px\)) \1 0 var\(--cast\)/); expect(drawn('card')).not.toContain('box-shadow');
-        const files = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')); expect(files.filter(f => /className=\{act \? 'act'|["'` ]act rounded/.test(readFileSync(`components/${f}`, 'utf8'))).sort()).toEqual(['demo/today.tsx', 'workspace/account-menu.tsx']);
+        expect(drawn('press')).toMatch(/box-shadow: (\d+px) \1 0 var\(--cast\)/); for (const name of ['card', 'sheet', 'need-box', 'tape']) expect(drawn(name), name).not.toContain('box-shadow');
     });
     it('keeps a gap between a solid button and its shadow, which are the same colour', () => {
-        expect(drawn('press-solid')).toContain('2px 2px 0 var(--here), 5px 5px 0 var(--cast)');
+        expect(drawn('press-solid')).toContain('3px 3px 0 var(--here), 6px 6px 0 var(--cast)');
         // Any other button filled with the ink itself would need it as well.
-        const solid = readdirSync('components', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]press ([^"'`]*bg-\[var\(--(?:ink|on-need)\)\][^"'`]*)/g)].map(m => `${f}: ${m[1]}`));
+        const solid = files().flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]press ([^"'`]*bg-\[var\(--(?:ink|on-need|flat-black)\)\][^"'`]*)/g)].map(m => `${f}: ${m[1]}`));
         expect(solid.length).toBeGreaterThan(0); for (const s of solid) expect(s).toContain('press-solid');
+    });
+    it('fills whole blocks with the colours of the logo, yellow and coral, the same in both themes, with words that read on each', () => {
+        expect(Object.keys(light).filter(t => t.startsWith('--flat-')).sort()).toEqual(['--flat-black', '--flat-blue', '--flat-coral', '--flat-cyan', '--flat-violet', '--flat-white', '--flat-yellow']);
+        expect(Object.keys(bySwitch).filter(t => t.startsWith('--flat-') || ['--need', '--on-need', '--attention', '--done', '--place', '--rail'].includes(t)), 'the dark theme changes none of them').toEqual([]);
+        expect(value(light, '--flat-yellow')).toBe('#ffcc00'); expect(value(light, '--place')).toBe('#ffcc00'); expect(value(light, '--need')).toBe('#ff5b3a');
+        for (const theme of Object.values(THEMES)) for (const flat of ['yellow', 'blue', 'cyan', 'violet', 'coral', 'black', 'white']) {
+            const on = scopeOf(theme, flat), ground = value(theme, `--flat-${flat}`);
+            for (const ink of ['--ink', '--muted', '--muted-strong', '--brand', '--brand-ink', '--border-strong', '--tick']) expect(contrast(value(on, ink), ground), `${ink} on ${flat}`).toBeGreaterThanOrEqual(4.5);
+            expect(Math.max(contrast(value(on, '--press'), ground), contrast(value(on, '--press-edge'), ground)), `a button on ${flat}`).toBeGreaterThanOrEqual(4.5); expect(contrast(value(on, '--on-brand'), value(on, '--brand-solid')), flat).toBeGreaterThanOrEqual(4.5); expect(contrast(value(on, '--on-press'), value(on, '--press-hover')), flat).toBeGreaterThanOrEqual(7);
+        }
+    });
+    // So a chart, a comment or a menu inside one needs no second version, and a token added to a theme cannot be forgotten there.
+    it('makes a black block the dark theme and a white one the light theme, whatever theme the page has', () => {
+        const own = ['--canvas', '--hard', '--shadow-raise', '--fin', '--fin-edge', '--tone-section', '--tone-part', '--tone-deep', '--ink'], tokens = Object.keys(bySwitch).filter(t => !own.includes(t) && !t.startsWith('--color-')), black = scopeOf(light, 'black'), white = scopeOf(THEMES.dark, 'white');
+        expect(tokens.length).toBeGreaterThan(40); for (const t of tokens) { expect(value(black, t), `${t} on black`).toBe(value(THEMES.dark, t)); expect(value(white, t), `${t} on white`).toBe(value(light, t)); }
+        for (const t of ['--ink', '--tone-section', '--tone-part']) expect(value(white, t), t).toBe(value(light, t));
+    });
+    it('uses coral for what needs a person and for nothing else', () => {
+        // Places that may fill something with it: a payment or a month that waits, its mark in a drawing, its count, and the first page for a drawing that explains it.
+        const coral = files().filter(f => /--need\b(?!-)|--flat-coral|flat-coral|flat\('coral'\)/.test(readFileSync(`components/${f}`, 'utf8'))).sort();
+        expect(coral).toEqual(['cases/both-sides.tsx', 'cases/days.tsx', 'cases/ending.tsx', 'cases/story.tsx', 'demo/modules.tsx', 'demo/reconciliation-outcome.tsx', 'demo/shared.tsx', 'demo/signal.tsx', 'demo/today.tsx', 'drawn/field.tsx', 'drawn/mosaic.tsx', 'drawn/past.tsx', 'drawn/sides.tsx', 'inbox/calendar.tsx', 'inbox/things.tsx', 'places.tsx', 'showcase/journey.tsx', 'ui.tsx', 'workspace/team-work.tsx', 'woven/cloth.tsx']);
+        expect(files().filter(f => /#ff5b3a|#ffd60a/i.test(readFileSync(`components/${f}`, 'utf8')))).toEqual([]);
+        for (const chart of ['charts.tsx', 'demo/analytics.tsx', 'demo/forecasting.tsx', 'drawn/river.tsx', 'woven/cash-line.tsx', 'tiles.tsx']) expect(coral, chart).not.toContain(chart);
+    });
+    it('shows something wrong on black with a hazard edge and a sign, so it is never taken for what waits for a person', () => {
+        expect(value(light, '--attention')).toBe(value(light, '--flat-black')); expect(drawn('tape')).toContain('repeating-linear-gradient'); expect(drawn('hazard')).toContain('repeating-linear-gradient');
+        expect(readFileSync('components/demo/signal.tsx', 'utf8')).toMatch(/\{wrong \? <span aria-hidden="true" className="hazard/); expect(readFileSync('components/demo/signal.tsx', 'utf8')).toContain("wrong ? 'problem' : 'unknown'"); expect(readFileSync('components/demo/shared.tsx', 'utf8')).toContain("tone === 'bad' ? 'tape' : ''");
+    });
+    it('writes nothing smaller than 14 px on a screen', () => {
+        expect(css).toContain('--text-xs: 0.875rem'); expect(css).toMatch(/@utility text-note \{\s*font-size: 14px;\s*\}/);
+        const small = files().filter(f => !/^(poc-|ingestion|ai-ingestion|financial-m3|obsidian)/.test(f)).flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/(?<!print:)text-\[(\d+(?:\.\d+)?)px\]/g)].filter(m => Number(m[1]) < 14).map(m => `${f} ${m[0]}`));
+        // The five places under a phone's thumb, where "Documents" has a fifth of the width.
+        expect(small).toEqual(['places.tsx text-[13px]']);
     });
     it('makes every corner square on a screen, from one place, and leaves paper as it was', () => {
         for (const size of ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']) { expect(onScreen[`--radius-${size}`], size).toBe('0px'); expect(light[`--radius-${size}`], size).toBeUndefined(); }
@@ -182,32 +211,22 @@ describe('the ink look', () => {
     });
     it('moves a pressed button onto its shadow only for people who have not asked for less motion', () => {
         const rules = [...css.matchAll(/\.press:active[^{]*\{([^}]*)\}/g)].map(m => ({ does: m[1], media: css.slice(css.lastIndexOf('@media', m.index), m.index) })); expect(rules).toHaveLength(2);
-        expect(rules[0].does.trim()).toBe('filter: brightness(0.88);'); expect(rules[1].media).toContain('prefers-reduced-motion: no-preference'); expect(rules[1].does).toMatch(/translate: 3px 3px;\s*box-shadow: none/);
+        expect(rules[0].does.trim()).toBe('filter: brightness(0.88);'); expect(rules[1].media).toContain('prefers-reduced-motion: no-preference'); expect(rules[1].does).toMatch(/translate: 4px 4px;\s*box-shadow: none/);
     });
     // A closed section cuts off what lies outside its line, so a ring around the line was never seen there.
     it('shows the keyboard ring inside a line that opens a section, and inside the rows of a long list', () => { expect(css.replace(/\s+/g, ' ')).toMatch(/summary:focus-visible, \.defer-block :focus-visible, \.defer-row :focus-visible, \.defer-row:focus-visible \{ outline-offset: -4px; \}/); });
     it('gives the buttons of the app that class, so none has a line or a shadow of its own', () => {
         const shared = readFileSync('components/demo/shared.tsx', 'utf8'); for (const name of ['button', 'primaryButton', 'nextButton', 'needButton']) expect(shared, name).toMatch(new RegExp(`export const ${name} = 'press `));
     });
-    it('gives every card of Fin a tile, in the one colour that is Fin\'s', () => {
-        for (const card of ['asking', 'month-end', 'review', 'watching']) expect(readFileSync(`components/fin/${card}.tsx`, 'utf8'), card).toMatch(/<h2 id=\{heading\}[^>]*><SignTile name="[a-z]+" fin \/>/);
-        // Fin's colour stands for Fin only.
-        expect(readFileSync('components/signs.tsx', 'utf8')).toContain("fin ? 'fin' : TILE[name]"); expect(readFileSync('components/signs.tsx', 'utf8')).not.toMatch(/: 'fin'[,\s]/);
-    });
     it('lays nothing of the Inbox straight on the page: the newest morning, the colleagues and the notifications have a section', () => {
         const inbox = readFileSync('components/inbox/inbox.tsx', 'utf8'), colleagues = readFileSync('components/comments/colleague.tsx', 'utf8'), invite = readFileSync('components/notify/invite.tsx', 'utf8');
         expect(inbox).toMatch(/<section aria-labelledby=\{newestIs\} data-morning=\{newest\.status\} className="card /); expect(colleagues).toMatch(/data-colleagues="" className=\{`card /); expect(invite).toMatch(/data-notices-invite className="card /);
     });
-    it('puts signs on flat tiles that are never yellow or near it, dark lines on them always showing', () => {
-        const tiles = Object.keys(light).filter(t => t.startsWith('--tile-')); expect(tiles).toHaveLength(7); expect(new Set(tiles.map(t => value(light, t))).size).toBe(7);
-        const hue = (hex: string) => { const [, a, b] = oklab(hex, 'everyone'); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; };
-        for (const theme of Object.values(THEMES)) for (const t of tiles) { expect(contrast(value(theme, '--sign-line'), value(theme, t)), t).toBeGreaterThanOrEqual(4.5); if (chroma(value(theme, t)) > 0.02) expect(Math.abs(hue(value(theme, t)) - hue(value(theme, '--need'))), t).toBeGreaterThanOrEqual(40); }
-    });
 });
 
-describe.each(Object.entries(THEMES))('Material colour in the %s theme', (name, theme) => {
-    it.each(GROUNDS)('%s is a neutral grey', ground => {
-        expect(chroma(value(theme, ground))).toBeLessThan(0.02);
+describe.each(Object.entries(THEMES))('quiet grounds in the %s theme', (name, theme) => {
+    it.each(GROUNDS.filter(g => name === 'dark' || g !== '--canvas'))('%s is a neutral grey', ground => {
+        expect(chroma(value(theme, ground))).toBeLessThan(0.025);
     });
     if (name === 'dark') {
         it.each(OLD_PAGE_GROUNDS)('older pages get a neutral grey for %s too', ground => {
@@ -231,73 +250,47 @@ describe('choosing a theme', () => {
     it('never prints the dark theme: paper gets every light colour, not a list of some of them', () => {
         for (const r of rules.filter(x => x.selector !== ':root' && Object.keys(x.tokens).length > 5)) expect(r.media, r.selector).toContain('screen');
     });
-    it.each([['light', THEMES.light], ['dark', THEMES.dark]] as const)('keeps the phone status bar the colour of what is below it in the %s theme', (scheme, theme) => {
-        const bar = (v: Viewport) => (v.themeColor as { media: string; color: string }[]).find(c => c.media.includes(scheme))!.color;
-        expect(bar(authViewport)).toBe(value(theme, '--rail'));
-        for (const place of PLACE_IDS) expect(bar(placeViewport(place)), place).toBe(value(theme, `--place-${place}`));
-    });
-    // The public page has no top bar: it opens on its band, so the status bar over it is the colour of that.
-    it('keeps the phone status bar of the public page the colour of its band', () => {
-        const page = readFileSync('app/welcome/page.tsx', 'utf8');
-        expect(page).toContain('export const viewport = plainViewport;');
-        const bars = plainViewport.themeColor as { media: string; color: string }[];
-        for (const [scheme, theme] of Object.entries(THEMES)) expect(bars.find(c => c.media.includes(scheme))!.color, scheme).toBe(value(theme, '--place-today'));
-        expect(readFileSync('components/showcase/welcome.tsx', 'utf8')).toContain('data-place="today"');
-    });
-    // The top bar is dyed in the colour of the place, so each page says which place it is in: also a page below another one
-    // (/data/c1), which the menu does not list. A page outside the places must not claim one.
-    const pages = readdirSync('app', { recursive: true, encoding: 'utf8' }).map(file => file.replaceAll('\\', '/')).filter(file => /(^|\/)page\.tsx$/.test(file)).map((file): [href: string, file: string] => [`/${file.replace(/\/?page\.tsx$/, '')}`, `app/${file}`]);
-    it('finds every page of the places', () => { for (const { href } of PLACES.flatMap(p => p.pages)) expect(pages.map(p => p[0])).toContain(href); });
-    it.each(pages)('gives %s the status bar of its own top bar', (href, file) => {
-        const source = readFileSync(file, 'utf8'), place = placeOf(href)?.id;
-        // A client component cannot export a viewport, and would silently get the colour of the pages outside the places.
-        expect(source).not.toMatch(/^['"]use client/);
-        if (place) expect(source).toContain(`export const viewport = placeViewport('${place}');`);
-        else expect(source).not.toContain('placeViewport(');
+    // Every page has the black bar on top, signed in or not, so one colour serves them all and no page says its own.
+    it('keeps the phone status bar the black of the bar under it, on every page', () => {
+        expect(barViewport.themeColor).toBe(BAR); for (const theme of Object.values(THEMES)) expect(BAR).toBe(value(theme, '--rail'));
+        expect(readFileSync('app/layout.tsx', 'utf8')).toContain('...barViewport'); expect(readFileSync('components/showcase/welcome.tsx', 'utf8')).toContain('className="on-rail bg-[var(--rail)]');
+        const pages = readdirSync('app', { recursive: true, encoding: 'utf8' }).filter(file => /(^|\/)page\.tsx$/.test(file)); expect(pages.length).toBeGreaterThan(20);
+        for (const file of pages) expect(readFileSync(`app/${file}`, 'utf8'), file).not.toMatch(/export const viewport/);
+        for (const { href } of PLACES.flatMap(p => p.pages)) expect(pages.map(f => `/${f.replace(/\/?page\.tsx$/, '')}`)).toContain(href);
     });
 });
 
-/**
- * Dyed: each place has a colour of its own, on the top bar and the band under it. Everything on the band is written in the
- * `.dyed` scope, so a button or a badge made for a white section reads there too.
- */
-const scoped = (theme: Record<string, string>, selector: string, more: Record<string, string> = {}) => ({ ...theme, ...more, ...merged(r => r.selector === selector) });
-describe.each(Object.entries(THEMES))('the dyed parts in the %s theme', (_, theme) => {
-    describe.each(PLACE_IDS)('on the band of %s', place => {
-        const dyed = scoped(theme, '.dyed', { '--place': `var(--place-${place})` });
-        it('all text reads easily', () => {
-            for (const ink of ['--ink', '--muted', '--muted-strong', '--brand', '--bad-ink']) expect(contrast(value(dyed, ink), value(dyed, '--place')), ink).toBeGreaterThanOrEqual(7);
-        });
-        it('buttons, chips and the focus ring stand out, and their own words read', () => {
-            for (const edge of ['--press-line', '--border', '--border-strong', '--brand', '--brand-solid', '--brand-soft', '--need']) expect(contrast(value(dyed, edge), value(dyed, '--place')), edge).toBeGreaterThanOrEqual(3);
-            for (const [ink, fill] of [['--on-brand', '--brand-solid'], ['--on-brand', '--brand-solid-hover'], ['--brand-ink', '--brand-soft'], ['--warn-ink', '--warn-soft'], ['--on-need', '--need']]) expect(contrast(value(dyed, ink), value(dyed, fill)), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
-        });
+/** The yellow band of every page. Everything on it is written in the `.dyed` scope, so a button or a badge made for a white section reads there too. */
+describe.each(Object.entries(THEMES))('the band in the %s theme', (_, theme) => {
+    const dyed = scopeOf(theme, 'yellow');
+    it('reads easily, and its buttons, chips and focus ring stand out', () => {
+        for (const ink of ['--ink', '--muted', '--muted-strong', '--brand', '--bad-ink']) expect(contrast(value(dyed, ink), value(dyed, '--place')), ink).toBeGreaterThanOrEqual(7);
+        for (const edge of ['--press-line', '--border', '--border-strong', '--brand', '--brand-solid']) expect(contrast(value(dyed, edge), value(dyed, '--place')), edge).toBeGreaterThanOrEqual(3);
+        for (const [ink, fill] of [['--on-brand', '--brand-solid'], ['--on-brand', '--brand-solid-hover'], ['--brand-ink', '--brand-soft'], ['--warn-ink', '--warn-soft'], ['--on-need', '--need']]) expect(contrast(value(dyed, ink), value(dyed, fill)), `${ink} on ${fill}`).toBeGreaterThanOrEqual(4.5);
     });
-    it('no two places share a colour', () => { expect(new Set(PLACE_IDS.map(p => value(theme, `--place-${p}`))).size).toBe(PLACE_IDS.length); });
-
     // The cloth hangs in a section like any other, so what is open is the loudest thing on the page and not the weave.
     it('threads stand out on the loom as they are drawn there', () => {
         expect(value(theme, '--loom')).toBe(value(theme, '--surface'));
         for (const look of ['strong', 'soft'] as const) for (const thread of THREADS) expect(contrast(over(value(theme, thread), LOOK[look][1], value(theme, '--loom')), value(theme, '--loom')), `${thread}, ${look}`).toBeGreaterThanOrEqual(3);
     });
     it('words read on a strip of the team calendar in every colour, and so does a missing month', () => {
-        for (const thread of THREADS) expect(contrast(value(theme, '--on-thread'), value(theme, thread)), thread).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(value(theme, '--on-need'), value(theme, '--need'))).toBeGreaterThanOrEqual(7); expect(contrast(value(theme, '--need-edge'), value(theme, '--loom'))).toBeGreaterThanOrEqual(7);
+        THREADS.forEach((thread, i) => expect(contrast(value(theme, `--on-thread-${i + 1}`), value(theme, thread)), thread).toBeGreaterThanOrEqual(4.5));
+        expect(contrast(value(theme, '--on-need'), value(theme, '--need'))).toBeGreaterThanOrEqual(4.5);
     });
 });
 it('leaves the button of what needs a person off paper, where it was a black block with black words', () => {
-    const signal = readFileSync('components/demo/signal.tsx', 'utf8'); expect(signal).toMatch(/className=\{`inline-flex min-h-12 [^`]* print:hidden[^`]*\$\{SOLID\[it\.level\]\.verb\}`\}/);
+    expect(/export const nextButton = '([^']*)'/.exec(readFileSync('components/demo/shared.tsx', 'utf8'))![1]).toContain('print:hidden'); expect(readFileSync('components/demo/signal.tsx', 'utf8')).toContain('wrong ? button : nextButton');
 });
-it('never writes or rules a line in the yellow of what needs a person: on a white section nobody could read it', () => {
+it('never writes or rules a line in the coral of what needs a person: on a white section nobody could read it', () => {
     const files = [...['components', 'app'].flatMap(d => readdirSync(d, { recursive: true, encoding: 'utf8' }).map(f => `${d}/${f}`))].filter(f => f.endsWith('.tsx'));
     expect(files.filter(f => /\b(?:text|border|ring|outline|decoration)-\[var\(--need\)\]/.test(readFileSync(f, 'utf8')))).toEqual([]);
     const team = readFileSync('components/workspace/team-work.tsx', 'utf8');
-    expect(team).toMatch(/border-dashed border-\[var\(--on-need\)\] bg-\[var\(--need\)\][^"]*text-\[var\(--on-need\)\]/); expect(team).toContain('text-[var(--on-thread)]'); expect(team).not.toContain('text-[var(--loom)]');
+    expect(team).toMatch(/border-dashed border-\[var\(--on-need\)\] bg-\[var\(--need\)\][^"]*text-\[var\(--on-need\)\]/); expect(team).toContain("replace('--thread-', '--on-thread-')"); expect(team).not.toContain('text-[var(--loom)]');
 });
 it('gives every card its tone from one rule, and what lies inside it the next one, so nobody has to choose', () => {
     const rule = /\.card \{([^}]*)\}/.exec(css)![1], inside = /\.card > \* \{([^}]*)\}/.exec(css)![1];
     expect(rule).toContain('var(--surface)'); expect(rule).toContain('var(--edge)'); expect(inside).toContain('--surface: var(--tone-part)'); expect(inside).toContain('--surface-subtle: var(--tone-deep)');
-    // On a screen the edge is the heavy line of the ink look (it was transparent while the tones alone said where a card ends). Paper keeps its thin one.
+    // On a screen the edge is the heavy line. Paper keeps its thin one.
     expect(light['--edge']).toBe('var(--border)'); expect(light['--edge-w']).toBe('1px'); expect(onScreen['--edge']).toBe('var(--line)'); expect(onScreen['--edge-w']).toBe('3px');
     for (const file of ['components/ui.tsx', 'components/fold.tsx', 'components/demo/shared.tsx']) expect(readFileSync(file, 'utf8'), file).toMatch(/[ "'`]card /);
 });
@@ -314,8 +307,8 @@ it('puts what Fin says on the tone of a section, for it lies straight on the pag
     const moods = /const TONE_OF_MOOD[\s\S]*?\};/.exec(fin)![0]; expect(moods).toContain('bg-[var(--surface)]'); expect(moods).not.toContain('--surface-subtle');
 });
 it('dyes screens only: paper and forced colours take the grounds away, and pale words and threads need them', () => {
-    const scopes = rules.filter(r => r.selector === '.dyed');
-    expect(scopes.length).toBeGreaterThanOrEqual(1);
+    const scopes = rules.filter(r => /\.(dyed|flat-|on-rail)/.test(r.selector));
+    expect(scopes.length).toBeGreaterThanOrEqual(5);
     for (const r of scopes) { expect(r.media, r.selector).toContain('screen'); expect(r.media, r.selector).toContain('(forced-colors: none)'); }
 });
 it('keeps the lines nothing was read from dimmer than the rest, and still readable', () => {
@@ -355,8 +348,8 @@ it('draws its own dropdowns, because Safari ignores the height of a native one, 
 });
 it('shows on the Ask button itself that the assistant is open', () => {
     const source = readFileSync('components/fin/fin.tsx', 'utf8'), looks = /id="ask-fin"[\s\S]*?\$\{fin\.open \? '([^']+)' : '([^']+)'\}/.exec(source);
-    // The edge that was a ring of its own comes from the shared class of every button now, and is white on the dye.
-    expect(/id="ask-fin"[\s\S]*?className=\{`dyed press /.test(source)).toBe(true); expect(merged(r => r.selector === '.dyed')['--press-edge']).toBe('#ffffff'); expect(looks?.[1]).toContain('bg-[var(--press)]'); expect(looks?.[2]).toContain('bg-[var(--brand-solid)]'); expect(looks?.[1]).not.toContain('bg-[var(--brand-solid)]');
+    // Open, it is filled as the place one is in: yellow. Closed, it is a white button like any other.
+    expect(/id="ask-fin"[\s\S]*?className=\{`press /.test(source)).toBe(true); expect(looks?.[1]).toBe('bg-[var(--flat-yellow)]'); expect(looks?.[2]).toBe('bg-[var(--press)]');
 });
 it('leaves the place of a missing cell empty: each cell draws its own lines, and no dark ground shows through', () => {
     const flat = css.replace(/\s+/g, ' '), grounds = [...flat.matchAll(/\.ruled \{([^}]*)\}/g)].map(m => m[1]).join(' ');

@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe('the order', () => {
     it('is the headline, what to check first, the open payments, then the figures, and the cloth after them', () => {
         const html = draw(all.february), at = (s: string) => { const i = html.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('What FinGence found'), at('data-cloth'), at('How to read the cloth')];
+        const places = [at('<h1'), at('Check first'), at('aria-label="Needs you"'), at('On both sides'), at('data-cloth'), at('How to read the cloth')];
         expect(places).toEqual([...places].sort((a, b) => a - b));
     });
     it('puts Fin’s cards after the open payments, so an offer never pushes them off a phone', () => {
@@ -48,11 +48,11 @@ describe('what stands open', () => {
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
             // How many wait stands on the closed line of the entries; for whom, and until when, is inside it.
             if (t.entries?.waiting) { expect(first, name).toMatch(new RegExp(`entr(y|ies) to enter (\\d+ to check first, )?${t.entries.waiting} waits?\\b`)); expect(words(draw(c)), name).toContain(t.entries.waits); }
-            for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toContain(`${m.name.slice(0, 3)} ${m.word}`);
+            for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toMatch(new RegExp(`(${m.name.slice(0, 3)}|${m.name}) ${m.word}`));
             // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
             const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));
-            for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(seen, `${name} ${m.period}, in sight`).toMatch(new RegExp(`${m.name.slice(0, 3)} ${m.word}|${m.word}: [A-Za-z, ]*${m.name.split(' ')[0]}`));
-            if (t.months) expect(first, name).toContain(t.months.detail);
+            for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(seen, `${name} ${m.period}, in sight`).toMatch(new RegExp(`(${m.name.slice(0, 3)}|${m.name}) ${m.word}`));
+            if (t.months) { expect(first, name).toContain(t.months.title); expect(first, name).toContain(t.months.waits); }
         }
     });
     it('is every step of the check when one of them fell short, where "See why" leads', () => {
@@ -63,7 +63,7 @@ describe('what stands open', () => {
     it('is not the check of a run where nothing is wrong and one step only had too little to go on', async () => {
         const c = await run(SAMPLES.march.slice(0, 2)), html = draw(c), first = atFirst(html);
         expect(readToday(c)).toMatchObject({ high: true, notes: [], checks: { passed: 24, total: 25 } });
-        expect(first).toContain('How FinGence checked 24 of 25 checks passed, 1 step not run'); expect(first).not.toContain('Identified the documents');
+        expect(first).toContain('24 of 25 checks passed, 1 step not run'); expect(first).not.toContain('Identified the documents');
         // Why it could not run is still said, behind the line, and why there is no plan stands beside the cash.
         expect(words(html)).toContain('at least 7 are required'); expect(first).toContain(readToday(c)!.cash.noPlan!);
     });
@@ -73,7 +73,7 @@ describe('what stands open', () => {
     });
     it('keeps each result in sight on the line that folds it', () => {
         const first = atFirst(draw(year));
-        for (const said of ['17 entries to enter 1 to check first, 1 waits', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', 'Confidence 99.7%']) expect(first).toContain(said);
+        for (const said of ['17 entries to enter 1 to check first, 1 waits', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', '99.7% confidence']) expect(first).toContain(said);
         for (const waits of ['Debit Bank charges, credit Cash at bank', 'Identified the documents']) { expect(first).not.toContain(waits); expect(words(draw(year))).toContain(waits); }
     });
     // "Done without you" over "Entries prepared 17", and "Nothing is posted" below: were they done, or was that work for the reader? People who saw it first asked. The heading claims nothing, and the line says whose part is left.

@@ -37,7 +37,7 @@ describe('held-back rows are counted where people look (#191)', () => {
     it('the clean sample holds nothing back and is unchanged', () => {
         expect(clean.outputs.heldBack).toEqual([]);
         expect(attentionCounts(clean)).toEqual({ anomalies: 0, reconciliation: 0, documents: 0, rows: 0 });
-        expect(readToday(clean)!.headline).toBe('Every payment and receipt in March 2026 is explained');
+        expect(readToday(clean)!.headline).toBe('Every payment and receipt is explained');
         expect(processingConfidence(clean)).toMatchObject({ status: 'MEASURED', band: 'HIGH' });
     });
     it('counts the row on the Documents badge and in Fin', () => {

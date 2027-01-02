@@ -4,9 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { InboxPage } from "@/components/inbox/inbox";
 import { requireRole } from "@/lib/server/workspace/session";
 import { workspaceEnabled } from "@/lib/server/workspace/store";
-import { placeViewport } from '@/lib/places/viewport';
 
-export const viewport = placeViewport('documents');
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox" };

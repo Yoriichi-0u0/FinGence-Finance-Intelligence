@@ -1,7 +1,7 @@
 'use client';
 
 import { flushSync } from 'react-dom';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Cash, Planned, Point } from '@/lib/today';
 import { notePlace } from '@/lib/woven/layout';
 
@@ -10,9 +10,9 @@ const amount = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString
 /** A step of 1, 2, 2.5 or 5 times a power of ten that gives about three lines. */
 const stepFor = (span: number) => { const raw = span / 3 || 1, power = 10 ** Math.floor(Math.log10(raw)); return ([1, 2, 2.5, 5, 10].find(m => m * power >= raw) ?? 10) * power; };
 
-/** Cash as one thread: what the bank held, sewn down to the base, then the plan as loose stitches with the range it usually misses by. */
+/** Cash as one solid shape: what the bank held, then the plan as a dotted line inside the range it usually misses by. */
 export function CashLine({ line }: { line: Cash['line'] }) {
-    const frame = useRef<HTMLDivElement>(null), id = useId().replace(/:/g, ''), [{ width, tall }, setSize] = useState({ width: 620, tall: 0 }), [at, setAt] = useState<number | null>(null);
+    const frame = useRef<HTMLDivElement>(null), [{ width, tall }, setSize] = useState({ width: 620, tall: 0 }), [at, setAt] = useState<number | null>(null);
     useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
@@ -56,21 +56,15 @@ export function CashLine({ line }: { line: Cash['line'] }) {
     return <figure className="m-0 h-full min-w-0">
         <div ref={frame} className="relative h-full touch-pan-y" style={{ minHeight: LEAST }} onPointerMove={point} onPointerDown={point} onPointerLeave={e => { if (e.pointerType === 'mouse') setAt(null); }}>
             <svg role="img" aria-label={`${what} from ${observed[0].label} to ${last.label}, ${amount(last.value)}${planned.length ? `, then planned to ${planned.at(-1)!.label}, ${amount(planned.at(-1)!.value)}` : ''}.`} width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} fill="none" className="absolute inset-0 h-full text-note">
-                <defs>
-                    <pattern id={`${id}sewn`} width="8" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H8" stroke="var(--brand)" strokeWidth="1" opacity="0.4" /></pattern>
-                    <pattern id={`${id}loose`} width="9" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5H5" stroke="var(--brand)" strokeWidth="1" opacity="0.5" /></pattern>
-                </defs>
                 {ticks.map(v => <g key={v}><path d={`M0 ${y(v).toFixed(1)}H${width}`} stroke="var(--border)" /><text x={0} y={y(v) - 6} fill="var(--muted)" stroke="var(--here)" strokeWidth={4} paintOrder="stroke">{v.toLocaleString('en-US').replace('-', '−')}</text></g>)}
-                <path d={`M${path}L${p(now, 0)}L${p(0, 0)}Z`} fill={`url(#${id}sewn)`} />
-                {band ? [<path key="tint" d={band} fill="var(--brand)" opacity="0.12" />, <path key="loose" d={band} fill={`url(#${id}loose)`} />] : null}
-                <path d={`M0 ${y(0).toFixed(1)}H${width}`} stroke="var(--border-strong)" />
-                <path d={`M${path}`} stroke="var(--brand)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-                {planned.length ? <><path d={`M${ahead}`} stroke="var(--brand)" strokeWidth={2.5} strokeDasharray="1 6" strokeLinecap="round" />
-                    <path d={`M${x(now).toFixed(1)} ${TOP - 14}V${y(0).toFixed(1)}`} stroke="var(--ink)" />
-                    {before ? <text x={x(now) - 9} y={TOP - 8} textAnchor="end" fill="var(--ink)" fontWeight={600}>{last.label}</text> : null}<text x={x(now) + 9} y={TOP - 8} fill="var(--muted)">planned</text></> : null}
-                <circle cx={x(now)} cy={y(last.value)} r={5.5} fill="var(--brand)" stroke="var(--here)" strokeWidth={2} />
+                <path d={`M${path}L${p(now, 0)}L${p(0, 0)}Z`} fill="var(--flat-blue)" />
+                {band ? <path data-range="" d={band} fill="var(--flat-cyan)" /> : null}
+                <path d={`M0 ${y(0).toFixed(1)}H${width}`} stroke="var(--ink)" strokeWidth={3} />
+                {planned.length ? <><path d={`M${ahead}`} stroke="var(--ink)" strokeWidth={3.5} strokeDasharray="1 8" strokeLinecap="round" />
+                    <path d={`M${x(now).toFixed(1)} ${TOP - 14}V${y(0).toFixed(1)}`} stroke="var(--ink)" strokeWidth={3} />
+                    {before ? <text x={x(now) - 9} y={TOP - 8} textAnchor="end" fill="var(--ink)" fontWeight={700}>{last.label}</text> : null}<text x={x(now) + 9} y={TOP - 8} fill="var(--ink)" fontWeight={600}>planned</text></> : null}
                 {all.map((o, i) => { const name = named(o, i); return name ? <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor={i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'middle'} fill="var(--muted)">{name}</text> : null; })}
-                {here ? <><path d={`M${x(at!).toFixed(1)} ${TOP}V${HEIGHT - FOOT}`} stroke="var(--border-strong)" /><circle cx={x(at!)} cy={y(here.value)} r={5} fill="var(--here)" stroke="var(--brand)" strokeWidth={2.5} /></> : null}
+                {here ? <><path d={`M${x(at!).toFixed(1)} ${TOP}V${HEIGHT - FOOT}`} stroke="var(--border-strong)" /><circle cx={x(at!)} cy={y(here.value)} r={6} fill="var(--flat-yellow)" stroke="var(--on-bright)" strokeWidth={3} /></> : null}
             </svg>
             {here ? <div aria-hidden="true" className="pointer-events-none absolute top-8 z-10 w-max rounded-xl bg-[var(--surface)] px-3.5 py-2.5 text-note leading-snug text-[var(--muted-strong)] shadow-[var(--shadow-raise)] ring-1 ring-[var(--border)]" style={notePlace(x(at!), width)}>
                 <p className="font-semibold text-[var(--ink)]">{here.label}</p>

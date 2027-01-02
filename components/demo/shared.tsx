@@ -19,16 +19,16 @@ export const periodLabel = (period: string) => { const [a, b] = period.split('/'
 export const outflow = (currency: string, value: string) => money(currency, value.replace(/^-/, ''));
 /** True when the current processing includes the visitor's own files rather than only the built-in fictional samples. */
 export const usesOwnDocuments = (context: ProcessingContext) => context.documents.some(d => d.provenance === 'USER_SUPPLIED');
-export const button = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--press)] px-4 py-2 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
-export const primaryButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-sm font-semibold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50';
-/** The one next step on a card that needs a person: solid ink, as "See the details" on Today. */
-export const nextButton = 'press press-solid inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-2 text-[15px] font-semibold text-[var(--tone-section)] print:hidden';
-/** The button that leads to what needs a person, where no card can stand: yellow, as everything that does. */
-export const needButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--need)] px-4 py-2 text-sm font-semibold text-[var(--on-need)] print:text-[var(--ink)]';
+export const button = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--press)] px-4 py-2 text-[15px] font-bold text-[var(--on-press)] transition-colors hover:bg-[var(--press-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--press)]';
+export const primaryButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand-solid)] px-4 py-2 text-[15px] font-bold text-[var(--on-brand)] transition-colors hover:bg-[var(--brand-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50';
+/** The one next step on a card that needs a person: solid black, as "See details" on Today. */
+export const nextButton = 'press press-solid inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--flat-black)] px-5 py-2 text-[16px] font-bold text-[var(--on-deep)] print:hidden';
+/** The button that leads to what needs a person, where no card can stand: coral, as everything that does. */
+export const needButton = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--need)] px-4 py-2 text-[15px] font-bold text-[var(--on-need)] print:text-[var(--ink)]';
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
 /** A choice (tabs, filters, segmented controls); pass the selected state. */
-export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3.5 py-1.5 text-note font-semibold transition-colors ${selected ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`;
+export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3.5 py-1.5 text-[15px] font-semibold transition-colors ${selected ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`;
 
 const DECISION: Record<Decision, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     AUTO_ACCEPTED: { label: 'Auto-accepted · verified', className: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--good-ink)]', Icon: CheckCircle2 },
@@ -43,7 +43,7 @@ export function PendingBadge() {
     return <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-xs font-semibold text-[var(--muted)]"><CircleDashed aria-hidden="true" size={13} />Waiting</span>;
 }
 
-/** Money in is blue with an arrow down into the account, money out is orange with an arrow up out of it, on every page. */
+/** Money in is blue with an arrow down into the account, money out is violet with an arrow up out of it, on every page. */
 export const Flow = ({ to }: { to: 'in' | 'out' }) => <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md text-[var(--tone-section)] ${to === 'in' ? 'bg-[var(--chart-in)]' : 'bg-[var(--chart-out)]'}`}>{to === 'in' ? <ArrowDownLeft size={15} strokeWidth={2.75} /> : <ArrowUpRight size={15} strokeWidth={2.75} />}</span>;
 /** A key figure. Cash in and cash out carry their arrow; a figure that needs a look carries a shield and a problem a triangle, as in Callout. */
 export function Stat({ label, value, detail, tone, icon, flow, plain = false }: { /** A figure in a row of figures, without a box of its own. */ plain?: boolean; label: string; value: string; detail?: string; tone?: 'warn' | 'bad'; icon?: React.ReactNode; flow?: 'in' | 'out' }) {
@@ -91,7 +91,7 @@ export function Callout({ tone = 'brand', title, children, role, className = '' 
     const t = { brand: 'border-[var(--brand-line)] bg-[var(--brand-soft)] text-[var(--ink)]', good: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--ink)]', warn: 'border-[var(--warn-line)] bg-[var(--warn-soft)] text-[var(--ink)]', bad: 'border-[var(--bad-line)] bg-[var(--bad-soft)] text-[var(--ink)]' }[tone];
     const Icon = tone === 'good' ? CheckCircle2 : tone === 'warn' ? ShieldAlert : tone === 'bad' ? TriangleAlert : Info;
     const ink = { brand: 'text-[var(--brand)]', good: 'text-[var(--good)]', warn: 'text-[var(--warn)]', bad: 'text-[var(--bad)]' }[tone];
-    return <div role={role} className={`flex gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed ${t} ${className}`}>
+    return <div role={role} className={`flex gap-3 rounded-2xl border px-4 py-3 text-[15px] leading-relaxed ${t} ${tone === 'bad' ? 'tape' : ''} ${className}`}>
         <Icon aria-hidden="true" size={18} className={`mt-0.5 shrink-0 ${ink}`} />
         <div className="min-w-0">{title ? <p className="font-semibold">{title}</p> : null}{children}</div>
     </div>;

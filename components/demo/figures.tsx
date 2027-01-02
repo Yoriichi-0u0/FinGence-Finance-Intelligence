@@ -25,7 +25,7 @@ export function FiguresView({ f, currency }: { f: MonthlyFigures; currency: stri
     const side = (d: 'IN' | 'OUT') => f.totals.find(t => t.direction === d)!, missing = f.lines.filter(l => l.reportedCents === null && f.reportedMonths.length && l.actualCents !== '0');
     const agree = <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">{reported.length - off.length} {reported.length - off.length === 1 ? 'figure agrees' : 'figures agree'} to the cent.{missing.length ? ` The report leaves out ${missing.map(l => l.category).join(', ')}.` : ''} A report may count money on another day than the bank, or under another category.</p>;
     return <>
-        {budget ? <div className="mt-5"><Panel sign="compare" title="Budget against actual" eyebrow={`${monthsWords(f.budgetMonths)} · cash that really moved`}>
+        {budget ? <div className="mt-5"><Panel title="Budget against actual" eyebrow={`${monthsWords(f.budgetMonths)} · cash that really moved`}>
             <Table caption="Budget against actual cash by category" phone={{ title: 0, sub: 1, value: 3 }} numeric={[1, 2, 3]} columns={['Category', 'Budget', 'Actual', 'Difference']} rows={[
                 ...(['IN', 'OUT'] as const).flatMap(d => [
                     ...f.lines.filter(l => l.direction === d).map(l => [l.category, l.budgetCents === null ? '—' : <span key="b"><span className="md:hidden">Budget </span>{amount(currency, l.budgetCents)}</span>, amount(currency, l.actualCents), <Difference key="d" currency={currency} line={l} against={l.budgetCents} />]),
@@ -38,10 +38,10 @@ export function FiguresView({ f, currency }: { f: MonthlyFigures; currency: stri
         </Panel></div> : null}
         {f.reportedMonths.length ? <div className="mt-5">{off.length
             // What differs needs a person, so it never waits behind a line.
-            ? <Panel sign="report" title="Management report against verified cash" eyebrow={`${monthsWords(f.reportedMonths)} · ${off.length} of ${reported.length} figures do not match`}>
+            ? <Panel title="Management report against verified cash" eyebrow={`${monthsWords(f.reportedMonths)} · ${off.length} of ${reported.length} figures do not match`}>
                 <Table caption="Reported figures that differ from the verified cash" phone={{ title: 0, sub: 1, value: 3 }} numeric={[1, 2, 3]} columns={['Category', 'Reported', 'Verified', 'Difference']} rows={off.map(l => { const v = variance(l, l.reportedCents)!, name = `${l.category}, ${l.direction === 'IN' ? 'money in' : 'money out'}`; return l.named ? [name, amount(currency, l.reportedCents), amount(currency, l.actualCents), <span key="d" className="font-semibold">{money(currency, fromCents(abs(v.cents)))} {v.cents < 0n ? 'too much reported' : 'too little reported'}</span>] : [name, amount(currency, l.reportedCents), '—', <span key="d" className="text-[var(--muted)]">No such category in your books</span>]; })} />
                 {agree}
             </Panel>
-            : <Fold sign="report" title="Management report against verified cash" about={monthsWords(f.reportedMonths)} say={`All ${reported.length} figures agree`}>{agree}</Fold>}</div> : null}
+            : <Fold title="Management report against verified cash" about={monthsWords(f.reportedMonths)} say={`All ${reported.length} figures agree`}>{agree}</Fold>}</div> : null}
     </>;
 }

@@ -14,9 +14,9 @@ const sum = (values: string[]) => fromCents(values.reduce((t, v) => t + toCents(
 describe('the headline says the one thing to know', () => {
     it('names how many payments have no explanation, or says every one has', () => {
         expect([march, quarter, year].map(c => today(c).headline)).toEqual([
-            'Every payment and receipt in March 2026 is explained',
-            'One payment from January to March 2026 has no explanation',
-            'One payment in 2025 has no explanation',
+            'Every payment and receipt is explained',
+            'One payment has no explanation',
+            'One payment has no explanation',
         ]);
     });
     it('names a period the way a person would', () => {
@@ -29,10 +29,10 @@ describe('the headline says the one thing to know', () => {
         const paid = year.outputs.bankRows.filter(r => r.signedAmount.startsWith('-')).map(r => r.rowId), got = year.outputs.bankRows.filter(r => !r.signedAmount.startsWith('-')).map(r => r.rowId);
         const open = (ids: string[]) => today(flagging(year, ids)).headline;
         // Kilat's payment is open whatever is flagged, so a flagged receipt beside it makes two records of both kinds.
-        expect(open([paid[0], paid[1]])).toBe('Three payments in 2025 need you');
-        expect(open([got[0]])).toBe('Two records in 2025 need you');
-        expect(open(paid.slice(0, 12))).toBe('13 payments in 2025 need you');
-        expect(today(flagging(march, [got.length ? march.outputs.bankRows.find(r => !r.signedAmount.startsWith('-'))!.rowId : ''])).headline).toBe('One receipt in March 2026 needs you');
+        expect(open([paid[0], paid[1]])).toBe('Three payments need you');
+        expect(open([got[0]])).toBe('Two records need you');
+        expect(open(paid.slice(0, 12))).toBe('13 payments need you');
+        expect(today(flagging(march, [got.length ? march.outputs.bankRows.find(r => !r.signedAmount.startsWith('-'))!.rowId : ''])).headline).toBe('One receipt needs you');
     });
     it('follows the shared count, and nothing of its own', () => {
         for (const c of [march, quarter, year, flagging(year, ['BANK-FY-0001', 'BANK-FY-0496'])]) {
@@ -44,7 +44,7 @@ describe('the headline says the one thing to know', () => {
 
 describe('it never says everything is explained when something was not checked', () => {
     const claims = /Every payment/;
-    it('says so once the last open payment has an account', () => { expect(today(settled(year)).headline).toBe('Every payment and receipt in 2025 is explained'); });
+    it('says so once the last open payment has an account', () => { expect(today(settled(year)).headline).toBe('Every payment and receipt is explained'); });
     it('names the month only one document covers', async () => {
         const c = settled(await booksStopInFebruary()), t = today(c);
         expect(t.headline).not.toMatch(claims);
@@ -74,7 +74,7 @@ describe('it never says everything is explained when something was not checked',
     it('advises a check between the two', () => {
         // Large payments the books do not confirm: enough to leave the top band.
         const big = [...year.outputs.bankRows].sort((a, b) => (toCents(a.signedAmount) < toCents(b.signedAmount) ? -1 : 1)).slice(0, 2).map(r => r.rowId), t = today(flagging(year, big));
-        expect(t.notes.map(n => n.title)).toEqual(['Check advised']); expect(t.headline).toBe('Three payments in 2025 need you');
+        expect(t.notes.map(n => n.title)).toEqual(['Check advised']); expect(t.headline).toBe('Three payments need you');
     });
     it('has no notes when all is well, or when one payment is all there is', () => { for (const c of [march, quarter, year]) expect(today(c).notes).toEqual([]); });
 });
@@ -205,7 +205,7 @@ describe('cash', () => {
         const last = march.outputs.bankRows.map(r => r.date).sort().at(-1)!;
         expect(cash.line.observed.map(p => p.label)).toEqual(Array.from({ length: Number(last.slice(8)) }, (_, i) => `${i + 1} March`));
         // A run with two documents still has its headline: the plan is not a doubt about the figures.
-        expect(today(two).headline).toBe('Every payment and receipt in March 2026 is explained');
+        expect(today(two).headline).toBe('Every payment and receipt is explained');
     });
 });
 
@@ -213,8 +213,8 @@ describe('months', () => {
     it('says which month waits, and for whom', () => {
         const m = today(year).months!;
         expect(m.title).toBe('11 of 12 months agree'); expect(m.list).toHaveLength(12);
-        expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits', look: 0 }]);
-        expect(m.detail).toBe('With the ready entries, bank and books agree in 11 months. October waits for Kilat Demo Trading.');
+        expect(m.list.filter(x => x.state !== 'agrees')).toEqual([{ period: '2025-10', name: 'October', state: 'loose', word: 'Waits', look: 0, mark: 'waits', missing: 'books' }]);
+        expect(m.detail).toBe('With the ready entries, bank and books agree in 11 months. October waits for Kilat Demo Trading.'); expect(m.waits).toBe('October waits for Kilat Demo Trading.');
         expect(today(quarter).months!.title).toBe('2 of 3 months agree'); expect(today(settled(year)).months).toMatchObject({ title: 'All 12 months agree', detail: 'With the ready entries, bank and books agree in every month.' });
     });
     it('says a month was never compared even when it also has open records, because settling those would not settle the month', async () => {

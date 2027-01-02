@@ -1,17 +1,16 @@
 'use client';
 
 /**
- * Today: the first page, and the same for everyone. It opens with the one thing to know and what needs a person, on yellow cards on the
- * band, so on a phone both are on the first screen. Then what was compared, what FinGence did, the entries, the cash, the
- * months, the whole period as a picture and how it was all checked. What needs nobody waits behind a line that says its result; what is
- * open never does.
+ * Today: the first page, and the same for everyone. It opens with the one thing to know on the yellow band, beside every month as a circle that
+ * closes where bank and books agree. Right under it, in coral, stands what needs a person. The rest is one sheet of tiles: the entries that are
+ * ready, the counts, the cash, where the money went, how sure all of it is, the report, the whole period as a picture, and how it was checked.
  *
  * Every figure and every claim comes from lib/today. Nothing here can be approved or changed: the page shows what FinGence
  * concluded and links to where the detail is.
  */
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Check, CircleSlash, FileDown, TriangleAlert } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, ArrowUpRight, Check, ChevronRight, CircleSlash, FileDown, TriangleAlert } from 'lucide-react';
 import { Asking } from '@/components/fin/asking';
 import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
@@ -21,16 +20,19 @@ import { FinOffer, FinSays, FinStands } from '@/components/fin/round';
 import { useRound } from '@/components/fin/round-context';
 import { useWatchNote, Watching } from '@/components/fin/watching';
 import { CashLine } from '@/components/woven/cash-line';
-import { Fold, useOpenedByLink } from '@/components/fold';
+import { useOpenedByLink } from '@/components/fold';
 import { Cloth } from '@/components/woven/cloth';
-import { Sign, SignTile, type SignName } from '@/components/signs';
+import { MonthsMosaic } from '@/components/drawn/mosaic';
+import { Fig, Sheet, spanOf, type Wide } from '@/components/tiles';
+import { BandDrawing } from '@/components/ui';
 import { Stitch } from '@/components/woven/stitch';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { traceOf, type TraceLine } from '@/lib/fin/narrate';
-import { inWords, readToday, type Month, type Open, type Today } from '@/lib/today';
+import { inWords, readToday, type Open, type Today } from '@/lib/today';
 import type { StitchKind } from '@/lib/woven/stitches';
 import { CONFIDENCE_DEFINITION, ConfidenceCard } from './confidence';
-import { button, Flow, primaryButton, SourceStrip, Unavailable, usesOwnDocuments } from './shared';
+import { NeedStrips } from './signal';
+import { button, nextButton, SourceStrip, Unavailable, usesOwnDocuments } from './shared';
 import { MadeWords } from './made';
 import { Handling } from '@/components/workspace/handling';
 
@@ -42,102 +44,153 @@ export function TodayPage({ c }: { c: ProcessingContext }) {
     return t ? <Shown key={c.processingId} c={c} t={t} /> : <Unavailable title="Nothing to show yet" detail="This run has no compared records." action={{ href: '/data', label: 'Open Documents' }} />;
 }
 
-const link = 'font-medium text-[var(--ink)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4 hover:decoration-[var(--brand)]';
-const soft = 'text-pretty text-[15px] leading-[1.5] text-[var(--muted)] sm:text-[16px] sm:leading-relaxed';
+const link = 'font-semibold text-[var(--ink)] underline decoration-2 underline-offset-4 hover:decoration-4';
+const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]', tileHead = 'text-balance text-[19px] font-bold leading-tight tracking-[-0.02em] sm:text-[21px]';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => shown.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, n = t.open.length, { cash, entries, months } = t;
+    const [still] = useState(() => shown.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, n = t.open.length, { cash, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length;
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
-    const failed = t.checks.total - t.checks.passed - idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
+    const unrun = idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), failed = t.checks.total - t.checks.passed - unrun, sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
     useEffect(() => { shown.add(c); }, [c]);
     useOpenedByLink();
-    // Nothing is open and nothing is in doubt: then the page says so before anything else.
-    const calm = !n && !notes.length && sound;
     const compared = <><Link href="/transactions" className={link}>{t.compared.bank} bank records</Link> against {t.compared.books} entries in your books. What FinGence cannot explain is flagged, never treated as fact. Bank cash is not revenue, expenses or profit, and an account is named only when your books or the bank’s wording prove it. <MadeWords context={c} own={usesOwnDocuments(c)} /></>;
+    const passed = `${t.checks.passed} of ${t.checks.total} checks passed`, rows = <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>, meant = <p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p>;
     return <div className="@container">
-        <header className="wide-ground dyed pb-4 [--ground:var(--place)] sm:pt-2">
-            {/* The top bar says this on a screen. */}
-            <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
-            <h1 className="flex items-center gap-3.5 text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] @[46rem]:gap-5 @[46rem]:text-[46px] @[70rem]:text-[54px] @[70rem]:tracking-[-0.04em]">{calm ? <Sign name="fine" size={56} className="@[46rem]:size-[68px]" /> : null}<span className="max-w-[22ch] @[46rem]:max-w-none">{t.headline}</span></h1>
-            {notes.length ? <CheckFirst notes={notes} /> : null}
+        <header className="wide-ground selvedge dyed [--ground:var(--place)] @[60rem]:grid @[60rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col justify-center pb-5 pt-5 @[46rem]:py-10 @[60rem]:min-h-[18rem] @[60rem]:pr-8 print:py-0">
+                {/* The top bar says this on a screen. */}
+                <p className="mb-2 hidden text-[14px] font-bold text-[var(--brand)] print:block">{t.business} · {t.period} · {t.currency}</p>
+                <h1 className={`text-balance font-extrabold leading-[0.96] tracking-[-0.05em] ${t.headline.length > 44 ? 'text-[34px] @[46rem]:text-[52px]' : 'text-[40px] @[46rem]:text-[64px] @[76rem]:text-[74px]'}`}>{t.headline}</h1>
+                {months ? <p className="mt-3.5 max-w-[46ch] text-pretty text-[16px] @[46rem]:mt-5 leading-snug @[46rem]:text-[19px]"><b className="font-bold">{months.title}{t.entries && months.list.some(m => m.state === 'agrees') ? ' with the ready entries' : ''}.</b> {/* On a phone the months under it say which, and the first payments stand right below. */}<span className={n > 1 ? 'max-sm:hidden' : ''}>{months.waits}</span></p> : null}
+                <p className={`max-w-[46ch] text-pretty text-[15px] leading-snug @[46rem]:text-[16px] ${months ? 'mt-1.5' : 'mt-5'} print:hidden`}>{months ? 'Each circle is a month: one half the bank, one half your books.' : 'One half of the circle is the bank, one half your books.'}</p>
+            </div>
+            {t.circles.length ? <BandDrawing><MonthsMosaic list={t.circles} still={still} className={t.circles.length > 12 ? 'min-h-[10rem] lg:min-h-[13rem]' : 'min-h-[9.5rem] lg:min-h-[14rem]'} /></BandDrawing> : null}
         </header>
+        {notes.length ? <section aria-labelledby="check-first"><h2 id="check-first" className="sr-only">Check first · {notes.length}</h2><NeedStrips items={notes} /></section> : null}
         <Band open={t.open} still={still} words={led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null}>
-            {o => <Tag open={o} currency={t.currency}><Handling processingId={c.processingId} item={o.item} about={o.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>}
+            {o => <Tag open={o} currency={t.currency} alone={n === 1}><Handling processingId={c.processingId} item={o.item} about={o.payee} className="flat-white mt-4 border-[3px] border-[var(--need-edge)] px-3.5 py-1.5" /></Tag>}
         </Band>
-        {/* The second kind of work, right under the first, and beside it Fin's offer to lead: not on the band, where a second button looked like the same thing. There is one Fin: while it is open beside the page, it is not here too. */}
-        <div data-after-band="" className="mt-6 flex flex-wrap items-start gap-x-6 gap-y-3 sm:mt-8 sm:flex-nowrap">
-            {entries ? <Line id="entries" sign="entry" title={entries.title} act className="min-w-0 flex-1 basis-full sm:basis-0" say={[entries.groups.some(g => g.check) ? `${entries.groups.filter(g => g.check).length} to check first` : '', entries.waiting ? `${entries.waiting} ${entries.waiting === 1 ? 'waits' : 'wait'}` : ''].filter(Boolean).join(', ') || undefined}>
-            <div className="px-4 pb-5 pt-4 sm:px-5">
-                <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank. Nothing is posted.</p>
-                <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-3.5">
-                    <Stitch kind="drafted" size={26} className="text-[var(--brand)]" />
-                    <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">{g.what}</p><p className="text-[14px] text-[var(--muted)]">{g.how}</p></div>
-                    <p className="shrink-0 whitespace-nowrap text-[17px] font-semibold tabular-nums">{g.amount}</p>
-                    {g.check ? <p className="col-span-2 col-start-2 text-pretty text-[14px] leading-snug">{g.check}</p> : null}
-                </li>)}</ul>
-                {entries.waiting ? <p className={`${soft} mt-3`}>{entries.waits}</p> : null}
-                <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each reason</Link></div>
-            </div>
-            </Line> : null}
-            <div className="flex items-center gap-4 sm:ml-auto sm:min-h-16">
-                {fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden print:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}
-                <FinOffer keeps className="shrink-0" />
-            </div>
+        {/* What Fin offers comes after what is open, never between two open things, nor before the first. There is one Fin: while it is open beside the page, it is not here too. */}
+        <div data-after-band="" className="mt-6 flex items-center justify-end gap-4 empty:hidden sm:mt-8">
+            {fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden print:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}
+            <FinOffer keeps className="shrink-0 max-sm:w-full" />
         </div>
-        {/* After both kinds of work that are left: what Fin offers never stands between them, nor pushes the first off the screen. */}
-        <div className="relative"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
-        <Settled t={t} c={c} />
-
-        <Part id="cash" sign="cash" title={cash.title} figure={<CashLine line={cash.line} />}>
-            <p className={soft}>{cash.closing ? `On ${cash.closing.date}` : `More in than out, ${t.period}`}</p>
-            <p className="mt-5 whitespace-nowrap text-[40px] font-extrabold leading-none tracking-[-0.03em] tabular-nums @[46rem]:text-[46px]"><span className="mr-2 text-[20px] font-semibold tracking-normal text-[var(--muted)]">{t.currency}</span>{cash.closing?.amount ?? cash.net}</p>
-            {/* Side by side on a phone, and under each other as soon as an amount is too long for that. */}
-            <dl className="mt-5 text-[15px] max-sm:mt-4 max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-2 max-sm:text-[13.5px] max-sm:tracking-[-0.02em] max-sm:gap-y-2.5 max-sm:border-y max-sm:border-[var(--border)] max-sm:py-2.5">
-                <Sum label={<><Flow to="in" />Cash in</>} value={cash.cashIn} /><Sum label={<><Flow to="out" />Cash out</>} value={cash.cashOut} />{cash.closing ? <Sum label="Net movement" value={cash.net} /> : null}
-            </dl>
-            <p className={`${soft} mt-3`}>{cash.next ? <>{cash.next.month}, planned: <b className="whitespace-nowrap font-semibold tabular-nums text-[var(--ink)]">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <span className="whitespace-nowrap tabular-nums" title="How far such a plan usually is from what happened"> ± {cash.next.range}</span> : null}</> : cash.noPlan}</p>
-            {t.spending ? <Link href="/anomalies#spending-high" className="group mt-4 flex min-h-12 items-center gap-3 border-t border-[var(--border)] pt-2 text-[15px] leading-snug hover:bg-[var(--surface-subtle)]"><span className="min-w-0 flex-1">{t.spending}</span><ArrowRight aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" /></Link> : null}
-            <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>a]:px-3 sm:mt-5 sm:gap-2.5"><Link href="/analytics" className={button}>Where it went</Link><Link href={cash.candles ? '/forecasting#cash-balance' : '/forecasting'} className={button}>{cash.candles ? 'Candles and plan' : cash.next ? 'The plan' : 'Forecasting'}</Link></div>
-        </Part>
-
-        <Part id="months" sign={months ? 'months' : 'report'} title={months?.title ?? `The ${t.period} report is ready`} figure={months ? <Months list={months.list} /> : null}>
-            {months ? <p className={soft}>{months.detail}</p> : null}
-            <div className="mt-4 flex flex-wrap gap-2 sm:mt-5 sm:gap-2.5"><Link href="/reports?print=1" className={n || notes.length ? button : primaryButton}><FileDown aria-hidden="true" size={17} />Download report</Link><Link href="/reports" className={button}>Open report</Link></div>
-        </Part>
-
-        {/* The whole period at a glance, for whoever looks further: what needs a person is said at the top, and marked in it. */}
-        <section id="cloth" aria-labelledby="cloth-title" className={part}>
-            <h2 id="cloth-title" className={`${result} mb-1.5`}><SignTile name="bank" />All payments and receipts</h2>
-            <Cloth woven={t.woven} open={t.open.map(o => o.id)} about="A bigger shape is more money." legend={<ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[var(--muted)] sm:gap-x-6">
-                <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
-            </ul>} />
-        </section>
-
-        {/* When a check fell short this is what "See why" leads to, so then it stands open. */}
-        {sound ? <Line id="how" sign="how" title="How FinGence checked" say={`${t.checks.passed} of ${t.checks.total} checks passed${notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}`}>
-            <div className="grid gap-x-16 gap-y-4 px-4 pb-3 pt-4 sm:px-5 @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                <div><p className={soft}>{compared}</p><p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p></div>
-                <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
-            </div>
-        </Line> : <Part id="how" sign="how" title="How FinGence checked" figure={<>
-            {t.high ? null : <ConfidenceCard context={c} className="mb-8" />}
-            <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
-        </>}>
-            <p className={soft}><b className="font-semibold text-[var(--ink)]">{t.checks.passed} of {t.checks.total} checks passed.</b> {compared}</p>
-            {t.high ? <p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p> : null}
-        </Part>}
-
+        <Sheet className="mt-4">
+            <Counts t={t} />
+            {/* How far to trust the figures, before the money itself (SAIC, 12 November 2026). */}
+            <a href="#how" className={`flat-black group flex flex-col justify-between gap-6 focus-visible:-outline-offset-8 focus-visible:outline-[var(--brand)] ${spanOf(4)}`}>
+                <span className="block"><Fig className="[--fig-most:4rem]">{t.confidence}</Fig> <span className="fig-say">confidence</span></span>{' '}
+                <span className="block"><Dots passed={t.checks.passed} failed={failed} unrun={unrun} /><span className="mt-4 block text-[17px] font-bold group-hover:underline">{passed}{notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}</span></span>
+            </a>
+            <section id="cash" aria-labelledby="cash-title" className={`scroll-mt-20 ${spanOf(8)}`}>
+                <h2 id="cash-title" className={tileHead}>{cash.title}{cash.closing ? <>, <span className="font-medium">{cash.closing.date}</span></> : null}</h2>
+                <Fig unit={t.currency} className="mt-2 [--fig-most:4rem]">{cash.closing?.amount ?? cash.net}</Fig>
+                <div className="mt-5"><CashLine line={cash.line} /></div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                    <p className="text-pretty text-[16px] leading-snug">{cash.next ? <>{cash.next.month}, planned: <b className="whitespace-nowrap font-bold tabular-nums">{cash.next.balance ?? `${cash.next.net} more`}</b>{cash.next.range ? <span className="whitespace-nowrap tabular-nums" title="How far such a plan usually is from what happened"> ± {cash.next.range}</span> : null}</> : cash.noPlan}</p>
+                    <Link href={cash.candles ? '/forecasting#cash-balance' : '/forecasting'} className={button}>{cash.candles ? 'Candles and plan' : cash.next ? 'The plan' : 'Forecasting'}</Link>
+                </div>
+            </section>
+            {t.went ? <section aria-labelledby="went-title" className={`flex flex-col ${spanOf(8)}`}><h2 id="went-title" className={tileHead}>Where each 100 that came in went</h2><Went parts={t.went} /></section> : null}
+            <section aria-labelledby="flows-title" className={`flex flex-col ${spanOf(t.went ? 4 : 12)}`}>
+                <h2 id="flows-title" className={tileHead}>In and out</h2>
+                <dl className="mt-4 flex flex-1 flex-col gap-3">
+                    <Bar tone="flat-blue" label="Cash in" value={cash.cashIn} of={cash.inOf} /><Bar tone="flat-violet" label="Cash out" value={cash.cashOut} of={cash.outOf} />
+                    {cash.closing ? <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 border-t-[3px] border-[var(--ink)] pt-3.5 text-[18px] font-bold"><dt>Net movement</dt> <dd className="tabular-nums">{cash.net}</dd></div> : null}
+                </dl>
+                {t.spending ? <Link href="/anomalies#spending-high" className="group mt-5 flex min-h-12 items-center gap-3 border-t border-[var(--border)] pt-3 text-[16px] font-medium leading-snug hover:underline"><span className="min-w-0 flex-1">{t.spending}</span><ArrowRight aria-hidden="true" size={18} className="shrink-0" /></Link> : null}
+                <div className="pt-6"><Link href="/analytics" className={button}>Where it went</Link></div>
+            </section>
+            <section aria-labelledby="report-title" className="flat-yellow @container flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                <h2 id="report-title" className="text-[26px] font-extrabold leading-none tracking-[-0.035em] sm:text-[34px]">The {t.period} report</h2>
+                <div className="flex flex-wrap gap-3"><Link href="/reports?print=1" className={n || notes.length ? button : nextButton}><FileDown aria-hidden="true" size={18} />Download report</Link><Link href="/reports" className={button}>Open report</Link></div>
+            </section>
+            {/* The whole period at a glance, for whoever looks further: what needs a person is said at the top, and marked in it. */}
+            <section id="cloth" aria-labelledby="cloth-title" className="flat-black scroll-mt-20">
+                <h2 id="cloth-title" className={`${tileHead} mb-1.5`}>All payments and receipts</h2>
+                <Cloth woven={t.woven} open={t.open.map(o => o.id)} about="A bigger shape is more money." legend={<ul aria-label="How to read the cloth" className="flex flex-wrap gap-x-5 gap-y-1 text-[15px] sm:gap-x-6">
+                    <Key kind="agrees">Bank and books agree</Key><Key kind="loose">Only the bank has it</Key><Key kind="waiting">Only the books have it</Key>{t.woven.counts.apart ? <Key kind="apart">Not compared</Key> : null}
+                </ul>} />
+            </section>
+            {/* When a check fell short this is what "See why" leads to, so then it stands open. */}
+            {sound ? <details id="how" data-fold="" className="scroll-mt-20 p-0!">
+                <summary className="flex min-h-16 cursor-pointer items-center justify-between gap-4 px-[1.125rem] py-3 hover:bg-[var(--press-hover)] hover:text-[var(--on-press)] sm:px-[1.625rem]"><h2 className={tileHead}>How FinGence checked</h2><ChevronRight aria-hidden="true" size={22} strokeWidth={2.5} className="disclosure-chevron shrink-0 transition-transform print:hidden" /></summary>
+                <div className="grid gap-x-16 gap-y-4 border-t-[3px] border-[var(--line)] px-[1.125rem] py-5 sm:px-[1.625rem] @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><div><p className={soft}>{compared}</p>{meant}</div>{rows}</div>
+            </details> : <section id="how" aria-labelledby="how-title" className="scroll-mt-20">
+                <h2 id="how-title" className={tileHead}>How FinGence checked</h2>
+                <div className="mt-4 grid gap-x-16 gap-y-5 @[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><div><p className={soft}><b className="font-semibold text-[var(--ink)]">{passed}.</b> {compared}</p>{t.high ? meant : null}</div><div>{t.high ? null : <ConfidenceCard context={c} className="mb-8" />}{rows}</div></div>
+            </section>}
+        </Sheet>
+        {/* No longer open, and it was a person who said so: the way back to it. */}
+        <Told c={c} />
+        <div className="relative mt-6"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <footer className="mt-6"><SourceStrip context={c} /></footer>
     </div>;
 }
 
-const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} className="text-[var(--brand)]" />{children}</li>;
+/** The counts as one row of tiles: the work that is ready for a person, which opens to its list, and what FinGence found, each a way to where it is shown. */
+function Counts({ t }: { t: Today }) {
+    const { entries } = t, found = t.settled.filter(s => s.kind !== 'drafted'), checks = entries?.groups.filter(g => g.check).length ?? 0;
+    /** Twelve columns for the entries and up to three counts, the first of them the largest. */
+    const wide = ({ 1: [12], 2: [6, 6], 3: [4, 4, 4], 4: [4, 4, 2, 2] } as Record<number, Wide[]>)[found.length + (entries ? 1 : 0)] ?? [4, 4, 2, 2], widths = entries ? wide.slice(1) : found.length === 3 ? [6, 3, 3] as Wide[] : wide;
+    const say = [checks ? `${checks} to check first` : '', entries?.waiting ? `${entries.waiting} ${entries.waiting === 1 ? 'waits' : 'wait'}` : ''].filter(Boolean).join(', ');
+    return <>
+        {entries ? <details id="entries" data-fold="" className={`group scroll-mt-20 p-0! ${spanOf(wide[0])}`}>
+            <summary className="flat-blue flex h-full cursor-pointer flex-col px-[1.125rem] py-4 focus-visible:-outline-offset-8 focus-visible:outline-[var(--on-deep)] group-open:h-auto sm:px-[1.625rem] sm:py-6">
+                <h2><Fig>{String(entries.count)}</Fig> <span className="fig-say">{entries.title.replace(/^\d+ /, '')}</span></h2>{' '}
+                {say ? <span className="mt-1 block text-[16px]">{say}</span> : null}
+                <span className="mt-auto block pt-5 print:hidden"><span className={button}><span className="group-open:hidden">Open list</span><span className="hidden group-open:inline">Close list</span></span></span>
+            </summary>
+            <div className="border-t-[3px] border-[var(--line)] px-[1.125rem] pb-6 pt-5 sm:px-[1.625rem]">
+                <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank. Nothing is posted.</p>
+                <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-3.5">
+                    <div className="min-w-0"><p className="text-[18px] font-bold leading-snug">{g.what}</p><p className="text-[15px] text-[var(--muted)]">{g.how}</p></div>
+                    <p className="shrink-0 whitespace-nowrap text-[20px] font-bold tabular-nums">{g.amount}</p>
+                    {g.check ? <p className="col-span-2 text-pretty text-[15px] leading-snug">{g.check}</p> : null}
+                </li>)}</ul>
+                {entries.waiting ? <p className={`${soft} mt-3`}>{entries.waits}</p> : null}
+                <div className="mt-5"><Link href="/reconciliation#reconciliation-outcome" className={button}>See each reason</Link></div>
+            </div>
+        </details> : null}
+        {found.map((s, i) => { const To = s.href.startsWith('#') ? 'a' : Link; return <To key={s.label} href={s.href} className={`group relative block focus-visible:-outline-offset-8 ${s.kind === 'waiting' ? 'flat-cyan focus-visible:outline-[var(--on-bright)]' : 'hover:bg-[var(--press-hover)]! hover:text-[var(--on-press)]'} ${spanOf(widths[i], found.length % 2 === 0 || i > 0)}`}>
+            <ArrowUpRight aria-hidden="true" size={22} strokeWidth={2.5} className="absolute right-3.5 top-3.5 opacity-50 group-hover:opacity-100 print:hidden" /><Fig>{s.value}</Fig> <span className="fig-say">{s.label}</span>
+        </To>; })}
+    </>;
+}
+
+/** Money in and out as two bars on one scale. The amount stands inside its bar, or after it where the bar is too short for that. */
+function Bar({ tone, label, value, of }: { tone: string; label: string; value: string; of: number }) {
+    const inside = of >= 0.62;
+    return <div className="flex max-h-28 min-h-14 flex-1 items-stretch gap-3"><div className={`${tone} flex min-w-3 items-center justify-between gap-3 text-[17px] font-bold ${inside ? 'px-3.5' : ''} print:px-0`} style={{ width: `${Math.max(of * 100, 2)}%` }}>{inside ? <><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></> : null}</div>{inside ? null : <div className="self-center text-[17px] font-bold leading-tight"><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></div>}</div>;
+}
+
+const PART = ['flat-violet', 'flat-blue', 'flat-cyan', 'bg-[var(--flat-white)] text-[var(--on-bright)]', 'flat-black'];
+/** What came in, cut into what it became: as wide as its share, and on a phone one under the other. */
+function Went({ parts }: { parts: NonNullable<Today['went']> }) {
+    return <ul className="mt-4 flex flex-1 gap-[3px] border-[3px] border-[var(--line)] bg-[var(--line)] @max-[40rem]:flex-col print:flex-col print:border-0 print:bg-transparent">{parts.map((p, i) => <li key={p.name} title={p.name} className={`min-w-0 overflow-hidden py-2.5 ${p.percent < 15 ? 'px-3 @[40rem]:px-2' : 'px-3'} @max-[40rem]:flex @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-4 @[40rem]:min-h-28 @[40rem]:min-w-min @[40rem]:grow-(--of) @[40rem]:basis-0 print:flex print:justify-between ${p.kept ? 'flat-yellow' : PART[i] ?? PART[4]}`} style={{ '--of': p.percent } as CSSProperties}>
+        <b className={`block text-[22px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums ${p.percent < 15 ? '' : '@[40rem]:text-[28px]'}`}>{p.percent.toFixed(1)}%</b> <span className="block text-[15px] font-semibold leading-tight">{p.name}</span>
+    </li>)}</ul>;
+}
+
+/** Every check as a dot: full where it passed, a ring where its step did not run, a square with a cross where it failed. The words under it say the same. */
+function Dots({ passed, failed, unrun }: { passed: number; failed: number; unrun: number }) {
+    if (passed + failed + unrun > 240) return null;
+    const dots = [...Array<'failed'>(Math.max(0, failed)).fill('failed'), ...Array<'unrun'>(unrun).fill('unrun'), ...Array<'passed'>(passed).fill('passed')];
+    return <span aria-hidden="true" className="grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1 sm:gap-1.5 lg:grid-cols-9">{dots.map((d, i) => <svg key={i} viewBox="0 0 20 20" className="w-full">{d === 'failed' ? <path d="M3 3l14 14m0-14l-14 14" stroke="var(--ink)" strokeWidth="5" /> : <circle cx="10" cy="10" r={d === 'passed' ? 10 : 8} fill={d === 'passed' ? 'var(--done)' : 'none'} stroke={d === 'passed' ? undefined : 'var(--muted)'} strokeWidth="3" />}</svg>)}</span>;
+}
+
+function Told({ c }: { c: ProcessingContext }) {
+    const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
+    return told.length ? <p data-told-normal={told.length} className="card mt-[-3px] text-[16px] leading-snug"><Link href="/anomalies#anomalies-explained" className="group flex min-h-14 items-center gap-3 px-4 py-2 hover:underline sm:px-6"><Check aria-hidden="true" size={22} strokeWidth={3} className="shrink-0" /><span className="min-w-0 flex-1">{told.length === 1 ? `${told[0].payee} is normal, says ${told[0].by}.` : `The team says that ${told.length} payments are normal.`}</span><ArrowRight aria-hidden="true" size={18} className="shrink-0" /></Link></p> : null;
+}
+
+const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} />{children}</li>;
 
 /** How many cards have room beside each other on the band: up to three, and two on a phone. The rest are counted, with the way to them. */
 export const cardsIn = (room: number) => Math.max(room >= 292 ? 2 : 1, Math.min(3, Math.floor((room + 12) / 312)));
 
-/** What is open is the first thing under the headline, on the same band and as wide as the page: the first few cards, most serious first, and before them how many more there are. */
+/** What is open is the first thing under the headline, in coral and as wide as the page: the first few, most serious first, and before them how many more there are. */
 function Band({ open, still, words, children }: { open: Open[]; still: boolean; /** What Fin says on its round. */ words: ReactNode; children: (o: Open) => ReactNode }) {
     const band = useRef<HTMLDivElement>(null), [room, setRoom] = useState(1200), here = open.slice(0, cardsIn(room)), rest = open.slice(here.length);
     useLayoutEffect(() => {
@@ -147,114 +200,39 @@ function Band({ open, still, words, children }: { open: Open[]; still: boolean; 
         fit(); observer.observe(element);
         return () => observer.disconnect();
     }, []);
-    return <div ref={band} data-needs-band="" className="wide-ground selvedge pb-6 [--ground:var(--place)] print:pb-0">
-        <div className="dyed">{words}</div>
-        {rest.length ? <div className="dyed mb-3"><More open={rest} shown={here.length} /></div> : null}
-        {/* The cards end at the same height. Fin stands in a row of its own above them, so no card grows when it comes. */}
-        {here.length ? <ul aria-label="Needs you" className={`grid grid-rows-[auto_1fr] gap-x-3 @[46rem]:gap-x-5 print:break-inside-avoid ${still ? '' : 'rise-in'}`} style={{ gridTemplateColumns: `repeat(${here.length}, minmax(0, 1fr))` }}>{here.map(o => <li key={o.id} className="row-span-2 grid grid-rows-subgrid"><div><FinStands at={o.item} /></div>{children(o)}</li>)}</ul> : null}
+    return <div ref={band} data-needs-band="" className={open.length ? 'wide-ground selvedge flat-coral [--ground:var(--need)] print:pb-0' : undefined}>
+        {words ? <div className="pt-4">{words}</div> : null}
+        {rest.length ? <div className="border-b-[3px] border-[var(--need-edge)] py-3"><More open={rest} shown={here.length} /></div> : null}
+        {/* The blocks end at the same height. Fin stands in a row of its own above them, so no block grows when it comes. */}
+        {here.length ? <ul aria-label="Needs you" className={`grid grid-rows-[auto_1fr] print:break-inside-avoid ${still ? '' : 'rise-in'}`} style={{ gridTemplateColumns: `repeat(${here.length}, minmax(0, 1fr))` }}>{here.map(o => <li key={o.id} className="row-span-2 grid grid-rows-subgrid border-l-[3px] border-[var(--need-edge)] px-4 first:border-l-0 first:pl-0 last:pr-0 @[46rem]:px-7"><div><FinStands at={o.item} /></div>{children(o)}</li>)}</ul> : null}
     </div>;
 }
 
-/** One open payment on its card: who, how much, what to do, and what a person can do about it (`children`). */
-function Tag({ open: o, currency, children }: { open: Open; currency: string; children: ReactNode }) {
-    return <div className="@container flex min-w-0 flex-col text-[var(--on-need)]">
-        <div className="flex flex-1 flex-col overflow-hidden need-box rounded-3xl bg-[var(--need)] print:border-[1.5px] print:border-[var(--ink)]">
-            {/* Alone it is one row as wide as the page, with Fin closed: the sign, who, how much, and one dark button. Narrower, the same things stand under each other. */}
-            <Link href={o.href} className="group flex flex-1 flex-col p-3.5 focus-visible:-outline-offset-4 focus-visible:outline-[var(--on-need)] @[20rem]:p-4 @[60rem]:grid @[60rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @[60rem]:items-center @[60rem]:gap-x-7 @[60rem]:px-7 @[60rem]:py-6">
-                <span className="block flex-1 @[60rem]:contents"><Sign name="unknown" size={44} className="float-right ml-3 hidden @[17rem]:block @[60rem]:float-none @[60rem]:row-span-2 @[60rem]:ml-0 @[60rem]:size-[76px]" />
-                <span className="block min-w-0 @[60rem]:self-end"><span className="block text-[14px] @[60rem]:text-[16px]">{o.date}</span> <span className="block text-[17px] font-bold leading-snug @[20rem]:text-[20px] @[60rem]:text-[26px] @[60rem]:leading-tight">{o.payee}</span></span>{' '}
-                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-[0.25em] text-[23px] font-bold leading-tight tracking-[-0.02em] tabular-nums @[14rem]:text-[30px] @[60rem]:row-span-2 @[60rem]:mt-0 @[60rem]:text-[42px]"><span className="text-[0.55em] font-semibold tracking-normal">{currency}</span> <span className="whitespace-nowrap">{o.amount}</span></span>{' '}
-                <span className="mt-1.5 block text-pretty text-[14px] leading-snug @[20rem]:text-[15px] @[60rem]:col-start-2 @[60rem]:row-start-2 @[60rem]:mt-1 @[60rem]:self-start @[60rem]:text-[17px]">{o.needs}</span></span>{' '}
-                <span className="mt-3 flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--on-need)] px-2 text-[14px] font-semibold @[17rem]:gap-2 @[17rem]:px-5 @[17rem]:text-[15px] text-[var(--on-solid)] @[60rem]:col-start-4 @[60rem]:row-span-2 @[60rem]:row-start-1 @[60rem]:mt-0 @[60rem]:min-h-14 @[60rem]:text-[17px] print:hidden">See the details<ArrowRight aria-hidden="true" size={18} className="transition-transform group-hover:translate-x-0.5" /></span>
-            </Link>
-            {children}
-        </div>
+/** One open payment: who, how much, what to do, and what a person can do about it (`children`). Alone it is one row as wide as the page. */
+function Tag({ open: o, currency, alone, children }: { open: Open; currency: string; alone: boolean; children: ReactNode }) {
+    const row = alone ? '@[56rem]:grid @[56rem]:grid-cols-[auto_minmax(0,1fr)_auto] @[56rem]:items-center @[56rem]:gap-x-10' : '';
+    return <div className="@container flex min-w-0 flex-col py-5 @[46rem]:py-6">
+        <Link href={o.href} className={`group flex flex-1 flex-col focus-visible:outline-[var(--on-need)] ${row}`}>
+            <span className={`block min-w-0 ${alone ? '@[56rem]:col-start-2 @[56rem]:row-start-1 @[56rem]:self-end' : ''}`}><span className="block text-[15px] font-medium leading-snug">{o.date}</span> <span className="block text-[20px] font-bold leading-tight tracking-[-0.02em] @[24rem]:text-[25px]">{o.payee}</span></span>{' '}
+            <span className={`mt-1 flex flex-wrap items-baseline gap-x-[0.2em] text-[27px] font-extrabold leading-none tracking-[-0.045em] tabular-nums @[16rem]:text-[36px] ${alone ? '@[24rem]:text-[46px] @[56rem]:row-span-2 @[56rem]:row-start-1 @[56rem]:mt-0 @[56rem]:text-[58px]' : ''}`}><span className="text-[0.4em] font-bold tracking-normal">{currency}</span> <span className="whitespace-nowrap">{o.amount}</span></span>{' '}
+            <span className={`mt-2 block text-pretty text-[16px] leading-snug ${alone ? '@[56rem]:col-start-2 @[56rem]:row-start-2 @[56rem]:mt-1 @[56rem]:self-start @[56rem]:text-[17px]' : ''}`}>{o.needs}</span>{' '}
+            <span className={`mt-auto block pt-4 print:hidden ${alone ? '@[56rem]:col-start-3 @[56rem]:row-span-2 @[56rem]:row-start-1 @[56rem]:mt-0 @[56rem]:pt-0' : ''}`}><span className={`${nextButton} w-full whitespace-nowrap px-3`}>See details<ArrowRight aria-hidden="true" size={20} className="transition-transform group-hover:translate-x-1 @max-[13rem]:hidden" /></span></span>
+        </Link>
+        {children}
     </div>;
-}
-
-/** What is not one payment and still needs a person, most serious first, close under the headline. A jump within the page is a plain link. */
-function CheckFirst({ notes }: { notes: Today['notes'] }) {
-    return <section aria-labelledby="check-first" className="mt-4">
-        <h2 id="check-first" className="text-[14px] font-semibold">Check first · {notes.length}</h2>
-        <ul className="mt-2 grid gap-2">{[...notes].sort((a, b) => Number(b.level === 'attention') - Number(a.level === 'attention')).map(n => { const To = n.href.startsWith('#') ? 'a' : Link; return <li key={n.title}>
-            <To href={n.href} className={`group flex min-h-14 items-center gap-3 need-box [--need-off:4px] rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${n.level === 'attention' ? 'bg-[var(--attention)] text-[var(--on-solid)]' : 'bg-[var(--need)] text-[var(--on-need)]'} print:border-[var(--ink)] print:text-[var(--ink)]`}>
-                {n.count ? <b className="shrink-0 text-[24px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{n.count}</b> : <Sign name={n.level === 'attention' ? 'problem' : 'unknown'} size={36} />}{' '}
-                <span className="min-w-0 flex-1"><b className="block text-[16px] font-bold">{n.title}</b> {n.detail}</span>{' '}
-                <span className="sr-only @[46rem]:not-sr-only @[46rem]:font-semibold">{n.verb}</span><ArrowRight aria-hidden="true" size={18} className="shrink-0 transition-transform group-hover:translate-x-0.5" />
-            </To>
-        </li>; })}</ul>
-    </section>;
 }
 
 /** Before the cards: that these are only the first, how many more there are, and the pages that list them. */
 function More({ open, shown }: { open: Open[]; shown: number }) {
     const places = [['/anomalies', 'Anomalies'], ['/reconciliation', 'Reconciliation']].flatMap(([href, name]) => { const n = open.filter(o => o.href === href).length; return n ? [{ href, name, n }] : []; });
-    return <p className="text-[15px] leading-relaxed text-[var(--muted)]">{shown === 1 ? 'The first is' : `The first ${inWords(shown).toLowerCase()} are`} here. {open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} -my-2.5 inline-block py-2.5`}>{p.name}</Link></span>)}</p>;
-}
-
-/** One figure of the cash: a row, or a small column on a phone. */
-function Sum({ label, value }: { label: ReactNode; value: string }) {
-    return <div className="sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-t sm:border-[var(--border)] sm:py-2"><dt className="flex min-h-5 items-center gap-2 max-sm:text-note">{label}</dt> <dd className="font-semibold tabular-nums">{value}</dd></div>;
-}
-
-/** A section of the page. */
-const part = 'card relative mt-3 scroll-mt-20 rounded-3xl px-4 py-4 @[46rem]:mt-4 @[46rem]:px-7 @[46rem]:py-6', result = 'flex items-center gap-3 text-balance text-[25px] font-bold leading-[1.15] tracking-[-0.02em] @[46rem]:text-[28px]';
-const SIGN_OF: Record<StitchKind, SignName> = { agrees: 'both', dates: 'both', drafted: 'entry', waiting: 'later', loose: 'unknown', apart: 'aside' };
-/** As many cells beside each other as there are figures. */
-const WIDE: Record<number, string> = { 2: '', 3: '@[40rem]:grid-cols-3', 4: '@[40rem]:grid-cols-4' };
-/** What FinGence found: a few counts, each a way to where it is shown. */
-function Settled({ t, c }: { t: Today; c: ProcessingContext }) {
-    const told = c.outputs.anomalyResolution?.items.flatMap(a => a.explained ? [{ payee: a.row.counterparty || a.row.description, by: a.explained.by }] : []) ?? [];
-    const row = (sign: SignName, label: string, value: string, href: string) => { const To = href.startsWith('#') ? 'a' : Link; return <li key={label} className="p-0!"><To href={href} className="flex h-full min-h-12 items-center gap-2.5 py-1.5 pl-4 pr-2 transition-colors hover:bg-[var(--tone-part)] focus-visible:-outline-offset-4 sm:gap-3 @[40rem]:min-h-[4.5rem] @[46rem]:px-7"><Sign name={sign} size={36} className="max-sm:size-[30px]" /><span className="min-w-0"><span className="block text-[14px] leading-tight text-[var(--muted)]">{label}</span> <b className="block whitespace-nowrap text-[20px] font-semibold leading-tight tabular-nums">{value}</b></span></To></li>; };
-    const counts = t.settled.filter(s => s.kind !== 'drafted');
-    return <section aria-labelledby="settled" className="card @container relative mt-3 rounded-3xl @[46rem]:mt-4 print:break-inside-avoid">
-        {/* Ruled like a page of the books. The figures need no heading in sight, and no figure that the line above or the last one on the page has. */}
-        <h2 id="settled" className="sr-only">What FinGence found</h2>
-        <ul className={`ruled grid-cols-2 ${WIDE[counts.length + 1] ?? ''}`}>{counts.map(s => row(s.kind ? SIGN_OF[s.kind] : 'looked', s.label, s.value, s.href))}{row('sure', 'Confidence', t.confidence, '#how')}</ul>
-        {/* No longer open, and it was a person who said so: the way back to it. */}
-        {told.length ? <p data-told-normal={told.length} className="border-t border-[var(--border)] text-[15px] leading-snug"><Link href="/anomalies#anomalies-explained" className="group flex min-h-12 items-center gap-2.5 px-4 py-2 hover:bg-[var(--surface-subtle)]"><span aria-hidden="true" className="grid w-6 shrink-0 place-items-center text-[var(--good)]"><Check size={20} strokeWidth={2} /></span><span className="min-w-0 flex-1">{told.length === 1 ? `${told[0].payee} is normal, says ${told[0].by}.` : `The team says that ${told.length} payments are normal.`}</span><ArrowRight aria-hidden="true" size={16} className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" /></Link></p> : null}
-    </section>;
-}
-
-/** Every month as one small stitch, in rows of up to twelve, so a year is a glance; on a phone with its letter, as over the picture. One that does not agree yet is yellow, and one that agrees and still holds something to look at carries a small count; where there is no room for its word under it, a line below says it. */
-function Months({ list }: { list: Month[] }) {
-    const many = list.length > 4, open = list.filter(m => m.state !== 'agrees'), look = list.filter(m => m.state === 'agrees' && m.look);
-    return <><ul className={`grid gap-y-4 ${many ? 'grid-cols-12 gap-x-0.5 @[46rem]:grid-cols-6 @[46rem]:gap-x-3 @[46rem]:gap-y-6' : 'grid-cols-3 gap-x-3'}`}>{list.map(m => { const waits = m.state !== 'agrees'; return <li key={m.period} className={`relative min-w-0 rounded-lg py-1.5 text-center ${waits ? 'bg-[var(--need)] text-[var(--on-need)] ring-2 ring-inset ring-[var(--need-edge)] forced-colors:border-2' : ''}`}>
-        <Stitch kind={m.state} size={many ? 26 : 40} className={`mx-auto ${many ? '@[46rem]:size-10' : ''} ${waits ? '' : 'text-[var(--good)]'}`} />
-        <p data-letter={many ? m.name[0] : undefined} className={`mt-1 font-semibold ${many ? 'text-xs before:content-[attr(data-letter)] @[46rem]:text-[15px] @[46rem]:before:content-none print:before:content-none' : 'text-[15px]'}`}><abbr title={m.name} className={`no-underline ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''}`}>{m.name.slice(0, 3)}</abbr></p>
-        <p className={`text-note ${many ? 'sr-only @[46rem]:not-sr-only print:not-sr-only' : ''} ${waits ? 'font-semibold' : 'text-[var(--muted)]'}`}>{m.word}</p>
-        {/* Bank and books agree about it, and somebody still has to look: the count of the menu, not the yellow of a month that waits. */}
-        {!waits && m.look ? <><span aria-hidden="true" className="absolute -top-3.5 left-1/2 -translate-x-1/2 grid h-5 min-w-5 place-items-center rounded-md bg-[var(--need)] px-1 text-xs font-bold tabular-nums text-[var(--on-need)] ring-[1.5px] ring-[var(--need-edge)] @[46rem]:top-0 @[46rem]:ml-4 @[46rem]:translate-x-0">{m.look}</span><span className="sr-only">, {m.look} {m.look === 1 ? 'needs' : 'need'} you</span></> : null}
-    </li>; })}</ul>
-        {many && (open.length || look.length) ? <div aria-hidden="true" className="mt-3 space-y-1 text-[14px] leading-snug @[46rem]:hidden print:hidden">{[...new Set(open.map(m => m.word))].map(word => <p key={word}><b className="font-semibold">{word}:</b> {open.filter(m => m.word === word).map(m => m.name).join(', ')}</p>)}{look.length ? <p><b className="font-semibold">To check:</b> {look.map(m => m.name).join(', ')}</p> : null}</div> : null}
-    </>;
-}
-
-/** A part whose result is its heading, with the rest behind that line. */
-function Line({ id, sign, title, say, act = false, className = '', children }: { className?: string; id: string; /** Work that is ready for a person. */ act?: boolean; sign: SignName; title: string; say?: ReactNode; children: ReactNode }) {
-    return <section id={id} aria-label={title} className={`relative scroll-mt-20 ${className || 'mt-3 @[46rem]:mt-4'}`}>
-        <Fold sign={sign} title={title} say={say} className={act ? 'act' : ''}>{children}</Fold>
-    </section>;
-}
-
-/** One part of the page: its sign and its result as a heading, what it means, and beside it the thing itself. */
-function Part({ id, sign, title, children, figure }: { id: string; sign: SignName; title: string; children: ReactNode; figure: ReactNode }) {
-    return <section id={id} aria-labelledby={`${id}-title`} className={part}>
-        <div className={`grid gap-x-14 gap-y-5 ${figure ? '@[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
-            <div className="min-w-0 max-w-[560px]">
-                <h2 id={`${id}-title`} className={`${result} mb-2.5`}><SignTile name={sign} />{title}</h2>
-                {children}
-            </div>
-            {figure ? <div className="min-w-0">{figure}</div> : null}
-        </div>
-    </section>;
+    return <p className="text-[16px] font-medium leading-relaxed">{shown === 1 ? 'The first is' : `The first ${inWords(shown).toLowerCase()} are`} here. {open.length} more {open.length === 1 ? 'needs' : 'need'} you{places.length === 1 ? ', ' : ': '}{places.map((p, i) => <span key={p.href}>{i ? ' and ' : ''}{places.length === 1 ? '' : `${p.n} `}on <Link href={p.href} className={`${link} -my-2.5 inline-block py-2.5`}>{p.name}</Link></span>)}</p>;
 }
 
 const STATE = { done: <Check size={17} strokeWidth={2.5} className="text-[var(--good)]" />, 'set-aside': <TriangleAlert size={17} className="text-[var(--warn)]" />, 'not-run': <CircleSlash size={17} className="text-[var(--muted)]" />, doing: null, waiting: null };
 function Stage({ line }: { line: TraceLine }) {
-    return <li className="grid grid-cols-[20px_1fr_auto] items-baseline gap-3 border-b border-[var(--border)] py-3 text-[15px] first:pt-1 last:border-0">
+    return <li className="grid grid-cols-[20px_1fr_auto] items-baseline gap-3 border-b border-[var(--border)] py-3 text-[16px] first:pt-1 last:border-0">
         <span aria-hidden="true" className="translate-y-0.5">{STATE[line.state]}</span>
-        <span>{line.text}<span className="sr-only">{line.state === 'done' ? ', passed' : line.state === 'set-aside' ? ', set aside' : ', not run'}</span>{line.state !== 'done' && line.detail ? <span className="mt-0.5 block text-[14px] text-[var(--muted)]">{line.detail}</span> : null}</span>
-        {line.checks?.total ? <span className="whitespace-nowrap text-[14px] tabular-nums text-[var(--muted)]">{line.checks.passed} of {line.checks.total}</span> : null}
+        <span>{line.text}<span className="sr-only">{line.state === 'done' ? ', passed' : line.state === 'set-aside' ? ', set aside' : ', not run'}</span>{line.state !== 'done' && line.detail ? <span className="mt-0.5 block text-[15px] text-[var(--muted)]">{line.detail}</span> : null}</span>
+        {line.checks?.total ? <span className="whitespace-nowrap text-[15px] tabular-nums text-[var(--muted)]">{line.checks.passed} of {line.checks.total}</span> : null}
     </li>;
 }

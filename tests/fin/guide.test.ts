@@ -29,7 +29,7 @@ describe('with a period open', () => {
     it('then Fin\'s own questions, and never the report while something is open, also when others are on all of it', () => {
         expect(round({ context: two, questions: 1 }).at(-1)).toMatchObject({ kind: 'QUESTION', at: AT.question, page: '/' }); expect(round({ context: two, work: items(two).map(i => on(two, i, {})) })).toEqual([]);
     });
-    it('ends at the report once nothing is left, in the words of Today', () => { const [only, ...rest] = round({ context: settled(year) }); expect(rest).toEqual([]); expect(only).toMatchObject({ kind: 'REPORT', page: '/reports', at: null }); expect(only.say).toMatch(/2025.*The report is ready\.$/); });
+    it('ends at the report once nothing is left, in the words of Today', () => { const [only, ...rest] = round({ context: settled(year) }); expect(rest).toEqual([]); expect(only).toMatchObject({ kind: 'REPORT', page: '/reports', at: null }); expect(only.say).toMatch(/^Every payment and receipt is explained.*The report is ready\.$/); });
     it('begins with what is not in the figures, because it can be the other half of an open payment', () => {
         const held = { ...two, outputs: { ...two.outputs, heldBack: [{} as never] } }, kinds = round({ context: held, work: [on(two, items(two)[0], { mine: true })] }).map(s => s.kind); expect(kinds).toEqual(['SET_ASIDE', 'RECORD', 'RECORD', 'RECORD']); expect(round({ context: held })[0]).toMatchObject({ at: AT.heldBack, page: '/data' });
     });

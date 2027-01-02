@@ -4,14 +4,14 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { BANDS, OCR_MIN_CONFIDENCE, ocrChecks, processingConfidence, type Band } from '@/lib/confidence';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
-import { SignTile } from '@/components/signs';
+import { Sign } from '@/components/signs';
 import { useTechnicalDetail } from '@/components/workspace/context';
 import { groupDigits } from '@/lib/poc-anomalies/format';
 
 const BAND: Record<Band, { label: string; line: string; tone: string; ring: string; bar: string }> = {
-    HIGH: { label: 'High confidence', line: 'Nearly all of the money was read, checked and explained.', tone: 'text-[var(--good-ink)]', ring: '', bar: 'bg-[var(--good)]' },
+    HIGH: { label: 'High confidence', line: 'Nearly all of the money was read, checked and explained.', tone: 'text-[var(--good-ink)]', ring: '', bar: 'bg-[var(--done)]' },
     CHECK: { label: 'Check advised', line: 'Most of the money is accounted for. Look at what fell short below.', tone: 'text-[var(--warn-ink)]', ring: 'ring-[var(--warn-line)] bg-[var(--warn-soft)]', bar: 'bg-[var(--warn)]' },
-    LOW: { label: 'Low confidence', line: 'A large share of the money could not be fully accounted for. Do not rely on these figures yet.', tone: 'text-[var(--bad-ink)]', ring: 'ring-[var(--bad-line)] bg-[var(--bad-soft)]', bar: 'bg-[var(--bad)]' },
+    LOW: { label: 'Low confidence', line: 'A large share of the money could not be fully accounted for. Do not rely on these figures yet.', tone: 'text-[var(--bad-ink)]', ring: 'tape ring-[var(--bad-line)]', bar: 'bg-[var(--bad)]' },
 };
 const money = (currency: string, cents: string) => `${currency} ${groupDigits((Number(cents) / 100).toFixed(2))}`;
 export const CONFIDENCE_DEFINITION = 'Confidence is how much of this period’s bank movement, by value, FinGence read reliably, checked and explained. It is not a probability of being right.';
@@ -28,7 +28,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
     return <section aria-label="Processing confidence" className={`card relative rounded-3xl p-4 sm:p-6 ${band?.ring ? `ring-1 ring-inset ${band.ring}` : ''} ${className}`}
         onMouseEnter={() => { if (leave.current) clearTimeout(leave.current); setHover(true); }} onMouseLeave={() => { leave.current = setTimeout(() => setHover(false), 150); }}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <SignTile name={!band ? 'aside' : c.status === 'MEASURED' && c.band === 'HIGH' ? 'sure' : 'problem'} />
+            <Sign name={!band ? 'aside' : c.status === 'MEASURED' && c.band === 'HIGH' ? 'sure' : 'problem'} size={52} />
             <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-[14px] text-[var(--muted)]">Processing confidence</p>
                 {c.status === 'MEASURED'

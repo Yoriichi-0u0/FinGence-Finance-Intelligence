@@ -53,7 +53,7 @@ describe('the full year', () => {
     });
     it('Reconciliation opens on what needs a person, whether the books agree, and the entries by group', () => {
         const first = atFirst(page('reconciliation'));
-        for (const said of ['1 bank record with no known purpose', 'Kilat Demo Trading , 21 October 2025 MYR -7,450.00', 'The bank shows MYR 9,809.38 less than your books.', '615 on both sides', '1 needs you', 'Ready to enter (17) Nothing is posted.', 'CSV , download all 18 entries', '12 bank charges', 'MYR −300.00', 'Reconciliation statement (proposed)', 'Every record']) expect(first).toContain(said);
+        for (const said of ['1 bank record with no known purpose', 'Kilat Demo Trading , 21 October 2025 MYR −7,450.00', 'The bank shows less than your books MYR 9,809.38', '615 on both sides', '1 needs you', 'Ready to enter (17) Nothing is posted.', 'CSV , download all 18 entries', '12 bank charges', 'MYR −300.00', 'Reconciliation statement (proposed)', 'Every record']) expect(first).toContain(said);
         // What the entries lead to stands with the statement, and the engine's own sentence behind "Why".
         for (const inside of ['Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.', 'MYR 7,450.00 left the bank but was not in your books']) { expect(first).not.toContain(inside); expect(words(page('reconciliation'))).toContain(inside); }
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);

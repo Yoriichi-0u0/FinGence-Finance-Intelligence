@@ -117,11 +117,11 @@ describe('the page itself', () => {
     // The owner, 30 December 2026: "Background color and section shouldn't be the same color." This page was missed at first: everything on it lay straight on the page.
     it('has a band with the one thing to press, and a section for the sheets, for every step and for what follows', () => {
         for (const signIn of [true, false]) {
-            const html = page(signIn), band = html.slice(html.indexOf('data-place="today"'), html.indexOf('</header>')); expect(html.match(/<h1/g)).toHaveLength(1); expect(band).toContain('<h1'); expect(band).toContain('Check March'); expect(band).toMatch(/class="[^"]*\bdyed\b/);
-            const steps = html.slice(html.indexOf('<ol'), html.indexOf('</ol>')).split('<li ').slice(1); expect(steps).toHaveLength(8); for (const step of steps) expect(step).toMatch(/^[^>]*class="[^"]*\bcard\b/);
-            const cloth = html.indexOf('id="cloth"'); expect(html.slice(html.indexOf('</header>'), cloth)).toMatch(/class="[^"]*\bcard\b/);
-            // No card inside a card, and nothing on the page chooses a tone by itself.
-            expect(html).not.toMatch(/bg-\[var\(--(canvas|tone-|band\)|surface-subtle)/);
+            const html = page(signIn), band = html.slice(html.indexOf('<header'), html.indexOf('</header>')); expect(html.match(/<h1/g)).toHaveLength(1); expect(band).toContain('<h1'); expect(band).toContain('Check March'); expect(band).toMatch(/class="[^"]*\bdyed\b/);
+            const steps = html.slice(html.indexOf('<ol'), html.indexOf('</ol>')).split('<li ').slice(1); expect(steps).toHaveLength(8); for (const step of steps) expect(step).toMatch(/^[^>]*class="[^"]*border-\[3px\][^"]*bg-\[var\(--tone-section\)\]/);
+            const cloth = html.indexOf('id="cloth"'); expect(html.slice(html.indexOf('</header>'), cloth)).toMatch(/class="sheet"/);
+            // Nothing on the page chooses a tone by itself, apart from the white of a step.
+            expect(html).not.toMatch(/bg-\[var\(--(canvas|tone-(part|deep)|band\)|surface-subtle)/);
         }
     });
     it('shows a result in an inset of its step, and says in words and yellow only which payment needs a person', async () => {
@@ -151,7 +151,7 @@ describe('the page itself', () => {
         // The same statement twice is never joined, so the run is set aside. Monthly files are (tests/document-ingestion/join.test.ts), and the page says so.
         expect((await processDocuments([...SAMPLE_FILES.map(read), { ...read(SAMPLE_FILES[0]), name: 'another-statement.csv' }])).status).toBe('QUARANTINED');
         const said = text(page(true));
-        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one file, or one for every month/i);
+        expect(said).not.toMatch(/up to (six|6) files/i); expect(said).toMatch(/one file or one for every month/i);
         expect(readFileSync('supabase/sql/workspace-v6-saved-runs.sql', 'utf8')).toMatch(/files_kept/);
         expect(said).toMatch(/When storage is full, a run is kept without its documents and can’t be opened again/);
     });

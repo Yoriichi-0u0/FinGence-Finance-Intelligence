@@ -56,7 +56,7 @@ export function DocumentPreview({ documents }: { documents: DocumentInput[] }) {
     }, [current]);
     if (!current) return null;
     const ready = state?.for === current ? state.preview : null;
-    return <Panel sign="looked" className="mt-5" title="Preview" eyebrow={`What you chose · ${documents.length} document${documents.length === 1 ? '' : 's'}`}>
+    return <Panel className="mt-5" title="Preview" eyebrow={`What you chose · ${documents.length} document${documents.length === 1 ? '' : 's'}`}>
         {documents.length > 1 ? <div role="tablist" aria-label="Chosen documents" className="thin-scrollbar flex gap-2 overflow-x-auto border-b border-[var(--border)] px-4 py-3 sm:px-5">
             {documents.map((d, i) => <button key={`${d.name}-${i}`} type="button" role="tab" aria-selected={d === current} className={`${chip(d === current)} shrink-0`} onClick={() => setIndex(i)}>{d.name}</button>)}
         </div> : null}

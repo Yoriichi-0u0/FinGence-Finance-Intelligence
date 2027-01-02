@@ -1,22 +1,5 @@
 import type { Viewport } from 'next';
-import type { Place } from './index';
 
-/**
- * The colour of a phone's status bar on each place's pages: the same as the top bar under it, which is dyed in the colour of
- * the place (--place-… in app/globals.css; tests/design/look.test.ts keeps the two the same). `none` is every other page.
- */
-type Dyed = Place['id'] | 'none';
-const COLOR: Record<Dyed, [light: string, dark: string]> = {
-    today: ['#2b34c4', '#2b34c4'], documents: ['#04585c', '#04585c'], books: ['#7900a7', '#7900a7'],
-    outlook: ['#960157', '#960157'], reports: ['#1a5c1f', '#1a5c1f'], none: ['#00528c', '#00528c'],
-};
-export const PLACE_IDS = Object.keys(COLOR) as Dyed[];
-export const placeViewport = (id: Dyed): Viewport => ({
-    themeColor: [
-        { media: '(prefers-color-scheme: light)', color: COLOR[id][0] },
-        { media: '(prefers-color-scheme: dark)', color: COLOR[id][1] },
-    ],
-});
-
-/** The public page (/welcome) has no top bar and is no place of the app: it opens on a band in the colour of Today, so its status bar has that. */
-export const plainViewport: Viewport = placeViewport('today');
+/** The colour of a phone's status bar: the black of the top bar under it, on every page and in both themes (--rail in app/globals.css; tests/design/look.test.ts keeps the two the same). */
+export const BAR = '#0a0a12';
+export const barViewport: Viewport = { themeColor: BAR };

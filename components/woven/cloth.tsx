@@ -58,7 +58,7 @@ export function Cloth({ woven, open = [], about: how, legend, className = '' }: 
         {how ? <p className="text-[14px] leading-snug text-[var(--muted)] sm:text-[15px]">{how}</p> : null}
         {legend ? <div className="mb-2 mt-1.5 sm:mb-0">{colours}</div> : null}
         <div className="relative flex gap-4">
-            <div aria-hidden="true" className="relative mt-7 hidden w-28 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
+            <div aria-hidden="true" className="relative mt-7 hidden w-32 shrink-0 text-note leading-4 text-[var(--muted)] sm:block">
                 {cloth.groups.map(g => <span key={g.name} title={g.name} className="absolute inset-x-0 flex -translate-y-1/2 items-center justify-end gap-2" style={{ top: g.y }}><span className="truncate">{g.name}</span><span className="h-3 w-1 shrink-0 rounded-md" style={{ background: colour(g.thread) }} /></span>)}
             </div>
             <div className="min-w-0 flex-1">

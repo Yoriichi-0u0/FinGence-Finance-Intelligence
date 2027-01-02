@@ -38,7 +38,7 @@ export function MlChallenger({ forecast }: { forecast: BusinessForecast }) {
         } catch { /* aborted by unmount or a newer run */ }
     }
 
-    return <Panel sign="plan" title="Experimental ML challenger" eyebrow="MLForecast + XGBoost · 1, 4 and 6 months ahead · compared with the baseline on the same months" className="mt-5"
+    return <Panel title="Experimental ML challenger" eyebrow="MLForecast + XGBoost · 1, 4 and 6 months ahead · compared with the baseline on the same months" className="mt-5"
         action={<button type="button" className={state.status === 'DONE' ? button : primaryButton} onClick={run} disabled={!enough || state.status === 'RUNNING'}><BrainCircuit aria-hidden="true" size={16} />{state.status === 'RUNNING' ? 'Running…' : state.status === 'DONE' ? 'Run again' : 'Run XGBoost forecast'}</button>}>
         <div className="space-y-4 p-4 sm:p-5">
             {!enough ? <Callout tone="warn" title="Not enough history for the ML challenger">{`${forecast.history.length} months observed; ${ML_MIN_MONTHS} consecutive months are needed. The baseline above is unaffected.`}</Callout> : null}

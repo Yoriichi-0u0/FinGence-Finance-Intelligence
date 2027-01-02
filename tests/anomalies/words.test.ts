@@ -62,7 +62,7 @@ describe('the report, on paper and on screen', () => {
 
 describe('Today', () => {
     it('has one calm line that leads to Anomalies, and counts nothing as open', () => {
-        const t = readToday(high)!; expect(t.spending).toBe(BRIEF); expect(t.open).toEqual([]); expect(t.notes).toEqual([]); expect(t.headline).toBe('Every payment and receipt in 2025 is explained');
+        const t = readToday(high)!; expect(t.spending).toBe(BRIEF); expect(t.open).toEqual([]); expect(t.notes).toEqual([]); expect(t.headline).toBe('Every payment and receipt is explained');
         const html = markup(high, 'today'), line = /<a[^>]*href="\/anomalies#spending-high"[^>]*>.*?<\/a>/.exec(html)![0];
         expect(line).toContain(BRIEF); expect(line).not.toMatch(/--need|--warn|--attention|--bad/); expect(html.split(BRIEF)).toHaveLength(2);
         expect(markup(high, 'anomalies')).toContain('id="spending-high"');

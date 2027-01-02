@@ -33,7 +33,7 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
 
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Forecasting" description={`Your cash for the next ${HORIZON} months, planned category by category from your verified history, with the range past forecasts actually missed by.`} />
-        <div><Panel id="cash-balance" sign="plan" className="scroll-mt-20" title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`${drawn ? `Until ${new Date(`${drawn.last}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Last 12 months observed'} · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
+        <div><Panel id="cash-balance" className="scroll-mt-20" title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={`${drawn ? `Until ${new Date(`${drawn.last}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Last 12 months observed'} · next ${HORIZON} planned${p.some(x => x.range) ? ' · shaded by the tested range' : ''}`}>
             <div className="p-3 sm:p-4">{drawn ? <CandlesDrawn key={c.processingId} {...drawn} currency={currency} /> : <><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
                 { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
                 { label: 'Planned', color: 'var(--chart-net)', dashed: true, values: lead(projected) },
@@ -53,36 +53,36 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
         {plan.fewReceipts ? <p role="note" className="mt-4 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed"><strong>A few receipts carry your year.</strong> The {plan.fewReceipts.receipts} largest were {plan.fewReceipts.share}% of all money received in the last twelve months. If one of that size comes a month early or late, the real figures will be far from this plan.</p> : null}
 
         <div className="ledger mt-5">
-            <Fold sign="months" title="Month by month" about="Planned receipts, payments and cash" say={`${short(p[0].period)} to ${short(end.period)}`}>
+            <Fold title="Month by month" about="Planned receipts, payments and cash" say={`${short(p[0].period)} to ${short(end.period)}`}>
             <Table caption="Planned months" phone={{ title: 0, value: 4 }} numeric={[1, 2, 3, 4]} columns={['Month', 'Receipts', 'Payments', 'Net', hasBalance ? 'Cash at month end' : 'Change since today']} rows={p.map((x, i) => [
                 short(x.period), plan.revenue ? <span key="r" className="grid justify-items-end"><span>{money(currency, x.receipts)}</span><span className="text-xs text-[var(--muted)]">{money(currency, plan.revenue.months[i].amount)} from customers</span></span> : money(currency, x.receipts), outflow(currency, x.payments), <span key="n" className="font-semibold">{signed(currency, x.net)}</span>,
                 <span key="b" className="grid justify-items-end"><span className="font-semibold">{hasBalance ? money(currency, x.balance!) : signed(currency, x.cumulativeNet)}</span>{x.range ? <span className="text-xs text-[var(--muted)]">± {money(currency, x.range)}</span> : <span className="text-xs text-[var(--muted)]">range not yet tested</span>}</span>,
             ])} />
             </Fold>
-            {plan.revenue ? <Fold sign="cash" title="Revenue received" about="Money from customers, on the day the bank had it" say={`${money(currency, cents(total(plan.revenue.months.map(m => m.amount))))} in the next ${HORIZON} months`}>
+            {plan.revenue ? <Fold title="Revenue received" about="Money from customers, on the day the bank had it" say={`${money(currency, cents(total(plan.revenue.months.map(m => m.amount))))} in the next ${HORIZON} months`}>
                 <Table caption="Revenue received, planned against the same month a year earlier" phone={{ title: 0, value: 1 }} numeric={[1, 2]} columns={['Month', 'Planned revenue', 'A year earlier']} rows={plan.revenue.months.map(m => { const was = plan.revenue!.history.find(h => h.period === `${Number(m.period.slice(0, 4)) - 1}${m.period.slice(4)}`); return [short(m.period), money(currency, m.amount), was ? money(currency, was.amount) : 'Not known']; })} />
                 <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">{plan.revenue.accuracy?.wape ? `On ${plan.revenue.accuracy.tests} months already known, planned revenue missed by ${plan.revenue.accuracy.wape}% on average${plan.revenue.accuracy.baseline ? `; a plain six-month average missed by ${plan.revenue.accuracy.baseline}%` : ''}. ` : ''}From {plan.revenue.categories.join(', ')}{plan.revenue.unnamed ? ', and earlier receipts that have no category yet' : ''}. {REVENUE_RULE}</p>
             </Fold> : null}
-            <Fold sign="books" title="What the plan assumes" say={`${regular.length} ${regular.length === 1 ? 'category' : 'categories'}, each read from your history`}>
+            <Fold title="What the plan assumes" say={`${regular.length} ${regular.length === 1 ? 'category' : 'categories'}, each read from your history`}>
                 <Table caption="Category assumptions" phone={{ title: 0, sub: 1, value: 3 }} numeric={[2, 3]} columns={['Category', 'How it behaves', `${short(next.period)}`, `Next ${HORIZON} months`]} rows={regular.map(x => [
                     <span key="c" className="grid"><span className="font-medium">{x.category}</span><span className="text-xs text-[var(--muted)]">{METHOD_LABEL[x.method]}</span></span>,
                     x.pattern === 'PERIODIC' ? `Every ${x.everyMonths} months` : PATTERN_LABEL[x.pattern],
                     signed(currency, x.forecasts[0]), signed(currency, cents(total(x.forecasts))),
                 ])} />
             </Fold>
-                <Fold sign="later" title="Regular and scheduled payments" say={`${outflow(currency, plan.commitments.total)} in the next three months`}>
+                <Fold title="Regular and scheduled payments" say={`${outflow(currency, plan.commitments.total)} in the next three months`}>
                     <ul className="divide-y divide-[var(--border)]">{plan.commitments.items.map(x => <li key={x.category} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
                         <div className="min-w-0"><p className="text-sm font-semibold">{x.category}</p><p className="text-xs text-[var(--muted)]">{x.pattern === 'PERIODIC' ? `Every ${x.everyMonths} months · due ${x.months.map(short).join(', ')}` : 'Every month, steady amount'}</p></div>
                         <p className="shrink-0 text-sm font-semibold tabular-nums">{outflow(currency, x.amount)}</p>
                     </li>)}</ul>
                 </Fold>
-                {plan.oneOffs.length ? <Fold sign="aside" title="Left out as one-offs" say={`${plan.oneOffs.length} from the last 12 months, not expected to recur`}>
+                {plan.oneOffs.length ? <Fold title="Left out as one-offs" say={`${plan.oneOffs.length} from the last 12 months, not expected to recur`}>
                     <ul className="divide-y divide-[var(--border)]">{plan.oneOffs.map(x => <li key={`${x.category}-${x.direction}`} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
                         <div className="min-w-0"><p className="text-sm font-semibold">{x.category}</p><p className="text-xs text-[var(--muted)]">{x.direction === 'IN' ? 'Received' : 'Paid'} in {x.months.map(short).join(', ')}</p></div>
                         <p className="shrink-0 text-sm font-semibold tabular-nums">{money(currency, abs(x.total))}</p>
                     </li>)}</ul>
                 </Fold> : null}
-        {a ? <Fold sign="checks" title="How well this has worked" about={`Tested on ${a.tests} months already known, each planned only from the months before it`} say={a.receiptsWape ? `Receipts missed by ${Number(a.receiptsWape).toFixed(1)}% on average` : `Tested on ${a.tests} months`}>
+        {a ? <Fold title="How well this has worked" about={`Tested on ${a.tests} months already known, each planned only from the months before it`} say={a.receiptsWape ? `Receipts missed by ${Number(a.receiptsWape).toFixed(1)}% on average` : `Tested on ${a.tests} months`}>
 
             <Table caption="Tested accuracy" numeric={[1, 2]} columns={['', 'This plan', 'Plain six-month average']} rows={[
                 ['Receipts, average miss', a.receiptsWape ? `${a.receiptsWape}%` : '—', a.baseline.receiptsWape ? `${a.baseline.receiptsWape}%` : '—'],
@@ -91,7 +91,7 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
             ]} />
             <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">Net cash is the hardest figure: a small difference between two large ones. The range around each planned month is the average size of the plan’s past misses at that distance ahead, so it widens further out.</p>
         </Fold> : null}
-        <Fold sign="how" title="How the plan is made"><div className="p-4 text-sm sm:p-5">
+        <Fold title="How the plan is made"><div className="p-4 text-sm sm:p-5">
             <ul className="list-disc space-y-1.5 pl-5 text-[var(--muted-strong)]">
                 <li>Every bank record carries the category your books give it (see Analytics); earlier months take the category of the same payee.</li>
                 <li>A category paid or received in at least nine of the last twelve months is planned by its six-month average, or by the same month last year adjusted for the recent trend, whichever missed less on the months already known.</li>

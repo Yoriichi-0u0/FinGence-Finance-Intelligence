@@ -1,164 +1,164 @@
 @import "tailwindcss";
 
 /*
- * FinGence design system: "Woven", in ink. Neo-brutalism with one rule: a hard shadow means that something is for you, or can be pressed.
- * The page is grey, a section on it is a white sheet (or lifted out of the dark) with a heavy line around it, and a part inside a
- * section is a pale inset. Corners are square. `.card` carries the tones and the line; `.press`, `.need-box` and `.act` cast the
- * shadows. All of that is for screens: paper keeps thin lines, round corners and no shadow.
- * The line and the shadow without blur, light in the dark, follow neubrutalism.com, and one value each for line, offset and corner
- * follows BoldKit (both MIT, docs/architecture/neo-brutalism.md).
- * Colour is kept for what means something: the dye of the place one is in (top bar and band), six thread colours for the
- *   records, blue for money in and orange for money out, green for settled, red for something wrong. Yellow is for what needs a
- *   person and nothing else, not for a caution either, so it is always the first thing seen.
- * None of these is ever the only sign: a word, a count, an arrow or a tick says the same.
- * Every colour is a token, so the whole app has a light and a dark theme: the system setting by default, or the choice saved
- * by the theme switch (data-theme on <html>).
+ * FinGence design system: "Mosaic", a neo-brutalist look in the colors of the logo with yellow as the main one (2 January 2027).
+ * - Yellow is FinGence: the band on every page, the active place, and what is done or kept in a drawing. Words on it are black.
+ * - Black, electric blue, cyan and violet come from the logo. They fill whole blocks (`.flat-…`), never small tiles.
+ * - Coral means that a person is needed, and nothing else. No chart, no error and no decoration uses it.
+ * - Something wrong is black with a hazard edge (`.tape`) and its sign, so it is never taken for work that waits.
+ * - Blocks touch: a page is a sheet (`.sheet`, `.ledger`) whose tiles share 3 px lines. A gap means "another subject".
+ * - A hard shadow means that something can be pressed. A tile of text has none.
+ * - Tables and long lists are quiet: white, thin lines, no colored rows.
+ * None of the colors is ever the only sign: a word, a count, an arrow or a shape says the same.
+ * All of it is for screens. Paper keeps thin lines, round corners, no fills and no shadow.
+ * Every color is a token, so the whole app has a light and a dark theme: the system setting by default, or the choice saved
+ * by the theme switch (data-theme on <html>). The flat blocks are the same in both.
  *
  * tests/design/look.test.ts holds the contrast: 7 to 1 for the words a page is written in, 4.5 to 1 for all other text, 3 to 1
- * for buttons, marks and threads, in both themes, on the bands and on the loom. A new colour goes here, never in a component.
+ * for buttons, marks and threads, in both themes, on the band and on every block. A new color goes here, never in a component.
  */
 :root {
   color-scheme: light;
-  --canvas: #cdd1dd;
+  /* The blocks: the same in both themes, with the ink that goes on them. */
+  --flat-yellow: #ffcc00;
+  --flat-blue: #0064f0;
+  --flat-cyan: #14c8ff;
+  --flat-violet: #6a3cf0;
+  --flat-black: #0a0a12;
+  --flat-white: #ffffff;
+  --flat-coral: #ff5b3a;
+  --on-bright: #0a0a12;
+  --on-deep: #ffffff;
+
+  --canvas: #fff0b8;
   --tone-section: #ffffff;
-  --tone-part: #edeff6;
-  --tone-deep: #d3d8e5;
+  --tone-part: #f1eee3;
+  --tone-deep: #e2ddcd;
   --surface: var(--tone-section);
   --surface-subtle: var(--tone-part);
   --surface-sunken: var(--tone-deep);
-  --ink: #111116;
-  --muted: #3b3b45;
-  --muted-strong: #25252d;
+  --ink: #0a0a12;
+  --muted: #3a3a44;
+  --muted-strong: #24242c;
   /* The ground one is on, for what has to be cut out of it: the halo of a label, the ring of a mark. A card sets its own. */
   --here: var(--canvas);
-  /* A line between two things in one section, and the edge of a card: on a screen its tone is enough, on paper it is a line. */
-  --border: #c6cad8;
+  /* A line between two things in one section, and the edge of a card: on a screen the heavy line, on paper a thin one. */
+  --border: #cbc6b6;
   --edge: var(--border);
   --border-strong: #5b5a66;
-  /* The heavy line around a section and what can be pressed, and the shadow it casts: `--cast` is the hard one of the ground one is on. */
-  --line: #111116;
-  --hard: #111116;
+  /* The heavy line that tiles share, and the shadow of what can be pressed: `--cast` is the shadow on the ground one is on. */
+  --line: #0a0a12;
+  --hard: #0a0a12;
   --cast: var(--hard);
-  /* The line and the shadow on a dyed ground, the same in both themes. */
-  --dye-line: #08080c;
+  /* The line and the shadow on a colored block, the same in both themes. */
+  --dye-line: #0a0a12;
   --edge-w: 1px;
-  --press-edge: var(--hard);
-  --need-line: var(--line);
+  --press-edge: #0a0a12;
+  --need-line: #0a0a12;
   /* How heavy a heading is. On paper as before. */
   --heavy: 600;
   --bold: 600;
 
-  /* The threads: one colour for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
-     two can touch, so tests/design/look.test.ts checks every pair, also as red-green colour-blind people see them. */
-  --thread-1: #007ab8;
-  --thread-2: #0000aa;
-  --thread-3: #d8018c;
-  --thread-4: #ba5903;
-  --thread-5: #7c00f2;
-  --thread-6: #56565c;
-  --warp: rgb(17 17 22 / 0.14);
+  /* The threads: one color for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
+     two can touch, so tests/design/look.test.ts checks every pair, also as red-green color-blind people see them. */
+  --thread-1: #006cff;
+  --thread-2: #0a0a12;
+  --thread-3: #4f14c4;
+  --thread-4: #0087a8;
+  --thread-5: #9a7400;
+  --thread-6: #56545f;
+  /* Words on a strip in the color of a thread. */
+  --on-thread-1: #ffffff;
+  --on-thread-2: #ffffff;
+  --on-thread-3: #ffffff;
+  --on-thread-4: #0a0a12;
+  --on-thread-5: #0a0a12;
+  --on-thread-6: #ffffff;
+  --warp: rgb(10 10 18 / 0.14);
   /* The loom the cloth hangs on is a section like any other. */
   --loom: var(--tone-section);
-  /* Words on a strip dyed in a thread colour. */
   --on-thread: #ffffff;
-  /* The dye of each place: its top bar and the band under it, with white words. `none` is every page outside the five. */
-  --place-today: #2b34c4;
-  --place-documents: #04585c;
-  --place-books: #7900a7;
-  --place-outlook: #960157;
-  --place-reports: #1a5c1f;
-  --place-none: #00528c;
-  /* The place of the page. The shell says which (data-place); without one, a band is still dark enough for its pale words. */
-  --place: var(--place-none);
+  /* The band of every page, with black words. */
+  --place: var(--flat-yellow);
   /* Fin's own two blues. */
   --fin: #2f6df6;
   --fin-edge: #1e40af;
 
-  /*
-   * Levels of loudness. Needs you: solid yellow with dark words and a dark edge, everywhere, so the same colour always means
-   * the same thing; yellow is used for nothing else. Attention: solid red, for something wrong. Headline: the dark band with
-   * white figures. Routine: grey text and a green tick, no card.
-   */
-  --need: #ffd60a;
-  --on-need: #111116;
-  --need-edge: #111116;
-  --attention: #a80f1b;
+  /* Needs you: coral with black words, everywhere, so the same color always means the same thing. */
+  --need: var(--flat-coral);
+  --on-need: #0a0a12;
+  --need-edge: #0a0a12;
+  /* Something is wrong, or a check failed: black with white words, a hazard edge and a sign. */
+  --attention: #0a0a12;
+  --on-attention: #ffffff;
   --on-solid: #ffffff;
-  --band: #111116;
+  /* Done, kept, agreed. */
+  --done: var(--flat-yellow);
+  --on-done: #0a0a12;
+  --band: #0a0a12;
   --band-ink: #ffffff;
-  --band-muted: #dcdbe4;
-  --band-good: #70dba8;
+  --band-muted: #dddce6;
+  --band-good: #ffcc00;
   --band-line: #5b5a66;
-  --routine: #3b3b45;
-  --tick: #005236;
+  --routine: #3a3a44;
+  --tick: #0a0a12;
 
-  --brand: #2b34c4;
-  --brand-strong: #1f27a8;
-  --brand-ink: #1f27a8;
-  --brand-soft: #e3e4ff;
-  --brand-line: #5d66e0;
-  --brand-solid: #2b34c4;
-  --brand-solid-hover: #1f27a8;
+  --brand: #0050c8;
+  --brand-strong: #0040a0;
+  --brand-ink: #0046b0;
+  --brand-soft: #dbe8ff;
+  --brand-line: #4a8cf0;
+  --brand-solid: #0064f0;
+  --brand-solid-hover: #0050c8;
   --on-brand: #ffffff;
-  /* A quiet button: the page's own ground inside an edge that can be seen. */
+  /* A button is white with black words in both themes. */
   --press-line: #5b5a66;
   --press: #ffffff;
-  --press-hover: #e3e4ff;
-  /* The signs (components/signs.tsx): a dark outline and flat fills. Never yellow, which is for what needs a person. */
-  --sign-line: #16161d;
+  --press-hover: #ffe680;
+  --on-press: #0a0a12;
+  /* The signs (components/signs.tsx): a dark outline and flat fills from the logo. Never coral, which is for what needs a person. */
+  --sign-line: #0a0a12;
   --sign-paper: #ffffff;
-  --sign-blue: #6aa6ff;
-  --sign-sky: #b9dcff;
-  --sign-green: #63d297;
-  --sign-orange: #ff9a62;
-  --sign-red: #ff7f78;
-  --sign-violet: #b7a0ff;
-  --sign-grey: #cbd0df;
-  /* The flat ground a section's sign stands on, one for each kind of section (components/signs.tsx). Never yellow or near it. */
-  --tile-blue: #6aa6ff;
-  --tile-sky: #a8d4ff;
-  --tile-green: #63d297;
-  --tile-violet: #b7a0ff;
-  --tile-pink: #ff9ad0;
-  --tile-grey: #cbd0df;
-  /* Fin's own, for what Fin asks, offers and watches. No section has it. */
-  --tile-fin: #4fdcd2;
-  --cyan: #087aa6;
-  --violet: #7c2fd0;
+  --sign-blue: #3d8bff;
+  --sign-sky: #14c8ff;
+  --sign-done: #ffcc00;
+  --sign-violet: #a98bff;
+  --sign-grey: #d6d2c6;
+  --cyan: #00739a;
+  --violet: #6a3cf0;
 
-  --good: #006c48;
+  --good: #0a0a12;
   --on-good: #ffffff;
-  --good-ink: #005236;
-  --good-soft: #d5f5e1;
-  --good-line: #3f9a70;
-  /* A caution: orange, never the yellow of what needs a person. */
-  --warn: #8f3300;
+  --good-ink: #0a0a12;
+  --good-soft: #ffe680;
+  --good-line: #8a6a00;
+  --warn: #3a3a44;
   --on-warn: #ffffff;
-  --warn-ink: #6e2600;
-  --warn-soft: #ffe3d3;
-  --warn-line: #c9703c;
-  --bad: #a80f1b;
-  --bad-ink: #86000c;
-  --bad-soft: #ffe4e1;
-  --bad-line: #c4685f;
+  --warn-ink: #24242c;
+  --warn-soft: #f1eee3;
+  --warn-line: #5b5a66;
+  --bad: #0a0a12;
+  --bad-ink: #0a0a12;
+  --bad-soft: #e2ddcd;
+  --bad-line: #0a0a12;
 
-  --rail: #111116;
-  --rail-ink: #f2eff7;
-  --rail-muted: #c7c5d0;
-  --rail-mark: #bec2ff;
-  /* A tick on the rail. The rail is dark in both themes, so this is the dark theme's green, never the light one. */
-  --rail-good: #53be8e;
+  /* The top bar, black in both themes, so the logo stands on its own ground. */
+  --rail: #0a0a12;
+  --rail-ink: #ffffff;
+  --rail-muted: #dddce6;
+  --rail-mark: #ffcc00;
+  --rail-good: #ffcc00;
 
-  --gradient-brand: linear-gradient(#5d67f2, #5d67f2);
+  --gradient-brand: linear-gradient(#0064f0, #0064f0);
   /* Cards are drawn with a line, not a shadow; only what floats above the page casts one. */
   --shadow-panel: 0 0 #0000;
   --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 44px -18px rgb(0 0 0 / 0.24);
-  --chart-grid: #c6cad8;
+  --chart-grid: #cbc6b6;
   --chart-in: var(--thread-1);
-  --chart-out: var(--thread-4);
+  --chart-out: var(--thread-3);
   --chart-net: var(--ink);
   /* Money in, as words. */
-  --in-ink: #003f61;
+  --in-ink: #003a94;
 
   /* Earlier names, kept as aliases so every page follows the theme. */
   --teal: var(--brand);
@@ -177,146 +177,120 @@
 
 /*
  * Dark theme tokens (system setting unless the switch chose light, or the switch chose dark). The two copies must match.
- * Both are for screens only, so a printed report is always light.
+ * Both are for screens only, so a printed report is always light. The heavy line stays black: it is the page showing between the tiles.
  */
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #0b0b10;
-    --tone-section: #23242e;
-    --tone-part: #353640;
-    --tone-deep: #43454f;
+    --canvas: #0a0a12;
+    --tone-section: #21222d;
+    --tone-part: #343541;
+    --tone-deep: #3d3e4a;
     --ink: #fafaff;
     --muted: #dddce6;
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
-    --line: #8f8e9c;
-    --hard: #fafaff;
-    --thread-1: #52d8f2;
-    --thread-2: #597aff;
-    --thread-3: #ef499d;
-    --thread-4: #ee7721;
-    --thread-5: #cd8bfe;
-    --thread-6: #ededf6;
+    --hard: #77768a;
+    --thread-1: #2f78ff;
+    --thread-2: #ffcc00;
+    --thread-3: #bd98ff;
+    --thread-4: #5fe2ff;
+    --thread-5: #ffffff;
+    --thread-6: #8a8895;
+    --on-thread-1: #0a0a12;
+    --on-thread-2: #0a0a12;
+    --on-thread-3: #0a0a12;
+    --on-thread-6: #0a0a12;
     --warp: rgb(255 255 255 / 0.13);
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #d3302f;
-    --band: #23242e;
     --band-line: #6b6a77;
     --routine: #dddce6;
-    --tick: #83eab9;
-    --brand: #c3c7ff;
-    --brand-strong: #dcdeff;
-    --brand-ink: #dcdeff;
-    --brand-soft: #2c3178;
-    --brand-line: #8f96f5;
-    --brand-solid: #5560ee;
-    --brand-solid-hover: #424cd8;
-    --press: #23242e;
-    --press-hover: #2c3178;
-    --sign-line: #08080c;
-    --cyan: #2fa9e6;
-    --violet: #9a5cf0;
-    --good: #5fd39f;
-    --good-ink: #83eab9;
-    --good-soft: #143826;
-    --good-line: #3f9a70;
-    --warn: #ffab7d;
-    --warn-ink: #ffcdb3;
-    --warn-soft: #552a14;
-    --warn-line: #c9703c;
-    --bad: #ffb4ab;
-    --bad-ink: #ffdad6;
-    --bad-soft: #4a1a17;
-    --bad-line: #c4685f;
-    --rail: #0e0e13;
+    --tick: #ffcc00;
+    --brand: #9cc2ff;
+    --brand-strong: #c4dbff;
+    --brand-ink: #c4dbff;
+    --brand-soft: #16315f;
+    --brand-line: #5b93ee;
+    --press-line: #a5a4b1;
+    --cyan: #5fe2ff;
+    --violet: #bd98ff;
+    --good: #ffcc00;
+    --on-good: #0a0a12;
+    --good-ink: #ffdf66;
+    --good-soft: #4a3c00;
+    --good-line: #ffcc00;
+    --warn: #dddce6;
+    --on-warn: #0a0a12;
+    --warn-ink: #fafaff;
+    --warn-soft: #343541;
+    --warn-line: #a5a4b1;
+    --bad: #ffffff;
+    --bad-ink: #ffffff;
+    --bad-soft: #3d3e4a;
+    --bad-line: #ffffff;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
     --chart-grid: #555662;
-    --rail-mark: #bec2ff;
-    --rail-muted: #c7c5d0;
-    --rail-ink: #e4e1e9;
-    --band-good: #70dba8;
-    --band-muted: #dcdbe4;
-    --need-edge: #ffd60a;
-    --on-thread: #0b0b10;
-    --on-warn: #111116;
-    --on-good: #111116;
-    --press-line: #a5a4b1;
-    --in-ink: #a6eefc;
-    --place-reports: #1a5c1f;
-    --place-none: #00528c;
+    --on-thread: #0a0a12;
+    --in-ink: #c9deff;
   }
 }
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #0b0b10;
-    --tone-section: #23242e;
-    --tone-part: #353640;
-    --tone-deep: #43454f;
+    --canvas: #0a0a12;
+    --tone-section: #21222d;
+    --tone-part: #343541;
+    --tone-deep: #3d3e4a;
     --ink: #fafaff;
     --muted: #dddce6;
     --muted-strong: #ecebf4;
     --border: #555662;
     --border-strong: #a5a4b1;
-    --line: #8f8e9c;
-    --hard: #fafaff;
-    --thread-1: #52d8f2;
-    --thread-2: #597aff;
-    --thread-3: #ef499d;
-    --thread-4: #ee7721;
-    --thread-5: #cd8bfe;
-    --thread-6: #ededf6;
+    --hard: #77768a;
+    --thread-1: #2f78ff;
+    --thread-2: #ffcc00;
+    --thread-3: #bd98ff;
+    --thread-4: #5fe2ff;
+    --thread-5: #ffffff;
+    --thread-6: #8a8895;
+    --on-thread-1: #0a0a12;
+    --on-thread-2: #0a0a12;
+    --on-thread-3: #0a0a12;
+    --on-thread-6: #0a0a12;
     --warp: rgb(255 255 255 / 0.13);
     --fin: #3d7bff;
     --fin-edge: #4568dc;
-    --attention: #d3302f;
-    --band: #23242e;
     --band-line: #6b6a77;
     --routine: #dddce6;
-    --tick: #83eab9;
-    --brand: #c3c7ff;
-    --brand-strong: #dcdeff;
-    --brand-ink: #dcdeff;
-    --brand-soft: #2c3178;
-    --brand-line: #8f96f5;
-    --brand-solid: #5560ee;
-    --brand-solid-hover: #424cd8;
-    --press: #23242e;
-    --press-hover: #2c3178;
-    --sign-line: #08080c;
-    --cyan: #2fa9e6;
-    --violet: #9a5cf0;
-    --good: #5fd39f;
-    --good-ink: #83eab9;
-    --good-soft: #143826;
-    --good-line: #3f9a70;
-    --warn: #ffab7d;
-    --warn-ink: #ffcdb3;
-    --warn-soft: #552a14;
-    --warn-line: #c9703c;
-    --bad: #ffb4ab;
-    --bad-ink: #ffdad6;
-    --bad-soft: #4a1a17;
-    --bad-line: #c4685f;
-    --rail: #0e0e13;
+    --tick: #ffcc00;
+    --brand: #9cc2ff;
+    --brand-strong: #c4dbff;
+    --brand-ink: #c4dbff;
+    --brand-soft: #16315f;
+    --brand-line: #5b93ee;
+    --press-line: #a5a4b1;
+    --cyan: #5fe2ff;
+    --violet: #bd98ff;
+    --good: #ffcc00;
+    --on-good: #0a0a12;
+    --good-ink: #ffdf66;
+    --good-soft: #4a3c00;
+    --good-line: #ffcc00;
+    --warn: #dddce6;
+    --on-warn: #0a0a12;
+    --warn-ink: #fafaff;
+    --warn-soft: #343541;
+    --warn-line: #a5a4b1;
+    --bad: #ffffff;
+    --bad-ink: #ffffff;
+    --bad-soft: #3d3e4a;
+    --bad-line: #ffffff;
     --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
     --chart-grid: #555662;
-    --rail-mark: #bec2ff;
-    --rail-muted: #c7c5d0;
-    --rail-ink: #e4e1e9;
-    --band-good: #70dba8;
-    --band-muted: #dcdbe4;
-    --need-edge: #ffd60a;
-    --on-thread: #0b0b10;
-    --on-warn: #111116;
-    --on-good: #111116;
-    --press-line: #a5a4b1;
-    --in-ink: #a6eefc;
-    --place-reports: #1a5c1f;
-    --place-none: #00528c;
+    --on-thread: #0a0a12;
+    --in-ink: #c9deff;
   }
 }
 
@@ -356,60 +330,207 @@
 }
 
 /*
- * The place a page is in dyes its top bar and band. components/app-shell.tsx sets data-place; everything written on the dye is
- * inside `.dyed`, where the same tokens mean what they must on a dark, coloured ground, so a button needs no second version.
+ * Scopes: what is written on a colored ground gets tokens that hold there, so a button or a chart needs no second version. Screens only:
+ * a browser leaves backgrounds off paper, so there the words must keep the page's own dark ink.
  */
-[data-place] {
-  --place: var(--place-none);
-}
-[data-place="today"] {
-  --place: var(--place-today);
-}
-[data-place="documents"] {
-  --place: var(--place-documents);
-}
-[data-place="books"] {
-  --place: var(--place-books);
-}
-[data-place="outlook"] {
-  --place: var(--place-outlook);
-}
-[data-place="reports"] {
-  --place: var(--place-reports);
-}
-/* Screens only: a browser leaves backgrounds off paper, so there the words must keep the page's own dark ink. */
 @media screen and (forced-colors: none) {
-  .dyed {
-    --canvas: var(--place);
-    --surface: var(--place);
-    --surface-subtle: rgb(255 255 255 / 0.16);
-    --surface-sunken: rgb(255 255 255 / 0.16);
+  /* The yellow band, with black words in both themes. */
+  .dyed,
+  .flat-yellow {
+    --canvas: var(--flat-yellow);
+    --surface: var(--flat-yellow);
+    --surface-subtle: rgb(10 10 18 / 0.1);
+    --surface-sunken: rgb(10 10 18 / 0.1);
+    --here: var(--flat-yellow);
+    --ink: #0a0a12;
+    --muted: #24242c;
+    --muted-strong: #0a0a12;
+    --border: #0a0a12;
+    --border-strong: #0a0a12;
+    --brand: #0a0a12;
+    --brand-ink: #0a0a12;
+    --brand-soft: #ffffff;
+    --brand-line: #0a0a12;
+    --brand-solid: #0a0a12;
+    --brand-solid-hover: #24242c;
+    --on-brand: #ffffff;
+    --press-hover: #fff0b8;
+    --press-line: #0a0a12;
+    --cast: #0a0a12;
+    --bad-ink: #0a0a12;
+    --warn-soft: #ffffff;
+    --warn-ink: #0a0a12;
+    --warn-line: #0a0a12;
+    --tick: #0a0a12;
+  }
+  /* Coral and cyan: black words, as on yellow. */
+  .flat-coral,
+  .flat-cyan {
+    --ink: #0a0a12;
+    --muted: #0a0a12;
+    --muted-strong: #0a0a12;
+    --border: #0a0a12;
+    --border-strong: #0a0a12;
+    --brand: #0a0a12;
+    --brand-ink: #0a0a12;
+    --brand-line: #0a0a12;
+    --brand-solid: #0a0a12;
+    --brand-solid-hover: #24242c;
+    --press-hover: #fff0b8;
+    --press-line: #0a0a12;
+    --cast: #0a0a12;
+    --tick: #0a0a12;
+  }
+  /* Blue, violet and black: white words. */
+  .flat-blue,
+  .flat-violet,
+  .flat-black,
+  .on-rail {
     --ink: #ffffff;
     --muted: #ffffff;
     --muted-strong: #ffffff;
-    --border: #cfced8;
+    --border: #ffffff;
     --border-strong: #ffffff;
     --brand: #ffffff;
-    --brand-ink: var(--place);
-    --brand-soft: #ffffff;
+    --brand-ink: #ffffff;
     --brand-line: #ffffff;
-    --brand-solid: #ffffff;
-    --brand-solid-hover: #e4e4ea;
-    --on-brand: var(--place);
-    --press: transparent;
-    --press-hover: rgb(255 255 255 / 0.16);
+    --brand-solid: var(--flat-yellow);
+    --brand-solid-hover: #ffe680;
+    --on-brand: #0a0a12;
     --press-line: #ffffff;
-    --press-edge: #ffffff;
-    --bad-ink: #ffffff;
-    --warn-soft: #ffffff;
-    --warn-ink: var(--place);
-    --warn-line: #ffffff;
-    --need-edge: var(--on-need);
+    --cast: #0a0a12;
+    --tick: #ffffff;
   }
-  /* The sign over Fin's head stands on the band itself: the yellow of what needs a person, and white for the rest. */
+  /* Black is the dark theme, also on a light page: everything on it, charts too, takes the tokens of the dark. */
+  .flat-black,
+  .on-rail {
+    --canvas: #0a0a12;
+    --tone-section: #0a0a12;
+    --tone-part: #21222d;
+    --tone-deep: #343541;
+    --surface: #0a0a12;
+    --surface-subtle: #21222d;
+    --surface-sunken: #343541;
+    --here: #0a0a12;
+    --loom: #0a0a12;
+    --cast: #77768a;
+    --muted: #dddce6;
+    --muted-strong: #ecebf4;
+    --border: #555662;
+    --border-strong: #a5a4b1;
+    --thread-1: #2f78ff;
+    --thread-2: #ffcc00;
+    --thread-3: #bd98ff;
+    --thread-4: #5fe2ff;
+    --thread-5: #ffffff;
+    --thread-6: #8a8895;
+    --on-thread-1: #0a0a12;
+    --on-thread-2: #0a0a12;
+    --on-thread-3: #0a0a12;
+    --on-thread-6: #0a0a12;
+    --warp: rgb(255 255 255 / 0.13);
+    --fin: #3d7bff;
+    --fin-edge: #4568dc;
+    --band-line: #6b6a77;
+    --routine: #dddce6;
+    --tick: #ffcc00;
+    --brand: #9cc2ff;
+    --brand-strong: #c4dbff;
+    --brand-ink: #c4dbff;
+    --brand-soft: #16315f;
+    --brand-line: #5b93ee;
+    --press-line: #a5a4b1;
+    --cyan: #5fe2ff;
+    --violet: #bd98ff;
+    --good: #ffcc00;
+    --on-good: #0a0a12;
+    --good-ink: #ffdf66;
+    --good-soft: #4a3c00;
+    --good-line: #ffcc00;
+    --warn: #dddce6;
+    --on-warn: #0a0a12;
+    --warn-ink: #fafaff;
+    --warn-soft: #343541;
+    --warn-line: #a5a4b1;
+    --bad: #ffffff;
+    --bad-ink: #ffffff;
+    --bad-soft: #3d3e4a;
+    --bad-line: #ffffff;
+    --chart-grid: #555662;
+    --on-thread: #0a0a12;
+    --in-ink: #c9deff;
+  }
+  /* White is the light theme, also on a dark page: the inside of a coral card, where a person reads and answers. */
+  .flat-white {
+    --canvas: #ffffff;
+    --surface: var(--tone-section);
+    --surface-subtle: var(--tone-part);
+    --surface-sunken: var(--tone-deep);
+    --here: #ffffff;
+    --loom: #ffffff;
+    --cast: #0a0a12;
+    --tone-section: #ffffff;
+    --tone-part: #f1eee3;
+    --tone-deep: #e2ddcd;
+    --ink: #0a0a12;
+    --muted: #3a3a44;
+    --muted-strong: #24242c;
+    --border: #cbc6b6;
+    --border-strong: #5b5a66;
+    --thread-1: #006cff;
+    --thread-2: #0a0a12;
+    --thread-3: #4f14c4;
+    --thread-4: #0087a8;
+    --thread-5: #9a7400;
+    --thread-6: #56545f;
+    --on-thread-1: #ffffff;
+    --on-thread-2: #ffffff;
+    --on-thread-3: #ffffff;
+    --on-thread-6: #ffffff;
+    --warp: rgb(10 10 18 / 0.14);
+    --band-line: #5b5a66;
+    --routine: #3a3a44;
+    --tick: #0a0a12;
+    --brand: #0050c8;
+    --brand-strong: #0040a0;
+    --brand-ink: #0046b0;
+    --brand-soft: #dbe8ff;
+    --brand-line: #4a8cf0;
+    --press-line: #5b5a66;
+    --cyan: #00739a;
+    --violet: #6a3cf0;
+    --good: #0a0a12;
+    --on-good: #ffffff;
+    --good-ink: #0a0a12;
+    --good-soft: #ffe680;
+    --good-line: #8a6a00;
+    --warn: #3a3a44;
+    --on-warn: #ffffff;
+    --warn-ink: #24242c;
+    --warn-soft: #f1eee3;
+    --warn-line: #5b5a66;
+    --bad: #0a0a12;
+    --bad-ink: #0a0a12;
+    --bad-soft: #e2ddcd;
+    --bad-line: #0a0a12;
+    --chart-grid: #cbc6b6;
+    --on-thread: #ffffff;
+    --in-ink: #003a94;
+  }
+  .on-rail {
+    --brand: var(--flat-yellow);
+  }
+  .flat-yellow { background: var(--flat-yellow); color: var(--ink); }
+  .flat-blue { background: var(--flat-blue); color: var(--ink); --here: var(--flat-blue); }
+  .flat-cyan { background: var(--flat-cyan); color: var(--ink); --here: var(--flat-cyan); }
+  .flat-violet { background: var(--flat-violet); color: var(--ink); --here: var(--flat-violet); }
+  .flat-black { background: var(--flat-black); color: var(--ink); }
+  .flat-white { background: var(--flat-white); color: var(--ink); }
+  .flat-coral { background: var(--flat-coral); color: var(--ink); --here: var(--flat-coral); }
+  /* The sign over Fin's head stands on the band itself: coral for what needs a person, and black for the rest. */
   .dyed .fin-on-band {
     --fin-alert: var(--need);
-    --fin-sign: #ffffff;
+    --fin-sign: #0a0a12;
   }
 }
 
@@ -429,12 +550,6 @@
     --radius-3xl: 0px;
     --radius-4xl: 0px;
   }
-  /* On the dye a shadow is black in both themes: it can be seen there, and a white one would shout. */
-  .dyed,
-  .wide-ground {
-    --cast: var(--dye-line);
-    --need-line: var(--dye-line);
-  }
 }
 
 @theme inline {
@@ -447,18 +562,13 @@
   --font-weight-black: var(--heavy);
 }
 
-/* Small print: never under 14 px on a phone, where it is read at arm's length; a step smaller from 640 px up. */
+/* Small print: never under 14 px, on any screen. */
 @utility text-note {
   font-size: 14px;
-  @media (width >= 40rem) {
-    font-size: 13px;
-  }
 }
-@media (width < 40rem) {
-  :root {
-    --text-xs: 0.875rem;
-    --text-xs--line-height: calc(1.25 / 0.875);
-  }
+:root {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: calc(1.25 / 0.875);
 }
 
 @layer base {
@@ -576,8 +686,6 @@ input[aria-invalid="true"] {
     --surface: var(--tone-part);
     --surface-subtle: var(--tone-deep);
     --cast: var(--hard);
-    --press-edge: var(--hard);
-    --need-line: var(--line);
   }
   /* A part in a section has the thin line of a field, so the section stays the heavier of the two. */
   @media screen {
@@ -590,9 +698,74 @@ input[aria-invalid="true"] {
   .press {
     border: 1.5px solid var(--press-line);
   }
-  /* What needs a person, the loudest thing on a page. */
+  /* What needs a person. */
   .need-box {
     border: 2px solid var(--need-edge);
+  }
+  /* A page as one sheet of tiles. On a screen they share the heavy line, which is the sheet itself showing between them, so a row is always full.
+     `.fig` is the figure of a tile, `.fig-say` what it counts. */
+  .sheet {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .sheet > * {
+    container-type: inline-size;
+    grid-column: 1 / -1;
+    min-width: 0;
+    border: 1px solid var(--border);
+    padding: 1rem 1.125rem;
+  }
+  .fig {
+    display: block;
+    /* As large as the tile has room for, by how many signs it has (`--len`, components/tiles.tsx). */
+    font-size: clamp(1.5rem, calc(152cqw / var(--len, 3)), var(--fig-most, 5.25rem));
+    font-weight: var(--heavy);
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .fig > small {
+    font-size: max(0.3em, 0.875rem);
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .fig-say {
+    display: block;
+    margin-top: 0.375rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  @media (width >= 40rem) {
+    .sheet > * {
+      padding: 1.5rem 1.625rem;
+    }
+    .fig-say {
+      font-size: 1.25rem;
+    }
+  }
+  @media screen {
+    .sheet {
+      gap: var(--edge-w);
+      border: var(--edge-w) solid var(--line);
+      background: var(--line);
+    }
+    .sheet > * {
+      border: 0;
+    }
+    .sheet > :not([class*="flat-"]) {
+      background: var(--tone-section);
+      --here: var(--tone-section);
+    }
+  }
+  @media (forced-colors: active) {
+    .sheet > * {
+      border: 1px solid;
+    }
   }
   /* Equal cells with a line between them, like a page of the books. Each cell draws its own lines, so the place of a missing one stays empty. */
   .ruled {
@@ -655,40 +828,49 @@ input[aria-invalid="true"] {
       margin-left: 17rem;
     }
   }
-  /* The flat ground of a sign. On paper only the sign is left. */
-  .tile {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-  }
   @media screen {
     .press {
-      border: 2px solid var(--press-edge);
-      box-shadow: 3px 3px 0 var(--cast);
+      border: 3px solid var(--press-edge);
+      box-shadow: 4px 4px 0 var(--cast);
     }
     /* A button as dark as its shadow (as light, in the dark) would run into it and look like a cut corner: the ground shows between them. */
     .press-solid {
-      box-shadow: 2px 2px 0 var(--here), 5px 5px 0 var(--cast);
+      box-shadow: 3px 3px 0 var(--here), 6px 6px 0 var(--cast);
     }
     .press:disabled {
       box-shadow: none;
     }
     .need-box {
       border: 3px solid var(--need-line);
-      box-shadow: var(--need-off, 5px) var(--need-off, 5px) 0 var(--cast);
     }
-    /* Work that is ready for a person: the second thing on a page, after what needs one. */
-    .act {
-      box-shadow: 5px 5px 0 var(--cast);
+    /* The same over a strip as wide as the page, along its top. */
+    .hazard {
+      position: absolute;
+      z-index: 2;
+      inset: 0 -100vmax auto;
+      height: 9px;
+      background: repeating-linear-gradient(-45deg, var(--flat-yellow) 0 12px, var(--flat-black) 12px 24px);
     }
-    .tile {
-      border: 2px solid var(--sign-line);
-      background: var(--tile);
+    /* A section that is a tile of the sheet has its own margins. */
+    .sheet > .card,
+    .sheet > .p-0 {
+      padding: 0;
     }
-  }
-  @media screen and (width >= 40rem) {
-    .need-box {
-      --need-off: 8px;
+    .sheet > .p-0 > .card {
+      border: 0;
+    }
+    /* A tile that opens takes the whole row. */
+    .sheet > details[open] {
+      grid-column: 1 / -1 !important;
+    }
+    /* Something is wrong: the hazard edge says it before a word is read, and no color has to. */
+    .tape {
+      border: 3px solid var(--line);
+      border-left: 0;
+      background-image: repeating-linear-gradient(-45deg, var(--flat-yellow) 0 9px, var(--flat-black) 9px 18px);
+      background-repeat: no-repeat;
+      background-size: 14px 100%;
+      padding-left: calc(14px + 1rem) !important;
     }
   }
 }
@@ -700,7 +882,7 @@ input[aria-invalid="true"] {
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   .press:active:not(:disabled) {
-    translate: 3px 3px;
+    translate: 4px 4px;
     box-shadow: none;
   }
 }
@@ -740,18 +922,21 @@ input[aria-invalid="true"] {
   inset: -1px -100vmax 0;
   background: inherit;
 }
-/* The end of a band is a selvedge, the finished edge of a cloth: one heavy line. */
-/* It lies over whatever comes next. */
+/* Under the tabs of a place the title needs less room above it. */
+[data-band]:has(nav, aside) + * .band-words {
+  padding-top: 0.75rem;
+}
+/* The end of a band: one heavy line. */
 .selvedge {
   z-index: 1;
 }
 .selvedge::after {
   content: "";
   position: absolute;
-  inset: 100% -100vmax auto;
-  height: 4px;
+  inset: auto -100vmax 0;
+  height: 3px;
   pointer-events: none;
-  background: var(--line);
+  background: var(--dye-line);
 }
 /* A page with no band of its own (Ask, a page that is not there) starts a little below the top one. */
 [data-band] + :not(.selvedge):not(:has(.selvedge)) {
@@ -905,6 +1090,25 @@ details[open] > summary .disclosure-chevron {
   .hang-in {
     animation: none;
   }
+}
+/* The two halves of a month meet once, when the page first shows them (components/drawn/mosaic.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .half-bank,
+  .half-books {
+    animation: 620ms cubic-bezier(0.3, 0.9, 0.3, 1.15) calc(var(--i, 0) * 45ms) both;
+  }
+  .half-bank {
+    animation-name: half-bank;
+  }
+  .half-books {
+    animation-name: half-books;
+  }
+}
+@keyframes half-bank {
+  from { translate: 0 -20px; opacity: 0; }
+}
+@keyframes half-books {
+  from { translate: 0 20px; opacity: 0; }
 }
 
 /*

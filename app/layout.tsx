@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Geist_Mono, Geologica } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
-import { placeViewport } from "@/lib/places/viewport";
+import { barViewport } from "@/lib/places/viewport";
 import "./globals.css";
 import {m3LocalEnabled} from "@/lib/server/financial-m3/runtime";
 import {m5LocalEnabled} from "@/lib/server/tenant-admin-m5/flags";
@@ -28,7 +28,7 @@ const geistMono = Geist_Mono({
 
 export const viewport: Viewport = {
   // Pages outside the five places; each place's pages say their own (lib/places/viewport.ts).
-  ...placeViewport('none'),
+  ...barViewport,
   // Lets the bars reach the screen edges; safe-area insets keep their contents clear.
   viewportFit: "cover",
   // Both themes are drawn, so a dark device gets a dark canvas and dark controls before the styles load.

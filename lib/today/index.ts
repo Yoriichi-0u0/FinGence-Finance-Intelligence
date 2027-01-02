@@ -16,6 +16,7 @@ import type { ProcessingContext } from '../demo/pipeline';
 import { spendingOf } from '../anomalies/spending';
 import { spendingBriefly } from '../anomalies/words';
 import { allCandlesOf } from '../drawn/candles';
+import { riverOf } from '../drawn/river';
 import { groupDigits, signedDigits as signed } from '../poc-anomalies/format';
 import { fromCents, namesCounterparty, toCents } from '../poc-anomalies/source';
 import { unidentifiedItems, untilKnown } from '../reconciliation/identify';
@@ -33,6 +34,7 @@ export type Point = { label: string; value: number };
 export type Planned = Point & { low: number | null; high: number | null };
 export type Cash = {
     title: string; cashIn: string; cashOut: string; net: string;
+    /** How long each is drawn: of the larger of the two, 0 to 1. */ inOf: number; outOf: number;
     /** The last month-end balance, only when every running balance in the history agrees with its records. */
     closing: { date: string; amount: string } | null;
     next: { month: string; net: string; range: string | null; balance: string | null } | null;
@@ -41,7 +43,8 @@ export type Cash = {
     candles: boolean;
     line: { of: 'balance' | 'movement'; by: 'month' | 'day'; observed: Point[]; planned: Planned[] };
 };
-export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string; /** Payments and receipts that both sides hold and somebody still has to look at. They hold no month back, so a month that agrees can have some. */ look: number };
+export type Month = { period: string; name: string; state: Extract<StitchKind, 'agrees' | 'loose' | 'apart'>; word: string; /** Payments and receipts that both sides hold and somebody still has to look at. They hold no month back, so a month that agrees can have some. */ look: number;
+    /** How its circle is drawn, and which of its halves has nothing: where something waits, the side that does not hold it. */ mark: 'closed' | 'waits' | 'alone' | 'failed'; missing: 'bank' | 'books' | 'both' | null };
 export type Today = {
     business: string; currency: string; period: string; headline: string; woven: Woven;
     compared: { bank: number; books: number; both: number };
@@ -51,7 +54,9 @@ export type Today = {
     entries: { title: string; count: number; waiting: number; /** What the waiting ones wait for, in one sentence. They are for records that already need a person, so it never sounds like a second thing. Empty where none waits. */ waits: string; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
     /** Set when a kind of spending has run high for months. It asks for a look and is not among what is open. */
     spending: string | null;
-    cash: Cash; months: { title: string; detail: string; list: Month[] } | null;
+    cash: Cash; months: { title: string; detail: string; /** What is left to say beside the title. */ waits: string; list: Month[] } | null;
+    /** Every month for the drawing, also when there is only one. */ circles: Month[];
+    /** Where each 100 that came in went, by the categories of the books, or null where they name none. */ went: { name: string; percent: number; kept: boolean }[] | null;
 };
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -94,10 +99,11 @@ export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, st
     };
 }
 
+const sizes = (into: bigint, out: bigint) => { const a = Math.abs(Number(into)), b = Math.abs(Number(out)), most = Math.max(a, b) || 1; return { inOf: a / most, outOf: b / most }; };
 /** How many months of history the cash line shows. */
 const LOOK_BACK = 24;
 function cashOf(c: ProcessingContext, totals: NonNullable<ProcessingContext['outputs']['totals']>): Cash {
-    const plan = c.outputs.cashPlan, flows = { cashIn: plain(totals.credits), cashOut: plain(totals.debits), net: signed(totals.net) };
+    const plan = c.outputs.cashPlan, flows = { cashIn: plain(totals.credits), cashOut: plain(totals.debits), net: signed(totals.net), ...sizes(toCents(totals.credits), toCents(totals.debits)) };
     if (plan?.status !== 'AVAILABLE') {
         const days = new Map<string, bigint>(), last = c.outputs.bankRows.reduce((t, r) => (r.date > t ? r.date : t), ''), observed: Point[] = [];
         for (const r of c.outputs.bankRows) days.set(r.date, (days.get(r.date) ?? 0n) + toCents(r.signedAmount));
@@ -127,16 +133,31 @@ export function nextNet(o: ProcessingContext['outputs']): { net: string; detail:
 }
 
 const MONTH: Record<MonthTally['state'], Pick<Month, 'state' | 'word'>> = { AGREES: { state: 'agrees', word: 'Agrees' }, WAITS: { state: 'loose', word: 'Waits' }, NOT_COMPARED: { state: 'apart', word: 'Not compared' }, FAILED: { state: 'loose', word: 'Not confirmed' } };
-function monthsOf(t: Tally | null): Today['months'] {
-    const said = t && monthsAgree(t), year = !!t && !oneYear(t.months.map(m => m.period));
-    return said && { ...said, list: t!.months.map(m => ({ period: m.period, name: monthName(m.period, year), ...MONTH[m.state], look: m.look.length })) };
+const MARK: Record<MonthTally['state'], Month['mark']> = { AGREES: 'closed', WAITS: 'waits', NOT_COMPARED: 'alone', FAILED: 'failed' };
+function circlesOf(t: Tally | null, alone: { period: string; side: 'BANK' | 'LEDGER' }[]): Month[] {
+    const year = !!t && !oneYear(t.months.map(m => m.period));
+    /** The side without a document, or without what the other one has. */
+    const missing = (m: MonthTally): Month['missing'] => {
+        if (m.state === 'NOT_COMPARED') return alone.find(a => a.period === m.period)?.side === 'BANK' ? 'books' : 'bank';
+        if (m.state !== 'WAITS') return null;
+        const noBank = m.open.some(s => !s.bank), noBooks = m.open.some(s => !s.books.length);
+        return noBank === noBooks ? 'both' : noBank ? 'bank' : 'books';
+    };
+    return t ? t.months.map(m => ({ period: m.period, name: monthName(m.period, year), ...MONTH[m.state], look: m.look.length, mark: MARK[m.state], missing: missing(m) })) : [];
+}
+/** The five largest kinds of spending, the smaller ones together, and what stayed. Only for a period that took in more than went out: otherwise the parts are more than the whole. */
+function wentOf(o: ProcessingContext['outputs']): Today['went'] {
+    const k = o.classification, r = k && k.booksHaveCategories && k.checks.every(c => c.passed) ? riverOf(k) : null;
+    if (!r || r.from.some(b => b.kind === 'balance') || !r.total) return null;
+    const kept = r.to.filter(b => b.kind === 'balance'), spent = r.to.filter(b => b.kind !== 'balance'), rest = spent.filter((b, i) => b.kind === 'rest' || i > 3), share = (cents: bigint) => Number(cents * 10_000n / r.total) / 100;
+    return [...spent.filter(b => !rest.includes(b)).map(b => ({ name: b.name, percent: share(b.cents), kept: false })), ...(rest.length ? [{ name: rest.length === 1 && rest[0].kind === 'category' ? rest[0].name : 'Everything else', percent: share(rest.reduce((t, b) => t + b.cents, 0n)), kept: false }] : []), ...kept.map(b => ({ name: 'Kept', percent: share(b.cents), kept: true }))];
 }
 
 /** Everything Today shows for a run, or null when the run has no results to show. */
 export function readToday(c: ProcessingContext | null): Today | null {
     const woven = weave(c), o = c?.outputs;
     if (!c?.scope || !o?.totals || !woven?.stitches.length) return null;
-    const s = c.scope, period = periodName(s.months), during = `${/ to /.test(period) ? 'from' : 'in'} ${period}`, confidence = processingConfidence(c), high = confidence.status === 'MEASURED' && confidence.band === 'HIGH';
+    const s = c.scope, period = periodName(s.months), confidence = processingConfidence(c), high = confidence.status === 'MEASURED' && confidence.band === 'HIGH';
     const payee = new Map(o.bankRows.filter(namesCounterparty).map(r => [r.rowId, r.counterparty])), stitchOf = new Map(woven.stitches.flatMap(x => [...(x.bank ? [[`b${x.bank.id}`, x] as const] : []), ...x.books.map(b => [`l${b.id}`, x] as const)]));
 
     const records = needsYou(c), hung = records.flatMap(r => { const stitch = stitchOf.get(r.bankRecordId ? `b${r.bankRecordId}` : `l${r.ledgerRecordIds[0]}`); return stitch ? [{ r, stitch }] : []; });
@@ -160,13 +181,13 @@ export function readToday(c: ProcessingContext | null): Today | null {
     const explained = !!o.resolution && o.resolution.status !== 'CHECKS_FAILED' && high && confidence.explained.records === 0 && !heldRows;
     const headline = confidence.status === 'INCOMPLETE' || !o.resolution ? `The figures for ${period} are not confirmed`
         : confidence.band === 'LOW' ? `Do not rely on the figures for ${period} yet`
-        : n ? `${inWords(n)} ${many(n, kind)} ${during} ${unnamed ? `${many(n, 'has', 'have')} no explanation` : `${many(n, 'needs', 'need')} you`}`
+        : n ? `${inWords(n)} ${many(n, kind)} ${unnamed ? `${many(n, 'has', 'have')} no explanation` : `${many(n, 'needs', 'need')} you`}`
         : one ? `${monthName(one.period)} could not be compared` : alone.length ? `${inWords(alone.length)} months could not be compared`
         : documents ? `${inWords(documents)} ${many(documents, 'document')} could not be used`
         : heldRows ? `${inWords(heldRows)} ${many(heldRows, 'row')} could not be read`
-        : explained ? `Every payment and receipt ${during} is explained` : `Most of the money ${during} is accounted for`;
+        : explained ? 'Every payment and receipt is explained' : 'Most of the money is accounted for';
 
-    const count = tally(c), both = count?.both ?? 0, waiting = count?.notAtBank ?? 0, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
+    const count = tally(c), circles = circlesOf(count, o.notReconciled), agree = count && monthsAgree(count), both = count?.both ?? 0, waiting = count?.notAtBank ?? 0, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
         business: s.businessName, currency: s.currency, period, headline, woven, open, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },
@@ -177,6 +198,6 @@ export function readToday(c: ProcessingContext | null): Today | null {
             ...(known ? [{ label: 'Unusual, but in your books', value: String(known), href: '/anomalies' }] : []),
         ],
         confidence: confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'No figure', checks: { passed: checks.filter(x => x.passed).length, total: checks.length },
-        spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals), months: monthsOf(count),
+        spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals), circles, months: agree && { ...agree, list: circles }, went: wentOf(o),
     };
 }

@@ -8,6 +8,7 @@ import Papa from 'papaparse';
 import { attentionCounts } from '../../lib/demo/attention';
 import { processDocuments, type DocumentInput } from '../../lib/demo/pipeline';
 import { papersThrough } from '../../lib/inbox/company';
+import { signedDigits } from '../../lib/poc-anomalies/format';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
@@ -24,7 +25,7 @@ describe('Signal ledger on the results pages', () => {
         if (!isReady(c)) throw Error('sample did not process');
         // One alone has its amount on its card, so a total would say it twice.
         const only = c.outputs.anomalyResolution!, alone = only.items.filter(x => x.resolution === 'FLAGGED'), first = text(createElement(DemoModule, { view: 'anomalies', context: c }));
-        expect(alone).toHaveLength(1); expect(first).not.toContain('Money at stake'); expect(first).toContain('1 needs you'); expect(first).toContain(money(c.scope.currency, alone[0].row.signedAmount));
+        expect(alone).toHaveLength(1); expect(first).not.toContain('Money at stake'); expect(first).toContain('1 needs you'); expect(first).toContain(`${c.scope.currency} ${signedDigits(alone[0].row.signedAmount)}`);
         const ar = { ...only, flagged: 2, items: [...only.items, { ...alone[0], row: { ...alone[0].row, rowId: 'BANK-X', signedAmount: '-100.50' } }] }, page = text(createElement(DemoModule, { view: 'anomalies', context: { ...c, outputs: { ...c.outputs, anomalyResolution: ar } } }));
         const flagged = ar.items.filter(x => x.resolution === 'FLAGGED');
         const stake = flagged.reduce((t, x) => t + Math.abs(Math.round(Number(x.row.signedAmount) * 100)), 0);
@@ -61,8 +62,8 @@ describe('Signal ledger on the results pages', () => {
         if (!isReady(c)) throw Error('sample did not process');
         const view = (name: 'today' | 'reconciliation' | 'anomalies', context = c) => text(createElement(DemoModule, { view: name, context }));
         const today = view('today'), reconciliation = view('reconciliation');
-        expect(today).toContain('One payment in 2025 has no explanation');
-        expect(today.match(/See the details/g)).toHaveLength(1);
+        expect(today).toContain('One payment has no explanation');
+        expect(today.match(/See details/g)).toHaveLength(1);
         expect(today).toContain('17 entries to enter');
         expect(today).not.toContain('not explained');
         expect(view('anomalies')).toContain('1 needs you'); expect(view('anomalies')).not.toContain('Money at stake');
@@ -80,9 +81,9 @@ describe('Signal ledger on the results pages', () => {
 
         // The same payment when nothing about it is unusual: still one, now from Reconciliation.
         const calm = { ...c, outputs: { ...c.outputs, anomalyResolution: { ...c.outputs.anomalyResolution!, items: [], flagged: 0 } } } as typeof c;
-        expect(view('today', calm)).toContain('One payment in 2025 has no explanation');
+        expect(view('today', calm)).toContain('One payment has no explanation');
         expect(view('today', calm)).toMatch(/Kilat Demo Trading MYR −7,450\.00/);
-        expect(view('today', calm).match(/See the details/g)).toHaveLength(1);
+        expect(view('today', calm).match(/See details/g)).toHaveLength(1);
         expect(view('today', calm)).not.toContain('not explained');
     });
 

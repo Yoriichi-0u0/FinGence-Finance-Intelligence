@@ -101,7 +101,7 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
         </div>
         {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 
-        {months.length > 1 ? <div className="mt-4"><Panel sign="cash" title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
+        {months.length > 1 ? <div className="mt-4"><Panel title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
             <div className="p-3 sm:p-4"><LineChart ariaLabel="Operating receipts, payments and net by month" labels={months.map(m => monthTick(m.period))} series={[
                 { label: 'Receipts', color: 'var(--chart-in)', values: months.map(m => Number(m.receipts) / 100) },
                 { label: 'Payments', color: 'var(--chart-out)', values: months.map(m => Number(-m.payments) / 100) },
@@ -116,17 +116,17 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
         </div>}
 
         <div className="ledger mt-5">
-        {customers.top || customers.unnamedShare !== null ? <Fold sign="looked" title="Customer concentration" about={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'} say={customers.top ? `${customers.top.name} ${pct(customers.top.share)}` : 'Not known'}>
+        {customers.top || customers.unnamedShare !== null ? <Fold title="Customer concentration" about={customers.top ? `${customers.customers} paying customers and channels` : 'No paying customer is named'} say={customers.top ? `${customers.top.name} ${pct(customers.top.share)}` : 'Not known'}>
             <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
                 <div><p className="text-note text-[var(--muted)]">Largest source of receipts</p><p className="mt-1 font-semibold">{customers.top?.name ?? 'Not known'}</p>{customers.top ? <p className="text-2xl font-semibold tabular-nums">{pct(customers.top.share)}</p> : null}</div>
                 <div>{customers.top ? <><p className="text-note text-[var(--muted)]">Top three together</p><p className="mt-1 text-2xl font-semibold tabular-nums">{pct(customers.topThreeShare)}</p></> : null}<p className="text-note text-[var(--muted)]">{concentrationNote(customers)}</p></div>
             </div>
         </Fold> : null}
-        <Fold sign="report" title="Statement of cash flows" about={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`} say={`${net < 0n ? 'Net decrease' : 'Net increase'} of ${money(currency, fromCents(abs(net)))}`}>
+        <Fold title="Statement of cash flows" about={`Direct method · cash basis · ${prior ? `${label(k.current.months)} against ${label(prior.months)}` : label(k.current.months)}`} say={`${net < 0n ? 'Net decrease' : 'Net increase'} of ${money(currency, fromCents(abs(net)))}`}>
             {statementView}
             <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--muted)] sm:px-5">Categories are your books’ own. Payments are shown in brackets. {prior ? 'Earlier months are classified by payee from the same books. ' : ''}{missing.length ? `Not known for ${priorName}, because some earlier records could not be classified: ${missing.join(', ')}. ` : ''}This is a cash statement, not a profit and loss statement.</p>
         </Fold>
-            {changes.length ? <Fold sign="rising" title={`What changed against ${priorName}`} about="Largest movements by category" say={biggest}>
+            {changes.length ? <Fold title={`What changed against ${priorName}`} about="Largest movements by category" say={biggest}>
                 <ul className="divide-y divide-[var(--border)]">{changes.map(x => {
                     const inflow = x.current > 0n || x.prior > 0n, grew = abs(x.current) > abs(x.prior);
                     return <li key={x.category} className="flex items-start justify-between gap-4 px-4 py-3.5 sm:px-5">
@@ -135,13 +135,13 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
                     </li>;
                 })}</ul>
             </Fold> : null}
-            <Fold sign="checks" title="Key cash ratios" about={prior ? `${nowName} against ${priorName}` : nowName} say={ratios[0] ? `${ratios[0].label} ${ratioText(ratios[0], ratios[0].current)}` : undefined}>
+            <Fold title="Key cash ratios" about={prior ? `${nowName} against ${priorName}` : nowName} say={ratios[0] ? `${ratios[0].label} ${ratioText(ratios[0], ratios[0].current)}` : undefined}>
                 <ul className="divide-y divide-[var(--border)]">{ratios.map(r => <li key={r.id} className="flex items-start justify-between gap-4 px-4 py-3.5 sm:px-5">
                     <div className="min-w-0"><p className="text-sm font-semibold">{r.label}</p><p className="text-xs text-[var(--muted)]">{r.detail}{r.monthly ? ` About ${money(currency, fromCents(r.monthly))} a month.` : ''}</p></div>
                     <div className="shrink-0 text-right"><p className="text-xl font-semibold tabular-nums">{ratioText(r, r.current)}</p>{prior ? <p className="text-xs text-[var(--muted)] tabular-nums">{priorName}: {r.prior === null ? 'not available' : ratioText(r, r.prior)}</p> : null}</div>
                 </li>)}</ul>
             </Fold>
-        <Fold sign="how" title="How FinGence classifies cash"><div className="p-4 text-sm sm:p-5">
+        <Fold title="How FinGence classifies cash"><div className="p-4 text-sm sm:p-5">
             <ul className="list-disc space-y-1.5 pl-5 text-[var(--muted-strong)]">
                 <li>A bank record the reconciliation settled against your books takes the category your books give that entry, word for word. {k.current.booksShare ?? '0'}% of this period’s cash, by value, is classified this way.</li>
                 <li>A record your books do not show is named by a stated bank rule (a bank charge, interest credited, a payment the bank repeated) or listed as “Not in your books”.</li>

@@ -38,7 +38,7 @@ describe('a bank record against two entries in the books', () => {
     });
 });
 it('a month stands where its first day is on the loom', () => each((c, name) => {
-    const s = sidesOf(c)!, html = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })), labels = [...html.matchAll(/style="left:([\d.]+)%"/g)].map(m => Number(m[1])), day = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${s.from}T00:00:00Z`)) / 86_400_000, firsts = [...new Set([...Array(s.days + 1).keys()].map(d => new Date(Date.parse(`${s.from}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10)).filter(d => d.endsWith('-01')))];
+    const s = sidesOf(c)!, html = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, currency: 'MYR', bank: '1', books: '2', difference: { amount: '1', says: '' } })), labels = [...html.matchAll(/style="left:([\d.]+)%"/g)].map(m => Number(m[1])), day = (iso: string) => (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${s.from}T00:00:00Z`)) / 86_400_000, firsts = [...new Set([...Array(s.days + 1).keys()].map(d => new Date(Date.parse(`${s.from}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10)).filter(d => d.endsWith('-01')))];
     expect(labels.length, name).toBeGreaterThan(0); for (const f of firsts) expect(labels.some(l => Math.abs(l - across(day(f), s.days)) < 0.001), `${name} ${f}`).toBe(true); expect(Math.min(...labels)).toBeGreaterThanOrEqual(across(0, s.days));
 }));
 it('one payment that the books hold in two parts agrees once, and both parts hang from it', async () => {
@@ -50,10 +50,10 @@ it('one payment that the books hold in two parts agrees once, and both parts han
 it('a record that nothing speaks of is never called explained by a rule, and then the drawing does not say that nothing needs anybody', () => {
     const c = runs.march, r = c.outputs.resolution!, waiting = r.periods[0].items.filter(i => !i.link && i.bankRecordId === null || i.ledgerRecordIds.length === 0), without = { ...c, outputs: { ...c.outputs, resolution: { ...r, periods: r.periods.map(p => ({ ...p, items: p.items.filter(i => i !== waiting[0]) })) } } } as ProcessingContext;
     expect(sidesOf(c)!.counts.unsaid).toBe(0); expect(sidesOf(without)!.counts).toMatchObject({ unsaid: 1, waits: sidesOf(c)!.counts.waits - 1 });
-    const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not explained yet'); expect(words(without)).not.toContain('Nothing here needs');
+    const words = (x: ProcessingContext) => renderToStaticMarkup(createElement(SidesDrawn, { context: x, whole: true, currency: 'MYR', bank: '1', books: '2', difference: { amount: '1', says: '' } })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); expect(words(c)).toContain('Nothing here needs your attention'); expect(words(without)).toContain('1 not explained yet'); expect(words(without)).not.toContain('Nothing here needs');
 });
 it('says that an entry is ready, never that FinGence settled anything: a prepared entry is entered by Finance', () => each((c, name) => {
-    const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, bank: '1', books: '2', difference: '' })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const said = renderToStaticMarkup(createElement(SidesDrawn, { context: c, whole: true, currency: 'MYR', bank: '1', books: '2', difference: { amount: '1', says: '' } })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const t = tally(c)!; expect(sidesOf(c)!.counts.waits, name).toBe(t.corrected + t.notAtBank); expect(said, name).toContain(t.corrected === t.entries ? `${t.corrected} corrected by a ready entry` : `${t.corrected} corrected by ${t.entries} ready entries`); if (t.notAtBank) expect(said, name).toContain(`${t.notAtBank} not at the bank yet`); expect(said, name).not.toMatch(/settle/i);
 }));
 it('says how many of the prepared entries wait until somebody knows what they were for, in the words of Today', () => {

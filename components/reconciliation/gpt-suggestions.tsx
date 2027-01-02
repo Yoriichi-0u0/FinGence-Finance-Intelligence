@@ -58,9 +58,9 @@ export function GPTSuggestionsView({state:input,reviewControls}:{state:GPTEviden
   if(state.status==='empty'||state.status==='unavailable'||state.status==='loading')return null;
   const said=state.status==='generating'?'Generating suggestions…':'Suggestions could not be loaded.';
   return <><p role={state.status==='error'?'alert':'status'} className="sr-only">{said}</p>
-   <Fold sign="looked" title="GPT Matching Suggestions" say={state.status==='generating'?`${said} ${WAIT}`:said}><div className="space-y-3 p-4 sm:p-5">{notices}{important}</div></Fold></>;
+   <Fold title="GPT Matching Suggestions" say={state.status==='generating'?`${said} ${WAIT}`:said}><div className="space-y-3 p-4 sm:p-5">{notices}{important}</div></Fold></>;
  }
- return <div className="my-4 min-w-0"><Panel sign="looked" title="GPT Matching Suggestions"><div className="min-w-0 space-y-5 p-4 text-sm sm:p-5">
+ return <div className="my-4 min-w-0"><Panel title="GPT Matching Suggestions"><div className="min-w-0 space-y-5 p-4 text-sm sm:p-5">
  {notices}{important}<GPTFinancialSummary data={state.data} technical={technical} reviewControls={reviewControls}/>
  </div></Panel></div>;
 }

@@ -1,5 +1,5 @@
 'use client';
-import { SignTile } from '@/components/signs';
+import { Sign } from '@/components/signs';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { BellRing, CircleSlash, Eye, StickyNote, Target } from 'lucide-react';
 import { useDemoProcessing } from '@/components/demo/context';
@@ -88,7 +88,7 @@ export function Watching({ c }: { c: ProcessingContext }) {
     const by = (t: Told) => <>“{t.said}”, {whoDid(t) === 'You' ? 'you said' : `said ${whoDid(t)}`}</>;
 
     return <section id="watched" aria-labelledby={heading} className="mt-5 scroll-mt-24 rounded-3xl card p-5 sm:p-7 print:hidden">
-        <h2 id={heading} className="flex items-center gap-3 text-[20px] font-bold leading-tight tracking-[-0.01em]"><SignTile name="watch" fin />What {name} watches for the team</h2>
+        <h2 id={heading} className="flex items-center gap-3 text-[20px] font-bold leading-tight tracking-[-0.01em]"><Sign name="watch" size={32} />What {name} watches for the team</h2>
 
         {goal === null ? <div className="mt-2 flex items-center justify-between gap-3">
             <p className={`${quiet} flex min-w-0 items-start gap-2`}><Target aria-hidden="true" size={18} className="mt-[3px] shrink-0 text-[var(--brand)]" /><span>{theGoal ? <><b className="font-semibold text-[var(--ink)]">Goal:</b> {theGoal.said}</> : 'No goal yet, such as “Close March with nothing unexplained”.'}</span></p>

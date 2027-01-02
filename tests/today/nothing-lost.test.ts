@@ -39,7 +39,7 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
         link('/transactions', `${t.compared.bank} bank records`); link('/transactions', 'On both sides', `${t.compared.both}`);
     });
     it('shows everything that needs a person, with the way to it', () => {
-        const shown = t.open.filter(o => to.some(l => l.href === o.href && [o.date, o.payee, o.amount, o.needs, 'See the details'].every(s => l.text.includes(s)))), rest = t.open.length - shown.length;
+        const shown = t.open.filter(o => to.some(l => l.href === o.href && [o.date, o.payee, o.amount, o.needs, 'See details'].every(s => l.text.includes(s)))), rest = t.open.length - shown.length;
         if (t.open.length) expect(shown.length).toBeGreaterThan(0); if (rest) expect(text).toContain(`${rest} more need`);
         for (const n of t.notes) link(n.href, n.title, n.detail, n.count ?? '');
     });
@@ -49,7 +49,7 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     it('keeps every count of what was settled, and where each leads', () => {
         // The entries have a line of their own right above, so their count stands there and not a second time.
         for (const s of t.settled) if (s.kind === 'drafted') expect(text).toMatch(new RegExp(`\\b${s.value} entr(y|ies) to enter`)); else link(s.href, s.label, s.value);
-        link('#how', 'Confidence', t.confidence); expect(text).toContain(`${t.checks.passed} of ${t.checks.total} checks passed`);
+        link('#how', 'confidence', t.confidence); expect(text).toContain(`${t.checks.passed} of ${t.checks.total} checks passed`);
     });
     it('keeps the entries: every group with its accounts and amount, what waits, and that nothing is posted', () => {
         if (!t.entries) return;
@@ -58,12 +58,14 @@ describe.each(['one month', 'a quarter', 'a full year', 'nothing open', 'several
     });
     it('keeps the cash: in, out, the net, the balance, the plan with its range, and the line', () => {
         const { cash } = t;
-        for (const said of [cash.title, cash.closing?.amount ?? cash.net, cash.cashIn, cash.cashOut, cash.net, ...(cash.closing ? [`On ${cash.closing.date}`] : []), ...(cash.next ? [cash.next.month, cash.next.balance ?? cash.next.net, ...(cash.next.range ? [`± ${cash.next.range}`] : [])] : [cash.noPlan!])]) expect(text).toContain(said);
+        for (const said of [cash.title, cash.closing?.amount ?? cash.net, cash.cashIn, cash.cashOut, cash.net, ...(cash.closing ? [`${cash.title}, ${cash.closing.date}`] : []), ...(cash.next ? [cash.next.month, cash.next.balance ?? cash.next.net, ...(cash.next.range ? [`± ${cash.next.range}`] : [])] : [cash.noPlan!])]) expect(text).toContain(said);
         expect(html).toMatch(/<svg role="img" aria-label="(Month-end cash|Running net movement)/); link('/analytics', 'Where it went'); if (cash.candles) link('/forecasting#cash-balance', 'Candles and plan'); else link('/forecasting', cash.next ? 'The plan' : 'Forecasting');
     });
     it('keeps every month with how it stands, and both ways to the report', () => {
-        if (t.months) { for (const said of [t.months.title, t.months.detail]) expect(text).toContain(said); for (const m of t.months.list) expect(html, m.period).toMatch(new RegExp(`title="${m.name}"[^>]*>${m.name.slice(0, 3)}</abbr>(?:(?!</li>).)*${m.word}`, 's')); }
-        else expect(text).toContain(`The ${t.period} report is ready`);
+        // The title says how many agree and, in the same breath, that the ready entries are counted in; what the others wait for follows. A single month is a circle as well.
+        if (t.months) for (const said of [`${t.months.title}${t.entries && !t.months.title.startsWith('No month') ? ' with the ready entries' : ''}.`, t.months.waits]) expect(text.replace(/ \./g, '.')).toContain(said);
+        expect(t.circles.length).toBeGreaterThan(0); for (const m of t.circles) expect(html, m.period).toMatch(new RegExp(`title="${m.name}"[^>]*>(?:(?!</abbr>).)*${m.name.slice(0, 3)}(?:(?!</li>).)*${m.word}`, 's'));
+        expect(text).toContain(`The ${t.period} report`);
         link('/reports?print=1', 'Download report'); link('/reports', 'Open report');
     });
     it('keeps how it was checked: every stage with its checks, what confidence means, and the limits', () => {

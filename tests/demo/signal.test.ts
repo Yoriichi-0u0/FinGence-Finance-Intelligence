@@ -20,10 +20,9 @@ describe('Signal ledger: three levels of loudness', () => {
         expect(page).toMatch(/^Needs you 3 /);
         expect(page.indexOf('3 unusual bank records flagged')).toBeLessThan(page.indexOf('2 reconciliation items not explained'));
         expect(html).toContain('href="/anomalies"');
-        expect(html).toContain('bg-[var(--attention)]');
-        expect(html).toContain('bg-[var(--need)]');
-        // Paper has no red or black ground, so what is white on a screen is dark there.
-        for (const [part] of html.matchAll(/class="[^"]*text-\[var\(--on-solid\)\][^"]*"/g)) expect(part).toMatch(/print:(?:text-\[var\(--ink\)\]|hidden)/);
+        // What is wrong is black with the hazard edge, what waits for a person is coral, and the colours of both are for screens only (app/globals.css).
+        expect(html).toMatch(/<li class="[^"]*flat-black[^"]*"><span aria-hidden="true" class="hazard[^>]*><\/span><a [^>]*href="\/anomalies"/); expect(html).toMatch(/<li class="[^"]*flat-coral[^"]*"><a [^>]*href="\/reconciliation"/);
+        for (const [part] of html.matchAll(/class="[^"]*text-\[var\(--on-deep\)\][^"]*"/g)) expect(part).toMatch(/print:(?:text-\[var\(--ink\)\]|hidden)/);
     });
 
     it('keeps routine information to one quiet line with a tick each', () => {

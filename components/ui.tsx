@@ -1,5 +1,5 @@
 import { FinHere } from '@/components/fin/round';
-import { Sign, SignTile, type SignName } from '@/components/signs';
+import { Sign, type SignName } from '@/components/signs';
 import { CircleEllipsis } from "lucide-react";
 
 export function PageHeader({
@@ -8,6 +8,7 @@ export function PageHeader({
   actions,
   eyebrow,
   needs,
+  drawing,
 }: {
   title: string;
   /** Only what the title does not say already: a fact, a limit, a choice. */
@@ -15,24 +16,29 @@ export function PageHeader({
   actions?: React.ReactNode;
   /** For paper only: whose figures, and for when. */
   eyebrow?: React.ReactNode;
-  /** What needs a person on this page. It stands on the band right under the title, so it is the first thing seen. */
+  /** What needs a person on this page. It stands right under the band, so it is the first thing seen after the title. */
   needs?: React.ReactNode;
+  /** The page's own figures as a picture, at the right end of the band. It fills its place, so it has no margin of its own. */
+  drawing?: React.ReactNode;
 }) {
   return (
-    // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
-    <><div className="wide-ground selvedge mb-6 pb-5 [--ground:var(--place)] sm:mb-8 print:mb-6 print:pb-0"><header className="dyed flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    // The lower part of the yellow band (components/app-shell.tsx draws the upper part).
+    <><div className="mb-6 sm:mb-9 print:mb-6"><div className="wide-ground selvedge [--ground:var(--place)]"><header className={`dyed ${drawing ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]' : ''}`}><div className={`band-words flex min-w-0 flex-col gap-4 pb-6 pt-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8 sm:pt-9 print:p-0 ${drawing ? 'lg:pr-8' : ''}`}>
       <div className="min-w-0">
         {/* On a screen the bar above says whose figures these are and for when. Paper has no bar. */}
         {eyebrow ? <p className="mb-1.5 hidden text-[14px] font-bold text-[var(--brand)] print:block">{eyebrow}</p> : null}
-        <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px] print:text-[40px]">
+        <h1 className="text-[40px] font-extrabold leading-[0.98] tracking-[-0.045em] text-[var(--ink)] sm:text-[60px] xl:text-[68px] print:text-[40px]">
           {title}
         </h1>
-        {description ? <p className="mt-2 max-w-3xl text-pretty text-[15px] leading-normal text-[var(--muted)] sm:mt-2.5 sm:text-[17px] sm:leading-relaxed">{description}</p> : null}
+        {description ? <p className="mt-3 max-w-[46ch] text-pretty text-[16px] leading-normal text-[var(--muted)] sm:text-[18px]">{description}</p> : null}
       </div>
       {actions ? <div className="min-w-0 max-w-full sm:w-auto sm:shrink-0">{actions}</div> : null}
-    </header>{needs}</div><FinHere /></>
+    </div>{drawing ? <BandDrawing>{drawing}</BandDrawing> : null}</header></div>{needs}</div><FinHere /></>
   );
 }
+
+/** Flush with the right edge of the screen and with the bar above it: it takes back the margins that the page gives its words (components/app-shell.tsx). */
+export const BandDrawing = ({ children }: { children: React.ReactNode }) => <div className="-mx-4 border-t-[3px] border-[var(--dye-line)] sm:-mx-6 lg:ml-0 lg:border-l-[3px] lg:border-t-0 xl:-mr-10 min-[1481px]:border-r-[3px] print:m-0 print:border-0 [&>*]:h-full">{children}</div>;
 
 export function Panel({
   title,
@@ -41,14 +47,11 @@ export function Panel({
   children,
   className = "",
   id,
-  sign,
-  need = false,
+  need,
 }: {
   title?: string;
-  /** What kind of thing this section is, for the main ones of a page. */
-  sign?: SignName;
-  /** The whole section is something that needs a person, such as a document set aside: its head is yellow, as everything that does. */
-  need?: boolean;
+  /** The whole section is something that needs a person, such as a document set aside: its head is coral, as everything that does, with this sign. */
+  need?: SignName;
   eyebrow?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
@@ -60,10 +63,10 @@ export function Panel({
       {title || action ? (
         <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 ${need ? "bg-[var(--need)] py-3.5 text-[var(--on-need)] sm:py-4 print:border-b print:border-[var(--ink)]" : "pb-1 pt-4 sm:pt-5"}`}>
           <div className="flex min-w-0 items-center gap-3">
-            {sign ? need ? <Sign name={sign} size={36} /> : <SignTile name={sign} /> : null}
+            {need ? <Sign name={need} size={36} /> : null}
             {/* The title first and larger, and what it covers under it. */}
             <div className="min-w-0">
-              {title ? <h2 className="text-[19px] font-bold leading-snug tracking-[-0.015em] sm:text-[21px]">{title}</h2> : null}
+              {title ? <h2 className="text-[21px] font-bold leading-tight tracking-[-0.025em] sm:text-[26px]">{title}</h2> : null}
               {eyebrow ? <p className={`text-[14px] leading-snug ${need ? "" : "text-[var(--muted)]"}`}>{eyebrow}</p> : null}
             </div>
           </div>

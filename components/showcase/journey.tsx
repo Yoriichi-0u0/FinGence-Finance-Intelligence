@@ -14,13 +14,14 @@ import { byEntries } from '@/lib/woven/words';
 const soft = 'text-[var(--muted)]', line = 'border-b border-[var(--border)] py-2.5 first:pt-0 last:border-0 last:pb-0', figure = 'shrink-0 text-right tabular-nums';
 const press = `${button} min-h-12 px-5 text-base!`;
 
-/** One stop on the way, a section of its own: what happens, and in the inset what it gave for this sample. The thread runs on to the next one. */
+const TONE = ['flat-black', 'flat-blue', 'flat-cyan', 'flat-violet', 'flat-yellow'];
+/** One stop on the way: its number as a block, what happens, and what it gave for this sample. The stops touch, so they read as one way. */
 function Stop({ n, title, says, children }: { n: number; title: string; says: string; children: React.ReactNode }) {
-    return <li className="card relative rounded-3xl px-4 py-5 sm:p-7">
-        {n > 1 ? <span aria-hidden="true" className="absolute bottom-full left-[34px] h-3 w-[3px] sm:left-[46px]" style={{ background: colour((n - 2) % 6) }} /> : null}
-        <div className="grid gap-x-10 gap-y-4 min-[820px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            <div><h3 className="flex items-start gap-3 text-balance text-[23px] font-bold leading-tight tracking-[-0.02em] sm:text-[26px]"><span aria-hidden="true" className="-my-0.5 grid size-9 shrink-0 place-items-center rounded-md text-[17px] tracking-normal text-[var(--on-thread)] sm:size-10" style={{ background: colour((n - 1) % 6) }}>{n}</span><span className="pt-0.5">{title}</span></h3><p className={`mt-2.5 max-w-[52ch] ${soft}`}>{says}</p></div>
-            {children ? <div data-result="" className="min-w-0 self-start rounded-2xl bg-[var(--surface)] p-4 sm:p-5">{children}</div> : null}
+    return <li className="grid grid-cols-[4rem_minmax(0,1fr)] border-[3px] border-[var(--line)] bg-[var(--tone-section)] [--here:var(--tone-section)] not-first:-mt-[3px] sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+        <b aria-hidden="true" className={`${TONE[(n - 1) % TONE.length]} border-r-[3px] border-[var(--line)]! pt-4 text-center text-[44px] font-extrabold leading-none tracking-[-0.05em] sm:pt-6 sm:text-[72px]`}>{n}</b>
+        <div className="grid min-w-0 gap-x-12 gap-y-5 px-4 py-5 sm:p-7 min-[820px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <div><h3 className="text-balance text-[24px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[32px]">{title}</h3><p className={`mt-3 max-w-[46ch] leading-snug ${soft}`}>{says}</p></div>
+            {children ? <div data-result="" className="min-w-0 self-start">{children}</div> : null}
         </div>
     </li>;
 }
@@ -32,31 +33,31 @@ const Pairs = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl>{rows.map
  */
 export function Journey({ sample, context, meet }: { sample: Showcase | null; context: ProcessingContext | null; meet: () => void }) {
     const s = sample;
-    return <ol className="mt-6 space-y-3 lg:mt-8">
-        <Stop n={1} title="Choose your documents" says="A bank statement and a cash ledger are enough. Each can be one file, or one for every month as CSV or Excel. Add your bank history if you have it. Use CSV, Excel, PDF, a scan or a photo. You don’t label them: FinGence works out which is which.">
+    return <ol className="mt-6 lg:mt-8">
+        <Stop n={1} title="Choose your documents" says="A bank statement and a cash ledger are enough, each as one file or one for every month: CSV, Excel, PDF, a scan or a photo. FinGence works out which is which.">
             {s ? <ul aria-label="The sample’s files">{s.files.map(f => <li key={f.name} className={`flex flex-wrap items-baseline justify-between gap-x-6 ${line}`}><span className="min-w-0 break-all text-[14px] sm:text-[15px]">{f.name}</span><span className="font-semibold">{f.as}</span></li>)}</ul> : null}
         </Stop>
-        <Stop n={2} title="Every record is read and checked" says="Fixed rules read the layouts FinGence knows. For one it doesn’t, AI suggests what each column is, and code tests that on every row. You can see each reading beside its document, and how far to trust the result.">
+        <Stop n={2} title="Every record is read and checked" says="Fixed rules read the layouts FinGence knows. For a new one, AI suggests what each column is, and code tests that on every row.">
             {s ? <Pairs rows={[['Bank records', s.read.bank], ['Entries in the books', s.read.books], ...(s.read.history ? [[`Bank history, ${s.read.months} months`, s.read.history] as [string, number]] : []), ['Checks passed', `${s.read.checks.passed} of ${s.read.checks.total}`], ...(s.read.confidence ? [['Confidence', s.read.confidence] as [string, string]] : [])]} /> : null}
         </Stop>
-        <Stop n={3} title="The two sides are compared" says="Each payment and receipt is matched across both documents, and each difference gets a reason. Where the books need a correction, the entry is prepared for you to post.">
+        <Stop n={3} title="The two sides are compared" says="Each difference gets a reason. Where the books need a correction, the entry is prepared for you to post.">
             {s ? <><ul aria-label="How the two sides compare">{STITCH_KINDS.filter(k => (k === 'agrees' ? s.both : k === 'dates' ? 0 : s.woven.counts[k])).map(k => <li key={k} className={`flex items-center gap-3 ${line}`}><Stitch kind={k} size={26} /><span className="min-w-0 flex-1">{k === 'agrees' ? `On both sides${s.woven.counts.dates ? `, ${s.woven.counts.dates} of them on different dates` : ''}` : `${KIND[k].title}${k === 'drafted' ? byEntries(s.woven) : ''}`}</span><span className={`${figure} font-semibold`}>{k === 'agrees' ? s.both : s.woven.counts[k]}</span></li>)}</ul>
                 <button type="button" onClick={meet} className={`mt-5 ${press}`}>See it in the cloth</button></> : null}
         </Stop>
-        <Stop n={4} title="Unusual payments are looked into" says="An odd payment is looked up in your books, and compared with what the same payee was paid before. An invoice paid twice is found even when it was booked twice. A mark is a reason to look, never a finding of fraud.">
+        <Stop n={4} title="Unusual payments are looked into" says="An odd payment is looked up in your books and compared with what the same payee got before. A mark is a reason to look, never a finding of fraud.">
             {s ? <><p className="mb-3 text-xl font-bold leading-snug">{s.unusual.total} looked unusual. The books settle {s.unusual.explained === s.unusual.total ? 'all of them' : s.unusual.explained}.{s.unusual.total - s.unusual.explained === 1 ? ' One needs a person to check it.' : s.unusual.total > s.unusual.explained ? ` ${s.unusual.total - s.unusual.explained} need a person to check them.` : ''}</p>
-                <ul aria-label="Payments that looked unusual">{s.unusual.items.map(a => <li key={a.id} className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-3 ${a.explained ? line : '-mx-2 my-1 rounded-xl border-2 border-[var(--need-edge)] bg-[var(--need)] px-2 py-2 text-[var(--on-need)]'}`}><span className={`text-[15px] ${a.explained ? soft : ''}`}>{a.day}</span><span>{a.who}{a.explained ? null : <b className="flex items-center gap-1.5 text-[15px] font-semibold"><Sign name="unknown" size={20} />Needs a person</b>}</span><span className={figure}>{a.amount}</span></li>)}</ul></> : null}
+                <ul aria-label="Payments that looked unusual">{s.unusual.items.map(a => <li key={a.id} className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-baseline gap-3 ${a.explained ? line : 'my-1 bg-[var(--need)] px-3 py-2.5 text-[var(--on-need)] print:text-[var(--ink)]'}`}><span className={`text-[15px] ${a.explained ? soft : ''}`}>{a.day}</span><span>{a.who}{a.explained ? null : <b className="flex items-center gap-1.5 text-[15px] font-semibold"><Sign name="unknown" size={20} />Needs a person</b>}</span><span className={figure}>{a.amount}</span></li>)}</ul></> : null}
         </Stop>
-        <Stop n={5} title="See where the money went" says="Payments and receipts are grouped by the categories your own books use, never by an AI’s guess. You also get a cash flow statement and what changed most since the period before.">
-            {s ? <ul aria-label="Payments by category">{s.spending.map(x => <li key={x.name} className="py-2 first:pt-0 last:pb-0"><span className="flex items-baseline justify-between gap-6"><span>{x.name}</span><span className={figure}>{x.amount}</span></span><span aria-hidden="true" className="mt-1.5 block h-2 rounded-md" style={{ width: `${Math.max(2, x.share)}%`, background: colour(x.thread) }} /></li>)}</ul> : null}
+        <Stop n={5} title="See where the money went" says="By the categories your own books use, never by an AI’s guess.">
+            {s ? <ul aria-label="Payments by category">{s.spending.map(x => <li key={x.name} className="py-2 first:pt-0 last:pb-0"><span className="flex items-baseline justify-between gap-6"><span>{x.name}</span><span className={figure}>{x.amount}</span></span><span aria-hidden="true" className="mt-1.5 block h-4" style={{ width: `${Math.max(2, x.share)}%`, background: colour(x.thread) }} /></li>)}</ul> : null}
         </Stop>
-        <Stop n={6} title="Plan the months ahead" says="With a year of bank history, FinGence plans the next six months. It tests the plan on months that already happened, and shows how far off it was.">
+        <Stop n={6} title="Plan the months ahead" says="With a year of bank history, FinGence plans six months, tests that on months that already happened, and shows how far off it was.">
             {s?.plan ? <><p className="mb-4 text-xl font-bold">{s.plan.month}: {s.plan.net}{s.plan.range ? <span className={`font-normal ${soft}`}>, give or take {s.plan.range}</span> : null}</p><CashLine line={s.plan.line} /></> : null}
         </Stop>
-        <Stop n={7} title="Ask about the figures" says="Ask in plain words. If the documents can’t answer, FinGence says so. These answers come from fixed rules. With an account, an AI assistant can word them, and code still fills in every figure.">
+        <Stop n={7} title="Ask about the figures" says="If the documents can’t answer, FinGence says so. These answers come from fixed rules. With an account, AI can word them, and code still fills in every figure.">
             {s?.answers.length ? <Questions answers={s.answers} /> : null}
         </Stop>
-        <Stop n={8} title="Take away the report" says="The month ends as a report, with the reconciliation, the reasons and the prepared entries. Every figure leads back to the record it came from. FinGence never posts to your accounting system.">
+        <Stop n={8} title="Take away the report" says="Every figure leads back to the record it came from. FinGence never posts to your accounting system.">
             <Report report={s?.report ?? null} context={s ? context : null} />
         </Stop>
     </ol>;
@@ -66,7 +67,7 @@ function Questions({ answers }: { answers: Showcase['answers'] }) {
     const [at, setAt] = useState(0), now = answers[at];
     return <>
         <div role="group" aria-label="Questions to try" className="flex flex-wrap gap-2">{answers.map((a, i) => <button key={a.question} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-            className={`min-h-11 rounded-md border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-transparent bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
+            className={`min-h-11 rounded-md border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
         <div aria-live="polite" className="mt-4 min-h-[9rem]"><p className="text-xl font-bold leading-snug">{now.headline}</p><p className={`mt-2 ${soft}`}>{now.detail}</p></div>
     </>;
 }

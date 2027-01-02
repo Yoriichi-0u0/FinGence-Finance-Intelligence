@@ -2,10 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { StoryPage } from '@/components/cases/story';
 import { caseOf } from '@/lib/cases/list';
-import { placeViewport } from '@/lib/places/viewport';
 import { member, today } from '../member';
 
-export const viewport = placeViewport('documents');
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: PageProps<'/cases/[slug]'>): Promise<Metadata> {
