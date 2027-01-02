@@ -57,7 +57,7 @@ describe('the full year', () => {
         // What the entries lead to stands with the statement, and the engine's own sentence behind "Why".
         for (const inside of ['Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.', 'MYR 7,450.00 left the bank but was not in your books']) { expect(first).not.toContain(inside); expect(words(page('reconciliation'))).toContain(inside); }
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
-        expect(first.split(' ').length).toBeLessThan(420);
+        expect(first.split(' ').length).toBeLessThan(290);
     });
     it('leaves nothing closed on paper: every part that waits on a shortened page is one that printing opens', () => {
         for (const view of ['reconciliation', 'forecasting', 'analytics', 'reports'] as const) for (const [tag] of page(view).matchAll(/<details[^>]*>/g)) expect(tag, view).toMatch(/data-fold|\sopen=""/);
@@ -79,9 +79,9 @@ describe('the full year', () => {
     it('Forecasting and Analytics open on their figures and one chart, and name the result on every closed line', () => {
         const forecast = atFirst(page('forecasting')), analytics = atFirst(page('analytics'));
         for (const said of ['Cash balance, and where it is heading', 'Month by month', 'What the plan assumes', 'How well this has worked']) expect(forecast).toContain(said);
-        expect(forecast).not.toContain('WAPE'); expect(forecast.split(' ').length).toBeLessThan(420);
+        expect(forecast).not.toContain('WAPE'); expect(forecast.split(' ').length).toBeLessThan(330);
         for (const said of ['Where cash went', 'Operating cash, month by month', 'Statement of cash flows', 'MYR 193,902.90', 'Key cash ratios', 'Largest counterparties']) expect(analytics).toContain(said);
-        expect(analytics.split(' ').length).toBeLessThan(420);
+        expect(analytics.split(' ').length).toBeLessThan(260);
     });
 });
 

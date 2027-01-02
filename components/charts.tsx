@@ -23,8 +23,8 @@ function niceCeiling(value: number) {
   return step * power;
 }
 
-/** Every how many-th label can be written without touching the next: by the longest one, at the chart's 11 px, with some air. */
-export const labelStep = (labels: string[], width: number, least: number) => Math.max(1, Math.ceil((labels.length * Math.max(least, Math.max(0, ...labels.map((l) => l.length)) * 6.2 + 8)) / Math.max(1, width)));
+/** Every how many-th label can be written without touching the next: by the longest one, at the chart's 14 px, with some air. */
+export const labelStep = (labels: string[], width: number, least: number) => Math.max(1, Math.ceil((labels.length * Math.max(least, Math.max(0, ...labels.map((l) => l.length)) * 7.9 + 8)) / Math.max(1, width)));
 
 export function LineChart({
   labels,
@@ -54,7 +54,7 @@ export function LineChart({
   const width = measured;
   const compact = width < 520;
   const height = compact ? Math.min(preferredHeight, 230) : preferredHeight;
-  const padding = { top: 24, right: compact ? 10 : 18, bottom: 34, left: compact ? 44 : 56 };
+  const padding = { top: 24, right: compact ? 10 : 18, bottom: 36, left: compact ? 54 : 66 };
   const values = series.flatMap((item) => item.values.filter((value): value is number => value !== null));
   const maxValue = Math.max(...values, 0);
   const minValue = Math.min(0, ...values);
@@ -84,7 +84,7 @@ export function LineChart({
   };
 
   const tooltipSeries = hoveredIndex === null ? [] : series.filter((item) => item.values[hoveredIndex] !== null);
-  const tooltipWidth = 168;
+  const tooltipWidth = 212;
   const tooltipX = hoveredIndex === null ? padding.left : Math.min(width - tooltipWidth - 2, Math.max(2, x(hoveredIndex) - tooltipWidth / 2));
   const zeroY = y(0);
 
@@ -111,7 +111,7 @@ export function LineChart({
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={padding.left} x2={width - padding.right} y1={y(tick)} y2={y(tick)} stroke="var(--chart-grid)" strokeDasharray={tick === 0 ? undefined : "2 5"} />
-            <text x={padding.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">
+            <text x={padding.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="14" fill="var(--muted)">
               {formatValue(tick)}
             </text>
           </g>
@@ -164,7 +164,7 @@ export function LineChart({
               onPointerDown={() => setHoveredIndex(index)}
             />
             {index % labelEvery === 0 ? (
-              <text x={x(index)} y={height - 12} textAnchor="middle" fontSize="11" fill="var(--muted)">
+              <text x={x(index)} y={height - 12} textAnchor="middle" fontSize="14" fill="var(--muted)">
                 {label}
               </text>
             ) : null}
@@ -174,8 +174,8 @@ export function LineChart({
         {hoveredIndex !== null ? (
           <g pointerEvents="none">
             <line x1={x(hoveredIndex)} x2={x(hoveredIndex)} y1={padding.top} y2={height - padding.bottom} stroke="var(--border-strong)" strokeDasharray="3 4" />
-            <rect x={tooltipX} y={2} width={tooltipWidth} height={24 + tooltipSeries.length * 17} rx="8" fill="var(--rail)" opacity="0.96" />
-            <text x={tooltipX + 10} y={19} fontSize="11" fontWeight="600" fill="var(--rail-ink)">
+            <rect x={tooltipX} y={2} width={tooltipWidth} height={28 + tooltipSeries.length * 20} rx="8" fill="var(--rail)" opacity="0.96" />
+            <text x={tooltipX + 10} y={21} fontSize="14" fontWeight="600" fill="var(--rail-ink)">
               {labels[hoveredIndex]}
             </text>
             {tooltipSeries.map((item, index) => {
@@ -183,8 +183,8 @@ export function LineChart({
               if (value === null) return null;
               return (
                 <g key={item.label}>
-                  <circle cx={tooltipX + 14} cy={33 + index * 17} r="3.5" fill={item.color} stroke="var(--rail-ink)" strokeWidth="1" />
-                  <text x={tooltipX + 24} y={37 + index * 17} fontSize="11" fill="var(--rail-ink)">
+                  <circle cx={tooltipX + 14} cy={37 + index * 20} r="3.5" fill={item.color} stroke="var(--rail-ink)" strokeWidth="1" />
+                  <text x={tooltipX + 24} y={42 + index * 20} fontSize="14" fill="var(--rail-ink)">
                     {item.label}: {formatValue(value)}
                   </text>
                 </g>

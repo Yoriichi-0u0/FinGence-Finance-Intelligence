@@ -8,7 +8,7 @@
 
 [See it without an account](https://fingence-financeintelligence.vercel.app/welcome) · [Sign in](https://fingence-financeintelligence.vercel.app/) · [What changed](CHANGELOG.md) · [All documents](docs/README.md)
 
-![Today, the first page: one payment in 2025 has no explanation, and a yellow card says what to do about it. Below it stands what FinGence did](docs/images/today.jpg)
+![Today, the first page: one payment has no explanation. Eleven of twelve circles, one for each month, are closed, and October is open. In coral stands the payment with what to do about it, and below it the 17 entries that are ready](docs/images/today.jpg)
 
 FinGence is a university capstone project (COS40005, Topic 21, *Finance Intelligence: AI-Driven Financial Analysis and Automated Reporting*) for the Sarawak Artificial Intelligence Centre (SAIC). It is a proof of concept of agentic AI: an assistant that looks into the figures by itself, on top of a finance system that checks everything it says.
 

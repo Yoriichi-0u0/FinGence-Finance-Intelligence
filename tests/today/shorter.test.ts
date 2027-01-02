@@ -80,7 +80,7 @@ describe('what stands open', () => {
     it('says on the closed line that entering the prepared entries is the reader\'s part, and inside that nothing is posted', () => {
         for (const c of [all.march, year, all.settled]) { const first = atFirst(draw(c)); expect(first).toMatch(/\d+ entries to enter/); expect(first).not.toMatch(/\b(settled|booked|posted|done)\b/i); expect(words(draw(c))).toContain('Your books miss these or differ from the bank. Nothing is posted.'); }
     });
-    // Counted with the words only a screen reader or paper gets. It was 561, then 420, and 2 January 2027 took the words that say a thing twice.
-    it('is little enough to take in, by the limit the other results pages keep', () => { expect(atFirst(draw(year).replace(/<svg role="img".*?<\/svg>/gs, '')).split(' ').length).toBeLessThan(420); });
+    // Counted with the words only a screen reader or paper gets. It was 561, then under 420, and since 2 January 2027 a thing is said once.
+    it('is little enough to take in, by the limit the other results pages keep', () => { expect(atFirst(draw(year).replace(/<svg role="img".*?<\/svg>/gs, '')).split(' ').length).toBeLessThan(345); });
     it('leaves nothing closed on paper', () => { for (const c of Object.values(all)) for (const [tag] of draw(c).matchAll(/<details[^>]*>/g)) expect(tag).toMatch(/data-fold|\sopen=""/); });
 });

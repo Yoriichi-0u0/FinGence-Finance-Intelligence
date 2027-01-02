@@ -26,7 +26,7 @@ There are three shelves. Start with the first.
 | Bank against books | [Reconciliation layer](architecture/reconciliation-layer-v1.md) |
 | AI matching suggestions | [Storage and activation](integration/ai06-hosted-storage.md), [who sees what](integration/ai06-rbac-role-views.md), [proposals only](integration/ai06-review-only-policy.md) |
 | Cash | [Categories](architecture/cash-classification-v1.md), [the six-month plan](architecture/cash-forecast-v2.md), [the experimental forecast](architecture/ml-forecast-v1.md), [budgets and management reports](architecture/monthly-figures-v1.md) |
-| How it looks | [The ink look, and where it comes from](architecture/neo-brutalism.md) |
+| How it looks | [The mosaic look, and where it comes from](architecture/neo-brutalism.md) |
 | Fin and AI | [AI model calls](ai-integration/ai-calls.md), [Fin's mood and controls](architecture/assistant-v3.md), [answers by Groq](architecture/fingence2-ai-m2-grounded-qa.md) |
 | Accounts and server | [Workspace and roles](architecture/workspace-roles.md), [server processing](architecture/server-processing-v1.md) |
 
