@@ -104,7 +104,7 @@ export function TeamConsole() {
                         </span>,
                     ];
                 })} />
-                <p className="px-4 pb-4 text-xs text-[var(--muted)] sm:px-5">Changing a role or turning access off signs that person out at once. A reset code lets someone who forgot their password choose a new one; making another ends the one before.</p>
+                <p className="px-4 pb-4 pt-3 text-xs text-[var(--muted)] sm:px-5">Changing a role or turning access off signs that person out at once. A reset code lets someone who forgot their password choose a new one; making another ends the one before.</p>
                 {reset ? <OneTimeCode issued={reset} path="/reset-password">Check with them first that they asked for it. Their current password works until they use it.</OneTimeCode> : null}
             </Panel>
             <Panel title="Invite someone">

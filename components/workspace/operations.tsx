@@ -76,7 +76,7 @@ export function OperationsConsole() {
                     {p.paused
                         ? <button type="button" className={primaryButton} disabled={busy} onClick={() => void act({ action: 'resume' }, 'Processing resumed.')}><CirclePlay aria-hidden="true" size={16} />Resume processing</button>
                         : <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void act({ action: 'pause', reason }, 'Processing paused.'); }}>
-                            <label className="text-sm font-medium">Reason (everyone will see it)<input className="mt-1 block min-h-11 w-96 max-w-full rounded-lg border border-[var(--border-strong)] px-3 text-sm" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Investigating wrong figures in scanned statements" /></label>
+                            <label className="min-w-0 max-w-full text-sm font-medium">Reason (everyone will see it)<input className="mt-1 block min-h-11 w-96 max-w-full rounded-lg border border-[var(--border-strong)] px-3 text-sm" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Investigating wrong figures in scanned statements" /></label>
                             <button type="submit" className={button} disabled={busy || !reason.trim()}><CirclePause aria-hidden="true" size={16} />Pause processing</button>
                         </form>}
                 </div>
