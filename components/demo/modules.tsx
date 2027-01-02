@@ -384,7 +384,7 @@ function ReportTabs({ inside, view, onSelect }: { inside: ReportView; view: Repo
     return <nav aria-label="Report type" className="mb-5 print:hidden">
         {/* Two boxes of the same width, joined. */}
         <div className="card inline-grid grid-cols-2 max-sm:grid">
-            {REPORT_TABS.map(tab => <button key={tab.id} id={`report-tab-${inside}-${tab.id}`} type="button" aria-pressed={view === tab.id} onClick={() => onSelect(tab.id)} className={`min-h-12 px-5 py-2.5 text-center text-[17px] font-bold transition-colors focus-visible:-outline-offset-4 ${view === tab.id ? 'bg-[var(--flat-yellow)] text-[var(--on-bright)] focus-visible:outline-[var(--on-bright)]' : 'hover:bg-[var(--press-hover)] hover:text-[var(--on-press)]'}`}>
+            {REPORT_TABS.map(tab => <button key={tab.id} id={`report-tab-${inside}-${tab.id}`} type="button" aria-pressed={view === tab.id} onClick={() => onSelect(tab.id)} className={`min-h-12 px-5 py-2.5 text-center text-[17px] font-bold transition-colors focus-visible:-outline-offset-4 ${view === tab.id ? 'bg-[var(--flat-yellow)] text-[var(--on-bright)] underline decoration-2 underline-offset-4 focus-visible:outline-[var(--on-bright)]' : 'hover:bg-[var(--press-hover)] hover:text-[var(--on-press)]'}`}>
                 {tab.title}
             </button>)}
         </div>

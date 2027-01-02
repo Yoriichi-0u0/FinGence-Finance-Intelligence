@@ -22,7 +22,7 @@ export function MonthsMosaic({ list, still = false, className = '' }: { list: Mo
             const [ground, bank, books, turn] = LOOK[Number(m.period.slice(5)) - 1], agrees = m.state === 'agrees', failed = m.mark === 'failed', waits = m.mark === 'waits', plain = !agrees;
             return <li key={m.period} className="relative flex min-w-0 flex-col">
                 <span aria-hidden="true" className={`grid min-h-0 flex-1 place-items-center ${many ? 'py-1.5' : waits ? 'pb-7 pt-2' : 'py-3'}`} style={{ background: waits ? flat('coral') : failed ? flat('black') : plain ? flat('white') : flat(ground) }}>
-                    <svg viewBox="-38 -38 76 76" className={`${many ? 'w-[78%]' : 'w-[62%]'} max-h-full max-w-[7rem] overflow-visible sm:max-w-[13rem] print:[&_path]:stroke-[var(--on-bright)]`}>
+                    <svg viewBox="-38 -38 76 76" className={`${many ? 'w-[78%]' : 'w-[62%]'} max-h-full max-w-[7rem] overflow-visible sm:max-w-[13rem] print:[&_path]:stroke-[var(--on-bright)] forced-colors:[&_path]:stroke-[CanvasText]`}>
                         {failed ? <><circle r="34" fill={flat('yellow')} /><path d="M0-17V5M0 16V16.1" stroke="var(--on-bright)" strokeWidth="9" strokeLinecap="square" /></>
                             : <g transform={`rotate(${agrees ? turn : 0})`}>
                                 {m.missing !== 'bank' ? <path className={still ? '' : 'half-bank'} style={{ '--i': i } as CSSProperties} d={BANK} fill={agrees ? flat(bank) : flat('black')} transform={m.missing === 'both' ? 'translate(-7 -3)' : undefined} /> : waits ? <path d="M-32-4A32 32 0 0 1 32-4" fill="none" stroke="var(--on-bright)" strokeWidth="3.5" strokeDasharray="7 6" /> : null}
