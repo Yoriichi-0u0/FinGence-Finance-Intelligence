@@ -859,6 +859,15 @@ input[aria-invalid="true"] {
     .sheet > .p-0 > .card {
       border: 0;
     }
+    /* Fin's cards, as many as there are, in one tile with a line between them. */
+    .sheet > .fin-tiles > *,
+    .sheet > .fin-tiles > * > .card {
+      margin-top: 0 !important;
+      border: 0;
+    }
+    .sheet > .fin-tiles > * + * {
+      border-top: var(--edge-w) solid var(--line);
+    }
     /* A tile that opens takes the whole row. */
     .sheet > details[open] {
       grid-column: 1 / -1 !important;

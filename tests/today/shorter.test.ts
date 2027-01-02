@@ -36,7 +36,7 @@ describe('the order', () => {
         const source = readFileSync('components/demo/today.tsx', 'utf8');
         for (const card of ['<Asking', '<FinReview', '<MonthEndCheck', '<Watching']) { expect(source.indexOf(card), card).toBeGreaterThan(source.indexOf('</Band>'));
             // The entries are the second kind of work, so nothing that Fin offers stands between them and the first.
-            expect(source.indexOf(card), card).toBeGreaterThan(source.indexOf('<Line id="entries"')); }
+            expect(source.indexOf('<Counts t'), 'the entries').toBeGreaterThan(-1); expect(source.indexOf(card), card).toBeGreaterThan(source.indexOf('<Counts t')); expect(source.indexOf(card), card).toBeLessThan(source.indexOf('id="cash"')); }
     });
 });
 

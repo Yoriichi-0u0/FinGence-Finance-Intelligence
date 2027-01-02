@@ -78,6 +78,8 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </div>
         <Sheet className="mt-4">
             <Counts t={t} />
+            {/* After both kinds of work that are left: what Fin asks and offers never stands between them, nor pushes the first off the screen. */}
+            <div className="fin-tiles relative p-0 empty:hidden"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
             {/* How far to trust the figures, before the money itself (SAIC, 12 November 2026). */}
             <a href="#how" className={`flat-black group flex flex-col justify-between gap-6 focus-visible:-outline-offset-8 focus-visible:outline-[var(--brand)] ${spanOf(4)}`}>
                 <span className="block"><Fig className="[--fig-most:4rem]">{t.confidence}</Fig> <span className="fig-say">confidence</span></span>{' '}
@@ -124,7 +126,6 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
         </Sheet>
         {/* No longer open, and it was a person who said so: the way back to it. */}
         <Told c={c} />
-        <div className="relative mt-6"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
         <footer className="mt-6"><SourceStrip context={c} /></footer>
     </div>;
 }
