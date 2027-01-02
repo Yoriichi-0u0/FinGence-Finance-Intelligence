@@ -37,7 +37,7 @@ export function ConfidenceCard({ context, className = '' }: { context: Processin
                 <p className="mt-0.5 text-sm text-[var(--muted-strong)]">{c.status !== 'MEASURED' ? c.reason : c.band === 'HIGH' ? null : band!.line}</p>
             </div>
             <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setPinned(p => !p); setHover(false); }}
-                className="press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--canvas)]">
+                className="press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--press)] px-3 text-[15px] font-bold text-[var(--on-press)] hover:bg-[var(--press-hover)]">
                 <Info aria-hidden="true" size={15} />How is this measured?
             </button>
         </div>

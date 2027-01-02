@@ -8,9 +8,11 @@ import { HORIZON, METHOD_LABEL, PATTERN_LABEL, REVENUE_RULE, type CashForecastPl
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { CandlesDrawn } from '@/components/drawn/candles';
 import { MonthsDrawn } from '@/components/drawn/months';
+import { PlanBand } from '@/components/drawn/bands';
+import { Sheet, StatTile } from '@/components/tiles';
 import { allCandlesOf } from '@/lib/drawn/candles';
 import { plannedOf } from '@/lib/drawn/candle-view';
-import { monthTick, Stat, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
+import { monthTick, Table, money, outflow, periodLabel, resultsEyebrow } from './shared';
 
 type Plan = Extract<CashForecastPlan, { status: 'AVAILABLE' }>;
 const abs = (v: string) => v.replace(/^-/, '');
@@ -32,7 +34,15 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
     const drawn = useMemo(() => { const candles = allCandlesOf(c); return candles ? { ...candles, planned: plannedOf(plan.projection), last: c.outputs.history.rows.reduce((d, r) => r.date > d ? r.date : d, '') } : null; }, [c, plan]);
 
     return <>
-        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Forecasting" />
+        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Forecasting" drawing={hasBalance ? <PlanBand had={observed.filter(v => v !== null).slice(-6)} planned={p.map((x, i) => ({ value: projected[i], low: x.low === null ? null : Number(x.low), high: x.high === null ? null : Number(x.high) }))} /> : undefined} />
+        <Sheet className="mb-6">
+            {hasBalance
+                ? <StatTile wide={6} loud tone="blue" label={`Cash at the end of ${periodLabel(end.period)}`} value={money(currency, end.balance!)} detail={end.low ? `Likely between ${money(currency, end.low)} and ${money(currency, end.high!)}` : `From ${money(currency, plan.history.at(-1)!.balance!)} at the end of ${periodLabel(plan.history.at(-1)!.period)}`} />
+                : <StatTile wide={6} loud tone="blue" label={`Change in cash to ${periodLabel(end.period)}`} value={signed(currency, end.cumulativeNet)} detail="Add a bank history with running balances to see the cash balance" />}
+            <StatTile wide={6} loud label={`Expected net, ${periodLabel(next.period)}`} value={signed(currency, next.net)} detail={next.range ? `Typically within ± ${money(currency, next.range)}` : `Receipts ${money(currency, next.receipts)} · payments ${outflow(currency, next.payments)}`} />
+            <StatTile wide={6} loud label="Regular and scheduled payments" value={outflow(currency, plan.commitments.total)} detail={`Next three months, ${periodLabel(`${plan.commitments.months[0]}/${plan.commitments.months.at(-1)}`)}`} />
+            <StatTile wide={6} loud tone="cyan" label="Tested accuracy" value={a?.receiptsWape ? `±${Number(a.receiptsWape).toFixed(1)}%` : 'Not yet tested'} detail={a ? `Receipts, over ${a.tests} months already known; a plain average missed by ${a.baseline.receiptsWape ? Number(a.baseline.receiptsWape).toFixed(1) : '—'}%` : 'Needs more months of history'} />
+        </Sheet>
         <div><Panel id="cash-balance" className="scroll-mt-20" title={hasBalance ? 'Cash balance, and where it is heading' : 'Cash movement, and where it is heading'} eyebrow={p.some(x => x.range) ? 'Shaded: the tested range' : undefined}>
             <div className="p-3 sm:p-4">{drawn ? <CandlesDrawn key={c.processingId} {...drawn} currency={currency} /> : <><LineChart ariaLabel="Observed month-end cash and the planned months ahead with their range" labels={labels} series={[
                 { label: hasBalance ? 'Month-end balance' : 'Running net movement', color: 'var(--brand)', values: [...observed, ...p.map(() => null)], fill: true },
@@ -41,14 +51,6 @@ export function CashPlanView({ c, plan, technical }: { c: ProcessingContext & { 
             ]} /><MonthsDrawn plan={plan} className="mt-5 border-t border-[var(--border)] pt-5" /></>}</div>
         </Panel></div>
 
-        <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
-            {hasBalance
-                ? <Stat plain label={`Cash at the end of ${periodLabel(end.period)}`} value={money(currency, end.balance!)} detail={end.low ? `Likely between ${money(currency, end.low)} and ${money(currency, end.high!)}` : `From ${money(currency, plan.history.at(-1)!.balance!)} at the end of ${periodLabel(plan.history.at(-1)!.period)}`} />
-                : <Stat plain label={`Change in cash to ${periodLabel(end.period)}`} value={signed(currency, end.cumulativeNet)} detail="Add a bank history with running balances to see the cash balance" />}
-            <Stat plain label={`Expected net, ${periodLabel(next.period)}`} value={signed(currency, next.net)} detail={next.range ? `Typically within ± ${money(currency, next.range)}` : `Receipts ${money(currency, next.receipts)} · payments ${outflow(currency, next.payments)}`} />
-            <Stat plain label="Regular and scheduled payments" value={outflow(currency, plan.commitments.total)} detail={`Next three months, ${periodLabel(`${plan.commitments.months[0]}/${plan.commitments.months.at(-1)}`)}`} />
-            <Stat plain label="Tested accuracy" value={a?.receiptsWape ? `±${Number(a.receiptsWape).toFixed(1)}%` : 'Not yet tested'} detail={a ? `Receipts, over ${a.tests} months already known; a plain average missed by ${a.baseline.receiptsWape ? Number(a.baseline.receiptsWape).toFixed(1) : '—'}%` : 'Needs more months of history'} />
-        </div>
 
         {plan.fewReceipts ? <p role="note" className="mt-4 rounded-2xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm leading-relaxed"><strong>A few receipts carry your year.</strong> The {plan.fewReceipts.receipts} largest were {plan.fewReceipts.share}% of all money received in the last twelve months. If one of that size comes a month early or late, the real figures will be far from this plan.</p> : null}
 

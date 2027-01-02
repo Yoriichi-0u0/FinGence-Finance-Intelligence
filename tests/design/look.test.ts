@@ -187,7 +187,7 @@ describe('the mosaic look', () => {
     it('uses coral for what needs a person and for nothing else', () => {
         // Places that may fill something with it: a payment or a month that waits, its mark in a drawing, its count, and the first page for a drawing that explains it.
         const coral = files().filter(f => /--need\b(?!-)|--flat-coral|flat-coral|flat\('coral'\)/.test(readFileSync(`components/${f}`, 'utf8'))).sort();
-        expect(coral).toEqual(['cases/both-sides.tsx', 'cases/days.tsx', 'cases/ending.tsx', 'cases/story.tsx', 'demo/modules.tsx', 'demo/reconciliation-outcome.tsx', 'demo/shared.tsx', 'demo/signal.tsx', 'demo/today.tsx', 'drawn/field.tsx', 'drawn/mosaic.tsx', 'drawn/past.tsx', 'drawn/sides.tsx', 'inbox/calendar.tsx', 'inbox/things.tsx', 'places.tsx', 'showcase/journey.tsx', 'ui.tsx', 'workspace/team-work.tsx', 'woven/cloth.tsx']);
+        expect(coral).toEqual(['cases/both-sides.tsx', 'cases/days.tsx', 'cases/ending.tsx', 'cases/story.tsx', 'demo/modules.tsx', 'demo/reconciliation-outcome.tsx', 'demo/shared.tsx', 'demo/signal.tsx', 'demo/today.tsx', 'drawn/bands.tsx', 'drawn/field.tsx', 'drawn/mosaic.tsx', 'drawn/past.tsx', 'drawn/sides.tsx', 'inbox/calendar.tsx', 'inbox/things.tsx', 'places.tsx', 'showcase/journey.tsx', 'ui.tsx', 'workspace/team-work.tsx', 'woven/cloth.tsx']);
         expect(files().filter(f => /#ff5b3a|#ffd60a/i.test(readFileSync(`components/${f}`, 'utf8')))).toEqual([]);
         for (const chart of ['charts.tsx', 'demo/analytics.tsx', 'demo/forecasting.tsx', 'drawn/river.tsx', 'woven/cash-line.tsx', 'tiles.tsx']) expect(coral, chart).not.toContain(chart);
     });

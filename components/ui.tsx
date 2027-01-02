@@ -23,7 +23,7 @@ export function PageHeader({
 }) {
   return (
     // The lower part of the yellow band (components/app-shell.tsx draws the upper part).
-    <><div className="mb-6 sm:mb-9 print:mb-6"><div className="wide-ground selvedge [--ground:var(--place)]"><header className={`dyed ${drawing ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]' : ''}`}><div className={`band-words flex min-w-0 flex-col gap-4 pb-6 pt-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8 sm:pt-9 print:p-0 ${drawing ? 'lg:pr-8' : ''}`}>
+    <><div className="mb-6 sm:mb-9 print:mb-6"><div className="wide-ground selvedge [--ground:var(--place)]"><header className={`dyed ${drawing ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]' : ''}`}><div className={`band-words flex min-w-0 flex-col gap-4 pb-6 pt-6 sm:pb-8 sm:pt-9 print:p-0 ${drawing ? 'lg:justify-end lg:gap-6 lg:pr-8' : 'sm:flex-row sm:items-end sm:justify-between'}`}>
       <div className="min-w-0">
         {/* On a screen the bar above says whose figures these are and for when. Paper has no bar. */}
         {eyebrow ? <p className="mb-1.5 hidden text-[14px] font-bold text-[var(--brand)] print:block">{eyebrow}</p> : null}

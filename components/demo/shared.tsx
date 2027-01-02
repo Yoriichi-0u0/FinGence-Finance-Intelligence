@@ -28,7 +28,7 @@ export const needButton = 'press inline-flex min-h-11 items-center justify-cente
 /** A text input or select. */
 export const field = 'min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)]';
 /** A choice (tabs, filters, segmented controls); pass the selected state. */
-export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3.5 py-1.5 text-[15px] font-semibold transition-colors ${selected ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`;
+export const chip = (selected: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border px-3.5 py-1.5 text-[15px] font-semibold transition-colors ${selected ? 'border-[var(--on-bright)] bg-[var(--flat-yellow)] text-[var(--on-bright)] underline decoration-2 underline-offset-4' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`;
 
 const DECISION: Record<Decision, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
     AUTO_ACCEPTED: { label: 'Auto-accepted · verified', className: 'border-[var(--good-line)] bg-[var(--good-soft)] text-[var(--good-ink)]', Icon: CheckCircle2 },

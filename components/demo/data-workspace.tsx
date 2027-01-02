@@ -21,7 +21,10 @@ import { AlreadyDone } from '@/components/workspace/already-done';
 import { JoinFromHere } from '@/components/workspace/join-months';
 import { DocumentEvidenceEntry } from './document-evidence';
 import { DocumentPreview } from './document-preview';
+import { PagesBand } from '@/components/drawn/bands';
 import { FilesDrawn } from '@/components/drawn/files';
+import { Sheet, StatTile } from '@/components/tiles';
+import { filesOf } from '@/lib/drawn/flows';
 import { ConfidenceCard } from './confidence';
 import { InterpretationPanel } from './interpretation-panel';
 import { FinStop } from '@/components/fin/round';
@@ -30,7 +33,7 @@ import { AT } from '@/lib/fin/guide';
 import { SetAsideDocuments } from './set-aside';
 import { SaveRun, SavedToHistory } from './save-run';
 import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
-import { Callout, DecisionBadge, PendingBadge, Stat, Table, button, chip, money, needButton, primaryButton, resultsEyebrow } from './shared';
+import { Callout, DecisionBadge, PendingBadge, Table, button, chip, money, needButton, primaryButton, resultsEyebrow } from './shared';
 import { RunTrace } from '@/components/fin/run-trace';
 
 const SAMPLE = ['demo-bank-statement-2026-03.csv', 'demo-general-ledger-2026-03.csv', 'demo-bank-history-2025-04-to-2026-03.csv'];
@@ -162,9 +165,9 @@ export default function DemoDataWorkspace() {
             </details>
         </section>;
     const chooser = <div className="space-y-4 p-4 sm:p-5">
-                    <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-4 text-center text-sm transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-                        <span className="inline-flex items-center gap-2 text-[17px] font-semibold text-[var(--brand-ink)]"><Upload aria-hidden="true" size={19} />Choose files</span>
-                        <span className="text-[14px] text-[var(--muted)]">Bank statement and general ledger, one file each or one for every month · CSV, Excel, PDF, scan or photo · up to {MAX_RUN_DOCUMENTS} files</span>
+                    <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 border-[3px] border-dashed border-[var(--on-bright)] bg-[var(--flat-yellow)] px-4 py-5 text-center text-[var(--on-bright)] transition-[filter] hover:brightness-95 has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-[var(--brand)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                        <span className="inline-flex items-center gap-3 text-[28px] font-extrabold leading-none tracking-[-0.04em] sm:text-[36px]"><Upload aria-hidden="true" size={30} strokeWidth={2.5} />Choose files</span>
+                        <span className="max-w-[62ch] text-balance text-[15px] font-medium leading-snug">Bank statement and general ledger, one file each or one for every month · CSV, Excel, PDF, scan or photo · up to {MAX_RUN_DOCUMENTS} files</span>
                         <input className="sr-only" type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg" multiple disabled={busy} onChange={e => { void choose(e.target.files); e.target.value = ''; }} />
                     </label>
                     <div role="group" aria-label="Samples" className="flex flex-wrap items-center gap-2">
@@ -257,6 +260,7 @@ export default function DemoDataWorkspace() {
             <PageHeader eyebrow={scope ? `${scope.businessName} · ${resultsEyebrow(scope)}` : 'Documents'} title={figures ? readToday(context)?.headline ?? 'Your documents are checked' : 'No result from these files'}
                 description={figures ? <a href="#process" className={inBand}>{passed} of {checks.length} checks passed</a>
                     : out?.notJoined ? <>The files do not fit together, so nothing was processed. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</> : <>No figures are shown, because a document was set aside or the documents do not belong together. The exact check is under <a href="#process" className={inBand}>Process and check</a>.</>}
+                drawing={figures ? <PagesBand files={filesOf(context)} /> : undefined}
                 actions={<div className="flex flex-wrap gap-2.5 print:hidden">{figures ? <Link href="/" className={toExplain ? needButton : primaryButton}>{toExplain ? 'See what needs you' : 'Open Today'}</Link> : null}<a href="#choose" className={button}><Upload aria-hidden="true" size={16} />Choose new files</a></div>} />
             <div className="-mt-1 space-y-4 sm:-mt-2">
                 {pausedNotice}
@@ -275,12 +279,12 @@ export default function DemoDataWorkspace() {
                     <div>
                         <FilesDrawn context={context} />
                         <ConfidenceCard context={context} />
-                        <div className="card mt-4 ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
-                    <Stat plain label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
-                    <Stat plain label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
-                    <Stat plain label="On both sides" value={sides ? String(sides.both) : 'Not compared'} detail={sides ? [entriesReady(sides.entries), ...(sides.notAtBank ? [`${sides.notAtBank} not at the bank yet`] : []), `${sides.open} open`].join(' · ') : undefined} />
-                    <Stat plain label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
-                        </div>
+                        <Sheet className="mt-6">
+                    <StatTile wide={6} loud tone="blue" label="Net movement" value={money(figures.scope.currency, figures.totals.net)} detail={`${figures.totals.rows} bank records`} />
+                    <StatTile wide={6} loud label="Bank − ledger difference" value={money(figures.scope.currency, figures.reconciliation.cashMovement.signedDifference)} detail={`Ledger ${money(figures.scope.currency, figures.reconciliation.cashMovement.ledger)}`} />
+                    <StatTile wide={6} loud label="On both sides" value={sides ? String(sides.both) : 'Not compared'} detail={sides ? [entriesReady(sides.entries), ...(sides.notAtBank ? [`${sides.notAtBank} not at the bank yet`] : []), `${sides.open} open`].join(' · ') : undefined} />
+                    <StatTile wide={6} loud tone="cyan" label="Next month, expected net" value={next ? money(figures.scope.currency, next.net) : 'Unavailable'} detail={next?.detail ?? 'Needs 7 consecutive months'} />
+                        </Sheet>
                     </div>
                     <nav aria-label="Connected results" className="mt-3 flex flex-wrap items-center gap-x-5 px-1">
                     {/* The other pages are in the bar above. */}<Link href="/ask" className="inline-flex min-h-11 items-center text-[15px] font-medium text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-4 hover:decoration-[var(--brand)]">Finance Q&A</Link>
@@ -328,9 +332,9 @@ function Steps({ current, reach, progress }: { current: Step; reach: Step; progr
     return <nav aria-label="Steps" className="mb-5">
         <ol className="card ruled grid-cols-3">{STEPS.map(({ n, label, href }) => {
             const done = n < current, here = n === current;
-            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 px-1.5 py-2.5 text-center text-sm transition-colors focus-visible:-outline-offset-4 sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--brand-soft)]' : n <= reach ? 'hover:bg-[var(--tone-part)]' : ''}`, inside = <>
-                <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold ${done ? 'bg-[var(--done)] text-[var(--on-done)]' : here ? 'bg-[var(--brand-solid)] text-white' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
-                <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--brand-ink)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-xs text-[var(--muted)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
+            const look = `flex h-full min-h-12 flex-col items-center gap-1.5 px-1.5 py-2.5 text-center text-sm transition-colors focus-visible:-outline-offset-4 sm:flex-row sm:gap-2.5 sm:px-3 sm:py-2 sm:text-left ${here ? 'bg-[var(--flat-black)]' : n <= reach ? 'hover:bg-[var(--tone-part)]' : ''}`, inside = <>
+                <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold ${done ? 'bg-[var(--done)] text-[var(--on-done)]' : here ? 'bg-[var(--flat-yellow)] text-[var(--on-bright)]' : 'bg-[var(--surface-sunken)] text-[var(--muted)]'}`}>{done ? <Check size={14} strokeWidth={3} /> : n}</span>
+                <span className="min-w-0"><span className={`block truncate font-semibold ${here ? 'text-[var(--on-deep)]' : done ? 'text-[var(--ink)]' : 'text-[var(--muted)]'}`}>{label}</span>{here && progress ? <span className="block text-xs text-[var(--on-deep)] tabular-nums">{progress.done} of {progress.total}</span> : <span className="sr-only">{done ? ' (done)' : here ? ' (current)' : ''}</span>}</span>
             </>;
             return <li key={n} className="p-0!">{n <= reach ? <a href={href} aria-current={here ? 'step' : undefined} className={look}>{inside}</a> : <span aria-current={here ? 'step' : undefined} className={look}>{inside}</span>}</li>;
         })}</ol>

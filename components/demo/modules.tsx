@@ -54,13 +54,14 @@ import { PastDrawn } from '@/components/drawn/past';
 import { RisingDrawn } from '@/components/drawn/rising';
 import { Field } from '@/components/drawn/field';
 import { SidesDrawn } from '@/components/drawn/sides';
-import { Sheet } from '@/components/tiles';
+import { FlowBand } from '@/components/drawn/bands';
+import { Sheet, StatTile } from '@/components/tiles';
 import { sidesDots, unusualDots } from '@/lib/drawn/dots';
 import { groupDigits, signedDigits } from '@/lib/poc-anomalies/format';
 import { FinStop } from '@/components/fin/round';
-import { pastOf } from '@/lib/drawn/flows';
+import { filesOf, pastOf } from '@/lib/drawn/flows';
 import { Handling } from '@/components/workspace/handling';
-import { Callout, DecisionBadge, SourceStrip, Stat, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, nextButton, outflow, periodLabel, primaryButton } from './shared';
+import { Callout, DecisionBadge, SourceStrip, Table, Unavailable, resultsEyebrow, button, chip, field, usesOwnDocuments, money, nextButton, outflow, periodLabel, primaryButton } from './shared';
 import { createManagementReport, heldBackNote } from '@/lib/reporting/management-report';
 import { renderManagementReportPdf } from '@/lib/reporting/management-report-pdf';
 
@@ -95,16 +96,19 @@ function monthlyTotals(c: Ready) {
     return months.map(p => ({ p, ...cashTotals(rows.filter(r => r.period === p)) }));
 }
 
+/** Money in and out of the statement's own months, for the band; a single month by day. */
+const bandMonths = (c: Ready) => filesOf(c).find(f => f.role === 'BANK')?.flow.steps ?? [];
+
 function Transactions({ c }: { c: Ready }) {
     const [tab, setTab] = useState<'bank' | 'ledger'>('bank'), [search, setSearch] = useState(''), [direction, setDirection] = useState(''), [page, setPage] = useState(0);
     const s = c.scope, fits = finder(search), bankTab = tab === 'bank';
     const bank = c.outputs.bankRows.filter(r => (!direction || r.direction === direction) && fits({ text: [r.rowId, r.description, r.counterparty, r.reference], date: r.date, currency: r.currency, signed: r.signedAmount }));
     const ledger = (c.outputs.ledger?.rows ?? []).filter(r => (!direction || (direction === 'Credit') === !r.signedCents.startsWith('-')) && fits({ text: [r.recordId, r.description, r.reference], date: r.date, currency: r.currency, signed: fromCents(BigInt(r.signedCents)) }));
     const found = search.trim() ? foundLine({ side: tab, here: bankTab ? bank.length : ledger.length, there: bankTab ? ledger.length : bank.length, narrowed: !!direction }) : null;
-    const totals = cashTotals(bank), rows = tab === 'bank' ? bank.length : ledger.length;
+    const totals = cashTotals(bank), rows = tab === 'bank' ? bank.length : ledger.length, longest = [totals.credits, totals.debits, totals.net].map(groupDigits).reduce((a, b) => b.length > a.length ? b : a);
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Transactions" />
-        <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 max-sm:[&>:last-child]:col-span-2"><Stat flow="in" label="Cash in" value={money(s.currency, totals.credits)} detail={`${totals.creditRows} receipts`} /><Stat flow="out" label="Cash out" value={outflow(s.currency, totals.debits)} detail={`${totals.debitRows} payments`} /><Stat label="Net movement" value={money(s.currency, totals.net)} detail={`${totals.rows} of ${c.outputs.bankRows.length} records`} /></div>
+        <PageHeader eyebrow={resultsEyebrow(s)} title="Transactions" drawing={<FlowBand months={bandMonths(c)} />} />
+        <Sheet><StatTile wide={4} tone="blue" label="Cash in" like={longest} value={money(s.currency, totals.credits)} detail={`${totals.creditRows} receipts`} /><StatTile wide={4} tone="violet" label="Cash out" like={longest} value={outflow(s.currency, totals.debits)} detail={`${totals.debitRows} payments`} /><StatTile wide={4} label="Net movement" like={longest} value={money(s.currency, totals.net)} detail={`${totals.rows} of ${c.outputs.bankRows.length} records`} />
         <Panel>
             <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 lg:flex-row lg:items-end">
                 <div role="tablist" aria-label="Document" className="flex gap-2">{(['bank', 'ledger'] as const).map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} className={chip(tab === t)} onClick={() => { setTab(t); setPage(0); }}>{t === 'bank' ? 'Bank statement' : 'General ledger'}</button>)}</div>
@@ -117,7 +121,7 @@ function Transactions({ c }: { c: Ready }) {
             {tab === 'bank' ? <Table caption="Bank statement records" phone={{ title: 3, sub: 0, value: 4 }} numeric={[4]} columns={['Date', 'Record', 'Description', 'Counterparty', 'Signed amount']} rows={bank.slice(page * PAGE, page * PAGE + PAGE).map(r => [r.date, <span key="i" className="whitespace-nowrap text-xs">{r.rowId}</span>, <span key="d" className="text-xs">{r.description}</span>, r.counterparty, <Amount key="a" currency={r.currency} value={r.signedAmount} />])} />
                 : <Table caption="General ledger cash entries" phone={{ title: 2, sub: 0, value: 4 }} numeric={[4]} columns={['Posting date', 'Entry', 'Memo', 'Reference', 'Signed amount']} rows={ledger.slice(page * PAGE, page * PAGE + PAGE).map(r => [r.date, <span key="i" className="whitespace-nowrap text-xs">{r.recordId}</span>, <span key="d" className="text-xs">{r.description}</span>, <span key="r" className="text-xs">{r.reference}</span>, <Amount key="a" currency={r.currency} value={fromCents(BigInt(r.signedCents))} />])} />}
             <Pager page={page} total={rows} onPage={setPage} />
-        </Panel>
+        </Panel></Sheet>
     </>;
 }
 
@@ -180,8 +184,8 @@ function Analytics({ c }: { c: Ready }) {
     const counterparties = <Fold title="Largest counterparties" about={multi ? 'Statement period' : 'Statement month'} say={parties[0] ? `${parties[0].name ?? NO_PAYEE} first, of ${parties.length} listed` : undefined}><Table caption="Counterparties" numeric={[1, 2, 3]} columns={['Counterparty', 'Records', 'Cash in', 'Cash out']} rows={parties.map(({ name, rows, moneyIn, moneyOut, volume }) => { const total = Number(volume) || 1; return [<span key="n" className="grid gap-1.5"><span>{name ?? NO_PAYEE}{classified && name ? <span className="ml-2 text-xs text-[var(--muted)]">{categoryOf(k!, name)}</span> : null}</span><span aria-hidden="true" className="flex h-1.5 w-full max-w-56 overflow-hidden rounded-md bg-[var(--surface-sunken)]"><span className="bg-[var(--chart-in)]" style={{ width: `${(Number(moneyIn) / total) * 100}%` }} /><span className="bg-[var(--chart-out)]" style={{ width: `${(Number(moneyOut) / total) * 100}%` }} /></span></span>, rows.length, <span key="i" className="whitespace-nowrap tabular-nums">{money(s.currency, fromCents(moneyIn))}</span>, <span key="o" className="whitespace-nowrap tabular-nums">{outflow(s.currency, fromCents(-moneyOut))}</span>]; })} /></Fold>;
     if (classified) return <ClassifiedAnalytics c={c} k={k!}>{counterparties}</ClassifiedAnalytics>;
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Analytics" description="Bank cash, not profit." />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat flow="in" label="Cash in" value={money(s.currency, o.totals.credits)} detail={`${o.totals.creditRows} bank receipts`} /><Stat flow="out" label="Cash out" value={outflow(s.currency, o.totals.debits)} detail={`${o.totals.debitRows} bank payments`} /><Stat label="Net movement" value={money(s.currency, o.totals.net)} /><Stat label="Observed months" value={String(o.history.accepted ? o.history.months.length : s.months.length)} detail={o.history.accepted ? `${o.history.months[0]} to ${o.history.months.at(-1)}` : multi ? `${s.months[0]} to ${s.months.at(-1)}` : 'Statement month only'} /></div>
+        <PageHeader eyebrow={resultsEyebrow(s)} title="Analytics" description="Bank cash, not profit." drawing={<FlowBand months={bandMonths(c)} />} />
+        <Sheet><StatTile wide={6} tone="blue" label="Cash in" value={money(s.currency, o.totals.credits)} detail={`${o.totals.creditRows} bank receipts`} /><StatTile wide={6} tone="violet" label="Cash out" value={outflow(s.currency, o.totals.debits)} detail={`${o.totals.debitRows} bank payments`} /><StatTile wide={6} label="Net movement" value={money(s.currency, o.totals.net)} /><StatTile wide={6} label="Observed months" value={String(o.history.accepted ? o.history.months.length : s.months.length)} detail={o.history.accepted ? `${o.history.months[0]} to ${o.history.months.at(-1)}` : multi ? `${s.months[0]} to ${s.months.at(-1)}` : 'Statement month only'} /></Sheet>
         <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-2">
             <Panel title={`Cash position through ${periodLabel(s.period)}`} eyebrow="Running net movement, by day"><div className="p-3 sm:p-4"><LineChart ariaLabel={`Cumulative net bank movement by day in ${periodLabel(s.period)}`} labels={days.map(x => multi ? x.d.slice(5) : x.d.slice(8))} series={[{ label: 'Running net movement', color: 'var(--brand)', values: days.map(x => x.v), fill: true }]} formatValue={v => `${Math.round(v / 1000)}K`} /></div></Panel>
             {months.length ? <Panel title="Cash in and out by month" eyebrow={o.history.accepted ? 'Verified history' : 'Statement months'}><div className="p-3"><LineChart ariaLabel="Monthly cash in, cash out and net" labels={months.map(m => m.p.slice(2))} series={[{ label: 'Cash in', color: 'var(--chart-in)', values: months.map(m => Number(m.credits)) }, { label: 'Cash out', color: 'var(--chart-out)', values: months.map(m => -Number(m.debits)) }, { label: 'Net', color: 'var(--chart-net)', values: months.map(m => Number(m.net)), dashed: true }]} /></div></Panel>
@@ -223,7 +227,7 @@ function Anomalies({ c }: { c: Ready }) {
                         </NeedCard></li>;
     return <>
         <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Anomalies" description="A reason to look, not a finding of fraud. Each square is a bank record." drawing={dots.length ? <Field dots={dots} /> : undefined}
-            actions={/* One alone says it itself, right below. */ flagged.length > 1 ? <div className="sm:text-right"><p className="text-[16px] font-semibold">Money at stake</p><p className="text-[30px] font-extrabold leading-tight tracking-[-0.045em] tabular-nums sm:text-[40px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} 
+            actions={/* One alone says it itself, right below. */ flagged.length > 1 ? <div><p className="text-[16px] font-semibold">Money at stake</p><p className="text-[30px] font-extrabold leading-tight tracking-[-0.045em] tabular-nums sm:text-[40px]">{money(c.scope.currency, fromCents(atStake))}</p></div> : null} 
             needs={flagged.length ? <section aria-labelledby="anomalies-flagged" className="wide-ground selvedge flat-coral py-5 [--ground:var(--need)] sm:py-7">
                 <h2 id="anomalies-flagged" className={flagged.length > 1 ? 'mb-3 text-[24px] font-bold leading-tight tracking-[-0.03em]' : 'sr-only'}>{flagged.length === 1 ? '1 needs you' : `${flagged.length} need you`}</h2>
                 <ol className="space-y-5">{flagged.slice(0, ON_BAND).map(flaggedCard)}</ol>
@@ -266,7 +270,7 @@ function Forecasting({ c }: { c: Ready }) {
         <PageHeader eyebrow={resultsEyebrow(s)} title="Forecasting" />
         {f.status === 'UNAVAILABLE' ? <Unavailable title="No forecast for these documents" detail={`${f.detail} Available: ${bf.history.length} month${bf.history.length === 1 ? '' : 's'}. A bank history of at least seven consecutive months for the same business and currency is needed.`} action={{ href: '/data', label: 'Open Documents' }} /> : <>
             {plan?.status === 'UNAVAILABLE' ? <Callout role="note" className="mb-5" title="No cash plan by category">{plan.reason} The six-month average below is shown instead.</Callout> : null}
-            <div className="grid gap-3 sm:grid-cols-3"><Stat flow="in" label="Expected cash in" value={money(s.currency, f.credits)} detail={periodLabel(f.period)} /><Stat flow="out" label="Expected cash out" value={outflow(s.currency, f.debits)} detail={periodLabel(f.period)} /><Stat label="Expected net" value={money(s.currency, f.net)} detail="Cash in minus cash out; the least reliable of the three" /></div>
+            <Sheet><StatTile wide={4} tone="blue" label="Expected cash in" value={money(s.currency, f.credits)} detail={periodLabel(f.period)} /><StatTile wide={4} tone="violet" label="Expected cash out" value={outflow(s.currency, f.debits)} detail={periodLabel(f.period)} /><StatTile wide={4} label="Expected net" value={money(s.currency, f.net)} detail="Cash in minus cash out; the least reliable of the three" /></Sheet>
             <div className="mt-5 grid min-w-0 gap-5 ">
                 <Panel title="Net cash by month, and next month" eyebrow={`Average of ${periodLabel(`${f.basis.first}/${f.basis.last}`)}`}><div className="p-3"><LineChart ariaLabel="Monthly net movement and next-month baseline" labels={[...bf.history.map(m => m.period.slice(2)), f.period.slice(2)]} series={[{ label: 'Observed net', color: 'var(--brand)', values: [...bf.history.map(m => Number(m.net)), null], fill: true }, { label: 'Baseline', color: 'var(--brand)', dashed: true, values: [...bf.history.map((_, i) => i === bf.history.length - 1 ? Number(bf.history[i].net) : null), Number(f.net)] }]} /></div></Panel>
                 <Panel title="How accurate this method has been" eyebrow={`Tested on ${f.tests} months already known`}><p className="border-b border-[var(--border)] px-4 py-3 text-xs leading-relaxed text-[var(--muted-strong)] sm:px-5">Average error when each method predicted a month whose real figures were already known (WAPE; lower is better). The forecast above uses the six-month average.</p><Table caption="Backtest error" numeric={[1, 2, 3]} columns={['Figure', 'Last month', '3-month average', '6-month average']} rows={(['credits', 'debits', 'net'] as const).map(m => [m === 'credits' ? 'Cash in' : m === 'debits' ? 'Cash out' : 'Net', ...(['LAST_MONTH', 'MEAN_3', 'MEAN_6'] as const).map(k => { const w = f.backtest[m].methods.find(x => x.method === k)?.wape; return w === null || w === undefined ? 'n/a' : `${w}%`; })])} /></Panel>
@@ -335,17 +339,17 @@ function Reports({ c, navigation }: { c: Ready; navigation?: ReactNode }) {
     const explained = periods.length > 1 ? periods.filter(p => p.statement.explained) : [], counted = tally(c), agree = counted && monthsAgree(counted);
     const statementOf = ({ period, statement: st }: (typeof periods)[number]) => <section key={period}><h3 className="font-semibold">Reconciliation statement (proposed){periods.length > 1 ? ` · ${periodLabel(period)}` : ''}</h3><p>{st.explained ? `Adjusted bank ${money(s.currency, st.bank.adjusted)} equals adjusted ledger ${money(s.currency, st.ledger.adjusted)}: the items below explain all of the difference.` : `${money(s.currency, st.unexplained)} of the difference is not explained by any rule.`}</p><ul className="mt-1 space-y-0.5 text-xs">{[...st.bank.items, ...st.ledger.items, ...st.other].map(i => <li key={`${i.bankRecordId}:${i.ledgerRecordIds.join('|')}`}>{STATEMENT_LABEL[i.category]} · {[i.bankRecordId, ...i.ledgerRecordIds].filter(Boolean).join(', ')} · {money(s.currency, i.adjustment)}</li>)}</ul></section>;
     return <>
-        <PageHeader eyebrow={resultsEyebrow(s)} title="Reports" actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON</button>{printable ? <button type="button" className={button} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print</button> : null}<button type="button" className={primaryButton} disabled={pdfState === 'GENERATING'} onClick={downloadPdf}><Download aria-hidden="true" size={16} />{pdfState === 'GENERATING' ? 'Preparing PDF…' : 'Download PDF'}</button></div>} />
+        <PageHeader eyebrow={resultsEyebrow(s)} title="Reports" drawing={<FlowBand months={bandMonths(c)} />} actions={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={button} onClick={download}><Download aria-hidden="true" size={16} />JSON</button>{printable ? <button type="button" className={button} onClick={() => window.print()}><Printer aria-hidden="true" size={16} />Print</button> : null}<button type="button" className={primaryButton} disabled={pdfState === 'GENERATING'} onClick={downloadPdf}><Download aria-hidden="true" size={16} />{pdfState === 'GENERATING' ? 'Preparing PDF…' : 'Download PDF'}</button></div>} />
         {navigation}
         {pdfState === 'FAILED' ? <p role="alert" className="mb-4 rounded-xl border border-[var(--warn-line)] bg-[var(--warn-soft)] px-4 py-3 text-sm text-[var(--warn-ink)]">The PDF could not be created in this browser. The report remains available below{printable ? '; use Print as a fallback' : ''}.</p> : null}
         <AiCommentary key={c.processingId} context={c} onResult={run => setAccepted(run ? { processingId: c.processingId, run } : null)} />
         {/* The figures first. On paper the report itself begins, as before. */}
-        <div className="card ruled mb-4 grid-cols-2 rounded-3xl xl:grid-cols-4 print:hidden">
-            <Stat plain flow="in" label="Cash in" value={money(s.currency, rep.cash.credits)} detail={`${rep.cash.creditRows} receipts`} />
-            <Stat plain flow="out" label="Cash out" value={outflow(s.currency, rep.cash.debits)} detail={`${rep.cash.debitRows} payments`} />
-            <Stat plain label="Net movement" value={money(s.currency, rep.cash.net)} detail="Not profit" />
-            <Stat plain label="Processing confidence" value={confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'Incomplete'} detail={confidence.status === 'MEASURED' ? confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low' : confidence.reason} />
-        </div>
+        <Sheet className="mb-6 print:hidden">
+            <StatTile wide={6} loud tone="blue" label="Cash in" value={money(s.currency, rep.cash.credits)} detail={`${rep.cash.creditRows} receipts`} />
+            <StatTile wide={6} loud tone="violet" label="Cash out" value={outflow(s.currency, rep.cash.debits)} detail={`${rep.cash.debitRows} payments`} />
+            <StatTile wide={6} loud label="Net movement" value={money(s.currency, rep.cash.net)} detail="Not profit" />
+            <StatTile wide={6} loud tone="black" label="Processing confidence" value={confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'Incomplete'} detail={confidence.status === 'MEASURED' ? confidence.band === 'HIGH' ? 'High' : confidence.band === 'CHECK' ? 'Check advised' : 'Low' : confidence.reason} />
+        </Sheet>
         <Panel title={`${periodKind} · ${s.businessName} · ${periodLabel(s.period)}`} eyebrow={`${usesOwnDocuments(c) ? c.job ? 'Your documents, processed on the FinGence server' : 'Your documents, processed locally' : 'Fictional sample documents'} · unaudited draft · not for financial publication`}>
             <div className="space-y-3.5 p-4 pt-2 text-[15px] leading-normal sm:space-y-5 sm:p-6 sm:leading-relaxed [&>section]:border-b [&>section]:border-[var(--border)] [&>section]:pb-3.5 sm:[&>section]:pb-5 [&>section:last-of-type]:border-0 [&_h3]:mb-0.5 [&_h3]:font-bold [&_h3]:text-[17px] [&_h3]:leading-snug [&_h3]:tracking-[-0.01em] sm:[&_h3]:mb-1 sm:[&_h3]:text-[18px] [&_p.text-xs]:leading-snug screen-ledger">
                 {/* How the report is made, and what the figures above say already: paper, which has neither the figures on top nor a page around it, keeps both. */}
@@ -380,7 +384,7 @@ function ReportTabs({ inside, view, onSelect }: { inside: ReportView; view: Repo
     return <nav aria-label="Report type" className="mb-5 print:hidden">
         {/* Two boxes of the same width, joined. */}
         <div className="card inline-grid grid-cols-2 max-sm:grid">
-            {REPORT_TABS.map(tab => <button key={tab.id} id={`report-tab-${inside}-${tab.id}`} type="button" aria-pressed={view === tab.id} onClick={() => onSelect(tab.id)} className={`min-h-11 px-4 py-2.5 text-left transition-colors focus-visible:-outline-offset-4 sm:px-5 ${view === tab.id ? 'bg-[var(--ink)] text-[var(--tone-section)] focus-visible:outline-[var(--tone-section)]' : 'text-[var(--muted-strong)] hover:bg-[var(--press-hover)] hover:text-[var(--ink)]'}`}>
+            {REPORT_TABS.map(tab => <button key={tab.id} id={`report-tab-${inside}-${tab.id}`} type="button" aria-pressed={view === tab.id} onClick={() => onSelect(tab.id)} className={`min-h-12 px-5 py-2.5 text-center text-[17px] font-bold transition-colors focus-visible:-outline-offset-4 ${view === tab.id ? 'bg-[var(--flat-yellow)] text-[var(--on-bright)] focus-visible:outline-[var(--on-bright)]' : 'hover:bg-[var(--press-hover)] hover:text-[var(--on-press)]'}`}>
                 {tab.title}
             </button>)}
         </div>

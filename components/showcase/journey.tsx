@@ -67,7 +67,7 @@ function Questions({ answers }: { answers: Showcase['answers'] }) {
     const [at, setAt] = useState(0), now = answers[at];
     return <>
         <div role="group" aria-label="Questions to try" className="flex flex-wrap gap-2">{answers.map((a, i) => <button key={a.question} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-            className={`min-h-11 rounded-md border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--tone-section)]' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
+            className={`min-h-11 rounded-md border px-4 py-2 text-left text-[15px] font-medium ${i === at ? 'border-[var(--on-bright)] bg-[var(--flat-yellow)] text-[var(--on-bright)] underline decoration-2 underline-offset-4' : 'border-[var(--border-strong)] bg-[var(--press)] text-[var(--on-press)] hover:bg-[var(--press-hover)]'}`}>{a.question}</button>)}</div>
         <div aria-live="polite" className="mt-4 min-h-[9rem]"><p className="text-xl font-bold leading-snug">{now.headline}</p><p className={`mt-2 ${soft}`}>{now.detail}</p></div>
     </>;
 }

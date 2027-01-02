@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { SquaresBand } from '@/components/drawn/bands';
+import { weeksOf, type DayState } from '@/lib/drawn/mornings';
 import { useId, type ReactNode } from 'react';
 import { ChevronRight, FileText, Power } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
@@ -36,7 +38,7 @@ export function InboxPage() {
     if (!data) return <><Header />{failed ? <Panel><div className="flex flex-wrap items-center justify-between gap-4 p-5"><p role="alert" className="text-[16px]">The inbox could not be loaded.</p><button type="button" className={button} onClick={() => void reload()}>Try again</button></div></Panel> : <Waiting what="Opening the inbox" shape="rows" count={4} />}</>;
     return <InboxShown data={data} name={name} admin={atLeast(viewRole ?? undefined, 'ADMIN')} paused={!!session?.fin?.paused} busy={busy} problem={problem ?? notOpened} opening={opening} onChange={c => void change(c).then(() => { if (c.action === 'TURN') arriveAt('/inbox'); })} onOpen={run => void open({ id: run, mine: false, by: null })} />;
 }
-const Header = ({ title = 'Inbox', description, actions }: { /** What this morning came to, once that is known. */ title?: string; description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow="Inbox" title={title} description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} />;
+const Header = ({ title = 'Inbox', description, actions, drawing }: { /** The mornings as squares. */ drawing?: ReactNode; /** What this morning came to, once that is known. */ title?: string; description?: ReactNode; actions?: ReactNode }) => <PageHeader eyebrow="Inbox" title={title} description={description ?? 'Papers that come in by themselves, looked at every morning before you start.'} actions={actions} drawing={drawing} />;
 const asDay = (iso: string, how: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { ...how, timeZone: 'UTC' });
 const longDay = (iso: string) => asDay(iso, { weekday: 'long', day: 'numeric', month: 'long' }), shortDay = (iso: string) => asDay(iso, { day: 'numeric', month: 'long' });
 /** From the first to the last of them, newest first in the list: "15 to 19 January". */
@@ -44,14 +46,17 @@ const span = (list: MorningView[]) => { const a = list.at(-1)!.day, b = list[0].
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const link = 'inline-flex min-h-11 items-center underline underline-offset-4';
 
+const SQUARE: Record<DayState, 'yes' | 'need' | 'quiet' | 'wrong' | 'none'> = { need: 'need', found: 'yes', quiet: 'quiet', failed: 'wrong', running: 'quiet', none: 'none' };
 /** The page by itself, drawn from what the server said. */
 export function InboxShown({ data, name, admin, paused, busy, problem, opening, onChange, onOpen }: { data: InboxView; name: string; admin: boolean; paused: boolean; busy: Change['action'] | null; problem: string | null; opening: string | null; onChange: (c: Change) => void; onOpen: (run: string) => void }) {
     const face = useFace(), panel = useFinOpen(), led = useRound()?.now, home = !panel.open, newestIs = useId(), earlierIs = useId(), { inbox } = data, { broke, running: atWork } = latest(data), running = atWork || busy === 'LOOK', { newest, failed, earlier } = byMorning(data);
+    /** A week is a column and the newest stands on the right. */
+    const { days, weeks } = weeksOf(data);
     const shown = { business: COMPANY.id, opening, busy: !!busy, onOpen, onUseful: (id: string, useful: boolean) => onChange({ action: 'USEFUL', id, useful }) };
     const turn = (on: boolean) => <button type="button" data-turn className={on ? primaryButton : button} disabled={!!busy || running} onClick={() => onChange({ action: 'TURN', on })}><Power aria-hidden="true" size={16} />{on ? 'Turn on the inbox' : 'Turn off the inbox'}</button>;
     return <div data-inbox={inbox ? 'ON' : 'OFF'}>
         <Header title={inbox && newest && standing(newest).length ? `${newThings(standing(newest).length)} ${newest.day === data.today ? 'this morning' : `in ${asDay(newest.day, { weekday: 'long' })}’s papers`}` : undefined} description={inbox ? `The bank statement and books of ${COMPANY.name}, a made-up company, come in by themselves.`
-            : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. Each morning ${name} says at most three things about them on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} />
+            : `It is off. Turned on, it receives the bank statement and the books of ${COMPANY.name}, a made-up company, every working day. Each morning ${name} says at most three things about them on Today.${admin ? '' : ' An Admin can turn it on.'}`} actions={!inbox && admin ? turn(true) : undefined} drawing={weeks.length > 1 ? <SquaresBand columns={weeks.length} squares={Array.from({ length: days }, (_, d) => weeks.toReversed().map(w => SQUARE[w[d]?.state ?? 'none'])).flat()} /> : undefined} />
         <div className="space-y-5 [&>.sr-only+*]:mt-0">
             <p role="status" className="sr-only">{newest ? `${name} has looked at the newest papers. ${standing(newest).length && standing(newest).length < newest.things.length ? `${newThings(standing(newest).length)}. ` : ''}${newestWords(newest)}` : ''}</p>
             {problem ? <p role="alert" className="text-[15px] font-medium text-[var(--warn-ink)]">{problem}</p> : null}

@@ -18,9 +18,9 @@ import { Waiting } from '@/components/waiting';
 const FIELD: Record<string, { label: string; color: string; fill: string }> = {
     date: { label: 'Date', color: 'bg-sky-100 text-sky-950', fill: 'rgba(14,165,233,0.28)' },
     description: { label: 'Description', color: 'bg-violet-100 text-violet-950', fill: 'rgba(139,92,246,0.24)' },
-    amount: { label: 'Amount', color: 'bg-emerald-100 text-emerald-950', fill: 'rgba(16,185,129,0.30)' },
-    reference: { label: 'Reference', color: 'bg-orange-100 text-orange-950', fill: 'rgba(245,158,11,0.28)' },
-    counterparty: { label: 'Counterparty', color: 'bg-rose-100 text-rose-950', fill: 'rgba(244,63,94,0.22)' },
+    amount: { label: 'Amount', color: 'bg-[var(--good-soft)] text-[var(--good-ink)]', fill: 'rgba(255,204,0,0.45)' },
+    reference: { label: 'Reference', color: 'bg-emerald-100 text-emerald-950', fill: 'rgba(16,185,129,0.30)' },
+    counterparty: { label: 'Counterparty', color: 'bg-[var(--brand-soft)] text-[var(--brand-ink)]', fill: 'rgba(0,100,240,0.24)' },
     recordId: { label: 'Record ID', color: 'bg-slate-200 text-slate-900', fill: 'rgba(100,116,139,0.25)' },
     balance: { label: 'Balance', color: 'bg-teal-100 text-teal-950', fill: 'rgba(20,184,166,0.22)' },
 };

@@ -9,9 +9,11 @@ import { ACTIVITY_LABEL, ACTIVITY_RULE, type CashClassification } from '@/lib/ca
 import { biggestChanges, cashFlowStatement, cashRatios, customerConcentration, describeChange, notCompared, operatingByMonth, type Concentration, type Ratio } from '@/lib/cash-classification/insights';
 import type { ProcessingContext } from '@/lib/demo/pipeline';
 import { RiverDrawn } from '@/components/drawn/river';
+import { SharesBand } from '@/components/drawn/bands';
+import { Sheet, StatTile } from '@/components/tiles';
 import { riverOf } from '@/lib/drawn/river';
 import { FiguresView } from './figures';
-import { Amount, monthTick, Stat, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
+import { Amount, monthTick, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
 
 const abs = (v: bigint) => v < 0n ? -v : v;
 /** Statement style: payments in brackets, as published accounts show them. */
@@ -91,14 +93,13 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
     </div>;
 
     return <>
-        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="Bank cash, not profit." />
-        {river ? <RiverDrawn river={river} currency={currency} className="card mb-4 rounded-3xl p-4 sm:p-6" /> : null}
-        <div className="card ruled grid-cols-2 rounded-3xl xl:grid-cols-4">
-            <Stat plain label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
-            <Stat plain label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
-            <Stat plain label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
-            <Stat plain label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% classified`} />
-        </div>
+        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="Bank cash, not profit." drawing={river ? <SharesBand river={river} /> : undefined} />
+        <Sheet className="mb-6">{river ? <RiverDrawn river={river} currency={currency} className="" /> : null}
+            <StatTile wide={6} loud tone="blue" label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
+            <StatTile wide={6} loud tone="black" label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% classified`} />
+            <StatTile wide={6} loud label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
+            <StatTile wide={6} loud label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
+        </Sheet>
         {c.outputs.figures ? <FiguresView f={c.outputs.figures} currency={currency} /> : null}
 
         {months.length > 1 ? <div className="mt-4"><Panel title="Operating cash, month by month" eyebrow={prior ? prior!.months.length === 12 ? `Net operating cash against the same month of ${priorName}` : `Net operating cash against ${priorName}` : 'Receipts, payments and net'}>
