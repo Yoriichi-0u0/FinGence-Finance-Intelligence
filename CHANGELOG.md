@@ -10,7 +10,7 @@ the new version and its date.
 
 ## [Unreleased]
 
-## [2.6.0] - 2026-12-31
+## [2.6.0] - 2027-01-02
 
 ### Added
 - **FinGence has a bold new look on every page:** heavy black lines, square corners, large headings and a band in the color of each place, in the style called neo-brutalism. It follows one rule: only what is for you, or can be pressed, casts a hard shadow. What needs a person stays yellow, and nothing else is. Figures stand in equal boxes, tables have lines between their columns, and dark mode has light lines and shadows. Paper keeps its thin lines, and the design of the PDF is unchanged. (#284)
