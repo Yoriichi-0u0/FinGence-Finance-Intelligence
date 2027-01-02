@@ -57,7 +57,7 @@ export function ThemeSwitch() {
           title={label}
           onClick={() => choose(value)}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-xs lg:min-h-9 font-medium transition-colors ${
-            theme === value ? "bg-[var(--surface)] text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+            theme === value ? "bg-[var(--flat-yellow)] text-[var(--on-bright)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
           }`}
         >
           <Icon aria-hidden="true" size={15} />

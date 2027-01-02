@@ -26,10 +26,10 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             <PaperFlow />
             <div className="relative flex items-center gap-3">
                 <Image src="/branding/FinGence_Logo_96.png" width={44} height={44} alt="" unoptimized className="size-10 rounded-xl ring-1 ring-white/10 lg:size-11" />
-                <span><span className="block text-[21px] font-semibold leading-6 tracking-[-0.03em]">FinGence</span><span className="block text-xs text-[var(--rail-muted)]">Finance + Intelligence</span></span>
+                <span className="text-[22px] font-bold leading-6 tracking-[-0.03em]">FinGence</span>
             </div>
             <div className="relative mt-10 hidden max-w-md lg:block">
-                <h2 className="text-[34px] font-semibold leading-[1.12] tracking-[-0.035em]">Finance and accounting papers, read by AI and checked by code.</h2>
+                <h2 className="text-balance text-[44px] font-extrabold leading-[0.98] tracking-[-0.05em] text-[var(--flat-yellow)] xl:text-[56px]">Finance and accounting papers, read by AI and checked by code.</h2>
                 <ul className="mt-8 space-y-4">{POINTS.map(({ Icon, text }) => <li key={text} className="flex gap-3 text-[15px] leading-relaxed text-[var(--rail-ink)]/90"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] ring-1 ring-inset ring-white/10"><Icon aria-hidden="true" size={17} className="text-[var(--rail-mark)]" /></span><span className="pt-1.5">{text}</span></li>)}</ul>
                 <ComingLater />
             </div>
@@ -43,7 +43,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
 }
 
 function Heading({ title, children }: { title: string; children: React.ReactNode }) {
-    return <header className="mb-6"><h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em]">{title}</h1><p className="mt-2 text-sm leading-relaxed text-[var(--muted-strong)]">{children}</p></header>;
+    return <header className="mb-6"><h1 className="text-[44px] font-extrabold leading-none tracking-[-0.05em]">{title}</h1><p className="mt-3 text-[16px] leading-relaxed text-[var(--muted-strong)]">{children}</p></header>;
 }
 // Everyone starts on Today: the team's latest work, or the first steps while there is none.
 const HOME = '/';

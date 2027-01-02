@@ -43,7 +43,7 @@ function OneStory({ slug, today, step }: At) {
         {/* Lower than the other pages' headers, so a whole step fits on a projector. */}
         <header className="wide-ground selvedge dyed mb-5 pb-3 [--ground:var(--place)] print:mb-4 print:pb-0">
             <p className="flex flex-wrap items-center gap-x-4 text-[14px] font-bold"><Link href="/cases" className="-my-2 inline-flex min-h-11 items-center gap-1.5 underline decoration-current/50 underline-offset-4 print:hidden"><ArrowLeft aria-hidden="true" size={16} />All use cases</Link><span className="tabular-nums">{n + 1} of {CASES.length}</span></p>
-            <div className="mt-1 flex flex-col gap-x-8 gap-y-1.5 lg:flex-row lg:items-baseline"><h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] lg:shrink-0 lg:text-[36px]">{c.title}</h1><p className="text-pretty text-[16px] leading-snug sm:text-[17px]">{c.shows}</p></div>
+            <div className="mt-1 flex flex-col gap-x-8 gap-y-1.5 lg:flex-row lg:items-baseline"><h1 className="text-[36px] font-extrabold leading-[0.98] tracking-[-0.045em] lg:shrink-0 lg:text-[48px]">{c.title}</h1><p className="text-pretty text-[16px] leading-snug sm:text-[17px]">{c.shows}</p></div>
         </header><FinHere />
         {told ? <StoryShown key={slug} story={told} today={today} step={step} before={before} next={next} />
             : failed ? <Panel><div className="flex flex-wrap items-center justify-between gap-4 p-5"><p role="alert" className="text-[16px]">This story could not be worked out.</p><button type="button" className={button} onClick={() => { setFailed(false); setTries(t => t + 1); }}>Try again</button></div></Panel>

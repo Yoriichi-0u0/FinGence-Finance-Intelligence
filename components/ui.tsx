@@ -30,7 +30,7 @@ export function PageHeader({
         <h1 className="text-[40px] font-extrabold leading-[0.98] tracking-[-0.045em] text-[var(--ink)] sm:text-[60px] xl:text-[68px] print:text-[40px]">
           {title}
         </h1>
-        {description ? <p className="mt-3 max-w-[46ch] text-pretty text-[16px] leading-normal text-[var(--muted)] sm:text-[18px]">{description}</p> : null}
+        {description ? <p className={`mt-3 ${drawing ? 'max-w-[46ch]' : 'max-w-[68ch]'} text-pretty text-[16px] leading-normal text-[var(--muted)] sm:text-[18px]`}>{description}</p> : null}
       </div>
       {actions ? <div className="min-w-0 max-w-full sm:w-auto sm:shrink-0">{actions}</div> : null}
     </div>{drawing ? <BandDrawing>{drawing}</BandDrawing> : null}</header></div>{needs}</div><FinHere /></>

@@ -38,13 +38,13 @@ export function TeamLatest({ otherwise }: { otherwise: ReactNode }) {
     const { businesses } = useMemo(() => teamWork(data?.runs ?? []), [data]), gaps = businesses.filter(b => b.missing.length);
     if (!signedIn || (error && !data) || (data && !businesses.length && !morning)) return otherwise;
     if (!data) return <Waiting what="Looking at the team’s work" shape="cards" />;
-    const ways = <><Link href="/data" className={found || morning?.waiting ? button : primaryButton}>Process new documents</Link><Link href="/history" className={button}>See all the team’s work</Link></>;
+    const ways = <><Link href="/data" className={found || morning?.waiting ? button : primaryButton}>New documents</Link><Link href="/history" className={button}>All work</Link></>;
     const inbox = <Link href="/inbox" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4 print:hidden">Open the inbox</Link>;
     return <section aria-labelledby="team-latest">
-        <header className="wide-ground selvedge dyed mb-11 flex flex-wrap items-end justify-between gap-x-10 gap-y-6 pb-8 [--ground:var(--place)]">
+        <header className="wide-ground selvedge dyed mb-9 flex flex-wrap items-end justify-between gap-x-10 gap-y-6 pb-8 pt-7 [--ground:var(--place)] sm:pt-10">
             <div>
-                <h1 id="team-latest" className="max-w-[18ch] text-balance text-[34px] font-extrabold leading-[1.06] tracking-[-0.03em] sm:max-w-none sm:text-[46px]">{found ? morning!.title : businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h1>
-                <p className="mt-4 max-w-[60ch] text-[16px] leading-relaxed text-[var(--muted)]">{found ? `${name} looked at the papers that came in. Every figure is checked by FinGence.` : businesses.length ? 'Open a period to see what it found and what still needs a person, or start with new documents.' : 'Nothing has been processed yet. Process a bank statement and a general ledger, and every page shows the checked results.'}</p>
+                <h1 id="team-latest" className="max-w-[18ch] text-balance text-[40px] font-extrabold leading-[0.96] tracking-[-0.05em] sm:text-[60px] xl:text-[68px]">{found ? morning!.title : businesses.length ? 'Carry on where the team left off' : 'Start with your documents'}</h1>
+                {found || businesses.length ? null : <p className="mt-4 max-w-[46ch] text-[18px] leading-snug">Process a bank statement and a general ledger, and every page shows the checked results.</p>}
             </div>
             {found ? null : <div className="flex flex-wrap gap-2.5">{ways}</div>}
         </header>

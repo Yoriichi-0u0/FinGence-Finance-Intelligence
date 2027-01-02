@@ -80,7 +80,7 @@ export function TeamConsole() {
     if (error) return <><PageHeader title="Team" /><Panel><p className="p-4 text-sm sm:p-5">{error}</p></Panel></>;
     if (!team) return <><PageHeader title="Team" /><Waiting what="Loading the team" shape="rows" count={5} /></>;
     return <>
-        <PageHeader title="Team" description={`Who can sign in to ${team.organization}, and with which role. Finance users process documents and read the results; Admins also manage Finance users and can pause processing; Superadmins also manage Admins and the AI switch.`} />
+        <PageHeader title="Team" />
         {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
         <div className="grid gap-5">
             <Panel title="Members">
@@ -108,6 +108,8 @@ export function TeamConsole() {
                 {reset ? <OneTimeCode issued={reset} path="/reset-password">Check with them first that they asked for it. Their current password works until they use it.</OneTimeCode> : null}
             </Panel>
             <Panel title="Invite someone">
+                {/* What a role may do is said where it is given. */}
+                <p className="max-w-[90ch] px-4 pt-3 text-[16px] leading-snug sm:px-6"><b className="font-bold">Finance user:</b> processes documents and reads the results. <b className="font-bold">Admin:</b> also manages Finance users and can pause processing. <b className="font-bold">Superadmin:</b> also manages Admins and the AI switch.</p>
                 <form className="flex flex-wrap items-end gap-3 p-4 sm:p-5" onSubmit={e => void sendInvite(e)}>
                     <label className="text-sm font-medium">Email<input className="mt-1 block min-h-11 w-72 max-w-full rounded-lg border border-[var(--border-strong)] px-3 text-sm" type="email" required value={invite.email} onChange={e => setInvite({ ...invite, email: e.target.value })} /></label>
                     <label className="text-sm font-medium">Role<select className={`${select} mt-1 block min-h-11`} value={invite.role} onChange={e => setInvite({ ...invite, role: e.target.value as WorkspaceRole })}>{ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>

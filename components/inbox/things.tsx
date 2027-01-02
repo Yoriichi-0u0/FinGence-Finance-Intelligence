@@ -36,7 +36,7 @@ export function Things({ morning: m, business, opening, busy, onOpen, onUseful, 
 /** The amount is what one looks for, so it stands on its own line. The words and their order stay the record's name. */
 function Title({ children }: { children: string }) {
     const cut = /^([A-Z]{3} [\d,]+\.\d{2})( .+)$/.exec(children);
-    return cut ? <><span className="block text-[27px] font-bold leading-tight tracking-[-0.02em] tabular-nums">{cut[1]}</span><span className="mt-0.5 block text-pretty text-[15px] font-medium leading-snug">{cut[2]}</span></> : <span className="block text-[17px] font-semibold leading-snug">{children}</span>;
+    return cut ? <><span className="block text-[36px] font-extrabold leading-none tracking-[-0.05em] tabular-nums"><span className="text-[0.45em] font-bold tracking-normal">{cut[1].slice(0, 3)}</span>{cut[1].slice(3)}</span><span className="mt-1.5 block text-pretty text-[16px] font-semibold leading-snug">{cut[2]}</span></> : <span className="block text-[17px] font-semibold leading-snug">{children}</span>;
 }
 
 function Card({ t, H, busy, onUseful, at, stands }: { /** Fin, while it stands on this card. */ stands?: ReactNode; t: Thing; H: 'h2' | 'h3' | 'h4'; /** Where its comments are kept. */ at: { business: string; run: string; item: string } | null } & Doing) {

@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bot, ChevronRight, CircleAlert, Cpu, Download, FileText, LoaderCircle, RefreshCw, Server, ShieldCheck } from 'lucide-react';
+import { Bot, ChevronRight, CircleAlert, Download, FileText, LoaderCircle, RefreshCw, Server, ShieldCheck } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/ui';
-import { button, chip, field, Stat, Table } from '@/components/demo/shared';
+import { button, chip, field, Table } from '@/components/demo/shared';
 import { featureLabel } from '@/lib/ai-calls/features';
 import { useWorkspace } from './context';
+import { Sheet, StatTile } from '@/components/tiles';
 import { Waiting } from '@/components/waiting';
 import { VisitSpeed } from './visit-speed';
 
@@ -88,13 +89,13 @@ export function TechnicalLog() {
     return <>
         {header}
         <div role="group" aria-label="Time range" className="mb-5 flex flex-wrap gap-2">{RANGES.map(([n, label]) => <button key={n} type="button" aria-pressed={days === n} className={chip(days === n)} onClick={() => setDays(n)}>Last {label}</button>)}</div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat icon={<Server aria-hidden="true" size={14} />} label="Runs" value={t.runs.toLocaleString()} detail={`${t.serverRuns.toLocaleString()} on the server${t.failedJobs ? ` · ${plural(t.failedJobs, 'job')} stopped` : ''}`} />
-            <Stat icon={<FileText aria-hidden="true" size={14} />} label="Documents read" value={t.documents.toLocaleString()} detail={`${(t.documents - t.documentsByAi).toLocaleString()} by fixed rules · ${t.documentsByAi.toLocaleString()} by AI`} />
-            <Stat tone={t.aiProblems ? 'warn' : undefined} icon={<Bot aria-hidden="true" size={14} />} label="AI calls" value={t.aiCalls.toLocaleString()} detail={t.aiProblems ? `${t.aiProblems.toLocaleString()} refused, failed or withheld` : 'None refused, failed or withheld'} />
-            <Stat icon={<Cpu aria-hidden="true" size={14} />} label="Estimated AI cost" value={usd(t.estimatedUsd)} detail={`${Number(t.tokens).toLocaleString()} tokens`} />
-        </div>
-        <Panel className="mt-5" title={days > 30 ? "AI calls per week" : "AI calls per day"} eyebrow={`Last ${RANGES.find(([n]) => n === days)?.[1]}`}><DailyCalls daily={data.daily} days={data.days} since={data.since} /></Panel>
+        <Sheet>
+            <StatTile wide={3} tone="blue" label="Runs" value={t.runs.toLocaleString()} detail={`${t.serverRuns.toLocaleString()} on the server${t.failedJobs ? ` · ${plural(t.failedJobs, 'job')} stopped` : ''}`} />
+            <StatTile wide={3} label="Documents read" value={t.documents.toLocaleString()} detail={`${(t.documents - t.documentsByAi).toLocaleString()} by fixed rules · ${t.documentsByAi.toLocaleString()} by AI`} />
+            <StatTile wide={3} tone={t.aiProblems ? 'black' : 'cyan'} label="AI calls" value={t.aiCalls.toLocaleString()} detail={t.aiProblems ? `${t.aiProblems.toLocaleString()} refused, failed or withheld` : 'None refused, failed or withheld'} />
+            <StatTile wide={3} label="Estimated AI cost" value={usd(t.estimatedUsd)} detail={`${Number(t.tokens).toLocaleString()} tokens`} />
+        </Sheet>
+        <Panel className="mt-6" title={days > 30 ? "AI calls per week" : "AI calls per day"} eyebrow={`Last ${RANGES.find(([n]) => n === days)?.[1]}`}><DailyCalls daily={data.daily} days={data.days} since={data.since} /></Panel>
         <div className="mb-3 mt-6 flex flex-wrap items-end gap-2">
             <div role="group" aria-label="Show" className="flex flex-wrap gap-2">{([['all', 'Everything'], ['ai', 'AI only'], ['itself', 'Started by itself'], ['problems', 'Problems']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={show === k} className={chip(show === k)} onClick={() => setShow(k)}>{label}</button>)}</div>
             <label className="ml-auto grid gap-1 text-xs font-medium text-[var(--muted-strong)]">Feature<select className={`${field} min-w-44`} value={feature} onChange={e => setFeature(e.target.value)}><option value="">All features</option>{features.map(f => <option key={f} value={f}>{featureLabel(f)}</option>)}</select></label>

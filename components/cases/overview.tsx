@@ -14,7 +14,7 @@ const date = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('e
 export function CasesPage({ today }: { /** Where the team works. */ today: string }) {
     const alone = CASES.filter(c => GLANCE[c.kind].how === 'ALONE'), reach = CASES.filter(c => GLANCE[c.kind].how !== 'ALONE'), later = countOf('PAPERS');
     return <>
-        <PageHeader eyebrow="Use cases" drawing={<SquaresBand columns={4} squares={CASES.map(c => GLANCE[c.kind].how === 'ALONE' ? 'yes' : 'need')} />} title={`FinGence works out ${inWords(alone.length)} alone. ${Upper(reach.length)} reach a person.`} description={`${Upper(CASES.length)} things that happen in an office. Choose one, and it is told day by day.`} />
+        <PageHeader eyebrow="Use cases" drawing={<SquaresBand columns={8} squares={CASES.map(c => GLANCE[c.kind].how === 'ALONE' ? 'yes' : 'need')} />} title={`FinGence works out ${inWords(alone.length)} alone. ${Upper(reach.length)} reach a person.`} description={`${Upper(CASES.length)} things that happen in an office. Choose one, and it is told day by day.`} />
         <div className="space-y-10">
             <Cases title={`${Upper(reach.length)} that reach a person`} say={`${Upper(later)} of them end by themselves, once later papers come in.`} cases={reach} />
             <Cases title={`${Upper(alone.length)} that FinGence works out alone`} say="No question is asked. Entries are prepared, and Finance posts them." cases={alone} />

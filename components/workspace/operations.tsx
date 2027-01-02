@@ -65,10 +65,10 @@ export function OperationsConsole() {
     const viewRole = workspace.viewRole ?? data.role, superadmin = viewRole === 'SUPERADMIN', p = data.processing, ai = data.ai;
     return <>
         <PageHeader title="Operations" description={`Processing runs on its own. Step in only when something is wrong.`}
-            actions={<button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button>} />
+            actions={<div className="flex flex-wrap gap-3"><Link href="/log" className={button}>Technical log</Link><button type="button" className={button} onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Refresh</button></div>} />
         {notice ? <p role="status" className="mb-4 rounded-lg card text-[var(--ink)] p-3 text-sm">{notice}</p> : null}
         <div className="grid gap-5">
-            <Panel title="Processing" eyebrow={p.paused ? 'Paused' : 'Running'}>
+            <Panel title="Processing">
                 <div className="space-y-3 p-4 text-sm sm:p-5">
                     {p.paused
                         ? <p><strong className="text-[var(--bad-ink)]">Paused</strong> since {when(p.since)}{p.by ? ` by ${p.by}` : ''}. Reason shown to everyone: “{p.reason}”. Processing, the AI and run recording refuse new requests until it is resumed.</p>
@@ -82,7 +82,7 @@ export function OperationsConsole() {
                 </div>
             </Panel>
 
-            <Panel title="AI" eyebrow={ai.enabled ? 'On' : 'Off'}>
+            <Panel title="AI">
                 <div className="space-y-3 p-4 text-sm sm:p-5">
                     {ai.enabled
                         ? <p><strong className="text-[var(--good-ink)]">On.</strong> The language model may read a document&apos;s layout and answer questions; every figure it touches is still checked by code.</p>
@@ -91,10 +91,6 @@ export function OperationsConsole() {
                         ? <button type="button" className={ai.enabled ? button : primaryButton} disabled={busy} onClick={() => void act({ action: 'ai', enabled: !ai.enabled }, ai.enabled ? 'The AI is off.' : 'The AI is on.')}>{ai.enabled ? <PowerOff aria-hidden="true" size={16} /> : <Power aria-hidden="true" size={16} />}{ai.enabled ? 'Turn the AI off' : 'Turn the AI on'}</button>
                         : <p className="text-[var(--muted)]">Only a Superadmin can turn the AI on or off.</p>}
                 </div>
-            </Panel>
-
-            <Panel title="Runs and AI calls" eyebrow="Moved">
-                <p className="p-4 text-sm sm:p-5">Every run, document and AI call, with each check, model, key, tokens and cost, is on the <Link href="/log" className="font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2">Technical log</Link>.</p>
             </Panel>
 
             <Panel title="Signed in now" eyebrow={`${data.sessions.length} open sessions`}>
