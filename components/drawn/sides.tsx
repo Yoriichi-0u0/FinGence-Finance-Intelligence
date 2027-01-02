@@ -44,7 +44,7 @@ export function SidesDrawn({ context, whole, bank, books, difference }: { contex
         <figcaption className="mt-4">
             <ul className="grid gap-y-1.5 text-[14px] sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 sm:text-[15px]">
                 <li className="flex items-center gap-2"><Mark kind="agrees" /><span><b className="font-semibold tabular-nums">{t?.both ?? n.agrees}</b> on both sides</span></li>
-                {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span>some of these across two months</span></li> : null}
+                {n.late ? <li className="flex items-center gap-2"><Mark kind="late" /><span>some across two months</span></li> : null}
                 {/* One payment can take two entries. Where the two numbers differ, both stand here, so the list below does not contradict it. */}
                 {t?.corrected ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{t.corrected}</b> corrected by {t.corrected === t.entries ? 'a ready entry' : `${t.entries} ready ${t.entries === 1 ? 'entry' : 'entries'}`}</span></li> : null}
                 {t?.notAtBank ? <li className="flex items-center gap-2"><Mark kind="waits" /><span><b className="font-semibold tabular-nums">{t.notAtBank}</b> not at the bank yet</span></li> : null}

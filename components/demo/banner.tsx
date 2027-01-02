@@ -1,52 +1,29 @@
 'use client';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Building2, Cpu, History, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { History, TriangleAlert } from 'lucide-react';
 import { arriveAt } from '@/components/arrive';
 import { useDemoProcessing } from './context';
-import { useTechnicalDetail, useWorkspace } from '@/components/workspace/context';
+import { useWorkspace } from '@/components/workspace/context';
 import { whoDid } from '@/lib/history/team';
 
 const chip = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset';
 const TONE = {
-    plain: 'bg-[var(--surface)] text-[var(--muted-strong)] ring-[var(--border)]',
     brand: 'bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-[var(--brand-line)]',
     warn: 'bg-[var(--warn-soft)] text-[var(--warn-ink)] ring-[var(--warn-line)]',
 } as const;
-function Chip({ tone = 'plain', icon, title, wraps = false, children }: { /** Words that have to be read whole, also on a phone. */ wraps?: boolean; tone?: keyof typeof TONE; icon: React.ReactNode; title?: string; children: React.ReactNode }) {
-    return <span className={`${chip} ${TONE[tone]}`} title={title}>{icon}<span className={wraps ? 'min-w-0 text-wrap' : 'min-w-0 truncate'}>{children}</span></span>;
-}
 
 /**
- * One line of status chips above every page: whose workspace this is or that it is a public demo, the saved run that is open, and
- * before there is a run what the pages are made with and where to start.
+ * What a person has to know above every page, and nothing else: the saved run that is open, with the way out of it, and that the last documents
+ * were set aside. That this is a public demo stands where files are chosen, and how a run was made behind "Processing details".
  */
 export function DemoBanner() {
-    const { status, context, savedRun, clear } = useDemoProcessing(), pathname = usePathname(), s = context?.scope;
-    const { session, enabled: workspace, loading } = useWorkspace(), technical = useTechnicalDetail();
+    const { status, context, savedRun, clear } = useDemoProcessing(), pathname = usePathname(), { session, enabled: workspace, loading } = useWorkspace();
     /** The button goes with the run it closes, so the person starts again at the top of the page. */
     const close = () => { clear(); arriveAt(pathname); };
-    // Signed-in workspace still loading its session: show nothing rather than a moment of public-demo wording.
+    // Signed-in workspace still loading its session: show nothing rather than a moment of something else.
     if (pathname === '/management' || (workspace && loading && !session)) return null;
-    const method = <Chip icon={<Cpu aria-hidden="true" size={13} />}>{session ? 'AI is off · rules only' : 'rule-based processing in your browser, not live AI'}</Chip>;
-    // Finance users (Farish, 15 Nov): the status chips are noise. Keep only what they act on: the saved run they opened
-    // (with Close) and a warning that the last documents were set aside. Admins and the public demo see every chip.
-    if (session && !technical) {
-        const savedChip = savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
-            <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null;
-        const setAside = status === 'ready' && context && !s ? <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip> : null;
-        if (!savedChip && !setAside) return null;
-        return <aside aria-label="Processing status" className="mb-5 flex flex-wrap items-center gap-1.5 print:hidden">{savedChip}{setAside}</aside>;
-    }
-    return <aside aria-label="Processing status" className="-mx-4 mb-3 [scrollbar-width:none] sm:mb-5 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 sm:[&>*]:shrink print:hidden">
-        {session ? <Chip tone="brand" icon={<Building2 aria-hidden="true" size={13} />}>{session.organization.name}</Chip>
-            : <Chip wraps icon={<ShieldAlert aria-hidden="true" size={13} />}>Public demo · do not use confidential or real financial documents</Chip>}
-        {savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
-            <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null}
-        {/* Of a run only what a person has to know up here. How it was made stands at the foot of the page (components/demo/made.tsx). */}
-        {status === 'ready' && context ? s ? null : <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" size={13} />}>Last documents quarantined</Chip>
-            // Signed in, a method describes a run, so before there is one only "AI is off" is worth saying.
-            // Today and History already offer the team's work; any other page points there.
-            : <>{session?.ai.enabled ? null : method}{pathname !== '/data' && status !== 'loading' && !(session && (pathname === '/' || pathname === '/history')) ? <Link href={session ? '/history' : '/data'} className={`touch-target ${chip} ${TONE.brand} font-semibold hover:bg-[var(--surface)]`}>{session ? 'No period is open. Choose one' : 'Nothing processed yet · open Documents'}<ArrowRight aria-hidden="true" size={13} /></Link> : null}</>}
-    </aside>;
+    const saved = savedRun && context ? <span className={`${chip} ${TONE.brand} font-semibold`}><History aria-hidden="true" size={13} />Saved run · {new Date(savedRun.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{savedRun.by ? ` · ${whoDid({ by: savedRun.by, mine: false })}` : ''}
+        <button type="button" onClick={close} className="touch-target ml-1 underline underline-offset-2" aria-label="Close the saved run">Close</button></span> : null;
+    const setAside = status === 'ready' && context && !context.scope ? <span className={`${chip} ${TONE.warn}`}><TriangleAlert aria-hidden="true" size={13} />Last documents set aside</span> : null;
+    return saved || setAside ? <aside aria-label="Processing status" className="mb-3 flex flex-wrap items-center gap-1.5 sm:mb-5 print:hidden">{saved}{setAside}</aside> : null;
 }

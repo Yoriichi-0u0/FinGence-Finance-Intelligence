@@ -55,27 +55,20 @@ export function Stat({ label, value, detail, tone, icon, flow, plain = false }: 
     </div>;
 }
 
-/** For Admins: where every figure on a page comes from (processing ID, business, period and source fingerprints). */
-export function SourceStrip({ context, made = true }: { context: ProcessingContext; /** False where the page says it itself, as Today does under how FinGence checked. */ made?: boolean }) {
+/** For Admins: where every figure on a page comes from, and how the run was made, behind one line at the foot. Paper opens it. */
+export function SourceStrip({ context }: { context: ProcessingContext }) {
     const s = context.scope, technical = useTechnicalDetail();
-    // For a Finance user the status chips above already name the business, period and currency.
     if (!technical) return null;
-    const run = <><Fingerprint aria-hidden="true" size={15} className="shrink-0" />Processing <code className="truncate font-medium">{context.processingId}</code></>, from = <>
-        {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
-        <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span className="text-[var(--muted)]">{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-md bg-[var(--surface)] px-2 py-0.5 text-[var(--muted)] ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
-        {made ? <span className="order-last w-full text-pretty text-[var(--muted)]"><MadeWords context={context} own={usesOwnDocuments(context)} /></span> : null}
-        <Link href="/data" className="-my-3.5 py-3.5 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2 sm:ml-auto">Processing details</Link>
-    </>;
-    return <>
-        {/* On a phone it is one line that opens. */}
-        <details data-fold="" className="mt-6 rounded-2xl card text-xs sm:hidden print:hidden">
-            <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 font-semibold text-[var(--brand-ink)]">{run}<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron ml-auto shrink-0 text-[var(--muted)] transition-transform" /></summary>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 pb-3">{from}</div>
-        </details>
-        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl card px-3.5 py-2.5 text-xs max-sm:hidden print:flex"><span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--brand-ink)]">{run}</span>
-            {from}
+    return <details data-fold="" className="mt-4 text-[14px] text-[var(--muted)]">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-medium hover:text-[var(--ink)]"><Fingerprint aria-hidden="true" size={16} className="shrink-0" />Processing details<ChevronRight aria-hidden="true" size={15} className="disclosure-chevron shrink-0 transition-transform" /></summary>
+        <div className="card flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3.5 py-3 text-xs">
+            <code className="break-all font-medium text-[var(--ink)]">{context.processingId}</code>
+            {s ? <span className="text-[var(--muted-strong)]">{s.businessName} ({s.businessId}) · {periodLabel(s.period)} · {s.currency}</span> : null}
+            <span className="flex min-w-0 flex-wrap gap-1.5">{context.outputs.joined.length ? <span>{sourceWords(context.outputs.report?.sources ?? []).join(' · ')}</span> : context.documents.filter(d => d.decision === 'AUTO_ACCEPTED').map(d => <span key={d.sha256} className="inline-flex min-w-0 items-center gap-1 rounded-md bg-[var(--surface)] px-2 py-0.5 ring-1 ring-inset ring-[var(--edge)]" title={d.sha256}>{d.role === 'BANK_STATEMENT' ? 'Bank' : d.role === 'GENERAL_LEDGER' ? 'Ledger' : 'History'} <code>{d.sha256.slice(0, 12)}…</code></span>)}</span>
+            <span className="w-full text-pretty"><MadeWords context={context} own={usesOwnDocuments(context)} /></span>
+            <Link href="/data" className="-my-2 py-2 font-semibold text-[var(--brand-ink)] underline decoration-[var(--brand-line)] underline-offset-2">Open Documents</Link>
         </div>
-    </>;
+    </details>;
 }
 
 /** The one empty state for results: what is missing, why, and (when there is one) the single thing to do about it. */

@@ -10,8 +10,10 @@ export function PageHeader({
   needs,
 }: {
   title: string;
+  /** Only what the title does not say already: a fact, a limit, a choice. */
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /** For paper only: whose figures, and for when. */
   eyebrow?: React.ReactNode;
   /** What needs a person on this page. It stands on the band right under the title, so it is the first thing seen. */
   needs?: React.ReactNode;
@@ -20,8 +22,8 @@ export function PageHeader({
     // The lower part of the band in the colour of the place (components/app-shell.tsx draws the upper part).
     <><div className="wide-ground selvedge mb-6 pb-5 [--ground:var(--place)] sm:mb-8 print:mb-6 print:pb-0"><header className="dyed flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {/* On a phone the bar above already says whose figures these are and for when. */}
-        {eyebrow ? <p className="mb-1.5 text-[14px] font-bold text-[var(--brand)] max-sm:sr-only">{eyebrow}</p> : null}
+        {/* On a screen the bar above says whose figures these are and for when. Paper has no bar. */}
+        {eyebrow ? <p className="mb-1.5 hidden text-[14px] font-bold text-[var(--brand)] print:block">{eyebrow}</p> : null}
         <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px] print:text-[40px]">
           {title}
         </h1>

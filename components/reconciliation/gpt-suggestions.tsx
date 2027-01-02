@@ -54,7 +54,9 @@ export function GPTSuggestionsView({state:input,reviewControls}:{state:GPTEviden
  // Nothing to decide yet: one line says why, and how to read a suggestion waits inside. Suggestions themselves are never folded away.
  // The status is announced from outside the line, because a screen reader takes what is inside a summary as the name of a button.
  if(state.status!=='ready'){
-  const said=state.status==='loading'?'Loading saved suggestions...':state.status==='generating'?'Generating GPT suggestions...':state.status==='empty'?'No saved suggestions are available.':state.status==='unavailable'?'Saved suggestions are unavailable. Please contact your administrator if this continues.':'Suggestions could not be loaded. No results are shown.';
+  // Nothing to show and nothing to do: then there is no row. While suggestions are being made, or when loading them failed, the row says so.
+  if(state.status==='empty'||state.status==='unavailable'||state.status==='loading')return null;
+  const said=state.status==='generating'?'Generating suggestions…':'Suggestions could not be loaded.';
   return <><p role={state.status==='error'?'alert':'status'} className="sr-only">{said}</p>
    <Fold sign="looked" title="GPT Matching Suggestions" say={state.status==='generating'?`${said} ${WAIT}`:said}><div className="space-y-3 p-4 sm:p-5">{notices}{important}</div></Fold></>;
  }

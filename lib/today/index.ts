@@ -45,7 +45,7 @@ export type Month = { period: string; name: string; state: Extract<StitchKind, '
 export type Today = {
     business: string; currency: string; period: string; headline: string; woven: Woven;
     compared: { bank: number; books: number; both: number };
-    open: Open[]; /** The open ones in words, as in the headline: "one payment", "six records". Null when nothing is open. */ openAs: string | null; notes: Note[];
+    open: Open[]; notes: Note[];
     settled: { label: string; value: string; href: string; kind?: StitchKind }[];
     confidence: string; high: boolean; checks: { passed: number; total: number };
     entries: { title: string; count: number; waiting: number; /** What the waiting ones wait for, in one sentence. They are for records that already need a person, so it never sounds like a second thing. Empty where none waits. */ waits: string; groups: { what: string; how: string; amount: string; check?: string }[] } | null;
@@ -72,11 +72,14 @@ export function periodName(months: string[]): string {
     return first.endsWith('-01') && last.endsWith('-12') ? first.slice(0, 4) : `${monthName(first, false)} to ${monthName(last)}`;
 }
 
+/** The last step, which a page with its own button for it need not say. */
+const UPLOAD = ' Then upload the new ledger on Documents.';
+export const withoutUpload = (needs: string) => needs.endsWith(UPLOAD) ? needs.slice(0, -UPLOAD.length) : needs;
 /** What stands out about a payment pattern, then what to do about it. */
 const whyAndWhat = (p: ReturnType<typeof toCheck>) => p ? `${p.saw[0].toUpperCase()}${p.saw.slice(1)}. ${p.check}` : undefined;
 const needs = (r: NeedsYouRecord, check: string | undefined) => check ? `${check}${r.reconciliation === 'UNIDENTIFIED' ? ' It is not in your books either: do not record it before you know.' : r.reconciliation === 'UNEXPLAINED' ? ' The entry in your books does not agree with it: compare the two as well.' : ''}`
-    : r.reconciliation === 'UNIDENTIFIED' ? 'Not in your books. Find out what it was for and enter it in your accounting system. Then upload the new ledger on Documents.'
-    : r.reconciliation === 'UNEXPLAINED' ? 'No rule explains it. Compare it with the original papers and correct your books. Then upload the new ledger on Documents.'
+    : r.reconciliation === 'UNIDENTIFIED' ? `Not in your books. Find out what it was for and enter it in your accounting system.${UPLOAD}`
+    : r.reconciliation === 'UNEXPLAINED' ? `No rule explains it. Compare it with the original papers and correct your books.${UPLOAD}`
     : 'It looks unusual, and your books could not settle it. Check it against the original papers.';
 
 export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, string>, needing: Open[]): Today['entries'] {
@@ -85,7 +88,7 @@ export function entriesOf(r: ReconciliationOutcome | null, payee: Map<string, st
     const all = r?.entries ?? [], named = all.filter(e => !isUnidentified(e)), waiting = all.length - named.length, alone = needing.length === 1 && waits.length === 1 && waiting === 1 ? needing[0] : null;
     if (!named.length) return null;
     return {
-        title: `${named.length} ${many(named.length, 'entry is', 'entries are')} prepared for your books`, count: named.length, waiting,
+        title: `${named.length} ${many(named.length, 'entry', 'entries')} to enter`, count: named.length, waiting,
         waits: !waiting ? '' : alone ? `The entry for ${alone.payee} ${untilKnown(1)}.` : `${inWords(waiting)} more ${many(waiting, 'entry', 'entries')} ${untilKnown(waiting)}${!waits.length ? '' : waits.length > 1 ? ': they are among those that need you' : ': it is one of those that need you'}.`,
         groups: entryGroups(named, payee).map(({ what, how, amount, check }) => ({ what, how, amount, ...(check ? { check } : {}) })),
     };
@@ -165,13 +168,13 @@ export function readToday(c: ProcessingContext | null): Today | null {
 
     const count = tally(c), both = count?.both ?? 0, waiting = count?.notAtBank ?? 0, entries = entriesOf(o.resolution, payee, open), known = o.anomalyResolution?.corroborated ?? 0, checks = [...c.stages.flatMap(x => x.checks), ...ocrChecks(c)];
     return {
-        business: s.businessName, currency: s.currency, period, headline, woven, open, openAs: n ? `${inWords(n).toLowerCase()} ${many(n, kind)}` : null, notes, high, entries,
+        business: s.businessName, currency: s.currency, period, headline, woven, open, notes, high, entries,
         compared: { bank: o.bank!.rows.length, books: o.ledger!.rows.length, both },
         settled: [
             { label: 'On both sides', value: String(both), kind: 'agrees' as const, href: '/transactions' },
             ...(entries ? [{ label: 'Entries prepared', value: String(entries.count), kind: 'drafted' as const, href: '#entries' }] : []),
             ...(waiting ? [{ label: KIND.waiting.title, value: String(waiting), kind: 'waiting' as const, href: '/reconciliation#reconciliation-outcome' }] : []),
-            ...(known ? [{ label: 'Looked unusual, in your books', value: String(known), href: '/anomalies' }] : []),
+            ...(known ? [{ label: 'Unusual, but in your books', value: String(known), href: '/anomalies' }] : []),
         ],
         confidence: confidence.status === 'MEASURED' ? `${confidence.percent}%` : 'No figure', checks: { passed: checks.filter(x => x.passed).length, total: checks.length },
         spending: spendingBriefly(spendingOf(o)), cash: cashOf(c, o.totals), months: monthsOf(count),
