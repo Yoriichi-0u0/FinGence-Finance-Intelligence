@@ -37,6 +37,7 @@ The ink look (31 December 2026) kept color almost only for what needs a person: 
 
 - How far to trust the figures stands before the money, because SAIC asked for that on 12 November 2026.
 - The page is a little deeper than the first pale yellow, so page and sections also differ for color-blind people.
+- A kind of money keeps one color on every drawing of a run. That needed a fifth and a sixth color beside those of the logo: bronze and gray, used for nothing else.
 - The six colors of the charts are not the exact blocks: they were searched until every pair can be told apart, also by red-blind and green-blind people, and each can be seen on white and on the page.
 
 ## In the dark

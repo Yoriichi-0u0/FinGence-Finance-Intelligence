@@ -12,6 +12,7 @@ import { RiverDrawn } from '@/components/drawn/river';
 import { SharesBand } from '@/components/drawn/bands';
 import { Sheet, StatTile } from '@/components/tiles';
 import { riverOf } from '@/lib/drawn/river';
+import { weave } from '@/lib/woven/stitches';
 import { FiguresView } from './figures';
 import { Amount, monthTick, Unavailable, button, money, periodLabel, resultsEyebrow } from './shared';
 
@@ -62,7 +63,7 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
     const currency = c.scope.currency, prior = k.prior, priorName = prior ? short(prior.months) : null, nowName = short(k.current.months);
     const statement = useMemo(() => cashFlowStatement(k), [k]), changes = useMemo(() => biggestChanges(k), [k]), missing = useMemo(() => notCompared(k), [k]);
     const ratios = useMemo(() => cashRatios(k), [k]), customers = useMemo(() => customerConcentration(k), [k]), months = useMemo(() => operatingByMonth(k), [k]);
-    const river = useMemo(() => riverOf(k), [k]);
+    const river = useMemo(() => riverOf(k), [k]), woven = useMemo(() => weave(c), [c]);
     const act = k.current.activities, net = BigInt(k.current.netCents), op = statement.find(s => s.activity === 'OPERATING');
     const payments = (op?.payments ?? []).filter(l => l.current !== 0n).slice(0, 8), receipts = (op?.receipts ?? []).filter(l => l.current !== 0n).slice(0, 6);
     const kpi = (a: 'OPERATING' | 'INVESTING' | 'FINANCING') => { const cur = BigInt(act[a].netCents), was = prior ? BigInt(prior.activities[a].netCents) : null; return { cur, detail: was === null ? undefined : `${priorName}: ${acct(currency, was)}` }; };
@@ -93,10 +94,10 @@ export function ClassifiedAnalytics({ c, k, children }: { /** One more section a
     </div>;
 
     return <>
-        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="Bank cash, not profit." drawing={river ? <SharesBand river={river} /> : undefined} />
-        <Sheet className="mb-6">{river ? <RiverDrawn river={river} currency={currency} className="" /> : null}
+        <PageHeader eyebrow={resultsEyebrow(c.scope)} title="Analytics" description="Bank cash, not profit." drawing={river ? <SharesBand river={river} woven={woven} /> : undefined} />
+        <Sheet className="mb-6">{river ? <RiverDrawn river={river} woven={woven} currency={currency} className="flat-black" /> : null}
             <StatTile wide={6} loud tone="blue" label="Net cash from operating activities" value={acct(currency, o.cur)} detail={o.detail} />
-            <StatTile wide={6} loud tone="black" label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% classified`} />
+            <StatTile wide={6} loud tone={river ? 'yellow' : 'black'} label="Net movement in cash" value={acct(currency, net)} detail={`${k.current.booksShare ?? '0'}% classified`} />
             <StatTile wide={6} loud label="Investing activities" value={acct(currency, i.cur)} detail={i.detail ?? 'Equipment and other long-term assets'} />
             <StatTile wide={6} loud label="Financing activities" value={acct(currency, f.cur)} detail={f.detail ?? 'Loans, dividends and capital'} />
         </Sheet>

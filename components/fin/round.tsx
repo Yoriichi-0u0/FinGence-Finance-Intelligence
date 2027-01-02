@@ -72,7 +72,7 @@ export function RoundProvider({ children }: { children: ReactNode }) {
     const value = useMemo((): Round => {
         const passed = led?.passed ?? [], next = nextOf(stops, passed), here = led && stops.find(s => s.key === led.stop.key), go = (stop: Stop | null, been: string[]) => { came.current = false; to(stop, been); };
         return { stops, now: led && { ...(here ?? led.stop), on: led.on }, over: stands === 'OVER', taken: !!here && here.why !== led.stop.why, next, place: placeOf(stops, passed), start: () => go(stops[0] ?? null, []), goOn: () => go(next, passed),
-            end: () => { go(null, []); requestAnimationFrame(() => (document.querySelector<HTMLElement>('[data-fin-offer]') ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
+            end: () => { go(null, []); requestAnimationFrame(() => ([...document.querySelectorAll<HTMLElement>('[data-fin-offer]')].find(e => e.getClientRects().length) ?? document.getElementById('ask-fin'))?.focus({ preventScroll: true })); } };
     }, [stops, led, stands, to]);
     const { end } = value, out = !!led, then = led && nextOf(stops, led.passed)?.page, ahead = then && then !== page ? then : null;
     // The next page is fetched while Fin still stands here, so that it does not run into a wait.
@@ -240,6 +240,11 @@ export function FinHere() {
 }
 
 /** Fin's own offer, where it already stands: one button, and nothing moves before it is pressed. Not in quiet mode, unless `always`. `keeps`: its room stays while Fin is out, so nothing beside it jumps. */
+/** Whether Fin has something to lead to, so a page can keep a place for the button (`FinOffer`), also while Fin is on its way. */
+export function useFinOffers() {
+    const round = useRound(), fin = useFin(), first = round?.stops[0];
+    return !!round && !!first && (!!round.now || !(fin?.prefs.quiet || first.kind === 'BEGIN'));
+}
 export function FinOffer({ always = false, keeps = false, onStart, className = '' }: { always?: boolean; keeps?: boolean; onStart?: () => void; className?: string }) {
     const round = useRound(), fin = useFin(), { character } = useContext(AssistantLook), first = round?.stops[0];
     if (!round || (round.now && !keeps) || !first || (!always && (fin?.prefs.quiet || first.kind === 'BEGIN'))) return null;

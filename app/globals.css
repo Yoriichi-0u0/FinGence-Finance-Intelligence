@@ -27,6 +27,9 @@
   --flat-black: #0a0a12;
   --flat-white: #ffffff;
   --flat-coral: #ff5b3a;
+  /* Only for kinds of money, beside the colors of the logo (components/woven/kinds.ts). */
+  --flat-bronze: #b88a00;
+  --flat-gray: #8a8895;
   --on-bright: #0a0a12;
   --on-deep: #ffffff;
 
@@ -59,7 +62,7 @@
   --heavy: 600;
   --bold: 600;
 
-  /* The threads: one color for each kind of money in the cloth, and the bare warp behind it. Charts use the same ones. Any
+  /* The threads: one color for each kind of money in the cloth, and the bare warp behind it. None is yellow, which is what was kept. Charts use the same ones. Any
      two can touch, so tests/design/look.test.ts checks every pair, also as red-green color-blind people see them. */
   --thread-1: #006cff;
   --thread-2: #0a0a12;
@@ -193,10 +196,10 @@
     --border-strong: #a5a4b1;
     --hard: #77768a;
     --thread-1: #2f78ff;
-    --thread-2: #ffcc00;
+    --thread-2: #ffffff;
     --thread-3: #bd98ff;
     --thread-4: #5fe2ff;
-    --thread-5: #ffffff;
+    --thread-5: #b88a00;
     --thread-6: #8a8895;
     --on-thread-1: #0a0a12;
     --on-thread-2: #0a0a12;
@@ -250,10 +253,10 @@
     --border-strong: #a5a4b1;
     --hard: #77768a;
     --thread-1: #2f78ff;
-    --thread-2: #ffcc00;
+    --thread-2: #ffffff;
     --thread-3: #bd98ff;
     --thread-4: #5fe2ff;
-    --thread-5: #ffffff;
+    --thread-5: #b88a00;
     --thread-6: #8a8895;
     --on-thread-1: #0a0a12;
     --on-thread-2: #0a0a12;
@@ -419,10 +422,10 @@
     --border: #555662;
     --border-strong: #a5a4b1;
     --thread-1: #2f78ff;
-    --thread-2: #ffcc00;
+    --thread-2: #ffffff;
     --thread-3: #bd98ff;
     --thread-4: #5fe2ff;
-    --thread-5: #ffffff;
+    --thread-5: #b88a00;
     --thread-6: #8a8895;
     --on-thread-1: #0a0a12;
     --on-thread-2: #0a0a12;
@@ -935,6 +938,43 @@ input[aria-invalid="true"] {
 [data-band]:has(nav, aside) + * .band-words {
   padding-top: 0.75rem;
 }
+/* Beside the words, the drawing of a band is as high as all of it: also past the tabs and the line of a saved run above the title, which are as
+   high as said here. And it ends at the edge of the screen, however wide that is, or of the column beside Fin (`--page`, components/app-shell.tsx). */
+@media screen and (min-width: 64rem) {
+  [data-band]:has(.dyed > nav) {
+    --above: 4.25rem;
+  }
+  [data-band]:has(.dyed > aside) {
+    --above: 4rem;
+  }
+  [data-band]:has(.dyed > nav):has(.dyed > aside) {
+    --above: 7.25rem;
+  }
+  [data-band]:not(:has(> aside)):has(.dyed > :is(nav, aside)) {
+    height: var(--above);
+  }
+  [data-band]:not(:has(> aside)):has(.dyed > nav) + * {
+    --above: 4.25rem;
+  }
+  [data-band]:not(:has(> aside)):has(.dyed > aside) + * {
+    --above: 4rem;
+  }
+  [data-band]:not(:has(> aside)):has(.dyed > nav):has(.dyed > aside) + * {
+    --above: 7.25rem;
+  }
+  .band-drawing {
+    margin-top: calc(-1 * var(--above, 0px));
+    margin-right: calc(min(0px, (92.5rem - var(--page, 100vw)) / 2) - var(--band-side, 1.5rem));
+  }
+}
+@media screen and (min-width: 80rem) {
+  .band-drawing {
+    --band-side: 2.5rem;
+  }
+  .beside-fin {
+    --page: calc(100vw - 400px);
+  }
+}
 /* The end of a band: one heavy line. */
 .selvedge {
   z-index: 1;
@@ -1442,8 +1482,8 @@ details[open] > summary .disclosure-chevron {
 .paper-flow ~ * { text-shadow: 0 0 18px var(--rail), 0 0 6px var(--rail); }
 .paper-flow-anchor {
   position: absolute;
-  left: max(52%, calc(100% - 210px));
-  top: 30%;
+  left: max(52%, calc(74% - 54px));
+  top: calc(50% - 50px);
   width: 108px;
   height: 108px;
 }
@@ -1462,26 +1502,26 @@ details[open] > summary .disclosure-chevron {
   position: absolute;
   top: 116px;
   left: 50%;
-  width: 220px;
-  margin-left: -110px;
+  width: 280px;
+  margin-left: -140px;
   text-align: center;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 18px;
   color: var(--rail-muted);
 }
 .paper-flow-badge {
   position: absolute;
-  top: 134px;
+  top: 136px;
   left: 50%;
-  width: 160px;
-  margin-left: -80px;
+  width: 200px;
+  margin-left: -100px;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   color: var(--rail-good);
   opacity: 0;
 }
@@ -1492,31 +1532,26 @@ details[open] > summary .disclosure-chevron {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 32px;
   padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--rail-ink) 16%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--rail-ink) 7%, var(--rail));
-  font-size: 11px;
+  background: var(--flat-yellow);
+  font-size: 14px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   white-space: nowrap;
-  color: var(--rail-ink);
+  color: var(--on-bright);
   opacity: 0;
 }
-.paper-flow-out svg { color: var(--rail-mark); }
 [data-step="still"] .paper-flow-badge,
 [data-step="still"] .paper-flow-out { opacity: 1; }
 .paper-flow-paper {
   position: absolute;
   top: 0;
   left: 0;
-  width: 120px;
-  height: 76px;
-  padding: 10px 11px;
-  border: 1px solid color-mix(in srgb, var(--rail-ink) 18%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--rail-ink) 9%, var(--rail));
+  width: 148px;
+  height: 88px;
+  padding: 12px 14px;
+  background: var(--flat-white);
   box-shadow: 0 14px 30px rgb(0 0 0 / 0.35);
   opacity: 0;
 }
@@ -1525,10 +1560,10 @@ details[open] > summary .disclosure-chevron {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 16px;
-  color: var(--rail-ink);
+  line-height: 18px;
+  color: var(--on-bright);
 }
 .paper-flow-lines {
   display: grid;
@@ -1537,9 +1572,8 @@ details[open] > summary .disclosure-chevron {
 }
 .paper-flow-lines i {
   display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--rail-ink) 22%, transparent);
+  height: 5px;
+  background: var(--flat-cyan);
 }
 .paper-flow-lines i:nth-child(2) { width: 78%; }
 .paper-flow-lines i:nth-child(3) { width: 56%; }

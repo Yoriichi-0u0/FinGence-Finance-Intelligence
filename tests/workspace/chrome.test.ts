@@ -122,7 +122,7 @@ describe('page chrome by role', async () => {
     });
     it('on a phone the band of the sign-in page stays at the top, and never over the box that takes the focus', () => {
         const page = renderToStaticMarkup(createElement(AuthLayout, null, 'form')).replaceAll('&amp;', '&');
-        expect(page).toMatch(/<section class="[^"]*max-lg:sticky/); expect(page).toContain('max-lg:[&_:is(input,button,a)]:scroll-mt-32');
+        expect(page).toMatch(/<div class="[^"]*\bsticky top-0 [^"]*\blg:hidden/); expect(page).toContain('max-lg:[&_:is(input,button,a)]:scroll-mt-32');
     });
     it('the sign-in page is branded and makes no claim the system cannot keep', () => {
         const page = as(null, createElement(AuthLayout, null, createElement(SignIn)));

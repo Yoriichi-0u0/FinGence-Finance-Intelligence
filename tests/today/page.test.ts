@@ -12,7 +12,7 @@ import { booksStopInFebruary, flagging, run, SAMPLES, settled } from './samples'
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }) }));
 const { DemoProcessingProvider } = await import('../../components/demo/context');
 const { DemoModule, isReady } = await import('../../components/demo/modules');
-const { cardsIn } = await import('../../components/demo/today');
+const { Band, cardsIn } = await import('../../components/demo/today');
 const { MonthsMosaic } = await import('../../components/drawn/mosaic');
 const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
 const draw = (c: ProcessingContext) => { if (!isReady(c)) throw Error('no results'); return renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'today', context: c }))); };
@@ -65,7 +65,7 @@ describe('the page', () => {
     // People who saw the page for the first time took a second button beside the card for the same thing, and the cloth for decoration.
     it('has one thing to press on the band, and a cloth that says what its shapes are', () => {
         const band = bandOf(html); expect(band.match(/See details/g)).toHaveLength(1); expect(html.match(/See details/g)).toHaveLength(1);
-        const source = readFileSync('components/demo/today.tsx', 'utf8'); expect(source.match(/<FinOffer/g)).toHaveLength(1); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('</Band>'));
+        const source = readFileSync('components/demo/today.tsx', 'utf8'); /* One over the sheet where it is narrow, and one in it where there is room; never both in sight. */ expect(source.match(/<FinOffer/g)).toHaveLength(2); expect(source).toMatch(/@\[56rem\]:hidden"><FinOffer/); expect(source).toMatch(/guide=\{offers \? <div className=\{`[^`]*@max-\[56rem\]:hidden/); expect(source.indexOf('<FinOffer')).toBeGreaterThan(source.indexOf('</Band>'));
         expect(text).toContain('A bigger shape is more money.');
     });
     // The owner, 31 December 2026, about the woven picture: "Move it down". Nobody who saw the page for the first time needed it to find the problem.
@@ -94,13 +94,19 @@ describe('the page', () => {
         expect(bandOf(draw(several)).match(/See details/g)).toHaveLength(3); expect(picture(several).match(/<circle/g)).toHaveLength(5); expect(picture(year).match(/<circle/g)).toHaveLength(1); expect(picture(year)).toMatch(/bg-\[var\(--need\)\][^"]*">October</); expect(picture(march)).not.toMatch(/<circle|--need\)/);
     });
     it('puts as many cards beside each other as have room to be read, and never more than three', () => {
-        expect([288, 326, 358, 398, 736, 880, 980, 1200, 2000].map(cardsIn)).toEqual([1, 2, 2, 2, 2, 2, 3, 3, 3]);
-        for (let room = 240; room < 1400; room++) { const n = cardsIn(room); expect((room - 12 * (n - 1)) / n, `${room}`).toBeGreaterThanOrEqual(140); expect(n).toBeGreaterThanOrEqual(cardsIn(room - 1)); }
+        expect([288, 326, 358, 398, 611, 612, 736, 880, 924, 1200, 2000].map(cardsIn)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3]);
+        for (let room = 240; room < 1400; room++) { const n = cardsIn(room); expect((room - 12 * (n - 1)) / n, `${room}`).toBeGreaterThanOrEqual(Math.min(room, 300)); expect(n).toBeGreaterThanOrEqual(cardsIn(room - 1)); }
         // The most serious first, as Fin's round has them, and not by date.
         const many = flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId)), seen = words(bandOf(draw(many))), first = readToday(many)!.open.slice(0, 3).map(o => seen.indexOf(`${o.payee} MYR ${o.amount}`)); expect(Math.min(...first)).toBeGreaterThan(-1); expect(first).toEqual([...first].sort((a, b) => a - b));
         // Never cut by a page break, and as high as each other however long their words are.
         const band = bandOf(draw(flagging(year, year.outputs.bankRows.slice(0, 24).map(r => r.rowId)))); expect(/<ul [^>]*aria-label="Needs you"[^>]*>/.exec(band)![0]).toContain('print:break-inside-avoid'); expect(band.match(/<li [^>]*grid-rows-subgrid/g)).toHaveLength(3);
         expect(band.indexOf('22 more need you')).toBeLessThan(band.indexOf('aria-label="Needs you"'));
+    });
+    it('gives a phone one payment in a row, with the amount beside the name, and says what to do once where it is the same for all', () => {
+        const some = readToday(flagging(settled(year), year.outputs.bankRows.slice(0, 5).map(r => r.rowId)))!.open, at = (open: typeof some, start: number) => words(renderToStaticMarkup(createElement(Band, { open, currency: 'MYR', start, still: true, words: null } as unknown as Parameters<typeof Band>[0], (() => null) as never)));
+        const same = some.map(o => ({ ...o, needs: 'Find out what it was for.' })), phone = at(same, 358); for (const o of same.slice(0, 3)) expect(phone).toContain(`${o.payee} MYR ${o.amount} ${o.date} See details`);
+        expect(phone.match(/Find out what it was for\./g)).toHaveLength(1); expect(phone).toContain('The first three are here. 2 more need you');
+        const own = same.map((o, i) => ({ ...o, needs: `Reason ${i}.` })), each = at(own, 358); for (const o of own.slice(0, 3)) expect(each).toContain(`${o.amount} ${o.date} See details ${o.needs}`);
     });
     it('has an entry waiting only for records that need somebody, one for each, and names the payee only where there is one of both', () => {
         for (const c of [march, quarter, year, settled(year), flagging(year, year.outputs.bankRows.slice(0, 5).map(r => r.rowId))]) {

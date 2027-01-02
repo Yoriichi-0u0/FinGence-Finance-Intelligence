@@ -37,8 +37,8 @@ export function PageHeader({
   );
 }
 
-/** Flush with the right edge of the screen and with the bar above it: it takes back the margins that the page gives its words (components/app-shell.tsx). */
-export const BandDrawing = ({ children }: { children: React.ReactNode }) => <div className="-mx-4 border-t-[3px] border-[var(--dye-line)] sm:-mx-6 lg:ml-0 lg:border-l-[3px] lg:border-t-0 xl:-mr-10 min-[1481px]:border-r-[3px] print:m-0 print:border-0 [&>*]:h-full">{children}</div>;
+/** From the bar above to the edge of the screen: it takes back the margins that the page gives its words, and the height of what stands over the title (`.band-drawing`, app/globals.css). */
+export const BandDrawing = ({ children }: { children: React.ReactNode }) => <div className="band-drawing -mx-4 border-t-[3px] border-[var(--dye-line)] sm:-mx-6 lg:ml-0 lg:border-l-[3px] lg:border-t-0 print:m-0 print:border-0 [&>*]:h-full">{children}</div>;
 
 export function Panel({
   title,

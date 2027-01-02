@@ -42,6 +42,8 @@ export type Woven = { stitches: Stitch[]; groups: Group[]; counts: Record<Stitch
 
 /** The five largest categories get a thread each; everything smaller shares the sixth. */
 const NAMED = 5;
+/** Which threads money takes that came in, and money that went out, the largest first: blue begins what comes in and violet what goes out, as everywhere. */
+const INTO = [0, 4, 1, 3, 2], OUT = [2, 3, 1, 4, 0];
 export const THE_REST = 'Everything else';
 const size = (v: bigint) => (v < 0n ? -v : v);
 const bySize = (a: [string, bigint], b: [string, bigint]) => (a[1] === b[1] ? a[0].localeCompare(b[0]) : a[1] > b[1] ? -1 : 1);
@@ -89,19 +91,22 @@ export function weave(c: ProcessingContext | null): Woven | null {
         : wording.get(d.books[0].description) ?? names.find(n => d.books[0].description.toLowerCase().includes(n.toLowerCase())) ?? d.books[0].description;
 
     // A payee belongs to the category most of its money has in the books, and a category to a thread by its size in this run.
-    const money = new Map<string, Map<string, bigint>>(), seen = new Map<string, bigint>(), categories = new Map<string, bigint>();
+    const money = new Map<string, Map<string, bigint>>(), seen = new Map<string, bigint>(), categories = new Map<string, bigint>(), net = new Map<string, bigint>();
     const put = (m: Map<string, bigint>, key: string, v: bigint) => m.set(key, (m.get(key) ?? 0n) + v);
     for (const d of drawn) {
         const payee = payeeOf(d), v = size(BigInt((d.bank ?? d.books[0]).signedCents)), category = d.bank ? classified.get(d.bank.recordId)?.category : undefined;
         put(seen, payee, v);
+        if (category) put(net, category, BigInt(d.bank!.signedCents));
         if (category) { if (!money.has(payee)) money.set(payee, new Map()); put(money.get(payee)!, category, v); }
     }
     const home = new Map([...seen.keys()].map(p => [p, [...(money.get(p) ?? new Map<string, bigint>())].sort(bySize)[0]?.[0] ?? THE_REST]));
     for (const [p, v] of seen) if (home.get(p) !== THE_REST && home.get(p) !== NOT_IN_BOOKS) put(categories, home.get(p)!, v);
     const own = [...categories].sort(bySize).slice(0, NAMED).map(([name]) => name);
-    const threadOf = (p: string) => { const i = own.indexOf(home.get(p)!); return i < 0 ? NAMED : i; };
-    const groups = [...own, THE_REST].map((name, i): Group => {
-        const thread = name === THE_REST ? NAMED : i;
+    const color = new Map<string, number>();
+    for (const name of own) { const taken = new Set(color.values()); color.set(name, ((net.get(name) ?? 0n) > 0n ? INTO : OUT).find(t => !taken.has(t))!); }
+    const threadOf = (p: string) => { return color.get(home.get(p)!) ?? NAMED; };
+    const groups = [...own, THE_REST].map((name): Group => {
+        const thread = color.get(name) ?? NAMED;
         return { name, thread, payees: [...seen].filter(([p]) => threadOf(p) === thread).sort(bySize).map(([p]) => p) };
     }).filter(g => g.payees.length);
 

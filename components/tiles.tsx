@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from 'react';
 export const Sheet = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`@container ${className}`}><div className="sheet">{children}</div></div>;
 
 /** Of twelve columns, from the width of a small laptop. Narrower a tile is as wide as the sheet, or half of it. */
-const WIDE = { 2: '@[56rem]:col-span-2', 3: '@[56rem]:col-span-3', 4: '@[56rem]:col-span-4', 5: '@[56rem]:col-span-5', 6: '@[56rem]:col-span-6', 7: '@[56rem]:col-span-7', 8: '@[56rem]:col-span-8', 9: '@[56rem]:col-span-9', 12: '' } as const;
+const WIDE = { 2: '@[56rem]:col-span-2', 3: '@[56rem]:col-span-3', 4: '@[56rem]:col-span-4', 5: '@[56rem]:col-span-5', 6: '@[56rem]:col-span-6', 7: '@[56rem]:col-span-7', 8: '@[56rem]:col-span-8', 9: '@[56rem]:col-span-9', 10: '@[56rem]:col-span-10', 12: '' } as const;
 export type Wide = keyof typeof WIDE;
 export type Tone = 'yellow' | 'blue' | 'cyan' | 'violet' | 'black' | 'coral';
 export const spanOf = (wide: Wide, half = false) => `${half ? 'col-span-6' : ''} ${WIDE[wide]}`;

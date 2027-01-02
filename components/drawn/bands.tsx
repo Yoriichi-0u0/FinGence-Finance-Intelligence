@@ -1,4 +1,6 @@
+import { FILL, kindsOf } from '@/components/woven/kinds';
 import type { River } from '@/lib/drawn/river';
+import type { Woven } from '@/lib/woven/stitches';
 import type { File } from '@/lib/drawn/flows';
 
 /**
@@ -31,14 +33,14 @@ export function PlanBand({ had, planned }: { had: number[]; planned: { value: nu
     </div>;
 }
 
-const SHARE = ['violet', 'blue', 'cyan', 'white', 'black', 'violet', 'blue', 'cyan'];
 /** Where the money went, each part as large as its share: the large ones beside the smaller ones, what stayed in yellow. */
-export function SharesBand({ river }: { river: River }) {
-    const parts = river.to.map((b, i) => ({ share: Number(b.cents * 10_000n / river.total) / 100, fill: b.kind === 'balance' ? 'yellow' : SHARE[i % SHARE.length] })), whole = parts.reduce((t, p) => t + p.share, 0);
+export function SharesBand({ river, woven }: { river: River; /** Where each kind has its color. */ woven: Woven | null }) {
+    const kind = kindsOf(woven);
+    const parts = river.to.map(b => ({ share: Number(b.cents * 10_000n / river.total) / 100, name: b.name, kind: b.kind === 'balance' ? undefined : kind(b.name) })), whole = parts.reduce((t, p) => t + p.share, 0);
     if (!parts.length || !whole) return null;
     let half = 0, cut = 0;
     while (cut < parts.length - 1 && half < whole * 0.5) half += parts[cut++].share;
-    const column = (list: typeof parts, sum: number) => <div className="flex min-w-0 flex-col gap-[3px]" style={{ flexGrow: sum, flexBasis: 0 }}>{list.map((p, i) => <span key={i} style={{ flexGrow: p.share, flexBasis: 0, background: flat(p.fill) }} />)}</div>;
+    const column = (list: typeof parts, sum: number) => <div className="flex min-w-0 flex-col gap-[3px]" style={{ flexGrow: sum, flexBasis: 0 }}>{list.map(p => <span key={p.name} data-of={p.name} data-kind={p.kind} style={{ flexGrow: p.share, flexBasis: 0, background: p.kind === undefined ? flat('yellow') : FILL[p.kind] }} />)}</div>;
     return <div aria-hidden="true" className={`${frame} bg-[var(--dye-line)]`}><div className="flex gap-[3px]">{column(parts.slice(0, cut), half)}{column(parts.slice(cut), whole - half)}</div></div>;
 }
 

@@ -16,12 +16,13 @@ import { useFace, useFinOpen } from '@/components/fin/fin';
 import { AssistantFace } from '@/components/fin/mascot';
 import { MonthEndCheck } from '@/components/fin/month-end';
 import { FinReview } from '@/components/fin/review';
-import { FinOffer, FinSays, FinStands } from '@/components/fin/round';
+import { FinOffer, FinSays, FinStands, useFinOffers } from '@/components/fin/round';
 import { useRound } from '@/components/fin/round-context';
 import { useWatchNote, Watching } from '@/components/fin/watching';
 import { CashLine } from '@/components/woven/cash-line';
 import { useOpenedByLink } from '@/components/fold';
 import { Cloth } from '@/components/woven/cloth';
+import { BLOCK, KEPT, kindsOf } from '@/components/woven/kinds';
 import { MonthsMosaic } from '@/components/drawn/mosaic';
 import { Fig, Sheet, spanOf, type Wide } from '@/components/tiles';
 import { BandDrawing } from '@/components/ui';
@@ -48,7 +49,7 @@ const link = 'font-semibold text-[var(--ink)] underline decoration-2 underline-o
 const soft = 'text-pretty text-[16px] leading-relaxed text-[var(--muted)]', tileHead = 'text-balance text-[19px] font-bold leading-tight tracking-[-0.02em] sm:text-[21px]';
 
 function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
-    const [still] = useState(() => shown.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, n = t.open.length, { cash, months } = t;
+    const [still] = useState(() => shown.has(c)), face = useFace(), fin = useFinOpen(), out = useRound()?.now, led = out?.at, offers = useFinOffers(), asked = useWatchNote(c), notes = asked ? [...t.notes, asked] : t.notes, n = t.open.length, { cash, months } = t;
     const steps = traceOf(c.stages, false), idle = steps.filter(s => s.state === 'not-run'), notRun = idle.length;
     // A step that could not run, such as a plan without enough history, counts its checks as not passed, and nothing is wrong with the run. A check that failed anywhere else is.
     const unrun = idle.reduce((sum, s) => sum + (s.checks ? s.checks.total - s.checks.passed : 0), 0), failed = t.checks.total - t.checks.passed - unrun, sound = t.high && !failed && !steps.some(s => s.state === 'set-aside');
@@ -68,16 +69,17 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             {t.circles.length ? <BandDrawing><MonthsMosaic list={t.circles} still={still} className={t.circles.length > 12 ? 'min-h-[10rem] lg:min-h-[13rem]' : 'min-h-[9.5rem] lg:min-h-[14rem]'} /></BandDrawing> : null}
         </header>
         {notes.length ? <section aria-labelledby="check-first"><h2 id="check-first" className="sr-only">Check first · {notes.length}</h2><NeedStrips items={notes} /></section> : null}
-        <Band open={t.open} still={still} words={led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null}>
-            {o => <Tag open={o} currency={t.currency} alone={n === 1}><Handling processingId={c.processingId} item={o.item} about={o.payee} className="flat-white mt-4 border-[3px] border-[var(--need-edge)] px-3.5 py-1.5" /></Tag>}
+        <Band open={t.open} currency={t.currency} still={still} words={led && t.open.some(o => o.item === led) ? <FinSays room={false} at={t.open.map(o => o.item)} tail={n === 1 ? '@[46rem]:hidden' : 'hidden'} className="mb-4 max-w-[620px]" /> : null}>
+            {(o, row) => { const handling = <Handling processingId={c.processingId} item={o.item} about={o.payee} className={`flat-white border-[3px] border-[var(--need-edge)] px-3.5 py-1.5 ${row ? 'mt-3' : 'mt-4'}`} />; return row ? handling : <Tag open={o} currency={t.currency} alone={n === 1}>{handling}</Tag>; }}
         </Band>
         {/* What Fin offers comes after what is open, never between two open things, nor before the first. There is one Fin: while it is open beside the page, it is not here too. */}
-        <div data-after-band="" className="mt-6 flex items-center justify-end gap-4 empty:hidden sm:mt-8">
-            {fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`shrink-0 max-sm:hidden print:hidden ${out ? 'invisible' : ''}`}><AssistantFace size={56} mood={face} /></span>}
-            <FinOffer keeps className="shrink-0 max-sm:w-full" />
-        </div>
-        <Sheet className="mt-4">
-            <Counts t={t} />
+        <div data-after-band="" className="mt-6 @[56rem]:mt-8">{offers ? <div className="mb-4 @[56rem]:hidden"><FinOffer keeps className="w-full" /></div> : null}</div>
+        <Sheet>
+            {/* Where there is room, Fin has a tile of its own in the first row: found at once, and no strip of its own over the sheet. */}
+            <Counts t={t} guide={offers ? <div className={`flat-yellow flex flex-col justify-between gap-3 @max-[56rem]:hidden print:hidden ${spanOf(2)}`}>
+                {fin.open ? null : <span data-fin-home={out ? undefined : ''} className={`block ${out ? 'invisible' : ''}`}><AssistantFace size={64} mood={face} /></span>}
+                {n ? <p className="text-pretty text-[17px] font-bold leading-tight">What needs you, one by one</p> : null}<FinOffer keeps className="-mx-2 whitespace-nowrap px-1!" />
+            </div> : null} />
             {/* After both kinds of work that are left: what Fin asks and offers never stands between them, nor pushes the first off the screen. */}
             <div className="fin-tiles relative p-0 empty:hidden"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
             {/* How far to trust the figures, before the money itself (SAIC, 12 November 2026). */}
@@ -94,7 +96,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                     <Link href={cash.candles ? '/forecasting#cash-balance' : '/forecasting'} className={button}>{cash.candles ? 'Candles and plan' : cash.next ? 'The plan' : 'Forecasting'}</Link>
                 </div>
             </section>
-            {t.went ? <section aria-labelledby="went-title" className={`flex flex-col ${spanOf(8)}`}><h2 id="went-title" className={tileHead}>Where each 100 that came in went</h2><Went parts={t.went} threads={t.woven.groups} /></section> : null}
+            {t.went ? <section aria-labelledby="went-title" className={`flex flex-col ${spanOf(8)}`}><h2 id="went-title" className={tileHead}>Where each 100 that came in went</h2><Went parts={t.went} woven={t.woven} /></section> : null}
             <section aria-labelledby="flows-title" className={`flex flex-col ${spanOf(t.went ? 4 : 12)}`}>
                 <h2 id="flows-title" className={tileHead}>In and out</h2>
                 <dl className="mt-4 flex flex-1 flex-col gap-3">
@@ -131,10 +133,11 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
 }
 
 /** The counts as one row of tiles: the work that is ready for a person, which opens to its list, and what FinGence found, each a way to where it is shown. */
-function Counts({ t }: { t: Today }) {
+function Counts({ t, guide }: { t: Today; /** Fin's tile at the end of the row, two columns wide. */ guide?: ReactNode }) {
     const { entries } = t, found = t.settled.filter(s => s.kind !== 'drafted'), checks = entries?.groups.filter(g => g.check).length ?? 0;
     /** Twelve columns for the entries and up to three counts, the first of them the largest. */
-    const wide = ({ 1: [12], 2: [6, 6], 3: [4, 4, 4], 4: [4, 4, 2, 2] } as Record<number, Wide[]>)[found.length + (entries ? 1 : 0)] ?? [4, 4, 2, 2], widths = entries ? wide.slice(1) : found.length === 3 ? [6, 3, 3] as Wide[] : wide;
+    const rows: Record<number, Wide[]> = guide ? { 1: [10], 2: [6, 4], 3: [4, 3, 3], 4: [4, 2, 2, 2] } : { 1: [12], 2: [6, 6], 3: [4, 4, 4], 4: [4, 4, 2, 2] };
+    const wide = rows[found.length + (entries ? 1 : 0)] ?? rows[4], widths = entries ? wide.slice(1) : found.length === 3 && !guide ? [6, 3, 3] as Wide[] : wide;
     // The one that may have been paid already is named: readers took "1 to check first" for a detail. What waits is never one of the entries counted above it.
     const first = checks === 1 ? entries?.groups.find(g => g.check && g.what.startsWith('1 '))?.what.slice(2) : undefined;
     const say = [checks ? first ? `Check the ${first} first` : `${checks} to check first` : '', entries?.waiting ? `${entries.waiting} more ${entries.waiting === 1 ? 'waits' : 'wait'}` : '', 'Nothing is posted'].filter(Boolean).map(x => `${x}.`).join(' ');
@@ -159,6 +162,7 @@ function Counts({ t }: { t: Today }) {
         {found.map((s, i) => { const To = s.href.startsWith('#') ? 'a' : Link; return <To key={s.label} href={s.href} className={`group relative block focus-visible:-outline-offset-8 ${s.kind === 'waiting' ? 'flat-cyan focus-visible:outline-[var(--on-bright)]' : 'hover:bg-[var(--press-hover)]! hover:text-[var(--on-press)]'} ${spanOf(widths[i], found.length % 2 === 0 || i > 0)}`}>
             <ArrowUpRight aria-hidden="true" size={22} strokeWidth={2.5} className="absolute right-3.5 top-3.5 opacity-50 group-hover:opacity-100 print:hidden" /><Fig>{s.value}</Fig> <span className="fig-say">{s.label}</span>
         </To>; })}
+        {guide}
     </>;
 }
 
@@ -168,12 +172,10 @@ function Bar({ tone, label, value, of }: { tone: string; label: string; value: s
     return <div className="flex max-h-28 min-h-14 flex-1 items-stretch gap-3"><div className={`${tone} flex min-w-3 items-center justify-between gap-3 text-[17px] font-bold ${inside ? 'px-3.5' : ''} print:px-0`} style={{ width: `${Math.max(of * 100, 2)}%` }}>{inside ? <><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></> : null}</div>{inside ? null : <div className="self-center text-[17px] font-bold leading-tight"><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></div>}</div>;
 }
 
-/** The color each thread has in the cloth further down, so a kind of spending has one color on the whole page. What has no thread of its own is white. */
-const WHITE = 'bg-[var(--flat-white)] text-[var(--on-bright)]', PART = ['flat-blue', 'flat-yellow', 'flat-violet', 'flat-cyan', WHITE, 'flat-black'];
 /** What came in, cut into what it became: as wide as its share, and on a phone one under the other. */
-function Went({ parts, threads }: { parts: NonNullable<Today['went']>; threads: Today['woven']['groups'] }) {
-    const tone = (p: NonNullable<Today['went']>[number]) => p.kept ? 'flat-yellow' : p.name === 'Everything else' ? 'flat-black' : PART[threads.find(g => g.name === p.name)?.thread ?? 4];
-    return <ul className="mt-4 flex flex-1 gap-[3px] border-[3px] border-[var(--line)] bg-[var(--line)] @max-[40rem]:flex-col print:flex-col print:border-0 print:bg-transparent">{parts.map(p => <li key={p.name} title={p.name} className={`min-w-0 overflow-hidden py-2.5 ${p.percent < 15 ? 'px-3 @[40rem]:px-2' : 'px-3'} @max-[40rem]:flex @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-4 @[40rem]:min-h-28 @[40rem]:min-w-min @[40rem]:grow-(--of) @[40rem]:basis-0 print:flex print:justify-between ${tone(p)}`} style={{ '--of': p.percent } as CSSProperties}>
+function Went({ parts, woven }: { parts: NonNullable<Today['went']>; woven: Today['woven'] }) {
+    const kind = kindsOf(woven);
+    return <ul className="mt-4 flex flex-1 gap-[3px] border-[3px] border-[var(--line)] bg-[var(--line)] @max-[40rem]:flex-col print:flex-col print:border-0 print:bg-transparent">{parts.map(p => <li key={p.name} title={p.name} data-of={p.name} data-kind={p.kept ? undefined : kind(p.name)} className={`min-w-0 overflow-hidden py-2.5 ${p.percent < 15 ? 'px-3 @[40rem]:px-2' : 'px-3'} @max-[40rem]:flex @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-4 @[40rem]:min-h-28 @[40rem]:min-w-min @[40rem]:grow-(--of) @[40rem]:basis-0 print:flex print:justify-between ${p.kept ? KEPT : BLOCK[kind(p.name)]}`} style={{ '--of': p.percent } as CSSProperties}>
         <b className={`block text-[22px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums ${p.percent < 15 ? '' : '@[40rem]:text-[28px]'}`}>{p.percent.toFixed(1)}%</b> <span className="block text-[15px] font-semibold leading-tight">{p.name}</span>
     </li>)}</ul>;
 }
@@ -192,12 +194,16 @@ function Told({ c }: { c: ProcessingContext }) {
 
 const Key = ({ kind, children }: { kind: StitchKind; children: ReactNode }) => <li className="flex items-center gap-2"><Stitch kind={kind} size={20} />{children}</li>;
 
-/** How many cards have room beside each other on the band: up to three, and two on a phone. The rest are counted, with the way to them. */
-export const cardsIn = (room: number) => Math.max(room >= 292 ? 2 : 1, Math.min(3, Math.floor((room + 12) / 312)));
+/** How many cards have room beside each other on the band: up to three. In narrow ones a sentence broke into five lines, so a phone has one payment in a row. */
+export const cardsIn = (room: number) => Math.max(1, Math.min(3, Math.floor((room + 12) / 312)));
+/** How many stand on the band at all: as many as fit beside each other, or three under each other. The rest are counted, with the way to them. */
+const FIRST = 3;
 
 /** What is open is the first thing under the headline, in coral and as wide as the page: the first few, most serious first, and before them how many more there are. */
-function Band({ open, still, words, children }: { open: Open[]; still: boolean; /** What Fin says on its round. */ words: ReactNode; children: (o: Open) => ReactNode }) {
-    const band = useRef<HTMLDivElement>(null), [room, setRoom] = useState(1200), here = open.slice(0, cardsIn(room)), rest = open.slice(here.length);
+export function Band({ open, currency, start = 1200, still, words, children }: { currency: string; /** The room before it is measured. */ start?: number; open: Open[]; still: boolean; /** What Fin says on its round. */ words: ReactNode; children: (o: Open, row?: boolean) => ReactNode }) {
+    const band = useRef<HTMLDivElement>(null), [room, setRoom] = useState(start), columns = cardsIn(room), rows = columns === 1 && open.length > 1, here = open.slice(0, rows ? FIRST : columns), rest = open.slice(here.length);
+    // What to do is often the same for all of them. Then it is said once, under them.
+    const same = rows && here.every(o => o.needs === here[0].needs);
     useLayoutEffect(() => {
         const element = band.current;
         if (!element) return;
@@ -209,8 +215,22 @@ function Band({ open, still, words, children }: { open: Open[]; still: boolean; 
         {words ? <div className="pt-4">{words}</div> : null}
         {rest.length ? <div className="border-b-[3px] border-[var(--need-edge)] py-3"><More open={rest} shown={here.length} /></div> : null}
         {/* The blocks end at the same height. Fin stands in a row of its own above them, so no block grows when it comes. */}
-        {here.length ? <ul aria-label="Needs you" className={`grid grid-rows-[auto_1fr] print:break-inside-avoid ${still ? '' : 'rise-in'}`} style={{ gridTemplateColumns: `repeat(${here.length}, minmax(0, 1fr))` }}>{here.map(o => <li key={o.id} className="row-span-2 grid grid-rows-subgrid border-l-[3px] border-[var(--need-edge)] px-4 first:border-l-0 first:pl-0 last:pr-0 @[46rem]:px-7"><div><FinStands at={o.item} /></div>{children(o)}</li>)}</ul> : null}
+        {rows ? <><ul aria-label="Needs you" className={`print:break-inside-avoid ${still ? '' : 'rise-in'}`}>{here.map(o => <li key={o.id} className="border-t-[3px] border-[var(--need-edge)] py-4 first:border-t-0">
+            <FinStands at={o.item} /><Row open={o} currency={currency} same={same} />{children(o, true)}
+        </li>)}</ul>{same ? <p className="border-t-[3px] border-[var(--need-edge)] py-4 text-pretty text-[17px] font-medium leading-snug">{here[0].needs}</p> : null}</>
+        : here.length ? <ul aria-label="Needs you" className={`grid grid-rows-[auto_1fr] print:break-inside-avoid ${still ? '' : 'rise-in'}`} style={{ gridTemplateColumns: `repeat(${here.length}, minmax(0, 1fr))` }}>{here.map(o => <li key={o.id} className="row-span-2 grid grid-rows-subgrid border-l-[3px] border-[var(--need-edge)] px-4 first:border-l-0 first:pl-0 last:pr-0 @[46rem]:px-7"><div><FinStands at={o.item} /></div>{children(o)}</li>)}</ul> : null}
     </div>;
+}
+
+/** One open payment as a row, for a phone: who and how much beside each other, then when, and what to do in one piece. */
+function Row({ open: o, currency, same }: { open: Open; currency: string; /** What to do is the same for all, and stands under them. */ same: boolean }) {
+    return <Link href={o.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 focus-visible:outline-[var(--on-need)]">
+        <span className="text-balance text-[20px] font-bold leading-tight tracking-[-0.02em]">{o.payee}</span>{' '}
+        <span className="whitespace-nowrap text-right text-[24px] font-extrabold leading-none tracking-[-0.04em] tabular-nums"><span className="text-[14px] font-bold tracking-normal">{currency}</span> {o.amount}</span>{' '}
+        <span className="text-[15px] font-medium">{o.date}</span>{' '}
+        <span className="flex min-h-7 items-center justify-end gap-1.5 text-[16px] font-bold underline decoration-2 underline-offset-4 print:hidden">See details<ArrowRight aria-hidden="true" size={18} /></span>
+        {same ? null : <span className="col-span-2 mt-1 block text-pretty text-[16px] leading-snug">{o.needs}</span>}
+    </Link>;
 }
 
 /** One open payment: who, how much, what to do, and what a person can do about it (`children`). Alone it is one row as wide as the page. */

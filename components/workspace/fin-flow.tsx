@@ -10,12 +10,12 @@ const CAPTION: Record<Step, string> = { arrive: '', read: 'AI reads the layout',
 /** Fin thinks while the AI reads and code checks, and is pleased only once code has checked the figures. */
 const MOOD: Record<Step, FinMood> = { arrive: 'idle', read: 'thinking', check: 'thinking', land: 'happy', still: 'happy' };
 /** Fin's size: 18 blocks of 6 pixels, so every block is whole. Its mouth sits at the middle, two thirds down. */
-const FIN = 108, MOUTH = { x: 54, y: 75 }, PAPER = { w: 120, h: 76 };
+const FIN = 108, MOUTH = { x: 54, y: 75 }, PAPER = { w: 148, h: 88 };
 /** Where the paper's figures go, and where each rests in the still frame, from Fin's top left corner. */
 const OUT = [
-    { Icon: BookOpen, label: 'Books', at: [-104, -22] },
-    { Icon: ChartColumn, label: 'Reports', at: [-14, -58] },
-    { Icon: MessageCircleQuestion, label: 'Questions', at: [86, -22] },
+    { Icon: BookOpen, label: 'Books', at: [-122, -22] },
+    { Icon: ChartColumn, label: 'Reports', at: [-4, -62] },
+    { Icon: MessageCircleQuestion, label: 'Questions', at: [110, -22] },
 ] as const;
 
 /**
@@ -157,9 +157,9 @@ export function FinFlow({ papers }: { papers: Paper[] }) {
         <div ref={anchor} className="paper-flow-anchor">
             <div ref={fin} className="paper-flow-fin"><FinMascot size={FIN} mood={MOOD[step]} /></div>
             <div className="paper-flow-caption">{CAPTION[step]}</div>
-            <div ref={badge} className="paper-flow-badge"><Check size={12} strokeWidth={3} className="shrink-0" />{paper.figures} figures checked</div>
+            <div ref={badge} className="paper-flow-badge"><Check size={15} strokeWidth={3} className="shrink-0" />{paper.figures} figures checked</div>
             {OUT.map(({ Icon, label, at: [x, y] }, k) => <div key={label} ref={el => { outs.current[k] = el; }} className="paper-flow-out" style={{ transform: `translate(${x}px, ${y}px)` }}>
-                <Icon size={13} strokeWidth={2.25} className="shrink-0" />{label}
+                <Icon size={16} strokeWidth={2.5} className="shrink-0" />{label}
             </div>)}
         </div>
     </div>;

@@ -73,7 +73,7 @@ function Frame({ flags, children }: { flags: Flags; children: React.ReactNode })
         </div>
       </header>
 
-      <div className={fin.open ? "xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
+      <div className={fin.open ? "beside-fin xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start print:block" : undefined}>
         {/* The band is as wide as this column, which cuts it off beside Fin. */}
         <main className="min-w-0 overflow-x-clip"><div className="mx-auto min-h-[calc(100dvh-4.5rem)] w-full max-w-[1480px] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-24 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pb-10 xl:px-10">
           {/* The top of the band: it stays while the pages under it change. The page's own header continues it (components/ui.tsx). */}

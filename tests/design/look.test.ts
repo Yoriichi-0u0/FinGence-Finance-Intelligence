@@ -168,8 +168,9 @@ describe('the mosaic look', () => {
         const solid = files().flatMap(f => [...readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]press ([^"'`]*bg-\[var\(--(?:ink|on-need|flat-black)\)\][^"'`]*)/g)].map(m => `${f}: ${m[1]}`));
         expect(solid.length).toBeGreaterThan(0); for (const s of solid) expect(s).toContain('press-solid');
     });
-    it('fills whole blocks with the colours of the logo, yellow and coral, the same in both themes, with words that read on each', () => {
-        expect(Object.keys(light).filter(t => t.startsWith('--flat-')).sort()).toEqual(['--flat-black', '--flat-blue', '--flat-coral', '--flat-cyan', '--flat-violet', '--flat-white', '--flat-yellow']);
+    it('fills whole blocks with the colours of the logo, yellow and coral, and bronze and gray only for kinds of money, the same in both themes, with words that read on each', () => {
+        expect(Object.keys(light).filter(t => t.startsWith('--flat-')).sort()).toEqual(['--flat-black', '--flat-blue', '--flat-bronze', '--flat-coral', '--flat-cyan', '--flat-gray', '--flat-violet', '--flat-white', '--flat-yellow']);
+        for (const kind of ['bronze', 'gray']) { expect(contrast(value(light, '--on-bright'), value(light, `--flat-${kind}`)), kind).toBeGreaterThanOrEqual(4.5); expect(files().filter(f => readFileSync(`components/${f}`, 'utf8').includes(`flat-${kind}`)), 'only components/woven/kinds.ts names it').toEqual([]); }
         expect(Object.keys(bySwitch).filter(t => t.startsWith('--flat-') || ['--need', '--on-need', '--attention', '--done', '--place', '--rail'].includes(t)), 'the dark theme changes none of them').toEqual([]);
         expect(value(light, '--flat-yellow')).toBe('#ffcc00'); expect(value(light, '--place')).toBe('#ffcc00'); expect(value(light, '--need')).toBe('#ff5b3a');
         for (const theme of Object.values(THEMES)) for (const flat of ['yellow', 'blue', 'cyan', 'violet', 'coral', 'black', 'white']) {
