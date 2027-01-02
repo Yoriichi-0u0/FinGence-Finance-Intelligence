@@ -132,6 +132,7 @@ export default function DemoDataWorkspace() {
     const checks = liveStages.flatMap(x => x.checks), passed = checks.filter(c => c.passed).length;
     const steps = traceOf(liveStages, false), notRun = steps.filter(l => l.state === 'not-run').length, short = fellShort(steps);
 
+    const aiOff = workspace.session ? !workspace.session.ai.enabled : !workspace.enabled && !!ai && !ai.available;
     const handled = <section role="note" aria-label={workspace.session || workspace.enabled ? 'Test version data notice' : 'Public prototype data notice'} className="text-[14px] leading-relaxed">
             <div className="flex gap-2.5">
                 <ShieldAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-[var(--warn)]" />
@@ -139,6 +140,8 @@ export default function DemoDataWorkspace() {
                     ? <p><strong>Test version{workspace.session ? ` for ${workspace.session.organization.name}` : ''}: use the sample documents or test files, not confidential records.</strong> The built-in samples are fictional.</p>
                     : <p><strong>Public prototype: do not submit confidential or real financial documents.</strong> The built-in sample documents are fictional.</p>}
             </div>
+            {/* It decides which files are worth choosing, so it stands before the choice and not in the fold below. */}
+            {aiOff ? <p className="mt-1.5 pl-7"><strong>AI is off.</strong> PDFs, scans and unfamiliar layouts will be set aside.</p> : null}
             <details className="group open:mt-1 open:overflow-hidden open:rounded-2xl open:border open:border-[var(--border)] open:bg-[var(--surface)]">
                 <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1.5 pr-3 font-medium text-[var(--muted)] hover:text-[var(--ink)] group-open:px-4"><ChevronRight aria-hidden="true" size={16} className="disclosure-chevron transition-transform" />How your documents are handled</summary>
                 <ul className="grid gap-px border-y border-[var(--border)] bg-[var(--border)] sm:grid-cols-3" aria-label="How your documents are handled">

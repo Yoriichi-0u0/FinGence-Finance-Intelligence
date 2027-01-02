@@ -102,21 +102,22 @@ describe('what hangs from the cloth', () => {
 });
 
 describe('what is left for the reader', () => {
-    it('names the open ones as the headline does, so the sentence and the headline are about the same', () => {
-        expect(today(year).openAs).toBe('one payment'); expect(today(settled(year)).openAs).toBeNull();
-        const paid = year.outputs.bankRows.filter(r => r.signedAmount.startsWith('-')).map(r => r.rowId), got = year.outputs.bankRows.find(r => !r.signedAmount.startsWith('-'))!.rowId;
-        expect(today(flagging(year, [paid[0], paid[1]])).openAs).toBe('three payments'); expect(today(flagging(year, [got])).openAs).toBe('two records'); expect(today(flagging(year, paid.slice(0, 12))).openAs).toBe('13 payments');
+    // The sentence that said it a second time is gone, so the headline alone has to have the kind and the number right.
+    it('says in the headline how many are open, and whether they are payments or something else', () => {
+        const paid = year.outputs.bankRows.filter(r => r.signedAmount.startsWith('-')).map(r => r.rowId), got = year.outputs.bankRows.find(r => !r.signedAmount.startsWith('-'))!.rowId, says = (c: ProcessingContext) => today(c).headline;
+        expect(says(year)).toMatch(/^One payment /); expect(says(settled(year))).not.toMatch(/\b(need|has no)/);
+        expect(says(flagging(year, [paid[0], paid[1]]))).toMatch(/^Three payments /); expect(says(flagging(year, [got]))).toMatch(/^Two records /); expect(says(flagging(year, paid.slice(0, 12)))).toMatch(/^13 payments /);
     });
 });
 
 describe('what FinGence did', () => {
     const rows = (t: Today) => Object.fromEntries(t.settled.map(s => [s.label, s.value]));
     it('counts what is on both sides, what has an entry and what the bank has not shown yet', () => {
-        expect(rows(today(march))).toEqual({ 'On both sides': '51', 'Entries prepared': '6', 'Not at the bank yet': '2', 'Looked unusual, in your books': '6' });
+        expect(rows(today(march))).toEqual({ 'On both sides': '51', 'Entries prepared': '6', 'Not at the bank yet': '2', 'Unusual, but in your books': '6' });
         expect(rows(today(quarter))).toMatchObject({ 'On both sides': '107', 'Entries prepared': '3', 'Not at the bank yet': '1' });
-        expect(rows(today(year))).toEqual({ 'On both sides': '615', 'Entries prepared': '17', 'Not at the bank yet': '2', 'Looked unusual, in your books': '3' });
+        expect(rows(today(year))).toEqual({ 'On both sides': '615', 'Entries prepared': '17', 'Not at the bank yet': '2', 'Unusual, but in your books': '3' });
     });
-    it('leaves out what there is none of', () => { expect(rows(today(flagging(march, [])))).not.toHaveProperty('Looked unusual, in your books'); });
+    it('leaves out what there is none of', () => { expect(rows(today(flagging(march, [])))).not.toHaveProperty('Unusual, but in your books'); });
     it('adds up, with what is open, to every stitch there is', () => {
         for (const c of [march, quarter, year]) { const t = today(c); expect(t.settled.filter(s => s.kind).reduce((n, s) => n + Number(s.value), 0) + t.open.length).toBe(t.woven.stitches.length); }
     });
@@ -130,7 +131,7 @@ describe('what FinGence did', () => {
 describe('entries prepared for the books', () => {
     it('groups them by what they are, with who they were for', () => {
         expect(today(year).entries).toEqual({
-            title: '17 entries are prepared for your books', count: 17, waiting: 1, waits: 'The entry for Kilat Demo Trading waits until you know what it was for.', groups: [
+            title: '17 entries to enter', count: 17, waiting: 1, waits: 'The entry for Kilat Demo Trading waits until you know what it was for.', groups: [
                 { what: '12 bank charges', how: 'Debit Bank charges, credit Cash at bank', amount: '−300.00' },
                 { what: '4 receipts from Demo Bank Malaysia', how: 'Debit Cash at bank, credit Interest received', amount: '+564.62' },
                 { what: '1 payment to Selangor Demo Hardware', how: 'Debit Materials, credit Cash at bank', amount: '−1,684.20', check: 'Check before you post: the same amount also went to Selangor Demo Hardware on 13 May 2025, and your books hold that payment.' },
@@ -154,7 +155,7 @@ describe('entries prepared for the books', () => {
     });
     it('is the number beside "Entries prepared", even when one duplicate needs two entries', () => {
         const r = march.outputs.resolution!, twice = r.entries.find(e => e.category === 'DUPLICATE_LEDGER_POSTING')!, t = today(withOutputs(march, { resolution: { ...r, entries: [...r.entries, { ...twice, id: 'CE-X' }] } }));
-        expect(t.entries!.title).toBe('7 entries are prepared for your books'); expect(t.settled.find(s => s.label === 'Entries prepared')!.value).toBe('7');
+        expect(t.entries!.title).toBe('7 entries to enter'); expect(t.settled.find(s => s.label === 'Entries prepared')!.value).toBe('7');
     });
     it('is left out when there is nothing to record', () => { const r = march.outputs.resolution!; expect(today(withOutputs(march, { resolution: { ...r, entries: [] } })).entries).toBeNull(); });
 });

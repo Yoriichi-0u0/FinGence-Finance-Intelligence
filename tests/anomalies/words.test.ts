@@ -34,7 +34,7 @@ describe('Anomalies when no record is flagged', () => {
         expect(said.indexOf('No single record needs your attention')).toBeLessThan(said.indexOf('Spending that runs high'));
     });
     it('still says that nothing needs attention when nothing does', () => { expect(page(calm, 'anomalies')).toContain('[Nothing flagged]'); expect(page(calm, 'anomalies')).toContain('Nothing needs your attention.'); });
-    it('changes nothing about a flagged record', () => { expect(page(flagged, 'anomalies')).toContain('Needs you · 1 flagged'); expect(page(flagged, 'anomalies')).not.toMatch(/No record flagged|No single record/); });
+    it('changes nothing about a flagged record', () => { expect(page(flagged, 'anomalies')).toContain('1 needs you'); expect(page(flagged, 'anomalies')).not.toMatch(/No record flagged|No single record/); });
 });
 
 describe('the report, on paper and on screen', () => {

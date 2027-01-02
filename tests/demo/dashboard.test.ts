@@ -74,6 +74,8 @@ describe('Reconciliation: saved GPT matching suggestions (#121)', () => {
         const finance = text(asRole('FINANCE', createElement(DemoModule, { view: 'reconciliation', context: c })));
         expect(finance).toContain('Every record');
         expect(finance).not.toContain('GPT Matching Suggestions');
-        expect(text(asRole('ADMIN', createElement(DemoModule, { view: 'reconciliation', context: c })))).toContain('GPT Matching Suggestions');
+        // With nothing saved there is no row for anybody, so who gets one is read from the page's own rule.
+        expect(text(asRole('ADMIN', createElement(DemoModule, { view: 'reconciliation', context: c })))).not.toContain('GPT Matching Suggestions');
+        expect(readFileSync('components/demo/modules.tsx', 'utf8')).toContain('c.job ? <GPTSuggestions batchId={c.job.id} websiteJob /> : technical ? <GPTSuggestions batchId={c.processingId} /> : null');
     });
 });

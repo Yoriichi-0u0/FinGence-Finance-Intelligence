@@ -25,11 +25,11 @@ describe('one number', () => {
     it('stands under the drawing on Reconciliation: on both sides, ready to enter, not at the bank yet, and what is left', () => each((c, t, name) => {
         const said = words(page(c, 'reconciliation')).replace(/\s+/g, ' ');
         expect(said, name).toContain(`${t.both} on both sides`); expect(said, name).toContain(`${t.corrected} corrected by a ready entry`); if (t.notAtBank) expect(said, name).toContain(`${t.notAtBank} not at the bank yet`);
-        expect(said, name).toContain(afterEntries(t)); expect(said, name).toContain(`Ready to enter (${t.entries})`); if (t.drafts) expect(said, name).toContain(`Waits until you know what it was for (${t.drafts})`); else expect(said, name).not.toContain('Waits until you know');
+        expect(said, name).toContain(afterEntries(t)); expect(said, name).toContain(`Ready to enter (${t.entries})`); expect(said.match(/Its entry waits: debit/g) ?? [], name).toHaveLength(t.drafts);
     }));
     it('is the same for the months on Reconciliation and in the report', () => each((c, t, name) => {
         const months = monthsAgree(t); if (!months) { expect(name).toBe('march'); return; }
-        expect(atFirst(page(c, 'reconciliation')), name).toContain(`Bank reconciliation statement (proposed) ${months.title}`); expect(words(page(c, 'reports')).replace(/\s+/g, ' '), name).toContain(`${months.title}. ${months.detail}`);
+        expect(atFirst(page(c, 'reconciliation')), name).toContain(`Reconciliation statement (proposed) ${months.title}`); expect(words(page(c, 'reports')).replace(/\s+/g, ' '), name).toContain(`${months.title}. ${months.detail}`);
     }));
     it('is the same in the AI report', () => each((c, t, name) => {
         const said = words(page(c, 'ai')).replace(/\s+/g, ' '); expect(said, name).toContain(`${standing(t)}.`); expect(said, name).toContain(`${t.both} of ${t.bank} bank records`); expect(said, name).not.toMatch(/exceptions|matched directly|after rules/i);
@@ -60,6 +60,6 @@ describe('what needs a person on these pages', () => {
     }));
     it('is not said to need no approval: that is only about what FinGence did', () => {
         const open = words(page(runs.year, 'reconciliation')), calm = words(page(runs.march, 'reconciliation'));
-        expect(open).toContain('By fixed rules. What needs you comes first.'); expect(calm).toContain('By fixed rules, with nothing to approve.'); for (const t of [open, calm]) expect(t).not.toContain('no approval needed');
+        for (const t of [open, calm]) { expect(t).not.toMatch(/no approval|nothing to approve/); expect(t).toContain('Rules and checks'); }
     });
 });

@@ -90,7 +90,9 @@ describe('AI06 financial matching table',()=>{
   data.runs[0].items[0].verification.policy='website-pair-verifier/1';for(const view of ['SUGGESTED','SAME','DIFFERENT','NONE','ALL'] as const)render(data,view);expect(JSON.stringify(data)).toBe(before);
  });
  it.each(['loading','generating','empty','unavailable','error'] as const)('handles %s without stale results or manual refresh controls',status=>{
-  const html=actual(fixture(),'FINANCE','FINANCE',{status});expect(html).not.toContain('INV-101');expect(html).not.toContain('Refresh');expect(html).toContain(status==='error'?'role="alert"':'role="status"');
+  const html=actual(fixture(),'FINANCE','FINANCE',{status});expect(html).not.toContain('INV-101');expect(html).not.toContain('Refresh');
+  // With nothing to show and nothing to do there is no row (2 January 2027); making them and a failure are announced.
+  if(status==='generating'||status==='error')expect(html).toContain(status==='error'?'role="alert"':'role="status"');else expect(html).toBe('');
  });
 });
 afterAll(()=>{if(process.env.AI06_UI_REVIEW!=='1')return;const dir='.local/reviews/ai06-table-ui';mkdirSync(dir,{recursive:true});const data=many();data.runs[0].items.push(...fixture().runs[0].items.slice(2));writeFileSync(`${dir}/data.json`,JSON.stringify(data));});
@@ -110,7 +112,7 @@ const approvedNotices=[
  'NO SUGGESTION: The AI could not identify a suitable match. No action is required.',
  'IMPORTANT: Approving or rejecting a suggestion permanently saves your decision. It does not delete transactions or automatically change financial totals.',
 ];
-it.each(['loading','generating','empty','unavailable','error'] as const)('shows all exact approved notices in %s',status=>{
+it.each(['generating','error'] as const)('shows all exact approved notices in %s',status=>{
  const html=actual(fixture(),'FINANCE','FINANCE',{status});
  for(const notice of approvedNotices)expect(html).toContain(notice);
  expect(html).not.toContain('Rejecting a suggestion saves your decision permanently.');

@@ -19,17 +19,18 @@ const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?
 const text = (child: ReactNode) => renderToStaticMarkup(createElement(Provider, { enabled: true }, child)).replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
 describe('Signal ledger on the results pages', () => {
-    it('Anomalies leads with what is flagged and the money at stake; what the books settled steps back', async () => {
+    it('Anomalies leads with what is flagged, and with the money at stake where there are several; what the books settled steps back', async () => {
         const c = await processDocuments(['demo-bank-statement-2026-q1-sgd.csv', 'demo-general-ledger-2026-q1-sgd.csv'].map(n => doc(`quarter/${n}`)));
         if (!isReady(c)) throw Error('sample did not process');
-        const ar = c.outputs.anomalyResolution!, page = text(createElement(DemoModule, { view: 'anomalies', context: c }));
-        expect(ar.flagged).toBeGreaterThan(0);
+        // One alone has its amount on its card, so a total would say it twice.
+        const only = c.outputs.anomalyResolution!, alone = only.items.filter(x => x.resolution === 'FLAGGED'), first = text(createElement(DemoModule, { view: 'anomalies', context: c }));
+        expect(alone).toHaveLength(1); expect(first).not.toContain('Money at stake'); expect(first).toContain('1 needs you'); expect(first).toContain(money(c.scope.currency, alone[0].row.signedAmount));
+        const ar = { ...only, flagged: 2, items: [...only.items, { ...alone[0], row: { ...alone[0].row, rowId: 'BANK-X', signedAmount: '-100.50' } }] }, page = text(createElement(DemoModule, { view: 'anomalies', context: { ...c, outputs: { ...c.outputs, anomalyResolution: ar } } }));
         const flagged = ar.items.filter(x => x.resolution === 'FLAGGED');
         const stake = flagged.reduce((t, x) => t + Math.abs(Math.round(Number(x.row.signedAmount) * 100)), 0);
         expect(page).toContain(`Money at stake ${money(c.scope.currency, (stake / 100).toFixed(2))}`);
-        expect(page).toContain(`Needs you · ${ar.flagged} flagged`);
-        expect(page.indexOf('Needs you')).toBeLessThan(page.indexOf('confirmed by your books, no action needed'));
-        expect(page).toContain(`${ar.corroborated} confirmed by your books, no action needed`);
+        expect(page).toContain(`${ar.flagged} need you`);
+        const settled = `${ar.corroborated} more looked unusual and ${ar.corroborated === 1 ? 'is' : 'are'} in your books`; expect(page).toContain(settled); expect(page.indexOf(`${ar.flagged} need you`)).toBeLessThan(page.indexOf(settled));
     });
 
     it('with nothing flagged, Anomalies has no money at stake and no Needs you', async () => {
@@ -38,7 +39,7 @@ describe('Signal ledger on the results pages', () => {
         const page = text(createElement(DemoModule, { view: 'anomalies', context: c }));
         expect(c.outputs.anomalyResolution!.flagged).toBe(0);
         expect(page).not.toContain('Money at stake');
-        expect(page).not.toContain('Needs you');
+        expect(page).not.toMatch(/\d needs? you/i);
     });
 
     it('Reconciliation draws bank and books as two sides with their figures, and lists a month nobody could reconcile under Needs you', async () => {
@@ -62,18 +63,18 @@ describe('Signal ledger on the results pages', () => {
         const today = view('today'), reconciliation = view('reconciliation');
         expect(today).toContain('One payment in 2025 has no explanation');
         expect(today.match(/See the details/g)).toHaveLength(1);
-        expect(today).toContain('Entries prepared 17');
+        expect(today).toContain('17 entries to enter');
         expect(today).not.toContain('not explained');
-        expect(view('anomalies')).toContain('Needs you · 1 flagged');
+        expect(view('anomalies')).toContain('1 needs you'); expect(view('anomalies')).not.toContain('Money at stake');
         // The menu counts it on Anomalies, so the card here says that it is there too.
-        expect(attentionCounts(c)).toMatchObject({ anomalies: 1, reconciliation: 0 }); expect(reconciliation).toContain('Needs you 1 bank record with no known purpose'); expect(reconciliation).toContain('Find the invoice or receipt. It is also on Anomalies.'); expect(reconciliation).not.toMatch(/Needs you · \d/);
+        expect(attentionCounts(c)).toMatchObject({ anomalies: 1, reconciliation: 0 }); expect(reconciliation).toContain('Needs you 1 bank record with no known purpose'); expect(reconciliation).toContain('Find out what it was for. Also on Anomalies.'); expect(reconciliation).not.toMatch(/Needs you · \d/);
         // The difference itself is explained by the prepared entry; what nobody knows is the payment's purpose.
-        expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00 in total/);
+        expect(reconciliation).toMatch(/1 bank record with no known purpose MYR 7,450\.00\./);
         expect(reconciliation).not.toContain('not explained');
-        expect(reconciliation).toContain('615 on both sides some of these across two months 17 corrected by a ready entry 2 not at the bank yet 1 needs you');
+        expect(reconciliation).toContain('615 on both sides some across two months 17 corrected by a ready entry 2 not at the bank yet 1 needs you');
         expect(reconciliation).not.toContain('Nothing needs your attention');
         // The open payment is listed on its own, before the seventeen corrections that need nobody.
-        const open = reconciliation.indexOf('Needs you: nothing says what this was for 1'), settled = reconciliation.indexOf('Corrections FinGence prepared for your books 17');
+        const open = reconciliation.indexOf('Needs you: what was this for? 1'), settled = reconciliation.indexOf('Ready to enter (17)');
         expect(open).toBeGreaterThan(0); expect(settled).toBeGreaterThan(open);
         expect(reconciliation.slice(open, settled)).toContain('MYR 7,450.00 left the bank');
 
@@ -89,7 +90,7 @@ describe('Signal ledger on the results pages', () => {
         const c = await processDocuments(papersThrough('2026-12-25').map(f => ({ name: f.name, bytes: new TextEncoder().encode(f.text), provenance: 'PUBLIC_SYNTHETIC_SAMPLE' as const })));
         if (!isReady(c)) throw Error('sample did not process');
         const page = text(createElement(DemoModule, { view: 'reconciliation', context: c })); expect(attentionCounts(c).reconciliation).toBe(1);
-        expect(page).toContain('Needs you 3 bank records with no known purpose'); expect(page).toContain('2 of them are also on Anomalies.'); expect(page).toContain('3 need you');
+        expect(page).toContain('Needs you 3 bank records with no known purpose'); expect(page).toContain('2 also on Anomalies.'); expect(page).toContain('3 need you');
     });
 
     it('Reconciliation says nothing needs you when the books name everything', async () => {

@@ -66,8 +66,8 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             {o => <Tag open={o} currency={t.currency}><Handling processingId={c.processingId} item={o.item} about={o.payee} className="border-t-2 border-[var(--need-edge)] bg-[var(--surface)] px-3.5 py-1.5" /></Tag>}
         </Band>
         {/* The second kind of work, right under the first, and beside it Fin's offer to lead: not on the band, where a second button looked like the same thing. There is one Fin: while it is open beside the page, it is not here too. */}
-        <div className="mt-6 flex flex-wrap items-start gap-x-6 gap-y-3 sm:mt-8 sm:flex-nowrap">
-            {entries ? <Line id="entries" sign="entry" title={entries.title} act className="min-w-0 flex-1 basis-full sm:basis-0" say={entries.groups.some(g => g.check) ? `${entries.groups.filter(g => g.check).length} to check first` : undefined}>
+        <div data-after-band="" className="mt-6 flex flex-wrap items-start gap-x-6 gap-y-3 sm:mt-8 sm:flex-nowrap">
+            {entries ? <Line id="entries" sign="entry" title={entries.title} act className="min-w-0 flex-1 basis-full sm:basis-0" say={[entries.groups.some(g => g.check) ? `${entries.groups.filter(g => g.check).length} to check first` : '', entries.waiting ? `${entries.waiting} ${entries.waiting === 1 ? 'waits' : 'wait'}` : ''].filter(Boolean).join(', ') || undefined}>
             <div className="px-4 pb-5 pt-4 sm:px-5">
                 <p className={`${soft} max-w-[70ch]`}>Your books miss these or differ from the bank. Nothing is posted.</p>
                 <ul className="mt-2">{entries.groups.map(g => <li key={g.what + g.how} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-[var(--border)] py-3.5">
@@ -124,7 +124,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             {t.high ? null : <ConfidenceCard context={c} className="mb-8" />}
             <ol>{steps.map(line => <Stage key={line.id} line={line} />)}</ol>
         </>}>
-            <p className={soft}>{compared}</p>
+            <p className={soft}><b className="font-semibold text-[var(--ink)]">{t.checks.passed} of {t.checks.total} checks passed.</b> {compared}</p>
             {t.high ? <p className={`${soft} mt-3`}><b className="font-semibold text-[var(--ink)]">Processing confidence {t.confidence}.</b> {CONFIDENCE_DEFINITION}</p> : null}
         </Part>}
 

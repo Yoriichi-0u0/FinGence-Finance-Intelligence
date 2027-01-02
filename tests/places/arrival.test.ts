@@ -61,8 +61,8 @@ describe('every way in', () => {
         const runs = source('workspace/team-runs'); expect(runs).toMatch(/arriveAt\(then\);\s*router\.push\(then\)/);
         for (const file of ['workspace/history', 'workspace/team-latest', 'workspace/join-months', 'workspace/already-done']) expect(source(file), file).not.toMatch(/router\.push/);
     });
-    it('so do closing it, in both rows of chips, and Open another run', () => {
-        const banner = source('demo/banner'); expect(banner.match(/onClick=\{close\}/g)).toHaveLength(2); expect(banner).not.toContain('onClick={clear}'); expect(banner).toMatch(/clear\(\); arriveAt\(pathname\)/);
+    it('so do closing it, and Open another run', () => {
+        const banner = source('demo/banner'); expect(banner.match(/onClick=\{close\}/g)).toHaveLength(1); expect(banner).not.toContain('onClick={clear}'); expect(banner).toMatch(/clear\(\); arriveAt\(pathname\)/);
         expect(source('places')).toMatch(/title="Open another run" onNavigate=\{\(\) => arriveAt\('\/history'\)\}/);
     });
     it('and the shell, which stays while pages change, does the landing', () => { expect(source('app-shell')).toContain('<Arrive />'); });

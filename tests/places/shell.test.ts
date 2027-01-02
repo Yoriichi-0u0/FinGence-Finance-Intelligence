@@ -95,8 +95,9 @@ describe('the shell', () => {
         expect(links(shell('/', { localReconciliation: true })).filter(l => l[0] === '/chatbot')).toEqual([['/chatbot', 'Ask Fin', null]]);
         expect(shell('/')).not.toContain('/chatbot');
     });
-    it('keeps the public demo warning in sight', () => {
-        expect(shell('/', { syntheticDemo: true })).toContain('do not use confidential or real financial documents');
+    // Where files are chosen and on the public page it stays: tests/demo/notices.test.ts.
+    it('does not repeat the warning about confidential documents on pages that take none', () => {
+        for (const path of ['/', '/transactions', '/reports']) expect(shell(path, { syntheticDemo: true }), path).not.toContain('confidential');
     });
     it('has no example pages left to warn about', () => {
         for (const path of ['/forecasting', '/transactions', '/anomalies', '/reports']) expect(shell(path), path).not.toContain('Illustrative prototype page.');

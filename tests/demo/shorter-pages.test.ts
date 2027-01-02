@@ -53,7 +53,9 @@ describe('the full year', () => {
     });
     it('Reconciliation opens on what needs a person, whether the books agree, and the entries by group', () => {
         const first = atFirst(page('reconciliation'));
-        for (const said of ['1 bank record with no known purpose', 'MYR 7,450.00 left the bank but was not in your books', 'The bank shows MYR 9,809.38 less than your books. Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.', '615 on both sides', '1 needs you', 'Ready to enter (17)', 'Waits until you know what it was for (1)', 'Download entries (CSV)', '12 bank charges', 'MYR −300.00', 'Bank reconciliation statement (proposed)', 'Every record']) expect(first).toContain(said);
+        for (const said of ['1 bank record with no known purpose', 'Kilat Demo Trading , 21 October 2025 MYR -7,450.00', 'The bank shows MYR 9,809.38 less than your books.', '615 on both sides', '1 needs you', 'Ready to enter (17) Nothing is posted.', 'CSV , download all 18 entries', '12 bank charges', 'MYR −300.00', 'Reconciliation statement (proposed)', 'Every record']) expect(first).toContain(said);
+        // What the entries lead to stands with the statement, and the engine's own sentence behind "Why".
+        for (const inside of ['Once you have entered the 17 entries, 1 open record and 2 that are not at the bank yet are left.', 'MYR 7,450.00 left the bank but was not in your books']) { expect(first).not.toContain(inside); expect(words(page('reconciliation'))).toContain(inside); }
         for (const waits of ['No safely unique permitted match', 'BANK-FY-0047', '2025-02-28', 'Movement basis']) expect(first).not.toContain(waits);
         expect(first.split(' ').length).toBeLessThan(420);
     });
@@ -73,7 +75,7 @@ describe('the full year', () => {
         const html = page('reconciliation'), id = /href="#(open-[a-z]+)"/.exec(html)?.[1];
         expect(id).toBe('open-unidentified'); expect(html).toMatch(new RegExp(`<details id="${id}"[^>]*\\sopen=""`));
     });
-    it('Reconciliation says on the closed statement how it stands', () => { expect(atFirst(page('reconciliation'))).toMatch(/Bank reconciliation statement \(proposed\) 11 of 12 months agree/); });
+    it('Reconciliation says on the closed statement how it stands', () => { expect(atFirst(page('reconciliation'))).toMatch(/Reconciliation statement \(proposed\) 11 of 12 months agree/); });
     it('Forecasting and Analytics open on their figures and one chart, and name the result on every closed line', () => {
         const forecast = atFirst(page('forecasting')), analytics = atFirst(page('analytics'));
         for (const said of ['Cash balance, and where it is heading', 'Month by month', 'What the plan assumes', 'How well this has worked']) expect(forecast).toContain(said);
@@ -85,13 +87,13 @@ describe('the full year', () => {
 
 describe('where the figures come from, for Admins', () => {
     const source = readFileSync('components/demo/shared.tsx', 'utf8'), strip = source.slice(source.indexOf('export function SourceStrip'), source.indexOf('/** The one empty state'));
-    it('is one line on a phone that opens, so it does not push what needs a person off the first screen', () => {
-        expect(strip).toMatch(/<details data-fold=""[^>]*sm:hidden/); expect(strip).toMatch(/<summary[^>]*min-h-11/); expect(strip).toMatch(/max-sm:hidden/);
+    it('is one line that opens, on every size, so it does not stand between a person and the results', () => {
+        expect(strip).toMatch(/<details data-fold=""/); expect(strip).toMatch(/<summary[^>]*min-h-11/); expect(strip).toContain('Processing details'); expect(strip).not.toContain('sm:hidden');
     });
 });
 
 describe('the matching suggestions', () => {
-    it.each([['error', 'alert', 'Suggestions could not be loaded.'], ['generating', 'status', 'Generating GPT suggestions...']] as const)('announce %s to a screen reader, outside the line that opens', (status, role, said) => {
+    it.each([['error', 'alert', 'Suggestions could not be loaded.'], ['generating', 'status', 'Generating suggestions…']] as const)('announce %s to a screen reader, outside the line that opens', (status, role, said) => {
         const html = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } })), outside = html.replace(/<details[\s\S]*<\/details>/, '');
         expect(outside).toMatch(new RegExp(`<p role="${role}"[^>]*>${said.replace(/[.]/g, '\\.')}`)); expect(html.replace(outside, '')).not.toMatch(/<summary[\s\S]*role="(alert|status)"[\s\S]*<\/summary>/);
     });
@@ -100,7 +102,9 @@ describe('the matching suggestions', () => {
         const html = words(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status: 'ready', data: { version: 'gpt-finance-view/1', batchId: 'b', runs: [] } as never } })));
         for (const notice of ['VERIFIED:', 'NEEDS REVIEW:', 'NO SUGGESTION:', 'IMPORTANT:']) { expect(html.indexOf(notice), notice).toBeGreaterThan(-1); expect(html.indexOf(notice), notice).toBeLessThan(html.indexOf('Suggested Matches')); }
     });
-    it.each(['loading', 'generating', 'empty', 'unavailable', 'error'] as const)('with nothing to decide (%s) are one line that says so', status => {
+    // A row that only said there is nothing to show took a line from every Admin and every month (taken out on 2 January 2027).
+    it.each(['loading', 'empty', 'unavailable'] as const)('are not there at all while there is nothing to show or do (%s)', status => { expect(renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } }))).toBe(''); });
+    it.each(['generating', 'error'] as const)('with nothing to decide yet (%s) are one line that says so', status => {
         // What is on screen: the message before it is only for a screen reader.
         const all = renderToStaticMarkup(createElement(GPTSuggestionsView, { state: { status } })), html = all.slice(all.indexOf('<details')); expect(all.slice(0, all.indexOf('<details'))).toMatch(/^<p [^>]*class="sr-only"[^>]*>[^<]+<\/p>$/);
         expect(atFirst(html)).toMatch(/^GPT Matching Suggestions /); expect(atFirst(html)).not.toContain('NEEDS REVIEW'); expect(words(html)).toContain('NEEDS REVIEW');

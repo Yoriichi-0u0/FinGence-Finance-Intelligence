@@ -112,7 +112,7 @@ export function Welcome({ signIn }: { signIn: boolean }) {
             </section>
 
             <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pt-10">
-                <p className="max-w-[60ch]">{signIn ? <strong>FinGence is being tested, and access is by invitation. </strong> : null}The sample above is open to everyone. It runs in your browser and saves nothing.</p>
+                <p className="max-w-[60ch]">{signIn ? <strong>FinGence is being tested, and access is by invitation. </strong> : null}The sample above is open to everyone. It runs in your browser and saves nothing. {signIn ? 'With an account' : 'In the demo'}, use test files only, never confidential or real financial documents.</p>
                 <a href={way.href} className={`${button} min-h-12 px-6 text-base!`}>{way.label}</a>
             </div>
         </main>

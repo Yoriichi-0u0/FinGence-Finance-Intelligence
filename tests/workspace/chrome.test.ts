@@ -27,7 +27,7 @@ function as(role: Role | null, child: ReactNode, viewRole: Role | null = role) {
 describe('before anything is processed', async () => {
     const { DemoGate } = await import('../../components/demo/gate');
     const { DemoContext } = await import('../../components/demo/context');
-    const empty = { enabled: true, status: 'empty', context: null, savedRun: null, clear: () => undefined };
+    const empty = { enabled: true, status: 'empty', context: null, savedRun: null, clear: () => undefined, liveStages: [], inputs: [], ai: null, aiWait: null, serverState: null };
     /** The page as it stands once the browser has found no stored run. */
     const idle = (role: Role | null, child: ReactNode, ai = true) => {
         const s = role ? session(role) : null, value = { enabled: role !== null, loading: false, session: s && { ...s, ai: { enabled: ai } }, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
@@ -49,20 +49,21 @@ describe('before anything is processed', async () => {
         const html = renderToStaticMarkup(createElement(DemoContext.Provider, { value: { ...empty, enabled: false } as never }, gate('reports')));
         expect(html).toContain('Reports is not part of this local mode'); expect(html).toContain('href="/data"');
     });
-    it('signed in, the banner names no method until there is a run, but still says when the AI is off', () => {
-        const banner = createElement(DemoBanner);
-        expect(idle('ADMIN', banner)).toContain('SAIC'); expect(idle('ADMIN', banner)).not.toContain('Rule-based processing');
-        expect(idle('ADMIN', banner, false)).toContain('AI is off · rules only');
-        expect(idle(null, banner)).toContain('rule-based processing in your browser, not live AI');
+    // The row over every page said the company, the method and that the AI is off. The company is in the account menu, the method in "Processing details" and under the files (2 January 2027).
+    it('has no row over the title, and says that the AI is off where it decides which files are worth choosing', () => {
+        for (const role of ['FINANCE', 'ADMIN', null] as const) expect(idle(role, createElement(DemoBanner), false).trim(), `${role}`).toBe('');
+        const page = createElement(DemoDataWorkspace), off = 'AI is off. PDFs, scans and unfamiliar layouts will be set aside.';
+        for (const role of ['FINANCE', 'ADMIN'] as const) { const said = idle(role, page, false); expect(said.replace(/ +/g, ' '), role).toContain(off); expect(said.indexOf('AI is off')).toBeLessThan(said.indexOf('Choose files')); expect(idle(role, page)).not.toContain('AI is off'); }
+        expect(idle(null, page)).toContain('Fixed rules, not live AI');
     });
 });
 
 /** The banner as it stands over a run that is open. */
 describe('the row over the title of an open run', async () => {
     const { DemoContext } = await import('../../components/demo/context'), context = await processDocuments([doc('demo-bank-statement-2026-03.csv'), doc('demo-general-ledger-2026-03.csv')]);
-    it.each([['ADMIN', 'SAIC'], [null, 'Public demo · do not use confidential or real financial documents']] as const)('says for %s only whose place it is, and how the run was made stands at the foot', (role, whose) => {
+    it.each(['ADMIN', 'FINANCE', null] as const)('is not there for %s: how the run was made stands at the foot', role => {
         const value = { enabled: role !== null, loading: false, session: role ? session(role) : null, viewRole: role, setViewAs: () => undefined, ended: false, refresh: async () => null, signOut: async () => undefined };
-        expect(renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: { enabled: true, status: 'ready', context, savedRun: null, clear: () => undefined } as never }, createElement(DemoBanner)))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).toBe(whose);
+        expect(renderToStaticMarkup(createElement(WorkspaceContext.Provider, { value }, createElement(DemoContext.Provider, { value: { enabled: true, status: 'ready', context, savedRun: null, clear: () => undefined } as never }, createElement(DemoBanner)))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).toBe('');
     });
 });
 
@@ -93,11 +94,9 @@ describe('page chrome by role', async () => {
     it('an Admin viewing as a Finance user sees what a Finance user sees', () => {
         expect(as('ADMIN', createElement(SourceStrip, { context }), 'FINANCE')).not.toContain(context.processingId);
     });
-    it('signed in, the banner is status chips without the public-demo warning, and Data names the test version', () => {
-        const banner = as('ADMIN', createElement(DemoBanner));
-        expect(banner).toContain('SAIC');
-        expect(banner).not.toMatch(/public demo|no sign-in/i);
-        // Farish (15 Nov): for a Finance user the chips are noise, so with nothing to act on there is no banner at all.
+    it('signed in, there is no banner with nothing to act on, and Data names the test version', () => {
+        // Farish (15 Nov): for a Finance user the chips are noise, so with nothing to act on there is no banner at all. Since 2 January 2027 for nobody.
+        expect(as('ADMIN', createElement(DemoBanner)).trim()).toBe(''); expect(as('ADMIN', createElement(AccountMenu))).toContain('SAIC');
         expect(as('FINANCE', createElement(DemoBanner)).trim()).toBe('');
         expect(as('ADMIN', createElement(DemoBanner), 'FINANCE').trim()).toBe('');
         const data = as('FINANCE', createElement(DemoDataWorkspace));

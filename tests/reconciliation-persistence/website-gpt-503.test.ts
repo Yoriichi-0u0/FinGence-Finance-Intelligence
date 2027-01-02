@@ -100,8 +100,8 @@ it.each(['gateway','key3','budget'] as const)('diagnoses generation readiness %s
  expect(JSON.stringify(logs.mock.calls)).toContain(mode==='gateway'?'GPT_GATEWAY_DISABLED':mode==='key3'?'GPT_KEY3_MISSING':'GPT_BUDGET_UNAVAILABLE');
  expect((await readWebsiteJobSuggestions(request(),{store:backend(),verify})).status).toBe(404);
 });
-it('keeps the separate DB04 endpoint deliberately disabled and renders generic UI without inventing the cause',async()=>{
+it('keeps the separate DB04 endpoint deliberately disabled and renders no UI, so no cause is invented',async()=>{
  expect((await legacyGET(new Request('http://localhost/?batchId=synthetic'))).status).toBe(503);
  expect(await loadGPTEvidence(owner.jobId,new AbortController().signal,async()=>new Response('',{status:503}),true)).toEqual({status:'unavailable'});
- const html=renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status:'unavailable'}}));expect(html).toContain('contact your administrator');expect(html).not.toContain('saved database batch are required');
+ const html=renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status:'unavailable'}}));expect(html).toBe('');
 });

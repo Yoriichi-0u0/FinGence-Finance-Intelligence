@@ -47,7 +47,8 @@ it('validates exact request shape and handles duplicate read requests without wr
  const a=await f.handler(f.request()),b=await f.handler(f.request());expect(await a.json()).toEqual(await b.json());expect(f.query).toHaveBeenCalledTimes(2);
 });
 it('shows loading, empty, unavailable, error and saved abstention states',()=>{
- for(const status of ['loading','empty','unavailable','error'] as const){const html=renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status}}));expect(html).toContain('GPT Matching Suggestions');expect(html).not.toContain('REF-B');}
+ for(const status of ['loading','empty','unavailable'] as const)expect(renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status}}))).toBe('');
+ {const html=renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status:'error'}}));expect(html).toContain('GPT Matching Suggestions');expect(html).not.toContain('REF-B');}
  const data={version:'gpt-evidence-view/1',batchId:batch,processingId:id,runs:[{evidenceId:'e',model:'model',prompt:'p',createdAt:'date',bankSha256:'b',ledgerSha256:'l',outcome:'UNRESOLVED',items:[{type:'ABSTENTION',ordinal:0,bankId:null,ledgerId:null,recordId:'B',bankReference:null,ledgerReference:null,explanation:'Uncertain',reasons:['MODEL_ABSTENTION'],verification:{},score:null,outcome:'UNRESOLVED'}]}]} satisfies GPTEvidenceView;
  expect(renderToStaticMarkup(createElement(GPTSuggestionsView,{state:{status:'ready',data}}))).toContain('No suggestions.');
 });
