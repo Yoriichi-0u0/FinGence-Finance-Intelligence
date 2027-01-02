@@ -50,7 +50,7 @@ describe('Signal ledger on the results pages', () => {
         const html = renderToStaticMarkup(createElement(Provider, { enabled: true }, createElement(DemoModule, { view: 'reconciliation', context: c })));
         const page = text(createElement(DemoModule, { view: 'reconciliation', context: c }));
         expect(html).toContain('aria-label="Bank and books"');
-        expect(page).toContain(`Your bank ${money(c.scope.currency, c.outputs.reconciliation!.cashMovement.bank)}`);
+        expect(page).toContain(`Your bank, net movement ${money(c.scope.currency, c.outputs.reconciliation!.cashMovement.bank)}`);
         expect(c.outputs.notReconciled.length).toBeGreaterThan(0);
         expect(page).toContain(`Needs you`);
         expect(page).toMatch(new RegExp(`${c.outputs.notReconciled.length} months? not reconciled`));

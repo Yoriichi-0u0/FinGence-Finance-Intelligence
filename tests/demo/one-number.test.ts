@@ -55,8 +55,9 @@ describe('one number', () => {
 
 describe('what needs a person on these pages', () => {
     it('is marked in the report as everywhere else, and nothing else is', () => each((c, _t, name) => {
-        const html = page(c, 'reports'), marks = html.match(/<span [^>]*data-needs-mark[^>]*>/g) ?? [], flagged = c.outputs.anomalyResolution!.items.filter(i => i.resolution === 'FLAGGED').length;
-        expect(marks, name).toHaveLength(flagged); for (const m of marks) expect(m).toContain('bg-[var(--need)]');
+        // The same records stand in a table and, on a phone, in a list instead of it. Each of the two has every mark once.
+        const html = page(c, 'reports'), list = /<ul aria-label="Every unusual bank record and its disposition".*?<\/ul>/s, marked = (part: string) => part.match(/<span [^>]*data-needs-mark[^>]*>/g) ?? [], flagged = c.outputs.anomalyResolution!.items.filter(i => i.resolution === 'FLAGGED').length;
+        for (const marks of [marked(html.replace(list, '')), marked(html.match(list)?.[0] ?? '')]) { expect(marks, name).toHaveLength(flagged); for (const m of marks) expect(m).toContain('bg-[var(--need)]'); }
     }));
     it('is not said to need no approval: that is only about what FinGence did', () => {
         const open = words(page(runs.year, 'reconciliation')), calm = words(page(runs.march, 'reconciliation'));

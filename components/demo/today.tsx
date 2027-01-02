@@ -82,7 +82,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
             <div className="fin-tiles relative p-0 empty:hidden"><Asking c={c} /><MonthEndCheck c={c} open={n} /><FinReview c={c} open={n} /><Watching c={c} /></div>
             {/* How far to trust the figures, before the money itself (SAIC, 12 November 2026). */}
             <a href="#how" className={`flat-black group flex flex-col justify-between gap-6 focus-visible:-outline-offset-8 focus-visible:outline-[var(--brand)] ${spanOf(4)}`}>
-                <span className="block"><Fig className="[--fig-most:4rem]">{t.confidence}</Fig> <span className="fig-say">confidence</span></span>{' '}
+                <span className="block"><Fig className="[--fig-most:4rem]">{t.confidence}</Fig> <span className="fig-say">confidence</span>{t.confidence.endsWith('%') ? <> <span className="mt-1 block text-[16px] leading-snug text-[var(--muted)]">Money read, checked and explained</span></> : null}</span>{' '}
                 <span className="block"><Dots passed={t.checks.passed} failed={failed} unrun={unrun} /><span className="mt-4 block text-[17px] font-bold group-hover:underline">{passed}{notRun ? `, ${notRun} ${notRun === 1 ? 'step' : 'steps'} not run` : ''}</span></span>
             </a>
             <section id="cash" aria-labelledby="cash-title" className={`scroll-mt-20 ${spanOf(8)}`}>
@@ -94,7 +94,7 @@ function Shown({ c, t }: { c: ProcessingContext; t: Today }) {
                     <Link href={cash.candles ? '/forecasting#cash-balance' : '/forecasting'} className={button}>{cash.candles ? 'Candles and plan' : cash.next ? 'The plan' : 'Forecasting'}</Link>
                 </div>
             </section>
-            {t.went ? <section aria-labelledby="went-title" className={`flex flex-col ${spanOf(8)}`}><h2 id="went-title" className={tileHead}>Where each 100 that came in went</h2><Went parts={t.went} /></section> : null}
+            {t.went ? <section aria-labelledby="went-title" className={`flex flex-col ${spanOf(8)}`}><h2 id="went-title" className={tileHead}>Where each 100 that came in went</h2><Went parts={t.went} threads={t.woven.groups} /></section> : null}
             <section aria-labelledby="flows-title" className={`flex flex-col ${spanOf(t.went ? 4 : 12)}`}>
                 <h2 id="flows-title" className={tileHead}>In and out</h2>
                 <dl className="mt-4 flex flex-1 flex-col gap-3">
@@ -135,12 +135,14 @@ function Counts({ t }: { t: Today }) {
     const { entries } = t, found = t.settled.filter(s => s.kind !== 'drafted'), checks = entries?.groups.filter(g => g.check).length ?? 0;
     /** Twelve columns for the entries and up to three counts, the first of them the largest. */
     const wide = ({ 1: [12], 2: [6, 6], 3: [4, 4, 4], 4: [4, 4, 2, 2] } as Record<number, Wide[]>)[found.length + (entries ? 1 : 0)] ?? [4, 4, 2, 2], widths = entries ? wide.slice(1) : found.length === 3 ? [6, 3, 3] as Wide[] : wide;
-    const say = [checks ? `${checks} to check first` : '', entries?.waiting ? `${entries.waiting} ${entries.waiting === 1 ? 'waits' : 'wait'}` : ''].filter(Boolean).join(', ');
+    // The one that may have been paid already is named: readers took "1 to check first" for a detail. What waits is never one of the entries counted above it.
+    const first = checks === 1 ? entries?.groups.find(g => g.check && g.what.startsWith('1 '))?.what.slice(2) : undefined;
+    const say = [checks ? first ? `Check the ${first} first` : `${checks} to check first` : '', entries?.waiting ? `${entries.waiting} more ${entries.waiting === 1 ? 'waits' : 'wait'}` : '', 'Nothing is posted'].filter(Boolean).map(x => `${x}.`).join(' ');
     return <>
         {entries ? <details id="entries" data-fold="" className={`group scroll-mt-20 p-0! ${spanOf(wide[0])}`}>
             <summary className="flat-blue flex h-full cursor-pointer flex-col px-[1.125rem] py-4 focus-visible:-outline-offset-8 focus-visible:outline-[var(--on-deep)] group-open:h-auto sm:px-[1.625rem] sm:py-6">
                 <h2><Fig>{String(entries.count)}</Fig> <span className="fig-say">{entries.title.replace(/^\d+ /, '')}</span></h2>{' '}
-                {say ? <span className="mt-1 block text-[16px]">{say}</span> : null}
+                <span className="mt-1.5 block text-pretty text-[16px] leading-snug">{say}</span>
                 <span className="mt-auto block pt-5 print:hidden"><span className={button}><span className="group-open:hidden">Open list</span><span className="hidden group-open:inline">Close list</span></span></span>
             </summary>
             <div className="border-t-[3px] border-[var(--line)] px-[1.125rem] pb-6 pt-5 sm:px-[1.625rem]">
@@ -166,10 +168,12 @@ function Bar({ tone, label, value, of }: { tone: string; label: string; value: s
     return <div className="flex max-h-28 min-h-14 flex-1 items-stretch gap-3"><div className={`${tone} flex min-w-3 items-center justify-between gap-3 text-[17px] font-bold ${inside ? 'px-3.5' : ''} print:px-0`} style={{ width: `${Math.max(of * 100, 2)}%` }}>{inside ? <><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></> : null}</div>{inside ? null : <div className="self-center text-[17px] font-bold leading-tight"><dt>{label}</dt> <dd className="tabular-nums">{value}</dd></div>}</div>;
 }
 
-const PART = ['flat-violet', 'flat-blue', 'flat-cyan', 'bg-[var(--flat-white)] text-[var(--on-bright)]', 'flat-black'];
+/** The color each thread has in the cloth further down, so a kind of spending has one color on the whole page. What has no thread of its own is white. */
+const WHITE = 'bg-[var(--flat-white)] text-[var(--on-bright)]', PART = ['flat-blue', 'flat-yellow', 'flat-violet', 'flat-cyan', WHITE, 'flat-black'];
 /** What came in, cut into what it became: as wide as its share, and on a phone one under the other. */
-function Went({ parts }: { parts: NonNullable<Today['went']> }) {
-    return <ul className="mt-4 flex flex-1 gap-[3px] border-[3px] border-[var(--line)] bg-[var(--line)] @max-[40rem]:flex-col print:flex-col print:border-0 print:bg-transparent">{parts.map((p, i) => <li key={p.name} title={p.name} className={`min-w-0 overflow-hidden py-2.5 ${p.percent < 15 ? 'px-3 @[40rem]:px-2' : 'px-3'} @max-[40rem]:flex @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-4 @[40rem]:min-h-28 @[40rem]:min-w-min @[40rem]:grow-(--of) @[40rem]:basis-0 print:flex print:justify-between ${p.kept ? 'flat-yellow' : PART[i] ?? PART[4]}`} style={{ '--of': p.percent } as CSSProperties}>
+function Went({ parts, threads }: { parts: NonNullable<Today['went']>; threads: Today['woven']['groups'] }) {
+    const tone = (p: NonNullable<Today['went']>[number]) => p.kept ? 'flat-yellow' : p.name === 'Everything else' ? 'flat-black' : PART[threads.find(g => g.name === p.name)?.thread ?? 4];
+    return <ul className="mt-4 flex flex-1 gap-[3px] border-[3px] border-[var(--line)] bg-[var(--line)] @max-[40rem]:flex-col print:flex-col print:border-0 print:bg-transparent">{parts.map(p => <li key={p.name} title={p.name} className={`min-w-0 overflow-hidden py-2.5 ${p.percent < 15 ? 'px-3 @[40rem]:px-2' : 'px-3'} @max-[40rem]:flex @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-4 @[40rem]:min-h-28 @[40rem]:min-w-min @[40rem]:grow-(--of) @[40rem]:basis-0 print:flex print:justify-between ${tone(p)}`} style={{ '--of': p.percent } as CSSProperties}>
         <b className={`block text-[22px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums ${p.percent < 15 ? '' : '@[40rem]:text-[28px]'}`}>{p.percent.toFixed(1)}%</b> <span className="block text-[15px] font-semibold leading-tight">{p.name}</span>
     </li>)}</ul>;
 }
@@ -178,7 +182,7 @@ function Went({ parts }: { parts: NonNullable<Today['went']> }) {
 function Dots({ passed, failed, unrun }: { passed: number; failed: number; unrun: number }) {
     if (passed + failed + unrun > 240) return null;
     const dots = [...Array<'failed'>(Math.max(0, failed)).fill('failed'), ...Array<'unrun'>(unrun).fill('unrun'), ...Array<'passed'>(passed).fill('passed')];
-    return <span aria-hidden="true" className="grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1 sm:gap-1.5 lg:grid-cols-9">{dots.map((d, i) => <svg key={i} viewBox="0 0 20 20" className="w-full">{d === 'failed' ? <path d="M3 3l14 14m0-14l-14 14" stroke="var(--ink)" strokeWidth="5" /> : <circle cx="10" cy="10" r={d === 'passed' ? 10 : 8} fill={d === 'passed' ? 'var(--done)' : 'none'} stroke={d === 'passed' ? undefined : 'var(--muted)'} strokeWidth="3" />}</svg>)}</span>;
+    return <span aria-hidden="true" className="grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1 sm:gap-1.5 lg:grid-cols-9">{dots.map((d, i) => <svg key={i} viewBox="0 0 20 20" className="w-full">{d === 'failed' ? <path d="M3 3l14 14m0-14l-14 14" stroke="var(--ink)" strokeWidth="5" /> : <circle cx="10" cy="10" r={d === 'passed' ? 9 : 8} fill={d === 'passed' ? 'var(--done)' : 'none'} stroke={d === 'passed' ? undefined : 'var(--muted)'} strokeWidth="3" />}</svg>)}</span>;
 }
 
 function Told({ c }: { c: ProcessingContext }) {

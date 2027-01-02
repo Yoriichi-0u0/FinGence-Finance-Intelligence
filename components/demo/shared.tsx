@@ -108,14 +108,14 @@ export function Table({ columns, rows, caption, stack = true, numeric = [], phon
     // A browser may break a date at its hyphens; a date reads as one thing.
     const whole = (cell: React.ReactNode) => typeof cell === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell) ? <span className="whitespace-nowrap">{cell}</span> : cell;
     return <>
-        <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block' : ''}`}>
-            <table className="w-full min-w-[640px] text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5">
+        <div className={`thin-scrollbar overflow-x-auto print:overflow-visible ${stack ? 'hidden md:block print:block' : ''}`}>
+            <table className={`w-full ${columns.length > 3 ? 'min-w-[640px]' : ''} text-left text-sm print:min-w-0 print:text-[11px] print:[&_:is(th,td)]:px-1.5 print:[&_:is(th,td)]:py-1.5`}>
                 <caption className="sr-only">{caption}</caption>
                 <thead><tr className="border-b-2 border-[var(--ink)] bg-[var(--surface-subtle)] text-xs text-[var(--ink)]">{columns.map((c, j) => <th key={c} scope="col" className={`border-l border-[var(--border-strong)] px-4 py-2.5 font-semibold first:border-l-0 print:border-l-0 ${align(j)}`}>{c}</th>)}</tr></thead>
                 <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-[var(--border)] transition-colors last:border-0 hover:bg-[var(--surface-subtle)]">{r.map((cell, j) => <td key={j} className={`border-l border-[var(--border)] px-4 py-3 align-top first:border-l-0 print:border-l-0 ${align(j)}`}>{whole(cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
-        {stack && phone ? <div className="md:hidden">
+        {stack && phone ? <div className="md:hidden print:hidden">
             <p className="flex justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] py-2 pl-4 pr-11 text-xs font-semibold text-[var(--muted)]"><span>{columns[phone.title]}</span> <span>{columns[phone.value]}</span></p>
             <ul aria-label={caption} className="divide-y divide-[var(--border)]">{rows.map((r, i) => <li key={i} className="text-sm"><details data-fold="">
                 <summary className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-1.5 hover:bg-[var(--surface-subtle)]">
@@ -126,7 +126,7 @@ export function Table({ columns, rows, caption, stack = true, numeric = [], phon
                     {r.map((cell, j) => [phone.title, phone.sub, phone.value].includes(j) ? null : <div key={j} className="contents"><dt className="text-xs text-[var(--muted)]">{columns[j]}</dt><dd className={`min-w-0 break-words ${numeric.includes(j) ? 'tabular-nums' : ''}`}>{whole(cell)}</dd></div>)}
                 </dl>
             </details></li>)}</ul>
-        </div> : stack ? <ul aria-label={caption} className="divide-y divide-[var(--border)] md:hidden">
+        </div> : stack ? <ul aria-label={caption} className="divide-y divide-[var(--border)] md:hidden print:hidden">
             {rows.map((r, i) => <li key={i} className="px-4 py-3.5 text-sm">
                 <div className="mb-2 min-w-0 font-semibold">{whole(r[0])}</div>
                 <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">

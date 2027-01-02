@@ -47,7 +47,7 @@ describe('what stands open', () => {
             if (t.open.length) expect(shown.length, name).toBeGreaterThan(0); if (t.open.length > shown.length) expect(first, name).toContain(`${t.open.length - shown.length} more need`);
             for (const n of t.notes) expect(first, name).toContain(`${n.title} ${n.detail}`);
             // How many wait stands on the closed line of the entries; for whom, and until when, is inside it.
-            if (t.entries?.waiting) { expect(first, name).toMatch(new RegExp(`entr(y|ies) to enter (\\d+ to check first, )?${t.entries.waiting} waits?\\b`)); expect(words(draw(c)), name).toContain(t.entries.waits); }
+            if (t.entries?.waiting) { expect(first, name).toMatch(new RegExp(`entr(y|ies) to enter (Check the [^.]+ first\\. |\\d+ to check first\\. )?${t.entries.waiting} more waits?\\.`)); expect(words(draw(c)), name).toContain(t.entries.waits); }
             for (const m of t.months?.list ?? []) if (m.state !== 'agrees') expect(first, `${name} ${m.period}`).toMatch(new RegExp(`(${m.name.slice(0, 3)}|${m.name}) ${m.word}`));
             // Seen, not only read out: on a phone and on paper, where the word under a small month would have no room.
             const seen = atFirst(draw(c).replace(/<(p|span) class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?<\/\1>/gs, ''));
@@ -73,12 +73,12 @@ describe('what stands open', () => {
     });
     it('keeps each result in sight on the line that folds it', () => {
         const first = atFirst(draw(year));
-        for (const said of ['17 entries to enter 1 to check first, 1 waits', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', '99.7% confidence']) expect(first).toContain(said);
+        for (const said of ['17 entries to enter Check the payment to Selangor Demo Hardware first. 1 more waits. Nothing is posted.', 'MYR 417,143.16', '11 of 12 months agree', 'How FinGence checked', '72 of 72 checks passed', '99.7% confidence']) expect(first).toContain(said);
         for (const waits of ['Debit Bank charges, credit Cash at bank', 'Identified the documents']) { expect(first).not.toContain(waits); expect(words(draw(year))).toContain(waits); }
     });
     // "Done without you" over "Entries prepared 17", and "Nothing is posted" below: were they done, or was that work for the reader? People who saw it first asked. The heading claims nothing, and the line says whose part is left.
-    it('says on the closed line that entering the prepared entries is the reader\'s part, and inside that nothing is posted', () => {
-        for (const c of [all.march, year, all.settled]) { const first = atFirst(draw(c)); expect(first).toMatch(/\d+ entries to enter/); expect(first).not.toMatch(/\b(settled|booked|posted|done)\b/i); expect(words(draw(c))).toContain('Your books miss these or differ from the bank. Nothing is posted.'); }
+    it('says on the closed line that entering the prepared entries is the reader\'s part, and that nothing is posted', () => {
+        for (const c of [all.march, year, all.settled]) { const first = atFirst(draw(c)); expect(first).toMatch(/\d+ entries to enter/); expect(first).toContain('Nothing is posted.'); expect(first.replaceAll('Nothing is posted.', '')).not.toMatch(/\b(settled|booked|posted|done)\b/i); expect(words(draw(c))).toContain('Your books miss these or differ from the bank. Nothing is posted.'); }
     });
     // Counted with the words only a screen reader or paper gets. It was 561, then under 420, and since 2 January 2027 a thing is said once.
     it('is little enough to take in, by the limit the other results pages keep', () => { expect(atFirst(draw(year).replace(/<svg role="img".*?<\/svg>/gs, '')).split(' ').length).toBeLessThan(345); });

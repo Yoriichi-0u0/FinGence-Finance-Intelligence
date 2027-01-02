@@ -8,7 +8,7 @@ import { atFirst } from './at-first';
 /**
  * How many words a page has before anything is opened, in the full year. The owner, 2 January 2027, on wordy interfaces: every word has to tell something new, and a
  * thing is said once. Each limit is what the page had that day and a little room, so a new sentence has to take the place of an old one. Counted are also the words
- * that only a screen reader or paper gets, and not the rows of a table, because those are the person's own records.
+ * that only a screen reader or paper gets, and not the rows of a table, nor the list a phone has in its place, because those are the person's own records.
  */
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: () => undefined }), useSearchParams: () => new URLSearchParams() }));
 const { DemoProcessingProvider, DemoContext } = await import('../../components/demo/context');
@@ -17,7 +17,7 @@ const { default: Documents } = await import('../../components/demo/data-workspac
 const { HelpPage } = await import('../../components/help/help');
 const { Welcome } = await import('../../components/showcase/welcome');
 const Provider = DemoProcessingProvider as (props: { enabled: boolean; children?: ReactNode }) => ReactNode;
-const count = (html: string) => atFirst(html.replace(/<svg role="img".*?<\/svg>/gs, '').replace(/<tbody.*?<\/tbody>/gs, '').replace(/<ul aria-label="(?:Bank statement records|Every unusual bank record and its disposition)".*?<\/ul>/gs, '')).split(' ').filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+const count = (html: string) => atFirst(html.replace(/<svg role="img".*?<\/svg>/gs, '').replace(/<tbody.*?<\/tbody>/gs, '').replace(/<ul aria-label="(?:Bank statement records|Every unusual bank record and its disposition|Equal-length previous-period comparison)".*?<\/ul>/gs, '')).split(' ').filter(w => /[\p{L}\p{N}]/u.test(w)).length;
 const LIMITS = { today: 325, reconciliation: 255, transactions: 70, forecasting: 305, analytics: 215, anomalies: 90, reports: 520, ask: 90 } as const;
 
 describe('the words in sight', () => {

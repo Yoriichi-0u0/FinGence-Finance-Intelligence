@@ -80,7 +80,7 @@ describe('the page', () => {
     // The sentence that named both kinds is gone: the card is the first, and the entries themselves stand right under it as the second.
     it('has the second kind of work, the entries, right under the card, by its number', () => {
         const near = (c: ProcessingContext) => { const page = draw(c); return page.slice(page.indexOf('data-after-band'), page.indexOf('On both sides')); };
-        expect(words(near(year))).toMatch(/^[^>]*> 17 entries to enter 1 to check first, 1 waits /); expect(near(year)).toContain('id="entries"');
+        expect(words(near(year))).toMatch(/^[^>]*> 17 entries to enter Check the payment to Selangor Demo Hardware first\. 1 more waits\. Nothing is posted\. /); expect(near(year)).toContain('id="entries"');
         expect(words(near(settled(year)))).toContain(' 18 entries to enter '); expect(words(near(flagging(year, year.outputs.bankRows.slice(0, 5).map(r => r.rowId))))).toContain(' 17 entries to enter ');
         expect(words(near({ ...march, quarantine: [{ kind: 'HISTORY', reference: 'x.csv', status: 'NOT_CONSISTENT', reason: 'x' }] }))).toContain(' 6 entries to enter ');
         const none = { ...march, outputs: { ...march.outputs, resolution: { ...march.outputs.resolution!, entries: [] } } }; expect(words(near(none))).not.toContain('to enter'); expect(headings(draw(none), 1)[0]).toBe('Every payment and receipt is explained');
@@ -128,7 +128,7 @@ describe('the page', () => {
     });
     it('names each month under its circle, in full to a screen reader, and says in words which one waits', () => {
         const months = html.slice(html.indexOf('The months, bank and books'), html.indexOf('data-needs-band')), names = [...months.matchAll(/<abbr title="([^"]+)"[^>]*>([^<]+)<\/abbr>/g)]; expect(names.map(m => m[2][0]).join('')).toBe('JFMAMJJASOND');
-        for (const [, name, short] of names) expect(name.startsWith(short)).toBe(true); expect(words(months)).toContain('Oct Waits'); expect(months).toMatch(/<span class="block">Waits<\/span>/); expect(months).toMatch(/<span class="sr-only">Agrees<\/span>/);
+        for (const [, name, short] of names) expect(name.startsWith(short)).toBe(true); expect(words(months)).toContain('Oct Waits'); expect(months).toMatch(/<span class="(?![^"]*sr-only)[^"]*">Waits<\/span>/); expect(months).toMatch(/<span class="sr-only">Agrees<\/span>/);
     });
     it('keeps the months readable for one month, a quarter and more than a year', () => {
         const of = (n: number) => renderToStaticMarkup(createElement(MonthsMosaic, { list: Array.from({ length: n }, (_, i) => ({ ...readToday(year)!.circles[0], period: `20${25 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}` })) }));

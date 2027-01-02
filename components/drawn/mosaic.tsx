@@ -21,7 +21,7 @@ export function MonthsMosaic({ list, still = false, className = '' }: { list: Mo
         {list.map((m, i) => {
             const [ground, bank, books, turn] = LOOK[Number(m.period.slice(5)) - 1], agrees = m.state === 'agrees', failed = m.mark === 'failed', waits = m.mark === 'waits', plain = !agrees;
             return <li key={m.period} className="relative flex min-w-0 flex-col">
-                <span aria-hidden="true" className={`grid min-h-0 flex-1 place-items-center ${many ? 'py-1.5' : 'py-3'}`} style={{ background: waits ? flat('coral') : failed ? flat('black') : plain ? flat('white') : flat(ground) }}>
+                <span aria-hidden="true" className={`grid min-h-0 flex-1 place-items-center ${many ? 'py-1.5' : waits ? 'pb-7 pt-2' : 'py-3'}`} style={{ background: waits ? flat('coral') : failed ? flat('black') : plain ? flat('white') : flat(ground) }}>
                     <svg viewBox="-38 -38 76 76" className={`${many ? 'w-[78%]' : 'w-[62%]'} max-h-full max-w-[7rem] overflow-visible sm:max-w-[13rem] print:[&_path]:stroke-[var(--on-bright)]`}>
                         {failed ? <><circle r="34" fill={flat('yellow')} /><path d="M0-17V5M0 16V16.1" stroke="var(--on-bright)" strokeWidth="9" strokeLinecap="square" /></>
                             : <g transform={`rotate(${agrees ? turn : 0})`}>
@@ -30,8 +30,8 @@ export function MonthsMosaic({ list, still = false, className = '' }: { list: Mo
                             </g>}
                     </svg>
                 </span>
-                <span className={`border-t-[3px] border-[var(--dye-line)] text-[14px] leading-tight text-[var(--on-bright)] print:border-0 ${many ? 'px-0.5 py-1 text-center' : 'px-1.5 py-1.5 sm:px-2'} ${waits ? 'bg-[var(--need)]' : 'bg-[var(--flat-yellow)]'} ${plain ? 'font-bold' : 'font-semibold'}`}>
-                    <abbr title={m.name} className="no-underline">{many ? <><span className="sm:hidden">{m.name[0]}</span><span className="max-sm:hidden">{m.name.slice(0, 3)}</span></> : n < 4 ? <><span className="sm:hidden">{m.name.slice(0, 3)}</span><span className="max-sm:hidden">{m.name}</span></> : m.name.slice(0, 3)}</abbr> <span className={agrees || many ? 'sr-only' : 'block'}>{m.word}</span>
+                <span className={`relative border-t-[3px] border-[var(--dye-line)] text-[14px] leading-tight text-[var(--on-bright)] print:border-0 ${many ? 'px-0.5 py-1 text-center' : 'px-1.5 py-1.5 sm:px-2'} ${waits ? 'bg-[var(--need)]' : 'bg-[var(--flat-yellow)]'} ${plain ? 'font-bold' : 'font-semibold'}`}>
+                    <abbr title={m.name} className="no-underline">{many ? <><span className="sm:hidden">{m.name[0]}</span><span className="max-sm:hidden">{m.name.slice(0, 3)}</span></> : n < 4 ? <><span className="sm:hidden">{m.name.slice(0, 3)}</span><span className="max-sm:hidden">{m.name}</span></> : m.name.slice(0, 3)}</abbr> <span className={agrees || many ? 'sr-only' : waits ? 'absolute inset-x-0 bottom-full truncate pb-1.5 text-center print:static print:pb-0 print:text-left' : 'block'}>{m.word}</span>
                     {m.look ? <span className="sr-only">, {m.look} {m.look === 1 ? 'needs' : 'need'} you</span> : null}
                 </span>
                 {m.look && !waits ? <span aria-hidden="true" className="absolute right-0 top-0 grid h-6 min-w-6 place-items-center border-b-[3px] border-l-[3px] border-[var(--dye-line)] bg-[var(--need)] px-1 text-[14px] font-bold leading-none tabular-nums text-[var(--on-need)]">{m.look}</span> : null}
